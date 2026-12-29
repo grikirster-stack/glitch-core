@@ -727,6 +727,8 @@ impl App {
                 }
                 let world = shared.as_ref().unwrap_or(scene.world());
                 let mut data = world.save();
+                // Экран помнит у настоящего мира, а не у его копии для файла.
+                scene.world().save_screen(&mut data);
                 if let Some(name) = named {
                     data.set("title", name.title());
                 }

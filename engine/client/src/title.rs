@@ -424,6 +424,26 @@ fn settings_are_kept_from_the_menu_to_the_next_launch() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Помощь световой мастерской остаётся включённой и после перезапуска: сам мир о ней молчит, а в файл её
+/// дописывает клиент.
+#[test]
+fn the_workshop_help_is_still_on_after_the_game_was_closed() {
+    use mur_glitch_core::world::Help;
+    let mut trip = crate::scene::Trip::new("help-file", crate::screen::Device::Keys);
+    trip.app.menu_pick(Free, 1);
+    trip.live(0.5);
+    assert_eq!(trip.scene().world().help(), Help::Folded);
+    trip.scene().world_mut_for_tests().show_help(true);
+    trip.scene().touched = true;
+    trip.app.store().unwrap();
+    let mut again = App::game(&trip.folder).unwrap().at_menu();
+    again.menu_pick(Resume, 1);
+    for _ in 0..30 {
+        again.advance(17);
+    }
+    assert_eq!(again.scene.unwrap().world().help(), Help::Shown);
+}
+
 /// Падение игры записано: меню зовёт рассказать о нём, отчёт его называет, а второй раз не зовёт.
 #[test]
 fn a_crash_is_offered_to_report_once() {

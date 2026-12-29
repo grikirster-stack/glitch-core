@@ -87,6 +87,13 @@ fn put(world: &mut GameWorld, cells: &[(i32, i32)], tile: Tile) {
     }
 }
 
+/// Файл мира, каким его кладёт на диск клиент: вместе с тем, что помнит экран.
+fn on_disk(world: &GameWorld) -> Variant {
+    let mut file = world.save();
+    world.save_screen(&mut file);
+    file
+}
+
 /// Раздел игры в файле мира.
 fn game(file: &mut Variant) -> &mut Variant {
     file.get_mut("game").unwrap()
@@ -263,7 +270,10 @@ fn the_help_and_its_steps_live_in_the_world_file() {
     let mut world = yard();
     world.show_help(true);
     look(&mut world, false);
-    let file = world.save();
+    // Сам мир о помощи молчит: у друга в сетевой игре экран свой, а мир один на двоих.
+    let bare = world.save();
+    assert!(bare.get("game").unwrap().get("workshop_help").is_none());
+    let file = on_disk(&world);
     let reopened = |file: &Variant| {
         let mut world = GameWorld::open(LegacySave { data: file.clone() }, PLAYER).unwrap();
         world.note_guide(false);
@@ -271,9 +281,9 @@ fn the_help_and_its_steps_live_in_the_world_file() {
     };
     assert_eq!(reopened(&file), Help::Shown);
     world.show_help(false);
-    assert_eq!(reopened(&world.save()), Help::Folded);
+    assert_eq!(reopened(&on_disk(&world)), Help::Folded);
 
-    let mut old = world.save();
+    let mut old = on_disk(&world);
     game(&mut old).set_or_drop("workshop_help", None::<Variant>);
     game(&mut old).set("guide_latch", 3);
     assert_eq!(reopened(&old), Help::Shown, "начатая мастерская");
@@ -281,7 +291,7 @@ fn the_help_and_its_steps_live_in_the_world_file() {
     assert_eq!(reopened(&old), Help::Folded, "игрок её спрятал");
 
     // Комната давно готова, а налёт помял постройку: помощь зовёт чинить.
-    let mut mended = world.save();
+    let mut mended = on_disk(&world);
     game(&mut mended).set("guide_latch", 8);
     game(&mut mended).set("workshop_help", true);
     game(&mut mended).set("raid_damage", "device");

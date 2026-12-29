@@ -688,6 +688,22 @@ fn the_workshop_help_flies_along() {
     assert_eq!(world.help(), Help::Shown);
 }
 
+/// У хозяина помощь включена, у гостя нет, а мир у них один. Край, из которого улетели, ложится в общее
+/// состояние, и помощи одного экрана в нём быть не должно (обезьянка, 29.12.2026).
+#[test]
+fn the_help_of_one_screen_does_not_part_the_worlds() {
+    let mut host = ready_rocket();
+    let mut guest = GameWorld::from_snapshot(&host.snapshot()).unwrap();
+    host.show_help(true);
+    host.note_guide(false);
+    assert_eq!(host.digest(), guest.digest());
+    for world in [&mut host, &mut guest] {
+        fly(world);
+    }
+    assert_eq!(host.land.biome, Biome::Snow);
+    assert_eq!(host.digest(), guest.digest(), "миры разошлись в полёте");
+}
+
 #[test]
 fn a_land_grows_while_the_cat_is_in_another() {
     const NOON: i64 = 1_798_000_000;
