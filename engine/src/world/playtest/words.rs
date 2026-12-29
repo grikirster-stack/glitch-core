@@ -85,6 +85,7 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::RollCall => "услышал перекличку Первой семёрки",
         StoryStep::KittenSong => "услышал, как котёнок запел сам",
         StoryStep::Eighth => "стал восьмым на перекличке",
+        StoryStep::Aerial => "послушал Тима и Кира у антенны",
     }
 }
 

@@ -90,6 +90,7 @@ pub enum StoryStep {
     RollCall,
     KittenSong,
     Eighth,
+    Aerial,
 }
 
 /// Одно дело котика.

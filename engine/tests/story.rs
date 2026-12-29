@@ -117,6 +117,8 @@ impl Walk {
         self.said.append(&mut self.world.said);
         for memo in self.world.take_memos() {
             match memo {
+                // К радистам карточка не зовёт: их он слышит, если проходит мимо.
+                Memo::Story(StoryStep::Aerial) => {}
                 Memo::Story(step) if !self.steps.contains(&step) => self.steps.push(step),
                 _ => {}
             }
@@ -291,6 +293,7 @@ impl Walk {
                 self.tap();
                 let answer = self.world.fulfil(Command::PlantMeetingSeed(SCALE[0]));
                 assert_eq!(answer, Outcome::Is(true), "линза показывает дорогу");
+                self.live(STEP);
             }
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
@@ -586,11 +589,23 @@ impl Walk {
         assert_eq!(self.world.echo.song.gift, SCALE[0]);
         use StoryStep::*;
         let told = [
-            Knock, Answer, Gift, Grove, StarWord, StarDream, KittenSong, Eighth,
+            Knock,
+            Answer,
+            Gift,
+            Grove,
+            StarWord,
+            StarDream,
+            KittenSong,
+            Eighth,
+            MeetingGift,
         ];
         let steps = &self.steps;
         assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");
-        assert_eq!((&steps[..4], steps.last()), (&told[..4], Some(&Eighth)));
+        let (first, last) = (&told[..4], &told[7..]);
+        assert!(
+            steps.starts_with(first) && steps.ends_with(last),
+            "{steps:?}"
+        );
     }
 }
 

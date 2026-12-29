@@ -325,6 +325,46 @@ fn a_fall_a_full_bag_and_the_dawn_are_news() {
     assert!(summary.contains(days), "{summary}");
 }
 
+/// Последняя минута редко бывает целой, но и о ней в записи есть строка. А не попрощались — игра закрылась сама.
+#[test]
+fn leaving_the_world_closes_the_last_minute() {
+    let mut run = Run::new(yard());
+    run.world.talk_to(0);
+    run.see(
+        64.5,
+        &Sight {
+            window: Some("рюкзак"),
+            ..Sight::default()
+        },
+    );
+    run.news();
+    run.record.finish();
+    run.lines = run.record.take_lines();
+    let last = [
+        "окно «рюкзак» — 1:04",
+        "минута 2 · небо · в окнах 4 с",
+        "вышел из мира",
+    ];
+    assert_eq!(run.news(), last);
+}
+
+/// Радистов слышит тот, кто подошёл к антенне.
+#[test]
+fn a_talk_at_the_aerial_is_a_step_of_the_story() {
+    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    (world.clock.time, world.knock.stage) = (0.3, KnockStage::Done);
+    world.play_turn(&[]);
+    let site = world.aerial.site.expect("радисты здесь");
+    let step = Memo::Story(StoryStep::Aerial);
+    let mut hears = |right: f64| {
+        world.hero.teleport(site.root().offset(right, -11.));
+        world.take_memos();
+        world.play_turn(&[]);
+        world.take_memos().contains(&step)
+    };
+    assert_eq!([hears(400.), hears(20.)], [false, true]);
+}
+
 /// К озеру котик ходит каждую ночь — об этом говорят раз в день, а о новом шаге всегда.
 #[test]
 fn the_usual_steps_of_the_story_are_told_once_a_day() {

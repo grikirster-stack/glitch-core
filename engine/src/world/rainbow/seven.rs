@@ -81,6 +81,7 @@ impl GameWorld {
         }
         let nick = self.sower.nick.clone();
         self.note("seed", &nick, 1);
+        self.jot(Memo::Story(StoryStep::MeetingGift));
         let name = title(&self.echo.song.tune(self.echo.song.color));
         let who = self.shown_nick();
         self.tell_friends(&format!("{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."));

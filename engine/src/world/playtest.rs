@@ -267,6 +267,13 @@ impl Record {
         ));
     }
 
+    /// Котик вышел из мира. Без этой строки файл кончился сам: игра закрылась или упала.
+    pub fn finish(&mut self) {
+        self.close_window();
+        self.close_minute();
+        self.say("вышел из мира");
+    }
+
     /// Новые строки таблицы «время — событие».
     pub fn take_lines(&mut self) -> Vec<String> {
         core::mem::take(&mut self.lines)
@@ -317,9 +324,10 @@ impl Record {
         }
     }
 
-    /// Озеро и лапа зовут каждую ночь: об этих шагах говорим раз в день.
+    /// Озеро и лапа зовут каждую ночь, а радисты болтают каждый день: об этих шагах говорим раз в день.
     fn is_news(&mut self, step: StoryStep) -> bool {
-        let is_usual = matches!(step, StoryStep::Glint | StoryStep::PawReturn);
+        use StoryStep::{Aerial, Glint, PawReturn};
+        let is_usual = matches!(step, Glint | PawReturn | Aerial);
         if is_usual && self.steps.contains(&step) {
             return false;
         }
@@ -416,7 +424,7 @@ impl Record {
         self.watch_dent(world);
     }
 
-    /// Минута прошла: строка о том, что он успел. Ничего не успел — нет и строки.
+    /// Минута прошла, а последняя — и неполная: строка о том, что он успел. Ничего не успел — нет и строки.
     fn close_minute(&mut self) {
         let minute = core::mem::take(&mut self.minute);
         let mut parts = minute.deeds.words(&Chore::MINUTE, TOP);
@@ -431,7 +439,7 @@ impl Record {
         if parts.is_empty() {
             return;
         }
-        let (number, place) = (self.now / MINUTE, &self.stay.place);
+        let (number, place) = ((self.now + MINUTE - 1) / MINUTE, &self.stay.place);
         let words = format!("минута {number} · {place} · {}", parts.join(" · "));
         self.say(&words);
     }
