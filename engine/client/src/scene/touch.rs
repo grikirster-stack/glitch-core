@@ -581,13 +581,14 @@ impl Scene {
         let charge = self.world.charge();
         let held = self.world.bag.selected_stack().item;
         let done = self.world.key.progress();
-        let holds = self
-            .target()
-            .is_some_and(|target| words::is_held(target.deed));
+        let holds = || {
+            let target = self.target();
+            target.is_some_and(|target| words::is_held(target.deed))
+        };
         let words = match key {
             Key::Jump => "прыжок",
             Key::Run => "бег",
-            Key::Use if holds || done > 0. => "держи",
+            Key::Use if done > 0. || holds() => "держи",
             Key::Use => "действие",
             Key::Build if !builds => "копать",
             Key::Build => match self.world.catalog.item(held).place {
