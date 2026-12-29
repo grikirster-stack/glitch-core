@@ -375,7 +375,7 @@ impl GameWorld {
         let left = self.night.pending.len();
         self.ears().for_each(|ear| ear.quiet(left));
         self.phantoms = pack;
-        if !self.is_story() {
+        if !self.is_story() && !self.is_star() {
             self.run_raid();
         }
         // Кто только что вышел, уже за кем-то гонится.

@@ -24,6 +24,9 @@
 замурлыкивает обидное. Работать она начинает, только когда владелец положит ключ модели в
 закрытый файл ~/.config/glitch-core/moderator.env: без него служба молчит, и реплики детей
 никуда не уходят.
+
+Мир со строкой engine = "rust" живёт на сервере Rust и открыт для игры на Rust. В первый раз он
+переезжает из сохранения Godot, а оно остаётся на месте.
 Подробно — docs/constellation.md.
 """
 
@@ -33,10 +36,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+import rust_worlds
 
 BINARY = "glitch-core.x86_64"
 # Папка данных игры в godot/app_userdata и её прежнее имя; отметка «переезд сделан»
@@ -48,6 +54,10 @@ READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+)
 PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
 UPDATER_UNIT = "glitch-autoupdate.service"
 UPDATER_TIMER = "glitch-autoupdate.timer"
+# Миры на Rust обновляет своя служба: у них другая сборка и другой источник версий.
+RUST_UPDATER_UNIT = "mur-update.service"
+RUST_UPDATER_TIMER = "mur-update.timer"
+RUST_UPDATER_FILES = ("rust_worlds.py", "autoupdate.py")
 # Голова соседей: одна служба на все миры сервера. Ключ MiniMax и её настройки — в закрытом
 # файле KEEPER_ENV (его кладёт владелец; в репозитории и в журналах ключа нет).
 HEAD_UNIT = "glitch-keeper.service"
@@ -63,6 +73,7 @@ MODERATOR_ENV = ".config/glitch-core/moderator.env"
 DEFAULT_CONFIG = "~/.config/glitch-core/constellation.toml"
 # Каналы версий — те же, что понимает autoupdate.py (сверяет тест набора).
 CHANNELS = ("latest", "stable")
+ENGINES = ("godot", "rust")
 
 
 @dataclass(frozen=True)
@@ -75,6 +86,14 @@ class World:
     world: str
     public: str
     seed: int | None
+    engine: str = "godot"
+    # Только для Rust: как мир зовётся в игре и из какого сохранения переезжает, если не из своего прежнего.
+    title: str = ""
+    load: Path | None = None
+
+    @property
+    def is_rust(self):
+        return self.engine == "rust"
 
     @property
     def home(self):
@@ -93,8 +112,23 @@ class World:
         return f"mp_{safe}_auto"
 
     @property
-    def save(self):
+    def godot_save(self):
         return self.home / f"save_{self.slot}.sav"
+
+    @property
+    def folder(self):
+        """Папка сервера на Rust. Файлы Godot лежат рядом с ней и не меняются."""
+        return self.data / "rust"
+
+    @property
+    def save(self):
+        return self.folder / rust_worlds.file_name(self.title) if self.is_rust else self.godot_save
+
+    @property
+    def old_save(self):
+        """Сохранение Godot, из которого миру пора переехать на Rust. None — переезжать не из чего или уже незачем."""
+        old = self.load or self.godot_save
+        return old if self.is_rust and not self.save.is_file() and old.is_file() else None
 
     @property
     def enabled(self):
@@ -111,6 +145,8 @@ class Config:
     bind: str
     min_version: str
     worlds: tuple[World, ...]
+    # Сборки сервера на Rust: releases/<версия> и ссылка current.
+    rust_root: Path
     # Канал версий для автообновления (autoupdate.py): «latest» — последний релиз, «stable» —
     # версия из файла канала, та, что лежит в магазинах (ADR-015).
     channel: str = "latest"
@@ -118,6 +154,14 @@ class Config:
     @property
     def current(self):
         return self.root / "current"
+
+    @property
+    def on_godot(self):
+        return [world for world in self.worlds if world.enabled and not world.is_rust]
+
+    @property
+    def on_rust(self):
+        return [world for world in self.worlds if world.enabled and world.is_rust]
 
 
 def version(tag):
@@ -143,6 +187,9 @@ def load(path):
             world=str(entry.get("world", "")),
             public=str(entry.get("public", "")).strip(),
             seed=int(entry["seed"]) if "seed" in entry else None,
+            engine=str(entry.get("engine", "godot")),
+            title=str(entry.get("title", entry["name"])),
+            load=Path(str(entry["load"])).expanduser() if "load" in entry else None,
         )
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", world.id):
             raise ValueError(f"{world.id!r}: id мира — латиница, цифры и «_», до 32 знаков")
@@ -150,8 +197,11 @@ def load(path):
             raise ValueError(f"{world.id}: некорректное имя службы {world.unit!r}")
         if not 1024 <= world.port <= 65535:
             raise ValueError(f"{world.id}: порт {world.port} — нужен 1024…65535")
-        if not world.name.strip() or any(c in world.name for c in '"\\%$\n'):
-            raise ValueError(f"{world.id}: имя игры пустое или с кавычками и знаками % $ \\")
+        for name in (world.name, world.title):
+            if not name.strip() or any(c in name for c in '"\\%$\n'):
+                raise ValueError(f"{world.id}: имя игры пустое или с кавычками и знаками % $ \\")
+        if world.engine not in ENGINES:
+            raise ValueError(f"{world.id}: engine — один из {', '.join(ENGINES)}, а не {world.engine!r}")
         if world.world and not world.world.startswith("res://") and not Path(world.world).expanduser().is_absolute():
             raise ValueError(f"{world.id}: world — res://… или полный путь к файлу мира")
         if world.public and not re.fullmatch(r"[A-Za-z0-9.-]+:[0-9]{1,5}(\|[A-Za-z0-9.-]+:[0-9]{1,5})*", world.public):
@@ -174,6 +224,7 @@ def load(path):
         min_version=str(raw.get("min_version", "v0.0.0")),
         worlds=tuple(worlds),
         channel=channel_of(raw),
+        rust_root=Path(str(raw.get("rust_root", "~/.local/opt/mur-server"))).expanduser(),
     )
 
 
@@ -208,11 +259,42 @@ def server_args(config, world):
     return args
 
 
+def rust_args(config, world):
+    args = [f"--server={world.port}", f"--mp-bind={config.bind}", f"--name={world.title}", f"--max={config.places}",
+            f"--folder={home_spec(world.folder)}"]
+    if world.seed is not None:
+        args.append(f"--seed={world.seed}")
+    return args + [f"--links={home_spec(config.links)}", f"--link-id={world.id}"]
+
+
+def quoted(args):
+    return " ".join(f'"{arg}"' if " " in arg else arg for arg in args)
+
+
+def rust_unit_text(config, world):
+    """Файл службы мира на Rust. Остановка — обычная: по SIGTERM сервер предупреждает игроков, пишет мир и выходит."""
+    return f"""[Unit]
+Description=Мур-Глитч — мир «{world.title}» ({world.id}), сервер на Rust
+
+[Service]
+Environment=LANG=C.UTF-8
+ExecStart={home_spec(config.rust_root)}/current/{rust_worlds.BINARY} {quoted(rust_args(config, world))}
+TimeoutStopSec=40
+Restart=always
+RestartSec=5
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target
+"""
+
+
 def unit_text(config, world):
     """Файл службы мира. Запуск — через ссылку current, остановка — файлом (с сохранением)."""
+    if world.is_rust:
+        return rust_unit_text(config, world)
     binary = f"{home_spec(config.current)}/{BINARY}"
     data = home_spec(world.data)
-    quoted = " ".join(f'"{arg}"' if " " in arg else arg for arg in server_args(config, world))
     return f"""[Unit]
 Description=Мур-Глитч — мир «{world.name}» ({world.id})
 
@@ -223,7 +305,7 @@ Environment=XDG_DATA_HOME={data}
 Environment=XDG_CONFIG_HOME={data}
 Environment=XDG_CACHE_HOME={data}
 Environment="STOP_FILE={home_spec(world.stop_file)}"
-ExecStart=/usr/bin/stdbuf -oL -eL {binary} --headless --max-fps 60 -- {quoted}
+ExecStart=/usr/bin/stdbuf -oL -eL {binary} --headless --max-fps 60 -- {quoted(server_args(config, world))}
 # Остановка с сохранением: сервер видит файл, предупреждает игроков, пишет мир и выходит сам.
 ExecStop=/bin/sh -c 'touch "$$STOP_FILE"; while kill -0 "$$MAINPID" 2>/dev/null; do sleep 0.2; done'
 TimeoutStopSec=40
@@ -237,18 +319,41 @@ WantedBy=default.target
 
 
 def autoupdate_toml(config):
-    """Настройки tools/server/autoupdate.py: все запущенные миры обновляются разом."""
+    """Настройки tools/server/autoupdate.py: все запущенные миры на Godot обновляются разом."""
     lines = [f'root = "{config.root.as_posix()}"']
     if config.channel != "latest":
         # Без строки автообновление ставит последний релиз — как было до каналов.
         lines.append(f'channel = "{config.channel}"')
     lines.append("")
-    for world in config.worlds:
-        if not world.enabled:
-            continue
+    for world in config.on_godot:
         lines += ["[[worlds]]", f'unit = "{world.unit}"', f'data = "{world.data.as_posix()}"',
                   f'slot = "{world.slot}"', ""]
     return "\n".join(lines)
+
+
+def rust_toml(config):
+    """Список миров для tools/server/rust_worlds.py."""
+    lines = [f'root = "{config.rust_root.as_posix()}"', ""]
+    for world in config.on_rust:
+        lines += ["[[worlds]]", f'unit = "{world.unit}"', f'data = "{world.folder.as_posix()}"',
+                  f'slot = "{world.title}"', f"port = {world.port}", f"places = {config.places}",
+                  f'bind = "{config.bind}"', ""]
+    return "\n".join(lines)
+
+
+def rust_updater_files(config, kit):
+    """Обновление миров на Rust — путь на сервере и что в нём лежит. Таких миров нет — нет и файлов."""
+    if not config.on_rust:
+        return {}
+    files = {lib_dir() / name: (kit / name).read_text(encoding="utf-8") for name in RUST_UPDATER_FILES}
+    for name in (RUST_UPDATER_UNIT, RUST_UPDATER_TIMER):
+        files[config.units / name] = (kit / name).read_text(encoding="utf-8")
+    files[updater_toml_path().with_name("rust-worlds.toml")] = rust_toml(config)
+    return files
+
+
+def stale_files(files):
+    return [path for path, text in files.items() if not path.is_file() or path.read_text(encoding="utf-8") != text]
 
 
 def updater_unit_text(kit):
@@ -263,9 +368,14 @@ def updater_toml_path():
     return Path.home() / ".config/glitch-core/autoupdate.toml"
 
 
+def lib_dir():
+    """Где на сервере лежат скрипты набора."""
+    return Path.home() / ".local/lib/glitch-core"
+
+
 def head_script_path():
     """Где на сервере лежит скрипт головы: рядом со скриптом автообновления."""
-    return Path.home() / ".local/lib/glitch-core" / HEAD_SCRIPT
+    return lib_dir() / HEAD_SCRIPT
 
 
 def head_unit_text(config):
@@ -350,14 +460,23 @@ def players(unit, status):
     return 0 if re.fullmatch(READY, line) else None
 
 
+def running_file(status):
+    """Программа работающего процесса: releases/<версия>/<имя>. Не узнать — пустой путь."""
+    if status["pid"] <= 0:
+        return Path()
+    try:
+        return (Path("/proc") / str(status["pid"]) / "exe").resolve()
+    except OSError:
+        return Path()
+
+
 def running_tag(status):
     """Версия работающего процесса: имя папки сборки ("" — не узнать)."""
-    if status["pid"] <= 0:
-        return ""
-    try:
-        return (Path("/proc") / str(status["pid"]) / "exe").resolve().parent.name
-    except OSError:
-        return ""
+    return running_file(status).parent.name
+
+
+def running_program(status):
+    return running_file(status).name
 
 
 def wait_for(check, seconds, step=0.5):
@@ -375,13 +494,17 @@ def plan(config, kit):
     """Что нужно сделать, чтобы сервер совпал с настройками: список (мир, шаг, пояснение)."""
     steps = []
     current = config.current.resolve() if config.current.exists() else None
-    if current is None or not (current / BINARY).is_file():
+    if config.on_godot and (current is None or not (current / BINARY).is_file()):
         steps.append(("сервер", "стоп", f"нет сборки по ссылке {config.current}"))
         return steps
-    if version(current.name) < version(config.min_version):
+    if config.on_godot and version(current.name) < version(config.min_version):
         steps.append(("сервер", "стоп", f"установлена {current.name}, нужна {config.min_version} или новее: "
                                         "дождитесь автообновления"))
         return steps
+    if config.on_rust and not (config.rust_root / "current" / rust_worlds.BINARY).is_file():
+        steps.append(("сервер", "сборка", f"скачать свежий сервер на Rust в {config.rust_root}"))
+    for world in config.on_rust:
+        steps += move_plan(world)
     for world in config.worlds:
         unit_path = config.units / world.unit
         want = unit_text(config, world)
@@ -398,6 +521,10 @@ def plan(config, kit):
             steps.append((world.id, "служба", f"новая служба {world.unit}, порт {world.port}"))
         elif have != want:
             steps.append((world.id, "служба", f"обновить {world.unit} (прежний файл — в резервную копию)"))
+            if not world.is_rust and running_program(status) == rust_worlds.BINARY:
+                saved = when(world.save.stat().st_mtime) if world.save.is_file() else "нет, мир будет построен заново"
+                steps.append((world.id, "внимание", f"мир вернётся на Godot: его последнее сохранение — {saved}. Всё, что "
+                                                    f"построили после переезда, останется только в {world.folder}"))
         if status["active"] and have == want:
             continue
         if status["active"]:
@@ -405,8 +532,38 @@ def plan(config, kit):
             who = "пуст" if count == 0 else ("игроков неизвестно" if count is None else f"игроков {count}")
             steps.append((world.id, "перезапуск", f"остановить с сохранением и запустить заново (сейчас {who})"))
         else:
-            first = "" if world.save.is_file() else " — мир будет построен заново (сохранения ещё нет)"
+            first = "" if world.save.is_file() or world.old_save else " — мир будет построен заново (сохранения ещё нет)"
             steps.append((world.id, "запуск", f"запустить {world.unit}{first}"))
+    if stale := stale_files(rust_updater_files(config, kit)):
+        steps.append(("обновление", "Rust", f"миры на Rust обновляются вместе с игрой, служба {RUST_UPDATER_UNIT}: записать "
+                                            + ", ".join(map(str, stale))))
+    if config.on_godot:
+        steps += godot_updater_plan(config, kit)
+    steps += head_plan(config, kit)
+    steps += moderator_plan(config, kit)
+    return steps
+
+
+def move_plan(world):
+    """Мир на Rust берёт прежнее сохранение Godot один раз. Спорный случай решает человек."""
+    if world.old_save:
+        return [(world.id, "переезд", f"открыть копию {world.old_save} на сервере Rust и, если всё хорошо, перенести мир "
+                                      f"в {world.save}. Само сохранение останется")]
+    if not world.save.is_file():
+        if world.world:
+            return [(world.id, "стоп", f"сервер на Rust не строит миры из файла {world.world}, а сохранения "
+                                       f"{world.load or world.godot_save} нет")]
+        return []
+    if not world.load and world.godot_save.is_file() and world.godot_save.stat().st_mtime > world.save.stat().st_mtime:
+        return [(world.id, "стоп", f"после переезда в мир снова играли на Godot: {world.godot_save} новее, чем {world.save}. "
+                                   f"Перенести заново — уберите папку {world.folder}, остаться на прежнем мире Rust — "
+                                   f"touch {world.save}")]
+    return []
+
+
+def godot_updater_plan(config, kit):
+    """Шаги для автообновления миров на Godot: список миров, служба и скрипт."""
+    steps = []
     want_toml = autoupdate_toml(config)
     toml_path = updater_toml_path()
     if not toml_path.is_file() or toml_path.read_text(encoding="utf-8") != want_toml:
@@ -418,8 +575,6 @@ def plan(config, kit):
     script = Path.home() / ".local/lib/glitch-core/autoupdate.py"
     if not script.is_file() or script.read_bytes() != (kit / "autoupdate.py").read_bytes():
         steps.append(("обновление", "скрипт", f"поставить {script}"))
-    steps += head_plan(config, kit)
-    steps += moderator_plan(config, kit)
     return steps
 
 
@@ -490,12 +645,20 @@ def print_plan(steps):
 # ------------------------------------------------------------------ дело
 
 def graceful_stop(world, status):
-    """Остановить мир с сохранением: файл остановки, потом — служба."""
-    if status["active"]:
+    """Остановить мир с сохранением: файл остановки, потом — служба. Серверу на Rust хватает и службы."""
+    if status["active"] and running_program(status) == rust_worlds.BINARY:
+        systemctl("stop", world.unit)
+        saved = rust_worlds.WRITTEN in journal(world.unit, status["invocation"], "-n", "40")
+        print(f"{world.id}: остановлен" + (", мир сохранён" if saved else " — в журнале нет строки о сохранении"))
+    elif status["active"]:
         world.stop_file.parent.mkdir(parents=True, exist_ok=True)
-        world.stop_file.touch()
-        pid = status["pid"]
-        if not wait_for(lambda: not (Path("/proc") / str(pid)).exists(), 40):
+
+        def is_gone():
+            # Время файла сервер сверяет по секундам: тронутый в секунду запуска он не заметит, поэтому трогаем снова.
+            world.stop_file.touch()
+            return not (Path("/proc") / str(status["pid"])).exists()
+
+        if not wait_for(is_gone, 40):
             raise RuntimeError(f"{world.unit}: процесс не вышел за 40 с после файла остановки")
         saved = f"автосохранение «{world.slot}» (остановка)" in journal(world.unit, status["invocation"], "-n", "40")
         print(f"{world.id}: остановлен" + (", мир сохранён" if saved else " — в журнале нет строки о сохранении"))
@@ -520,7 +683,10 @@ def start_and_check(config, world):
         raise RuntimeError(f"{world.unit}: мир не поднялся за 90 с. Журнал:\n{tail}")
     status = unit_status(world.unit)
     log = journal(world.unit, status["invocation"])
-    notes = [line for line in log.splitlines() if line.startswith(("МИР:", "СОЗВЕЗДИЕ:")) or "сохранение" in line]
+    if world.is_rust:
+        rust_worlds.hail("127.0.0.1", world.port)
+    told = ("МИР:", "СОЗВЕЗДИЕ:", rust_worlds.OPENED, "СЕРВЕР: сосед")
+    notes = [line for line in log.splitlines() if line.startswith(told) or "сохранение" in line]
     print(f"{world.id}: работает, порт {world.port}")
     for line in notes[:12]:
         print(f"    {line}")
@@ -553,15 +719,18 @@ def apply(config, kit, force=False):
         print("В мирах, которые надо перезапустить, кто-то есть: " + "; ".join(busy))
         print("Повторите позже или запустите с --force (игроков попросят выйти, мир сохранится).")
         return 2
+    rust_build = prepare_rust(config)
     backup = backup_dir(config)
-    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER, HEAD_UNIT, MODERATOR_UNIT]:
+    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER, RUST_UPDATER_UNIT,
+                                                          RUST_UPDATER_TIMER, HEAD_UNIT, MODERATOR_UNIT]:
         if (config.units / name).is_file():
             shutil.copy2(config.units / name, backup / name)
     print(f"Прежние файлы служб — в {backup}")
     # Автообновление не должно начаться посреди работы.
-    systemctl("stop", UPDATER_TIMER, check=False)
-    if not wait_for(lambda: systemctl("is-active", UPDATER_UNIT, check=False) != "activating", 360, 2.0):
-        raise RuntimeError("Автообновление идёт дольше шести минут — повторите позже")
+    for timer, unit in ((UPDATER_TIMER, UPDATER_UNIT), (RUST_UPDATER_TIMER, RUST_UPDATER_UNIT)):
+        systemctl("stop", timer, check=False)
+        if not wait_for(lambda: systemctl("is-active", unit, check=False) != "activating", 360, 2.0):
+            raise RuntimeError("Автообновление идёт дольше шести минут — повторите позже")
     config.links.mkdir(parents=True, exist_ok=True)
     config.units.mkdir(parents=True, exist_ok=True)
     try:
@@ -578,12 +747,15 @@ def apply(config, kit, force=False):
             fresh = not world.save.is_file()
             before = unit_path.read_text(encoding="utf-8") if unit_path.is_file() else None
             graceful_stop(world, status)
+            moving = world.old_save
             try:
+                if moving:
+                    rust_worlds.rehearse(rust_build, world.folder, world.title, moving, guest=False)
                 unit_path.write_text(want, encoding="utf-8")
                 systemctl("daemon-reload")
                 systemctl("enable", world.unit)
                 start_and_check(config, world)
-                if fresh:
+                if fresh and not world.is_rust:
                     # Новый мир: сохранения ещё нет, а автообновлению оно нужно — пишем его
                     # остановкой и поднимаем мир уже из сохранения.
                     graceful_stop(world, unit_status(world.unit))
@@ -593,6 +765,9 @@ def apply(config, kit, force=False):
             except Exception:
                 # Не вышло: мир, который работал, возвращаем на прежний файл службы.
                 systemctl("stop", world.unit, check=False)
+                if moving and world.folder.is_dir():
+                    # На Godot мир заживёт дальше, и переезжать ему потом со свежего сохранения.
+                    shutil.move(world.folder, backup / f"{world.id}-rust")
                 if before is not None:
                     unit_path.write_text(before, encoding="utf-8")
                     systemctl("daemon-reload")
@@ -603,25 +778,52 @@ def apply(config, kit, force=False):
                     unit_path.unlink(missing_ok=True)
                     systemctl("daemon-reload")
                 raise
-        # Автообновление: один скрипт на все миры.
-        script = Path.home() / ".local/lib/glitch-core/autoupdate.py"
-        script.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(kit / "autoupdate.py", script)
-        script.chmod(0o755)
-        toml_path = updater_toml_path()
-        toml_path.parent.mkdir(parents=True, exist_ok=True)
-        toml_path.write_text(autoupdate_toml(config), encoding="utf-8")
-        (config.units / UPDATER_UNIT).write_text(updater_unit_text(kit), encoding="utf-8")
-        if (kit / UPDATER_TIMER).is_file():
-            (config.units / UPDATER_TIMER).write_text((kit / UPDATER_TIMER).read_text(encoding="utf-8"), encoding="utf-8")
+        if config.on_godot:
+            install_godot_updater(config, kit)
+        for path, text in rust_updater_files(config, kit).items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
         systemctl("daemon-reload")
         install_head(config, kit)
         install_moderator(config, kit)
     finally:
-        systemctl("enable", "--now", UPDATER_TIMER, check=False)
-    print("Готово. Проверка автообновления: systemctl --user start glitch-autoupdate.service; "
-          "journalctl --user -u glitch-autoupdate.service -n 20")
+        for timer, worlds in ((UPDATER_TIMER, config.on_godot), (RUST_UPDATER_TIMER, config.on_rust)):
+            systemctl("enable" if worlds else "disable", "--now", timer, check=False)
+    print("Готово. Проверка автообновления:")
+    for unit, worlds in ((UPDATER_UNIT, config.on_godot), (RUST_UPDATER_UNIT, config.on_rust)):
+        if worlds:
+            print(f"    systemctl --user start {unit}; journalctl --user -u {unit} -n 20")
     return 0
+
+
+def prepare_rust(config):
+    """Скачать сервер на Rust и открыть на нём копию каждого мира, который переезжает. Сами миры ещё не тронуты."""
+    if not config.on_rust:
+        return None
+    current = config.rust_root / "current"
+    if not (current / rust_worlds.BINARY).is_file():
+        print(f"сервер на Rust: поставлен {rust_worlds.install(config.rust_root).name}")
+    build = current.resolve()
+    for world in config.on_rust:
+        if world.old_save:
+            with tempfile.TemporaryDirectory(prefix="mur-world-") as directory:
+                rust_worlds.rehearse(build, Path(directory) / "world", world.title, world.old_save)
+            print(f"{world.id}: сервер на Rust открыл копию мира и впустил гостя")
+    return build
+
+
+def install_godot_updater(config, kit):
+    """Автообновление миров на Godot: один скрипт на все миры."""
+    script = lib_dir() / "autoupdate.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(kit / "autoupdate.py", script)
+    script.chmod(0o755)
+    toml_path = updater_toml_path()
+    toml_path.parent.mkdir(parents=True, exist_ok=True)
+    toml_path.write_text(autoupdate_toml(config), encoding="utf-8")
+    (config.units / UPDATER_UNIT).write_text(updater_unit_text(kit), encoding="utf-8")
+    if (kit / UPDATER_TIMER).is_file():
+        (config.units / UPDATER_TIMER).write_text((kit / UPDATER_TIMER).read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def install_head(config, kit):
@@ -682,11 +884,18 @@ def show_status(config):
         count = players(world.unit, status)
         card = config.links / "worlds" / f"{world.id}.json"
         age = f"карточка {int(now - card.stat().st_mtime)} с назад" if card.is_file() else "карточки нет"
+        if running_program(status) == rust_worlds.BINARY:
+            # Рейсов между мирами на Rust ещё нет, и карточек о себе он не пишет.
+            age = "сервер на Rust"
         print(f"{world.id:<16} {state:<11} {running_tag(status) or '—':<9} порт {world.port}  "
               f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
-    timer = systemctl("is-active", UPDATER_TIMER, check=False)
-    what = "последний релиз" if config.channel == "latest" else "версия из файла канала, та, что в магазинах"
-    print(f"автообновление: таймер {timer}, канал {config.channel} — {what}")
+    if config.on_godot:
+        timer = systemctl("is-active", UPDATER_TIMER, check=False)
+        what = "последний релиз" if config.channel == "latest" else "версия из файла канала, та, что в магазинах"
+        print(f"автообновление: таймер {timer}, канал {config.channel} — {what}")
+    if config.on_rust:
+        timer = systemctl("is-active", RUST_UPDATER_TIMER, check=False)
+        print(f"миры на Rust: таймер {timer}, версия — та же, что у игр на Rust")
     key_file = Path.home() / KEEPER_ENV
     print(f"голова соседей: служба {systemctl('is-active', HEAD_UNIT, check=False)}; "
           + ("файл ключа на месте" if key_file.is_file() else f"файла {key_file} нет — постройки жребием"))
@@ -763,8 +972,9 @@ def channel_worlds(config):
 
     Сборка из магазина берёт адреса миров из этого файла (ADR-015, этап В4): сменился туннель —
     меню узнаёт адрес без новой сборки. Мир без адреса пропущен: из интернета в него не войти.
-    Адресов несколько — берётся первый: меню входит по одному."""
-    return [{"id": world.id, "addr": world.public.split("|")[0]} for world in config.worlds if world.public]
+    Адресов несколько — берётся первый: меню входит по одному. Миры на Rust сборке из магазина не открыть:
+    она на Godot."""
+    return [{"id": world.id, "addr": world.public.split("|")[0]} for world in config.on_godot]
 
 
 def channel_block(config):
@@ -1061,7 +1271,11 @@ def main(argv=None):
         print_plan(plan(config, kit))
         return 0
     if args.command == "apply":
-        return apply(config, kit, args.force)
+        try:
+            return apply(config, kit, args.force)
+        except RuntimeError as error:
+            print(f"Не вышло. {error}", file=sys.stderr)
+            return 1
     if args.command == "status":
         return show_status(config)
     if args.command == "worlds":

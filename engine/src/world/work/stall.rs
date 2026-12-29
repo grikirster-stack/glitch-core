@@ -406,8 +406,7 @@ impl GameWorld {
                 && is_grown
                 && (is_mine || !plant.by.is_empty() && is_near)
         };
-        let grove =
-            self.land.grows_rubber() && self.plants.iter().filter(counts).count() >= GROVE;
+        let grove = self.land.grows_rubber() && self.plants.iter().filter(counts).count() >= GROVE;
         if grove {
             Vec::from([Item::LATEX])
         } else {

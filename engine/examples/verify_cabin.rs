@@ -71,7 +71,7 @@ fn cabin(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
         rocket.map_or(nowhere, |rocket| rocket.cell.into()),
         rocket.map_or(0.0, |rocket| rocket.build).into(),
         rocket.map_or(0.0, |rocket| rocket.fuel).into(),
-        id(rocket.and_then(|rocket| rocket.hold)).into(),
+        id(rocket.and_then(|rocket| rocket.hold?.land())).into(),
         voyage.countdown.unwrap_or(-1.0).into(),
         voyage.flight.unwrap_or(-1.0).into(),
         voyage.flights.into(),

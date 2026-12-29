@@ -102,6 +102,8 @@ pub enum Deed {
     Paw,
     /// Поговорить с радистами у антенны.
     Aerial,
+    /// Подружиться с котёнком звезды, угостить его, спеть ему имя.
+    Pal,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -187,6 +189,8 @@ pub enum Reply {
     Neighbour,
     /// Мячик снова в рюкзаке. `false` — места там нет, и он остался лежать.
     Caught(bool),
+    /// Котёнок звезды ждёт, когда ему споют его имя: голоса выбирают в окне клиента.
+    Sings,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -306,6 +310,11 @@ impl GameWorld {
     }
 
     fn find_thing(&self, aim: Cell, points: bool) -> Option<Target> {
+        // Пока с котёнком звезды не подружились, E рядом с ним — ему, а не лампе и не сундуку.
+        let pal = self.pal_target();
+        if pal.is_some() && self.pal.as_ref().is_some_and(|pal| !pal.is_friend) {
+            return pal;
+        }
         let bell = self.bell_at_hand();
         // Снизу стучат и ждут ответа: сундук вплотную к столбику E не отбирает, пока на него не показали.
         let called = bell.filter(|&(away, _)| self.knock_waits() && !self.is_core_nearer(away));
@@ -440,12 +449,19 @@ impl GameWorld {
         let idle = || self.nearest(idle).map(|(_, target)| target);
         working
             .or(paw)
+            .or(pal)
             .or_else(aerial)
             .or_else(ripe)
             .or_else(grave)
             .or_else(fountain)
             .or_else(idle)
             .or(spot.map(|(_, target)| target))
+    }
+
+    fn pal_target(&self) -> Option<Target> {
+        let (x, y) = cell_of(self.pal_at_hand()?);
+        let (cell, deed) = (Cell { x, y }, Deed::Pal);
+        Some(Target { cell, deed })
     }
 
     fn paw_at_hand(&self) -> Option<Target> {
@@ -732,6 +748,7 @@ impl GameWorld {
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
+            Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
             Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
@@ -846,6 +863,10 @@ impl GameWorld {
                     self.ask_aerial();
                 }
                 return None;
+            }
+            (Deed::Pal, _) => {
+                key.used = true;
+                return if fresh { self.ask_pal() } else { None };
             }
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;

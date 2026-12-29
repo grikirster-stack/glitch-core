@@ -9,6 +9,8 @@
                          та же сборка, — поэтому мир ждёт магазин, а не бежит за каждым релизом.
 
 Назад версию скрипт не откатывает: в канале версия старее установленной — мир остаётся как есть.
+
+Миры на сервере Rust обновляет rust_worlds.py. Переключение, копии и откат у них общие — отсюда.
 """
 
 import argparse
@@ -31,6 +33,8 @@ from pathlib import Path
 
 REPOSITORY = "grikirster-stack/glitch-core"
 BINARY = "glitch-core.x86_64"
+# Так кончается имя архива с сервером на Rust: он есть только в выпусках игры на Rust.
+RUST_SERVER = "-server-linux-x86_64.tar.gz"
 # Каналы версий: «latest» — последний релиз, остальные — файл channels/<имя>.json в репозитории.
 CHANNELS = ("latest", "stable")
 CHANNEL_FORMAT = "glitch-channel/1"
@@ -48,6 +52,8 @@ PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игр�
 PREVIEW_WAIT = 60   # копия мира на временном порту
 READY_WAIT = 120    # рабочая служба после переключения: все миры стартуют разом
 PROBE_WAIT = 60     # контрольный клиент: поднять игру, войти и получить мир
+# Начатое переключение. Оборвалось — следующая проверка вернёт прежнюю сборку.
+TRANSACTION = ".update-transaction.json"
 # Ответы GitHub, после которых стоит просто спросить позже: лимит запросов и сбои его серверов.
 # Остальные (404 — нет файла канала или тега) — настоящая ошибка настроек: пусть падает.
 OFFLINE_HTTP = (403, 429, 500, 502, 503, 504)
@@ -58,6 +64,9 @@ class World:
     unit: str
     data: Path
     slot: str
+
+    # Программа в папке сборки. Без аннотации: это не поле.
+    binary = BINARY
 
     @property
     def home(self):
@@ -74,10 +83,14 @@ class World:
         return self.home / f"save_{self.slot}.sav"
 
     def loaded(self, log, port, places):
-        return (
-            f"загружено сохранение «{self.slot}»" in log
-            and any((int(p), int(n)) == (port, places) for p, n in re.findall(READY, log, re.M))
-        )
+        return f"загружено сохранение «{self.slot}»" in log and is_open(log, port, places)
+
+    def saved(self, log):
+        """Сказал ли мир перед выходом, что записался."""
+        return f"автосохранение «{self.slot}» (остановка)" in log
+
+    def probe(self, build, host, port):
+        probe(build, host, port)
 
 
 @dataclass(frozen=True)
@@ -94,6 +107,10 @@ class RunningWorld:
 class Release:
     tag: str
     digest: str
+
+
+def is_open(log, port, places):
+    return any((int(p), int(n)) == (port, places) for p, n in re.findall(READY, log, re.M))
 
 
 def version(tag):
@@ -140,7 +157,10 @@ def offline_reason(error):
 
 
 def latest_release():
-    return release_of(fetch_json(f"https://api.github.com/repos/{REPOSITORY}/releases/latest"))
+    """Последний релиз. None — это уже игра на Rust: миру на Godot она не подходит."""
+    release = fetch_json(f"https://api.github.com/repos/{REPOSITORY}/releases/latest")
+    is_rust = any(asset["name"].endswith(RUST_SERVER) for asset in release["assets"])
+    return None if is_rust else release_of(release)
 
 
 def channel_build(data, channel):
@@ -438,7 +458,7 @@ def deploy(root, games, build, transaction):
         systemctl("stop", *units)
         for game in games:
             world = game.world
-            if f"автосохранение «{world.slot}» (остановка)" not in journal(world, game.invocation, "-n", "30"):
+            if not world.saved(journal(world, game.invocation, "-n", "30")):
                 raise RuntimeError(f"{world.unit}: журнал не подтвердил сохранение при остановке")
             clone(world.data, backup / world.unit)
         (backup / "previous-version").write_text(state["previous"] + "\n")
@@ -449,13 +469,16 @@ def deploy(root, games, build, transaction):
         for game in games:
             def ready():
                 status = service_status(game.world)
-                return (status["ActiveState"] == "active"
-                        and (Path("/proc") / status["MainPID"] / "exe").resolve() == build / BINARY
+                try:
+                    program = (Path("/proc") / status["MainPID"] / "exe").resolve()
+                except OSError:   # процесс только что вышел, служба запустит его снова
+                    return False
+                return (status["ActiveState"] == "active" and program == build / game.world.binary
                         and game.world.loaded(journal(game.world, status["InvocationID"]), game.port, game.places))
 
             wait_for(ready, READY_WAIT, f"{game.world.unit}: новая служба не подтвердила загрузку сохранения")
             host = {"*": "127.0.0.1", "0.0.0.0": "127.0.0.1", "::": "::1"}.get(game.bind, game.bind)
-            probe(build, host, game.port)
+            game.world.probe(build, host, game.port)
     except BaseException:
         recover(root, worlds, transaction)
         raise
@@ -464,8 +487,7 @@ def deploy(root, games, build, transaction):
 
 
 def update(root, worlds, channel="latest"):
-    transaction = root / ".update-transaction.json"
-    recover(root, worlds, transaction)
+    recover(root, worlds, root / TRANSACTION)
     current = (root / "current").resolve(strict=True)
     if current.parent != root / "releases" or not (current / BINARY).is_file():
         raise RuntimeError("current должен указывать на установленную сборку в releases")
@@ -477,6 +499,9 @@ def update(root, worlds, channel="latest"):
             raise
         print(f"Нет связи с GitHub: {reason}. Миры не тронуты — проверю снова через пять минут")
         return
+    if release is None:
+        print(f"Установлена {current.name}. Последний выпуск — игра на Rust: мирам на Godot обновляться не на что")
+        return
     if version(release.tag) <= version(current.name):
         if channel == "latest":
             print(f"Установлена {current.name}, свежий релиз {release.tag}. Обновление не нужно")
@@ -486,6 +511,13 @@ def update(root, worlds, channel="latest"):
         else:
             print(f"Установлена {current.name} — версия канала «{channel}». Обновление не нужно")
         return
+    roll_out(root, worlds, release, running_world, stage, preview)
+
+
+def roll_out(root, worlds, release, inspect, stage, preview):
+    """Поставить выпуск, если в мирах пусто: скачать, открыть им копию каждого мира и переключить все миры разом.
+
+    inspect, stage и preview — свои у миров на Godot и у миров на Rust."""
     retry_file = root / ".update-retry.json"
     if retry_file.exists():
         retry = json.loads(retry_file.read_text())
@@ -494,7 +526,7 @@ def update(root, worlds, channel="latest"):
             return
     games = []
     for world in worlds:
-        game = running_world(root, world)
+        game = inspect(root, world)
         if game is None:
             return
         games.append(game)
@@ -502,28 +534,33 @@ def update(root, worlds, channel="latest"):
         build = stage(root, release)
         for game in games:
             preview(build, game)
-        deploy(root, games, build, transaction)
+        deploy(root, games, build, root / TRANSACTION)
     except Exception:
         write_json(retry_file, {"digest": release.digest, "until": time.time() + 3600})
         raise
     retry_file.unlink(missing_ok=True)
 
 
-def main():
+def alone(root, work):
+    """Одна проверка за раз."""
     import fcntl
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("config", type=Path, help="путь к конфигурации TOML")
-    args = parser.parse_args()
-    root, worlds = settings(args.config)
-    channel = channel_of(args.config)
     with (root / ".update-lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             print("Проверка обновлений уже идёт")
             return
-        update(root, worlds, channel)
+        work()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("config", type=Path, help="путь к конфигурации TOML")
+    args = parser.parse_args()
+    root, worlds = settings(args.config)
+    channel = channel_of(args.config)
+    alone(root, lambda: update(root, worlds, channel))
 
 
 if __name__ == "__main__":

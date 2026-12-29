@@ -1,13 +1,14 @@
 //! Что видно в телескоп: какие края уже можно разглядеть, что о них написать под линзой, и желание
 //! на падающую звезду (scripts/ui/telescope_view.gd). Саму линзу рисует [`crate::telescope`].
 
-use super::{cargo, next, place, words::land, GameWorld, Hitch, TASKS};
+use super::{next, place, words::land, GameWorld, Hitch, Port, TASKS};
 use crate::{
+    afar::Name,
     catalog::Rgba,
     echo::{song::SCALE, tone},
     telescope::{
         answer::{Gate, Voices},
-        Choir, News, Shot, View,
+        Beacon, Choir, News, Shot, View,
     },
     terrain::Biome,
 };
@@ -24,18 +25,58 @@ pub enum Guide {
     Stargazer,
 }
 
-/// Что написано под линзой о крае, который разглядывают.
+/// На что смотрит линза: край Мурры или звезда. Имени у звезды может ещё не быть.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Spot {
+    Land(Biome),
+    Star(Option<Name>),
+}
+
+impl From<Biome> for Spot {
+    fn from(land: Biome) -> Self {
+        Self::Land(land)
+    }
+}
+
+impl From<Port> for Spot {
+    fn from(port: Port) -> Self {
+        match port {
+            Port::Land(land) => Self::Land(land),
+            Port::Star(name) => Self::Star(Some(name)),
+        }
+    }
+}
+
+impl Spot {
+    /// Куда отсюда полетит котолёт. `None` — к звезде без имени дороги нет.
+    pub fn port(self) -> Option<Port> {
+        match self {
+            Self::Land(land) => Some(Port::Land(land)),
+            Self::Star(name) => name.map(Port::Star),
+        }
+    }
+}
+
+/// Что предлагает кнопка под рассказом.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Offer {
+    /// «Летим туда!»: туда летают, но сейчас курс не на это место.
+    Fly,
+    /// Дать звезде имя.
+    Name,
+}
+
+/// Что написано под линзой о месте, которое разглядывают.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sighting {
-    pub name: &'static str,
-    /// Край уже можно разглядеть.
+    pub name: String,
+    /// Его уже можно разглядеть.
     pub is_known: bool,
     /// Что там, были ли мы там и пускают ли туда.
     pub story: String,
     /// Груз для полёта. Пусто — туда не летают.
     pub cargo: String,
-    /// Туда летают, но сейчас курс не на него: пора показать «Летим туда!».
-    pub calls: bool,
+    pub offer: Option<Offer>,
 }
 
 impl GameWorld {
@@ -137,14 +178,31 @@ impl GameWorld {
         Some((land(from)[0], self.land.lore.crew[author].callsign))
     }
 
-    /// Что покажет линза, если навести её на этот край. `time` — часы рисунка.
-    pub fn view(&self, chosen: Biome, time: f64, shot: Option<Shot>) -> View {
+    /// Всё, на что можно навести линзу, по кругу: края, звезда, которая стучит, и звёзды-друзья, новые
+    /// первыми.
+    pub fn sights(&self) -> Vec<Spot> {
+        let lands = Biome::ALL.into_iter().map(Spot::Land);
+        let nameless = self.can_name_star().then_some(Spot::Star(None));
+        let stars = self.star_names().map(|name| Spot::Star(Some(name)));
+        lands.chain(nameless).chain(stars).collect()
+    }
+
+    /// Что покажет линза, если навести её сюда. `time` — часы рисунка.
+    pub fn view(&self, chosen: impl Into<Spot>, time: f64, shot: Option<Shot>) -> View {
+        let (chosen, star) = match chosen.into() {
+            Spot::Land(land) => (Some(land), None),
+            Spot::Star(name) => {
+                let color = name.map_or(0, |name| name.notes()[0]);
+                (None, Some(Beacon { color, light: 0.0 }))
+            }
+        };
         View {
             time,
             is_night: self.has_stars(),
-            here: self.land.biome,
+            here: self.harbour().land(),
             target: self.destination(),
             chosen,
+            star,
             visited: Biome::ALL.map(|land| self.voyage.visited.contains(&land)),
             known: Biome::ALL.map(|land| self.is_sighted(land)),
             open: Biome::ALL.map(|land| self.can_fly(land)),
@@ -158,7 +216,9 @@ impl GameWorld {
     /// Почему в этот край пока не полететь. `None` — дальше краёв нет.
     pub(super) fn shut_words(&self, to: Option<Biome>) -> String {
         let voyage = &self.voyage;
-        if to == Some(self.land.biome) {
+        if self.is_star() {
+            "отсюда летают только домой".into()
+        } else if to == Some(self.land.biome) {
             "мы здесь".into()
         } else if self.laps() {
             "этот сервер живёт в одном краю — котолёт летает над своей планетой".into()
@@ -170,10 +230,23 @@ impl GameWorld {
         }
     }
 
-    pub fn sighting(&self, to: Biome) -> Sighting {
+    /// То же и о звезде: к ней летают из дома.
+    pub(super) fn shut_port_words(&self, to: Port) -> String {
+        match to {
+            Port::Land(to) => self.shut_words(Some(to)),
+            to if to == self.harbour() => "мы здесь".into(),
+            Port::Star(_) => "к звёздам летают из Мурграда".into(),
+        }
+    }
+
+    pub fn sighting(&self, to: impl Into<Spot>) -> Sighting {
+        let to = match to.into() {
+            Spot::Land(to) => to,
+            Spot::Star(name) => return self.star_sighting(name),
+        };
         let [name, blurb] = land(to);
         let (is_known, opens) = (self.is_sighted(to), self.can_fly(to));
-        let story = if to == self.land.biome {
+        let story = if self.harbour() == to.into() {
             format!("Мы здесь — {blurb}")
         } else if !is_known {
             "Его ещё не разглядеть — сначала открой ближние края".into()
@@ -186,27 +259,70 @@ impl GameWorld {
         };
         Sighting {
             name: if is_known {
-                name
+                name.into()
             } else {
-                "Далёкий край"
+                "Далёкий край".into()
             },
             is_known,
             story,
-            cargo: self.course_cargo(to),
-            calls: opens && self.destination() != Some(to),
+            cargo: self.course_cargo(to.into()),
+            offer: self.flight_offer(to.into()),
         }
     }
 
-    /// Груз для полёта в этот край. Пока склад собирает как раз его — сколько уже лежит.
-    fn course_cargo(&self, to: Biome) -> String {
+    fn flight_offer(&self, to: Port) -> Option<Offer> {
+        (self.can_fly(to) && self.course() != Some(to)).then_some(Offer::Fly)
+    }
+
+    /// Что видно у звезды. Первый слог её имени — край, на который похож её мир.
+    fn star_sighting(&self, name: Option<Name>) -> Sighting {
+        let Some(name) = name else {
+            let is_night = self.has_stars();
+            let story = if is_night {
+                "Она отвечает на твой стук. Там кто-то живёт! Как зовут эту звезду?"
+            } else {
+                "Днём звёзд не видно. Приходи вечером: у этой ещё нет имени."
+            };
+            return Sighting {
+                name: "Без имени".into(),
+                is_known: true,
+                story: story.into(),
+                cargo: String::new(),
+                offer: is_night.then_some(Offer::Name),
+            };
+        };
+        let to = Port::Star(name);
+        let story = if to == self.harbour() {
+            "Мы здесь! А Мурра отсюда — клубочек на небе.".into()
+        } else if self.afar.is_friend(name) {
+            "Там живёт твой друг. Его колокольчик звенит на Большом дереве.".into()
+        } else {
+            let [like, _] = land(name.land());
+            format!("Там кто-то стучит и ждёт гостей. Похоже на «{like}»!")
+        };
+        let story = if to == self.harbour() || self.can_fly(to) {
+            story
+        } else {
+            format!("{story} К звёздам летают из Мурграда.")
+        };
+        Sighting {
+            name: name.title(),
+            is_known: true,
+            story,
+            cargo: self.course_cargo(to),
+            offer: self.flight_offer(to),
+        }
+    }
+
+    /// Груз для полёта туда. Пока склад собирает как раз его — сколько уже лежит.
+    fn course_cargo(&self, to: Port) -> String {
         let voyage = &self.voyage;
         if !self.can_fly(to) {
             return String::new();
-        } else if self.destination() == Some(to) && voyage.board.is_some() {
+        } else if self.course() == Some(to) && voyage.board.is_some() {
             return format!("Груз на складе: {}", self.cargo_words());
         }
-        let known = voyage.visited.contains(&to);
-        let list = cargo::list(to, known, self.land.biome).into_iter();
+        let list = self.cargo_for(to).into_iter();
         let list = list.map(|(item, count)| {
             let name = self.catalog.item_name(item).to_lowercase();
             format!("{name} {count}")
@@ -217,7 +333,14 @@ impl GameWorld {
 
     /// Что скажут у линзы. Пока разглядывают Город, важнее редкость в его лавках, но если курс уже на
     /// него, компьютер говорит о старте.
-    pub fn guide_words(&self, guide: Guide, chosen: Biome) -> String {
+    pub fn guide_words(&self, guide: Guide, chosen: impl Into<Spot>) -> String {
+        let chosen = match chosen.into() {
+            Spot::Land(chosen) => chosen,
+            Spot::Star(name) => {
+                let star = self.star_guide_words(guide, name);
+                return star.unwrap_or_else(|| self.guide_words(guide, Biome::Meadow));
+            }
+        };
         let is_bound = guide == Guide::Computer && self.destination() == Some(chosen);
         // С сервера в Город не слетать.
         if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.laps() {
@@ -227,6 +350,27 @@ impl GameWorld {
             Guide::Computer => self.computer_words(),
             Guide::Stargazer => self.stargazer_words(chosen),
         }
+    }
+
+    /// Что скажут о звезде. `None` — то же, что и всегда: о грузе, заправке и старте.
+    fn star_guide_words(&self, guide: Guide, name: Option<Name>) -> Option<String> {
+        let words = match (guide, name) {
+            (_, None) if !self.has_stars() => return None,
+            (Guide::Stargazer, None) => {
+                "Мур! Выбери три голоса — и сложится имя. Оно и решит, какой там мир!"
+            }
+            (Guide::Computer, None) => "Бип! Новая точка на карте. Имя: пусто. Нужны три слога!",
+            (_, Some(name)) if self.course() == Some(Port::Star(name)) => return None,
+            (_, Some(name)) if !self.can_fly(Port::Star(name)) => return None,
+            (Guide::Stargazer, Some(name)) if self.afar.is_friend(name) => {
+                "Загляни к другу в гости! Он обрадуется."
+            }
+            (Guide::Stargazer, Some(_)) => {
+                "Собери гостинцы — и лети! Кто там живёт, слышно по стуку."
+            }
+            (Guide::Computer, Some(_)) => "Бип! Звезда на карте. Жми «Летим туда!»",
+        };
+        Some(words.into())
     }
 
     /// Звёздочка: что делать дальше, чтобы котолёт полетел. Днём она зовёт прийти ночью, пока
@@ -239,9 +383,9 @@ impl GameWorld {
             "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску \
              склада и сундуки рядом!"
         } else if voyage.board.is_none() {
-            let [name, _] = land(self.destination().unwrap_or(chosen));
+            let way = self.course().unwrap_or(chosen.into()).way();
             return format!(
-                "Котолёт полетит в «{name}», если собрать груз. Поставь доску склада и сундуки рядом!"
+                "Котолёт полетит {way}, если собрать груз. Поставь доску склада и сундуки рядом!"
             );
         } else if self.is_loaded() {
             "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
@@ -262,11 +406,11 @@ impl GameWorld {
 
     /// Бортовой компьютер котолёта: куда летим и что держит старт.
     fn computer_words(&self) -> String {
-        let Some(to) = self.destination() else {
+        let Some(to) = self.course() else {
             let why = self.shut_words(next(self.land.biome));
             return format!("Бип! Лететь пока некуда: {why}");
         };
-        let [name, _] = land(to);
+        let name = to.name();
         let why = self.launch_hitch().map(Hitch::words);
         if self.laps() {
             let why = why.unwrap_or("Кто на борту — летит. Красная кнопка!".into());

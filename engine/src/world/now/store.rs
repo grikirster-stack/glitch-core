@@ -8,9 +8,9 @@ use crate::{
     terrain::Biome,
     world::{
         garden::CHOP_REACH,
-        voyage::{flight::COUNTDOWN, next, siege::CORE, words::land, STORE},
+        voyage::{flight::COUNTDOWN, next, siege::CORE, STORE},
         work::words::plural,
-        GameWorld, Line, Rocket, VolcanoPhase,
+        GameWorld, Line, Port, Rocket, VolcanoPhase,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -82,10 +82,9 @@ impl GameWorld {
         if self.rainbow.hold.is_some() {
             return None;
         }
-        let to = self.destination();
+        let to = self.course();
         let title = to.map_or("Котолёт".into(), |to| {
-            let [name, _] = land(to);
-            format!("Котолёт → «{name}»")
+            format!("Котолёт → «{}»", to.name())
         });
         let title = if self.laps() {
             "Котолёт: облёт планеты".into()
@@ -151,7 +150,7 @@ impl GameWorld {
         voyage.flight.is_some()
             || self.is_loaded()
             || self.closed_land().is_some()
-            || self.destination().is_some_and(is_due)
+            || self.course().is_some_and(is_due)
     }
 
     /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
@@ -163,23 +162,24 @@ impl GameWorld {
         let voyage = &self.voyage;
         let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
         let is_free = voyage.target.is_none() && voyage.board.is_none();
-        further.filter(|_| is_free || self.destination().is_none())
+        further.filter(|_| is_free || self.course().is_none())
     }
 
     /// Пора ли ставить доску склада. Старый мир, где собирали сигнал, сперва доводят до конца.
-    fn is_store_due(&self, to: Biome) -> bool {
+    fn is_store_due(&self, to: Port) -> bool {
         let voyage = &self.voyage;
         let built = voyage.rocket.is_some();
         let begun = built || voyage.flights > 0 || self.land.biome != Biome::Meadow;
         // Новых краёв не осталось, а обратно не зовут.
-        let back = !built && voyage.target.is_none() && voyage.visited.contains(&to);
+        let been = to.land().is_some_and(|to| voyage.visited.contains(&to));
+        let back = !built && voyage.target.is_none() && been;
         (begun || self.leads_voyage()) && !back
     }
 
     // ------------------------------------------------------------------ КОТОЛЁТ
 
     /// Груз в трюме: заправить котолёт дугами ядра, отстоять ночь и лететь.
-    fn rocket_card(&mut self) -> Card {
+    pub(super) fn rocket_card(&mut self) -> Card {
         let core = Item::RAINBOW_CORE;
         let rocket = self.voyage.rocket.as_ref();
         let place = rocket.map_or(self.land.camp, |rocket| rocket.cell);
@@ -359,8 +359,8 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГРУЗ
 
-    /// Доска стоит: собрать груз на рейс в край `to`, отнести его и строить котолёт.
-    fn store_card(&mut self, board: Cell, to: Biome) -> Card {
+    /// Доска стоит: собрать груз на рейс, отнести его и строить котолёт.
+    fn store_card(&mut self, board: Cell, to: Port) -> Card {
         let at = middle(board);
         if self.voyage.ready {
             let text = if self.voyage.rocket.is_some() {

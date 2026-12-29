@@ -29,6 +29,31 @@ pub(crate) const FUR: [Rgba; 4] = [
 ];
 const STRIPE: Rgba = Rgba::opaque(0x1F4F4E);
 const TIP: Rgba = Rgba::opaque(0xDDEFE2);
+
+/// Шубка спящей кошки: четыре тона, от тёмного к светлому, полоски на хвосте и его кончик.
+#[derive(Clone, Copy)]
+struct Fur {
+    tones: [Rgba; 4],
+    stripe: Rgba,
+    tip: Rgba,
+}
+
+const MURRA: Fur = Fur {
+    tones: FUR,
+    stripe: STRIPE,
+    tip: TIP,
+};
+
+impl Fur {
+    /// Шубка звезды этого цвета.
+    fn of(color: Rgba) -> Self {
+        Self {
+            tones: [0.5, 0.36, 0.22, 0.08].map(|dark| color.darkened(dark)),
+            stripe: color.darkened(0.62),
+            tip: color.lightened(0.7),
+        }
+    }
+}
 const EAR: Rgba = Rgba::opaque(0xE79AA8);
 const OUT: Rgba = Rgba::opaque(0x2A1E24);
 /// Край, которого ещё не разглядеть, и знак вопроса на нём.
@@ -145,8 +170,46 @@ pub(crate) fn paint(radius: f64, sight: &Sight) -> Image {
         stamp(&mut image, corner, sight.seen[i].then_some(land));
     }
     if sight.is_cat {
-        wake(&mut image, half, size);
+        wake(&mut image, half, size, &MURRA);
     }
+    image
+}
+
+/// Звезда вблизи: такая же спящая кошка, только без краёв и своего цвета. Радиус — в точках картинки, серединка —
+/// посередине.
+pub(crate) fn paint_star(radius: i32, color: Rgba) -> Image {
+    paint_far(radius, &Fur::of(color))
+}
+
+/// Мурра, какой её видно со звезды: клубочек своего цвета, а края отсюда не разглядеть.
+pub(crate) fn paint_murra(radius: i32) -> Image {
+    paint_far(radius, &MURRA)
+}
+
+fn paint_far(radius: i32, fur: &Fur) -> Image {
+    let size = 1.0 / f64::from(radius);
+    let half = -floor(-(ROOM / size));
+    let mut image = Image::new(half * 2, half * 2);
+    let noise = Value::new(4242);
+    for y in -half..half {
+        for x in -half..half {
+            let at = middle(x, y) * size;
+            let far = at.length();
+            let hair = ((at.angle() + PI) * f64::from(radius)) as i32;
+            let rim = 0.988 + 0.035 * grain(hair, 3);
+            if far > rim {
+                continue;
+            }
+            let color = lit(coat(at, (x, y), fur, &noise), at, (x, y));
+            let color = if far > rim - 0.04 {
+                color.lerp(OUT, 0.45)
+            } else {
+                color
+            };
+            image.set(x + half, y + half, color);
+        }
+    }
+    wake(&mut image, half, size, fur);
     image
 }
 
@@ -155,12 +218,32 @@ fn middle(x: i32, y: i32) -> Vec2 {
     Vec2::new(f64::from(x) + 0.5, f64::from(y) + 0.5)
 }
 
+/// Шерсть закручена вокруг серединки.
+fn coat(at: Vec2, (x, y): (i32, i32), fur: &Fur, noise: &Value) -> Rgba {
+    let (turn, far) = (at.angle(), at.length());
+    let tone = noise.at(turn * 7.0 + far * 9.0, far * 13.0) * 0.375 + 0.375;
+    let tone = tone + 0.25 * grain(x, y);
+    fur.tones[((tone * 4.0) as i32).clamp(0, 3) as usize]
+}
+
+/// Свет сверху слева, ступенями.
+fn lit(color: Rgba, at: Vec2, (x, y): (i32, i32)) -> Rgba {
+    let far = at.length();
+    let [side, top, front] = LIGHT;
+    let bulge = sqrt((1.0 - far * far).max(0.0));
+    let shine = at.x() * side + at.y() * top + bulge * front + 0.07 * f64::from((x + y) & 1);
+    let (_, bright) = STEPS
+        .into_iter()
+        .find(|&(step, _)| shine > step)
+        .unwrap_or(STEPS[4]);
+    let lit = |part: f32| (f64::from(part) * bright).min(1.0) as f32;
+    Rgba::rgb(lit(color.r), lit(color.g), lit(color.b))
+}
+
 /// Шерсть, на ней пятно края, а потом свет.
 fn ground(at: Vec2, (x, y): (i32, i32), sight: &Sight, noise: &Value) -> Rgba {
-    let (turn, far) = (at.angle(), at.length());
-    let fur = noise.at(turn * 7.0 + far * 9.0, far * 13.0) * 0.375 + 0.375;
-    let fur = fur + 0.25 * grain(x, y);
-    let mut color = FUR[((fur * 4.0) as i32).clamp(0, 3) as usize];
+    let turn = at.angle();
+    let mut color = coat(at, (x, y), &MURRA, noise);
     let sector = round((turn - FIRST) / TAU * 8.0).rem_euclid(8);
     let i = sector as usize;
     let ragged = noise.at(at.x() * 9.0 + f64::from(sector) * 7.0, at.y() * 9.0) * 0.18;
@@ -189,15 +272,7 @@ fn ground(at: Vec2, (x, y): (i32, i32), sight: &Sight, noise: &Value) -> Rgba {
             color = color.darkened(0.25);
         }
     }
-    let [side, top, front] = LIGHT;
-    let bulge = sqrt((1.0 - far * far).max(0.0));
-    let shine = at.x() * side + at.y() * top + bulge * front + 0.07 * f64::from((x + y) & 1);
-    let (_, bright) = STEPS
-        .into_iter()
-        .find(|&(step, _)| shine > step)
-        .unwrap_or(STEPS[4]);
-    let lit = |part: f32| (f64::from(part) * bright).min(1.0) as f32;
-    Rgba::rgb(lit(color.r), lit(color.g), lit(color.b))
+    lit(color, at, (x, y))
 }
 
 /// Значок края посередине пятна, вокруг него тёмный контур. У неизвестного — «?».
@@ -230,7 +305,7 @@ fn stamp(image: &mut Image, (left, top): (i32, i32), land: Option<Biome>) {
 
 /// Письмо из Костяного края: Мурра — кошка, спит клубком. Ушки над верхним краем и хвост вдоль
 /// нижнего, с тёмным контуром.
-fn wake(image: &mut Image, half: i32, size: f64) {
+fn wake(image: &mut Image, half: i32, size: f64, fur: &Fur) {
     let mut fresh = BTreeSet::new();
     for y in -half..half {
         for x in -half..half {
@@ -238,7 +313,7 @@ fn wake(image: &mut Image, half: i32, size: f64) {
             if at.length() < 0.8 {
                 continue;
             }
-            if let Some(color) = ear(at, (x, y)).or_else(|| tail(at, (x, y))) {
+            if let Some(color) = ear(at, (x, y), fur).or_else(|| tail(at, (x, y), fur)) {
                 image.set(x + half, y + half, color);
                 fresh.insert((x, y));
             }
@@ -260,7 +335,7 @@ fn dot_product(a: Vec2, b: Vec2) -> f64 {
     f64::from(a.x * b.x + a.y * b.y)
 }
 
-fn ear(at: Vec2, (x, y): (i32, i32)) -> Option<Rgba> {
+fn ear(at: Vec2, (x, y): (i32, i32), fur: &Fur) -> Option<Rgba> {
     if at.length() < EAR_ROOT || at.y > 0.0 {
         return None;
     }
@@ -276,12 +351,12 @@ fn ear(at: Vec2, (x, y): (i32, i32)) -> Option<Rgba> {
         Some(if high > 0.12 && high + wide * 1.7 < 0.72 {
             EAR.darkened(0.12 * grain(x, y))
         } else {
-            FUR[1 + (grain(x, y) * 2.99) as usize]
+            fur.tones[1 + (grain(x, y) * 2.99) as usize]
         })
     })
 }
 
-fn tail(at: Vec2, (x, y): (i32, i32)) -> Option<Rgba> {
+fn tail(at: Vec2, (x, y): (i32, i32), fur: &Fur) -> Option<Rgba> {
     let (turn, far) = (at.angle(), at.length());
     let (from, to) = TAIL;
     if !(from..=to).contains(&turn) {
@@ -303,12 +378,12 @@ fn tail(at: Vec2, (x, y): (i32, i32)) -> Option<Rgba> {
         return None;
     }
     if along > 0.88 {
-        return Some(TIP.darkened(0.1 * grain(x, y)));
+        return Some(fur.tip.darkened(0.1 * grain(x, y)));
     }
     let color = if (along * 13.0) as i32 % 2 == 0 {
-        STRIPE
+        fur.stripe
     } else {
-        FUR[1 + (grain(x, y) * 1.99) as usize]
+        fur.tones[1 + (grain(x, y) * 1.99) as usize]
     };
     let lit = far > line + wide * 0.2;
     Some(if lit { color.lightened(0.08) } else { color })

@@ -1,6 +1,6 @@
 //! Перевод принадлежит окну, а не миру. Словарю передают ключ игры до подстановки имён и чисел;
 //! введённое игроком слово (даже «Назад») само по себе не ключ. Нет перевода — остаётся русский.
-use mur_glitch_core::{godot::Variant, lore::Tongue};
+use mur_glitch_core::{echo::song::SYLLABLES, godot::Variant, lore::Tongue};
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -430,6 +430,24 @@ impl Lang {
             .or_else(|| self.spoken(text, depth))
             .or_else(|| self.tallied(text, depth))
             .or_else(|| self.raised_shape(text, depth))
+            .or_else(|| self.song(text))
+    }
+
+    /// Имя из слогов: «Мур-ви-лу» поют на любом языке его слогами. `None` — это не имя.
+    pub fn song(self, name: &str) -> Option<String> {
+        let mut notes = Vec::new();
+        for part in name.split('-') {
+            let syllable = SYLLABLES
+                .iter()
+                .find(|syllable| syllable.to_lowercase() == part.to_lowercase())?;
+            let word = self.text(syllable);
+            notes.push(if notes.is_empty() {
+                word.to_owned()
+            } else {
+                self.lower_first(word)
+            });
+        }
+        Some(notes.join("-"))
     }
 
     /// Строка словаря со вставками: «Глава %d. %s». Сами вставки тоже переводятся.
@@ -535,12 +553,12 @@ impl Lang {
         Some(format!("{}{sign}{count}", self.say_at(thing, depth)?))
     }
 
-    /// Сырьё и счёт, как на карточке «Сейчас»: «Медная руда 2/3».
+    /// Сырьё и счёт, как на карточке «Сейчас»: «Медная руда 2/3», или груз для полёта: «бревно 12».
     fn tallied(self, text: &str, depth: usize) -> Option<String> {
         let (thing, count) = text.rsplit_once(' ')?;
-        let (have, need) = count.split_once('/')?;
         let is_number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
-        if !is_number(have) || !is_number(need) {
+        let mut parts = count.splitn(2, '/');
+        if !parts.all(is_number) {
             return None;
         }
         Some(format!("{} {count}", self.say_at(thing, depth)?))

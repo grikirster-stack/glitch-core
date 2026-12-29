@@ -2,7 +2,7 @@
 //! не пустить котика и точат щит, а крепость вокруг убавляет их отряд. Правила — раздел «Заправка и
 //! крепость» в scripts/world/voyage.gd.
 
-use super::{GameWorld, VoyageEvent};
+use super::{GameWorld, Port, VoyageEvent};
 use crate::{
     body::center,
     catalog::{
@@ -20,8 +20,10 @@ use crate::{
 };
 use alloc::{format, string::String, vec::Vec};
 
-/// Столько секунд наполняется бак.
+/// Столько секунд наполняется бак, а к звезде — вот столько: котёнок Мурры знает, что котолёт вернётся, и
+/// никто его не держит.
 pub(super) const FILL: f64 = 90.0;
+const SEND_OFF: f64 = 20.0;
 /// Ядро заряжает котолёт не дальше стольких клеток от него.
 pub(in crate::world) const CORE: i32 = 16;
 /// Для рейса в знакомый край хватает трёх дуг, для нового нужны все.
@@ -172,8 +174,12 @@ impl GameWorld {
             let siege = &mut self.voyage.siege;
             (siege.wait, siege.fort, siege.rank) = (COUNT, fort, rank.unwrap_or(0));
         }
-        let to = self.destination();
-        let known = to.is_some_and(|to| self.voyage.visited.contains(&to));
+        let to = self.course();
+        let is_star = matches!(to, Some(Port::Star(_)));
+        let known = match to {
+            Some(Port::Land(to)) => self.voyage.visited.contains(&to),
+            _ => is_star,
+        };
         let core = self.rainbow.cell.is_some_and(|cell| {
             (cell.x - place.x).abs() <= CORE && (cell.y - place.y).abs() <= CORE
         });
@@ -201,7 +207,13 @@ impl GameWorld {
         if !siege.fuels {
             // Без груза никто не улетает: дуги зажгли ради сигнала.
             if lit && rocket.build >= 1.0 && loaded {
-                self.begin_siege();
+                if is_star {
+                    (siege.fuels, siege.paused) = (true, false);
+                    voyage.events.push(VoyageEvent::SendOff);
+                    self.hear(Sound::Power, -6.0, 1.3);
+                } else {
+                    self.begin_siege();
+                }
             }
             return;
         }
@@ -215,7 +227,8 @@ impl GameWorld {
         } else if paused {
             voyage.events.push(VoyageEvent::Resumed);
         }
-        rocket.fuel = (rocket.fuel + STEP / FILL).min(1.0);
+        let fill = if is_star { SEND_OFF } else { FILL };
+        rocket.fuel = (rocket.fuel + STEP / fill).min(1.0);
         if !dark {
             // Рассвело — остальные разошлись.
             siege.waves.clear();

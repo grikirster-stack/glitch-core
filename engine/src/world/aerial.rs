@@ -7,7 +7,7 @@
 
 use super::{knock::Stage, GameWorld, Speech, STEP};
 use crate::{
-    aerial::{Line, Site, Voice, SKITS, STAR_NOISE},
+    aerial::{skit, Line, Site, Voice, SKITS, STAR_NOISE},
     catalog::Tile,
     godot::Variant,
     hero::Hero,
@@ -67,6 +67,8 @@ pub struct Aerial {
     /// В какой день сценку в последний раз начали сами и в какой — слушали звёзды.
     day: i64,
     star_day: i64,
+    /// Сколько разговоров о звёздах уже позади: [`crate::aerial::STAR_TALKS`].
+    talks: i64,
     play: Option<Play>,
 }
 
@@ -81,7 +83,7 @@ struct Play {
 
 impl Play {
     fn line(&self) -> &'static Line {
-        &SKITS[self.skit][self.line]
+        &skit(self.skit)[self.line]
     }
 }
 
@@ -96,6 +98,7 @@ impl Aerial {
             played: number("played"),
             day: number("day"),
             star_day: number("star_day"),
+            talks: number("talks"),
             ..Self::default()
         }
     }
@@ -108,6 +111,7 @@ impl Aerial {
         file.set("played", self.played);
         file.set("day", self.day);
         file.set("star_day", self.star_day);
+        file.set("talks", self.talks);
         game.set("aerial", file);
     }
 
@@ -123,8 +127,14 @@ impl Aerial {
         Some((line, speech))
     }
 
-    /// Какая сценка следующая. Первая — знакомство, а иногда вечером слушают звёзды.
-    fn next_skit(&mut self, day: i64, is_dark: bool) -> usize {
+    /// Какая сценка следующая. Первая — знакомство, потом — свежая новость о звезде (`talk`), а пока звёзды молчат,
+    /// иногда вечером слушают их.
+    fn next_skit(&mut self, day: i64, is_dark: bool, talk: Option<usize>) -> usize {
+        let news = talk.filter(|&talk| self.played > 0 && talk as i64 >= self.talks);
+        if let Some(talk) = news {
+            self.talks = talk as i64 + 1;
+            return SKITS.len() + talk;
+        }
         let is_time = self.star_day == 0 || day >= self.star_day + STAR_EVERY;
         if self.played > 0 && is_dark && is_time {
             self.star_day = day;
@@ -283,9 +293,11 @@ impl GameWorld {
 
     fn start_skit(&mut self, site: Site) {
         let day = self.clock.day;
-        let is_dark = self.is_awake_below();
+        // Звезда уже стучит — гадать, кто это в эфире, поздно.
+        let is_dark = self.is_awake_below() && !self.afar.is_met();
+        let talk = self.afar.talk();
         self.aerial.day = day;
-        let skit = self.aerial.next_skit(day, is_dark);
+        let skit = self.aerial.next_skit(day, is_dark, talk);
         self.say_line(
             site,
             Play {
@@ -301,7 +313,7 @@ impl GameWorld {
             return;
         };
         let line = play.line + 1;
-        if line < SKITS[play.skit].len() {
+        if line < skit(play.skit).len() {
             self.say_line(
                 site,
                 Play {

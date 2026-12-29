@@ -9,7 +9,7 @@ mod art;
 mod skits;
 
 pub use art::{Show, FRAME_AROUND};
-pub use skits::{SKITS, STAR_NOISE};
+pub use skits::{skit, SKITS, STAR_NOISE, STAR_TALKS};
 
 use crate::{body::center, cat::Look, math::Vec2, state::State, worldgen::Cell};
 
@@ -130,7 +130,7 @@ mod tests {
     /// Реплику читают с облачка на телефоне: длинная закроет полэкрана.
     #[test]
     fn every_line_is_short_and_every_skit_is_a_talk() {
-        for (number, skit) in SKITS.iter().enumerate() {
+        for (number, skit) in SKITS.iter().chain(&STAR_TALKS).enumerate() {
             assert!((2..=6).contains(&skit.len()), "сценка {number}");
             for line in *skit {
                 let long = line.words.chars().count();
@@ -146,7 +146,7 @@ mod tests {
     /// Одну и ту же фразу за одну игру не слышат дважды.
     #[test]
     fn no_line_is_told_twice() {
-        let all = SKITS.iter().flat_map(|skit| skit.iter());
+        let all = SKITS.iter().chain(&STAR_TALKS).flat_map(|skit| skit.iter());
         let words: alloc::vec::Vec<_> = all.map(|line| line.words).collect();
         for (i, line) in words.iter().enumerate() {
             let twin = words[..i].iter().position(|other| other == line);

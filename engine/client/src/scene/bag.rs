@@ -46,7 +46,7 @@ pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
 pub(super) use station::Station;
-pub(super) use telescope::{Heard, Lookout};
+pub(super) use telescope::{Chant, Heard, Lookout, Whom};
 
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;
@@ -302,7 +302,8 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
+        let other = self.sample.is_some() || self.board.is_some();
+        let other = other || self.lookout.is_some() || self.chant.is_some();
         let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
             || self.is_naming()
@@ -446,7 +447,8 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
-        (self.sample, self.board, self.lookout) = (None, None, None);
+        (self.sample, self.board) = (None, None);
+        (self.lookout, self.chant) = (None, None);
         (self.station, self.logbook) = (None, None);
         (self.journal, self.schemes) = (None, None);
         (self.neuron, self.clockwork) = (None, None);
@@ -553,6 +555,10 @@ impl Scene {
             }
         } else if self.board.is_some() {
             self.press_board();
+        } else if self.chant.is_some() {
+            if !second {
+                self.press_chant();
+            }
         } else if self.lookout.is_some() {
             if !second {
                 self.press_telescope();

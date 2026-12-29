@@ -3,12 +3,16 @@
 //! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
 mod answers;
 mod meeting;
+mod naming;
+
+pub(in crate::scene) use naming::{Chant, Whom};
 
 use super::{
     draw::{DIM, TEXT},
     Area, Scene,
 };
 use crate::{
+    atlas::ink,
     render::Canvas,
     scene::{
         folk::draw_portrait,
@@ -17,22 +21,27 @@ use crate::{
     screen::STAGE,
     text::{self, wrap},
     title,
+    tr::Lang,
 };
 use mur_glitch_core::{
     canvas,
     catalog::Rgba,
+    echo::tone,
     globe::emblem,
+    knock::Chime,
     math::Vec2,
     room::Fixture,
+    sound::{Cue, Sound},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
-    terrain::Biome,
-    world::{Answer, Command, GameWorld, Guide, Sighting, STEP},
+    world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
 const TOLD: f64 = 4.;
 const NEWS: f64 = 6.;
 const HUSH: f64 = 6.5;
+/// Звезда в линзе стучит раз в столько секунд.
+const KNOCKS: f64 = 2.6;
 
 const NOTE: u32 = 0xffc773;
 /// Небо под линзой, ночное и дневное: полосы самой линзы у края оставляют щёлки.
@@ -99,6 +108,8 @@ struct Page {
     call: Option<Area>,
     plate: Area,
     says: Vec<String>,
+    /// Во сколько раз крупнее буквы на плашке: в других языках слова длиннее, и крупные не всегда влезают.
+    says_big: i32,
     /// Хватило ли на плашке места имени того, кто говорит.
     is_signed: bool,
 }
@@ -114,22 +125,21 @@ impl Sheet {
 
     /// Шаг строк.
     fn line(&self) -> i32 {
-        7 * self.big + 4
+        step(self.big)
     }
 
-    /// Слова в столько точек шириной.
-    fn rows(&self, words: &str, wide: i32) -> Vec<String> {
-        wrap(words, (wide / text::width("О", self.big)) as usize)
-    }
-
-    fn page(&self, sighting: Sighting, says: &str) -> Page {
+    fn page(&self, lang: Lang, mut sighting: Sighting, says: &str) -> Page {
+        for words in [&mut sighting.name, &mut sighting.story, &mut sighting.cargo] {
+            *words = lang.shown(words).into_owned();
+        }
+        let says = lang.shown(says);
         let Area(x, y, wide, tall) = self.column;
         let high = |rows: &[String]| rows.len() as i32 * self.line();
-        let story = self.rows(&sighting.story, wide);
-        let cargo = self.rows(&sighting.cargo, wide);
+        let story = rows(&sighting.story, wide, self.big);
+        let cargo = rows(&sighting.cargo, wide, self.big);
         let under = y + high(&story) + 4;
         let mut end = under + high(&cargo);
-        let call = sighting.calls.then(|| {
+        let call = sighting.offer.map(|_| {
             let (long, thick) = self.call;
             let area = Area(x + (wide - long) / 2, end + 4, long, thick);
             end += thick + 8;
@@ -137,9 +147,13 @@ impl Sheet {
         });
         // Плашке достаётся то, что осталось внизу. Имя того, кто говорит, — если хватает места.
         let room = y + tall - end;
-        let mut says = self.rows(says, wide - SIDE - PAD);
-        says.truncate(((room - 2 * PAD + 4) / self.line()) as usize);
-        let least = high(&says) + 2 * PAD - 4;
+        let least = |rows: &[String], big: i32| rows.len() as i32 * step(big) + 2 * PAD - 4;
+        let sizes = (1..=self.big).rev();
+        let mut sizes = sizes.map(|big| (big, rows(&says, wide - SIDE - PAD, big)));
+        let fits = |(big, rows): &(i32, Vec<String>)| least(rows, *big) <= room || *big == 1;
+        let (says_big, mut says) = sizes.find(fits).unwrap_or_default();
+        says.truncate(((room - 2 * PAD + 4) / step(says_big)) as usize);
+        let least = least(&says, says_big);
         let is_signed = room >= least + self.line();
         let signed = least + if is_signed { self.line() } else { 0 };
         let high = signed.max(LOW);
@@ -151,15 +165,29 @@ impl Sheet {
             call,
             plate: Area(x, y + tall - high, wide, high),
             says,
+            says_big,
             is_signed,
         }
     }
 }
 
+/// Шаг строк с буквами такой величины.
+fn step(big: i32) -> i32 {
+    7 * big + 4
+}
+
+/// Слова в столько точек шириной.
+fn rows(words: &str, wide: i32, big: i32) -> Vec<String> {
+    wrap(words, (wide / text::width("О", big)) as usize)
+}
+
 /// Окно, пока оно открыто.
 pub(in crate::scene) struct Lookout {
     guide: Guide,
-    chosen: Biome,
+    chosen: SightSpot,
+    /// Как мигает звезда, на которую смотрят, и сколько секунд она ещё молчит.
+    knock: Option<Chime>,
+    rest: f64,
     answers: Option<answers::Panel>,
     meeting: Option<meeting::Visit>,
     telescope: Telescope,
@@ -187,7 +215,41 @@ impl Lookout {
     }
 
     fn view(&self, world: &GameWorld) -> View {
-        world.view(self.chosen, self.time, self.falls.shot())
+        let mut view = world.view(self.chosen, self.time, self.falls.shot());
+        if let Some(star) = &mut view.star {
+            star.light = self.knock.as_ref().map_or(0., Chime::star);
+        }
+        view
+    }
+
+    fn look(&mut self, spot: SightSpot) {
+        self.chosen = spot;
+        (self.knock, self.rest) = (None, 0.4);
+    }
+
+    /// Звезда, на которую смотрят, стучит своим ритмом: её слышно тихо-тихо.
+    fn listen(&mut self, world: &GameWorld) -> Option<Cue> {
+        let SightSpot::Star(name) = self.chosen else {
+            return None;
+        };
+        let Some(knock) = &mut self.knock else {
+            self.rest -= STEP;
+            if self.rest <= 0. {
+                self.knock = Some(world.star_knock(name));
+            }
+            return None;
+        };
+        let (strikes, is_over) = knock.step(STEP);
+        if is_over {
+            (self.knock, self.rest) = (None, KNOCKS);
+        }
+        let hit = strikes.first()?;
+        Some(Cue {
+            sound: Sound::KnockDing,
+            at: None,
+            volume: -18.,
+            pitch: (2. * hit.voice()).into(),
+        })
     }
 }
 
@@ -278,7 +340,7 @@ impl Scene {
             Some(told) => told.to_owned(),
             None => self.world.guide_words(lookout.guide, lookout.chosen),
         };
-        self.tube().page(sighting, &says)
+        self.tube().page(self.lang, sighting, &says)
     }
 
     /// Тронули карту в кабине или телескоп Звёздочки: линза смотрит туда, куда летим, а если некуда —
@@ -286,9 +348,15 @@ impl Scene {
     fn open_telescope(&mut self, guide: Guide) {
         self.end_touch();
         let world = &self.world;
+        // Звезда ждёт имени — линза смотрит на неё.
+        let nameless = SightSpot::Star(None);
+        let is_waiting = world.sighting(nameless).offer.is_some() && world.can_name_star();
+        let course = world.course().unwrap_or(world.harbour());
         let mut lookout = Lookout {
             guide,
-            chosen: world.destination().unwrap_or(world.land.biome),
+            chosen: if is_waiting { nameless } else { course.into() },
+            knock: None,
+            rest: 0.8,
             answers: None,
             meeting: None,
             telescope: Telescope::default(),
@@ -312,10 +380,14 @@ impl Scene {
             Some(Fixture::Telescope) => self.open_telescope(Guide::Stargazer),
             _ => {}
         }
+        self.step_chant();
         let Some(lookout) = self.lookout.as_mut().filter(|_| self.indoors.is_some()) else {
             self.lookout = None;
             return;
         };
+        if self.chant.is_some() {
+            return;
+        }
         lookout.time += STEP;
         lookout.told.1 -= STEP;
         if lookout.meeting.is_some() {
@@ -328,6 +400,9 @@ impl Scene {
             return; // Имя не обрывается на рассвете, а падающие звёзды ждут у карты.
         }
         let is_night = lookout.view(&self.world).is_night;
+        if is_night {
+            self.cues.extend(lookout.listen(&self.world));
+        }
         if lookout.falls.step(STEP, is_night) {
             self.ask(Command::Wish);
         }
@@ -342,26 +417,34 @@ impl Scene {
         self.chirp_at(-8., 1.6);
     }
 
-    fn look_at(&mut self, land: Biome) {
+    fn look_at(&mut self, spot: SightSpot) {
         if let Some(lookout) = &mut self.lookout {
-            lookout.chosen = land;
+            lookout.look(spot);
         }
         self.chirp_at(-14., 1.25);
     }
 
-    /// Соседний край, по кругу.
+    /// Соседний край, а за краями — звёзды, по кругу.
     pub(super) fn turn_telescope(&mut self, step: i32) {
         if let Some(lookout) = self.lookout.as_ref().filter(|_| step != 0) {
-            let next = lookout.chosen as i32 + step;
-            let next = next.rem_euclid(Biome::ALL.len() as i32);
-            self.look_at(Biome::ALL[next as usize]);
+            let sights = self.world.sights();
+            let now = sights.iter().position(|&spot| spot == lookout.chosen);
+            let next = now.unwrap_or(0) as i32 + step;
+            self.look_at(sights[next.rem_euclid(sights.len() as i32) as usize]);
         }
     }
 
-    /// «Летим туда!»: склад начинает собирать груз для этого края.
+    /// Кнопка под рассказом. «Летим туда!»: склад начинает собирать груз. У звезды без имени — «Придумать имя!».
     pub(in crate::scene) fn fly_there(&mut self) {
-        if let Some(lookout) = &self.lookout {
-            self.ask(Command::SetCourse(lookout.chosen));
+        let Some(chosen) = self.lookout.as_ref().map(|lookout| lookout.chosen) else {
+            return;
+        };
+        match chosen.port() {
+            Some(port) => self.ask(Command::SetCourse(port)),
+            None if self.world.sighting(chosen).offer == Some(SightOffer::Name) => {
+                self.open_chant(Whom::Star);
+            }
+            None => {}
         }
     }
 
@@ -406,7 +489,7 @@ impl Scene {
         } else if self.page(lookout).call.is_some_and(|area| area.holds(at)) {
             self.fly_there();
         } else if let Some(land) = land_near(sheet.lens(), &lookout.view(&self.world), point) {
-            self.look_at(land);
+            self.look_at(land.into());
         }
     }
 
@@ -414,6 +497,9 @@ impl Scene {
 
     /// Готовит линзу и Звёздочку к кадру.
     pub(in crate::scene) fn settle_telescope(&mut self) {
+        if self.chant.is_some() {
+            return self.settle_chant();
+        }
         if self.at_meeting() {
             self.settle_meeting();
             return;
@@ -456,29 +542,47 @@ impl Scene {
             self.draw_answer_entry(canvas);
         }
         let page = self.page(lookout);
-        let close = if self.phone { "Закрыть" } else { "×" };
+        let close = if self.phone {
+            self.lang.text("Закрыть")
+        } else {
+            "×"
+        };
         let colors = (title::INK, title::BORDER);
         for (area, words) in [(sheet.close, close), (sheet.back, "←"), (sheet.next, "→")] {
             self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         if let Some(area) = page.call {
-            self.draw_push(canvas, (area, sheet.big), "Летим туда!", colors, true);
+            let words = match page.sighting.offer {
+                Some(SightOffer::Name) => "Придумать имя!",
+                _ => "Летим туда!",
+            };
+            let words = self.lang.text(words);
+            self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         let Area(left, top, side, high) = sheet.back;
         let between = Area(left + side, top, sheet.next.0 - left - side, high);
-        let ink = if page.sighting.is_known {
-            emblem(lookout.chosen).0
-        } else {
-            DIM
+        let color = match lookout.chosen {
+            SightSpot::Land(land) if page.sighting.is_known => emblem(land).0,
+            SightSpot::Land(_) => DIM,
+            SightSpot::Star(name) => ink(tone(name.map_or(0, |name| name.notes()[0]))),
         };
-        canvas.centred(between, 2, page.sighting.name, ink);
+        canvas.centred(
+            between,
+            name_big(&page.sighting.name, between),
+            &page.sighting.name,
+            color,
+        );
         let Area(left, top, ..) = sheet.column;
         canvas.rows((left, top), sheet.big, &page.story, TEXT);
         canvas.rows((left, page.under), sheet.big, &page.cargo, DIM);
         self.draw_guide(canvas, light, lookout, &page);
         if !self.phone {
-            let way = "A/D - края. Пробел - летим туда. E - закрыть";
-            canvas.label(left, y + tall - 13, 1, &self.labels().line(way), DIM);
+            let way = match page.sighting.offer {
+                Some(SightOffer::Name) => "A/D - края. Пробел - придумать имя. E - закрыть",
+                _ => "A/D - края. Пробел - летим туда. E - закрыть",
+            };
+            let way = self.labels().line_in(self.lang, way, self.lang.text(way));
+            canvas.label(left, y + tall - 13, 1, &way, DIM);
         }
     }
 
@@ -500,11 +604,26 @@ impl Scene {
         };
         let mut under = y + PAD;
         if page.is_signed {
-            canvas.label(x + SIDE, under, sheet.big, name, title::MINT);
+            canvas.label(
+                x + SIDE,
+                under,
+                sheet.big,
+                self.lang.text(name),
+                title::MINT,
+            );
             under += sheet.line();
         }
         let ink = if lookout.told().is_some() { NOTE } else { TEXT };
-        canvas.rows((x + SIDE, under), sheet.big, &page.says, ink);
+        canvas.rows((x + SIDE, under), page.says_big, &page.says, ink);
+    }
+}
+
+/// Имя между стрелками. «Floresta de Cogumelos» крупно не влезает.
+fn name_big(name: &str, Area(_, _, wide, _): Area) -> i32 {
+    if text::width(name, 2) - 2 <= wide {
+        2
+    } else {
+        1
     }
 }
 
@@ -532,7 +651,7 @@ mod tests {
         screen::Device,
         Action,
     };
-    use mur_glitch_core::{room::Room, world::Hitch, worldgen::house::Kind};
+    use mur_glitch_core::{room::Room, terrain::Biome, world::Hitch, worldgen::house::Kind};
 
     fn press(scene: &mut Scene, key: Action) {
         scene.step(|action| action == key, Press::default());
@@ -560,7 +679,10 @@ mod tests {
     }
 
     fn chosen(scene: &Scene) -> Biome {
-        scene.lookout.as_ref().unwrap().chosen
+        match scene.lookout.as_ref().unwrap().chosen {
+            SightSpot::Land(land) => land,
+            SightSpot::Star(name) => panic!("линза смотрит на звезду {name:?}"),
+        }
     }
 
     fn told(scene: &Scene) -> Option<&str> {
@@ -727,42 +849,78 @@ mod tests {
         assert_eq!(told, ["Бип! Новый мир — на карте. Там растёт твой цветок."]);
     }
 
-    /// Имя края, рассказ, груз, кнопка и плашка не налезают друг на друга, что бы ни стояло на складе.
+    /// Имя, рассказ, груз, кнопка и плашка не налезают друг на друга, а русских слов на другом языке у линзы нет.
+    /// Обрывается только ответ о месте, с которого линзу уже увели: `is_left`.
+    pub(super) fn check_page(
+        (sheet, lang): (&Sheet, Lang),
+        sighting: &Sighting,
+        says: &str,
+        is_left: bool,
+    ) {
+        let is_foreign = lang != Lang::default();
+        let page = sheet.page(lang, sighting.clone(), says);
+        let Sighting {
+            name, story, cargo, ..
+        } = &page.sighting;
+        let told = page.says.join(" ");
+        for words in [name, story, cargo, &told] {
+            let is_russian = words.chars().any(|c| matches!(c, 'А'..='я' | 'ё' | 'Ё'));
+            assert!(!is_foreign || !is_russian, "{}: {words}", lang.code());
+        }
+        let arrows = Area(0, 0, sheet.next.0 - sheet.back.0 - sheet.back.2, 0);
+        let big = name_big(name, arrows);
+        assert!(text::width(name, big) - big <= arrows.2, "{name}");
+        let end = page.call.map_or_else(
+            || page.under + page.cargo.len() as i32 * sheet.line(),
+            |Area(_, y, _, tall)| y + tall,
+        );
+        assert!(end <= page.plate.1, "{}, {name}: {told}", lang.code());
+        let is_whole = told == lang.shown(says);
+        assert!(is_left || is_whole, "{}, {name}: {says}", lang.code());
+        // По-русски буквы крупные.
+        assert!(is_foreign || is_left || page.says_big == sheet.big);
+        assert!(is_foreign || big == 2);
+    }
+
+    /// Чем бы ни был занят склад и на каком бы языке ни играли, слова влезают.
     #[test]
     fn words_of_every_land_fit_beside_the_lens() {
         let mut world = launchpad().world;
-        let short = [Hitch::Covered, Hitch::Dry(0, 6), Hitch::Empty(Biome::City)];
+        let short = [
+            Hitch::Covered,
+            Hitch::Dry(0, 6),
+            Hitch::Empty(Biome::City.into()),
+        ];
         let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
-        for sheet in [&THUMBS, &DESK] {
-            let arrows = sheet.next.0 - sheet.back.0 - sheet.back.2;
-            for (here, visited) in Biome::ALL
-                .into_iter()
-                .flat_map(|here| [(here, 1), (here, 8)])
-            {
-                world.land.biome = here;
-                world.voyage.visited = Biome::ALL[..visited].to_vec();
-                for land in Biome::ALL {
-                    world.set_course(land);
-                    for chosen in Biome::ALL {
-                        let sighting = world.sighting(chosen);
-                        assert!(text::width(sighting.name, 2) - 2 <= arrows);
-                        let says = [Guide::Computer, Guide::Stargazer];
-                        let says = says.map(|guide| world.guide_words(guide, chosen));
-                        let answer = world.set_course(land).words(&world);
-                        for says in says.into_iter().chain([answer]).chain(short.clone()) {
-                            let page = sheet.page(sighting.clone(), &says);
-                            let end = page.call.map_or_else(
-                                || page.under + page.cargo.len() as i32 * sheet.line(),
-                                |Area(_, y, _, tall)| y + tall,
-                            );
-                            assert!(end <= page.plate.1, "{chosen:?}, {here:?}: {says}");
-                            // Обрывается только ответ о крае, с которого линзу уже увели.
-                            let left = chosen != land && says.starts_with("Летим в «");
-                            assert!(left || page.says.join(" ") == says, "{here:?}: {says}");
+        for (here, visited) in Biome::ALL
+            .into_iter()
+            .flat_map(|here| [(here, 1), (here, 8)])
+        {
+            world.land.biome = here;
+            world.voyage.visited = Biome::ALL[..visited].to_vec();
+            for land in Biome::ALL {
+                let _ = world.set_course(land);
+                for chosen in Biome::ALL {
+                    let sighting = world.sighting(chosen);
+                    let says = [Guide::Computer, Guide::Stargazer];
+                    let says = says.map(|guide| world.guide_words(guide, chosen));
+                    let answer = world.set_course(land).words(&world);
+                    for says in says.into_iter().chain([answer]).chain(short.clone()) {
+                        let is_left = chosen != land && says.starts_with("Летим в «");
+                        for page in every_page() {
+                            check_page(page, &sighting, &says, is_left);
                         }
                     }
                 }
             }
         }
+    }
+
+    /// Окно под палец и под мышь на каждом языке.
+    pub(super) fn every_page() -> impl Iterator<Item = (&'static Sheet, Lang)> {
+        let codes = ["ru", "en", "es", "pt", "id", "tr"];
+        codes
+            .into_iter()
+            .flat_map(|code| [&THUMBS, &DESK].map(|sheet| (sheet, Lang::from_code(code))))
     }
 }

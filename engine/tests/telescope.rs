@@ -33,7 +33,7 @@ fn the_chain_of_lands_opens_one_by_one() {
     assert_eq!(known(&world), [Biome::Meadow, Biome::Snow]);
     let here = world.sighting(Biome::Meadow);
     assert_eq!(here.story, "Мы здесь — луга, сакуры и Мурград");
-    assert!(here.cargo.is_empty() && !here.calls);
+    assert!(here.cargo.is_empty() && here.offer.is_none());
     let far = world.sighting(Biome::Mushroom);
     assert_eq!(far.name, "Далёкий край");
     let story = "Его ещё не разглядеть — сначала открой ближние края";
@@ -46,7 +46,7 @@ fn the_chain_of_lands_opens_one_by_one() {
     assert!(snow
         .cargo
         .starts_with("Груз для котолёта: бревно 8, камень 20,"));
-    assert!(!snow.calls, "склад и так собирает груз туда");
+    assert_eq!(snow.offer, None, "склад и так собирает груз туда");
     let next = world.sighting(Biome::Mushroom);
     let shut = "Закрыт: помоги котикам этого края: заданий 0/5";
     assert!(next.is_known && next.cargo.is_empty() && next.story.ends_with(shut));

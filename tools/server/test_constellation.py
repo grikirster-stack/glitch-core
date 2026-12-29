@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import autoupdate
 import constellation
+import rust_worlds
 
 KIT = Path(__file__).resolve().parent
 OURS = KIT / "constellation.toml"
@@ -353,6 +354,85 @@ class UnitTests(unittest.TestCase):
             # Служба читает список по этому пути: файл настроек созвездия может лежать где угодно.
             self.assertEqual(path, folder / ".config/glitch-core/autoupdate.toml")
             self.assertIn("%h/.config/glitch-core/autoupdate.toml", constellation.updater_unit_text(KIT))
+
+
+class RustWorldTests(unittest.TestCase):
+    """Мир на сервере Rust рядом с мирами на Godot."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.folder = Path(self.directory.name)
+
+    def config(self, **changes):
+        home, yard = two_worlds(self.folder)
+        yard["public"] = "b.example.org:40001"
+        home.update({"engine": "rust", "title": "Мурград"}, **changes)
+        return constellation.load(write_config(self.folder, [home, yard]))
+
+    def put(self, path, age=0):
+        """Файл, который записали столько секунд назад."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        os.utime(path, (1_800_000_000 - age,) * 2)
+        return path
+
+    def test_unit_runs_the_rust_server_with_flags_it_knows(self):
+        config = self.config()
+        with patch.object(constellation.Path, "home", return_value=self.folder.parent):
+            text = constellation.unit_text(config, config.worlds[0])
+        flags = (KIT.parent.parent / "engine/server/src/flags.rs").read_text(encoding="utf-8")
+        for flag in re.findall(r"--[a-z-]+", " ".join(constellation.rust_args(config, config.worlds[0]))):
+            self.assertIn(f'"{flag}"', flags)
+        here = "%h/" + self.folder.name
+        self.assertIn("/current/mur-server --server=24642 --mp-bind=127.0.0.1 --name=Мурград --max=40 "
+                      f"--folder={here}/data/home/rust --links={here}/links --link-id=home\n", text)
+        self.assertIn("Restart=always\n", text)
+        self.assertNotIn("glitch-core.x86_64", text)
+
+    def test_every_updater_gets_its_own_worlds(self):
+        config = self.config()
+        (self.folder / "opt").mkdir()
+        godot, rust = self.folder / "autoupdate.toml", self.folder / "rust-worlds.toml"
+        godot.write_text(constellation.autoupdate_toml(config), encoding="utf-8")
+        rust.write_text(constellation.rust_toml(config), encoding="utf-8")
+        self.assertEqual([world.unit for world in autoupdate.settings(godot)[1]], ["glitch-yard.service"])
+        root, worlds = rust_worlds.settings(rust)
+        self.assertEqual(root, config.rust_root)
+        home = config.worlds[0]
+        self.assertEqual(worlds, [rust_worlds.RustWorld("glitch-core.service", home.folder, "Мурград", 24642, 40, "127.0.0.1")])
+        self.assertEqual(worlds[0].save, home.save)
+        # Сборка из магазина — на Godot, и мир на Rust она не откроет.
+        self.assertEqual([entry["id"] for entry in constellation.channel_worlds(config)], ["yard"])
+
+    def test_a_world_moves_from_godot_once(self):
+        home = self.config().worlds[0]
+        self.assertIn("не строит миры из файла", constellation.move_plan(home)[0][2])
+        old = self.put(home.godot_save, age=60)
+        self.assertEqual(home.old_save, old)
+        self.assertEqual([kind for _, kind, _ in constellation.move_plan(home)], ["переезд"])
+        self.put(home.save)
+        self.assertIsNone(home.old_save)
+        self.assertEqual(constellation.move_plan(home), [])
+        # Вернулись на Godot и поиграли: какой мир настоящий, решает человек.
+        self.put(home.godot_save, age=-60)
+        self.assertEqual([kind for _, kind, _ in constellation.move_plan(home)], ["стоп"])
+        self.assertIsNone(home.old_save)
+
+    def test_a_second_world_may_start_from_a_copy_of_the_first(self):
+        saved = self.put(self.folder / "elsewhere/save.sav", age=60)
+        home = self.config(load=saved.as_posix()).worlds[0]
+        self.assertEqual(home.old_save, saved)
+        self.put(home.save, age=30)
+        # Прежний мир живёт дальше и становится новее, но этот уже идёт сам.
+        self.put(saved)
+        self.assertEqual((home.old_save, constellation.move_plan(home)), (None, []))
+
+    def test_an_unknown_engine_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "engine"):
+            self.config(engine="unity")
+        with self.assertRaisesRegex(ValueError, "имя игры"):
+            self.config(title="Мурград на 100%")
 
 
 class ModeratorInstallTests(unittest.TestCase):

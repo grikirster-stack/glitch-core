@@ -255,16 +255,16 @@ impl GameWorld {
         Variant::from_json(self.rest.text("world_pack", ""))
     }
 
-    /// Чего бояться в этом мире. В мастерской — ничего, что бы ни было в её файле (`WorldPack.peaceful`).
+    /// Чего бояться в этом мире. В мастерской (`WorldPack.peaceful`) и на звезде — некого.
     pub fn rules(&self) -> Rules {
-        if self.is_workshop() {
+        if self.is_workshop() || self.is_star() {
             Rules {
                 danger: 0.,
-                fall: 0.,
                 ninjas: false,
                 worms: false,
                 birds: false,
                 giant: false,
+                ..self.rules
             }
         } else {
             self.rules

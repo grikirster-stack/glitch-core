@@ -6,6 +6,7 @@
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
 mod aerial;
+mod afar;
 mod aim;
 mod away;
 mod bag;
@@ -100,6 +101,7 @@ pub mod work;
 pub mod worm;
 
 pub use aerial::Aerial;
+pub use afar::{Afar, Pal, Phase as StarPhase, LOUDEST as PAL_LOUDEST};
 pub use aim::{Aim, Goal, Preview, Shows};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
@@ -179,7 +181,8 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
+    Answer, Guide, Hitch, Line, Port, Rocket, Siege, SightOffer, Sighting, Spot as SightSpot,
+    Voyage, VoyageEvent, Watch, FLIGHT,
 };
 pub use wild::Wild;
 pub use wings::Firework;
@@ -212,6 +215,7 @@ use wings::Fuse;
 use work::{Crew, Feast, Household};
 
 use crate::{
+    afar::Name,
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
     campaign::Chapter,
@@ -500,6 +504,10 @@ pub struct GameWorld {
     pub knock: Knock,
     /// Радисты с антенной: они тоже услышали стук.
     pub aerial: Aerial,
+    /// Звёзды, которые стучат: с кем уже подружились и чьё имя придумывают.
+    pub afar: Afar,
+    /// Котёнок, который живёт здесь, если этот мир — звезда.
+    pub pal: Option<Pal>,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
@@ -681,6 +689,16 @@ impl GameWorld {
         next
     }
 
+    /// Звезда, к которой прилетели в первый раз. Мир у неё по имени, а нрав котёнка — по её номеру в этой игре.
+    fn discover_star(&self, name: Name, player: Player) -> Self {
+        let plan = Plan::Star(name, self.temper_of(name));
+        let land = World::planned(plan, self.home, name.seed(), name.land(), Place::Surface);
+        let den = land.den;
+        let mut next = Self::start(land, player);
+        next.pal = den.map(|den| Pal::new(name, &den));
+        next
+    }
+
     fn start(mut land: World, player: Player) -> Self {
         let ores = Ores::count(&land.tiles);
         let cells = Cells::new(&Catalog::new(land.biome), core::mem::take(&mut land.tiles));
@@ -739,18 +757,25 @@ impl GameWorld {
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
+        let pal = Pal::read(rest.get("game"));
         let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
-        let plan = match (&story, pack) {
-            (Some(_), _) => Plan::Story,
-            (None, Some(Pack::Canvas(_))) => Plan::Flat,
-            (None, Some(Pack::Town(town))) => {
+        let plan = match (&story, pack, &pal) {
+            (Some(_), ..) => Plan::Story,
+            (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
+            (None, Some(Pack::Town(town)), _) => {
                 (rules, host_cards) = (town.rules, town.cards);
                 Plan::Town(town.shape)
             }
-            (None, None) => Plan::Full,
+            (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
+            (None, None, None) => Plan::Full,
         };
         let refuge = refuge(&file)?;
-        let land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
+        let mut land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
+        let pal = pal.map(|(pal, den)| {
+            // Котёнок живёт там же, где жил, даже если новый генератор выбрал бы другое место.
+            land.den = Some(den);
+            pal
+        });
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
@@ -760,6 +785,7 @@ impl GameWorld {
             day: summary.day,
             seconds: game.float("game_time", 0.0),
             pace: Pace::from_file(summary.creative, game.int("clock_mode", 0)),
+            held: None,
         };
         let mut records = match rest.take("machines") {
             Variant::Array(records) => records,
@@ -823,7 +849,14 @@ impl GameWorld {
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
-        world.voyage = Voyage::read(rest.get("voyage"), biome);
+        world.pal = pal;
+        // К звёздам летают из дома, и краем Мурры они не считаются.
+        let here = if world.is_star() {
+            Biome::Meadow
+        } else {
+            biome
+        };
+        world.voyage = Voyage::read(rest.get("voyage"), here);
         world.owners.read_friends(rest.get("lapse"));
         world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
@@ -832,6 +865,7 @@ impl GameWorld {
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
         world.aerial = Aerial::read(&game);
+        world.afar = Afar::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
         world.kitten_day = kitten::read_day(&game, world.land.seed);
@@ -851,6 +885,9 @@ impl GameWorld {
         world.receive_light();
         if let Some(story) = story {
             world.resume_chapter(story);
+        }
+        if world.is_star() {
+            world.settle_quirk();
         }
         Ok(world)
     }
@@ -1057,6 +1094,8 @@ impl GameWorld {
             cheered: 0,
             knock: Knock::default(),
             aerial: Aerial::default(),
+            afar: Afar::default(),
+            pal: None,
             echo: Echo::default(),
             is_idle: false,
             bell_only: false,
@@ -1479,8 +1518,8 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        // В главе кампании никто не приходит сам.
-        if !self.is_story() {
+        // В главе кампании никто не приходит сам, а на звезде живёт один котёнок.
+        if !self.is_story() && !self.is_star() {
             self.call_birds();
             self.call_giant();
             self.tend_wilds();
@@ -1492,6 +1531,7 @@ impl GameWorld {
         self.salute_hall();
         self.tend_knock();
         self.tend_aerial();
+        self.tend_pal();
         self.note_guests();
         self.tend_fair();
         self.grow_fish();

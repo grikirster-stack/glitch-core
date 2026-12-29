@@ -6,7 +6,7 @@ use mur_glitch_core::{
 };
 
 /// Ширина буквы вместе с пробелом до следующей, в точках при размере 1.
-const PITCH: i32 = 6;
+pub(crate) const PITCH: i32 = 6;
 
 /// Ширина строки в точках.
 pub(crate) fn width(text: &str, size: i32) -> i32 {
