@@ -20,8 +20,8 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     sound::Sound,
-    terrain::Biome,
-    world::{Deed, GameWorld, Input, KnockStage, Player, StarGuest, STEP},
+    terrain::{Biome, Lands},
+    world::{Deed, GameWorld, Guest, Input, KnockStage, Player, Purse, Sower, StarGuest, STEP},
     worldgen::Cell,
     yard,
 };
@@ -734,6 +734,56 @@ fn they_speak_in_turn() {
         skits += usize::from(speaks[0]);
     }
     assert!(skits > 0, "сценка дождалась своей очереди");
+}
+
+/// Вдвоём по сети: ответить может и друг, и гость слетает к нему, а ходит за тем, кто ближе. Снимок для друзей помнит и
+/// разговор, и гостя.
+#[test]
+fn a_friend_may_answer_and_lead_the_guest() {
+    let mut yard = Yard::new(31337, 1);
+    yard.live(0.5);
+    let friend = yard.world.join(Guest {
+        uid: 77,
+        player: PLAYER,
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        laurels: [0; 5],
+        sower: Sower::default(),
+        look: None,
+    });
+    let place = |yard: &mut Yard, who: usize, at: Vec2| {
+        yard.world.pass_turn(who);
+        yard.world.hero.teleport(at);
+        yard.world.pass_turn(0);
+    };
+    yard.leave();
+    let kir = yard.world.aerial.site.unwrap().seat(Voice::Kir);
+    let near = kir.offset(12., -1.);
+    place(&mut yard, friend, near);
+    yard.live(0.3);
+    let press = Input {
+        hands: Hands {
+            at: near,
+            ..Hands::default()
+        },
+        touch: true,
+        ..Input::default()
+    };
+    yard.world.play_turn(&[Input::default(), press]);
+    yard.live(2.);
+    let copy = |yard: &Yard| GameWorld::from_snapshot(&yard.world.snapshot()).unwrap();
+    let speech = yard.world.afar.horn.speech();
+    assert!(speech.is_some());
+    assert_eq!(copy(&yard).afar.horn.speech(), speech);
+    yard.wait_for_guest();
+    assert!(yard.guest().at.distance_to(near) < 70., "слетел к другу");
+    assert_eq!(copy(&yard).afar.horn.guest.as_ref(), Some(yard.guest()));
+    // Друг ушёл вправо, хозяин стоит далеко слева: гость идёт за другом.
+    let far = yard.grass(cell_of(near).0 + 14);
+    place(&mut yard, friend, far);
+    yard.live(6.);
+    assert!(yard.guest().at.distance_to(far) < 70.);
 }
 
 /// Все в шахте или за компьютером никого — звонок подождёт. На Godot рупора нет вовсе.

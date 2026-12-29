@@ -8,7 +8,7 @@ use crate::{
     },
     screen::Device,
     tr::Lang,
-    Action,
+    worlds, Action,
 };
 use mur_glitch_core::{
     aerial::{call, Site, Voice, CALLS},
@@ -22,7 +22,10 @@ use mur_glitch_core::{
         balance::{DUSK_START, NIGHT_END},
         Item, Machine, Tile,
     },
+    godot::Variant,
     inventory::Stack,
+    legacy_save::LegacySave,
+    world::GameWorld,
     worldgen::Cell,
 };
 
@@ -31,11 +34,26 @@ const LANGUAGES: [&str; 6] = ["ru", "en", "es", "pt", "id", "tr"];
 /// Антенна от мачты: облачко рупора её не закрывает.
 const AERIAL: Rect = Rect::new(-26., -57., 51., 57.);
 
-/// Утро, на дереве колокольчики стольких друзей, в рупор звонят, а котик стоит рядом с Киром.
-fn morning(name: &str, home: Device, friends: i64) -> Trip {
-    let mut trip = starry_yard(name, home, friends, None);
-    trip.scene().world.clock.day += 1;
-    trip.scene().world.clock.time = NIGHT_END + 0.01;
+/// Утро, на дереве колокольчики этих друзей, последний из них звонит в рупор, а котик стоит рядом с Киром.
+fn morning_of(name: &str, home: Device, friends: &[Name]) -> Trip {
+    let mut trip = starry_yard(name, home, 0, None);
+    let mut data = trip.scene().world.save();
+    let numbers = friends.iter().map(|name| name.number());
+    let mut afar = Variant::Nil;
+    afar.set("friends", numbers.collect::<Variant>());
+    if let [.., before, _] = friends {
+        // Звонят по очереди: перед ним звонил тот, с кем подружились раньше.
+        let mut horn = Variant::Nil;
+        horn.set("next", 1);
+        horn.set("last", before.number());
+        afar.set("horn", horn);
+    }
+    data.get_mut("game").unwrap().set("afar", afar);
+    let player = worlds::player(&trip.app.profile, home);
+    let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
+    world.clock.day += 1;
+    world.clock.time = NIGHT_END + 0.01;
+    trip.app.start_world(world, None);
     trip.live(0.5);
     let kir = site(&mut trip).seat(Voice::Kir);
     trip.scene().world.hero.teleport(kir.offset(12., -1.));
@@ -44,13 +62,17 @@ fn morning(name: &str, home: Device, friends: i64) -> Trip {
     trip
 }
 
+fn morning(name: &str, home: Device) -> Trip {
+    morning_of(name, home, &[star(0)])
+}
+
 fn site(trip: &mut Trip) -> Site {
     trip.scene().world.aerial.site.expect("радисты у дерева")
 }
 
 /// Ответили — и друг слетел на траву рядом.
 fn visit(name: &str, home: Device) -> Trip {
-    let mut trip = morning(name, home, 1);
+    let mut trip = morning(name, home);
     trip.press(Action::Use);
     for _ in 0..200 {
         trip.live(0.1);
@@ -88,7 +110,7 @@ fn count(draw: impl FnOnce(&mut Canvas)) -> usize {
 #[test]
 fn the_plate_says_how_to_answer() {
     for home in [Device::Keys, Device::Touch] {
-        let mut trip = morning(&format!("horn-plate-{home:?}"), home, 1);
+        let mut trip = morning(&format!("horn-plate-{home:?}"), home);
         assert!(trip.said("Гудит рупор у Большого дерева"));
         let (lines, is_button) = trip.scene().plate_words().unwrap();
         assert_eq!(lines, ["E - ответить другу"]);
@@ -110,7 +132,7 @@ fn the_plate_says_how_to_answer() {
 #[test]
 fn the_bubble_of_the_horn_leaves_the_aerial_in_sight() {
     for home in [Device::Keys, Device::Touch] {
-        let mut trip = morning(&format!("horn-bubble-{home:?}"), home, 1);
+        let mut trip = morning(&format!("horn-bubble-{home:?}"), home);
         let mut seen = 0;
         for step in 0..12 {
             for code in LANGUAGES {
@@ -308,7 +330,12 @@ fn guest_frames() {
             let file = format!("{code}-{home:?}-{name}-{wide}x{tall}.bgra");
             std::fs::write(folder.join(file), bytes).unwrap();
         };
-        let mut trip = morning(&format!("guest-frames-{home:?}-{code}"), home, 3);
+        let speaks = |trip: &mut Trip| {
+            let guest = trip.scene().world.afar.horn.guest.as_ref();
+            guest.is_some_and(|guest| guest.speech().is_some_and(|speech| speech.age > 0.5))
+        };
+        let friends = [[1, 3, 6], [5, 0, 3], [4, 2, 5]].map(|steps| Name::new(steps).unwrap());
+        let mut trip = morning_of(&format!("guest-frames-{home:?}-{code}"), home, &friends);
         trip.scene().lang = Lang::from_code(code);
         save(&mut trip, "00-calls");
         trip.live(7.6);
@@ -328,33 +355,35 @@ fn guest_frames() {
         save(&mut trip, "04-falls");
         trip.live(0.7);
         save(&mut trip, "05-lands");
-        trip.live(3.);
+        trip.live(5.);
         save(&mut trip, "06-wonders");
-        // Прогулка: сундук, котёл, лежанка.
-        let Site { mast, .. } = site(&mut trip);
-        let (x, y) = (mast.x + 22, mast.y);
+        settle(&mut trip);
+        // Прогулка: чужой сундук, своя табличка и свой колокольчик. У дерева и попрощались.
         let world = &mut trip.scene().world;
-        for column in x - 10..=x + 10 {
-            for row in y - 9..=y {
+        let sign = world.land.signs[0].cell;
+        let bell = world.star_bells()[friends.len() - 1].at;
+        let camp = world.land.camp;
+        let under = Vec2::new(bell.x(), center((camp.x, camp.y)).y());
+        let mast = world.aerial.site.unwrap().mast;
+        let chest = Cell {
+            x: mast.x + 14,
+            y: mast.y,
+        };
+        for column in chest.x - 4..=chest.x + 4 {
+            for row in mast.y - 6..=mast.y {
                 world.set_tile(column, row, Tile::AIR.0);
             }
-            world.set_tile(column, y + 1, Tile::GRASS.0);
+            world.set_tile(column, mast.y + 1, Tile::GRASS.0);
         }
-        for (right, machine) in [
-            (-6, Machine::Chest),
-            (0, Machine::Oven),
-            (6, Machine::Bench),
-        ] {
-            world.hero.teleport(center((x + right - 1, y)));
-            let _ = world.build(machine, Cell { x: x + right, y });
-        }
-        for (step, right) in [-7, -1, 5].into_iter().enumerate() {
-            trip.scene().world.hero.teleport(center((x + right, y)));
-            for _ in 0..160 {
+        let beside = center((chest.x - 1, chest.y));
+        world.hero.teleport(beside);
+        world.build(Machine::Chest, chest).unwrap();
+        let stops = [beside, center((sign.x, sign.y)), under];
+        for (step, at) in stops.into_iter().enumerate() {
+            trip.scene().world.hero.teleport(at);
+            for _ in 0..200 {
                 trip.live(0.1);
-                let guest = trip.scene().world.afar.horn.guest.as_ref();
-                if guest.is_some_and(|guest| guest.speech().is_some_and(|speech| speech.age > 0.5))
-                {
+                if speaks(&mut trip) {
                     break;
                 }
             }
@@ -368,7 +397,7 @@ fn guest_frames() {
         for _ in 0..200 {
             trip.live(0.05);
             let guest = trip.scene().world.afar.horn.guest.as_ref();
-            if guest.is_none_or(|guest| guest.leaps.is_some_and(|since| since > 0.2)) {
+            if guest.is_none_or(|guest| guest.leaps.is_some_and(|since| since > 0.25)) {
                 break;
             }
         }
