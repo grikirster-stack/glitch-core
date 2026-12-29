@@ -221,6 +221,55 @@ impl Gallery {
 }
 
 #[test]
+fn own_blocks_look_the_way_their_world_wants() {
+    use mur_glitch_core::{art::Pattern, catalog::PackBlock};
+
+    let mut known = None;
+    let plain = Gallery::of(&Catalog::new(Biome::Snow), &mut known);
+    let other = Gallery::of(&Catalog::new(Biome::Hell), &mut known);
+    assert!(
+        Rc::ptr_eq(&plain, &other),
+        "обычным мирам хватает одних картинок"
+    );
+
+    let style = Style {
+        pattern: Pattern::Tiles,
+        colors: [0x835dc6, 0x4a346e, 0xccabff].map(Rgba::opaque),
+    };
+    let violet = PackBlock {
+        key: "violet".into(),
+        name: "Аметистовое стекло".into(),
+        solid: true,
+        hard: 1.,
+        light: 0.,
+        bouncy: false,
+        slippery: false,
+        style,
+    };
+    let world = Catalog::with_pack(Biome::Snow, &[violet], &[]);
+    let own = Gallery::of(&world, &mut known);
+    let shines = |gallery: &Gallery, tile: Tile, item: Item| {
+        let slot = usize::from(gallery.tiles.slot(tile.0, 0));
+        let is_violet = |dot: &[u8; 4]| {
+            let base = [0x83_u8, 0x5d, 0xc6];
+            dot.iter()
+                .zip(base)
+                .all(|(&part, own)| part.abs_diff(own) < 2)
+        };
+        [
+            gallery.tiles.tiles[slot].0.iter().any(is_violet),
+            gallery.album.icon(item).pixels.iter().any(is_violet),
+        ]
+    };
+    assert_eq!(shines(&own, Tile::CUSTOM_0, Item::CUSTOM_0), [true; 2]);
+    assert_eq!(shines(&own, Tile::CUSTOM_1, Item::CUSTOM_1), [false; 2]);
+    assert_eq!(shines(&plain, Tile::CUSTOM_0, Item::CUSTOM_0), [false; 2]);
+    // Вышел в обычный мир — свои блоки прежнего туда не пришли.
+    let back = Gallery::of(&Catalog::new(Biome::Snow), &mut known);
+    assert_eq!(shines(&back, Tile::CUSTOM_0, Item::CUSTOM_0), [false; 2]);
+}
+
+#[test]
 fn petals_follow_frames_and_freeze_on_pause() {
     use mur_glitch_core::worldgen::PlantKind;
 
