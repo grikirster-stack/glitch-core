@@ -53,7 +53,7 @@ At startup the game makes one request to GitHub — the site where its code live
 the latest?" — and one more when you press "Update". GitHub sees the device's network address, as
 any website does. There is nothing else in the request. The game from a store gets the addresses
 of our worlds in the same answer. The new version itself is downloaded from GitHub by your browser;
-"Mur-Glitch on Rust" for Windows downloads it itself, and only when you press "Update".
+"Mur-Glitch on Rust" downloads it itself, and only when you press "Update".
 
 ### World list and game search
 
