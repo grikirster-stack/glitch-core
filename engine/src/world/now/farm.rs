@@ -42,7 +42,7 @@ const DEEP: i32 = 6;
 const STATUE_TIMES: u8 = 3;
 /// И сколько — чинить помятое. Починил всё — счёт заново.
 const MEND_TIMES: u8 = 3;
-/// И к каждой части истории и кусочку письма. Началась новая часть — зовут в тот же день.
+/// И к кусочку письма, и к шагу истории, пока он стоит на месте. Началась новая часть — зовут в тот же день.
 const STORY_TIMES: u8 = 5;
 /// Встречать ниндзя у рабочего места зовут не больше стольких вечеров, а ночью — пока он не дальше
 /// стольких точек.
@@ -132,7 +132,6 @@ pub(super) struct Memory {
     letter: Option<i64>,
     letter_calls: [u8; PARTS as usize],
     story: Option<i64>,
-    story_calls: [u8; story::Part::COUNT],
     tale: story::Tale,
     mend: Option<i64>,
     mend_calls: u8,
@@ -375,8 +374,8 @@ impl Memory {
             }
             Call::Story => {
                 self.story = Some(day);
-                if let Some((part, _)) = world.story_step(&mut self.tale) {
-                    self.story_calls[part as usize] += 1;
+                if let Some((part, step)) = world.story_step(&mut self.tale) {
+                    self.tale.note(part, step.done, day);
                 }
             }
             Call::Mend => {
@@ -420,12 +419,8 @@ impl Memory {
         if is_whole {
             self.mend_calls = 0;
         }
-        // Посреди дня список не меняем: карточка не перескочит во время зова.
-        if self.story != day {
-            self.tale.tired = self.story_calls.map(|calls| calls >= STORY_TIMES);
-        }
         let story = world.story_step(&mut self.tale).map(|(part, _)| part);
-        if story.is_some_and(|part| is_due(self.story_calls[part as usize], self.story)) {
+        if story.is_some_and(|part| self.tale.is_new(part) || self.story != day) {
             Some(Call::Story)
         } else if !is_whole && self.mend != day && self.mend_calls < MEND_TIMES {
             Some(Call::Mend)
