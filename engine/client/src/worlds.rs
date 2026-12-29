@@ -123,6 +123,11 @@ fn parse(file: &[u8]) -> ConfigFile {
     ConfigFile::parse(file).unwrap_or_else(|partial| partial)
 }
 
+/// Настройки этой версии уже записаны: игрок здесь был.
+pub(crate) fn has_settings(own: &Path) -> bool {
+    own.join(SETTINGS).exists()
+}
+
 fn settings(own: &Path) -> io::Result<Vec<u8>> {
     match fs::read(own.join(SETTINGS)) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),

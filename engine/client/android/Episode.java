@@ -38,6 +38,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.TimeZone;
 
 public final class Episode extends Activity {
@@ -51,6 +52,7 @@ public final class Episode extends Activity {
 
     private static native String open(byte[] directory, boolean upgrade);
     private static native String prepare(byte[] directory);
+    private static native void locale(byte[] language);
     private static native void notice(int[] pixels, boolean failed);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
@@ -95,6 +97,8 @@ public final class Episode extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Язык телефона нужен до того, как игра откроется: новому игроку — его перевод, если он готов.
+        locale(Locale.getDefault().toLanguageTag().getBytes(StandardCharsets.UTF_8));
         if (state == null) pending = getIntent();
         final byte[] dir = getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8);
         if (!"com.glitchcore.game".equals(getPackageName())) {
