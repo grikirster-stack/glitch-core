@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"^rust-v(\d+)\.(\d+)\.(\d+)$")
 FIRST = (0, 94, 0)
 SITE = "https://github.com"
-# Как зовут программу в архиве. Это же имя называет страница «Новая версия» (client/src/title/update.rs).
+# Как зовут программу в архиве: под этим именем её ищет и называет игра (client/src/update.rs).
 PROGRAM = "mur-glitch.exe"
 FORMAT = "glitch-channel/1"
 NOTES = Path(__file__).resolve().parent / "NOTES.md"
