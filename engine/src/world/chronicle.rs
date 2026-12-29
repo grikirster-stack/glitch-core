@@ -4,7 +4,7 @@
 
 use super::{voyage::words::land, work::Tone, GameWorld, STEP};
 use crate::{
-    afar::Name,
+    afar::{tales::tale, Name},
     echo::song::grove_title,
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
@@ -130,6 +130,10 @@ impl Event {
                 "Колокольчик звезды «{}» висит на Большом дереве",
                 star(what)?
             )),
+            "tale" => format!(
+                "Тим и Кир сыграли сказку «{}»",
+                tale(what.parse().ok()?).title
+            ),
             _ => return None,
         })
     }

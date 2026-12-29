@@ -12,7 +12,7 @@ pub(super) mod pal;
 
 pub use pal::{Pal, LOUDEST};
 
-use super::{knock::Stage, GameWorld, Port};
+use super::{knock::Stage, GameWorld, Port, Theater};
 use crate::{
     afar::{tales::tale, temper, Name, Quirk, Temper, ROUND},
     body::{cell_of, center, TILE},
@@ -105,6 +105,8 @@ pub struct Afar {
     is_new_visit: bool,
     /// Звезда отвечает в первый раз: пока не отзвучало, карточка не торопит дальше.
     is_replying: bool,
+    /// Театр, где показывают рассказанные сказки.
+    pub theater: Theater,
 }
 
 impl Afar {
@@ -132,6 +134,7 @@ impl Afar {
             answered: number("answered"),
             is_new_visit: phase == Phase::Calls,
             is_replying: false,
+            theater: Theater::read(file),
         }
     }
 
@@ -152,6 +155,7 @@ impl Afar {
         file.set("calls", self.calls);
         file.set("said", self.said);
         file.set("answered", self.answered);
+        self.theater.save(&mut file);
         game.set("afar", file);
     }
 
@@ -173,6 +177,12 @@ impl Afar {
     /// Звёзды этого хоровода, с которыми подружились: их колокольчики звенят вечером.
     pub fn round(&self) -> &[Name] {
         &self.friends[self.shown_round() * ROUND..]
+    }
+
+    /// Семеро друзей этого хоровода по порядку. Пусто — он ещё не полон.
+    pub(super) fn round_of(&self, round: usize) -> &[Name] {
+        let from = round * ROUND;
+        self.friends.get(from..from + ROUND).unwrap_or_default()
     }
 
     /// Прежние хороводы: их сказки уже рассказаны.
@@ -364,7 +374,7 @@ impl GameWorld {
     }
 
     /// Песенка колокольчиков: ритм каждому дала звезда, а ноты — тот, кто выбирал слоги.
-    fn bell_song(&self) -> Vec<Hit> {
+    pub(super) fn bell_song(&self) -> Vec<Hit> {
         let round = self.afar.round();
         let first = self.afar.count() - round.len();
         let mut song: Vec<Hit> = Vec::new();
@@ -556,7 +566,7 @@ impl GameWorld {
         if self.afar.count() % ROUND == 0 {
             let told = tale(self.afar.shown_round());
             self.tell_all(&format!(
-                "Сказка «{}» рассказана. Вечером посмотри на небо!",
+                "Сказка «{}» сложилась! Тим и Кир ставят у дерева кукольный театр: пойдём смотреть!",
                 told.title
             ));
         }

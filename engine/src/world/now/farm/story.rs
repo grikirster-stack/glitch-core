@@ -65,10 +65,12 @@ pub(super) enum Part {
     StarName,
     StarWay,
     StarBell,
+    /// Досмотреть сказку в кукольном театре.
+    StarShow,
 }
 
 impl Part {
-    const COUNT: usize = 12;
+    const COUNT: usize = 13;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -166,7 +168,9 @@ impl GameWorld {
                 // Вместо подарка бывает и помятый росток.
                 Gift | Part::Mend => self.gift_step()?,
                 // Что нужно звезде сейчас, знает она сама.
-                StarCall | Part::StarName | Part::StarWay | Part::StarBell => self.star_step()?,
+                StarCall | Part::StarName | Part::StarWay | Part::StarBell | Part::StarShow => {
+                    self.star_step()?
+                }
             };
             (!tale.is_tired(part, step.done, day)).then_some((part, step))
         })

@@ -220,12 +220,17 @@ fn whole_song() -> Song {
     song
 }
 
-fn star(number: i64) -> Name {
+pub(in crate::scene) fn star(number: i64) -> Name {
     Name::numbered(number * 47 % Name::COUNT).unwrap()
 }
 
 /// Двор, на дереве которого уже висят колокольчики стольких звёзд, а ещё один, если он есть, — в лапах.
-fn starry_yard(name: &str, home: Device, friends: i64, held: Option<Name>) -> Trip {
+pub(in crate::scene) fn starry_yard(
+    name: &str,
+    home: Device,
+    friends: i64,
+    held: Option<Name>,
+) -> Trip {
     let mut trip = Trip::new(name, home);
     let player = worlds::player(&trip.app.profile, home);
     let mut world = GameWorld::new(31337, Biome::Meadow, player);
