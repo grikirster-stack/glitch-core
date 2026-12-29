@@ -352,6 +352,7 @@ impl GameWorld {
         self.ear = take(&mut old.ear);
         self.said = take(&mut old.said);
         self.purse = take(&mut old.purse);
+        self.carry_guide(old);
     }
 
     /// Взять из прежнего мира котиков и всё, что у игры одно на все края.

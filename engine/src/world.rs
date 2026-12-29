@@ -146,7 +146,7 @@ pub use mates::Guest;
 pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk};
+pub use now::{Calls, Card, Desk, Help};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -789,6 +789,7 @@ impl GameWorld {
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.fair = Fair::read(&game, world.clock.day);
         world.rainbow = Rainbow::read(&game);
+        world.read_guide(&game);
         world.cards = cards::read_shared(game.list("world_cards"));
         world.schemes = schemes::read(game.list("world_schemes"));
         world.city = CityHall::read(&game);

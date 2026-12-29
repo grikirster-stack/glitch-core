@@ -174,8 +174,13 @@ impl SporeBed {
         file.set("made", self.made);
     }
 
-    fn is_full(&self) -> bool {
+    pub(super) fn is_full(&self) -> bool {
         self.tray >= SPORE_BED_TRAY
+    }
+
+    /// Сколько волокна выросло на ней за всё время.
+    pub(super) fn made(&self) -> i64 {
+        self.made
     }
 
     pub(super) fn progress(&self) -> f64 {
