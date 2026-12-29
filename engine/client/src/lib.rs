@@ -1432,31 +1432,39 @@ impl App {
             }
             Some(Wish::Quit) => self.quitting = self.save_before_exit(),
             Some(Wish::Set(section, key, value)) => {
-                let written = worlds::set(&self.worlds, section, key, value);
-                if key == "less_glitch" && written.is_ok() {
-                    self.calm_at_start = false;
-                }
-                // Кошелёк открытого мира посчитан от прежних рыбок профиля.
-                let profile = worlds::profile(&self.worlds, self.saves.as_deref());
-                let before = std::mem::replace(&mut self.profile, profile);
-                self.profile.add_chapters(&before);
-                self.profile.less_glitch |= self.calm_at_start;
-                (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
-                self.profile.maps = before.maps;
-                (self.profile.book, self.profile.album) = (before.book, before.album);
-                (self.profile.cards, self.profile.solved) = (before.cards, before.solved);
-                self.profile.schemes = before.schemes;
-                // Рыбок за навык возьмём, только когда он уже записан.
-                self.keep_purse();
-                self.voice.set_level(self.profile.sound);
-                if let Some(scene) = &mut self.scene {
-                    scene.obey(&self.profile);
-                    if written.is_err() {
+                if !self.set_setting(section, key, value) {
+                    if let Some(scene) = &mut self.scene {
                         scene.warn("Не записалось: мало места");
                     }
                 }
             }
         }
+    }
+
+    /// Запомнить настройку в профиле и сразу её слушаться: из паузы и из главного меню. `false` — не
+    /// записалась.
+    fn set_setting(&mut self, section: &'static str, key: &'static str, value: Variant) -> bool {
+        let written = worlds::set(&self.worlds, section, key, value).is_ok();
+        if key == "less_glitch" && written {
+            self.calm_at_start = false;
+        }
+        // Кошелёк открытого мира посчитан от прежних рыбок профиля.
+        let profile = worlds::profile(&self.worlds, self.saves.as_deref());
+        let before = std::mem::replace(&mut self.profile, profile);
+        self.profile.add_chapters(&before);
+        self.profile.less_glitch |= self.calm_at_start;
+        (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
+        self.profile.maps = before.maps;
+        (self.profile.book, self.profile.album) = (before.book, before.album);
+        (self.profile.cards, self.profile.solved) = (before.cards, before.solved);
+        self.profile.schemes = before.schemes;
+        // Рыбок за навык возьмём, только когда он уже записан.
+        self.keep_purse();
+        self.voice.set_level(self.profile.sound);
+        if let Some(scene) = &mut self.scene {
+            scene.obey(&self.profile);
+        }
+        written
     }
 
     /// Экран «Клавиши» ждёт новую клавишу и забирает нажатую. `false` — никто её не ждёт.

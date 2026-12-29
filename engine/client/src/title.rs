@@ -9,12 +9,18 @@ mod languages;
 mod lobby;
 pub(crate) mod name;
 mod portrait;
+pub(crate) mod settings;
 
 use crate::{
     atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
 };
 use lobby::{Lobby, Plea};
-use mur_glitch_core::{campaign::Chapter, godot::Variant, profile::DEFAULT_NICK};
+use mur_glitch_core::{
+    campaign::Chapter,
+    godot::Variant,
+    profile::DEFAULT_NICK,
+    sound::{Cue, Sound},
+};
 use mur_glitch_net::End;
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
@@ -97,13 +103,15 @@ pub(super) enum Pick {
     Report,
     /// «Об игре»: сборка, что игра делает и чего не делает, лицензии.
     About,
+    /// Звук, чат, усталость и прочее — до входа в мир.
+    Settings,
 }
 use Pick::*;
 
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
 
-const ITEMS: [(Pick, Rect); 21] = [
+const ITEMS: [(Pick, Rect); 22] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -125,6 +133,7 @@ const ITEMS: [(Pick, Rect); 21] = [
     (Language, (8, 6, 184, 38)),
     (Report, (8, 330, 108, 26)),
     (About, (8, 298, 108, 26)),
+    (Settings, (8, 266, 108, 26)),
 ];
 
 impl Pick {
@@ -163,6 +172,7 @@ pub(super) enum Target {
     Atelier(atelier::Spot),
     Chapters(chapters::Spot),
     About(about::Spot),
+    Settings(settings::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -200,6 +210,7 @@ pub(crate) struct Menu {
     chapters: Option<chapters::List>,
     /// «Об игре» или «Взрослым» — поверх меню и правил игры по сети.
     about: Option<about::Page>,
+    settings: Option<settings::Page>,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
@@ -213,7 +224,7 @@ impl Menu {
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
         (self.atelier, self.chapters) = (None, None);
-        self.about = None;
+        (self.about, self.settings) = (None, None);
     }
 }
 
@@ -363,6 +374,56 @@ fn about_opens_from_the_menu_and_copies_the_addresses() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// «Настройки» меню пишут в профиль сразу: их видно на странице, и новый запуск игры начинается с ними.
+#[test]
+fn settings_are_kept_from_the_menu_to_the_next_launch() {
+    use mur_glitch_core::chat::Mode;
+    let dir = std::env::temp_dir().join(format!("mur-title-settings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = App::game(&dir)
+        .unwrap()
+        .with_device(crate::screen::Device::Keys)
+        .at_menu();
+    let is_open = |app: &App| app.menu.as_ref().unwrap().settings.is_some();
+    app.menu_pick(Settings, 1);
+    assert!(is_open(&app));
+    let before = &app.profile;
+    assert_eq!(
+        (before.sound, before.rentals, before.chat),
+        (3, 1, Mode::Text)
+    );
+    // Звук, глитч, знаки цвета, усталость, хотбар, прокаты, чат.
+    for keys in [
+        &[Action::Enter][..],
+        &[Action::Right, Action::Enter],
+        &[Action::Down, Action::Enter],
+        &[Action::Left, Action::Enter],
+        &[Action::Down, Action::Enter],
+        &[Action::Down, Action::Enter],
+        &[Action::Up, Action::Right, Action::Enter],
+    ] {
+        keys.iter().for_each(|&key| app.menu_key(key));
+    }
+    let shown = |profile: &mur_glitch_core::profile::Profile| {
+        (
+            profile.sound,
+            profile.less_glitch,
+            profile.color_marks,
+            profile.fatigue,
+            profile.hotbar,
+            profile.rentals,
+            profile.chat,
+        )
+    };
+    let chosen = (2, true, true, false, 6, 2, Mode::Phrases);
+    assert_eq!(shown(&app.profile), chosen);
+    app.menu_key(Action::Close);
+    assert!(!is_open(&app));
+    let again = App::game(&dir).unwrap().at_menu();
+    assert_eq!(shown(&again.profile), chosen);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Падение игры записано: меню зовёт рассказать о нём, отчёт его называет, а второй раз не зовёт.
 #[test]
 fn a_crash_is_offered_to_report_once() {
@@ -478,6 +539,7 @@ impl App {
             atelier: None,
             chapters: None,
             about: None,
+            settings: None,
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -494,6 +556,34 @@ impl App {
             None => {}
             Some(about::Plea::Close) => menu.about = None,
             Some(about::Plea::Copy(addresses)) => self.letter = Some(addresses),
+        }
+    }
+
+    /// Сделать то, о чём просят «Настройки».
+    fn heed_settings(&mut self, plea: Option<settings::Plea>) {
+        match plea {
+            None => {}
+            Some(settings::Plea::Close) => self.menu.as_mut().unwrap().settings = None,
+            Some(settings::Plea::Set(section, key, value)) => {
+                let written = self.set_setting(section, key, value);
+                if key == "sound" {
+                    // Сразу слышно, как стало.
+                    self.voice.play(Cue {
+                        sound: Sound::Pickup,
+                        at: None,
+                        volume: -6.,
+                        pitch: 1.0.into(),
+                    });
+                }
+                let page = self.menu.as_mut().and_then(|menu| menu.settings.as_mut());
+                if let Some(page) = page {
+                    page.told = if written {
+                        ""
+                    } else {
+                        "Не записалось: мало места"
+                    };
+                }
+            }
         }
     }
 
@@ -565,6 +655,10 @@ impl App {
             let plea = about.key(a);
             return self.heed_about(plea);
         }
+        if let Some(page) = &mut menu.settings {
+            let plea = page.key(a, &self.profile);
+            return self.heed_settings(plea);
+        }
         if let Some(lobby) = &mut menu.lobby {
             let plea = lobby.key(a);
             return self.heed_lobby(plea);
@@ -608,6 +702,11 @@ impl App {
             self.heed_about(plea);
             return true;
         }
+        if let Some(page) = &mut menu.settings {
+            let plea = page.key(Action::Close, &self.profile);
+            self.heed_settings(plea);
+            return true;
+        }
         if let Some(chapters) = &mut menu.chapters {
             let plea = chapters.key(Action::Close);
             self.heed_chapters(plea);
@@ -634,6 +733,9 @@ impl App {
         if let Some(about) = &menu.about {
             return about.hit(x, y).map(Target::About);
         }
+        if let Some(page) = &menu.settings {
+            return page.hit(&self.profile, x, y).map(Target::Settings);
+        }
         if let Some(lobby) = &menu.lobby {
             return lobby.hit(x, y).map(Target::Lobby);
         }
@@ -659,6 +761,11 @@ impl App {
                 let about = self.menu.as_mut().unwrap().about.as_mut().unwrap();
                 let plea = about.press(spot);
                 self.heed_about(plea);
+            }
+            Target::Settings(spot) => {
+                let page = self.menu.as_mut().unwrap().settings.as_mut().unwrap();
+                let plea = page.press(spot, &self.profile);
+                self.heed_settings(plea);
             }
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
@@ -869,6 +976,11 @@ impl App {
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
                 menu.about = Some(about::Page::about(lang));
             }
+            Settings => {
+                menu.focus = Settings;
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                menu.settings = Some(settings::Page::new(lang, self.home));
+            }
             Name => {
                 menu.editor = Some(name::Editor::new(
                     self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
@@ -964,6 +1076,13 @@ impl App {
                 _ => None,
             };
             return about.draw(c, menu.steered, at, held.is_some());
+        }
+        if let Some(page) = &menu.settings {
+            let at = match pointed {
+                Some(Target::Settings(spot)) => Some(spot),
+                _ => None,
+            };
+            return page.draw(c, &self.profile, menu.steered, at, held.is_some());
         }
         if let Some(lobby) = &menu.lobby {
             let at = match pointed {
@@ -1084,6 +1203,7 @@ impl App {
                 }
                 Report => action(c, rect, "Нашёл ошибку?", selected),
                 About => action(c, rect, "Об игре", selected),
+                Settings => action(c, rect, "Настройки", selected),
                 Language => {
                     control(c, rect, selected);
                     let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());
