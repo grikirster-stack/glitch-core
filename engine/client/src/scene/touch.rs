@@ -404,6 +404,7 @@ impl Scene {
     /// Игру свернули или закрыли окном: пальцы больше ничего не держат.
     pub fn drop_fingers(&mut self) {
         self.fingers.drop_all();
+        self.let_go();
         if let Some(editor) = &mut self.editor {
             editor.release_all(&self.world);
         }

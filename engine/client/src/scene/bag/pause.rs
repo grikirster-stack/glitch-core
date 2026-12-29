@@ -10,6 +10,7 @@ mod tests;
 use super::{
     super::party::Far,
     draw::{DIM, EDGE, GOOD, PAPER, TEXT, TITLE, WARN},
+    press,
     steer::nearest,
     Area, Scene,
 };
@@ -196,6 +197,8 @@ pub(in crate::scene) struct Pause {
     sure: bool,
     /// Ответ на последнее нажатие и хорош ли он. Он встаёт на место строки под названием.
     told: (String, bool),
+    /// Ещё столько секунд сама кнопка «Сохранить» говорит, что всё записано.
+    kept: f64,
     /// Что вырастет, если уйти сейчас, и что выросло, пока котика не было.
     promise: String,
     news: Vec<News>,
@@ -237,6 +240,8 @@ static THUMBS: Sizes = Sizes {
     space: (8, 5),
 };
 
+/// Столько секунд на кнопке видно, что мир записан.
+const KEPT: f64 = 2.5;
 /// Что нажимать, в справке.
 const CAP: u32 = 0x8fd8ff;
 /// Поля окна: сбоку и снизу, а сверху ещё и название.
@@ -449,6 +454,16 @@ impl Scene {
         button.expect("такая кнопка есть").1.middle()
     }
 
+    /// Живая кнопка под пальцем.
+    pub(super) fn pause_under(&self) -> Option<press::Button> {
+        let buttons = self.pause_sheet().buttons.into_iter();
+        let buttons = buttons.filter(|(button, ..)| *button != Button::Nothing);
+        press::button_at(
+            self.cursor(),
+            buttons.map(|(button, area, _)| (button, area)),
+        )
+    }
+
     /// Нажали мышью, пальцем или рамкой.
     pub(super) fn press_pause(&mut self) -> Option<Wish> {
         let at = self.cursor();
@@ -564,7 +579,13 @@ impl Scene {
     pub(in crate::scene) fn wait_pause(&mut self) {
         if let Some(pause) = &mut self.pause {
             pause.guard -= STEP;
+            pause.kept -= STEP;
         }
+    }
+
+    /// Мир только что записан, и об этом говорит сама кнопка: палец закрывает её, а не строку под названием.
+    fn is_kept(&self) -> bool {
+        self.pause.as_ref().is_some_and(|pause| pause.kept > 0.)
     }
 
     /// Ждёт ли экран «Клавиши» новую клавишу.
@@ -686,7 +707,10 @@ impl Scene {
     /// Сказать то, что нельзя пропустить: ленту за меню не видно.
     pub fn warn(&mut self, words: &str) {
         match &mut self.pause {
-            Some(pause) => pause.told = (words.into(), false),
+            Some(pause) => {
+                pause.told = (words.into(), false);
+                pause.kept = 0.;
+            }
             None => self.say(words),
         }
     }
@@ -695,7 +719,10 @@ impl Scene {
         let hint = self.device == Device::Keys && !self.is_shared() && !self.world().is_story();
         let words = "Игра сохранена";
         match &mut self.pause {
-            Some(pause) => pause.told = (words.into(), true),
+            Some(pause) => {
+                pause.told = (words.into(), true);
+                pause.kept = KEPT;
+            }
             None if hint => self.say("Игра сохранена (F9 — загрузить)"),
             None => self.say(words),
         }
@@ -945,7 +972,12 @@ impl Scene {
             };
             list.push((Button::Restart, label.into()));
         } else if !self.is_visiting() && !self.is_story_over() {
-            list.push((Button::Save, "Сохранить".into()));
+            let words = if self.is_kept() {
+                "Сохранено ✓"
+            } else {
+                "Сохранить"
+            };
+            list.push((Button::Save, words.into()));
             if self.phone && !is_story && !self.is_shared() {
                 list.push((Button::SaveAs, "Сохранить как...".into()));
             }
@@ -1432,7 +1464,11 @@ impl Scene {
         } else {
             crate::title::control(canvas, (x, y, wide, tall), hot);
         }
-        let ink = if gift { cards::GIFT } else { TEXT };
+        let ink = match button {
+            _ if gift => cards::GIFT,
+            Button::Save if self.is_kept() => GOOD,
+            _ => TEXT,
+        };
         canvas.centred(area, size, words, ink);
         if hot && self.window.steered {
             canvas.steered(area);

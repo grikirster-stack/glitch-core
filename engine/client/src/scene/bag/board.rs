@@ -3,6 +3,7 @@
 use super::{
     super::words::{board_at, rocket as words},
     draw::{self, DIM, PAPER, TEXT, WARN},
+    press,
     steer::nearest,
     Area, Scene,
 };
@@ -178,6 +179,17 @@ impl Scene {
         let mut tags = lines.filter(|&(row, _)| self.desk().tag(row).holds(at));
         let item = tags.next()?.1.item;
         Some((item, self.world.parcel_price(item)?))
+    }
+
+    pub(super) fn board_under(&self) -> Option<press::Button> {
+        let (sheet, at) = (self.desk(), self.cursor());
+        let buttons = [
+            ("назад", sheet.back),
+            ("дальше", sheet.next),
+            ("дело", sheet.button),
+        ];
+        let tags = (0..self.world.voyage.cargo.len()).map(|row| (row, sheet.tag(row)));
+        press::button_at(at, buttons).or_else(|| press::button_at(at, tags))
     }
 
     pub(super) fn press_board(&mut self) {

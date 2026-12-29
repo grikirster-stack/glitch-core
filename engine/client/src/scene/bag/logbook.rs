@@ -2,7 +2,7 @@
 //! этом этапе, чем кончились прежние главы и дела. В главе он вместо обычного журнала.
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
-    Area, Scene,
+    press, Area, Scene,
 };
 use crate::{render::Canvas, screen::STAGE, text, title};
 use mur_glitch_core::world::Logbook as Pages;
@@ -117,6 +117,10 @@ impl Scene {
             let last = open.lines.len().saturating_sub(shown);
             open.first = open.first.saturating_add_signed(rows as isize).min(last);
         }
+    }
+
+    pub(super) fn logbook_under(&self) -> Option<press::Button> {
+        press::button_at(self.cursor(), [("закрыть", self.paper_sheet().close)])
     }
 
     pub(super) fn press_logbook(&mut self) {

@@ -63,6 +63,21 @@ impl Scene {
             .find_map(|(cmd, area)| inside(area, point).then_some(cmd))
     }
 
+    /// Делать этой кнопке сейчас нечего.
+    pub(super) fn is_off(&self, command: Command) -> bool {
+        use Command::*;
+        let Some(editor) = &self.editor else {
+            return true;
+        };
+        match command {
+            Smaller => editor.panel.tools.size() == 1,
+            Larger => editor.panel.tools.size() == 9,
+            Undo => editor.history.undo_len() == 0,
+            Redo => editor.history.redo_len() == 0,
+            _ => false,
+        }
+    }
+
     pub(super) fn draw_toolbar(&self, canvas: &mut Canvas) {
         use Command::*;
         let Some(buttons) = self.toolbar() else {
@@ -80,13 +95,7 @@ impl Scene {
                     | (Frame, Tool::Area)
                     | (Seed, Tool::Seed)
             ) || command == Flip && editor.panel.sketch.flipped;
-            let off = match command {
-                Smaller => tools.size() == 1,
-                Larger => tools.size() == 9,
-                Undo => editor.history.undo_len() == 0,
-                Redo => editor.history.redo_len() == 0,
-                _ => false,
-            };
+            let off = self.is_off(command);
             let hot = keys && !off && inside(area, self.pointer);
             let [x, y, w, h] = area;
             let ink = tool_control(canvas, [x + 1, y + 1, w - 2, h - 2], active, hot, off);

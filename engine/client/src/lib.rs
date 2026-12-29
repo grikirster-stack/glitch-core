@@ -256,6 +256,8 @@ pub struct App {
     meter: RefCell<Meter>,
     /// Слой плашек и окон поверх подробного кадра.
     front: RefCell<Vec<u32>>,
+    /// Кнопки атласа и та из них, что светится после нажатия.
+    lights: atlas::Lights,
     /// Начинать ли новую игру с общего плана двора. Проверкам нужен сразу обычный кадр.
     shows_yard: bool,
     /// На сколько секунд местные часы впереди гринвичских.
@@ -354,6 +356,7 @@ impl App {
             notice: None,
             meter: RefCell::default(),
             front: RefCell::default(),
+            lights: Default::default(),
             shows_yard: !gate && !cfg!(test),
             zone: 0,
         })
@@ -2353,6 +2356,7 @@ impl App {
                     Some(Touch::Editor) => scene.lift_editor(id, at),
                     _ => (),
                 }
+                scene.let_go();
                 self.grant(wish);
             }
             return;
@@ -2534,6 +2538,9 @@ impl App {
             return;
         }
         if self.page.is_some() {
+            if touch.is_none() && id >= 0 && in_view && self.touches.is_empty() {
+                self.lights.press((x, y));
+            }
             if touch.is_none() && id >= 0 && self.can_enter_at(at) {
                 self.touches.insert(id, Touch::EnterWorld);
                 return;
@@ -2648,11 +2655,14 @@ impl App {
 
     pub fn advance(&mut self, elapsed_ms: u32) {
         if self.in_menu() {
+            self.lights.put_out();
             return self.advance_menu(elapsed_ms);
         }
         if self.page.is_some() && self.scene.is_none() {
-            return;
+            let is_held = !self.touches.is_empty();
+            return self.lights.step(elapsed_ms, is_held);
         }
+        self.lights.put_out();
         // Хозяин уже вышел. Не продолжаем партию и не пишем гостевой
         // кошелёк каждый кадр, пока игрок выбирает ответ.
         if self
@@ -2828,6 +2838,7 @@ impl App {
         }
         let mut stage = canvas.part(self.frame.stage(), STAGE.size);
         if let Some(page) = &self.page {
+            self.lights.forget();
             atlas::draw(
                 &mut stage,
                 page,
@@ -2847,12 +2858,11 @@ impl App {
             } else if self.offers_favorite() {
                 self.draw_favorite(&mut stage);
             }
-            if self.draw_copies(&mut stage) || self.draw_parcel(&mut stage) {
-                return;
+            if !self.draw_copies(&mut stage) && !self.draw_parcel(&mut stage) {
+                self.draw_marks(&mut stage);
+                self.draw_workshop(&mut stage);
             }
-            self.draw_marks(&mut stage);
-            self.draw_workshop(&mut stage);
-            return;
+            return self.lights.draw(&mut stage);
         }
         let message = self
             .notice

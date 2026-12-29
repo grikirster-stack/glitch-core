@@ -3,6 +3,7 @@
 //! его окна (scripts/ui/sample_panel.gd).
 use super::{
     draw::{CELL, DIM, EDGE, GOOD, HELD, PAPER, TEXT, TITLE, WARN},
+    press,
     steer::nearest,
     Area, Scene, SWIPE,
 };
@@ -276,6 +277,11 @@ impl Scene {
             }
             None => self.sample = None,
         }
+    }
+
+    pub(super) fn sample_under(&self) -> Option<press::Button> {
+        let seen = self.sample.as_ref()?.seen(self.sheet());
+        press::button_at(self.cursor(), seen)
     }
 
     pub(super) fn press_sample(&mut self) {

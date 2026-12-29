@@ -2,7 +2,7 @@
 #[cfg(test)]
 pub(in crate::scene::bag::telescope) mod tests;
 
-use super::{Area, Light, Lookout, Material, Scene, TOLD};
+use super::{press, Area, Light, Lookout, Material, Scene, TOLD};
 use crate::{
     render::Canvas,
     screen::{Device, Frame},
@@ -220,6 +220,11 @@ impl Scene {
             self.cues
                 .extend(panel.song.press(seat, &self.world.answer_voices()));
         }
+    }
+
+    pub(in crate::scene::bag) fn answers_under(&self) -> Option<press::Button> {
+        let layout = Layout::new(self.shape);
+        press::button_at(self.pointer, [("назад", layout.back)])
     }
 
     pub(super) fn press_answer_panel(&mut self) {
