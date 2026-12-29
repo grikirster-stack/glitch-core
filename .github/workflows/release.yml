@@ -3,7 +3,8 @@ name: Релиз старой версии (Godot)
 # Сборка и релиз (issue #80): универсальный Android APK + Windows/Linux zip.
 #
 # Это версия на Godot, и новое в неё больше не пишут (docs/adr/0037-rust-engine.md). Игру на Rust выпускает
-# episode.yml: Actions → «Мур-Глитч на Rust» → Run workflow → «Выпустить».
+# episode.yml: Actions → «Мур-Глитч на Rust» → Run workflow → «Выпустить». Стала главной она — релиз отсюда её места
+# (Latest) не займёт, и кнопка «Обновить» его не предложит: ссылку на него игрокам придётся дать самим.
 #
 # Релиз — ТОЛЬКО по кнопке (решение владельца): автоматического релиза на push в main нет.
 #  - workflow_dispatch      → тесты → экспорт → тег vX.Y.Z и GitHub Release, bump на выбор
@@ -109,6 +110,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
       code: ${{ steps.plan.outputs.code }}
+      prev_tag: ${{ steps.plan.outputs.prev_tag }}
       commits: ${{ steps.plan.outputs.commits }}
       publish: ${{ steps.mode.outputs.publish }}
     steps:
@@ -630,7 +632,8 @@ jobs:
       - name: Прежний релиз
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*-android.apk' --dir previous
+          PREV_TAG: ${{ needs.plan.outputs.prev_tag }}
+        run: gh release download "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-android.apk' --dir previous
 
       - name: Эмулятор Android
         run: |
@@ -724,8 +727,12 @@ jobs:
           git -C tagging fetch -q --depth 1 origin "$GITHUB_SHA"
           git -C tagging tag "$TAG" FETCH_HEAD
           git -C tagging push -q origin "refs/tags/$TAG"
+          # Главным мог стать выпуск на Rust — он им и остаётся.
+          latest=true
+          main=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [ "$(printf 'v0.94.0\n%s\n' "$main" | sort -V | head -n 1)" = v0.94.0 ]; then latest=false; fi
           # Релиз не создался — тег убираем: иначе следующая версия перескочит номер.
-          if ! gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          if ! gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest="$latest" \
             --title "Мур-Глитч $TAG" --notes-file "$notes" \
             out/*.apk out/*.zip; then
             git -C tagging push -q origin ":refs/tags/$TAG" || true

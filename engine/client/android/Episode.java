@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -83,6 +84,8 @@ public final class Episode extends Activity {
     private static native boolean asksPaste();
     private static native void paste(byte[] copied);
     private static native String asksShare();
+    private static native String asksParcel();
+    private static native void parcelSent(boolean done);
     private static native String asksReport();
     private static native void reported(boolean done);
     private static native void pretend(byte[] version, byte[] channel);
@@ -90,6 +93,10 @@ public final class Episode extends Activity {
     private static native void webAnswered(byte[] body);
     private static native String asksLink();
     private static native void linkOpened(boolean done);
+    private static native String asksPackage();
+    private static native void packageArrived(int bytes);
+    private static native void packageReady(boolean done);
+    private static native boolean asksRestart();
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -174,6 +181,7 @@ public final class Episode extends Activity {
     }
 
     private void startGame(byte[] dir, boolean upgrade) {
+        Renewal.tidy(this);
         String error = open(dir, upgrade);
         if (error != null) {
             fail(error);
@@ -316,6 +324,26 @@ public final class Episode extends Activity {
         startActivity(Intent.createChooser(send, null));
     }
 
+    // Файл мира уходит туда же, куда и код. Читать его сможет только та программа, которую игрок выбрал. Себя в списке не
+    // показываем: мир и так здесь.
+    private boolean send(String name) {
+        Log.i(TAG, "SEND " + name);
+        Uri file = Courier.address(this, Courier.WORLDS, name);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/octet-stream");
+        send.putExtra(Intent.EXTRA_STREAM, file);
+        send.setClipData(ClipData.newRawUri(name, file));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent choose = Intent.createChooser(send, null);
+        choose.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {getComponentName()});
+        try {
+            startActivity(choose);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        }
+    }
+
     // Отчёт остаётся у игрока: он сам решит, вставлять ли его в форму.
     private boolean copyReport(String report) {
         ClipboardManager board = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -374,6 +402,30 @@ public final class Episode extends Activity {
         } finally {
             if (link != null) link.disconnect();
         }
+    }
+
+    // Скачать новую версию: адрес, размер и сумма — по строке.
+    private void renew(String wanted) {
+        String[] part = wanted.split("\n");
+        Log.i(TAG, "FETCH " + part[0]);
+        Renewal.fetch(this, part[0], Integer.parseInt(part[1]), part[2], new Renewal.News() {
+            @Override public void arrived(final int bytes) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (game != null) packageArrived(bytes);
+                    }
+                });
+            }
+
+            @Override public void ready(final boolean done) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        Log.i(TAG, "FETCHED " + done);
+                        if (game != null) packageReady(done);
+                    }
+                });
+            }
+        });
     }
 
     // Новую игру качает браузер, а ставит её сама система.
@@ -616,12 +668,17 @@ public final class Episode extends Activity {
             if (asksPaste()) paste(copied().getBytes(StandardCharsets.UTF_8));
             String letter = asksShare();
             if (letter != null) share(letter);
+            String parcel = asksParcel();
+            if (parcel != null) parcelSent(send(parcel));
             String report = asksReport();
             if (report != null) reported(copyReport(report));
             String news = asksWeb();
             if (news != null) ask(news);
             String link = asksLink();
             if (link != null) linkOpened(browse(link));
+            String wanted = asksPackage();
+            if (wanted != null) renew(wanted);
+            if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);

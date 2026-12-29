@@ -1,6 +1,9 @@
-//! Буфер обмена: туда уходит код для друга, оттуда приходит письмо с кодом.
+//! Буфер обмена: туда уходят код и файл мира для друга, оттуда приходит письмо с кодом.
 use super::{wide, Handle};
-use std::{ptr::null, slice::from_raw_parts, thread::sleep, time::Duration};
+use std::{
+    os::windows::ffi::OsStrExt, path::Path, ptr::null, slice::from_raw_parts, thread::sleep,
+    time::Duration,
+};
 
 #[link(name = "user32")]
 extern "system" {
@@ -21,6 +24,8 @@ extern "system" {
 }
 
 const UNICODE_TEXT: u32 = 13;
+/// Список файлов: его вставляют и в папку, и в чат.
+const FILES: u32 = 15;
 const MOVEABLE: u32 = 2;
 /// Письмо с кодом длиннее не бывает, а скопировать могли и целую книгу.
 const LONGEST: usize = 10_000;
@@ -62,7 +67,22 @@ pub fn read(window: Handle) -> String {
 
 /// Скопировать слова. `false` — не вышло.
 pub fn write(window: Handle, text: &str) -> bool {
-    let letters = wide(text);
+    put(window, UNICODE_TEXT, &wide(text))
+}
+
+/// Скопировать файл, как это делает Проводник.
+pub fn write_file(window: Handle, path: &Path) -> bool {
+    // DROPFILES: через сколько байтов начинаются пути, точка на экране (две половины по 32 бита), где она и что
+    // буквы двухбайтные. Дальше сами пути, после последнего ещё один ноль.
+    let mut data: Vec<u16> = [20u32, 0, 0, 0, 1]
+        .into_iter()
+        .flat_map(|number| [number as u16, (number >> 16) as u16])
+        .collect();
+    data.extend(path.as_os_str().encode_wide().chain([0, 0]));
+    put(window, FILES, &data)
+}
+
+fn put(window: Handle, format: u32, letters: &[u16]) -> bool {
     unsafe {
         if !open(window) {
             return false;
@@ -79,7 +99,7 @@ pub fn write(window: Handle, text: &str) -> bool {
             place.copy_from_nonoverlapping(letters.as_ptr(), letters.len());
             GlobalUnlock(data);
             // Удалось — память теперь у системы.
-            done = !SetClipboardData(UNICODE_TEXT, data).is_null();
+            done = !SetClipboardData(format, data).is_null();
         }
         if !done && !data.is_null() {
             GlobalFree(data);

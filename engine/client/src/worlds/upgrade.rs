@@ -1,6 +1,10 @@
 //! Первый запуск поверх Godot на Android. В files/ лежит user:// прежней игры.
-//! Сначала проверяем копии в соседней папке. Одна смена имени публикует и миры,
+//! Сначала собираем копии в соседней папке. Одна смена имени публикует и миры,
 //! и основу кошелька. Повторный запуск никогда не начисляет деньги заново.
+//!
+//! Битый файл перенос не останавливает. Вернуться на прежнюю игру телефон уже не даст, и игра, в которую
+//! нельзя войти, хуже мира, который не открылся. Исходники остаются на месте, а такой мир видно в атласе.
+//! Не вышло записать копию, например кончилось место, — перенос начнётся заново при следующем запуске.
 use super::{flights, history, save, slot, with_parks, Favorites, Park, FOLDERS};
 use mur_glitch_core::{
     editor::sketches::Album, godot::ConfigFile, legacy_save::LegacySave, terrain::Biome,
@@ -10,6 +14,7 @@ use std::{
     fs::{self, File, Metadata},
     io::{self, Write},
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 #[cfg(test)]
@@ -18,13 +23,12 @@ mod tests;
 const MARK: &str = "upgrade-v1";
 const SOURCE: &str = "godot";
 const STAGE: &str = ".mur-android-v1.pending";
+const PROFILE: &str = "profile.cfg";
+/// Файлы больше этого игра не писала.
+const SIZE_MAX: u64 = 64 * 1024 * 1024;
 
 fn invalid() -> io::Error {
     io::Error::other("Не удалось проверить сохранения. Исходные данные на месте")
-}
-
-fn exists(path: &Path) -> io::Result<bool> {
-    Ok(history::checked(path, Metadata::is_file)?.is_some())
 }
 
 fn copy(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -38,43 +42,61 @@ fn copy(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-// После обрыва записи уцелеть мог только временный файл. Сначала
-// проверяем основную запись, даже если у временной более поздняя дата.
-fn read<T>(path: &Path, parse: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<(PathBuf, T)>> {
+/// Байты файла старой игры. `None` — его нет, он не наш или телефон его не читает.
+fn bytes(path: &Path) -> Option<Vec<u8>> {
+    let info = history::checked(path, Metadata::is_file).ok()??;
+    (info.len() <= SIZE_MAX).then(|| fs::read(path).ok())?
+}
+
+/// Что стоит на месте файла старой игры.
+enum Found<T> {
+    Whole(T, SystemTime),
+    Torn,
+    Nothing,
+}
+
+/// После обрыва записи уцелеть мог только временный файл. Сначала
+/// проверяем основную запись, даже если у временной более поздняя дата.
+fn read<T>(path: &Path, parse: impl Fn(&[u8]) -> Option<T>) -> Found<T> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
-    let mut found = false;
     for file in [path.to_path_buf(), tmp.into()] {
-        if let Some(info) = history::checked(&file, Metadata::is_file)? {
-            found = true;
-            if info.len() <= 64 * 1024 * 1024 {
-                if let Some(data) = parse(&fs::read(&file)?) {
-                    return Ok(Some((file, data)));
-                }
-            }
+        if let Some(data) = bytes(&file).and_then(|bytes| parse(&bytes)) {
+            return Found::Whole(data, time(&file));
         }
     }
-    // У оборванной первой записи один .tmp, а самого слота у Godot нет.
-    // Такой черновик не должен отбрасывать целый мир или его края.
-    if found && (path.extension().is_none_or(|ext| ext != "sav") || exists(path)?) {
-        Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "Файл старой игры повреждён",
-        ))
+    // У оборванной первой записи один .tmp, а самого файла у Godot нет.
+    if path.exists() {
+        Found::Torn
     } else {
-        Ok(None)
+        Found::Nothing
     }
+}
+
+fn time(path: &Path) -> SystemTime {
+    let time = path.metadata().and_then(|file| file.modified());
+    time.unwrap_or(SystemTime::UNIX_EPOCH)
 }
 
 fn base(own: &Path) -> PathBuf {
     own.join(SOURCE).join(FOLDERS[0])
 }
 
-fn original_profile(old: &Path) -> io::Result<Option<(PathBuf, Vec<u8>)>> {
-    read(&old.join("profile.cfg"), |bytes| {
+/// Профиль старой игры. Запись оборвалась — берём, что уцелело до места обрыва, как и она сама.
+fn original_profile(old: &Path) -> Option<Vec<u8>> {
+    let path = old.join(PROFILE);
+    let whole = read(&path, |bytes| {
         let config = ConfigFile::parse(bytes).ok()?;
         (!config.values.is_empty()).then(|| bytes.to_owned())
-    })
+    });
+    if let Found::Whole(bytes, _) = whole {
+        return Some(bytes);
+    }
+    let mut torn = bytes(&path)?;
+    while ConfigFile::parse(&torn).is_err() {
+        torn.truncate(torn.iter().rposition(|&b| b == b'\n').unwrap_or(0));
+    }
+    Some(torn)
 }
 
 fn profile(own: &Path, old: &Path) -> io::Result<bool> {
@@ -82,16 +104,34 @@ fn profile(own: &Path, old: &Path) -> io::Result<bool> {
     // При изменении настроек пишет settings.cfg, кошелёк ведёт разницу от этой копии.
     let folder = base(own);
     fs::create_dir_all(&folder)?;
-    let source = original_profile(old)?;
-    if let Some((_, bytes)) = &source {
-        copy(&folder.join("profile.cfg"), bytes)?;
+    let source = original_profile(old);
+    if let Some(bytes) = &source {
+        copy(&folder.join(PROFILE), bytes)?;
     }
-    if let Some((_, bytes)) = read(&old.join("sketches.cfg"), |bytes| {
+    let sketches = "sketches.cfg";
+    let album = read(&old.join(sketches), |bytes| {
         Album::read(bytes).map(|_| bytes.to_owned())
-    })? {
-        copy(&own.join("sketches.cfg"), &bytes)?;
+    });
+    if let Found::Whole(bytes, _) = album {
+        copy(&own.join(sketches), &bytes)?;
     }
     Ok(source.is_some())
+}
+
+/// Копия профиля — основа кошелька. Пропала или изменилась — берём её заново из папки старой игры: туда никто не пишет.
+fn mend_profile(own: &Path, old: &Path) -> io::Result<()> {
+    let path = base(own).join(PROFILE);
+    let Some(original) = original_profile(old) else {
+        return Ok(());
+    };
+    if bytes(&path).is_some_and(|copy| copy == original) {
+        return Ok(());
+    }
+    fs::create_dir_all(base(own))?;
+    let draft = path.with_extension("new");
+    let _ = fs::remove_file(&draft);
+    copy(&draft, &original)?;
+    fs::rename(draft, path)
 }
 
 fn slots(old: &Path) -> io::Result<BTreeSet<String>> {
@@ -103,59 +143,73 @@ fn slots(old: &Path) -> io::Result<BTreeSet<String>> {
         };
         let name = name.strip_suffix(".tmp").unwrap_or(name);
         if name.starts_with("save_") && name.ends_with(".sav") {
-            if let Some(id) = slot(Path::new(name)) {
-                if id.contains(['/', '\\', ':']) || id.chars().any(char::is_control) {
-                    return Err(invalid());
-                }
-                names.insert(id.to_owned());
-            }
+            names.extend(slot(Path::new(name)).map(str::to_owned));
         }
     }
     Ok(names)
 }
 
-fn world(old: &Path, id: &str, target: &Path) -> io::Result<bool> {
-    let path = old.join(format!("save_{id}.sav"));
-    let main = read(&path, |bytes| {
-        let save = LegacySave::read(bytes).ok()?;
-        save.grid().ok()?;
-        Some(save)
-    });
-    let (source, tree) = match main {
-        Ok(Some(pair)) => pair,
-        // Ещё есть шанс вернуть мир из целой копии со всеми её краями.
-        Err(err) if err.kind() == io::ErrorKind::InvalidData => return Ok(true),
-        Ok(None) => return Ok(false),
-        Err(err) => return Err(err),
+fn main_file(old: &Path, id: &str) -> PathBuf {
+    old.join(format!("save_{id}.sav"))
+}
+
+fn tree(bytes: &[u8]) -> Option<LegacySave> {
+    let save = LegacySave::read(bytes).ok()?;
+    save.grid().ok()?;
+    Some(save)
+}
+
+/// Мир и края, куда летал котолёт. `is_strict` — край не прочитался, и мир целым не считаем.
+fn world(old: &Path, id: &str, is_strict: bool) -> Found<LegacySave> {
+    let (save, time) = match read(&main_file(old, id), tree) {
+        Found::Whole(save, time) => (save, time),
+        Found::Torn => return Found::Torn,
+        Found::Nothing => return Found::Nothing,
     };
     let mut parks = Vec::new();
     for land in Biome::ALL {
         let path = old.join(format!("save_{id}@{}.sav", land.id()));
-        let park = read(&path, |bytes| {
-            LegacySave::read(bytes).ok()?.grid().ok()?;
-            Some(bytes.to_owned())
-        });
-        let park = match park {
-            Err(err) if err.kind() == io::ErrorKind::InvalidData => return Ok(true),
-            other => other?,
+        let park = read(&path, |bytes| tree(bytes).map(|_| bytes.to_owned()));
+        let (file, at) = match park {
+            Found::Whole(file, at) => (file, at),
+            Found::Torn if is_strict => return Found::Torn,
+            Found::Torn | Found::Nothing => continue,
         };
-        if let Some((source, file)) = park {
-            let written = super::unix(source.metadata()?.modified()?);
-            parks.push(Park {
-                land,
-                file,
-                written,
-            });
-        }
+        let written = super::unix(at);
+        parks.push(Park {
+            land,
+            file,
+            written,
+        });
     }
     // Не пересобираем через GameWorld: у истории могут быть разделы,
     // которые эта версия ещё не меняет. Время нужно для роста вдали от мира.
-    let bytes = save::encode(&with_parks(tree, parks).data);
-    super::create(target, &bytes)?;
+    Found::Whole(with_parks(save, parks), time)
+}
+
+fn write(target: &Path, save: &LegacySave, time: SystemTime) -> io::Result<()> {
+    super::create(target, &save::encode(&save.data))?;
     let output = File::options().write(true).open(target)?;
-    output.set_modified(source.metadata()?.modified()?)?;
-    output.sync_all()?;
-    Ok(true)
+    output.set_modified(time)?;
+    output.sync_all()
+}
+
+/// Целой копии в истории нет. Мир без пропавшего края всё ещё можно открыть, а нечитаемый кладём рядом с профилем:
+/// оттуда атлас покажет его, как на ПК, и скажет, что файл повреждён.
+fn salvage(old: &Path, own: &Path, id: &str) -> io::Result<()> {
+    if let Found::Whole(save, time) = world(old, id, false) {
+        return write(&own.join(format!("{id}.mgw")), &save, time);
+    }
+    let path = main_file(old, id);
+    match bytes(&path) {
+        Some(torn) => {
+            let target = base(own).join(format!("save_{id}.sav"));
+            copy(&target, &torn)?;
+            let output = File::options().write(true).open(target)?;
+            output.set_modified(time(&path))
+        }
+        None => Ok(()),
+    }
 }
 
 fn populate(old: &Path, own: &Path) -> io::Result<()> {
@@ -163,18 +217,19 @@ fn populate(old: &Path, own: &Path) -> io::Result<()> {
     let mut paths = BTreeMap::new();
     for id in slots(old)? {
         let output = own.join(format!("{id}.mgw"));
-        if world(old, &id, &output)? {
-            paths.insert(id, output);
+        match world(old, &id, true) {
+            Found::Whole(save, time) => write(&output, &save, time)?,
+            // Есть шанс вернуть мир из истории, целиком и со всеми краями.
+            Found::Torn => (),
+            Found::Nothing => continue,
         }
+        paths.insert(id, output);
     }
-    history::import(own, old, &paths)?;
-    for path in paths.values() {
-        if !exists(path)? {
-            return Err(invalid());
-        }
+    for id in history::import(own, old, &paths)? {
+        salvage(old, own, &id)?;
     }
     for id in super::favorites::inherited(old) {
-        if let Some(path) = paths.get(&id) {
+        if let Some(path) = paths.get(&id).filter(|path| path.is_file()) {
             Favorites::set(own, None, path, true)?;
         }
     }
@@ -198,24 +253,11 @@ pub(crate) fn prepare(dir: &Path) -> io::Result<()> {
     guard.lock()?;
     let own = dir.join("worlds");
     if history::checked(&own, Metadata::is_dir)?.is_some() {
-        let marker = own.join(MARK);
-        if !exists(&marker)? {
+        // Папку с отметкой публикует только сам перенос. Чужую не трогаем.
+        if history::checked(&own.join(MARK), Metadata::is_file)?.is_none() {
             return Err(invalid());
         }
-        // Нельзя открыть кошелёк с нулевой основой вместо пропавшего профиля.
-        return match fs::read(marker)?.as_slice() {
-            b"new" => Ok(()),
-            b"profile" => {
-                let profile = base(&own).join("profile.cfg");
-                let (_, original) = original_profile(dir)?.ok_or_else(invalid)?;
-                if exists(&profile)? && fs::read(profile)? == original {
-                    Ok(())
-                } else {
-                    Err(invalid())
-                }
-            }
-            _ => Err(invalid()),
-        };
+        return mend_profile(&own, dir);
     }
 
     // После остановки процесса под замком осталась только незавершённая

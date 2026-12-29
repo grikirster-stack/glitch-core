@@ -7,6 +7,7 @@ mod favorites;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
 pub(crate) mod history;
+pub(crate) mod parcel;
 mod purse;
 pub(crate) mod show;
 mod threads;
@@ -421,7 +422,7 @@ fn with_parks(mut save: LegacySave, parks: Vec<Park>) -> LegacySave {
 
 fn refusal(error: Error) -> &'static str {
     match error {
-        Error::Old => "Мир из старой игры. Открой его в новой и сохрани",
+        Error::Old => "Очень старый мир. Пока не открывается, но он цел",
         Error::Newer => "Мир из более новой игры",
         Error::Pack => "Мир сервера пока не открывается",
         Error::Foreign | Error::Damaged | Error::Grid | Error::TooBig => "Файл повреждён",

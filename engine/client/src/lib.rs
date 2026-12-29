@@ -113,7 +113,7 @@ pub enum Action {
     ZoomIn,
     ZoomOut,
     Control,
-    /// Кнопка в атласе телефона: принять файл мира.
+    /// Кнопка в атласе: принять файл мира.
     File,
     Enter,
 }
@@ -173,6 +173,7 @@ pub struct App {
     fair: bool,
     marks: atlas::marks::Card,
     history: Option<atlas::history::Card>,
+    parcel: Option<atlas::parcel::Card>,
     workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
     worlds: PathBuf,
@@ -294,6 +295,7 @@ impl App {
             fair: true,
             marks: atlas::marks::Card::Hidden,
             history: None,
+            parcel: None,
             workshop: None,
             profile: worlds::profile(&worlds, None),
             calm_at_start: false,
@@ -459,6 +461,10 @@ impl App {
             self.choose_copy(Action::Close);
             return true;
         }
+        if self.parcel.is_some() {
+            self.choose_parcel(Action::Close);
+            return true;
+        }
         if self.marks.open() {
             self.marks = atlas::marks::Card::Hidden;
             return true;
@@ -574,9 +580,15 @@ impl App {
         self.menu_link_opened(done);
     }
 
-    /// Программа умеет сама встать на место старой: качать новую версию будет игра, а не браузер.
+    /// Новую версию игра качает сама, без браузера. На Windows она встаёт на место старой, на телефоне её ставит он.
     pub fn with_own_updates(mut self) -> Self {
         self.updates.installs();
+        self
+    }
+
+    /// Игра встала на место версии на Godot и живёт в её пакете: новые версии ей нужны в нём же.
+    pub fn instead_of_godot(mut self) -> Self {
+        self.updates.replace_godot();
         self
     }
 
@@ -1008,6 +1020,7 @@ impl App {
     fn change_screen(&mut self) {
         self.reload.cancel();
         self.history = None;
+        self.parcel = None;
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
         self.keys.fill(false);
@@ -1570,6 +1583,20 @@ impl App {
         std::mem::take(&mut self.asking)
     }
 
+    /// Слова системного окна, в котором выбирают файл: название и два вида файлов.
+    pub fn file_words(&self) -> [String; 3] {
+        let lang = tr::Lang::from_code(&self.profile.language);
+        ["Принять файл мира", "Миры «Мур-Глитча»", "Все файлы"].map(|words| lang.text(words).into())
+    }
+
+    /// Файл бросили на окно игры. Открытый мир ради него не закрываем: там могут играть и друзья.
+    pub fn drop_file(&mut self, file: &[u8], name: &str) {
+        match &mut self.scene {
+            Some(scene) => scene.warn("Чтобы принять мир друга, выйди в меню"),
+            None => self.receive(file, name),
+        }
+    }
+
     /// Принять файл мира — от друга или из версии на Godot — и показать его в атласе.
     pub fn receive(&mut self, file: &[u8], name: &str) {
         if self.finish_stitch().is_err() {
@@ -1666,9 +1693,14 @@ impl App {
         })
     }
 
+    /// Открыта ли поверх карты страница о выбранном мире: его копии или файл.
+    fn has_card(&self) -> bool {
+        self.history.is_some() || self.parcel.is_some()
+    }
+
     /// Подтверждение на другом устройстве тоже ждёт отпускания первой кнопки.
     fn removing_in_atlas(&self) -> Option<Button> {
-        if self.history.is_some() {
+        if self.has_card() {
             Some(Button::Y)
         } else if self.workshop.is_some() && !self.workshop_typing() {
             Some(Button::Back)
@@ -1712,6 +1744,10 @@ impl App {
                 self.choose_copy(action);
                 return;
             }
+            if self.parcel.is_some() {
+                self.choose_parcel(action);
+                return;
+            }
             if self.workshop.is_some() || !self.marks.open() && action == Action::WorkshopClock {
                 self.choose_workshop(action);
                 return;
@@ -1738,6 +1774,7 @@ impl App {
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
+                Action::Rocket if self.offers_parcel() => self.open_parcel(),
                 Action::Journal if self.offers_fair() => self.fair = !self.fair,
                 Action::Journal if self.offers_favorite() => self.toggle_favorite(),
                 Action::Use => {
@@ -1932,7 +1969,7 @@ impl App {
         let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
-        let history = self.history.is_some();
+        let card = self.has_card();
         let workshop = self.workshop.is_some();
         let typing = self.workshop_typing();
         let naming = self.has_name_box();
@@ -1955,7 +1992,7 @@ impl App {
             {
                 continue;
             }
-            if history
+            if card
                 && matches!(button, Button::Y | Button::A)
                 && (now.buttons != button.bit() || leaned.is_some())
             {
@@ -1972,7 +2009,7 @@ impl App {
             if self.scene.as_ref().is_some_and(|scene| scene.at_meeting()) != on_shore
                 || self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
                 || self.marks.open() != marks
-                || self.history.is_some() != history
+                || self.has_card() != card
                 || self.workshop.is_some() != workshop
                 || self.workshop_typing() != typing
                 || self.has_name_box() != naming
@@ -2035,9 +2072,10 @@ impl App {
                     self.controller.mute(button);
                     return;
                 }
-                Button::Y if self.history.is_some() => Action::Take,
+                Button::Y if self.has_card() => Action::Take,
                 Button::Up if self.history.is_some() => Action::Up,
                 Button::Down if self.history.is_some() => Action::Down,
+                Button::Down if self.offers_parcel() => Action::Rocket,
                 Button::Up if self.in_menu() || self.workshop.is_some() => Action::Up,
                 Button::Down if self.in_menu() || self.workshop.is_some() => Action::Down,
                 Button::B | Button::Back if self.in_menu() => Action::Close,
@@ -2412,7 +2450,7 @@ impl App {
         let (x, y, w, h) = atlas::PLAY;
         self.scene.is_none()
             && self.workshop.is_none()
-            && self.history.is_none()
+            && !self.has_card()
             && !self.marks.open()
             && self
                 .page
@@ -2464,7 +2502,7 @@ impl App {
                 && !self.removing_in_atlas().is_some_and(|button| {
                     self.keys[Action::Take as usize] || self.controller.holds(button)
                 });
-            if self.tap_copies(x, y, fresh) {
+            if self.tap_parcel(x, y, fresh) || self.tap_copies(x, y, fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
@@ -2504,7 +2542,7 @@ impl App {
             .iter()
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
-                Action::File => self.home == Device::Touch && self.page.is_some(),
+                Action::File => self.page.is_some(),
                 _ => self.page.is_none(),
             })
             .find(|&&(_, bx, by)| {
@@ -2743,7 +2781,7 @@ impl App {
             } else if self.offers_favorite() {
                 self.draw_favorite(&mut stage);
             }
-            if self.draw_copies(&mut stage) {
+            if self.draw_copies(&mut stage) || self.draw_parcel(&mut stage) {
                 return;
             }
             self.draw_marks(&mut stage);

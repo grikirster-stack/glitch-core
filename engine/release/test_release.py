@@ -17,14 +17,14 @@ ENGINE = Path(__file__).resolve().parents[1]
 
 class Versions(unittest.TestCase):
     def test_the_first_release_goes_after_the_last_one_on_godot(self):
-        self.assertIsNone(release.last_release(["rust-preview-449-c0b445d5", "rust-channel", "v0.93.23", "rust-v1.2"]))
+        self.assertIsNone(release.last_release(["rust-preview-449-c0b445d5", "rust-channel", "v0.93.24", "rust-v1.2"]))
         self.assertEqual(release.next_version(None, "patch"), (0, 94, 0))
         self.assertGreater(release.code_of(release.FIRST), 9323)
 
     def test_parts_are_numbers_and_not_letters(self):
-        tags = ["rust-v0.94.9", "rust-v0.94.10", "rust-v0.94.2", "rust-preview-9-a"]
+        tags = ["rust-v0.94.2", "v0.94.9", "v0.94.10", "v0.94.3", "rust-preview-9-a", "v0.93.23"]
         last = release.last_release(tags)
-        self.assertEqual(last, ((0, 94, 10), "rust-v0.94.10"))
+        self.assertEqual(last, ((0, 94, 10), "v0.94.10"))
         self.assertEqual(release.next_version(last, "patch"), (0, 94, 11))
         self.assertEqual(release.next_version(last, "minor"), (0, 95, 0))
         self.assertEqual(release.next_version(last, "major"), (1, 0, 0))
@@ -72,27 +72,28 @@ class Notes(unittest.TestCase):
         self.assertEqual(release.news([]), ["- Мелкие починки."])
 
     def test_the_text_names_the_real_files(self):
-        text = release.notes("0.94.0", ["- Новое (#1)"], release.NOTES.read_text("utf-8"))
+        text = release.notes("0.94.3", ["- Новое (#1)"], release.NOTES.read_text("utf-8"))
         self.assertNotIn("{version}", text)
-        self.assertIn(release.PROGRAM, text)
+        self.assertIn(release.OLD_PROGRAM, text)
         with tempfile.TemporaryDirectory() as folder:
             made = {path.name for path in make(Path(folder))}
-        named = set(re.findall(r"`(mur-glitch-rust-v[^`]+)`", text))
-        self.assertEqual(len(named), 3)
+        named = set(re.findall(r"`(mur-glitch-v[^`]+)`", text))
+        self.assertEqual(len(named), 5)
         self.assertLessEqual(named, made)
 
 
 def make(folder):
-    """Файлы выпуска 0.94.0 из маленьких подделок."""
+    """Файлы выпуска 0.94.3 из маленьких подделок."""
     windows = folder / "windows"
     windows.mkdir()
     for name in ["mur-episode.exe", "THIRD_PARTY.txt", "Meeting.mgw"]:
         (windows / name).write_text(name)
-    (folder / "signed.apk").write_text("apk")
+    (folder / "game.apk").write_text("на место старой")
+    (folder / "beside.apk").write_text("рядом")
     (folder / "mur-server").write_text("server")
     release.pack(argparse.Namespace(
-        repo="grikirster-stack/glitch-core", version="0.94.0", windows=windows, android=folder / "signed.apk",
-        server=folder / "mur-server", out=folder / "out", channel=folder / "rust.json"))
+        repo="grikirster-stack/glitch-core", version="0.94.3", windows=windows, game=folder / "game.apk",
+        beside=folder / "beside.apk", server=folder / "mur-server", out=folder / "out", channel=folder / "rust.json"))
     return sorted((folder / "out").iterdir())
 
 
@@ -101,24 +102,29 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             files = {path.name: path for path in make(folder)}
-            self.assertEqual(len(files), 5)
-            with zipfile.ZipFile(files["mur-glitch-rust-v0.94.0-windows-x86_64.zip"]) as archive:
-                self.assertEqual(sorted(archive.namelist()), ["THIRD_PARTY.txt", release.PROGRAM])
-                self.assertEqual(archive.read(release.PROGRAM), b"mur-episode.exe")
-            with tarfile.open(files["mur-glitch-rust-v0.94.0-server-linux-x86_64.tar.gz"]) as archive:
+            self.assertEqual(len(files), 7)
+            for end, program in {"x86_64": release.OLD_PROGRAM, "update": release.PROGRAM}.items():
+                with zipfile.ZipFile(files[f"mur-glitch-v0.94.3-windows-{end}.zip"]) as archive:
+                    self.assertEqual(sorted(archive.namelist()), ["THIRD_PARTY.txt", program])
+                    self.assertEqual(archive.read(program), b"mur-episode.exe")
+            with tarfile.open(files["mur-glitch-v0.94.3-server-linux-x86_64.tar.gz"]) as archive:
                 self.assertEqual([(entry.name, entry.mode) for entry in archive], [("mur-server", 0o755)])
             sums = files["SHA256SUMS.txt"].read_text("utf-8").splitlines()
-            self.assertEqual(len(sums), 4)
+            self.assertEqual(len(sums), 6)
             for line in sums:
                 digest, name = line.split("  ")
                 self.assertEqual(digest, hashlib.sha256(files[name].read_bytes()).hexdigest())
 
             news = json.loads((folder / "rust.json").read_text("utf-8"))
-            self.assertEqual((news["format"], news["channel"], news["build"]), (release.FORMAT, "rust", "v0.94.0"))
-            for system, end in {"windows": "windows-x86_64.zip", "android": "android.apk"}.items():
-                file = news["files"][system]
-                name = file["url"].rsplit("/", 1)[1]
-                self.assertTrue(name.endswith(end))
+            self.assertEqual((news["format"], news["channel"], news["build"]), (release.FORMAT, "rust", "v0.94.3"))
+            self.assertTrue(news["page"].endswith("/releases/tag/v0.94.3"))
+            ends = {"windows": "windows-update.zip", "android": "android-beside.apk", "android-game": "android.apk"}
+            self.assertEqual(set(news["files"]), set(ends))
+            for build, end in ends.items():
+                file = news["files"][build]
+                page, name = file["url"].rsplit("/", 1)
+                self.assertTrue(page.endswith("/releases/download/v0.94.3"))
+                self.assertEqual(name, f"mur-glitch-v0.94.3-{end}")
                 self.assertEqual(file["sha256"], hashlib.sha256(files[name].read_bytes()).hexdigest())
                 self.assertEqual(file["size"], files[name].stat().st_size)
 
@@ -129,6 +135,30 @@ class Files(unittest.TestCase):
             with unittest.mock.patch("time.time", return_value=2e9):
                 second = [path.read_bytes() for path in make(Path(two))]
             self.assertEqual(first, second)
+
+    def test_the_old_game_finds_the_new_one(self):
+        """Кнопка «Обновить» в игре на Godot: тег, файл своей системы по концу имени и программа, которую она зовёт
+        запустить. На Android файл встаёт поверх неё, и пакет обязан быть тот же."""
+        scripts = ENGINE.parent / "scripts"
+        check = (scripts / "core" / "update_check.gd").read_text("utf-8")
+        ends = dict(re.findall(r'\t"(\w+)": "(-[\w.-]+)",', check))
+        self.assertEqual(set(ends), {"Android", "Windows", "Linux"})
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            files = make(folder)
+            found = {system: [path for path in files if path.name.endswith(end)] for system, end in ends.items()}
+            self.assertEqual({system: len(paths) for system, paths in found.items()},
+                             {"Android": 1, "Windows": 1, "Linux": 0})
+            self.assertEqual(found["Android"][0].read_text("utf-8"), "на место старой")
+            with zipfile.ZipFile(found["Windows"][0]) as archive:
+                programs = [name for name in archive.namelist() if name.endswith(".exe")]
+        menu = (scripts / "ui" / "main_menu.gd").read_text("utf-8")
+        self.assertIn(f"запусти {programs[0]}.", menu)
+        # Тег без «rust-»: другой она не поймёт (UpdateCheck._version_of).
+        self.assertIn('"tag": "v" + version', Path(release.__file__).read_text("utf-8"))
+        workflow = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
+        for job in ["look", "sign"]:
+            self.assertTrue(f"{job} game com.glitchcore.game\n" in workflow, job)
 
     def test_the_game_and_the_release_speak_about_the_same_things(self):
         """Адрес и вид файла канала, имя программы: их знают и игра, и выпуск."""
@@ -141,6 +171,7 @@ class Files(unittest.TestCase):
         self.assertIn(f"CHANNEL_TAG: {tag}\n", workflow)
         self.assertIn(f"--channel {name}", workflow)
         self.assertIn(f'const PROGRAM: &str = "{release.PROGRAM}";', update)
+        self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)
 
 
 if __name__ == "__main__":

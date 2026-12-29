@@ -7,8 +7,8 @@
 Зовёт его .github/workflows/episode.yml, но работает он и дома: для plan нужен git со всей историей и тегами,
 для pack — собранные файлы.
 
-Версии Rust продолжают счёт версии на Godot (последняя — v0.93.23), а теги у них свои, rust-vX.Y.Z: обычный
-выпуск (tools/release/plan.py) их не видит, и «последним релизом» GitHub они не становятся.
+Версии Rust продолжают счёт версии на Godot (последняя — v0.93.23). Теги с 0.94.3 тоже такие же, vX.Y.Z: другой кнопка
+«Обновить» в старой игре не поймёт. Первые три выпуска звались rust-vX.Y.Z.
 """
 import argparse
 from datetime import datetime, timezone
@@ -25,11 +25,14 @@ import tarfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-TAG = re.compile(r"^rust-v(\d+)\.(\d+)\.(\d+)$")
+TAG = re.compile(r"^(?:rust-)?v(\d+)\.(\d+)\.(\d+)$")
+# Всё, что младше, — версия на Godot.
 FIRST = (0, 94, 0)
 SITE = "https://github.com"
-# Как зовут программу в архиве: под этим именем её ищет и называет игра (client/src/update.rs).
+# Как зовут программу в архиве, который игра на Rust качает сама (client/src/update.rs).
 PROGRAM = "mur-glitch.exe"
+# И в архиве для всех остальных: запустить это имя просит страница «Новая версия» в игре на Godot.
+OLD_PROGRAM = "glitch-core.exe"
 FORMAT = "glitch-channel/1"
 NOTES = Path(__file__).resolve().parent / "NOTES.md"
 
@@ -42,7 +45,7 @@ def git(*args):
 def last_release(tags):
     """Последний выпуск Rust: ((0, 94, 0), "rust-v0.94.0") или None."""
     found = [(tuple(map(int, match.groups())), tag) for tag in tags if (match := TAG.match(tag))]
-    return max(found, default=None)
+    return max((release for release in found if release[0] >= FIRST), default=None)
 
 
 def code_of(version):
@@ -103,7 +106,7 @@ def notes(version, lines, text):
 
 
 def write_plan(args):
-    tags = git("tag", "--merged", "HEAD", "--list", "rust-*", "--sort=-creatordate").splitlines()
+    tags = git("tag", "--merged", "HEAD", "--list", "rust-*", "v*", "--sort=-creatordate").splitlines()
     last = last_release(tags)
     # До первого выпуска были пробные сборки: новое считаем от последней.
     since = last[1] if last else next((tag for tag in tags if tag.startswith("rust-preview-")), None)
@@ -122,7 +125,7 @@ def write_plan(args):
     version = ".".join(map(str, number))
     args.notes.parent.mkdir(parents=True, exist_ok=True)
     args.notes.write_text(notes(version, news(prs), NOTES.read_text("utf-8")), encoding="utf-8")
-    result = {"version": version, "tag": "rust-v" + version, "code": code_of(number), "previous": last[1] if last else ""}
+    result = {"version": version, "tag": "v" + version, "code": code_of(number), "previous": last[1] if last else ""}
     text = "".join(f"{key}={value}\n" for key, value in result.items())
     if out := os.environ.get("GITHUB_OUTPUT"):
         with open(out, "a", encoding="utf-8") as output:
@@ -131,9 +134,9 @@ def write_plan(args):
 
 
 def channel(repo, version, files):
-    """Файл канала (docs/adr/0015-release-channels.md, § 4.4): по нему игра узнаёт о новой версии. `files` — имя файла
-    выпуска для каждой системы."""
-    tag = "rust-v" + version
+    """Файл канала (docs/adr/0015-release-channels.md, § 4.4): по нему игра узнаёт о новой версии. `files` — файл выпуска
+    для каждой сборки."""
+    tag = "v" + version
     releases = f"{SITE}/{repo}/releases"
     return {
         "format": FORMAT,
@@ -141,12 +144,12 @@ def channel(repo, version, files):
         "build": "v" + version,
         "page": f"{releases}/tag/{tag}",
         "files": {
-            system: {
+            build: {
                 "url": f"{releases}/download/{tag}/{path.name}",
                 "size": path.stat().st_size,
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             }
-            for system, path in files.items()
+            for build, path in files.items()
         },
     }
 
@@ -154,20 +157,26 @@ def channel(repo, version, files):
 def pack(args):
     """Файлы выпуска в папке out и файл канала рядом с ней. Время в архивах — время коммита: из тех же сборок выходят те
     же файлы до байта, и упавший выпуск можно запустить ещё раз."""
-    if not TAG.match("rust-v" + args.version):
+    if not TAG.match("v" + args.version):
         raise SystemExit(f"Это не номер версии: {args.version}")
     args.out.mkdir(parents=True)
-    base = f"mur-glitch-rust-v{args.version}"
-    windows, android = args.out / f"{base}-windows-x86_64.zip", args.out / f"{base}-android.apk"
-    server, meeting = args.out / f"{base}-server-linux-x86_64.tar.gz", args.out / f"{base}-meeting.mgw"
+
+    def place(end):
+        return args.out / f"mur-glitch-v{args.version}-{end}"
+
     moment = int(git("show", "-s", "--format=%ct", "HEAD"))
     day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
-    with zipfile.ZipFile(windows, "w") as archive:
-        for source, name in ("mur-episode.exe", PROGRAM), ("THIRD_PARTY.txt", "THIRD_PARTY.txt"):
-            data = (args.windows / source).read_bytes()
-            archive.writestr(zipfile.ZipInfo(name, day), data, zipfile.ZIP_DEFLATED, compresslevel=9)
-    shutil.copyfile(args.android, android)
-    shutil.copyfile(args.windows / "Meeting.mgw", meeting)
+    # Файл для своей системы игра на Godot находит по концу имени (scripts/core/update_check.gd): «-windows-x86_64.zip»
+    # и «-android.apk». Поэтому второму архиву и второму APK такого конца не даём.
+    for end, program in ("windows-x86_64.zip", OLD_PROGRAM), ("windows-update.zip", PROGRAM):
+        with zipfile.ZipFile(place(end), "w") as archive:
+            for source, name in ("mur-episode.exe", program), ("THIRD_PARTY.txt", "THIRD_PARTY.txt"):
+                data = (args.windows / source).read_bytes()
+                archive.writestr(zipfile.ZipInfo(name, day), data, zipfile.ZIP_DEFLATED, compresslevel=9)
+    shutil.copyfile(args.game, place("android.apk"))
+    shutil.copyfile(args.beside, place("android-beside.apk"))
+    shutil.copyfile(args.windows / "Meeting.mgw", place("meeting.mgw"))
+    server = place("server-linux-x86_64.tar.gz")
     with gzip.GzipFile(server, "wb", mtime=moment) as packed, tarfile.open(fileobj=packed, mode="w") as archive:
         # Артефакт Actions теряет право на запуск, архив его возвращает.
         program = args.server.read_bytes()
@@ -180,7 +189,11 @@ def pack(args):
             raise SystemExit(f"Пустой файл в выпуске: {path.name}")
     sums = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in released)
     (args.out / "SHA256SUMS.txt").write_text(sums, encoding="utf-8", newline="\n")
-    news_file = channel(args.repo, args.version, {"windows": windows, "android": android})
+    news_file = channel(args.repo, args.version, {
+        "windows": place("windows-update.zip"),
+        "android": place("android-beside.apk"),
+        "android-game": place("android.apk"),
+    })
     args.channel.write_text(json.dumps(news_file, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for path in sorted(args.out.iterdir()):
         print(f"{path.stat().st_size:>10}  {path.name}")
@@ -196,7 +209,8 @@ def main():
     packing = commands.add_parser("pack")
     packing.add_argument("--version", required=True)
     packing.add_argument("--windows", type=Path, required=True, help="папка с mur-episode.exe, THIRD_PARTY.txt и Meeting.mgw")
-    packing.add_argument("--android", type=Path, required=True, help="подписанный APK")
+    packing.add_argument("--game", type=Path, required=True, help="подписанный APK на место версии на Godot")
+    packing.add_argument("--beside", type=Path, required=True, help="подписанный APK, который ставится рядом с ней")
     packing.add_argument("--server", type=Path, required=True, help="mur-server для Linux")
     packing.add_argument("--out", type=Path, required=True, help="новая папка для файлов выпуска")
     packing.add_argument("--channel", type=Path, required=True, help="куда записать файл канала")

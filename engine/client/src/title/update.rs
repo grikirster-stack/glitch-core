@@ -1,6 +1,6 @@
 //! Кнопка «Обновить до X» и страница «Новая версия» (`_open_update` и `show_update_steps` в
-//! scripts/ui/main_menu.gd). На Windows игра качает новую версию сама, и страница показывает, сколько осталось, а потом
-//! зовёт перезапустить. Там, где файл качает браузер, она говорит по шагам, что с ним сделать: архив сам себя не ставит,
+//! scripts/ui/main_menu.gd). Игра качает новую версию сама, и страница показывает, сколько осталось, а потом зовёт
+//! перезапустить или, на телефоне, установить. Там, где файл качает браузер, она говорит по шагам, что с ним сделать: архив сам себя не ставит,
 //! и новая игра уже оставалась в «Загрузках» нераспакованной, пока рядом ждала старая папка.
 use super::{
     centered, page, panel, primary, shade, wide_button, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT,
@@ -41,7 +41,7 @@ pub(crate) enum Spot {
     Quit,
     /// Своя загрузка не идёт или не нравится: пусть качает браузер.
     Browser,
-    /// Новая игра на месте: закрыть эту и открыть её.
+    /// Новая игра на месте: закрыть эту и открыть её. На телефоне — позвать установщика.
     Restart,
 }
 
@@ -114,6 +114,9 @@ impl Page {
             Sheet::Loading(..) => {
                 "Новая игра качается сама. Подожди здесь или вернись в меню: она всё равно докачается."
             }
+            Sheet::Ready if self.is_phone() => {
+                "Новая игра скачана! Нажми «Установить», а когда телефон спросит — «Обновить». Твои миры и котик останутся."
+            }
             Sheet::Ready => {
                 "Новая игра готова! Нажми «Перезапустить», и откроется уже она. Твои миры и котик останутся."
             }
@@ -133,6 +136,9 @@ impl Page {
             // Удалять папки ребёнка одного не зовём.
             Sheet::Steps => "Не получается — позови взрослого. Вместе удалите и папку старой игры.",
             Sheet::Trouble => "Не получается — позови взрослого.",
+            Sheet::Ready if self.is_phone() => {
+                "Если телефон попросит разрешить установку из этой игры, позови взрослого."
+            }
             Sheet::Loading(..) | Sheet::Ready => "",
         }
     }
@@ -173,6 +179,7 @@ impl Page {
                 spots
             }
             Sheet::Loading(..) => vec![back, (Spot::Browser, MIDDLE, "Через браузер")],
+            Sheet::Ready if self.is_phone() => vec![(Spot::Restart, WIDE, "Установить"), back],
             Sheet::Ready => vec![(Spot::Restart, WIDE, "Перезапустить"), back],
             Sheet::Trouble => vec![
                 (Spot::Again, MIDDLE, "Ещё раз"),
@@ -433,8 +440,8 @@ mod tests {
     #[test]
     fn a_press_asks_again_then_opens_the_file_and_tells_what_to_do() {
         let systems = [
-            ("windows", "windows-x86_64.zip", 3),
-            ("android", "android.apk", 2),
+            ("windows", "windows-update.zip", 3),
+            ("android", "android-beside.apk", 2),
         ];
         for (system, end, last) in systems {
             let mut trip = game(&format!("update-press-{system}"), system, Some("0.94.1"));
@@ -445,7 +452,7 @@ mod tests {
             // Пока меню стояло открытым, вышла версия ещё свежее.
             answer(app, Some("0.94.2"));
             let link = app.asks_link().unwrap();
-            let file = format!("rust-v0.94.2/mur-glitch-rust-v0.94.2-{end}");
+            let file = format!("v0.94.2/mur-glitch-v0.94.2-{end}");
             assert!(link.ends_with(&file), "{link}");
             app.link_opened(true);
             assert!(app.summary().ends_with(" update=2"));
@@ -502,6 +509,36 @@ mod tests {
         assert!(app.asks_restart() && !app.asks_restart());
     }
 
+    /// На телефоне новую игру ставит он сам: игра её скачала и зовёт установщика, сколько бы раз он ни понадобился.
+    #[test]
+    fn a_phone_hands_the_new_version_to_the_installer() {
+        let mut trip = game("update-phone", "android", Some("0.94.1"));
+        trip.app.updates.installs();
+        let app = &mut trip.app;
+        tap(app, PLACE);
+        app.asks_web();
+        answer(app, None);
+        let package = app.asks_package().expect("APK ждёт загрузки");
+        assert!(package.url.ends_with("v0.94.1-android-beside.apk"));
+        assert_eq!(package.sum().len(), 64);
+        assert!(app.asks_link().is_none() && words(app).contains("Через браузер"));
+        app.package_ready(true);
+        let said = words(app);
+        assert!(said.contains("Новая игра скачана!") && said.contains("позови взрослого"));
+        assert!(!said.contains("Перезапустить"), "{said}");
+        for _ in 0..2 {
+            // Игрок передумал в окне телефона и вернулся: кнопка на месте.
+            tap(app, WIDE);
+            assert!(app.asks_restart() && page(app).is_some());
+        }
+        // Установщика нет — остаётся браузер.
+        app.package_ready(false);
+        tap(app, RIGHT);
+        assert!(app.asks_link().unwrap().ends_with("android-beside.apk"));
+        app.link_opened(true);
+        assert!(words(app).contains("Открой скачанный файл"));
+    }
+
     #[test]
     fn a_broken_download_can_be_repeated_or_left_to_the_browser() {
         let mut trip = game("update-broken", "windows", Some("0.94.1"));
@@ -523,7 +560,7 @@ mod tests {
         // «Браузер»: дальше всё как там, где игра сама себя не ставит.
         tap(app, RIGHT);
         let link = app.asks_link().unwrap();
-        assert!(link.ends_with("rust-v0.94.2-windows-x86_64.zip"));
+        assert!(link.ends_with("v0.94.2-windows-update.zip"));
         app.link_opened(true);
         assert!(words(app).contains("«Извлечь"));
         tap(app, MIDDLE);
@@ -588,10 +625,7 @@ mod tests {
         app.menu_pick(Pick::Update, 1);
         app.asks_web();
         answer(app, None);
-        assert!(app
-            .asks_link()
-            .unwrap()
-            .ends_with("/releases/tag/rust-v0.94.1"));
+        assert!(app.asks_link().unwrap().ends_with("/releases/tag/v0.94.1"));
         assert!(page(app).is_none());
         app.link_opened(false);
         assert!(words(app).contains("Браузер не открылся"));
@@ -675,6 +709,7 @@ mod tests {
                     Vec::<String>::new(),
                     "{code} {sheet:?}, меню"
                 );
+                fits(&Page::new(lang, "0.94.10", "android"), sheet, code);
                 let page = Page::new(lang, "0.94.10", "windows");
                 fits(&page, sheet, code);
                 trip.app.menu.as_mut().unwrap().update = Some(page);
