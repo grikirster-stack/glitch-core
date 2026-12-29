@@ -66,7 +66,7 @@ fn inside(cx: i32) -> bool {
 impl World {
     /// Ложбина под островом срежет землю, поэтому руины обходят её заранее.
     pub(super) fn sky_hollow(&self) -> Option<Hollow> {
-        if self.refuge != Place::Sky {
+        if self.refuge != Some(Place::Sky) {
             return None;
         }
         let site = self.sky_site()?;

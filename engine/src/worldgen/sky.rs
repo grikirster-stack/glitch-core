@@ -185,12 +185,9 @@ impl World {
         let Some(cable) = self.city.as_ref().and_then(|city| city.cable.clone()) else {
             return;
         };
-        let free = |cell: &Cell| self.tile(cell.x, cell.y) == AIR && self.machine(*cell).is_none();
-        let ready = cable
-            .pylons
-            .iter()
-            .chain([&cable.lever, &cable.ember])
-            .all(free)
+        let machines = cable.machines();
+        let free = |cell: Cell| self.tile(cell.x, cell.y) == AIR && self.machine(cell).is_none();
+        let ready = machines.iter().all(|&(cell, _)| free(cell))
             && cable
                 .pylons
                 .windows(2)
@@ -198,21 +195,15 @@ impl World {
         if !ready {
             return;
         }
-        for &cell in &cable.pylons {
-            self.place_machine(cell, Machine::Pylon);
+        for (cell, machine) in machines {
+            self.place_machine(cell, machine);
         }
         for pair in cable.pylons.windows(2) {
             self.cables.push((pair[0], pair[1]));
         }
         let (first, last) = cable.ends();
         self.cabins.push(first);
-        self.place_machine(cable.lever, Machine::Lever { on: true });
         let dir = (last.x - first.x).signum();
-        let ember = Machine::Ember {
-            dir: if dir > 0 { 0 } else { 2 },
-            coal: 4,
-        };
-        self.place_machine(cable.ember, ember);
 
         let to = if cable.to_village {
             "до Мурграда"

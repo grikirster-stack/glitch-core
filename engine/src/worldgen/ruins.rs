@@ -86,7 +86,8 @@ pub struct Ruin {
     pub half: i32,
     pub floor: i32,
     pub chest: Cell,
-    pub sign: Cell,
+    /// Таблички нет, если в мире из старого файла этой руины не нашлось.
+    pub sign: Option<Cell>,
 }
 
 /// Место комнаты до постройки. Дверь слева (-1) или справа (1), link — воздух пещеры.
@@ -453,10 +454,10 @@ impl World {
             half,
             floor: base,
             chest,
-            sign: Cell {
+            sign: Some(Cell {
                 x: sign,
                 y: base - 1,
-            },
+            }),
         });
     }
 

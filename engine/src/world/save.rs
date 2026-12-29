@@ -6,7 +6,7 @@
 
 use super::{
     fountain::Days, mates::Warden, potion, refit, rental::Rentals, work::Household, GameWorld,
-    Gifts, Grave, Loot, CITY_LAYOUT,
+    Gifts, Grave, Loot,
 };
 use crate::{
     clockwork::cards::Card,
@@ -153,7 +153,7 @@ impl GameWorld {
             .village
             .as_ref()
             .map_or(Place::Surface, |village| village.place);
-        let city = if land.city.is_some() { CITY_LAYOUT } else { 0 };
+        let city = land.city.as_ref().map_or(0, |_| refit::CITY_LAYOUT);
         let queue = self.cells.water_queue().iter().map(|&i| i as i32);
         let surface = land.surface.iter().map(|&row| row.into());
         // Срез неба: столбцы, где стена начинается ниже земли.

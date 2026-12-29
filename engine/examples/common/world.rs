@@ -720,8 +720,33 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
-/// Усталость сверяет `verify_rest`, а список шлюзов не читает и сама игра.
-const WAITING: [&str; 2] = [".player.fatigue", ".world.airlocks"];
+/// Сверить свет в клетках, где его измерила игра (`_lit` в инструменте).
+pub fn compare_light(when: &str, case: &Variant, world: &GameWorld) -> usize {
+    let [Variant::PackedInt32Array(places), Variant::PackedFloat64Array(power)] = case.list("lit")
+    else {
+        panic!("в выгрузке нет света");
+    };
+    let width = WIDTH as i32;
+    let wrong = places.iter().zip(power).filter(|(place, godot)| {
+        let (x, y) = (*place % width, *place / width);
+        let rust = world.lights.at(x, y);
+        let same = godot.to_bits() == rust.to_bits();
+        if !same {
+            eprintln!("{when}, свет в {x} {y}: {godot} и {rust}");
+        }
+        !same
+    });
+    wrong.count()
+}
+
+/// Усталость сверяет `verify_rest`, список шлюзов не читает и сама игра. А пряток в вентиляции и счётчика
+/// данных в ней больше нет: в старых мирах их поля переходят из файла в файл.
+const WAITING: [&str; 4] = [
+    ".player.fatigue",
+    ".player.hide_",
+    ".game.research",
+    ".world.airlocks",
+];
 /// То же у построек: счётчики маяка, которые никто не читает.
 const MACHINES: [&str; 2] = [".heals", ".revealed"];
 

@@ -3,6 +3,7 @@
 use super::hidden::{Place, CAVE, HALF, ISLAND};
 use super::house::{House, Kind};
 use super::{Area, Cell, Sign, World, H, W};
+use crate::cells::Cells;
 use crate::math::Vec2;
 use crate::rng::Rng;
 use crate::state::State;
@@ -13,7 +14,7 @@ const SALT: i64 = 0x6d75_7267;
 /// Улица — от -34 до 38 клеток от середины деревни.
 const STREET: (i32, i32) = (-34, 38);
 /// Фонарь висит на столько рядов выше земли.
-pub(super) const LANTERN: i32 = 3;
+pub(crate) const LANTERN: i32 = 3;
 
 #[derive(State)]
 pub struct Village {
@@ -43,6 +44,17 @@ impl Village {
             x: self.burrow.x + 11,
             y: self.cell.y,
         }
+    }
+
+    /// Стоит ли улица на этих клетках: под ней твёрдый пол, над полом место котику. Хватит трёх пятых
+    /// улицы, остальное могли перекопать (`World.village_fits`).
+    pub(crate) fn fits(&self, cells: &Cells) -> bool {
+        let Cell { x, y } = self.cell;
+        let solid = |x, y| cells.solid(cells.tile(x, y));
+        let street = (x + STREET.0).max(0)..=(x + STREET.1).min(W - 1);
+        let all = street.clone().count();
+        let good = street.filter(|&x| solid(x, y) && !solid(x, y - 1) && !solid(x, y - 2));
+        good.count() * 5 >= all * 3
     }
 }
 
@@ -98,7 +110,9 @@ pub(super) const BURROW_LIANA: usize = 3;
 
 impl World {
     pub(super) fn place_village(&mut self) {
-        let mut place = self.refuge;
+        let Some(mut place) = self.refuge else {
+            return;
+        };
         let mut site = None;
         // Не нашлось места — на ступень проще: небо, глубина, трава.
         if place == Place::Sky {
