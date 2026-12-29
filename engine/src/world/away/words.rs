@@ -194,7 +194,7 @@ impl GameWorld {
     /// Что вырастет и кто поработает без котика, — строка паузы. Обещаем только то, что и правда случится.
     /// Пусто — расти нечему.
     pub fn away_promise(&self) -> String {
-        if self.is_workshop() || self.is_story() {
+        if self.is_workshop() || self.is_story() || self.is_star() {
             return String::new();
         }
         let crew = self.paper_places().into_iter();

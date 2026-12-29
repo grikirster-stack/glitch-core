@@ -89,6 +89,9 @@ impl Scene {
             self.draw_board(&mut stage, board);
             return;
         }
+        if let Some(chant) = &self.chant {
+            return self.draw_chant(canvas, light, chant);
+        }
         if let Some(lookout) = &self.lookout {
             if self.at_meeting() {
                 self.draw_meeting(canvas, light);

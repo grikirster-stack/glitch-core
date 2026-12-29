@@ -531,7 +531,7 @@ impl Walk {
         let _ = self.world.set_course(to);
         assert_eq!(self.world.destination(), Some(to));
         let rocket = self.world.voyage.rocket.as_mut().unwrap();
-        (rocket.fuel, rocket.hold) = (1., Some(to));
+        (rocket.fuel, rocket.hold) = (1., Some(to.into()));
         let Cell { x, y } = rocket.cell;
         let me = self.who;
         for who in (0..self.world.players()).chain([me]) {

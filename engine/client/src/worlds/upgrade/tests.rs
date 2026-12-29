@@ -200,11 +200,46 @@ fn a_damaged_file_does_not_lock_the_player_out() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Экран видят один раз, на языке старой игры, и слова в нём помещаются.
+#[test]
+fn the_player_reads_about_the_move_once_and_in_his_language() {
+    let dir = files();
+    assert!(!is_ahead(&dir), "новому игроку переезжать неоткуда");
+    fs::write(dir.join("profile.cfg"), CAT).unwrap();
+    assert!(is_ahead(&dir));
+    assert_eq!(language(&dir), Lang::from_code("en"));
+    prepare(&dir).unwrap();
+    assert!(!is_ahead(&dir), "переехали");
+    assert_eq!(start(&dir).unwrap().profile.language, "en");
+    fs::remove_dir_all(dir).unwrap();
+
+    let dir = files();
+    fs::write(dir.join("save_1.sav"), WORLD).unwrap();
+    assert!(is_ahead(&dir), "миры без профиля");
+    assert_eq!(language(&dir), Lang::default());
+    fs::remove_dir_all(dir).unwrap();
+
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        let lang = Lang::from_code(code);
+        for failed in [false, true] {
+            for ((key, size), most) in words(failed)
+                .into_iter()
+                .zip([3, 2, 2, 2])
+                .zip([620, 500, 500, 620])
+            {
+                let words = lang.text(key);
+                assert!(code == "ru" || words != key, "{code}: {key}");
+                assert!(crate::text::width(words, size) <= most, "{code}: {words}");
+            }
+        }
+    }
+}
+
 #[test]
 fn the_upgrade_screen_uses_the_menu_palette() {
     let mut image = vec![0; 640 * 360];
     for failed in [false, true] {
-        notice(&mut image, failed);
+        notice(&mut image, Lang::default(), failed);
         for color in [
             crate::title::BACKGROUND,
             crate::title::BORDER,

@@ -38,9 +38,9 @@ fn main() {
         let view = View {
             time,
             is_night: night == 1,
-            here: land(here),
+            here: Some(land(here)),
             target: target.checked_sub(1).map(land),
-            chosen: land(chosen),
+            chosen: Some(land(chosen)),
             visited: bits(visited),
             known: bits(known),
             open: bits(open),
@@ -55,6 +55,7 @@ fn main() {
                 planted: Some(planted).filter(|&light| light > 0),
             },
             is_calm: calm == 1,
+            star: None,
             shot,
         };
         canvas.clear();

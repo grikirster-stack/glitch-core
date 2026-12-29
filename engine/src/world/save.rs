@@ -243,6 +243,8 @@ impl GameWorld {
         file.set("signal_told", self.cheered);
         self.knock.save(&mut file);
         self.aerial.save(&mut file);
+        self.afar.save(&mut file);
+        self.save_pal(&mut file);
         let song = &self.echo.song;
         file.set_or_drop("star_echo", song.save(self.singer.dream, self.blooms > 0));
         self.save_kitten_day(&mut file);

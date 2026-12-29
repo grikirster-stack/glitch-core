@@ -304,7 +304,7 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
         25 => Command::ThrowFrom(slot(dice), dice.number(100) as u32),
         26..=28 => Command::Craft(Line::Recipe(dice.number(250))),
         29 => Command::Craft(Line::Free(item)),
-        30 => Command::SetCourse(dice.pick(&Biome::ALL)),
+        30 => Command::SetCourse(dice.pick(&Biome::ALL).into()),
         31 => Command::StoreCargo { sent: on },
         32 => Command::BuyCargo(item),
         33 => Command::BuildRocket,

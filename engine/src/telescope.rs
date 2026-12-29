@@ -6,6 +6,7 @@ pub mod answer;
 pub mod answer_sky;
 pub mod clearing;
 pub mod meeting;
+pub mod naming;
 
 use crate::{
     art::pal::BEAM,
@@ -64,6 +65,10 @@ const STEM_TONE: Rgba = Rgba::opaque(0x7ECB59);
 const HEART_TONE: Rgba = Rgba::opaque(0xFFE7A0);
 /// Ободок звёздочки (`StarEchoArt.INK`).
 const INK: Rgba = Rgba::opaque(0x1E2440);
+/// Радиус звезды в радиусах линзы, сколько у неё лучей и какая она, пока имени нет.
+const STAR: f64 = 0.42;
+const RAYS: i32 = 8;
+const NAMELESS: Rgba = Rgba::opaque(0xF2D9A0);
 /// Огонёк в серединке стучит: когда вспыхивает, на сколько секунд, и через сколько всё сначала.
 const KNOCKS: [(f64, f64); 3] = [(0.0, 0.18), (0.3, 0.18), (0.6, 0.5)];
 const KNOCK_EVERY: f64 = 3.0;
@@ -161,16 +166,28 @@ pub struct Choir {
     pub planted: Option<u8>,
 }
 
+/// Звезда в линзе вместо Мурры.
+#[derive(Clone, Copy, Debug)]
+pub struct Beacon {
+    /// Цвет первого слога её имени. Ноль — имени ещё нет.
+    pub color: u8,
+    /// Как ярко мигает огонёк в её серединке: от нуля до единицы.
+    pub light: f64,
+}
+
 /// Что видно в линзе. Списки — по порядку [`Biome::ALL`].
 #[derive(Clone, Copy, Debug)]
 pub struct View {
     /// Часы рисунка.
     pub time: f64,
     pub is_night: bool,
-    pub here: Biome,
+    /// Край, где стоит котолёт. `None` — он у звезды.
+    pub here: Option<Biome>,
     pub target: Option<Biome>,
     /// Край, который разглядывают.
-    pub chosen: Biome,
+    pub chosen: Option<Biome>,
+    /// Или звезда.
+    pub star: Option<Beacon>,
     /// Где уже были, что можно разглядеть и куда летают.
     pub visited: [bool; 8],
     pub known: [bool; 8],
@@ -182,11 +199,12 @@ pub struct View {
     pub shot: Option<Shot>,
 }
 
-/// Телескоп помнит своё небо и последнюю картинку планеты: печь её каждый кадр незачем.
+/// Телескоп помнит своё небо и последние картинки планеты и звезды: печь их каждый кадр незачем.
 pub struct Telescope {
     /// Место в радиусах линзы и яркость.
     stars: Vec<(Vec2, f64)>,
     globe: Option<(f64, Sight, Rc<Image>)>,
+    beacon: BeaconArt,
 }
 
 impl Default for Telescope {
@@ -200,7 +218,11 @@ impl Default for Telescope {
         stars.retain(|(at, _)| at.distance_to(GAP) > GAP_RADIUS * 1.5);
         let ring = (0..VOICES.len()).map(|i| (GAP + seat(i) * GAP_RADIUS, f64::from(0.95_f32)));
         stars.extend(ring);
-        Self { stars, globe: None }
+        Self {
+            stars,
+            globe: None,
+            beacon: BeaconArt::default(),
+        }
     }
 }
 
@@ -274,9 +296,19 @@ impl Telescope {
     pub fn draw(&mut self, canvas: &mut Canvas, lens: Lens, view: &View) {
         let globe = Globe::new(lens, view.time, view.news);
         self.sky(canvas, lens, view);
-        self.planet(canvas, globe, view);
-        route(canvas, globe, view);
-        markers(canvas, globe, view);
+        if let Some(star) = view.star {
+            let still = if view.is_calm { 0.0 } else { view.time };
+            let radius = lens.radius * STAR;
+            // Днём её едва видно.
+            let share = if view.is_night { 1.0 } else { 0.35 };
+            canvas.faded(share, |canvas| {
+                self.beacon.draw(canvas, lens.center, radius, star, still);
+            });
+        } else {
+            self.planet(canvas, globe, view);
+            route(canvas, globe, view);
+            markers(canvas, globe, view);
+        }
         if let Some(shot) = view.shot {
             let share = shot.age / FALL;
             let (from, to) = (
@@ -346,7 +378,7 @@ impl Telescope {
         let sight = Sight {
             seen: view.known,
             open: core::array::from_fn(|i| {
-                view.visited[i] || view.open[i] || i == number(view.here)
+                view.visited[i] || view.open[i] || view.here.map(number) == Some(i)
             }),
             is_cat: view.news.is_cat,
         };
@@ -357,23 +389,79 @@ impl Telescope {
             (globe.radius, sight, Rc::new(picture))
         }));
         let dot = f64::from(globe::dot(globe.radius));
-        let side = f64::from(picture.width);
-        let half = side * 0.5;
         let Globe { center, breath, .. } = globe;
-        let (left, wide, tall) = (center.x() - half * dot, side * dot, half * dot);
-        let mut part = |y: f64, high: f64, from: f64, rows: f64| {
-            let to = area(left, y, wide, high);
-            canvas.region(picture, to, area(0.0, from, side, rows), Rgba::WHITE);
-        };
-        part(center.y(), tall, half, half);
-        if breath > 0.0 {
-            part(center.y() - breath, breath, half - 1.0, 1.0);
-        }
-        part(center.y() - breath - tall, tall, 0.0, half);
+        curl(canvas, picture, center, dot, breath);
         if view.news.knocks {
+            let time = view.time % KNOCK_EVERY;
+            let knocks = |(from, long): (f64, f64)| time >= from && time < from + long;
+            let is_lit = view.is_calm || KNOCKS.into_iter().any(knocks);
             let at = center.offset(0.0, -breath * 0.5).rounded();
-            ember(canvas, at, dot, view);
+            ember(canvas, at, dot, if is_lit { 1.0 } else { 0.3 });
         }
+    }
+}
+
+/// Спящая кошка-клубок. Точка картинки — `dot` точек экрана. На вдохе верхняя половина приподнимается, и щель
+/// закрывает её же нижняя строка.
+fn curl(canvas: &mut Canvas, picture: &Rc<Image>, center: Vec2, dot: f64, breath: f64) {
+    let side = f64::from(picture.width);
+    let half = side * 0.5;
+    let (left, wide, tall) = (center.x() - half * dot, side * dot, half * dot);
+    let mut part = |y: f64, high: f64, from: f64, rows: f64| {
+        let to = area(left, y, wide, high);
+        canvas.region(picture, to, area(0.0, from, side, rows), Rgba::WHITE);
+    };
+    part(center.y(), tall, half, half);
+    if breath > 0.0 {
+        part(center.y() - breath, breath, half - 1.0, 1.0);
+    }
+    part(center.y() - breath - tall, tall, 0.0, half);
+}
+
+/// Звезда вблизи — такая же спящая кошка, как Мурра, только светится: у неё своя шубка, лучи и огонёк в
+/// серединке. Картинка печётся заново, лишь когда меняется цвет или размер.
+#[derive(Default)]
+pub(crate) struct BeaconArt {
+    picture: Option<((i32, u8), Rc<Image>)>,
+}
+
+impl BeaconArt {
+    pub(crate) fn draw(
+        &mut self,
+        canvas: &mut Canvas,
+        center: Vec2,
+        radius: f64,
+        star: Beacon,
+        time: f64,
+    ) {
+        let tone = if star.color == 0 {
+            NAMELESS
+        } else {
+            BEAM[usize::from(star.color)]
+        };
+        for k in 0..5 {
+            let halo = radius * (1.75 - 0.15 * f64::from(k) + 0.15 * star.light);
+            canvas.disk(center, halo, tone.alpha(0.05 + 0.05 * star.light));
+        }
+        for i in 0..RAYS {
+            let way = Vec2::from_angle(TAU * f64::from(i) / f64::from(RAYS) + time * 0.06);
+            let long = if i % 2 == 0 { 1.62 } else { 1.42 };
+            let long = radius * (long + 0.12 * star.light);
+            let ray = tone.lightened(0.3).alpha(0.5 + 0.4 * star.light);
+            canvas.stroke(center + way * (radius * 1.2), center + way * long, 2.0, ray);
+        }
+        let dot = f64::from(globe::dot(radius).max(2));
+        let key = (round(radius / dot).max(8), star.color);
+        let known = self.picture.take().filter(|(known, _)| *known == key);
+        let (_, picture) = self
+            .picture
+            .insert(known.unwrap_or_else(|| (key, Rc::new(globe::paint_star(key.0, tone)))));
+        let share = 0.5 - 0.5 * cos(time / BREATH_TIME * TAU);
+        let breath = f64::from(round(radius * BREATH * 1.4 * share));
+        let center = center.rounded();
+        curl(canvas, picture, center, dot, breath);
+        let heart = center.offset(0.0, -breath * 0.5).rounded();
+        ember(canvas, heart, dot, 0.3 + 0.7 * star.light);
     }
 }
 
@@ -445,12 +533,9 @@ pub fn star(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64, light: f64) {
     }
 }
 
-/// Огонёк в серединке, там тот, кто стучит: две короткие, одна длинная.
-fn ember(canvas: &mut Canvas, at: Vec2, dot: f64, view: &View) {
-    let time = view.time % KNOCK_EVERY;
-    let knocks = |(from, long): (f64, f64)| time >= from && time < from + long;
-    let is_lit = view.is_calm || KNOCKS.into_iter().any(knocks);
-    let glow = if is_lit { 1.0 } else { 0.3 };
+/// Огонёк в серединке, там тот, кто стучит. `glow` — как ярко он сейчас горит.
+fn ember(canvas: &mut Canvas, at: Vec2, dot: f64, glow: f64) {
+    let is_lit = glow > 0.6;
     for (radius, alpha) in [(8.0, 0.10), (5.5, 0.16), (3.5, 0.28)] {
         let halo = Rgba::rgb(1.0, 0.74, 0.36).alpha(alpha * glow);
         canvas.disk(at, radius * dot, halo);
@@ -488,20 +573,27 @@ fn route(canvas: &mut Canvas, globe: Globe, view: &View) {
 /// Флажок «мы здесь», кольцо у цели, котолёт на пути к ней и уголки вокруг выбранного края.
 fn markers(canvas: &mut Canvas, globe: Globe, view: &View) {
     let spot = globe.spot();
-    let here = globe.land(number(view.here));
-    let top = here.offset(0.0, -spot - 2.0);
-    canvas.stroke(top, top.offset(0.0, -14.0), 2.0, POLE);
-    let flag = [(1.0, -14.0), (11.0, -11.0), (1.0, -8.0)];
-    canvas.triangle(flag.map(|(x, y)| top.offset(x, y)), FLAG);
-    if let Some(target) = view.target.filter(|&target| target != view.here) {
+    let here = view.here.map(|here| globe.land(number(here)));
+    if let Some(here) = here {
+        let top = here.offset(0.0, -spot - 2.0);
+        canvas.stroke(top, top.offset(0.0, -14.0), 2.0, POLE);
+        let flag = [(1.0, -14.0), (11.0, -11.0), (1.0, -8.0)];
+        canvas.triangle(flag.map(|(x, y)| top.offset(x, y)), FLAG);
+    }
+    if let Some(target) = view.target.filter(|&target| view.here != Some(target)) {
         let at = globe.land(number(target));
         let pulse = 0.5 + 0.5 * sin(view.time * 4.0);
         let radius = spot + 3.0 + pulse * 2.0;
         let color = ROUTE.alpha(0.7 + 0.3 * pulse);
         canvas.arc(at, radius, (0.0, TAU), 32, 2.0, color);
-        fly_over(canvas, globe, (here, at), view.time);
+        if let Some(here) = here {
+            fly_over(canvas, globe, (here, at), view.time);
+        }
     }
-    let at = globe.land(number(view.chosen));
+    let Some(chosen) = view.chosen else {
+        return;
+    };
+    let at = globe.land(number(chosen));
     let side = spot + 7.0;
     let white = Rgba::WHITE.alpha(0.9);
     for (x, y) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {

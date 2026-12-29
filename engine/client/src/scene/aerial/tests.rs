@@ -2,7 +2,7 @@
 use super::*;
 use crate::{scene::Trip, screen::Device, tr::Lang, worlds, Action};
 use mur_glitch_core::{
-    aerial::{Line, SKITS, STAR_NOISE},
+    aerial::{Line, SKITS, STAR_NOISE, STAR_TALKS},
     canvas::Draw,
     catalog::balance::DUSK_START,
     terrain::Biome,
@@ -95,6 +95,7 @@ fn lights_do_not_shine_through_the_fog() {
 fn every_line_speaks_every_language() {
     let words = SKITS
         .iter()
+        .chain(&STAR_TALKS)
         .flat_map(|skit| skit.iter())
         .map(|line| line.words);
     for key in words.chain([NAMES, TIM_NAME, KIR_NAME]) {

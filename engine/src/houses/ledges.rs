@@ -9,7 +9,7 @@ use crate::{
     state::State,
     worldgen::{
         house::{Block, House, Kind, Roof},
-        Cell, World,
+        Cell, Den, World,
     },
 };
 use alloc::{vec, vec::Vec};
@@ -41,7 +41,8 @@ pub struct Ledges {
 }
 
 impl Ledges {
-    /// Уступы всех домов по порядку. У норы он один — крышка колодца на улице.
+    /// Уступы всех домов по порядку. У норы он один — крышка колодца на улице. За домами идёт когтеточка
+    /// верхолаза, если это его звезда.
     pub fn of(land: &World) -> Vec<Self> {
         let corner = |cell: Cell| Vec2 {
             x: (cell.x * SIZE) as f32,
@@ -63,7 +64,9 @@ impl Ledges {
             }
             list
         });
-        placed.map(Self::new).collect()
+        let post = land.den.iter().map(Den::shelves);
+        let post = post.filter(|shelves| !shelves.is_empty());
+        placed.chain(post).map(Self::new).collect()
     }
 
     fn new(list: Vec<Ledge>) -> Self {

@@ -4,6 +4,7 @@
 mod far;
 mod grove;
 mod paint;
+mod round;
 
 pub use far::Mask;
 use grove::Grove;
@@ -14,7 +15,9 @@ use crate::{
         balance::{NIGHT_END, NIGHT_START},
         Rgba,
     },
+    globe,
     math::{floor, sin},
+    pixels::Image,
     terrain::Biome,
     world::{Clock, GameWorld},
 };
@@ -23,6 +26,9 @@ use core::{array::from_fn, f64::consts::PI};
 
 /// Доли дня, сумерек и ночи.
 pub type Phase = [f32; 3];
+
+/// Радиус Мурры на небе звезды, точки кадра: до неё далеко.
+const MURRA: i32 = 26;
 
 /// Верх неба, горизонт, светлая и тёмная даль, холмы, деревья ближе и их светлый бок.
 pub type Colors = [Rgba; 7];
@@ -61,6 +67,10 @@ pub struct Sky {
     shades: [[[u32; 2]; 256]; 3],
     /// Роща за озером. `None` — имени у неё ещё нет.
     grove: Option<Grove>,
+    /// Звёзды, которые стучат, и нитка между ними, сверху вниз.
+    round: Vec<round::Dot>,
+    /// Со звезды вместо луны видно Мурру — тот самый клубочек.
+    murra: Option<Image>,
 }
 
 /// Свет в этот час.
@@ -90,6 +100,8 @@ impl Sky {
             moon: Default::default(),
             shades: [[[0; 2]; 256]; 3],
             grove: None,
+            round: Vec::new(),
+            murra: None,
         };
         sky.turn(clock);
         sky
@@ -100,7 +112,7 @@ impl Sky {
         let phase = phase(clock.daylight());
         let (width, height) = (f64::from(self.size.0), f64::from(self.size.1));
         // Солнце восходит справа, из-за луны, и садится слева у горизонта.
-        let day = ((clock.time - NIGHT_END) / (NIGHT_START - NIGHT_END)).clamp(0., 1.);
+        let day = ((clock.sun() - NIGHT_END) / (NIGHT_START - NIGHT_END)).clamp(0., 1.);
         let across = width * (0.7 + (0.12 - 0.7) * day);
         let down = height * 0.5 - sin(day * PI) * height * 0.42;
         let was = self.hour.ambient;
@@ -109,7 +121,7 @@ impl Sky {
             ambient: ambient(phase, self.biome),
             colors: from_fn(|i| mix(from_fn(|k| self.colors[k][i]), phase)),
             sun: (floor(across), floor(down)),
-            night: night_share(clock.time) as f32,
+            night: night_share(clock.sun()) as f32,
         };
         // Луна велика, поэтому перерисовываем её, только когда глаз это заметит.
         let far = |was: f32, now: f32| (was - now).abs() * 255. >= 1.;
@@ -121,10 +133,15 @@ impl Sky {
         }
     }
 
-    /// Что выросло за озером и чей голос сейчас отзывается. Роща летит с котиком из края в край. Зовём раз на кадр.
+    /// Что выросло за озером, чей голос сейчас отзывается и какие звёзды мигают над двором. Роща и звёзды летят с
+    /// котиком из края в край. Зовём раз на кадр, после [`Sky::turn`].
     /// `own` — своя роща гостя: её видно из мира на сервере, у которого своей рощи нет.
     pub fn grow(&mut self, world: &GameWorld, own: Option<&crate::echo::song::Song>) {
+        if world.is_star() != self.murra.is_some() {
+            self.murra = world.is_star().then(|| globe::paint_murra(MURRA));
+        }
         self.grove = Grove::of(world, own, self.grove.take());
+        self.round = round::dots(world, self.size, self.hour.phase);
     }
 
     pub fn hour(&self) -> &Hour {
