@@ -2321,6 +2321,32 @@ impl App {
         }
     }
 
+    /// Палец на экране телефона. Ответ: нажал ли он сейчас кнопку. На неё телефон отвечает толчком.
+    pub fn touch(&mut self, id: i32, x: i32, y: i32, down: bool) -> bool {
+        let is_new = down && !self.touches.contains_key(&id);
+        let on_button = is_new && self.on_button((x, y));
+        self.pointer(id, x, y, down);
+        on_button
+    }
+
+    fn on_button(&mut self, at: (i32, i32)) -> bool {
+        // Пульт, погасший из-за геймпада, возвращает само касание.
+        self.take_mouse(at);
+        if let Some(scene) = &mut self.scene {
+            return scene.on_button(at);
+        }
+        // Вне мира второй палец ничего не нажимает.
+        if !self.touches.is_empty() {
+            return false;
+        }
+        if self.in_menu() {
+            return self.menu_target(at).is_some();
+        }
+        let (left, top) = self.frame.stage();
+        let (x, y) = (at.0 - left, at.1 - top);
+        self.page.is_some() && (self.lights.button((x, y)).is_some() || self.on_workshop_key(x, y))
+    }
+
     /// Мышь или палец `id` в точке кадра. `down` — ещё держат.
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
         let at = (x, y);

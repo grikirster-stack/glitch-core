@@ -431,6 +431,11 @@ impl GameWorld {
         }
     }
 
+    /// Стоит ли он у пульта лицом от него.
+    pub(super) fn is_cat_home(&self, i: usize, console: &Console) -> bool {
+        self.post(i, console) == self.home_post(i)
+    }
+
     fn home_side(&self, i: usize) -> i32 {
         if self.beams.placed()[i].dir == 0 {
             1

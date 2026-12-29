@@ -848,7 +848,7 @@ impl Scene {
 mod tests {
     use super::*;
     use crate::scene::tests::terrace;
-    use mur_glitch_core::{body::cell_of, catalog::Machine};
+    use mur_glitch_core::{body::cell_of, catalog::Machine, inventory::Stack};
 
     #[test]
     fn a_button_makes_the_chest_the_base_mark() {
@@ -870,6 +870,43 @@ mod tests {
             // Теперь кнопка только объясняет, почему не нажимается.
             scene.press_window(at, false, false);
             assert_eq!(scene.window.told.0, "Это метка базы");
+        }
+    }
+
+    #[test]
+    fn the_chest_of_the_neighbour_gives_back_only_your_own() {
+        use crate::scene::keeper::tests as resident;
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = resident::scene();
+            scene.fit(STAGE, device);
+            scene.open_window(Some(resident::chest(&scene.world)));
+            let tap = |scene: &mut Scene, spot: Spot, quick: bool| {
+                let mut spots = scene.spots().into_iter();
+                let (_, area) = spots.find(|(known, _)| *known == spot).unwrap();
+                let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
+                scene.press_window((left + x, top + y), false, quick);
+            };
+            tap(&mut scene, Spot::Take, false);
+            assert!(scene.window.told.0.starts_with("Твоего тут нет"));
+            assert_eq!(scene.window.told.1, draw::WARN);
+
+            let slot = scene.world.bag.hotbar();
+            scene.world.bag.slots[slot] = Stack::new(Item::APPLE, 5);
+            tap(&mut scene, Spot::Cell(Slot::Bag(slot)), true);
+            let words = |scene: &Scene, i: usize| -> Vec<String> {
+                let lines = scene.tip(Spot::Cell(Slot::Chest(i))).into_iter();
+                lines.map(|(words, _)| words).collect()
+            };
+            let own = "Твоё: 5 шт. Вернёт кнопка «Забрать своё».".to_owned();
+            assert!(words(&scene, 2).contains(&own));
+            assert!(!words(&scene, 0).contains(&own), "запас соседа");
+
+            scene.touched = false;
+            tap(&mut scene, Spot::Take, false);
+            let (told, tone, _) = &scene.window.told;
+            assert!(told.starts_with("Твоё из сундука соседа"), "{told}");
+            assert_eq!((*tone, scene.touched), (draw::GOOD, true));
+            assert_eq!(scene.world.bag.count_of(Item::APPLE), 5);
         }
     }
 }

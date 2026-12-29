@@ -177,7 +177,7 @@ fn a_closed_door_holds_and_an_open_one_lets_in() {
     assert_eq!(world.gnawed().unwrap(), (at(0), 1.0));
     assert!(over(&mut world).ends_with(". Почини: сундук"));
     assert!(is_broken(&world, 0) && world.phantoms.is_empty());
-    let pages: Vec<_> = world.chronicle.pages().collect();
+    let pages: Vec<_> = world.chronicle.pages("", true).collect();
     assert_eq!(pages[0].1, ["Налётов с поломками: 1"]);
     assert_eq!(world.purse.fish, Some(0));
 }

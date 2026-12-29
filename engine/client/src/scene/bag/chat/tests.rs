@@ -219,6 +219,25 @@ fn a_report_goes_only_to_the_server_and_the_author_is_no_longer_heard() {
 }
 
 #[test]
+fn the_neighbour_of_the_world_may_be_unheard_but_not_reported() {
+    let mut served = Served::new("resident");
+    let cat = &mut served.cats[0];
+    let talks = &mut cat.scene().party.as_mut().unwrap().talks;
+    talks.keep(Message::of_resident(-5, "Пончик".into(), "Мяу!".into()));
+    cat.press(Action::Chat);
+    let spots = cat.scene().chat_spots();
+    assert!(!spots
+        .iter()
+        .any(|(spot, _)| matches!(spot, Spot::Report(_))));
+    tap(cat, Spot::Mute(0));
+    let muted = cat.app.profile.muted.clone();
+    assert_eq!(
+        muted.into_iter().collect::<Vec<_>>(),
+        [(-5, "Пончик".into())]
+    );
+}
+
+#[test]
 fn what_the_server_let_through_is_heard_and_mended_wherever_it_is_still_seen() {
     let mut served = Served::new("censor");
     served.host.keep_text();

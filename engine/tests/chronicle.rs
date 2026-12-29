@@ -22,7 +22,7 @@ const PLAYER: Player = Player {
 const NICK: &str = "Мурзик";
 
 fn pages(chronicle: &Chronicle) -> Vec<(String, Vec<String>)> {
-    chronicle.pages().collect()
+    chronicle.pages("", true).collect()
 }
 
 fn reopen(world: &GameWorld) -> GameWorld {
@@ -89,7 +89,7 @@ fn a_page_keeps_the_best_record_and_ten_events() {
 }
 
 #[test]
-fn the_neighbour_is_kept_though_the_page_is_silent_about_him() {
+fn the_page_tells_what_the_neighbour_did() {
     let day = |day: i64, fixed: i64| {
         let mut page = Variant::Nil;
         let mut work = Variant::Nil;
@@ -108,7 +108,14 @@ fn the_neighbour_is_kept_though_the_page_is_silent_about_him() {
         chronicle.note(5, ["lib", "Мельница", ""], 1);
     }
     chronicle.close(5);
-    assert_eq!(pages(&chronicle), [("Дни 4–5".to_owned(), vec![])]);
+    let told = [
+        "Сосед — поставлено блоков: 9",
+        "Новая постройка: «Мельница»",
+    ];
+    assert_eq!(
+        pages(&chronicle),
+        [("Дни 4–5".to_owned(), told.map(String::from).to_vec())]
+    );
     let saved = chronicle.save();
     let page = &saved.list("list")[0];
     assert_eq!(page.get("n").unwrap().int("fix", 0), 9);

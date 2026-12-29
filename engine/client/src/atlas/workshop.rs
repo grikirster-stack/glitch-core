@@ -330,6 +330,12 @@ impl App {
         scene.say(&format!("Край: {biome} · мир № {}", land.seed));
     }
 
+    /// Есть ли здесь клавиша с буквой: место у них своё, и среди кнопок страницы их нет.
+    pub(crate) fn on_workshop_key(&self, x: i32, y: i32) -> bool {
+        let entry = self.workshop.as_ref().and_then(|card| card.entry.as_ref());
+        entry.is_some_and(|entry| entry.hit(x, y).is_some())
+    }
+
     pub(crate) fn tap_workshop(&mut self, x: i32, y: i32, fresh: bool) -> bool {
         let hit = |[u, v, w, h]: [i32; 4]| (u..u + w).contains(&x) && (v..v + h).contains(&y);
         if let Some(card) = &mut self.workshop {

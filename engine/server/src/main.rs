@@ -82,10 +82,8 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
             }
-            if let Some(name) = world.keeper() {
-                println!(
-                    "СЕРВЕР: сосед {name} в этой версии ещё не живёт, стоят его табличка и сундук"
-                );
+            if let Some(charter) = world.charter() {
+                println!("СЕРВЕР: мир держит сосед {}", charter.name);
             }
             (world, since)
         }

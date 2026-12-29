@@ -32,6 +32,24 @@ pub(super) struct Message {
     n: u64,
 }
 
+impl Message {
+    /// Строка соседа мира: он пишет в чат, как игроки.
+    pub fn of_resident(uid: i64, nick: String, text: String) -> Self {
+        Self {
+            uid,
+            nick,
+            text,
+            is_own: false,
+            n: 0,
+        }
+    }
+
+    /// Написал ли её сосед мира. На него не жалуются: слова ему дал файл мира.
+    pub fn is_of_resident(&self) -> bool {
+        self.uid < 0
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Talks {
     pub history: Vec<Message>,
@@ -66,6 +84,13 @@ impl Talks {
 }
 
 impl Talks {
+    /// Записать сообщение в окно чата. Самое давнее уступает ему место.
+    pub fn keep(&mut self, message: Message) {
+        self.history.push(message);
+        let extra = self.history.len().saturating_sub(HISTORY);
+        self.history.drain(..extra);
+    }
+
     /// Свою реплику услышали. Сколько она уже провисела над котиком: второй раз облачко не растёт.
     fn confirm(&mut self, text: &str) -> f64 {
         // Порядок сервер хранит. До этой ещё стоят другие — значит, их не услышит никто. А мурчание и пересказ
@@ -89,6 +114,15 @@ impl Scene {
             self.world.chat_mode().min(self.chat)
         } else {
             Mode::Off
+        }
+    }
+
+    /// Чьи слова этот игрок читает. В одиночной игре решает только его настройка.
+    pub(super) fn reads(&self) -> Mode {
+        if self.is_shared() {
+            self.chat_mode()
+        } else {
+            self.chat
         }
     }
 
@@ -195,15 +229,13 @@ impl Scene {
         talks.bubbles.push((uid, n, speech));
         // Свои слова видно над котиком, а друг мог сказать и издалека.
         let note = (!is_own).then(|| format!("{nick}: {text}"));
-        talks.history.push(Message {
+        talks.keep(Message {
             uid,
             nick,
             text,
             is_own,
             n,
         });
-        let extra = talks.history.len().saturating_sub(HISTORY);
-        talks.history.drain(..extra);
         if let Some(note) = note {
             // Подписи клавиш здесь не меняем: буква E тут просто буква.
             self.notes.notify(&note, self.letters(), FULL_ROWS);
@@ -232,8 +264,10 @@ impl Scene {
 
     pub(super) fn draw_talks(&self, sketch: &mut Canvas, frame: Rect) {
         let Some(party) = &self.party else { return };
-        // Котики часто стоят рядом: новое облачко встаёт над головой, прежние — выше него.
-        let mut placed: Vec<Rect> = Vec::new();
+        // Котики часто стоят рядом: новое облачко встаёт над головой, прежние — выше него. Облачко соседа мира уже стоит.
+        let resident = self.resident_bubble();
+        let resident = resident.map(|(bubble, at)| bubble.place(at, frame).grow(2.));
+        let mut placed: Vec<Rect> = resident.into_iter().collect();
         // Над своим — то, что он сказал последним, пусть об этом ещё думает сервер.
         let own = party.uid();
         let draft = party.talks.drafts.last();

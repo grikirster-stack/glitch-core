@@ -312,7 +312,7 @@ fn a_name_is_given_at_the_telescope_and_only_once() {
     );
     assert!(yard.has(&format!("Звезда «{}» загорелась", name.title())));
     assert!(!yard.name(star(5)), "имя уже есть");
-    let pages: Vec<_> = yard.world.chronicle.pages().collect();
+    let pages: Vec<_> = yard.world.chronicle.pages("", true).collect();
     let words = format!("Звезда получила имя «{}» — Мура", name.title());
     assert!(pages.iter().any(|(_, lines)| lines.contains(&words)));
     // Имя пережило перезапуск, а вечером колокольчик звенит уже по его нотам.

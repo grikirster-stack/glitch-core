@@ -197,7 +197,7 @@ impl Scene {
             Some((shade.position, nick, look))
         });
         sketch.move_to(Vec2::default());
-        let shown = friends.chain(fakes);
+        let shown = friends.chain(fakes).chain(self.resident_nick());
         let mut shown: Vec<_> = shown.filter(|(at, ..)| near.contains(at.x, at.y)).collect();
         // Место достаётся тому, кто ближе.
         let here = self.world.hero.position;
@@ -221,15 +221,17 @@ impl Scene {
         Some(friend.map_or_else(own, |friend| (friend.nick.as_str(), friend.look)))
     }
 
-    /// Где друзья на миникарте и каким цветом. Кто зашёл в дом, того на карте нет.
+    /// Где на миникарте друзья и сосед мира и каким цветом. Кто зашёл в дом, того на карте нет.
     pub(super) fn beacons(&self) -> Vec<(Vec2, u32)> {
         let friends = self.party.iter().flat_map(|party| &party.friends);
         let outside = friends.filter(|friend| !friend.hero.is_dead() && !friend.hero.indoors);
-        let beacon = |friend: &Friend| {
-            let [r, g, b, _] = bytes(friend.look.tag());
-            (friend.hero.position, u32::from_be_bytes([0, r, g, b]))
+        let outside = outside.map(|friend| (friend.hero.position, friend.look));
+        let beacon = |(at, look): (Vec2, Look)| {
+            let [r, g, b, _] = bytes(look.tag());
+            (at, u32::from_be_bytes([0, r, g, b]))
         };
-        outside.map(beacon).collect()
+        let resident = self.resident_beacon();
+        resident.into_iter().chain(outside).map(beacon).collect()
     }
 
     /// Плашка вверху кадра: хозяина мира не слышно.

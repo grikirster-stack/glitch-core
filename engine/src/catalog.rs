@@ -471,6 +471,11 @@ impl Catalog {
         item != Item::NONE && !self.item(item).legacy && !item.is_rented()
     }
 
+    /// Как вещи и блоки зовутся в файле этого мира.
+    pub(crate) fn names(&self) -> Names<'_> {
+        Names(&self.blocks)
+    }
+
     fn pack_name(&self, slot: Option<usize>) -> Option<&str> {
         self.blocks.get(slot?).map(|block| &block.name[..])
     }
