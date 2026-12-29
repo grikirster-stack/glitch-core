@@ -12,7 +12,7 @@ use alloc::{string::ToString, vec::Vec};
 
 const SALT: i64 = 0x6d75_7267;
 /// Улица — от -34 до 38 клеток от середины деревни.
-const STREET: (i32, i32) = (-34, 38);
+pub(crate) const STREET: (i32, i32) = (-34, 38);
 /// Фонарь висит на столько рядов выше земли.
 pub(crate) const LANTERN: i32 = 3;
 

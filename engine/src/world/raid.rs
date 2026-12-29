@@ -114,7 +114,7 @@ pub struct Raid {
     /// Постройка, к которой идёт тень.
     pub target: Option<Cell>,
     /// Который это налёт и за какой уже наградили.
-    number: i64,
+    pub(super) number: i64,
     rewarded: i64,
     /// Смена, с налётом которой уже решено.
     last: i64,
@@ -129,7 +129,7 @@ pub struct Raid {
     gnaws: bool,
     harm: Option<Harm>,
     /// Помятая постройка: где и какая. Итог зовёт её по имени, даже если её уже унесли.
-    broke: Option<(Cell, Kind)>,
+    pub(super) broke: Option<(Cell, Kind)>,
     /// Участок стены, который встанет сам, и через сколько секунд.
     section: Option<(Cell, f64)>,
     /// Сколько секунд тень не подходит ближе и сколько пикселей ей оставалось.
@@ -644,7 +644,7 @@ impl GameWorld {
     }
 
     /// Имя постройки посреди строки: «сундук», «споровая грядка».
-    fn name_of(&self, kind: Kind) -> Option<String> {
+    pub(super) fn name_of(&self, kind: Kind) -> Option<String> {
         Some(self.catalog.item_name(kind.item()?).to_lowercase())
     }
 
@@ -668,7 +668,7 @@ impl GameWorld {
         })
     }
 
-    fn raid_outcome(&self) -> String {
+    pub(super) fn raid_outcome(&self) -> String {
         let (raid, side) = (&self.raid, self.raid_side());
         match raid.harm {
             Some(Harm::Section) => side + ": участок встанет за сутки",

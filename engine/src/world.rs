@@ -65,6 +65,7 @@ mod pack;
 mod phantom;
 mod plant;
 mod play_map;
+mod playtest;
 mod plight;
 mod potion;
 mod power;
@@ -159,6 +160,7 @@ pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
+pub use playtest::{Record, Sight};
 pub use plight::Plight;
 pub use potion::{
     words::{blend_name, cure_name},

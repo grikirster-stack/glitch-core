@@ -161,7 +161,7 @@ pub struct Mission {
     kindled: bool,
     check: f64,
     /// На какой секунде мира глава началась и за сколько её прошли.
-    began: f64,
+    pub(super) began: f64,
     pub took: Option<f64>,
     pub warning: Option<Warning>,
 }
