@@ -612,7 +612,7 @@ impl Cableway {
 }
 
 /// Проходит ли гондола под канатом, не задевая землю и стены. Снежные горки — по их склону.
-fn is_clear(space: &Space, from: Cell, to: Cell) -> bool {
+pub(super) fn is_clear(space: &Space, from: Cell, to: Cell) -> bool {
     let (from, to) = (station(from), station(to));
     let steps = (-floor(-from.distance_to(to) / CLEAR_STEP)).max(1);
     let is_solid = |x: f64, y: f32, wide: f64, tall: f64| {

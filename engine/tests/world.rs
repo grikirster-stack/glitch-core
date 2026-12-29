@@ -10,8 +10,8 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::{Biome, HEIGHT, WIDTH},
-    world::{GameWorld, Input, Player, Reply, Tap, STEP, WILD},
-    worldgen::{Cell, Place, World},
+    world::{GameWorld, Input, Player, Renewal, Reply, Tap, STEP, WILD},
+    worldgen::{Cell, Place, PlantKind, World},
 };
 
 const PLAYER: Player = Player {
@@ -35,7 +35,11 @@ fn ints(numbers: &[i64]) -> Variant {
 
 /// Файл только что созданного мира: 4242, Мурград на лугу.
 fn fresh() -> LegacySave {
-    let world = World::generate_at(4242, Biome::Meadow, Place::Surface);
+    written(World::generate_at(4242, Biome::Meadow, Place::Surface))
+}
+
+/// Файл такого мира без единой постройки.
+fn written(world: World) -> LegacySave {
     let water = world
         .tiles
         .iter()
@@ -56,8 +60,8 @@ fn fresh() -> LegacySave {
     LegacySave {
         data: table([
             ("version", Variant::Int(3)),
-            ("seed", Variant::Int(4242)),
-            ("biome", text("meadow")),
+            ("seed", Variant::Int(world.seed)),
+            ("biome", text(world.biome.id())),
             ("world_pack", text("")),
             ("world", layers),
             ("machines", Variant::Array(Vec::new())),
@@ -213,7 +217,7 @@ fn chest_keeps_its_things_and_unknown_machines_are_skipped() {
     let slots = Variant::Array(vec![ints(&[apple, 7]), ints(&[0, 0]), ints(&[9999, 3])]);
     let things = [("slots", slots), ("owner_uid", Variant::Int(77))];
     let machines = vec![
-        machine("Belt", [120, 6], []),
+        machine("Zeppelin", [120, 6], []),
         machine("Chest", [100, 6], things),
         machine("Lever", [100, 6], []),
         machine("Mirror", [101, 6], [("dir", Variant::Int(-1))]),
@@ -272,22 +276,21 @@ fn files_this_version_cannot_continue_are_refused() {
     let field = |section: &'static str, key: &'static str, value: Variant| {
         refuse(&|save| set(save, section, key, value.clone()))
     };
-    let hidden = Variant::Int(-1);
-    assert_eq!(field("world", "village_mode", hidden), Some(Error::Old));
     assert_eq!(field("world", "w", Variant::Int(320)), Some(Error::Grid));
     let rename = |key, value| refuse(&|save| *save.data.get_mut(key).unwrap() = text(value));
     assert_eq!(rename("biome", "moon"), Some(Error::Newer));
     assert_eq!(rename("world_pack", "[world]"), Some(Error::Pack));
-
-    let first = include_bytes!("../../tools/fixtures/saves/v0.20.0.sav");
-    let save = LegacySave::read(first).unwrap();
-    assert_eq!(GameWorld::open(save, PLAYER).err(), Some(Error::Old));
 }
 
 /// Миры прошлых релизов открываются, как в игре: чего тогда не было, встаёт на своё место.
 #[test]
 fn worlds_of_past_releases_open() {
     let open = |file: &[u8]| GameWorld::open(LegacySave::read(file).unwrap(), PLAYER).unwrap();
+    // Где стоит деревня, этот файл не пишет: её находят по улице.
+    let oldest = open(include_bytes!("../../tools/fixtures/saves/v0.20.0.sav"));
+    let village = oldest.land.village.as_ref().unwrap();
+    assert_eq!((village.place, village.cell.x), (Place::Surface, 400));
+    assert_eq!(oldest.renewals, []);
     let older = open(include_bytes!("../../tools/fixtures/saves/v0.60.0.sav"));
     let newer = open(include_bytes!("../../tools/fixtures/saves/v0.93.4.sav"));
     // Двор у Большого дерева появился между ними: без него не растёт и его яблоня.
@@ -312,6 +315,152 @@ fn worlds_of_past_releases_open() {
             .find(|building| building.cell == core);
         assert!(core.is_some_and(|core| (core.kind, core.hp) == (Machine::RainbowCore, 300.0)));
     }
+}
+
+/// Целей раньше было меньше, поэтому в старом файле этап сдвигается. Счёта ночей и руды нет и в мире,
+/// который только что начали, но его этап остаётся на месте.
+#[test]
+fn only_goals_of_a_really_old_world_are_moved() {
+    let stage = |village_mode| {
+        let mut save = fresh();
+        set(
+            &mut save,
+            "world",
+            "village_mode",
+            Variant::Int(village_mode),
+        );
+        set(&mut save, "game", "objective_stage", Variant::Int(1));
+        let saved = GameWorld::open(save, PLAYER).unwrap().save();
+        saved.get("game").unwrap().int("objective_stage", 0)
+    };
+    assert_eq!([0, -1].map(stage), [1, 4]);
+}
+
+/// Старый мир достраивают один раз: дальше файл помнит, что в нём уже есть.
+#[test]
+fn old_city_is_rebuilt_once_and_keeps_what_the_player_built() {
+    let land = World::generate_at(4242, Biome::City, Place::Surface);
+    let camp = land.camp;
+    let street = i32::from(land.surface[camp.x as usize + 30]);
+    let mut save = written(land);
+    set(&mut save, "world", "city", Variant::Int(1));
+    // Там, где теперь квартал, в этом мире холм, а на нём чья-то стенка и сундук.
+    let (x, tiles) = (camp.x as usize + 30, layer(&mut save, "tiles"));
+    for y in street - 6..street {
+        tiles[at(x, y as usize)] = Tile::STONE.0;
+        tiles[at(x + 1, y as usize)] = Tile::GLASS.0;
+    }
+    build(
+        &mut save,
+        vec![machine("Chest", [x as i32, street - 7], [])],
+    );
+    let mut world = GameWorld::open(save, PLAYER).unwrap();
+    assert_eq!(world.renewals, [Renewal::City, Renewal::Cableway]);
+    let tile = |world: &GameWorld, x: usize| world.cells.tile(x as i32, street - 1);
+    assert_eq!(tile(&world, x), Tile::AIR.0);
+    assert_eq!(tile(&world, x + 1), Tile::GLASS.0);
+    assert_eq!(world.buildings[0].kind, Machine::Chest);
+    assert_eq!(world.cable.cabins.len(), 1);
+    live(&mut world, 1.0);
+    let saved = LegacySave { data: world.save() };
+    let again = GameWorld::open(saved, PLAYER).unwrap();
+    assert_eq!(again.renewals, []);
+    assert!(again.cells.tiles() == world.cells.tiles());
+    assert_eq!(again.buildings.len(), world.buildings.len());
+}
+
+/// Фабрики в игре больше нет: вместо её вещей остаётся то, из чего их можно было бы сделать.
+#[test]
+fn retired_things_turn_into_what_they_were_made_of() {
+    let things = |rows: &[(Item, u32)]| -> Vec<Stack> {
+        let stacks = rows.iter().map(|&(item, count)| Stack::new(item, count));
+        stacks.collect()
+    };
+    let row = |item: Item, count: i64| ints(&[item.0.into(), count]);
+    let mut save = fresh();
+    let camp = World::generate_at(4242, Biome::Meadow, Place::Surface).camp;
+    layer(&mut save, "tiles")[at(50, 5)] = Tile::AIRLOCK.0;
+    let near = [camp.x - 10, camp.y];
+    let machines = vec![
+        machine("Chest", [100, 6], []),
+        machine(
+            "Chest",
+            near,
+            [("slots", Variant::Array(vec![row(Item::COAL, 1)]))],
+        ),
+        machine("CoalGen", [120, 6], []),
+        machine("Belt", [121, 6], []),
+        machine("Belt", [122, 6], []),
+        machine("Belt", [123, 6], []),
+    ];
+    build(&mut save, machines);
+    let bag = vec![
+        row(Item::BELT, 5),
+        row(Item::CIRCUIT, 2),
+        row(Item::COAL, 7),
+    ];
+    set(&mut save, "player", "inv", Variant::Array(bag));
+    let lying = |item: Item, count: i64, bag: Vec<Variant>| {
+        table([
+            ("id", Variant::Int(item.0.into())),
+            ("count", Variant::Int(count)),
+            ("pos", Variant::Vector2([1000.0, 80.0])),
+            ("bag", Variant::Array(bag)),
+        ])
+    };
+    let items = vec![
+        lying(Item::STEEL_PLATE, 3, Vec::new()),
+        lying(Item::LOOT_BAG, 1, vec![row(Item::AIRLOCK, 1)]),
+    ];
+    *save.data.get_mut("items").unwrap() = Variant::Array(items);
+
+    let world = GameWorld::open(save.clone(), PLAYER).unwrap();
+    // Три ленты — два слитка, а микросхема разбирается на медь и кристаллы: им нашлась пустая ячейка.
+    let bag = [
+        (Item::IRON_INGOT, 3),
+        (Item::COPPER_INGOT, 2),
+        (Item::COAL, 7),
+        (Item::CRYSTAL, 4),
+    ];
+    assert_eq!(world.bag.slots[..4], things(&bag));
+    // Снятые постройки сложены в ближний к лагерю сундук.
+    assert_eq!(world.buildings.len(), 2);
+    let chest = world.buildings[1].chest.as_ref().unwrap();
+    let parts = [
+        (Item::COAL, 1),
+        (Item::BURNER, 1),
+        (Item::SCRAP, 2),
+        (Item::IRON_INGOT, 2),
+    ];
+    assert_eq!(chest.slots[..4], things(&parts));
+    let on_ground: Vec<Stack> = world.drops.list.iter().map(|drop| drop.stack).collect();
+    assert_eq!(on_ground, things(&[(Item::COAL, 3), (Item::IRON_INGOT, 6)]));
+    assert_eq!(world.loot[0].bag.len(), 4);
+    assert_eq!(world.cells.tile(50, 5), Tile::STONE.0);
+
+    // Где фабрики не было, шлюз — просто блок.
+    build(&mut save, Vec::new());
+    let world = GameWorld::open(save, PLAYER).unwrap();
+    assert_eq!(world.cells.tile(50, 5), Tile::AIRLOCK.0);
+}
+
+/// Файл старше растений их не помнит. Из тех, что ставит генератор, растут те, кому в этом мире есть место.
+#[test]
+fn trees_do_not_grow_inside_the_rock_of_an_older_world() {
+    let wild = World::generate_at(4242, Biome::Meadow, Place::Surface).plants;
+    let buried = wild.iter().find(|plant| plant.kind == PlantKind::Sakura);
+    let buried = buried.unwrap().ground;
+    let mut save = fresh();
+    let (x, y) = (buried.x as usize, buried.y as usize);
+    layer(&mut save, "tiles")[at(x, y - 1)] = Tile::STONE.0;
+    let world = GameWorld::open(save, PLAYER).unwrap();
+    let gone: Vec<Cell> = world
+        .plants
+        .iter()
+        .filter(|plant| !plant.alive)
+        .map(|plant| plant.ground)
+        .collect();
+    assert_eq!(gone, [buried]);
 }
 
 /// Чужой файл может нести что угодно: на чепуху меняем разделы, потом их поля.
@@ -359,6 +508,8 @@ fn nonsense_in_a_file_does_not_crash() {
             "terminal_chapters",
             "vents",
             "sky",
+            "village_mode",
+            "city",
         ] {
             set(&mut save, "world", key, junk.clone());
         }

@@ -164,6 +164,7 @@ pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS, WELCOMED};
 pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
+pub use refit::Renewal;
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use request::{RequestBox, RequestOp};
@@ -198,6 +199,7 @@ use pack::Pack;
 use phantom::Glimpse;
 use plight::Doze;
 use potion::Nose;
+use refit::factory;
 use rental::RentRules;
 use roof::Roof;
 use save::save_stack;
@@ -247,9 +249,8 @@ use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec:
 const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
 /// Кто-то стоит в проёме двери — пробуем закрыть её через столько секунд.
 const DOOR_RETRY: f64 = 0.25;
-
-/// Город котиков из кварталов (`World.CITY_LAYOUT`). Прежний игра перестраивает при загрузке.
-const CITY_LAYOUT: i64 = 3;
+/// С этой версии файла столбец и ряд фона занимают по два байта.
+const WIDE_BACKS: i64 = 3;
 
 /// Игрок, как его знает профиль, а не файл мира.
 #[derive(Clone, Copy, Debug, State)]
@@ -303,9 +304,10 @@ impl Loot {
         drop.keeps = !saved.flag("despawn", true);
         drop.delay = saved.float("pickup_delay", 0.0);
         (drop.thrown, drop.thrower) = (saved.flag("dropped", false), ANYONE);
+        let bag = saved.list("bag").iter().map(self::stack);
         Self {
             drop,
-            bag: saved.list("bag").iter().map(self::stack).collect(),
+            bag: bag.flat_map(factory::recycle).collect(),
             bag_owner: Some(number("bag_owner")).filter(|&owner| owner != 0),
             kept_for: number("kept_for").max(0),
         }
@@ -418,6 +420,9 @@ pub struct GameWorld {
     /// Рыба в озёрах и прудах и живность, которую там видно.
     pub waters: Waters,
     pub critters: Critters,
+    /// Что достроилось в мире прежней версии, когда его открыли. Рассказать об этом — дело того, кто открыл.
+    #[state(skip)]
+    pub renewals: Vec<Renewal>,
     /// Что игра сказала котику на последнем шаге и о чём уже рассказывала.
     pub said: Vec<String>,
     lessons: Lessons,
@@ -664,7 +669,8 @@ impl GameWorld {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
         let land = if self.is_flat() {
-            World::planned(Plan::Flat, self.home, seed, biome, Place::Surface)
+            let refuge = Some(Place::Surface);
+            World::planned(Plan::Flat, self.home, seed, biome, refuge)
         } else {
             World::visit_town(self.home, seed, biome)
         };
@@ -738,12 +744,16 @@ impl GameWorld {
             (None, Some(Pack::Town)) => Plan::Town,
             (None, None) => Plan::Full,
         };
-        let refuge = refuge(&file)?;
-        let land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
-        if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
-            return Err(Error::Old);
-        }
-        let game = rest.take("game");
+        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let refuge = match plan {
+            Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
+            Plan::Flat | Plan::Town => Place::Surface,
+        };
+        let (land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
+            World::planned(plan, summary.home_seed, summary.seed, biome, refuge)
+        });
+        let mut game = rest.take("game");
+        gaps.move_goal(&mut game);
         let clock = Clock {
             time: game.float("time_of_day", 0.0),
             day: summary.day,
@@ -754,7 +764,7 @@ impl GameWorld {
             Variant::Array(records) => records,
             _ => Vec::new(),
         };
-        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let refund = factory::refund(&records);
         records.extend(refit::core_records(&cells));
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
@@ -767,8 +777,8 @@ impl GameWorld {
         let cable = file.get("cable").unwrap_or(&Variant::Nil);
         world.cable = Cableway::read(cable);
         world.records = Records::read(cable, world.clock.seconds);
-        world.refit(&file);
-        world.backs = restore_backs(&file);
+        world.backs = restore_backs(&file, rest.int("version", 0) >= WIDE_BACKS);
+        world.refit(&file, gaps, &refund);
         world.explored = layer(&mut file, "explored");
         world.grates = read_grates(&file);
         world.graves = file.list("graves").iter().filter_map(Grave::read).collect();
@@ -782,6 +792,13 @@ impl GameWorld {
         }
         for saved in rest.list("items") {
             let mut thing = Loot::read(saved);
+            // От снятой вещи осталось несколько разных: лишние ложатся рядом.
+            let mut parts = factory::recycle(thing.drop.stack).into_iter();
+            thing.drop.stack = parts.next().unwrap_or(Stack::EMPTY);
+            for (i, part) in (1..).zip(parts) {
+                let at = thing.drop.position.offset(4.0 * f64::from(i), 0.0);
+                world.drops.spill(part, at, thing.drop.keeps);
+            }
             let number = if thing.bag.is_empty() && thing.kept_for == 0 {
                 world.drops.restore(thing.drop)
             } else {
@@ -836,6 +853,7 @@ impl GameWorld {
         world.restore_climbers();
         world.restore_night();
         world.receive_light();
+        world.stash(refund);
         if let Some(story) = story {
             world.resume_chapter(story);
         }
@@ -854,6 +872,7 @@ impl GameWorld {
         self.doze.life_day = saved.int("life_day", -1);
         self.fountain_days = fountain::Days::read(saved);
         read_bag(saved, &mut self.bag);
+        self.recycle_bag();
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = self.bag.seen.contains(Item::LOG);
         self.chopped = saved.int("chopped", once.into());
@@ -1006,6 +1025,7 @@ impl GameWorld {
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
+            renewals: Vec::new(),
             said: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
@@ -1066,16 +1086,6 @@ impl GameWorld {
                 *row = saved.clamp(0, HEIGHT as i32 - 1) as u8;
             }
         }
-        self.walls = land.surface;
-        if let Some(Variant::PackedInt32Array(cut)) = file.get("sky_cut") {
-            for &[x, y] in cut.as_chunks().0 {
-                let wall = usize::try_from(x).ok();
-                let wall = wall.and_then(|x| self.walls.get_mut(x));
-                if let (Some(wall), 0..180) = (wall, y) {
-                    *wall = y.max((*wall).into()) as u8;
-                }
-            }
-        }
         self.spawn = point(file, "spawn_point").unwrap_or(self.spawn);
         land.camp = file.get("beacon_cell").and_then(cell).unwrap_or(land.camp);
         land.vents = file.list("vents").iter().filter_map(cell).collect();
@@ -1102,6 +1112,21 @@ impl GameWorld {
                 .any(|b| b.cell == cell && b.chest.is_some())
         };
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
+        self.cut_walls(file);
+    }
+
+    /// Верх задней стены: рельеф, а где гору срезал взрыв — срез, если он глубже (`World.wall_top`).
+    fn cut_walls(&mut self, file: &Variant) {
+        self.walls = self.land.surface;
+        if let Some(Variant::PackedInt32Array(cut)) = file.get("sky_cut") {
+            for &[x, y] in cut.as_chunks().0 {
+                let wall = usize::try_from(x).ok();
+                let wall = wall.and_then(|x| self.walls.get_mut(x));
+                if let (Some(wall), 0..180) = (wall, y) {
+                    *wall = y.max((*wall).into()) as u8;
+                }
+            }
+        }
     }
 
     /// Шаг игры, когда котик один.
@@ -1632,17 +1657,6 @@ fn read_grates(file: &Variant) -> Vec<(Cell, f64)> {
         .collect()
 }
 
-/// Где стоит деревня. Файл, который этого не помнит, записан до первой спрятанной деревни:
-/// игра ищет её по клеткам (`Save._fit_village`).
-fn refuge(file: &Variant) -> Result<Place, Error> {
-    match file.int("village_mode", -1) {
-        0 => Ok(Place::Surface),
-        1 => Ok(Place::Sky),
-        2 => Ok(Place::Deep),
-        _ => Err(Error::Old),
-    }
-}
-
 fn village_mode(place: Place) -> i64 {
     match place {
         Place::Surface => 0,
@@ -1664,14 +1678,29 @@ fn restore_cells(catalog: &Catalog, file: &mut Variant) -> Cells {
     Cells::restore(catalog, layer(file, "tiles"), water, &queue, timer)
 }
 
-/// Фон записан только там, где он есть: x и y по два байта, код и пустой байт.
-fn restore_backs(file: &Variant) -> Box<[u8]> {
+/// Фон записан только там, где он есть: x и y по два байта, код и пустой байт. До третьей версии
+/// файла на x и y было по байту (`World.sheath_load`).
+fn restore_backs(file: &Variant, is_wide: bool) -> Box<[u8]> {
     let mut backs = vec![0; WIDTH * HEIGHT].into_boxed_slice();
     let saved = file.get("sheath").and_then(Variant::as_bytes);
-    for &[x0, x1, y0, y1, code, _] in saved.unwrap_or_default().as_chunks().0 {
-        let [x, y] = [[x0, x1], [y0, y1]].map(|n| usize::from(u16::from_le_bytes(n)));
+    let saved = saved.unwrap_or_default();
+    let mut put = |x: u16, y: u16, code: u8| {
+        let (x, y) = (usize::from(x), usize::from(y));
         if x < WIDTH && y < HEIGHT {
             backs[y * WIDTH + x] = code;
+        }
+    };
+    if is_wide {
+        for &[x0, x1, y0, y1, code, _] in saved.as_chunks().0 {
+            put(
+                u16::from_le_bytes([x0, x1]),
+                u16::from_le_bytes([y0, y1]),
+                code,
+            );
+        }
+    } else {
+        for &[x, y, code, _] in saved.as_chunks().0 {
+            put(x.into(), y.into(), code);
         }
     }
     backs
