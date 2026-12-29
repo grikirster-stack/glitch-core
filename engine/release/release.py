@@ -11,6 +11,8 @@
 выпуск (tools/release/plan.py) их не видит, и «последним релизом» GitHub они не становятся.
 """
 import argparse
+from datetime import datetime, timezone
+import gzip
 import hashlib
 import io
 import json
@@ -150,23 +152,27 @@ def channel(repo, version, files):
 
 
 def pack(args):
-    """Файлы выпуска в папке out и файл канала рядом с ней."""
+    """Файлы выпуска в папке out и файл канала рядом с ней. Время в архивах — время коммита: из тех же сборок выходят те
+    же файлы до байта, и упавший выпуск можно запустить ещё раз."""
     if not TAG.match("rust-v" + args.version):
         raise SystemExit(f"Это не номер версии: {args.version}")
     args.out.mkdir(parents=True)
     base = f"mur-glitch-rust-v{args.version}"
     windows, android = args.out / f"{base}-windows-x86_64.zip", args.out / f"{base}-android.apk"
     server, meeting = args.out / f"{base}-server-linux-x86_64.tar.gz", args.out / f"{base}-meeting.mgw"
-    with zipfile.ZipFile(windows, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        archive.write(args.windows / "mur-episode.exe", PROGRAM)
-        archive.write(args.windows / "THIRD_PARTY.txt", "THIRD_PARTY.txt")
+    moment = int(git("show", "-s", "--format=%ct", "HEAD"))
+    day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
+    with zipfile.ZipFile(windows, "w") as archive:
+        for source, name in ("mur-episode.exe", PROGRAM), ("THIRD_PARTY.txt", "THIRD_PARTY.txt"):
+            data = (args.windows / source).read_bytes()
+            archive.writestr(zipfile.ZipInfo(name, day), data, zipfile.ZIP_DEFLATED, compresslevel=9)
     shutil.copyfile(args.android, android)
     shutil.copyfile(args.windows / "Meeting.mgw", meeting)
-    with tarfile.open(server, "w:gz") as archive:
+    with gzip.GzipFile(server, "wb", mtime=moment) as packed, tarfile.open(fileobj=packed, mode="w") as archive:
         # Артефакт Actions теряет право на запуск, архив его возвращает.
         program = args.server.read_bytes()
         entry = tarfile.TarInfo("mur-server")
-        entry.size, entry.mode = len(program), 0o755
+        entry.size, entry.mode, entry.mtime = len(program), 0o755, moment
         archive.addfile(entry, io.BytesIO(program))
     released = sorted(args.out.iterdir())
     for path in released:

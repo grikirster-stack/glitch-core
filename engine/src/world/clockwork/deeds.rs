@@ -173,9 +173,7 @@ impl GameWorld {
     /// (`Chest.gives_to`).
     fn lends(&self, chest: usize, i: usize) -> bool {
         let (source, console) = (&self.buildings[chest], &self.buildings[i]);
-        let gives = source.chest.as_ref();
-        gives.is_some_and(|chest| chest.gives_to(console.builder))
-            && (console.kept || !self.is_neighbors(source))
+        self.gives_to(chest, console.builder) && (console.kept || !self.is_neighbors(source))
     }
 
     /// «Возьми» у копилки соседа ночью вражды снимает рыбку с её замка, а в остальных местах берёт груз.
@@ -198,6 +196,7 @@ impl GameWorld {
         let chest = self.beside_cat(i, post, |building| building.chest.is_some());
         let n = chest.ok_or(Why::NoBox)?;
         if !self.lends(n, i) {
+            self.tell_refused(n, i);
             return Err(Why::Empty);
         }
         let slots = self.buildings[n]

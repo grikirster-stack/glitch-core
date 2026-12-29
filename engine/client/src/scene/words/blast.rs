@@ -1,7 +1,7 @@
 //! Слова о зарядах (`Dynamite`, `Blast.refusal_pack` и `Player._land`).
 use mur_glitch_core::{
     math::ceil,
-    world::{Charge, Haven},
+    world::{Charge, GameWorld, Haven},
 };
 
 pub(in crate::scene) const SNUFFED: &str = "Фитиль потушен";
@@ -53,11 +53,15 @@ pub(in crate::scene) fn burning(charge: &Charge) -> String {
     }
 }
 
-pub(in crate::scene) fn refusal(haven: Haven) -> &'static str {
+pub(in crate::scene) fn refusal(world: &GameWorld, haven: Haven) -> String {
     match haven {
-        Haven::Homes => "Здесь взрывать нельзя: рядом дома котиков",
-        Haven::Tree => "У Большого дерева взрывать нельзя: это дом",
-        Haven::Yard => "Рядом чужие постройки: здесь взрывать нельзя",
+        Haven::Homes => "Здесь взрывать нельзя: рядом дома котиков".into(),
+        Haven::Tree => "У Большого дерева взрывать нельзя: это дом".into(),
+        Haven::Farm(uid) if !world.nick_by(uid).is_empty() => {
+            let name = world.nick_by(uid);
+            format!("Рядом постройки котика {name}: здесь взрывать нельзя.")
+        }
+        Haven::Farm(_) | Haven::Yard => "Рядом чужие постройки: здесь взрывать нельзя".into(),
     }
 }
 

@@ -181,7 +181,7 @@ pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
     let mut canvas = Canvas::default();
     let mut pen = Pen::new(&mut canvas, (0, 0), 0.);
     match kind {
-        Machine::Chest => pen.chest(Lock::None),
+        Machine::Chest => pen.chest(Lock::None, false),
         Machine::KeeperPost => pen.keeper_post(),
         Machine::Burner => pen.burner(&Burner {
             dir: 0,

@@ -7,6 +7,7 @@ import re
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 
 import release
@@ -120,6 +121,14 @@ class Files(unittest.TestCase):
                 self.assertTrue(name.endswith(end))
                 self.assertEqual(file["sha256"], hashlib.sha256(files[name].read_bytes()).hexdigest())
                 self.assertEqual(file["size"], files[name].stat().st_size)
+
+    def test_the_same_builds_make_the_same_files(self):
+        """Упавший выпуск запускают ещё раз, а половина игроков уже скачала файлы первого."""
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+            first = [path.read_bytes() for path in make(Path(one))]
+            with unittest.mock.patch("time.time", return_value=2e9):
+                second = [path.read_bytes() for path in make(Path(two))]
+            self.assertEqual(first, second)
 
     def test_the_game_and_the_release_speak_about_the_same_things(self):
         """Адрес и вид файла канала, имя программы: их знают и игра, и выпуск."""

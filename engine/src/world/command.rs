@@ -4,7 +4,7 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Stop,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Signs, Slot, Stop,
     Unready,
 };
 use crate::{
@@ -39,6 +39,10 @@ pub enum Command {
     EmptyChest,
     FillChest,
     SwitchLock,
+    /// Повесить на свой сундук замок с такими значками, а без них — снять.
+    HangSigns(Option<Signs>),
+    /// Попробовать значки на чужом.
+    TrySigns(Signs),
     MarkBase,
     SortBag,
     /// Бросить столько штук из лапы или прямо из ячейки.
@@ -172,6 +176,10 @@ impl GameWorld {
         if command.sets_up().is_some_and(is_foreign) {
             return Outcome::Words("Постройка далеко.".into());
         }
+        let box_at = command.sets_up().and_then(|cell| self.building_at(cell));
+        if let Some(owner) = box_at.and_then(|i| self.box_master(i)) {
+            return Outcome::Words(self.settings_words(owner));
+        }
         match command {
             Command::Select(slot) => {
                 if slot < self.bag.hotbar() {
@@ -196,6 +204,8 @@ impl GameWorld {
             Command::EmptyChest => Outcome::Notice(self.empty_chest()),
             Command::FillChest => Outcome::Notice(self.fill_chest()),
             Command::SwitchLock => Outcome::Notice(self.switch_lock()),
+            Command::HangSigns(signs) => Outcome::Notice(self.hang_signs(signs)),
+            Command::TrySigns(signs) => Outcome::Notice(self.try_signs(signs)),
             Command::MarkBase => Outcome::Notice(self.mark_base()),
             Command::SortBag => Outcome::Notice(Some(self.sort_bag())),
             Command::ThrowHand(count) => Outcome::Notice(self.throw_hand(count)),

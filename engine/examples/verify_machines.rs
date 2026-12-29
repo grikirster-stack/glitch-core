@@ -95,8 +95,8 @@ fn draw(
     };
     match kind {
         Machine::Chest => {
-            let own = state.flag();
-            pen.chest(lock(own, state.flag()));
+            let lock = lock(state.flag(), state.flag());
+            pen.chest(lock, state.flag());
         }
         Machine::KeeperPost => pen.keeper_post(),
         Machine::Burner => {

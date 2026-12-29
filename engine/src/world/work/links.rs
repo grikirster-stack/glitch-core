@@ -140,7 +140,7 @@ impl GameWorld {
             Kind::Cart => (one(self.cart_source(i)), one(self.cart_target(i))),
             Kind::Bench => (self.stores(i), self.own_chests(i)),
             Kind::Basket | Kind::Lumber => (Vec::new(), self.own_chests(i)),
-            Kind::Stall => (self.own_chests(i), Vec::new()),
+            Kind::Stall => (self.shelves(i), Vec::new()),
             Kind::Mail => {
                 let Work::Mail(pad) = work else {
                     return None;

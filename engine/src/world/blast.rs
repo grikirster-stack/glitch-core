@@ -58,6 +58,8 @@ pub enum Haven {
     Tree,
     /// Двор соседа по ярмарке.
     Yard,
+    /// Постройки котика с этим номером: на сервере рядом с ними взрывает только он.
+    Farm(i64),
 }
 
 /// Заряд: пока фитиль горит, его можно потушить.
@@ -211,8 +213,8 @@ impl GameWorld {
         saved
     }
 
-    /// Рядом с чем взорвался бы заряд такого радиуса. В мастерской взрывать можно везде.
-    pub(super) fn haven(&self, at: Cell, radius: i32) -> Option<Haven> {
+    /// Рядом с чем взорвался бы заряд такого радиуса, который поджёг котик `by`. В мастерской взрывать можно везде.
+    pub(super) fn haven(&self, at: Cell, radius: i32, by: i64) -> Option<Haven> {
         if self.is_workshop() {
             return None;
         }
@@ -233,7 +235,10 @@ impl GameWorld {
         let tree = self.land.biome == Biome::Meadow
             && yard::area(self.land.camp).intersects(&near)
             && self.yard_stands();
-        tree.then_some(Haven::Tree)
+        if tree {
+            return Some(Haven::Tree);
+        }
+        self.farm_within(&near, by).map(Haven::Farm)
     }
 
     // ------------------------------------------------------------------ ФИТИЛЬ
@@ -262,7 +267,7 @@ impl GameWorld {
     fn burn_fuse(&mut self, i: usize, seconds: f64, by: i64) -> Result<(), Haven> {
         let cell = self.buildings[i].cell;
         let radius = self.charge_at(i).map_or(0, |charge| charge.radius);
-        if let Some(haven) = self.haven(cell, radius) {
+        if let Some(haven) = self.haven(cell, radius, by) {
             return Err(haven);
         }
         if let Some(charge) = self.charge_at_mut(i) {
@@ -341,12 +346,12 @@ impl GameWorld {
             ..
         } = *charge;
         charge.snuff();
-        if self.haven(cell, radius).is_some() {
+        if self.haven(cell, radius, lit_by).is_some() {
             return i + 1;
         }
         let falls = by_chain && radius > DYNAMITE_RADIUS;
         let middle = if falls {
-            self.crater_floor(cell, radius)
+            self.crater_floor(cell, radius, lit_by)
         } else {
             cell
         };
@@ -368,13 +373,13 @@ impl GameWorld {
     }
 
     /// Где рванёт бомба, которую зажёг взрыв соседа: она падает на дно его воронки (`Blast.chain_floor`).
-    fn crater_floor(&self, from: Cell, radius: i32) -> Cell {
+    fn crater_floor(&self, from: Cell, radius: i32, by: i64) -> Cell {
         let deep = Force::of(radius).depth;
         let lowest = (from.y + deep).min(HEIGHT as i32 - 1);
         let falls = |&y: &i32| self.cells.solid(self.cells.tile(from.x, y + 1));
         let y = (from.y..lowest).find(falls).unwrap_or(lowest);
         let floor = Cell { y, ..from };
-        let is_safe = floor == from || self.haven(floor, radius).is_none();
+        let is_safe = floor == from || self.haven(floor, radius, by).is_none();
         if is_safe {
             floor
         } else {

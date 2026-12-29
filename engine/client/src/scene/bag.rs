@@ -15,6 +15,7 @@ mod progress;
 mod request;
 mod sample;
 mod schemes;
+mod signs;
 mod station;
 mod steer;
 mod telescope;
@@ -236,6 +237,12 @@ enum Spot {
     Send,
     /// Сделать этот сундук меткой базы.
     Mark,
+    /// Замок со значками: кнопка хозяина, место замка с этим номером и что с ним сделать.
+    Signs,
+    Sign(usize),
+    TrySigns,
+    HangSigns,
+    KeepSigns,
     Sort,
     /// Строка заказа и кнопки её числа.
     Order(usize),
@@ -281,6 +288,7 @@ pub(super) struct Window {
     shown: Option<Spot>,
     /// Палец на списке: где его прижали и на сколько строк он уже пролистал.
     drag: Option<(i32, i32)>,
+    signs: signs::Picker,
     /// Кнопка «Груз на склад» появилась. Она остаётся до закрытия сундука, чтобы под второй
     /// щелчок не попало другое.
     sends: bool,
@@ -464,7 +472,10 @@ impl Scene {
             let cells = (0..Chest::SIZE).map(|i| (Spot::Cell(Slot::Chest(i)), plan.chest(i)));
             spots.extend(cells);
             spots.extend([(Spot::Take, plan.take), (Spot::Put, plan.put)]);
-            if world.can_lock() {
+            let shows_signs = self.shows_signs();
+            if shows_signs {
+                spots.extend(self.sign_spots());
+            } else if world.can_lock() {
                 spots.push((Spot::Lock, plan.lock));
             }
             if self.opened_box().is_some() {
@@ -472,10 +483,13 @@ impl Scene {
             } else if self.opened_request().is_some() {
                 spots.extend(self.request_spots());
             }
-            if window.sends {
+            if window.sends && !shows_signs {
                 spots.push((Spot::Send, plan.send));
             }
-            if world.marking().is_some() {
+            if world.can_hang_signs() && !shows_signs {
+                let (mark, signs) = self.beside_mark(plan.mark);
+                spots.extend([(Spot::Mark, mark), (Spot::Signs, signs)]);
+            } else if world.marking().is_some() && !shows_signs {
                 spots.push((Spot::Mark, plan.mark));
             }
             if self.phone {
@@ -570,6 +584,13 @@ impl Scene {
                 self.step_keep(spot == Spot::More)
             }
             Some(spot @ (Spot::Less | Spot::More)) => self.step_order(spot == Spot::More),
+            Some(
+                spot @ (Spot::Signs
+                | Spot::Sign(_)
+                | Spot::TrySigns
+                | Spot::HangSigns
+                | Spot::KeepSigns),
+            ) => self.press_signs(spot, second),
             Some(spot) => self.press_spot(spot, second, quick),
             None => {}
         }
@@ -624,6 +645,11 @@ impl Scene {
             | Spot::More
             | Spot::Shift
             | Spot::Send
+            | Spot::Signs
+            | Spot::Sign(_)
+            | Spot::TrySigns
+            | Spot::HangSigns
+            | Spot::KeepSigns
             | Spot::Close => return,
         };
         self.ask(command);
@@ -643,6 +669,9 @@ impl Scene {
         let Some(notice) = notice else {
             return;
         };
+        if let Notice::Signs(news) = notice {
+            self.heed_signs(news);
+        }
         let world = &self.world;
         self.touched |= matches!(notice, Notice::Lock(_) | Notice::Marked);
         self.cues.extend(notice.cue());
@@ -784,6 +813,7 @@ impl Scene {
         let window = &mut self.window;
         window.sends |= sends;
         window.told.2 -= STEP;
+        window.signs.click -= STEP;
         if let Some((_, _, left)) = &mut window.flash {
             *left -= STEP;
         }
