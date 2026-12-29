@@ -14,11 +14,11 @@ OUT = ENGINE / "target" / "android"
 APK = OUT / "mur-episode-debug.apk"
 # Та же игра следующей версии: на эмуляторе до неё обновляются из самой игры.
 NEXT = OUT / "mur-episode-debug-next.apk"
-# Что ещё собирают кроме тестовой игры: пакет, имя на рабочем столе и файл без подписи. Выпуск Rust ставится рядом
-# с версией на Godot, а обновление заменяет её.
+# Что ещё собирают кроме тестовой игры: пакет, имя на рабочем столе и файл без подписи. Одна игра встаёт на место версии
+# на Godot вместе с мирами, другая — рядом с ней.
 KINDS = {
-    "release": ("com.glitchcore.rust", "Мур-Глитч на Rust", "release-unsigned.apk"),
-    "upgrade": ("com.glitchcore.game", "Мур-Глитч", "upgrade-unsigned.apk"),
+    "game": ("com.glitchcore.game", "Мур-Глитч", "game-unsigned.apk"),
+    "beside": ("com.glitchcore.rust", "Мур-Глитч на Rust", "beside-unsigned.apk"),
 }
 # Цель Rust — папка в APK и имя компилятора NDK.
 TARGETS = {
@@ -47,14 +47,14 @@ def native(tmp, ndk, target, abi, compiler):
 
 
 def manifest(tmp, kind, version):
-    """Манифест выпуска или обновления: свой пакет, имя и версия, без отладки и незашифрованной сети."""
+    """Манифест для игроков: свой пакет, имя и версия, без отладки и незашифрованной сети."""
     original = HERE / "AndroidManifest.xml"
     # Меняется идентификатор приложения. Java и JNI остаются под прежними именами.
     package, label, _ = KINDS[kind]
     code, name = version
     if not 1 <= int(code) <= 2100000000 or not name or not all(
             c.isascii() and (c.isalnum() or c in ".-") for c in name):
-        raise ValueError("Неверная версия обновления")
+        raise ValueError("Неверная версия")
     xml = original.read_text("utf-8")
     for before, after in (
         ('package="com.glitchcore.episode"', f'package="{package}"'),
@@ -77,7 +77,7 @@ def manifest(tmp, kind, version):
     root = ET.fromstring(xml)
     app = root.find("application")
     app.set(attr + "icon", "@drawable/icon")
-    if kind == "upgrade":
+    if kind == "game":
         keep_shortcut(app, attr)
     ET.ElementTree(root).write(result, encoding="utf-8", xml_declaration=True)
     return result
@@ -113,9 +113,9 @@ def pictures(tmp, tools):
     return icons
 
 
-def build(tmp, kind=None, version=None):
-    """Тестовая игра с отладочным ключом, а с kind — ещё и выпуск или обновление без подписи. Библиотеки у них одни
-    и те же: на эмуляторе проверен тот же код, который уйдёт игрокам."""
+def build(tmp, kinds=(), version=None, is_test=True):
+    """Тестовая игра с отладочным ключом и игры для игроков без подписи. Библиотеки у них одни и те же: на эмуляторе
+    проверен тот же код, который уйдёт игрокам."""
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
     ndk = Path(os.environ.get("ANDROID_NDK_HOME") or sdk / "ndk/28.2.13676358")
     tools = sdk / "build-tools/35.0.0"
@@ -141,13 +141,13 @@ def build(tmp, kind=None, version=None):
         return aligned
 
     icons = pictures(tmp, tools)
-    if kind is not None:
+    for kind in kinds:
         # Подписывают их отдельно, после прогона на эмуляторе.
         unsigned = OUT / KINDS[kind][2]
         unsigned.write_bytes(pack(kind, manifest(tmp, kind, version), icons).read_bytes())
         print(f"Готово без подписи: {unsigned} ({unsigned.stat().st_size} байт)")
-        if kind == "upgrade":
-            return
+    if not is_test:
+        return
     newer = tmp / "next-AndroidManifest.xml"
     newer.write_text((HERE / "AndroidManifest.xml").read_text("utf-8").replace(
         'android:versionCode="1" android:versionName="0.1"', 'android:versionCode="2" android:versionName="0.2"'), "utf-8")
@@ -168,13 +168,14 @@ def build(tmp, kind=None, version=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for kind in KINDS:
-        parser.add_argument(f"--{kind}", nargs=2, metavar=("CODE", "NAME"))
-    args = vars(parser.parse_args())
-    kinds = [kind for kind in KINDS if args[kind]]
-    if len(kinds) > 1:
-        parser.error("За раз собирают что-то одно")
-    kind = kinds[0] if kinds else None
+    version = ("CODE", "NAME")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--release", nargs=2, metavar=version, help="тестовая игра и обе игры выпуска")
+    choice.add_argument("--upgrade", nargs=2, metavar=version, help="только игра на место версии на Godot")
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as work:
-        build(Path(work), kind, args.get(kind))
+        if args.upgrade:
+            build(Path(work), ["game"], args.upgrade, is_test=False)
+        else:
+            build(Path(work), KINDS if args.release else (), args.release)

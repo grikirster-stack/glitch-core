@@ -1,5 +1,8 @@
 name: Обновление Android с Godot на Rust
 
+# Игра на Rust ставится поверх последней версии на Godot, и миры с профилем остаются на месте. Перед выпуском то же самое
+# проверяет episode.yml — уже с теми файлами, которые уйдут игрокам.
+
 on:
   pull_request:
     paths:
@@ -9,11 +12,6 @@ on:
       - engine/client/src/worlds/upgrade/**
       - .github/workflows/android-upgrade.yml
   workflow_dispatch:
-    inputs:
-      recipient:
-        description: "Публичный сертификат получателя в DER Base64. Пусто — только проверка обновления"
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -39,13 +37,12 @@ jobs:
         with:
           packages: platform-tools build-tools;35.0.0 platforms;android-35
           log-accepted-android-sdk-licenses: false
-      - name: Предыдущая игра из обычного выпуска
+      - name: Последняя версия на Godot
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag=$(git ls-remote --tags --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'v0.93.*' | sed 's|.*/||' | sort -V | tail -n 1)
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p "glitch-core-$tag-android.apk" -O godot.apk
           bt="$ANDROID_HOME/build-tools/35.0.0"
           "$bt/apksigner" verify godot.apk
@@ -61,7 +58,7 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           python3 -B engine/client/android/build.py --upgrade "$CODE" "$NAME"
           bt="$ANDROID_HOME/build-tools/35.0.0"
-          apk=engine/target/android/upgrade-unsigned.apk
+          apk=engine/target/android/game-unsigned.apk
           "$bt/aapt" dump badging "$apk" > new.txt
           grep -F "package: name='com.glitchcore.game' versionCode='$CODE' versionName='$NAME'" new.txt
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
@@ -119,85 +116,3 @@ jobs:
             adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager
             exit 1
           }
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.recipient != ''
-        with:
-          name: checked-unsigned
-          path: engine/target/android/upgrade-unsigned.apk
-          if-no-files-found: error
-          retention-days: 1
-
-  # Только вручную из main. Этот job не выполняет код из репозитория.
-  # В открытом репозитории подписанный APK получает только тестировщик.
-  sign:
-    name: Личная проверочная сборка
-    needs: upgrade
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.recipient != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: checked-unsigned
-      - name: Сверить версию с последним подписанным APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RECIPIENT: ${{ inputs.recipient }}
-        run: |
-          set -euo pipefail
-          echo "$RECIPIENT" | base64 -d > recipient.der
-          openssl x509 -inform der -in recipient.der -noout -checkend 0
-          openssl x509 -inform der -in recipient.der -out recipient.pem
-          bt="$ANDROID_HOME/build-tools/35.0.0"
-          test -x "$bt/apksigner" || sdkmanager "build-tools;35.0.0"
-          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p "glitch-core-$tag-android.apk" -O godot.apk
-          "$bt/apksigner" verify --print-certs godot.apk > cert.txt
-          grep '^Signer #1 certificate SHA-256 digest:' cert.txt > expected.txt
-          if grep -Fq 'CN=Android Debug' cert.txt; then exit 1; fi
-          "$bt/aapt" dump badging godot.apk > old.txt
-          grep -F "package: name='com.glitchcore.game'" old.txt
-          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" old.txt)
-          [[ "$old" =~ ^[0-9]+$ ]]
-          "$bt/aapt" dump badging upgrade-unsigned.apk > new.txt
-          grep -F "package: name='com.glitchcore.game' versionCode='$((old+1))' versionName='${tag#v}-rust.${GITHUB_SHA:0:9}'" new.txt
-          if grep -Fq 'application-debuggable' new.txt; then exit 1; fi
-      - name: Подписать ключом игры без запасного отладочного ключа
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          umask 077
-          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" || {
-            echo "::error::Ключ подписи обычного APK недоступен"
-            exit 1
-          }
-          bt="$ANDROID_HOME/build-tools/35.0.0"
-          ks=$(mktemp "$RUNNER_TEMP/keystore.XXXXXX")
-          trap 'rm -f -- "$ks"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
-          "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
-            --key-pass env:KEYSTORE_PASSWORD --out upgrade.apk upgrade-unsigned.apk
-      - name: Проверить подпись, упаковать только для получателя
-        run: |
-          set -euo pipefail
-          bt="$ANDROID_HOME/build-tools/35.0.0"
-          "$bt/apksigner" verify --verbose --print-certs upgrade.apk > verified.txt
-          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' verified.txt
-          grep '^Signer #1 certificate SHA-256 digest:' verified.txt > actual.txt
-          cmp expected.txt actual.txt
-          "$bt/zipalign" -c -P 16 4 upgrade.apk
-          sha256sum upgrade.apk > upgrade.sha256
-          openssl cms -encrypt -binary -aes-256-cbc -in upgrade.apk -outform DER -out upgrade.cms recipient.pem
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mur-android-upgrade
-          path: |
-            upgrade.cms
-            upgrade.sha256
-            actual.txt
-          retention-days: 2
-          if-no-files-found: error
