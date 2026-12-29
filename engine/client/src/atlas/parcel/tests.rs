@@ -2,6 +2,7 @@
 use super::*;
 use crate::{scene::Trip, tr::Lang};
 use mur_glitch_core::{
+    afar::Name,
     godot::{Dictionary, Variant},
     legacy_save::LegacySave,
     world::{save, GameWorld},
@@ -48,6 +49,34 @@ fn a_friend_gets_the_same_world_under_a_clear_name() {
         };
         assert_eq!((own.name.as_str(), own.day), ("Мурград, день 1", 1));
     }
+}
+
+/// Мир, который сохранили в гостях у звезды, зовётся её именем, пока у него нет своего.
+#[test]
+fn a_world_left_on_a_star_is_called_after_it() {
+    let mut trip = atlas("star", Device::Keys);
+    let path = trip.app.own[0].clone();
+    let mut tree = save::decode(&fs::read(&path).unwrap()).unwrap().data;
+    let mut pal = Variant::Nil;
+    pal.set("name", 250_i64);
+    tree.get_mut("game").unwrap().set("pal", pal);
+    let mut label = |trip: &mut Trip, tree: &Variant, language: &str| {
+        fs::write(&path, save::encode(tree)).unwrap();
+        trip.app.profile.language = language.into();
+        trip.app.page = Some(trip.app.own_page(0));
+        trip.app.open_parcel();
+        trip.app.parcel.take().unwrap().label
+    };
+    let star = Name::numbered(250).unwrap().title();
+    let russian = label(&mut trip, &tree, "ru");
+    assert_eq!(russian, format!("Звезда «{star}», день 1"));
+    let english = label(&mut trip, &tree, "en");
+    let song = Lang::from_code("en").song(&star).unwrap();
+    assert_eq!(english, format!("Star “{song}”, day 1"));
+    // Название, которое дал игрок, не переводят и на имя звезды не меняют.
+    tree.set("title", "Звезда");
+    let own = label(&mut trip, &tree, "en");
+    assert_eq!(own, "Звезда, day 1");
 }
 
 #[test]

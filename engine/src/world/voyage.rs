@@ -20,6 +20,7 @@ use crate::{
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
     inventory::{stow, Stack},
+    legacy_save::LegacySave,
     math::Vec2,
     sound::Sound,
     state::State,
@@ -69,11 +70,19 @@ impl Port {
     }
 
     /// Как место называет файл.
-    pub(super) fn id(self) -> String {
+    pub fn id(self) -> String {
         match self {
             Self::Land(land) => land.id().into(),
             Self::Star(name) => format!("{STAR}{}", name.number()),
         }
+    }
+
+    /// Место, которое лежит в этой записи. Звезду выдаёт её котёнок: землю она взяла у одного из краёв.
+    pub fn of(save: &LegacySave) -> Option<Self> {
+        let pal = save.data.get("game").and_then(|game| game.get("pal"));
+        let star = pal.and_then(|pal| Name::numbered(pal.int("name", -1)));
+        let here = || land(save.data.text("biome", Biome::Meadow.id()));
+        star.map(Self::Star).or_else(|| here().map(Self::Land))
     }
 
     fn read(id: &str) -> Option<Self> {

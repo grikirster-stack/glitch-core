@@ -56,17 +56,9 @@ impl App {
         };
         let lang = crate::tr::Lang::from_code(&self.profile.language);
         let label = match &own.map {
-            Ok(map) => {
-                // Мир без своего названия зовётся по краю.
-                let land = title::land_key(map.biome);
-                let is_named = own.name != super::name(map.biome);
-                let title = if is_named {
-                    &own.name
-                } else {
-                    lang.text(&land)
-                };
-                let day = own.day.to_string();
-                lang.fill("{title}, день {day}", &[("title", title), ("day", &day)])
+            Ok(_) => {
+                let (title, day) = (own.title(lang), own.day.to_string());
+                lang.fill("{title}, день {day}", &[("title", &title), ("day", &day)])
             }
             Err(_) => own.name.clone(),
         };

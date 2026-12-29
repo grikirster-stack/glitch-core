@@ -1,6 +1,6 @@
 //! Выбор мира из главного меню. Карта и места нажатий общие с атласом.
 
-use super::{marks, name, workshop, Canvas, Page, CHOICE, PLAY, TOP};
+use super::{marks, workshop, Canvas, Page, CHOICE, PLAY, TOP};
 use crate::{
     text,
     title::{centered, panel, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
@@ -162,11 +162,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer
                 let scale = if text::width(&day, 2) <= 112 { 2 } else { 1 };
                 c.label(618 - text::width(&day, scale), 52, scale, &day, GOLD);
             }
-            // Мир без своего названия зовётся по краю — его и переводим.
-            match &own.map {
-                Ok(map) if own.name == name(map.biome) => crate::title::land_name(lang, map.biome),
-                _ => own.name.clone(),
-            }
+            own.title(lang).into_owned()
         }
     };
     let width = marks::LEFT - 112;
