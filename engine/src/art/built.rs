@@ -6,12 +6,12 @@ use super::{
     pal::id,
     sin, Picture, Rgba, SIZE,
 };
-use crate::rng::Rng;
+use crate::{rng::Rng, state::State};
 
 const LAST: i32 = SIZE - 1;
 
 /// Узор своего блока из `DB.CUSTOM_PATTERNS`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, State)]
 pub enum Pattern {
     Plain,
     Bricks,
@@ -25,8 +25,26 @@ pub enum Pattern {
     Tiles,
 }
 
+impl Pattern {
+    /// Узор по имени из файла мира. Незнакомый — ровный.
+    pub(crate) fn named(name: &str) -> Self {
+        match name {
+            "bricks" => Self::Bricks,
+            "stone" => Self::Stone,
+            "planks" => Self::Planks,
+            "crystal" => Self::Crystal,
+            "metal" => Self::Metal,
+            "glow" => Self::Glow,
+            "dots" => Self::Dots,
+            "stripes" => Self::Stripes,
+            "tiles" => Self::Tiles,
+            _ => Self::Plain,
+        }
+    }
+}
+
 /// Вид своего блока: узор и три цвета (основа, тень, блик).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Style {
     pub pattern: Pattern,
     pub colors: [Rgba; 3],

@@ -1231,9 +1231,9 @@ impl App {
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
         self.purse_ahead = false;
-        let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
+        let gallery = Gallery::of(&world.catalog, &mut self.gallery);
         let look = Look(self.profile.look);
-        let mut scene = Scene::new(gallery.clone(), world, look, cell);
+        let mut scene = Scene::new(gallery, world, look, cell);
         if scene.world().is_workshop() {
             scene.sketches = worlds::read_album(&self.worlds, self.saves.as_deref());
         }

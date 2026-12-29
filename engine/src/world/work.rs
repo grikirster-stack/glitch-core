@@ -39,7 +39,6 @@ pub use lumber::Lumber;
 pub use mail::{Offer, Pad, Parcel, Service};
 pub use market::{halves, stars, Ware, STARS};
 pub(super) use needs::{Lack, Need};
-pub(super) use orders::can_order;
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
 pub use paper::{Outing, Share, Yield};
@@ -59,7 +58,7 @@ use crate::{
             WORKER_NIGHT_PAY, WORKER_PAY, WORKER_PAY_CHECK, WORKER_SKILL_PRICE, WORKER_SKILL_SPEED,
             WORKER_STEP, WORKER_SWITCH_WAIT, WORK_CHEST_CELLS, WORK_SHORT_JOB,
         },
-        Item, Machine as Kind,
+        Catalog, Item, Machine as Kind,
     },
     godot::Variant,
     inventory::{self, Stack},
@@ -253,13 +252,13 @@ impl Worker {
 
 impl Workplace {
     /// `None` — постройка не рабочее место.
-    pub(super) fn read(kind: Kind, saved: &Variant) -> Option<Self> {
+    pub(super) fn read(kind: Kind, saved: &Variant, catalog: &Catalog) -> Option<Self> {
         let job = match kind {
             Kind::Basket => Job::Basket(Basket::default()),
             Kind::Cart => Job::Cart(Cart::read(saved)),
             Kind::Bench => Job::Bench(Bench::read(saved)),
             Kind::Lumber => Job::Lumber(Lumber::default()),
-            Kind::OrderBox => Job::Box(Orders::read(saved)),
+            Kind::OrderBox => Job::Box(Orders::read(saved, catalog)),
             Kind::Rod => Job::Rod(Rod::read(saved)),
             Kind::Guard => Job::Guard(Guard::default()),
             Kind::Stall => Job::Stall(Stall::read(saved)),

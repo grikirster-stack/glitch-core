@@ -8,7 +8,7 @@ extends "res://tools/terrain_reference.gd"
 
 const OUTPUT := "res://engine/target/world.bin"
 ## Миры серверов (worlds/*.json): своя земля, постройки, пост соседа и порт котолётов.
-const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade"]
+const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade", "kosmosklon"]
 ## Мир, где всё с краю: горы круче некуда, пещер нет, озёр вдвое больше, а растёт что угодно.
 const WILD := {
 	"format": "glitch-world/1",

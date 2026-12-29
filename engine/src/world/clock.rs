@@ -61,7 +61,7 @@ impl Pace {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Clock {
     /// Доля суток.
     pub time: f64,
@@ -72,6 +72,21 @@ pub struct Clock {
     /// Солнце здесь стоит на этом месте: у звезды бывает и вечный день, и вечная ночь. Сами часы идут — дома
     /// время не ждёт.
     pub held: Option<f64>,
+    /// Во сколько раз сутки длиннее обычных. Это решает файл мира (`WorldPack.day_length`).
+    pub length: f64,
+}
+
+impl Default for Clock {
+    fn default() -> Self {
+        Self {
+            time: 0.,
+            day: 0,
+            seconds: 0.,
+            pace: Pace::default(),
+            held: None,
+            length: 1.,
+        }
+    }
 }
 
 fn lerp(from: f64, to: f64, k: f64) -> f64 {
@@ -140,19 +155,28 @@ impl Clock {
         (DUSK_START..NIGHT_START).contains(&self.sun())
     }
 
+    /// Сколько секунд длятся сутки (`Game.cycle_seconds`).
+    pub fn cycle(&self) -> f64 {
+        let usual = match self.pace {
+            Pace::Game => PLAY_CYCLE,
+            _ => DAY_LENGTH,
+        };
+        usual * self.length
+    }
+
     /// Сколько секунд осталось до ночи (`Game.seconds_to_night`).
     pub fn until_night(&self) -> f64 {
         match self.pace {
-            Pace::Game => PLAY_LIGHT - elapsed(self.time),
-            _ => (NIGHT_START - self.time) * DAY_LENGTH,
+            Pace::Game => (PLAY_LIGHT - elapsed(self.time)) * self.length,
+            _ => (NIGHT_START - self.time) * self.cycle(),
         }
     }
 
     /// Сколько секунд осталось до рассвета (`Game.seconds_to_dawn`).
     pub fn until_dawn(&self) -> f64 {
         match self.pace {
-            Pace::Game => PLAY_CYCLE - elapsed(self.time),
-            _ => turn(NIGHT_END - self.time) * DAY_LENGTH,
+            Pace::Game => (PLAY_CYCLE - elapsed(self.time)) * self.length,
+            _ => turn(NIGHT_END - self.time) * self.cycle(),
         }
     }
 
@@ -181,9 +205,10 @@ impl Clock {
     /// Прошёл один шаг. `true` — наступил рассвет.
     pub fn step(&mut self) -> bool {
         self.seconds += STEP;
+        let step = STEP / self.length;
         let shift = match self.pace {
-            Pace::Game => turn(phase(elapsed(self.time) + STEP) - self.time),
-            Pace::Story | Pace::Workshop => STEP / DAY_LENGTH,
+            Pace::Game => turn(phase(elapsed(self.time) + step) - self.time),
+            Pace::Story | Pace::Workshop => step / DAY_LENGTH,
             Pace::Stopped(_) => return false,
         };
         let before = self.time;

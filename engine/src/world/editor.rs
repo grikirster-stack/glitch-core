@@ -173,7 +173,7 @@ impl GameWorld {
     /// Восстанавливаем как запись из файла. Вода, натёкшая под сундук,
     /// не мешает отмене. Чужую постройку на том же месте не заменяем.
     pub(crate) fn restore_furniture(&mut self, saved: Variant, camp: bool, placement: u64) {
-        let Some(mut b) = Building::read(saved, |cell| self.is_open(cell)) else {
+        let Some(mut b) = Building::read(saved, &self.catalog, |cell| self.is_open(cell)) else {
             return;
         };
         if self.building_at(b.cell).is_some() {

@@ -490,7 +490,7 @@ fn the_stick_reaches_every_head_while_a_name_is_tried() {
 fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let size = (640, 360);
     let mut lake = Lake::singing(&[Shape::Lake]);
-    let mut sky = Sky::new(Biome::Meadow, size, &lake.world.clock);
+    let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
     let paint = |sky: &Sky| {
         let mut pixels = vec![0; (size.0 * size.1) as usize];
         sky.draw(&mut pixels, size.1, (4000, 600), 77.5);
@@ -546,7 +546,7 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     // Мир на сервере, у которого своей рощи нет.
     let bare = GameWorld::new(31337, Biome::Meadow, PLAYER);
     assert!(bare.far_grove().is_none());
-    let mut sky = Sky::new(Biome::Meadow, size, &bare.clock);
+    let mut sky = Sky::new(Biome::Meadow, None, size, &bare.clock);
     let empty = paint(&sky);
     sky.grow(&bare, None);
     assert!(paint(&sky) == empty);
@@ -556,7 +556,7 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     // Своя роща мира главнее: гость видит её, а не свою.
     let mut other = own.clone();
     other.color = if own.color == 1 { 2 } else { 1 };
-    let mut sky = Sky::new(Biome::Meadow, size, &lake.world.clock);
+    let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
     sky.grow(&lake.world, None);
     let world_grove = paint(&sky);
     sky.grow(&lake.world, Some(&other));

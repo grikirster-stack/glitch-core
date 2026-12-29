@@ -429,7 +429,7 @@ impl Scene {
         world.statue_look = Some(look.0);
         let land = &world.land;
         let view = look_over(&world);
-        let sky = Sky::new(land.biome, STAGE.size, &world.clock);
+        let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {

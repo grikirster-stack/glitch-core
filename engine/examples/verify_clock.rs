@@ -57,6 +57,10 @@ fn main() {
             assert_eq!(clock.day, step.int("day", 0), "{at} — день");
             assert_eq!(clock.time, step.float("time", -1.), "{at} — доля суток");
             assert_eq!(clock.seconds, step.float("seconds", -1.), "{at} — секунды");
+            let waits = [clock.until_dawn(), clock.until_night(), clock.cycle()];
+            for (wait, key) in waits.into_iter().zip(["dawn", "night", "cycle"]) {
+                assert_eq!(wait, step.float(key, -1.), "{at} — {key}");
+            }
             steps += 1;
         }
     }

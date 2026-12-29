@@ -1,6 +1,7 @@
 //! Палитра и быстрый ряд редактора карты (EditorPalette, MapEditor).
 use mur_glitch_core::{
-    catalog::{Catalog, Item, PackBlock, Rgba, Tile},
+    art::Style,
+    catalog::{Catalog, Item, PackBlock, Tile},
     editor::{
         palette::{Brush, Palette, Sketch, Tool, Tools},
         Camera,
@@ -109,13 +110,14 @@ fn saved_hidden_tiles_still_work_but_invalid_pairs_cannot_replace_the_brush() {
 #[test]
 fn custom_tile_goes_before_the_three_backings_in_its_own_world() {
     let block = PackBlock {
+        key: "amber".into(),
         name: "Янтарь".into(),
         solid: true,
         hard: 2.,
         light: 0.3,
         bouncy: false,
         slippery: false,
-        color: Rgba::WHITE,
+        style: Style::default(),
     };
     let catalog = Catalog::with_pack(Biome::Meadow, &[block], &[]);
     let pal = Palette::new(&catalog, vec![]);
