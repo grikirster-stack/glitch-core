@@ -36,6 +36,7 @@ mod knock;
 mod letters;
 mod light;
 mod links;
+mod lore_words;
 mod minimap;
 mod name;
 mod ninja;
@@ -296,6 +297,8 @@ pub(crate) struct Scene {
     reactions: Reactions,
     /// Что ему скажут, когда он выбьется из сил, и экран с этими словами.
     comfort: Comfort,
+    /// Места, записки и подсказки писем семёрки на языке игрока: ими заменяют русские в строках ядра.
+    lore_words: lore_words::LoreWords,
     respite: Option<Respite>,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
@@ -501,6 +504,7 @@ impl Scene {
             doze: Doze::default(),
             reactions: Reactions::default(),
             comfort,
+            lore_words: Default::default(),
             respite: None,
             told_night: false,
             heard: Heard::default(),
@@ -966,6 +970,7 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+        let text = &self.with_lore_words(text);
         let text = self
             .seven_news(text)
             .unwrap_or_else(|| match self.translated(text) {

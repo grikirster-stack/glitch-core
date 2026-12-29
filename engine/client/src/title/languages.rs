@@ -337,3 +337,19 @@ fn russian_left_in_free_play() {
         println!("{line}");
     }
 }
+
+/// Сколько длится вход в свободную игру, от кнопки до первого кадра:
+/// `cargo test entering_a_world_is_measured -- --ignored --nocapture`.
+#[test]
+#[ignore = "замер, а не проверка"]
+fn entering_a_world_is_measured() {
+    for round in 0..3 {
+        let mut trip = Trip::new(&format!("enter-{round}"), Device::Keys);
+        let start = std::time::Instant::now();
+        trip.app.menu_pick(Free, 1);
+        let entered = start.elapsed();
+        let start = std::time::Instant::now();
+        let _ = drawn(&trip.app);
+        println!("вход {entered:?}, первый кадр {:?}", start.elapsed());
+    }
+}

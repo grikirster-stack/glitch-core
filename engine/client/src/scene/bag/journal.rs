@@ -18,12 +18,13 @@ use crate::{
     render::Canvas,
     screen::{Device, STAGE},
     text::{self, wrap},
+    tr::Lang,
 };
 use farm::Part;
 use mur_glitch_core::{
     canvas,
     catalog::Item,
-    lore::{letter_title, Page, Tales, LETTER_COUNT, PARTS, ROLES},
+    lore::{letter_title, note_words, Page, Tales, LETTER_COUNT, PARTS, ROLES},
     math::Vec2,
     telescope,
     terrain::{Biome, Lands},
@@ -146,11 +147,11 @@ impl Drag {
 }
 
 impl Journal {
-    /// Открывается на том, что прочли последним.
-    fn new(world: &GameWorld) -> Self {
+    /// Открывается на том, что прочли последним. Тексты семёрки — на языке игрока.
+    fn new(world: &GameWorld, lang: Lang) -> Self {
         let last = world.diary.pages().next_back();
         let mut journal = Self {
-            tales: world.tales(),
+            tales: world.tales_in(lang.tongue()),
             shelf: match last {
                 Some(Page::Letter { .. }) => Shelf::Letters,
                 _ => Shelf::Diary,
@@ -276,11 +277,20 @@ struct Leaf {
     lines: Vec<Line>,
     letters: usize,
     labels: Labels,
+    lang: Lang,
 }
 
 impl Leaf {
+    /// Слова на языке игрока и с подписями его кнопок. Чего нет в словаре — как было.
+    fn shown(&self, words: &str) -> String {
+        match self.lang.say(words) {
+            Some(shown) => self.labels.line_in(self.lang, words, &shown),
+            None => self.labels.line(words),
+        }
+    }
+
     fn add(&mut self, words: &str, ink: u32, is_sheet: bool) {
-        let rows = wrap(&self.labels.line(words), self.letters);
+        let rows = wrap(&self.shown(words), self.letters);
         self.lines.extend(rows.into_iter().map(|words| Line {
             words,
             ink,
@@ -295,7 +305,7 @@ impl Leaf {
 
     /// То же с отступом.
     fn inset(&mut self, words: &str, ink: u32) {
-        let rows = wrap(&self.labels.line(words), self.letters - 2).into_iter();
+        let rows = wrap(&self.shown(words), self.letters - 2).into_iter();
         self.lines.extend(rows.map(|words| Line {
             words: format!("  {words}"),
             ink,
@@ -335,26 +345,40 @@ impl Plan {
     }
 
     /// Кнопка тетради схем. На телефоне её полное имя не влезет.
-    fn schemes(&self) -> &'static str {
-        if self.big > 1 {
+    fn schemes(&self, lang: Lang) -> &'static str {
+        lang.text(if self.big > 1 {
             "Схемы"
         } else {
             "Тетрадь схем"
-        }
+        })
     }
 
-    /// Вкладки полок, а за ними — кнопка тетради схем.
-    fn tabs(&self) -> Vec<(Spot, Area)> {
-        let (mut x, y, tall, pad) = self.tabs;
-        let shelves = Shelf::ALL.map(|shelf| (Spot::Shelf(shelf), shelf.name()));
-        let tabs = shelves.into_iter().chain([(Spot::Schemes, self.schemes())]);
-        let tabs = tabs.map(|(spot, name)| {
-            let wide = text::width(name, self.big) - self.big + 2 * pad;
-            let area = Area(x, y, wide, tall);
-            x += wide + 4;
-            (spot, area)
-        });
-        tabs.collect()
+    /// Вкладки полок, а за ними — кнопка тетради схем, и каким размером их подписи. Длинный перевод
+    /// не влез до крестика — подписи мельче.
+    fn tabs(&self, lang: Lang) -> (Vec<(Spot, Area)>, i32) {
+        let names = Shelf::ALL.map(|shelf| (Spot::Shelf(shelf), lang.text(shelf.name())));
+        let names = names
+            .into_iter()
+            .chain([(Spot::Schemes, self.schemes(lang))]);
+        let lay = |big: i32| {
+            let (mut x, y, tall, pad) = self.tabs;
+            let tabs = names.clone().map(|(spot, name)| {
+                let wide = text::width(name, big) - big + 2 * pad;
+                let area = Area(x, y, wide, tall);
+                x += wide + 4;
+                (spot, area)
+            });
+            tabs.collect::<Vec<_>>()
+        };
+        let tabs = lay(self.big);
+        let fits = tabs
+            .last()
+            .is_none_or(|&(_, Area(x, _, wide, _))| x + wide <= self.close.0 - 4);
+        if fits {
+            (tabs, self.big)
+        } else {
+            (lay(1), 1)
+        }
     }
 
     fn row(&self, row: usize) -> Area {
@@ -396,7 +420,7 @@ impl Scene {
         }
         self.resume();
         self.end_touch();
-        self.journal = Some(Journal::new(&self.world));
+        self.journal = Some(Journal::new(&self.world, self.lang));
         // Остальные полки открываются снова, а дневник — на том, что прочли последним.
         if matches!(self.shelf, Shelf::Finds | Shelf::Farm | Shelf::World) {
             self.open_shelf(self.shelf);
@@ -426,14 +450,18 @@ impl Scene {
                 let chapters = (0..).zip(&journal.tales.chapters);
                 let chapters = chapters.map(|(i, chapter)| {
                     let is_read = diary.has(Page::Chapter(i));
-                    let title = if is_read { chapter.title } else { LOCKED };
+                    let title = if is_read {
+                        self.lang.text(chapter.title)
+                    } else {
+                        LOCKED
+                    };
                     (format!("{}. {title}", i + 1), is_read)
                 });
                 chapters.collect()
             }
             Shelf::Letters => {
                 let lands = (0..LETTER_COUNT).map(|land| {
-                    let place = letter_land(land);
+                    let place = land_word(self.lang, land);
                     match diary.parts(land) {
                         0 => (format!("{place} · {LOCKED}"), false),
                         // Автор уже отозвался у ядра: вместо счёта — его звёздочка.
@@ -441,25 +469,27 @@ impl Scene {
                         found => (format!("{place} · {found}/{PARTS}"), true),
                     }
                 });
-                lands.chain([("Кто есть кто".into(), true)]).collect()
+                let crew = self.lang.text("Кто есть кто");
+                lands.chain([(crew.into(), true)]).collect()
             }
             Shelf::Notes | Shelf::Finds | Shelf::Farm | Shelf::World => Vec::new(),
         }
     }
 
     fn journal_leaf(&self, journal: &Journal, letters: usize) -> Vec<Line> {
+        let lang = self.lang;
         let mut leaf = Leaf {
             lines: Vec::new(),
             letters,
             labels: self.labels(),
+            lang,
         };
         let (diary, tales) = (&self.world.diary, &journal.tales);
         match (journal.shelf, journal.row) {
             (Shelf::Diary, Some(row)) => {
                 let chapter = &tales.chapters[row];
-                let who = tales.crew()[chapter.author].full_name();
-                let who = format!("{who}, {}", ROLES[chapter.author]);
-                leaf.head(chapter.title, &who, &chapter.place);
+                let who = self.signature(tales, chapter.author);
+                leaf.head(lang.text(chapter.title), &who, &chapter.place);
                 leaf.say(&chapter.text, TEXT);
             }
             (Shelf::Diary, None) => leaf.blank(
@@ -471,8 +501,10 @@ impl Scene {
             (Shelf::Letters, Some(CREW)) => {
                 leaf.say("Кто есть кто", GOLD);
                 leaf.gap();
+                let tongue = lang.tongue();
                 for (cat, role) in tales.crew().iter().zip(ROLES) {
-                    let words = format!("{} «{}» — {role}", cat.full_name(), cat.callsign);
+                    let (name, callsign) = (cat.full_name_in(tongue), lang.text(cat.callsign));
+                    let words = format!("{name} {} — {}", lang.quote(callsign), lang.text(role));
                     leaf.say(&words, TEXT);
                 }
             }
@@ -488,8 +520,14 @@ impl Scene {
                  дневник — записки отдадут и терминалы.",
             ),
             (Shelf::Notes, _) => {
-                for note in diary.notes().rev() {
-                    leaf.say(&format!("«{note}»"), TEXT);
+                // На другом языке записку собирают заново по числам, с которыми её записали.
+                for saved in diary.saved_notes().rev() {
+                    let note = if lang == Lang::default() {
+                        note_words(saved).into()
+                    } else {
+                        tales.read_note(saved)
+                    };
+                    leaf.say(&lang.quote(&note), TEXT);
                     leaf.gap();
                 }
             }
@@ -500,12 +538,17 @@ impl Scene {
         leaf.lines
     }
 
+    /// Подпись автора: кличка, фамилия и роль на языке игрока.
+    fn signature(&self, tales: &Tales, author: usize) -> String {
+        let who = tales.crew()[author].full_name_in(self.lang.tongue());
+        format!("{who}, {}", self.lang.text(ROLES[author]))
+    }
+
     /// Письмо края: найденные кусочки лежат на бумаге, вместо остальных — где их искать.
     fn lay_letter(&self, leaf: &mut Leaf, tales: &Tales, land: u8) {
         let diary = &self.world.diary;
-        let author = tales.letter_author(land);
-        let who = tales.crew()[author].full_name();
-        leaf.head(letter_title(land), &format!("{who}, {}", ROLES[author]), "");
+        let who = self.signature(tales, tales.letter_author(land));
+        leaf.head(self.lang.text(letter_title(land)), &who, "");
         let whole = diary.is_whole(land);
         let mut is_told = false;
         for part in 0..PARTS {
@@ -514,8 +557,9 @@ impl Scene {
             } else if is_told {
                 leaf.say(LOCKED, DIM);
             } else {
-                let place = letter_land(land);
-                leaf.say(&format!("Этот кусочек — в терминале края «{place}»."), DIM);
+                let place = self.lang.quote(&land_word(self.lang, land));
+                let words = "Этот кусочек — в терминале края {place}.";
+                leaf.say(&self.lang.fill(words, &[("place", &place)]), DIM);
                 is_told = true;
             }
             if !whole {
@@ -554,7 +598,7 @@ impl Scene {
     /// Всё, что можно нажать, и где оно.
     fn journal_spots(&self, journal: &Journal) -> Vec<(Spot, Area)> {
         let plan = self.shelves();
-        let mut spots = plan.tabs();
+        let mut spots = plan.tabs(self.lang).0;
         let rows = self.journal_rows(journal);
         let rows = rows.iter().enumerate().filter(|(_, (_, is_open))| *is_open);
         spots.extend(rows.map(|(i, _)| (Spot::Row(i), plan.row(i))));
@@ -740,7 +784,7 @@ impl Scene {
         let next = journal.shelf as i32 + step;
         let shelf = all[next.rem_euclid(all.len() as i32) as usize];
         self.open_shelf(shelf);
-        let mut tabs = self.shelves().tabs().into_iter();
+        let mut tabs = self.shelves().tabs(self.lang).0.into_iter();
         if let Some((_, area)) = tabs.find(|(spot, _)| *spot == Spot::Shelf(shelf)) {
             self.point_to(area);
         }
@@ -760,7 +804,7 @@ impl Scene {
                 Shelf::World => "Хроника мира",
                 _ => "Дневник Первой семёрки",
             };
-            canvas.label(x + 8, y + 10, 1, title, crate::title::MINT);
+            canvas.label(x + 8, y + 10, 1, self.lang.text(title), crate::title::MINT);
             let (count, ink) = match journal.shelf {
                 Shelf::Farm => self.count_calls(),
                 _ => (self.journal_count(journal), DIM),
@@ -770,16 +814,13 @@ impl Scene {
             let way = match (self.device, journal.shelf) {
                 // Это уже кнопки геймпада: менять их подписи незачем.
                 (Device::Gamepad, _) => {
-                    "Крестовина - выбрать. A - открыть. LB и RB - полки. B - закрыть".into()
+                    let way = "Крестовина - выбрать. A - открыть. LB и RB - полки. B - закрыть";
+                    self.lang.text(way).into()
                 }
                 (_, Shelf::Farm) => {
-                    let way = "ЛКМ - показать дорогу. Колесо - листать. J - закрыть";
-                    self.labels().line(way)
+                    self.tell("ЛКМ - показать дорогу. Колесо - листать. J - закрыть")
                 }
-                _ => {
-                    let way = "ЛКМ - открыть. Колесо - листать. J - закрыть";
-                    self.labels().line(way)
-                }
+                _ => self.tell("ЛКМ - открыть. Колесо - листать. J - закрыть"),
             };
             canvas.label(x + 8, y + tall - 13, 1, &way, DIM);
         }
@@ -801,7 +842,7 @@ impl Scene {
                 x + 6,
                 line,
                 plan.big,
-                &text::cut(words, plan.letters()),
+                &text::cut_words(words, plan.letters()),
                 ink,
             );
         }
@@ -812,13 +853,14 @@ impl Scene {
             _ => (),
         }
         self.draw_leaf(canvas, journal);
+        let (_, tab_big) = plan.tabs(self.lang);
         for (spot, area) in self.journal_spots(journal) {
             let Area(x, y, wide, tall) = area;
             let words = match spot {
                 Spot::Shelf(shelf) => {
                     let on = shelf == journal.shelf;
                     crate::title::toggle(canvas, (x, y, wide, tall), on, is_hot(area));
-                    canvas.centred(area, plan.big, shelf.name(), TEXT);
+                    canvas.centred(area, tab_big, self.lang.text(shelf.name()), TEXT);
                     if shelf == Shelf::Farm && !on && self.world.calls.count() > 0 {
                         let dot = 3 * plan.big;
                         canvas.rect(x + wide - dot - 2, y + 2, dot, dot, farm::ASKS);
@@ -829,17 +871,22 @@ impl Scene {
                 Spot::Turn => {
                     let (_, lines, shown) = self.journal_page(journal);
                     let is_last = journal.first + shown >= lines.len();
-                    Some(if is_last {
+                    Some(self.lang.text(if is_last {
                         "В начало"
                     } else {
                         "Дальше"
-                    })
+                    }))
                 }
-                Spot::Schemes => Some(plan.schemes()),
+                Spot::Schemes => Some(plan.schemes(self.lang)),
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {
-                self.draw_push(canvas, (area, plan.big), words, (CELL, EDGE), true);
+                let big = if matches!(spot, Spot::Schemes) {
+                    tab_big
+                } else {
+                    plan.big
+                };
+                self.draw_push(canvas, (area, big), words, (CELL, EDGE), true);
             } else if self.window.steered && area.holds(mouse) {
                 canvas.steered(area);
             }
@@ -866,18 +913,35 @@ impl Scene {
     fn journal_count(&self, journal: &Journal) -> String {
         match journal.shelf {
             Shelf::Finds => return self.count_finds().join(" · "),
-            Shelf::World => return format!("День {}", self.world.clock.day),
+            Shelf::World => {
+                let day = self.world.clock.day.to_string();
+                return self.lang.fill("День {n}", &[("n", &day)]);
+            }
             _ => (),
         }
         let diary = &self.world.diary;
         let chapters = diary.pages();
         let chapters = chapters.filter(|page| matches!(page, Page::Chapter(_)));
         let (read, all) = (chapters.count(), journal.tales.chapters.len());
+        let (read, all) = (read.to_string(), all.to_string());
         if diary.has_letters() {
             let whole = (0..LETTER_COUNT).filter(|&land| diary.is_whole(land));
-            format!("Глав {read}/{all} · писем {}/{LETTER_COUNT}", whole.count())
+            let (whole, letters) = (whole.count().to_string(), LETTER_COUNT.to_string());
+            let words = "Глав {read}/{all} · писем {whole}/{letters}";
+            let slots = [
+                ("read", &read),
+                ("all", &all),
+                ("whole", &whole),
+                ("letters", &letters),
+            ];
+            self.lang
+                .fill(words, &slots.map(|(name, value)| (name, value.as_str())))
         } else {
-            format!("Глав {read}/{all} · записок {}", diary.notes().count())
+            let notes = diary.notes().count().to_string();
+            let words = "Глав {read}/{all} · записок {notes}";
+            let slots = [("read", &read), ("all", &all), ("notes", &notes)];
+            self.lang
+                .fill(words, &slots.map(|(name, value)| (name, value.as_str())))
         }
     }
 
@@ -911,4 +975,17 @@ impl Scene {
 /// Имя края, где лежит это письмо. Дома писем нет, поэтому края считают со второго.
 fn letter_land(land: u8) -> &'static str {
     crate::atlas::name(Biome::ALL[usize::from(land) + 1])
+}
+
+/// То же на языке игрока. На карте имя пишут заглавными, а словарь знает его, как в предложении:
+/// «Грибной лес».
+fn land_word(lang: Lang, land: u8) -> String {
+    if lang == Lang::default() {
+        return letter_land(land).into();
+    }
+    let name = letter_land(land).to_lowercase();
+    let mut letters = name.chars();
+    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+    let key: String = first.chain(letters).collect();
+    lang.text(&key).into()
 }

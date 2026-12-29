@@ -55,6 +55,13 @@ pub(crate) fn wrap(text: &str, letters: usize) -> Vec<String> {
 }
 
 #[test]
+fn a_long_name_is_cut_between_words() {
+    assert_eq!(cut_words("1. The First Cat Bed", 18), "1. The First Cat…");
+    assert_eq!(cut_words("1. Первая лежанка", 20), "1. Первая лежанка");
+    assert_eq!(cut_words("Длиннющеесловобезпробелов", 10), "Длиннющее…");
+}
+
+#[test]
 fn growth_and_percent_sign_share_a_line() {
     let hint = "Каучуковое дерево растёт: 99 %";
     assert_eq!(wrap(hint, 28), ["Каучуковое дерево растёт:", "99 %"]);
@@ -73,6 +80,22 @@ pub(crate) fn cut(text: &str, letters: usize) -> String {
     }
     let head: String = text.chars().take(letters.saturating_sub(1)).collect();
     format!("{}…", head.trim_end())
+}
+
+/// То же, но обрывается между словами, если в начале есть хоть одно целое слово: «1. The First…».
+pub(crate) fn cut_words(text: &str, letters: usize) -> String {
+    let short = cut(text, letters);
+    let Some(head) = short.strip_suffix('…') else {
+        return short;
+    };
+    let rest = &text[head.len()..];
+    if rest.starts_with(' ') {
+        return short;
+    }
+    match head.rfind(' ') {
+        Some(space) if space > 0 => format!("{}…", head[..space].trim_end()),
+        _ => short,
+    }
 }
 
 impl Canvas<'_> {

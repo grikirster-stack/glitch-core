@@ -97,7 +97,12 @@ impl Scene {
         if let Some(Reply::Read(cell, Told::Page(page))) = self.world.reply {
             let diary = &self.world.diary;
             let whole = matches!(page, Page::Letter { land, .. } if diary.is_whole(land));
-            let sheets = letters::sheets(&self.world.tales(), page, whole);
+            // Листки на языке игрока: ядро собирает тексты семёрки на нём, а заголовок переводит словарь.
+            let tales = self.world.tales_in(self.lang.tongue());
+            let mut sheets = letters::sheets(&tales, page, whole);
+            for sheet in &mut sheets {
+                sheet.title = self.lang.shown(&sheet.title).into_owned();
+            }
             let at = letters::above(center((cell.x, cell.y)));
             self.paper = Paper::new(sheets, at);
         }

@@ -244,3 +244,31 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 {n} рыбок	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
 +{earned} — всего {fish}	+{earned} — {fish} in total	+{earned} — {fish} en total	+{earned} — {fish} no total	+{earned} — total {fish}	+{earned} — toplam {fish}
 +{earned} — на этой карте {fish}	+{earned} — {fish} on this map	+{earned} — {fish} en este mapa	+{earned} — {fish} neste mapa	+{earned} — {fish} di peta ini	+{earned} — bu haritada {fish}
+# Журнал: полки, пустые страницы, подсказки и счёт.
+Письма	Letters	Cartas	Cartas	Surat	Mektuplar
+Записки	Notes	Notas	Bilhetes	Catatan	Notlar
+Схемы	Blueprints	Planos	Projetos	Rancangan	Planlar
+Журнал котика	Kitty's journal	Diario del gatito	Diário do gatinho	Jurnal kucing	Kedi defteri
+Доска хозяйства	Farm board	Tablón de la granja	Quadro da fazenda	Papan kebun	Çiftlik panosu
+Хроника мира	World chronicle	Crónica del mundo	Crônica do mundo	Kronik dunia	Dünya tarihçesi
+Дневник Первой семёрки	The First Seven's diary	Diario de los Primeros Siete	Diário dos Primeiros Sete	Buku harian Tujuh Pertama	İlk Yedi'nin günlüğü
+В начало	To the start	Al principio	Ao início	Ke awal	Başa dön
+Страниц пока нет	No pages yet	Aún no hay páginas	Ainda não há páginas	Belum ada halaman	Henüz sayfa yok
+Писем пока нет	No letters yet	Aún no hay cartas	Ainda não há cartas	Belum ada surat	Henüz mektup yok
+Записок пока нет	No notes yet	Aún no hay notas	Ainda não há bilhetes	Belum ada catatan	Henüz not yok
+Кто есть кто	Who's who	Quién es quién	Quem é quem	Siapa itu siapa	Kim kimdir
+За Мурградом котики семёрки искали того, кто стучит, и оставили по письму в каждом краю. Кусочки письма лежат в терминалах: над ними прыгают конверты.	Beyond Murgrad the Seven searched for whoever was knocking and left a letter in every land. The letter pieces lie in terminals: envelopes hop above them.	Más allá de Murgrad, los Siete buscaron a quien llamaba y dejaron una carta en cada tierra. Los trozos están en los terminales: sobre ellos saltan sobres.	Além de Murgrad, os Sete procuraram quem batia e deixaram uma carta em cada terra. Os pedaços ficam nos terminais: envelopes pulam sobre eles.	Di luar Murgrad, Tujuh mencari siapa yang mengetuk dan meninggalkan surat di tiap negeri. Potongannya ada di terminal: amplop melompat di atasnya.	Murgrad'ın ötesinde Yediler tıkırdayanı aradı ve her diyara bir mektup bıraktı. Parçalar terminallerde: üstlerinde zarflar zıplar.
+Их роняют тени в шкатулках, и одна лежит в небесном тайнике. А прочитаешь весь дневник — записки отдадут и терминалы.	Shadows drop them in little boxes, and one lies in the sky cache. Read the whole diary and the terminals will give you notes too.	Las sombras las sueltan en cajitas, y una está en el escondite del cielo. Lee todo el diario y los terminales también te darán notas.	As sombras os deixam cair em caixinhas, e um está no esconderijo do céu. Leia o diário todo e os terminais também darão bilhetes.	Bayangan menjatuhkannya dalam kotak kecil, dan satu ada di simpanan langit. Baca seluruh buku harian, terminal juga akan memberi catatan.	Gölgeler onları kutucuklarda düşürür, biri de gökteki zulada. Bütün günlüğü okursan terminaller de not verir.
+Этот кусочек — в терминале края {place}.	This piece is in a terminal in {place}.	Este trozo está en un terminal de {place}.	Este pedaço está num terminal de {place}.	Potongan ini ada di terminal {place}.	Bu parça {place} diyarındaki bir terminalde.
+Крестовина - выбрать. A - открыть. LB и RB - полки. B - закрыть	D-pad - pick. A - open. LB and RB - shelves. B - close	Cruceta - elegir. A - abrir. LB y RB - estantes. B - cerrar	Direcional - escolher. A - abrir. LB e RB - prateleiras. B - fechar	D-pad - pilih. A - buka. LB dan RB - rak. B - tutup	Yön tuşları - seç. A - aç. LB ve RB - raflar. B - kapat
+ЛКМ - показать дорогу. Колесо - листать. J - закрыть	click - show the way. Wheel - scroll. J - close	clic - mostrar el camino. Rueda - pasar. J - cerrar	clique - mostrar o caminho. Roda - rolar. J - fechar	klik - tunjukkan jalan. Roda - gulir. J - tutup	tık - yolu göster. Tekerlek - kaydır. J - kapat
+ЛКМ - открыть. Колесо - листать. J - закрыть	click - open. Wheel - scroll. J - close	clic - abrir. Rueda - pasar. J - cerrar	clique - abrir. Roda - rolar. J - fechar	klik - buka. Roda - gulir. J - tutup	tık - aç. Tekerlek - kaydır. J - kapat
+День {n}	Day {n}	Día {n}	Dia {n}	Hari {n}	Gün {n}
+Глав {read}/{all} · писем {whole}/{letters}	Chapters {read}/{all} · letters {whole}/{letters}	Capítulos {read}/{all} · cartas {whole}/{letters}	Capítulos {read}/{all} · cartas {whole}/{letters}	Bab {read}/{all} · surat {whole}/{letters}	Bölüm {read}/{all} · mektup {whole}/{letters}
+Глав {read}/{all} · записок {notes}	Chapters {read}/{all} · notes {notes}	Capítulos {read}/{all} · notas {notes}	Capítulos {read}/{all} · bilhetes {notes}	Bab {read}/{all} · catatan {notes}	Bölüm {read}/{all} · not {notes}
+Хроника	Chronicle	Crónica	Crônica	Kronik	Tarihçe
+# Лента: терминал, журнал и письма.
+Терминал «{place}»: {got}.	Terminal “{place}”: {got}.	Terminal «{place}»: {got}.	Terminal “{place}”: {got}.	Terminal “{place}”: {got}.	Terminal “{place}”: {got}.
+Терминал: {got}.	Terminal: {got}.	Terminal: {got}.	Terminal: {got}.	Terminal: {got}.	Terminal: {got}.
+{page}, чертёж и подарок	{page}, a blueprint and a gift	{page}, un plano y un regalo	{page}, um projeto e um presente	{page}, rancangan, dan hadiah	{page}, plan ve hediye
+{page} и подарок	{page} and a gift	{page} y un regalo	{page} e um presente	{page} dan hadiah	{page} ve hediye

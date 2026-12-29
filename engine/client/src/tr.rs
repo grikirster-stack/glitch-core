@@ -1,7 +1,7 @@
 //! Перевод принадлежит окну, а не миру. Словарю передают ключ игры до подстановки имён и чисел;
 //! введённое игроком слово (даже «Назад») само по себе не ключ. Нет перевода — остаётся русский.
-use mur_glitch_core::godot::Variant;
-use std::{collections::HashMap, sync::OnceLock};
+use mur_glitch_core::{godot::Variant, lore::Tongue};
+use std::{borrow::Cow, collections::HashMap, sync::OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/lexicon.rs"));
 
@@ -154,6 +154,20 @@ impl Lang {
 
     pub fn next(self) -> Self {
         Self((self.0 + 1) % COLUMNS.len())
+    }
+
+    /// Этот язык для текстов Первой семёрки, которые собирает ядро (`Tales::new_in`).
+    pub fn tongue(self) -> &'static dyn Tongue {
+        static ALL: [Lang; COLUMNS.len()] = {
+            let mut all = [Lang(0); COLUMNS.len()];
+            let mut i = 0;
+            while i < all.len() {
+                all[i] = Lang(i);
+                i += 1;
+            }
+            all
+        };
+        &ALL[self.0]
     }
 
     pub fn name(self) -> &'static str {
@@ -465,6 +479,25 @@ impl Lang {
             c
         })
         .to_uppercase()
+    }
+}
+
+impl Tongue for Lang {
+    fn word<'a>(&self, key: &'a str) -> Cow<'a, str> {
+        Cow::Borrowed(self.text(key))
+    }
+
+    fn is_source(&self) -> bool {
+        self.0 == 0
+    }
+
+    fn capital(&self, words: &str) -> String {
+        let mut letters = words.chars();
+        let first = letters
+            .next()
+            .into_iter()
+            .flat_map(|letter| self.upper(letter));
+        first.chain(letters).collect()
     }
 }
 

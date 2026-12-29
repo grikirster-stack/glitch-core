@@ -7,12 +7,12 @@ mod play;
 use mur_glitch_core::{
     godot::Variant,
     letters,
-    lore::{letter_title, Lore, Page, Tales, LETTER_COUNT, PARTS},
+    lore::{letter_title, Lore, Page, Tales, Tongue, LETTER_COUNT, PARTS},
     skills::Skills,
     terrain::Biome,
     world::{GameWorld, Player},
 };
-use std::time::Instant;
+use std::{borrow::Cow, collections::HashMap, time::Instant};
 
 fn main() {
     let default = format!("{}/target/terminal.bin", env!("CARGO_MANIFEST_DIR"));
@@ -20,7 +20,149 @@ fn main() {
     let file = std::fs::read(path).expect("Сначала запустите tools/terminal_reference.gd");
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     read_tales(dump.list("tales"));
+    for code in ["en", "tr"] {
+        read_translated(dump.list("tales"), code);
+    }
     play::check("terminal");
+}
+
+/// Перевод из `i18n/<язык>.po`, как `Tr.s` в игре на Godot: строки без контекста и без форм числа.
+struct Po {
+    turkish: bool,
+    words: HashMap<String, String>,
+}
+
+impl Po {
+    fn read(code: &str) -> &'static Self {
+        let path = format!("{}/../i18n/{code}.po", env!("CARGO_MANIFEST_DIR"));
+        let source = std::fs::read_to_string(path).expect("Файл перевода");
+        let source = source.replace("\r\n", "\n");
+        let words = source.split("\n\n").filter_map(entry).collect();
+        Box::leak(Box::new(Self {
+            turkish: code == "tr",
+            words,
+        }))
+    }
+}
+
+/// Одна запись PO: ключ и перевод. Контекст, формы числа, черновик и пустой перевод — мимо.
+fn entry(entry: &str) -> Option<(String, String)> {
+    let (mut key, mut value, mut part) = (String::new(), String::new(), None);
+    for line in entry.lines() {
+        let skip = line.starts_with("msgctxt ")
+            || line.starts_with("msgid_plural ")
+            || line.starts_with("#,") && line.contains("fuzzy");
+        if skip {
+            return None;
+        }
+        let quoted = if let Some(rest) = line.strip_prefix("msgid ") {
+            part = Some(false);
+            rest
+        } else if let Some(rest) = line.strip_prefix("msgstr ") {
+            part = Some(true);
+            rest
+        } else if line.starts_with('"') {
+            line
+        } else {
+            continue;
+        };
+        let body = quoted.strip_prefix('"')?.strip_suffix('"')?;
+        let out = if part? { &mut value } else { &mut key };
+        let mut chars = body.chars();
+        while let Some(ch) = chars.next() {
+            out.push(match ch {
+                '\\' => match chars.next()? {
+                    'n' => '\n',
+                    't' => '\t',
+                    other => other,
+                },
+                ch => ch,
+            });
+        }
+    }
+    (!key.is_empty() && !value.is_empty()).then_some((key, value))
+}
+
+impl Tongue for Po {
+    fn word<'a>(&self, key: &'a str) -> Cow<'a, str> {
+        self.words
+            .get(key)
+            .map_or(Cow::Borrowed(key), |words| Cow::Owned(words.clone()))
+    }
+
+    fn capital(&self, words: &str) -> String {
+        let mut letters = words.chars();
+        let Some(first) = letters.next() else {
+            return String::new();
+        };
+        let first: String = match first {
+            'i' if self.turkish => "İ".into(),
+            first => first.to_uppercase().collect(),
+        };
+        first + letters.as_str()
+    }
+}
+
+/// Те же главы, письма и записки на другом языке: `Tales::new_in` против `Tr.s` и `Lore._localize` игры.
+fn read_translated(pairs: &[Variant], code: &str) {
+    let tongue = Po::read(code);
+    let lines_key = format!("lines_{code}");
+    let notes_key = format!("notes_{code}");
+    let (mut failures, mut lines, mut notes) = (0, 0, 0);
+    for pair in pairs
+        .iter()
+        .filter(|pair| !pair.list(&lines_key).is_empty())
+    {
+        let [home, land] = ["home", "land"].map(|key| pair.int(key, 0));
+        let tales = Tales::new_in(home, tongue);
+        let lore = Lore::generate_in(home, land, tongue);
+        let mut compare = |what: &str, godot: &Variant, rust: &str| {
+            if godot.as_str() != Some(rust) {
+                eprintln!(
+                    "{code}: дом {home}, край {land}, {what}\n  Godot {godot:?}\n  Rust  {rust:?}"
+                );
+                failures += 1;
+            }
+        };
+        let said = pair.list(&lines_key);
+        let written = write_in(&tales, &lore, tongue);
+        assert_eq!(said.len(), written.len(), "строк");
+        lines += said.len();
+        for (i, (godot, rust)) in said.iter().zip(&written).enumerate() {
+            compare(&format!("строка {i}"), godot, rust);
+        }
+        for (note, godot) in pair.list("notes").iter().zip(pair.list(&notes_key)) {
+            let saved = note.as_array().unwrap()[1].as_str().unwrap();
+            compare("записка", godot, &tales.read_note(saved));
+            notes += 1;
+        }
+    }
+    assert!(lines > 0, "{code}: Godot не написал переводов");
+    assert_eq!(failures, 0, "{code}: количество расхождений");
+    println!("{code}: дневник, письма и записки одинаковы. Строк {lines}, записок {notes}");
+}
+
+/// Строки в том порядке, в каком их пишет `_translate` в инструменте.
+fn write_in(tales: &Tales, lore: &Lore, tongue: &dyn Tongue) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (i, chapter) in tales.chapters.iter().enumerate() {
+        lines.extend([
+            tongue.word(chapter.title).into_owned(),
+            chapter.text.clone(),
+        ]);
+        lines.extend([
+            chapter.place.clone(),
+            tongue.word(lore.terminal_place(i)).into_owned(),
+        ]);
+    }
+    for land in 0..LETTER_COUNT {
+        lines.push(tongue.word(letter_title(land)).into_owned());
+        lines.extend((0..PARTS).map(|part| tales.letter_part(land, part)));
+        lines.push(tales.letter_sign(land));
+        lines.push(tales.letter_twin(land).unwrap_or_default());
+        lines.push(tales.letter_hint(land));
+    }
+    lines
 }
 
 /// Всё, что написала семёрка, для многих пар «сид дома и сид края».
