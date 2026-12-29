@@ -67,6 +67,12 @@ impl Key {
         Self::Call,
         Self::Chat,
     ];
+
+    /// Открывает окно или переключает. Остальные жмут всю игру.
+    pub fn is_switch(self) -> bool {
+        use Key::*;
+        !matches!(self, Jump | Use | Take | Pulse | Rocket)
+    }
 }
 
 /// Круг пульта.
@@ -410,7 +416,7 @@ impl Canvas<'_> {
     /// Круг со сглаженным краем: чем залит и чем обведён, цвет и непрозрачность.
     pub(crate) fn circle(&mut self, round: Round, fill: (u32, f32), edge: (u32, f32)) {
         const WIDTH: f32 = 1.4;
-        self.near(round, |dx, dy| {
+        self.near(round, (round.r as f32 - WIDTH - 0.5, fill), |dx, dy| {
             let away = (dx * dx + dy * dy).sqrt();
             let inside = (round.r as f32 - away + 0.5).clamp(0., 1.);
             let rim = (away - round.r as f32 + WIDTH + 0.5).clamp(0., 1.);
@@ -432,7 +438,7 @@ impl Canvas<'_> {
     /// Стрелка из середины клетки: куда встанет постройка. Полный круг — единица, ноль — вправо.
     pub fn pointer(&mut self, (x, y): (i32, i32), turn: f32, color: u32) {
         let (dy, dx) = (turn * TAU).sin_cos();
-        self.near(Round { x, y, r: 7 }, |u, v| {
+        self.near(Round { x, y, r: 7 }, (0., (color, 0.)), |u, v| {
             let (along, across) = (u * dx + v * dy, (v * dx - u * dy).abs());
             let shaft = (-5. ..2.).contains(&along) && across <= 1.;
             let head = (1. ..7.).contains(&along) && across <= (7. - along) * 0.7;
@@ -443,7 +449,7 @@ impl Canvas<'_> {
     /// Часть обводки от верха по часовой стрелке.
     fn arc(&mut self, round: Round, share: f32, (color, alpha): (u32, f32)) {
         let (outer, inner) = (round.r as f32 - 0.5, round.r as f32 - 3.);
-        self.near(round, |dx, dy| {
+        self.near(round, (inner - 0.5, (color, 0.)), |dx, dy| {
             let away = (dx * dx + dy * dy).sqrt();
             let rim = (outer - away + 0.5).clamp(0., 1.) * (away - inner + 0.5).clamp(0., 1.);
             let turn = dx.atan2(-dy).rem_euclid(TAU) / TAU;
@@ -451,16 +457,41 @@ impl Canvas<'_> {
         });
     }
 
-    /// Перекрасить точки круга. `ink` видит, где точка от его середины.
-    fn near(&mut self, Round { x, y, r }: Round, ink: impl Fn(f32, f32) -> (u32, f32)) {
-        let across = (x - r - 1).max(0)..(x + r + 1).min(self.size.0);
+    /// Перекрасить точки круга. `ink` видит, где точка от его середины, но зовём его только у края. Ближе `reach`
+    /// к середине цвет один на всех, `plain`, и эта часть ряда ложится целиком, а за краем красить нечего.
+    fn near(
+        &mut self,
+        Round { x, y, r }: Round,
+        (reach, plain): (f32, (u32, f32)),
+        ink: impl Fn(f32, f32) -> (u32, f32),
+    ) {
+        let wide = self.size.0;
+        // Половина хорды круга такого радиуса, целыми точками.
+        let half = |reach: f32, down: f32| {
+            let is_inside = down.abs() < reach;
+            is_inside.then(|| (reach * reach - down * down).sqrt() as i32)
+        };
+        let around = |half: i32| ((x - half).clamp(0, wide), (x + half).clamp(0, wide));
         for v in (y - r - 1).max(0)..(y + r + 1).min(self.size.1) {
+            let down = (v - y) as f32 + 0.5;
+            let Some(outer) = half(r as f32 + 0.5, down) else {
+                continue;
+            };
+            let (left, right) = around(outer + 1);
+            let (from, to) = around(half(reach, down).unwrap_or(0));
             let row = self.row(v);
-            for u in across.clone() {
-                let (color, alpha) = ink((u - x) as f32 + 0.5, (v - y) as f32 + 0.5);
+            for u in (left..from).chain(to..right) {
+                let (color, alpha) = ink((u - x) as f32 + 0.5, down);
                 if alpha > 0. {
                     let dot = &mut row[u as usize];
                     *dot = 0xff000000 | blend(*dot, color, (alpha * 256.) as i32);
+                }
+            }
+            let (color, alpha) = plain;
+            if alpha > 0. {
+                let share = (alpha * 256.) as i32;
+                for dot in &mut row[from as usize..to as usize] {
+                    *dot = 0xff000000 | blend(*dot, color, share);
                 }
             }
         }
@@ -524,6 +555,42 @@ mod tests {
                 }
             }
             assert!(pad.belt.len() >= BELT, "{size:?}: ряду {:?}", pad.belt);
+        }
+    }
+
+    /// Середина круга ложится рядами, и всё же точка в точку так, как вышло бы по формуле.
+    #[test]
+    fn a_circle_laid_in_rows_is_the_same_as_dot_by_dot() {
+        const SIZE: (i32, i32) = (96, 80);
+        let noise = |i: i32| 0xff000000 | (i as u32).wrapping_mul(2_654_435_761) >> 8;
+        let paper: Vec<u32> = (0..SIZE.0 * SIZE.1).map(noise).collect();
+        let looks = [
+            ((SHADE, 0.38), (WHITE, 0.42)),
+            ((WHITE, 0.), (WHITE, 0.6)),
+            ((KNOB, 1.), (WARM, 1.)),
+        ];
+        let middles = (0..40).map(|r| (48, 40, r));
+        let cut = [(2, 3, 20), (95, 79, 25), (-9, 40, 12), (60, -30, 33)];
+        for ((x, y, r), (fill, edge)) in middles
+            .chain(cut)
+            .flat_map(|round| looks.map(|look| (round, look)))
+        {
+            let mut dots = paper.clone();
+            for (place, dot) in (0..).zip(&mut dots) {
+                let (dx, dy) = (place % SIZE.0 - x, place / SIZE.0 - y);
+                let (dx, dy) = (dx as f32 + 0.5, dy as f32 + 0.5);
+                let away = (dx * dx + dy * dy).sqrt();
+                let inside = (r as f32 - away + 0.5).clamp(0., 1.);
+                let rim = (away - r as f32 + 1.4 + 0.5).clamp(0., 1.);
+                let color = blend(fill.0, edge.0, (rim * 256.) as i32);
+                let share = (fill.1 + (edge.1 - fill.1) * rim) * inside;
+                if share > 0. {
+                    *dot = 0xff000000 | blend(*dot, color, (share * 256.) as i32);
+                }
+            }
+            let mut rows = paper.clone();
+            Canvas::new(&mut rows, SIZE).circle(Round { x, y, r }, fill, edge);
+            assert!(rows == dots, "круг {r} в ({x}, {y})");
         }
     }
 

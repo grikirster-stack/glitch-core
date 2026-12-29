@@ -6,6 +6,7 @@ use super::{
     Scene, STEP,
 };
 use crate::{
+    pad::Key,
     render::{blend, Canvas},
     screen::Device,
     text, title,
@@ -459,10 +460,12 @@ impl Scene {
         ];
         let mut panels = self.panels();
         panels.extend(taken);
+        // Какие кнопки на экране, одинаково для всех мест, которые примерим.
+        let keys = Key::ALL.map(|key| (key, self.by_touch() && self.has_key(key)));
         let busy = |area: Area| {
             let near = grow(area, 2);
             let clear = !panels.iter().any(|&panel| crosses(near, panel));
-            !clear || self.by_touch() && !self.pad.leaves(near, |key| self.has_key(key))
+            !clear || self.by_touch() && !self.pad.leaves(near, |key| keys.contains(&(key, true)))
         };
         let area = settle(area, side, self.shape.insets, self.shape.size, busy);
         Some((area, side))

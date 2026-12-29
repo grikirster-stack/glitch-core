@@ -249,6 +249,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_sound(env: Java, _: Java,
     unsafe { mur_samples(env, samples, block.as_ptr(), block.len() as i32) };
 }
 
+/// Ответ: нажал ли палец сейчас кнопку.
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_pointer(
     _: Java,
@@ -258,16 +259,17 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pointer(
     y: i32,
     down: u8,
     cancelled: u8,
-) {
+) -> u8 {
     SESSION.with_borrow_mut(|current| {
-        if let Some(session) = current {
-            if cancelled != 0 {
-                session.app.cancel_pointer(id);
-            } else {
-                session.app.pointer(id, x, y, down != 0);
-            }
+        let Some(session) = current else {
+            return 0;
+        };
+        if cancelled != 0 {
+            session.app.cancel_pointer(id);
+            return 0;
         }
-    });
+        session.app.touch(id, x, y, down != 0).into()
+    })
 }
 
 /// Геймпад тронули: стики вбок и вниз, левый и правый курок, кнопки битами `Button`.
