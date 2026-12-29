@@ -324,6 +324,35 @@ fn a_run_reads_from_the_first_goal_to_the_summary() {
     assert_eq!(run.record.summary(&run.world), summary);
 }
 
+/// Сервер пишет тот же прогон одной записью, а строк и карт не копит.
+#[test]
+fn a_session_is_one_record() {
+    let mut world = yard();
+    let mut run = Run {
+        record: Record::brief(&mut world),
+        ..Run::new(world)
+    };
+    run.see(5., &Sight::default());
+    assert_eq!(run.record.headline(), "стоял");
+    run.world.bag.slots[0] = Stack::new(Item::CHEST, 1);
+    run.world.bag.seen.insert(Item::CHEST);
+    run.world.build_held(at(2)).unwrap();
+    run.world.talk_to(0);
+    assert!(run.world.wish());
+    run.see(2., &Sight::default());
+    run.stroll((1..=3).map(|step| (HOME + 5 * step, FLOOR - 1)));
+    run.fall();
+    let session = r#"{"sec":10,"activity":{"стоял":6,"ходил":3,"строил":1},"areas":{"небо":10},"did":{"build":{"Сундук":1},"fish":{"падающая звезда":1}},"talked":{"Бабушка Мурлыка":1},"firsts":[[5,"Сундук"]],"deaths":{"shadow":1},"walked":15,"deepest":0,"longest":["ходил",3,7]}"#;
+    assert_eq!(run.record.session().to_json(), session);
+    let headline =
+        "больше всего — ходил (30 %) и строил (10 %); дольше всего подряд — ходил 0:03 (с 0:07)";
+    assert_eq!(run.record.headline(), headline);
+    assert!(run.lines.is_empty() && run.record.charts(&run.world).is_empty());
+    // Тот же ответ у `ServerDiary.key_of` в Godot 4.7.2.
+    assert_eq!(Record::tag(123_456_789), "705d96b9");
+    assert_eq!(Record::tag(5_123_456_789_012_345_678), "d05764f1");
+}
+
 /// Две карточки мелькают по очереди — о прежней цели снова говорят, только когда она вернулась надолго.
 #[test]
 fn a_goal_is_named_once_and_again_when_it_stays() {
