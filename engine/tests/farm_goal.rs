@@ -169,6 +169,107 @@ fn a_still_cargo_gives_way_to_the_next_building() {
     );
 }
 
+/// Ведёт ли карточка двор, а не рейс.
+fn is_home(world: &mut GameWorld) -> bool {
+    !card(world).title.starts_with("Котолёт")
+}
+
+/// Положить в сундук у доски весь груз рейса.
+fn pack(world: &mut GameWorld) {
+    let chest = world.store_chests()[0];
+    let chest = world.buildings[chest].chest.as_mut().unwrap();
+    for (slot, line) in chest.slots.iter_mut().zip(&world.voyage.cargo) {
+        *slot = Stack::new(line.item, line.need);
+    }
+    live(world, 0.5);
+}
+
+/// Про котолёт котик уже знает, а сам занят домом: пять минут карточка зовёт к рейсу, потом ведёт двор и
+/// возвращается. Сделал шаг рейса посреди рассказа о дворе — она сразу ведёт дальше.
+#[test]
+fn every_step_to_the_rocket_takes_turns_with_the_yard() {
+    let mut world = yard();
+    pack(&mut world);
+    let voyage = |text: &str| format!("Котолёт → «Снег»: {text}");
+    let build = voyage("Построй котолёт у доски 1/1");
+    assert_eq!(told(&mut world), build);
+    idle(&mut world, STUCK);
+    assert_eq!(told(&mut world), "Хозяйство: Собери брёвна 0/3");
+    idle(&mut world, STUCK);
+    assert_eq!(told(&mut world), build);
+    idle(&mut world, STUCK);
+    assert!(is_home(&mut world));
+
+    // Котолёт встал, и груз сразу в трюме: дальше ядро.
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.5);
+    let core = voyage("Возьми ядро из сундука 0/1");
+    assert_eq!(told(&mut world), core);
+    idle(&mut world, STUCK);
+    assert!(is_home(&mut world));
+    // Под землёй копают и для дуг: оттуда карточка не отзывает.
+    let grass = i32::from(world.land.surface[HOME as usize]);
+    world.hero.position = center((HOME, grass + 7));
+    assert_eq!(told(&mut world), core);
+    stand(&mut world, HOME - 20);
+    assert!(is_home(&mut world));
+    idle(&mut world, STUCK);
+    assert_eq!(told(&mut world), core);
+    // Ядро в рюкзаке — шаг вперёд, и пять минут идут заново.
+    idle(&mut world, STUCK - 2.0);
+    give(&mut world, Item::RAINBOW_CORE, 1);
+    let place = voyage("Поставь ядро у котолёта 0/1");
+    assert_eq!(told(&mut world), place);
+    idle(&mut world, STUCK - 2.0);
+    assert_eq!(told(&mut world), place);
+
+    // Котолёт прилетел из прошлого рейса пустым, а новый груз уже собран.
+    world.voyage.rocket.as_mut().unwrap().hold = None;
+    live(&mut world, 0.5);
+    pack(&mut world);
+    let load = voyage("Загрузи котолёт у доски 1/1");
+    assert_eq!(told(&mut world), load);
+    idle(&mut world, STUCK);
+    assert!(is_home(&mut world));
+}
+
+/// Котолёт заправлен. Первые пять минут от него не отзовут ни работник без сундука, ни помятый пресс. А не сел котик —
+/// значит, остаётся дома: двор и все его зовы снова тут, и котолёт ждёт своей очереди.
+#[test]
+fn a_fueled_rocket_lets_the_cat_stay_at_home() {
+    let mut world = yard();
+    pack(&mut world);
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.5);
+    world.voyage.rocket.as_mut().unwrap().fuel = 1.0;
+    build(&mut world, Machine::Basket, HOME + 20);
+    world.hire(floor(HOME + 20)).0.unwrap();
+    let press = build(&mut world, Machine::Press, HOME - 6);
+    world.halt(press);
+
+    let ready = "Котолёт → «Снег»: Садись в котолёт 0/1";
+    for _ in 0..4 {
+        assert_eq!(told(&mut world), ready);
+        idle(&mut world, 61.0);
+    }
+    assert_eq!(told(&mut world), ready);
+    idle(&mut world, 61.0);
+    assert_eq!(card(&mut world).title, "Корзина ждёт сундук");
+    card(&mut world); // Зовы двора снова ждут своей минуты.
+    idle(&mut world, 61.0);
+    assert_eq!(told(&mut world), "Налёт теней: Почини после налёта 0/1");
+    idle(&mut world, 61.0);
+    assert_eq!(card(&mut world).title, "Корзина ждёт сундук");
+    // Обо всём сказано по пять минут — и снова котолёт.
+    let mut turns = Vec::new();
+    while is_home(&mut world) {
+        turns.push(card(&mut world).title);
+        assert!(turns.len() < 9, "{turns:?}");
+        idle(&mut world, STUCK);
+    }
+    assert_eq!(told(&mut world), ready);
+}
+
 #[test]
 fn spare_fish_call_for_a_lesson_once_a_day() {
     let mut world = yard();

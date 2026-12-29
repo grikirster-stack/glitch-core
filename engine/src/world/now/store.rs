@@ -25,6 +25,8 @@ const REMIND: f64 = 60.0;
 /// секунд: у входа в пещеру глубина скачет с каждым прыжком.
 const DEEP: i32 = 6;
 const RISEN: f64 = 10.0;
+/// Ядро стоит у котолёта: в счёте дела это дороже ядра в рюкзаке, и поставить его — шаг вперёд.
+const CORE_PLACED: i32 = 2000;
 /// Груз стоит столько секунд — предложить посылку за рыбок. Предложение висит минуту и вернётся
 /// не раньше, чем через четыре.
 const STILL: f64 = 120.0;
@@ -137,7 +139,7 @@ impl GameWorld {
     /// Работник нужен, пока ниндзя рядом, схему котик уже строит, а на учёбу зовут раз в день: это не ждёт.
     fn home_card(&mut self) -> Option<Card> {
         let card = self.hire_card().or_else(|| self.ghost_card());
-        card.or_else(|| self.early_card(false))
+        card.or_else(|| self.early_card())
     }
 
     /// Заняты ли котики котолётом, а не сигналом. Память экрана тут ни при чём: ответ у всех один.
@@ -196,6 +198,8 @@ impl GameWorld {
             return card.counted(watch.have as u32, watch.need as u32);
         }
         let fuel = self.voyage.fuel();
+        // На звезде двора нет: оттуда — только домой.
+        let to = self.course().filter(|_| !self.is_star());
         if fuel >= 1.0 {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
@@ -203,10 +207,11 @@ impl GameWorld {
             } else if self.is_aboard(self.seated()) {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
-                // Дома дел больше нет, и зовы подождут. Но колокольчик улетевшие оставят, а снизу стучат, и за
-                // письмом, которое не сложено, пришлось бы лететь снова.
-                let call = self.early_card(true);
-                call.unwrap_or_else(|| card("Садись в котолёт", "Войди через дверцу котолёта"))
+                // Друзья уже в кабине — ждут только его.
+                let is_late = (0..self.players()).any(|who| self.is_aboard(who));
+                let to = to.filter(|_| !is_late);
+                let other = to.and_then(|to| self.waiting_card(to));
+                other.unwrap_or_else(|| card("Садись в котолёт", "Войди через дверцу котолёта"))
             };
         }
         let near = self.rainbow.cell.filter(|_| self.voyage.siege.core);
@@ -215,11 +220,12 @@ impl GameWorld {
             .zip(arc)
             .and_then(|(core, arc)| self.arc_card(core, arc));
         // Бак пуст, и никто не нападает: за кристаллом для дуг копают не один день, а дома это время
-        // ждут первый работник и учёба. Зовём к ним так же, как у склада, — но не посреди дуги.
+        // ждут первый работник, учёба и сам двор. Ведём к ним так же, как у склада, — но не посреди дуги.
         let step_near = near.zip(step.as_ref());
         let is_busy = step_near.is_some_and(|(core, step)| self.is_lighting(core, step));
         if !self.voyage.siege.fuels && !is_busy {
-            if let Some(card) = self.home_card() {
+            let home = self.home_card();
+            if let Some(card) = home.or_else(|| self.yard_by_arcs(to?)) {
                 return card;
             }
         }
@@ -247,6 +253,28 @@ impl GameWorld {
             };
             card(format!("Зажги {name} дугу"), detail)
         })
+    }
+
+    /// Двор, пока дуги стоят на месте. Из глубины не отзываем: там копают для них кристалл.
+    fn yard_by_arcs(&mut self, to: Port) -> Option<Card> {
+        if self.below(self.here()) > DEEP {
+            return None;
+        }
+        let done = self.arcs_done();
+        self.beside_card(Main::Fuel(to), done)
+    }
+
+    /// Сколько сделано ради дуг: сырьё на ядро, оно само, горелки, топливо и дуги, что уже горят.
+    fn arcs_done(&self) -> i32 {
+        let siege = &self.voyage.siege;
+        let Some(core) = self.rainbow.cell.filter(|_| siege.core) else {
+            return self.gathered(Item::RAINBOW_CORE);
+        };
+        let burners = self.arc_burners(core).len().min(2) as i32;
+        let fuels = [Item::COAL, Item::COPPER_ORE, Item::CRYSTAL];
+        let fuels = fuels.map(|fuel| self.bag.count_of(fuel).min(9));
+        let packed = self.gathered(Item::BURNER).min(8) + fuels.iter().sum::<u32>() as i32;
+        CORE_PLACED + 100 * siege.arcs as i32 + 30 * burners + packed
     }
 
     /// Ядра рядом с котолётом нет: перенести, поставить, взять из сундука или сделать.
@@ -363,13 +391,16 @@ impl GameWorld {
     fn store_card(&mut self, board: Cell, to: Port) -> Card {
         let at = middle(board);
         if self.voyage.ready {
-            let text = if self.voyage.rocket.is_some() {
-                "Загрузи котолёт у доски"
+            let (main, text) = if self.voyage.rocket.is_some() {
+                (Main::Load(to), "Загрузи котолёт у доски")
             } else {
-                "Построй котолёт у доски"
+                (Main::Build(to), "Построй котолёт у доски")
             };
-            let card = Card::new(text, Item::STORAGE, Some(at)).counted(1, 1);
-            return card.told("Груз собран · открой доску склада");
+            let yard = self.beside_card(main, 0);
+            return yard.unwrap_or_else(|| {
+                let card = Card::new(text, Item::STORAGE, Some(at)).counted(1, 1);
+                card.told("Груз собран · открой доску склада")
+            });
         }
         if self.store_chests().is_empty() {
             return self.station_card(Item::CHEST, at);
