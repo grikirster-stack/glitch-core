@@ -106,6 +106,8 @@ jobs:
           adb shell wm dismiss-keyguard
           # Не перекрывать кнопки игры системной подсказкой полноэкранного режима.
           adb shell settings put secure immersive_mode_confirmations confirmed
+          # Лаунчер нагруженного эмулятора «не отвечает» и закрывает игру окном с вопросом.
+          adb shell settings put global hide_error_dialogs 1
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
