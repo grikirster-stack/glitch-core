@@ -697,6 +697,7 @@ impl Scene {
         self.unheard.clone_from(&profile.muted);
         self.own_grove.clone_from(&profile.grove);
         self.own_grove_home = profile.grove_home;
+        self.hurts.best = profile.jump_best;
         if self.party.is_none() {
             // Общий мир живёт по правилам хозяина, и менять его можно только ходами.
             self.world.tires = profile.fatigue;

@@ -2,7 +2,7 @@
 use mur_glitch_core::{
     body::{Ray, Space, TILE},
     catalog::{balance, Catalog, Tile},
-    hero::{Hero, Hurt, Keys, Traits, MAX_HP, SIZE},
+    hero::{Hero, Hurt, Keys, Landing, Soft, Traits, MAX_HP, SIZE},
     math::Vec2,
     terrain::{Biome, HEIGHT, WIDTH},
 };
@@ -149,6 +149,110 @@ fn falls_hurt_from_seven_cells_and_soft_floors_forgive() {
     yard.fill(90..110, FLOOR..FLOOR + 1, Tile::MUSH_CAP);
     yard.drop_from(40);
     assert_eq!(yard.hero.hp, MAX_HP);
+}
+
+/// Что ядро говорило о падениях, пока котик падал, отскакивал и вставал, — по порядку.
+fn landings(yard: &mut Yard, cells: i32) -> Vec<Landing> {
+    landings_holding(yard, cells, NOTHING)
+}
+
+fn landings_holding(yard: &mut Yard, cells: i32, keys: Keys) -> Vec<Landing> {
+    let feet = f64::from(FLOOR - cells) * TILE;
+    yard.hero = Hero::new(Vec2::new(100.5 * TILE, feet - SIZE.y() * 0.5 - 0.1));
+    let mut said = Vec::new();
+    for _ in 0..600 {
+        yard.play(keys, 1);
+        said.extend(yard.hero.feats.landed);
+    }
+    said
+}
+
+/// Котику есть что сказать о каждом падении камнем: почему не больно или сколько здоровья ушло. Урон тот же.
+#[test]
+fn every_fall_says_how_it_ended() {
+    let mut yard = Yard::new();
+    assert_eq!(landings(&mut yard, 6), []);
+    assert_eq!(landings(&mut yard, 12), [Landing::Hurt(12, 36)]);
+    // «Мягкие подушечки» держат до десяти клеток: без них было бы больно.
+    yard.traits.safe_fall = 10.;
+    assert_eq!(landings(&mut yard, 9), [Landing::Pads(9)]);
+    yard.traits.safe_fall = balance::FALL_SAFE_TILES;
+    // Толстая резина принимает целиком и хвалится один раз, а не на каждом отскоке.
+    yard.fill(90..110, FLOOR..FLOOR + 3, Tile::RUBBER);
+    assert_eq!(landings(&mut yard, 24), [Landing::Rubber(24)]);
+    assert_eq!(yard.hero.hp, MAX_HP);
+    // Тонкая смягчает: урон меньше, и сказано, сколько было бы без неё.
+    yard.fill(90..110, FLOOR + 1..FLOOR + 3, Tile::STONE);
+    let soft =
+        (20. - balance::RUBBER_SAFE_TILES[0]) * balance::FALL_DMG_PER_TILE * balance::RUBBER_FALL_K;
+    let plain = (20. - balance::FALL_SAFE_TILES) * balance::FALL_DMG_PER_TILE;
+    // Отскок с такой высоты подбросит снова, и следующая посадка тоже может ушибить, но слабее.
+    let said = landings(&mut yard, 20);
+    assert_eq!(
+        said[0],
+        Landing::Softened(20, soft as i32, plain as i32),
+        "{said:?}"
+    );
+    // Шляпка гриба с такой высоты подбрасывает, а падение просто забывается. Сесть на неё — «вниз».
+    yard.fill(90..110, FLOOR..FLOOR + 1, Tile::MUSH_CAP);
+    assert_eq!(landings(&mut yard, 40), []);
+    let sit = Keys {
+        down: true,
+        ..NOTHING
+    };
+    assert_eq!(landings_holding(&mut yard, 40, sit), [Landing::Cap]);
+    assert_eq!(yard.hero.hp, MAX_HP);
+}
+
+/// Мох и листва — свойство мира, не клетки: о них ядро спрашивает мир под лапами.
+#[test]
+fn soft_ground_is_named_by_the_world_under_the_paws() {
+    struct Leaves;
+    impl mur_glitch_core::hero::Ground for Leaves {
+        fn softness(&self, _x: i32, _y: i32) -> Option<Soft> {
+            Some(Soft::Leaves)
+        }
+    }
+    let mut yard = Yard::new();
+    let feet = f64::from(FLOOR - 15) * TILE;
+    yard.hero = Hero::new(Vec2::new(100.5 * TILE, feet - SIZE.y() * 0.5 - 0.1));
+    let space = Space {
+        catalog: &yard.catalog,
+        tiles: &yard.tiles,
+    };
+    let mut said = Vec::new();
+    for _ in 0..300 {
+        yard.hero
+            .step(&space, &Leaves, &yard.traits, NOTHING, 1. / 60.);
+        said.extend(yard.hero.feats.landed);
+    }
+    assert_eq!(said, [Landing::Soft(Soft::Leaves)]);
+    assert_eq!(yard.hero.hp, MAX_HP);
+}
+
+/// Серия прыжков на батуте кончается, когда котик встал, и ядро называет её лучший прыжок.
+#[test]
+fn a_trampoline_series_ends_on_the_ground_with_its_best_jump() {
+    let mut yard = Yard::new();
+    yard.fill(90..110, FLOOR..FLOOR + 1, Tile::RUBBER);
+    yard.drop_from(0);
+    let mut ends = Vec::new();
+    let mut top: f64 = 0.;
+    yard.play(JUMP, 1);
+    for step in 0..900 {
+        // Держим прыжок полторы секунды — резина раскачивает, потом котик успокаивается.
+        yard.play(if step < 90 { JUMP } else { NOTHING }, 1);
+        top = top.max(yard.height());
+        ends.extend(yard.hero.feats.tramp);
+    }
+    assert!(yard.hero.on_ground);
+    assert_eq!(ends.len(), 1, "{ends:?}");
+    let (cells, thin) = ends[0];
+    assert!(thin, "резина в один слой");
+    assert!(
+        cells >= 3 && f64::from(cells) <= top,
+        "{cells} при высоте {top}"
+    );
 }
 
 #[test]

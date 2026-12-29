@@ -179,7 +179,10 @@ mod tests {
                 words::last(lang, None),
             ];
             for line in lines.iter().chain(&last) {
-                assert!(text::width(line, 1) <= 96, "{code}: «{line}» не влезет на доску");
+                assert!(
+                    text::width(line, 1) <= 96,
+                    "{code}: «{line}» не влезет на доску"
+                );
                 let is_russian = line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
                 assert_eq!(is_russian, code == "ru", "{code}: {line}");
             }

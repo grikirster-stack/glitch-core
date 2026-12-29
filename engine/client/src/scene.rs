@@ -29,6 +29,7 @@ mod ghost;
 mod giant;
 mod grove;
 mod hud;
+mod hurts;
 mod indoors;
 mod interference;
 mod kitten;
@@ -329,6 +330,10 @@ pub(crate) struct Scene {
     sights: Sights,
     climb: Climb,
     skis: Skis,
+    /// Что котик уже сказал о падениях, лаве, воде и батуте.
+    hurts: hurts::Hurts,
+    /// Про ателье и нашивку при посадке ещё не говорили.
+    seed_tip: std::cell::Cell<bool>,
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
@@ -519,6 +524,8 @@ impl Scene {
             sights,
             climb: Climb::default(),
             skis: Skis::default(),
+            hurts: hurts::Hurts::default(),
+            seed_tip: std::cell::Cell::new(true),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
             atoms: atom::Atoms::default(),
@@ -1284,6 +1291,7 @@ impl Scene {
         self.watch_pails();
         self.watch_links();
         self.cheer();
+        self.hear_hurts();
         self.hear_core();
         self.hear_store();
         self.step_rocket();

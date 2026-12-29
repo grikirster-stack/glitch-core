@@ -124,6 +124,10 @@ impl Ear {
             off_wall,
             off_ceiling,
             fell,
+            // О них котик говорит словами, звук у них — от удара или отскока.
+            landed: _,
+            scorched: _,
+            tramp: _,
             launched,
             eased: _,
             tossed: _,
