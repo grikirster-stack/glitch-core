@@ -16,7 +16,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Card, Command, GameWorld, Input, KnockStage, Outcome, Player, Work, STEP},
+    world::{Bud, Card, Command, GameWorld, Guest, Input, KnockStage, Outcome, Player, Work, STEP},
     worldgen::Cell,
     yard,
 };
@@ -55,6 +55,8 @@ const NAMES: [(Shape, u8); 6] = [
 /// Котик, который идёт за карточкой.
 struct Walk {
     world: GameWorld,
+    /// Его место: на нулевом — хозяин мира, дальше — друзья.
+    who: usize,
     /// Закрывать игру после каждого дела и открывать её снова.
     reopens: bool,
     asked: Vec<String>,
@@ -75,6 +77,7 @@ impl Walk {
         world.clock.time = MORNING;
         let mut walk = Self {
             world,
+            who: 0,
             reopens,
             asked: Vec::new(),
             said: Vec::new(),
@@ -83,9 +86,28 @@ impl Walk {
         walk
     }
 
+    /// То же в гостях: Пушок, хозяин мира, стоит у лагеря, а за карточкой идёт его друг.
+    fn visiting(reopens: bool) -> Self {
+        let mut walk = Self::new(reopens);
+        let friend = Guest {
+            uid: 77,
+            ..walk.world.guest()
+        };
+        walk.world.sower.nick = "Пушок".into();
+        walk.who = walk.world.join(friend);
+        walk.live(0.5);
+        walk
+    }
+
     fn play(&mut self, input: Input) {
-        self.world.hero.hp = self.world.traits.max_hp;
-        self.world.play(input);
+        let mut inputs = [Input::default(); 2];
+        inputs[self.who] = input;
+        for who in 0..self.world.players() {
+            self.world.pass_turn(who);
+            self.world.hero.hp = self.world.traits.max_hp;
+        }
+        self.world.play_turn(&inputs);
+        self.world.pass_turn(self.who);
         self.said.append(&mut self.world.said);
     }
 
@@ -386,21 +408,23 @@ impl Walk {
 // ---------------------------------------------------------------------- ЧТО КОТИК ДЕЛАЕТ САМ
 
 impl Walk {
-    /// Пролог: от стука до первого цветка и имени рощи. Пока росток тянется к свету, котик занят своим.
+    /// Пролог: от стука до первого цветка и имени рощи. Пока росток тянется к свету, котик занят своим. Ночью
+    /// тень может погасить горелку — тогда карточка просит угля снова.
     fn meet(&mut self) {
         self.follow();
         assert_eq!(self.world.knock.stage, KnockStage::Done);
-        for _ in 0..240 {
-            if !self.is_blooming() {
-                self.live(1.);
+        for _ in 0..3 {
+            for _ in 0..240 {
+                if !self.is_blooming() {
+                    self.live(1.);
+                }
+            }
+            self.follow();
+            if self.names() == 1 {
+                return;
             }
         }
-        assert!(
-            self.is_blooming(),
-            "угля, который просила карточка, хватило"
-        );
-        self.follow();
-        assert_eq!(self.names(), 1, "роща запела");
+        panic!("роща не запела");
     }
 
     /// Двор делает новое дело, на ростке раскрывается новый цветок — и карточка ведёт к лапе за каждым именем.
@@ -435,14 +459,20 @@ impl Walk {
         let Cell { x, y } = self.world.buildings[bud].cell;
         let burner = Cell { x: x + BURNER, y };
         let burner = self.world.building_at(burner).unwrap();
+        // На прежнем угле росток мог уже набрать другого цвета.
+        *self.flower(bud) = Default::default();
         self.burn(burner, 60., color);
         self.live(0.5);
-        let Work::Bud(flower) = &mut self.world.buildings[bud].work else {
-            unreachable!();
-        };
-        flower.grow = 0.9999;
+        self.flower(bud).grow = 0.9999;
         self.live(1.5);
         self.burn(burner, 0., color);
+    }
+
+    fn flower(&mut self, i: usize) -> &mut Bud {
+        match &mut self.world.buildings[i].work {
+            Work::Bud(flower) => flower,
+            _ => unreachable!(),
+        }
     }
 
     fn burn(&mut self, i: usize, seconds: f64, color: u8) {
@@ -503,8 +533,15 @@ impl Walk {
         let rocket = self.world.voyage.rocket.as_mut().unwrap();
         (rocket.fuel, rocket.hold) = (1., Some(to));
         let Cell { x, y } = rocket.cell;
-        self.world.hero.teleport(center((x, y)));
-        self.tap();
+        let me = self.who;
+        for who in (0..self.world.players()).chain([me]) {
+            self.who = who;
+            self.world.pass_turn(who);
+            if self.world.room().is_none() {
+                self.world.hero.teleport(center((x, y)));
+                self.tap();
+            }
+        }
         let corner = self.world.room().expect("котик в кабине").corner;
         self.world.hero.position = corner.offset(168., -11.);
         self.tap();
@@ -526,7 +563,12 @@ impl Walk {
 
     /// Семёрка отозвалась, котёнок спел, семечко посажено: больше история ничего не просит.
     fn finish(&self) {
-        assert!(self.has("«А кто восьмой?» — спрашивает семёрка. Мура!"));
+        // Восьмыми зовут всех, кто в мире.
+        let mut asked = self
+            .said
+            .iter()
+            .filter(|line| line.contains("«А кто восьмой?»"));
+        assert!(asked.any(|line| line.contains(NICK)));
         assert!(self.world.heard_eighth());
         assert_eq!(self.world.echo.song.gift, SCALE[0]);
     }
@@ -541,6 +583,17 @@ fn cell(at: Vec2) -> Cell {
 #[test]
 fn the_card_leads_to_the_new_world_in_one_sitting() {
     let mut walk = Walk::new(false);
+    walk.meet();
+    walk.teach();
+    walk.prepare();
+    walk.collect(&Biome::ALL[1..]);
+    walk.finish();
+}
+
+/// Друг в чужом мире доходит по своей карточке туда же.
+#[test]
+fn the_card_leads_a_friend_there_too() {
+    let mut walk = Walk::visiting(false);
     walk.meet();
     walk.teach();
     walk.prepare();
