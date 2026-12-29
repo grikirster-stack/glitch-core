@@ -103,13 +103,25 @@ def test(adb):
     def start(*extras):
         adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode", *extras)
         frame = wait("FRAME")
-        # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
-        for _ in range(20):
+        # Первый нарисованный кадр может появиться раньше передачи фокуса окну, а прежняя программа — забрать его ещё раз.
+        calm = 0
+        for _ in range(40):
             windows = focus(adb)
-            if any(PACKAGE in line for line in windows):
+            calm = calm + 1 if any(PACKAGE in line for line in windows) else 0
+            if calm == 3:
                 return frame
             time.sleep(0.3)
         raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
+
+    def leave_to_browser():
+        """Дождаться, пока вместо игры встанет браузер: на эмуляторе он открывается не сразу."""
+        deadline = time.monotonic() + 40
+        while True:
+            windows = [line for line in focus(adb) if re.search(r"\S+/\S+", line)]
+            if windows and not any(PACKAGE in line for line in windows):
+                return
+            check(time.monotonic() < deadline, f"Браузер не открылся. Фокус окна {windows}")
+            time.sleep(0.5)
 
     def home():
         nonlocal offset
@@ -397,7 +409,7 @@ def test(adb):
         agents = {headers.get("User-Agent") for _, headers in asked}
         check(agents == {"glitch-core-update-check"}, f"Игра назвалась иначе: {agents}")
     # Вернулись из браузера: на экране — что делать со скачанным файлом.
-    time.sleep(2)
+    leave_to_browser()
     offset = len(events())
     check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
     check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
