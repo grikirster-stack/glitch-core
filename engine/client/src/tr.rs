@@ -158,12 +158,29 @@ impl Lang {
         if self.0 == 0 {
             return "Русский";
         }
-        static META: OnceLock<Variant> = OnceLock::new();
-        let meta = META.get_or_init(|| {
-            Variant::from_json(include_str!("../../../i18n/languages.json")).unwrap()
-        });
-        meta.get(self.code())
+        self.metadata()
             .map_or(self.code(), |info| info.text("name", self.code()))
+    }
+
+    fn metadata(self) -> Option<&'static Variant> {
+        static META: OnceLock<Variant> = OnceLock::new();
+        META.get_or_init(|| {
+            Variant::from_json(include_str!("../../../i18n/languages.json")).unwrap()
+        })
+        .get(self.code())
+    }
+
+    /// Кавычки языка вокруг уже переведённого названия, как Tr.quote.
+    pub fn quote(self, text: &str) -> String {
+        let pair = self
+            .metadata()
+            .map_or("«»", |info| info.text("quotes", "“”"));
+        let mut chars = pair.chars();
+        format!(
+            "{}{text}{}",
+            chars.next().unwrap_or('«'),
+            chars.next().unwrap_or('»')
+        )
     }
 
     /// На русском таблица вообще не строится. Для другого языка только один раз, в том числе если открыто два окна.
