@@ -248,7 +248,8 @@ impl Lang {
         if whole != text {
             return Some(whole.into());
         }
-        if let Some(shown) = self.lowered(text) {
+        let shown = self.lowered(text).or_else(|| self.stopped(text));
+        if let Some(shown) = shown.or_else(|| self.dashed(text)) {
             return Some(shown);
         }
         if depth >= DEPTH {
@@ -276,7 +277,61 @@ impl Lang {
             }
         }
         self.sentences(text, depth)
-            .or_else(|| self.listed(text, depth))
+            .or_else(|| self.joined(text, depth, ", "))
+            .or_else(|| self.joined(text, depth, " · "))
+            .or_else(|| self.keyed(text, depth))
+            .or_else(|| self.spoken(text, depth))
+    }
+
+    /// Строка словаря с точкой в конце или без неё: «Терминал.» — это «Терминал», а на плашке точку в конце не
+    /// ставят: «Котик выспался» — это «Котик выспался.» из Godot.
+    fn stopped(self, text: &str) -> Option<String> {
+        if let Some(head) = text.strip_suffix('.') {
+            let shown = self.text(head);
+            return (shown != head).then(|| format!("{shown}."));
+        }
+        let full = format!("{text}.");
+        let shown = self.text(&full);
+        (shown != full).then(|| shown.strip_suffix('.').unwrap_or(shown).to_owned())
+    }
+
+    /// Клавиша и дело на плашке: «E - прочитать (держи)», «ЛКМ - срубить». В Godot такие строки писали
+    /// «[E] — ответить на стук» или «[E] — потрясти: %s» — так их сперва и ищем, а клавишу оставляем, как была.
+    fn keyed(self, text: &str, depth: usize) -> Option<String> {
+        let (dash, (key, deed)) = [" - ", " — "]
+            .into_iter()
+            .find_map(|dash| Some((dash, text.split_once(dash)?)))?;
+        if key.is_empty() || key.contains(' ') || key.chars().count() > 9 {
+            return None;
+        }
+        let bare = key.trim_start_matches('[').trim_end_matches(']');
+        let head = format!("[{bare}] — ");
+        let godot = format!("{head}{deed}");
+        if godot != text {
+            let found = self.say_at(&godot, depth + 1);
+            if let Some(deed) = found.as_deref().and_then(|found| found.strip_prefix(&head)) {
+                return Some(format!("{key}{dash}{deed}"));
+            }
+        }
+        let shown_key = self.say_at(key, depth)?;
+        Some(format!("{shown_key}{dash}{}", self.say_at(deed, depth)?))
+    }
+
+    /// В словаре Godot между словами длинное тире, а на плашке короткое: «ЛКМ по ней - бить лапой».
+    fn dashed(self, text: &str) -> Option<String> {
+        let godot = text.replace(" - ", " — ");
+        let shown = self.text(&godot);
+        (godot != text && shown != godot).then(|| shown.to_owned())
+    }
+
+    /// Реплика с подписью, как в ленте: «Пушок-сосед: Это не я звонил…». Кто говорит — целая строка словаря.
+    fn spoken(self, text: &str, depth: usize) -> Option<String> {
+        let (who, line) = text.split_once(": ")?;
+        let shown = self.text(who);
+        if shown == who {
+            return None;
+        }
+        Some(format!("{shown}: {}", self.say_at(line, depth)?))
     }
 
     /// Название вещи посреди фразы ядро пишет со строчной: «яблоко», а в словаре оно «Яблоко».
@@ -288,20 +343,23 @@ impl Lang {
         (shown != capital).then(|| self.lower_first(shown))
     }
 
-    /// Вещь и сколько её: «яблоко × 20». Это не вставка в вставку, и глубина та же.
+    /// Вещь и сколько её: «яблоко × 20» или «Яблоко ×20». Это не вставка в вставку, и глубина та же.
     fn counted(self, text: &str, depth: usize) -> Option<String> {
-        let (thing, count) = text.rsplit_once(" × ")?;
+        let (sign, (thing, count)) = [" × ", " ×"]
+            .into_iter()
+            .find_map(|sign| Some((sign, text.rsplit_once(sign)?)))?;
         if count.is_empty() || !count.bytes().all(|b| b.is_ascii_digit()) {
             return None;
         }
-        Some(format!("{} × {count}", self.say_at(thing, depth)?))
+        Some(format!("{}{sign}{count}", self.say_at(thing, depth)?))
     }
 
-    /// Перечисление, которое ядро склеило через запятую из строк словаря: «подрастут саженцы (3),
-    /// созреют плоды». Запятая бывает и в самой строке словаря, поэтому сначала ищем кусок подлиннее.
-    /// Не нашлась хоть одна часть — строка остаётся русской.
-    fn listed(self, text: &str, depth: usize) -> Option<String> {
-        let items: Vec<_> = text.split(", ").collect();
+    /// Перечисление, которое ядро склеило из строк словаря через запятую («подрастут саженцы (3), созреют
+    /// плоды») или плашка из частей через точку («Забрать памятник · E - починить»). Разделитель бывает и в
+    /// самой строке словаря, поэтому сначала ищем кусок подлиннее. Не нашлась хоть одна часть — строка
+    /// остаётся русской.
+    fn joined(self, text: &str, depth: usize, separator: &str) -> Option<String> {
+        let items: Vec<_> = text.split(separator).collect();
         if items.len() < 2 {
             return None;
         }
@@ -309,7 +367,7 @@ impl Lang {
         let mut i = 0;
         while i < items.len() {
             let (next, shown) = (i + 1..=items.len()).rev().find_map(|j| {
-                let piece = items[i..j].join(", ");
+                let piece = items[i..j].join(separator);
                 let shown = if j == i + 1 {
                     self.say_at(&piece, depth)
                 } else {
@@ -322,7 +380,7 @@ impl Lang {
             said.push(shown);
             i = next;
         }
-        Some(said.join(", "))
+        Some(said.join(separator))
     }
 
     /// Строку склеили из предложений словаря: «Вот первая ленточка Ивы. … У тебя складной мост: …».
@@ -467,6 +525,58 @@ mod tests {
     }
 
     #[test]
+    fn plates_find_godot_words_by_their_keys_dashes_and_stops() {
+        let english = Lang::from_code("en");
+        let say = |words: &str| english.say(words);
+        // Godot писал «[E] — …» и «… — …», плашка Rust пишет «E - …» и «… - …», а точку в конце не ставит.
+        assert_eq!(
+            say("E - позвонить в колокольчик").as_deref(),
+            Some("E - ring the bell")
+        );
+        assert_eq!(
+            say("E - потрясти: Яблоня · ЛКМ - срубить").as_deref(),
+            Some("E - shake: Apple tree · click - chop")
+        );
+        assert_eq!(
+            say("Тень рядом! ЛКМ по ней - бить лапой").as_deref(),
+            Some("Shadow nearby! Click it to swipe with your paw")
+        );
+        assert_eq!(
+            say("Сундук. E - открыть, X - забрать").as_deref(),
+            Some("Chest. E - open, X - pick up")
+        );
+        assert_eq!(
+            say("Терминал. E - прочитать (держи)").as_deref(),
+            Some("Terminal. E - read (hold)")
+        );
+        let woke = "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг";
+        assert_eq!(
+            say(woke).as_deref(),
+            Some("The kitty woke up at camp. The bag of things is waiting where it lay down")
+        );
+        assert_eq!(
+            say("Забрано: Яблоко ×3").as_deref(),
+            Some("Taken: Apple ×3")
+        );
+        // Кто говорит — строка словаря, и что сказал — тоже.
+        assert_eq!(
+            say("Пушок-сосед: Тс-с, у меня тут цветы. Не урони горшок!").as_deref(),
+            Some("Fluffy the Neighbor: Shh, I have flowers here. Don't knock over the pot!")
+        );
+        // Не узнали дело или того, кто говорит, — строка остаётся русской.
+        assert_eq!(say("E - такого дела нет"), None);
+        assert_eq!(
+            say("Незнакомец: Тс-с, у меня тут цветы. Не урони горшок!"),
+            None
+        );
+        assert_eq!(
+            english.fill("Ночь через {n} с", &[("n", "12")]),
+            "Night in 12 s"
+        );
+        assert_eq!(english.text("где вы?"), "where?");
+    }
+
+    #[test]
     fn languages_come_round_and_name_themselves() {
         let mut lang = Lang::default();
         let mut names = Vec::new();
@@ -536,7 +646,11 @@ mod tests {
                 .skip(1)
         };
         let menu = rows(include_str!("../i18n/menu.tsv"));
-        for line in menu.chain(rows(include_str!("../i18n/pause.tsv"))) {
+        let pause = rows(include_str!("../i18n/pause.tsv"));
+        for line in menu
+            .chain(pause)
+            .chain(rows(include_str!("../i18n/world.tsv")))
+        {
             let cells: Vec<_> = line.split('\t').collect();
             assert_eq!(cells.len(), COLUMNS.len(), "{line}");
             for words in cells[1..].iter().filter(|words| !words.is_empty()) {

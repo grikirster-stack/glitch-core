@@ -1,0 +1,113 @@
+# Слова свободной игры на Rust, которых нет в PO: плашки, подсказки, пульт телефона, часы.
+# Пустая ячейка — перевод из PO. Переводы сделал Claude, носитель языка их ещё не читал.
+ru	en	es	pt	id	tr
+я тут!	I'm here!	¡aquí!	aqui!	di sini!	burada!
+где вы?	where?	¿dónde?	cadê?	di mana?	nerede?
+Ночь через {n} с	Night in {n} s	Noche en {n} s	Noite em {n} s	Malam dalam {n} dtk	Geceye {n} sn
+Тень рядом! Тап по ней - бить лапой	Shadow nearby! Tap it to swipe with your paw	¡Una sombra cerca! Tócala: dale un zarpazo	Sombra por perto! Toque nela: dê uma patada	Ada bayangan! Ketuk untuk memukulnya	Yakında gölge var! Dokun: pati at
+Котик устал: пора на лежанку	The kitty is tired: time for a cat bed	El gatito está cansado: a la camita	O gatinho está cansado: hora da caminha	Kucingmu lelah: saatnya ke kasur	Kedi yoruldu: yatak vakti
+Котик устал и зевает. Пора на лежанку, а вишня чуть-чуть бодрит	The kitty is tired and yawning. Time for a cat bed, and a cherry perks it up a little	El gatito está cansado y bosteza. Hora de la camita; una cereza lo anima un poco	O gatinho está cansado e bocejando. Hora da caminha; uma cereja anima um pouquinho	Kucingmu lelah dan menguap. Saatnya ke kasur, ceri sedikit menyegarkan	Kedi yoruldu, esniyor. Yatak vakti; kiraz biraz canlandırır
+Котик свалился с ног и уснул. На лежанке спать быстрее и безопаснее	The kitty dropped and fell asleep. Sleeping on a cat bed is faster and safer	El gatito cayó rendido y se durmió. Dormir en una camita es más rápido y seguro	O gatinho caiu de cansaço e dormiu. Na caminha é mais rápido e seguro	Kucingmu ambruk dan tertidur. Tidur di kasur lebih cepat dan aman	Kedi yığılıp uyudu. Kedi yatağında uyumak daha hızlı ve güvenli
+Мур-р… Котик уснул на лежанке. Проснуться — прыжок	Purr… The kitty fell asleep on the cat bed. Wake up — jump	Rrr… El gatito se durmió en la camita. Despertar — saltar	Rrr… O gatinho dormiu na caminha. Acordar — pular	Purr… Kucingmu tidur di kasur. Bangun — lompat	Mırr… Kedi yatağında uyudu. Uyanmak — zıpla
+Мур-р… Котик уснул на лежанке. Проснуться — пробел	Purr… The kitty fell asleep on the cat bed. Wake up — space	Rrr… El gatito se durmió en la camita. Despertar — espacio	Rrr… O gatinho dormiu na caminha. Acordar — espaço	Purr… Kucingmu tidur di kasur. Bangun — spasi	Mırr… Kedi yatağında uyudu. Uyanmak — boşluk
+Котик ещё бодрый, спать не хочется. Приходи, когда устанет!	The kitty is still lively, not sleepy. Come back when it's tired!	El gatito aún está animado, no tiene sueño. ¡Vuelve cuando esté cansado!	O gatinho ainda está disposto, não tem sono. Volte quando ele estiver cansado!	Kucingmu masih segar, belum mengantuk. Datang lagi kalau sudah lelah!	Kedi hâlâ dinç, uykusu yok. Yorulunca gel!
+Котик крепко спит… Проснётся, когда чуть отдохнёт	The kitty is sound asleep… It'll wake up after a little rest	El gatito duerme profundamente… Se despertará tras un descanso	O gatinho dorme profundamente… Vai acordar depois de descansar	Kucingmu tidur pulas… Ia bangun setelah sedikit istirahat	Kedi derin uykuda… Biraz dinlenince uyanır
+Это фундамент Мурграда, копать нельзя	This is Murgrad's foundation, no digging	Esto es el cimiento de Murgrad, no se cava	Isto é a fundação de Murgrad, não dá para cavar	Ini fondasi Murgrad, jangan digali	Bu Murgrad'ın temeli, kazılmaz
+Шейпер лепит только снег	The shaper only shapes snow	El moldeador solo da forma a la nieve	O modelador só molda neve	Pembentuk hanya membentuk salju	Şekillendirici yalnızca kara şekil verir
+Наведи на воду	Point at water	Apunta al agua	Aponte para a água	Arahkan ke air	Suya doğrult
+Лаву не зачерпнуть: горячо!	You can't scoop lava: too hot!	La lava no se puede recoger: ¡quema!	Não dá para pegar lava: está quente!	Lava tak bisa diciduk: panas!	Lav kepçelenmez: çok sıcak!
+Воды тут на донышке	There's barely any water here	Aquí apenas hay agua	Aqui só tem um fundinho de água	Airnya tinggal sedikit	Burada su dipte kalmış
+Котик сыт, здоровье полное	The kitty is full, health is full	El gatito está lleno, tiene toda la salud	O gatinho está satisfeito, saúde cheia	Kucingmu kenyang, kesehatan penuh	Kedi tok, sağlık tam
+В воде и в лаве постройка не стоит	A building can't stand in water or lava	En el agua y en la lava no se puede construir	Na água e na lava não dá para construir	Bangunan tak bisa berdiri di air atau lava	Yapı suda ve lavda durmaz
+Тут тесно: нужно пустое место	Too cramped: you need empty space	Aquí no cabe: hace falta espacio vacío	Aqui está apertado: precisa de espaço vazio	Terlalu sempit: butuh ruang kosong	Burası dar: boşluk gerek
+Это постройка базы, её не трогают	This is part of the base, leave it be	Esto es parte de la base, no se toca	Isto é construção da base, não se mexe	Ini bangunan markas, jangan diganggu	Bu üssün bir yapısı, dokunulmaz
+Это штука соседа, её можно только крутить	This belongs to the neighbor, you can only turn it	Esto es del vecino, solo puedes girarlo	Isto é do vizinho, só dá para girar	Ini milik tetangga, hanya bisa diputar	Bu komşunun eşyası, yalnızca çevrilebilir
+Сундук не пуст	The chest isn't empty	El cofre no está vacío	O baú não está vazio	Peti belum kosong	Sandık boş değil
+Доска порта общая, её не забрать	The port board is shared, you can't take it	El tablón del puerto es de todos, no se puede recoger	O quadro do porto é de todos, não dá para pegar	Papan pelabuhan milik bersama, tak bisa diambil	Liman panosu herkesin, alınamaz
+Это хозяйство другого котика, его не забрать	This belongs to another kitty, you can't take it	Esto es de otro gatito, no se puede recoger	Isto é de outro gatinho, não dá para pegar	Ini milik kucing lain, tak bisa diambil	Bu başka bir kedinin, alınamaz
+В норе живёт {name}. Позови его в другую нору — тогда эту можно забрать	{name} lives in this burrow. Call him to another burrow — then you can pick this one up	En esta madriguera vive {name}. Llámalo a otra madriguera y podrás recoger esta	Nesta toca mora {name}. Chame-o para outra toca — e esta poderá ser recolhida	Di liang tinggal {name}. Panggil ia ke liang lain — baru liang ini bisa diambil	Yuvada {name} yaşıyor. Onu başka bir yuvaya çağır — o zaman bu alınabilir
+Эта постройка пока не работает	This building doesn't work yet	Esta construcción aún no funciona	Esta construção ainda não funciona	Bangunan ini belum berfungsi	Bu yapı henüz çalışmıyor
+Дерево держит лиану, его не рубят	This tree holds up a vine, don't chop it	Este árbol sostiene una liana, no se tala	Esta árvore segura um cipó, não se corta	Pohon ini menahan sulur, jangan ditebang	Bu ağaç bir sarmaşığı tutuyor, kesilmez
+Коровку не обижают: подои её	Don't hurt the cow: milk her	A la vaquita no se la molesta: ordéñala	Não machuque a vaquinha: ordenhe ela	Jangan sakiti sapinya: perah dia	İneğe dokunma: onu sağ
+Грибницу не рубят: собери боровики	Don't chop the mycelium: pick the porcini	El micelio no se corta: recoge los boletus	Não corte o micélio: colha os porcini	Miselium jangan ditebang: petik porcini	Miselyum kesilmez: çörek mantarlarını topla
+Гнездо не трогают: возьми яйца	Leave the nest be: take the eggs	El nido no se toca: coge los huevos	Não mexa no ninho: pegue os ovos	Sarang jangan diganggu: ambil telurnya	Yuvaya dokunma: yumurtaları al
+Тут уже растёт, посади рядом	Something grows here, plant next to it	Aquí ya crece algo, planta al lado	Já tem algo crescendo aqui, plante ao lado	Sudah ada yang tumbuh, tanam di sebelahnya	Burada zaten bir şey büyüyor, yanına dik
+Дереву тесно: оставь клетку до соседа	Too tight for a tree: leave a square to the next one	El árbol no cabe: deja una casilla hasta el vecino	Árvore apertada: deixe um quadrado até a vizinha	Pohon terlalu rapat: sisakan satu petak ke sebelahnya	Ağaca dar: yanındakine bir kare boşluk bırak
+Тут фонтан, посади в стороне	There's a fountain here, plant off to the side	Aquí hay una fuente, planta a un lado	Aqui tem uma fonte, plante mais ao lado	Ada air mancur di sini, tanam agak ke samping	Burada çeşme var, biraz öteye dik
+Колоски срезаны. Посади колосок	The wheat is cut. Plant some wheat	Trigo cortado. Planta trigo	Trigo cortado. Plante trigo	Gandum dipotong. Tanam gandum	Buğday biçildi. Buğday dik
+Срублено: {plant}. Посади семечко	Chopped: {plant}. Plant a seed	Talado: {plant}. Planta una semilla	Cortado: {plant}. Plante uma semente	Ditebang: {plant}. Tanam benih	Kesildi: {plant}. Tohum dik
+Посажено! Скоро вырастет	Planted! It'll grow soon	¡Plantado! Pronto crecerá	Plantado! Logo vai crescer	Ditanam! Sebentar lagi tumbuh	Dikildi! Yakında büyür
+Посажено! Направь на росток луч	Planted! Shine a beam on the sprout	¡Plantado! Apunta un rayo al brote	Plantado! Aponte um raio para o broto	Ditanam! Sorotkan sinar ke tunasnya	Dikildi! Filize ışın tut
+Рюкзак полон: {name} у ног	Backpack full: {name} at your feet	Mochila llena: {name} a tus pies	Mochila cheia: {name} aos seus pés	Ransel penuh: {name} di dekat kakimu	Çanta dolu: {name} ayaklarının dibinde
+Рюкзак полон	Backpack full	Mochila llena	Mochila cheia	Ransel penuh	Çanta dolu
+Это пока не работает	This doesn't work yet	Esto aún no funciona	Isto ainda não funciona	Ini belum berfungsi	Bu henüz çalışmıyor
+поговорить	talk	hablar	conversar	bicara	konuş
+положить цветок	leave a flower	dejar una flor	deixar uma flor	letakkan bunga	çiçek bırak
+прочитать	read	leer	ler	baca	oku
+поспать	sleep	dormir	dormir	tidur	uyu
+веса	weights	pesos	pesos	bobot	ağırlıklar
+написать	write	escribir	escrever	tulis	yaz
+открыть	open	abrir	abrir	buka	aç
+чинить	fix	reparar	consertar	perbaiki	onar
+прочитать (держи)	read (hold)	leer (mantén)	ler (segure)	baca (tahan)	oku (basılı tut)
+собрать	collect	recoger	recolher	kumpulkan	topla
+положить волокно	add fiber	poner fibra	colocar fibra	masukkan serat	lif koy
+положить	put in	meter	colocar	masukkan	koy
+перенести	move	mover	mover	pindahkan	taşı
+срубить	chop	talar	cortar	tebang	kes
+потрясти ель	shake the fir	sacudir el abeto	sacudir o pinheiro	goyangkan cemara	köknarı salla
+другая нота	another note	otra nota	outra nota	nada lain	başka nota
+Забрать: {name}	Pick up: {name}	Recoger: {name}	Pegar: {name}	Ambil: {name}	Al: {name}
+Пустой можно забрать	Pick it up once it's empty	Vacío se puede recoger	Vazio, dá para pegar	Bisa diambil saat kosong	Boşken alınabilir
+Забрать памятник	Pick up the statue	Recoger la estatua	Pegar a estátua	Ambil patung	Heykeli al
+Забрать ящик червя	Pick up the worm box	Recoger la caja del gusano	Pegar a caixa da minhoca	Ambil kotak cacing	Solucan kutusunu al
+Забрать прокат	Pick up the rental stand	Recoger el alquiler	Pegar o aluguel	Ambil penyewaan	Kiralama standını al
+Забрать нору	Pick up the burrow	Recoger la madriguera	Pegar a toca	Ambil liang	Yuvayı al
+Забрать кормушку	Pick up the feeder	Recoger el comedero	Pegar o comedouro	Ambil tempat makan	Yemliği al
+Заперт: чужой сундук	Locked: not your chest	Cerrado: no es tu cofre	Trancado: baú de outro	Terkunci: bukan petimu	Kilitli: başkasının sandığı
+Нейрон {state}	Neuron {state}	Neurona {state}	Neurônio {state}	Neuron {state}	Nöron {state}
+Склад: груз для котолёта {done}/{all}	Storage: catcopter cargo {done}/{all}	Almacén: carga del gatocóptero {done}/{all}	Armazém: carga do gatocóptero {done}/{all}	Gudang: muatan kucingkopter {done}/{all}	Depo: kedikopter yükü {done}/{all}
+Это памятник котика {name}	This is a statue of {name}'s kitty	Es la estatua del gatito de {name}	É a estátua do gatinho de {name}	Ini patung kucing milik {name}	Bu, {name} adlı oyuncunun kedisinin heykeli
+Могилка {nick}. E - {deed}	{nick}'s grave. E - {deed}	Tumbita de {nick}. E - {deed}	Tumbinha de {nick}. E - {deed}	Makam {nick}. E - {deed}	{nick} mezarı. E - {deed}
+Забрать: могилка {nick}. E - {deed}	Pick up: {nick}'s grave. E - {deed}	Recoger: tumbita de {nick}. E - {deed}	Pegar: tumbinha de {nick}. E - {deed}	Ambil: makam {nick}. E - {deed}	Al: {nick} mezarı. E - {deed}
+Могилка {nick}. E - {deed}, X - перенести	{nick}'s grave. E - {deed}, X - move	Tumbita de {nick}. E - {deed}, X - mover	Tumbinha de {nick}. E - {deed}, X - mover	Makam {nick}. E - {deed}, X - pindahkan	{nick} mezarı. E - {deed}, X - taşı
+Могилка в лапах: тап по земле — поставить	Grave in your paws: tap the ground — set it down	Tumbita en las patas: toca el suelo — poner	Tumbinha nas patas: toque no chão — pôr	Makam di cakarmu: ketuk tanah — pasang	Mezar patilerinde: yere dokun — koy
+Могилка в лапах: X по земле — поставить	Grave in your paws: X on the ground — set it down	Tumbita en las patas: X en el suelo — poner	Tumbinha nas patas: X no chão — pôr	Makam di cakarmu: X di tanah — pasang	Mezar patilerinde: yerde X — koy
+На могилке {nick} уже полно цветов	{nick}'s grave already has lots of flowers	La tumbita de {nick} ya está llena de flores	A tumbinha de {nick} já está cheia de flores	Makam {nick} sudah penuh bunga	{nick} mezarında zaten bir sürü çiçek var
+Могилка {nick} в лапах: тап по земле — поставить	{nick}'s grave in your paws: tap the ground — set it down	Tumbita de {nick} en las patas: toca el suelo — poner	Tumbinha de {nick} nas patas: toque no chão — pôr	Makam {nick} di cakarmu: ketuk tanah — pasang	{nick} mezarı patilerinde: yere dokun — koy
+Могилка {nick} в лапах: X у земли — поставить	{nick}'s grave in your paws: X at the ground — set it down	Tumbita de {nick} en las patas: X junto al suelo — poner	Tumbinha de {nick} nas patas: X perto do chão — pôr	Makam {nick} di cakarmu: X dekat tanah — pasang	{nick} mezarı patilerinde: yerin yanında X — koy
+Могилка {nick} встала на новое место	{nick}'s grave is in its new place	La tumbita de {nick} está en su nuevo sitio	A tumbinha de {nick} está no lugar novo	Makam {nick} sudah di tempat baru	{nick} mezarı yeni yerinde
+Припасы в печке	Supplies are in the oven	Las provisiones están en el horno	As provisões estão no forno	Bahan sudah di oven	Malzemeler fırında
+Линза вставлена	Lens inserted	Lente puesta	Lente colocada	Lensa terpasang	Mercek takıldı
+Волокно в прессе	Fiber is in the press	La fibra está en la prensa	A fibra está na prensa	Serat di mesin pres	Lif preste
+Топливо загружено	Fuel loaded	Combustible cargado	Combustível carregado	Bahan bakar dimuat	Yakıt yüklendi
+Из котла снова в рюкзаке: {name}	Back in your backpack from the cauldron: {name}	Del caldero, de vuelta a tu mochila: {name}	Do caldeirão, de volta à mochila: {name}	Dari kuali kembali ke ransel: {name}	Kazandan çantaya geri döndü: {name}
+Такой дар в котле уже есть. Нужны разные	That gift is already in the cauldron. They must all be different	Ese regalo ya está en el caldero. Tienen que ser distintos	Esse presente já está no caldeirão. Precisam ser diferentes	Hadiah itu sudah ada di kuali. Harus berbeda-beda	Bu hediye kazanda zaten var. Hepsi farklı olmalı
+Раздатчик с цветком дарит вещи любому	A dispenser with a flower gives things to anyone	Un dispensador con flor regala cosas a cualquiera	Um dispensador com flor dá coisas para qualquer um	Dispenser berbunga memberi barang kepada siapa saja	Çiçekli dağıtıcı herkese eşya verir
+Цветок с раздатчика снят	Flower taken off the dispenser	Flor quitada del dispensador	Flor tirada do dispensador	Bunga dilepas dari dispenser	Çiçek dağıtıcıdan alındı
+Печка полна: всё испечётся по очереди	The oven is full: everything bakes in turn	El horno está lleno: todo se hornea por turnos	O forno está cheio: tudo vai assar na sua vez	Oven penuh: semuanya dipanggang bergiliran	Fırın dolu: hepsi sırayla pişecek
+Топка полна	The firebox is full	El hogar está lleno	A fornalha está cheia	Tungku penuh	Ocak dolu
+Горелка жжёт уголь, медную руду, кристаллы	The burner burns coal, copper ore, crystals	El quemador quema carbón, mineral de cobre, cristales	O queimador queima carvão, minério de cobre, cristais	Pembakar membakar batu bara, bijih tembaga, kristal	Yakıcı kömür, bakır cevheri, kristal yakar
+Ремонт: {now} из {all}	Repair: {now} of {all}	Reparación: {now} de {all}	Conserto: {now} de {all}	Perbaikan: {now} dari {all}	Onarım: {now} / {all}
+Горелка включена	Burner on	Quemador encendido	Queimador ligado	Pembakar menyala	Yakıcı açık
+Горелка выключена	Burner off	Quemador apagado	Queimador desligado	Pembakar mati	Yakıcı kapalı
+Прожектор погашен	Floodlight off	Foco apagado	Holofote apagado	Lampu sorot mati	Projektör sönük
+Прожектор горит	Floodlight on	Foco encendido	Holofote aceso	Lampu sorot menyala	Projektör yanıyor
+Ведро воды набрано, осталось {left}	Bucket filled, {left} left	Cubo lleno, quedan {left}	Balde cheio, restam {left}	Ember terisi, sisa {left}	Kova doldu, {left} kaldı
+Сирена гудит	The siren is wailing	La sirena suena	A sirene está tocando	Sirene berbunyi	Siren çalıyor
+Датчик пускает луч {when}	The sensor lets the beam through {when}	El sensor deja pasar el rayo {when}	O sensor deixa o raio passar {when}	Sensor meloloskan sinar {when}	Sensör ışını {when} geçirir
+днём	by day	de día	de dia	siang hari	gündüz
+ночью	at night	de noche	à noite	malam hari	gece
+при враге	when an enemy is near	si hay un enemigo	com inimigo por perto	saat musuh dekat	düşman varken
+когда ящик полон	when the box is full	cuando la caja está llena	quando a caixa está cheia	saat kotak penuh	kutu doluyken
+при чужом	when a stranger is near	si hay un extraño	com estranho por perto	saat ada orang asing	yabancı varken
+когда пусто	when it's empty	cuando está vacío	quando está vazio	saat kosong	boşken
+когда двор отстаёт в гонке	when the yard falls behind in the race	cuando el patio va detrás en la carrera	quando o quintal fica para trás na corrida	saat halaman tertinggal dalam lomba	avlu yarışta geride kalınca
+Накопитель отдаёт	Battery releasing	Batería soltando	Bateria liberando	Baterai melepas	Batarya veriyor
+Накопитель копит	Battery storing	Batería guardando	Bateria guardando	Baterai menyimpan	Batarya biriktiriyor
+Стекло пропускает {color} луч	The glass lets the {color} beam through	El vidrio deja pasar el rayo {color}	O vidro deixa passar o raio {color}	Kaca meloloskan sinar {color}	Cam {color} ışını geçirir
+Луч в бок открывает заслонку	A side beam opens the shutter	Un rayo lateral abre la compuerta	Um raio lateral abre a comporta	Sinar dari samping membuka sekat	Yandan gelen ışın kapağı açar
+Луч в бок закрывает заслонку	A side beam closes the shutter	Un rayo lateral cierra la compuerta	Um raio lateral fecha a comporta	Sinar dari samping menutup sekat	Yandan gelen ışın kapağı kapatır
+Зеркало раздваивает луч	The mirror splits the beam	El espejo divide el rayo	O espelho divide o raio	Cermin membagi sinar	Ayna ışını ikiye böler
+Задержка {delay} с	Delay {delay} s	Retardo {delay} s	Atraso {delay} s	Penundaan {delay} dtk	Geciktirici {delay} sn
+Мигалка: {on} с горит, {off} с нет	Blinker: {on} s on, {off} s off	Intermitente: {on} s encendido, {off} s apagado	Pisca-pisca: {on} s aceso, {off} s apagado	Lampu kedip: {on} dtk menyala, {off} dtk mati	Flaşör: {on} sn yanık, {off} sn sönük

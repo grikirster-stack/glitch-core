@@ -1,0 +1,168 @@
+//! Свободная игра на языке игрока: плашки у дерева, сундука, лежанки и терминала, усталость, тень и
+//! ответы мира на то, что не вышло.
+use super::*;
+use crate::{scene::letters::tests::terminal, tr::Lang};
+use mur_glitch_core::{
+    catalog::balance::FATIGUE_EXHAUSTED,
+    paws::Refusal,
+    world::{Barren, Denial, Plight},
+    worldgen::PlantKind,
+};
+
+const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
+
+fn is_russian(words: &str) -> bool {
+    words
+        .chars()
+        .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+}
+
+/// Площадка с котиком на этом языке и в руках у игрока это устройство.
+fn terrace_in(code: &str, device: Device) -> Scene {
+    let mut scene = terrace();
+    match device {
+        Device::Touch => scene.fit(scene.shape, Device::Touch),
+        other => scene.play_with(other),
+    }
+    scene.lang = Lang::from_code(code);
+    scene
+}
+
+fn plate(scene: &Scene) -> String {
+    let lines = scene.plate().map(|(_, lines)| lines.join(" "));
+    lines.unwrap_or_default()
+}
+
+/// Дерево с плодами в шаге справа.
+fn tree(scene: &mut Scene, kind: PlantKind) {
+    let root = scene.world.hero.position.offset(24., 11.);
+    let plant = &mut scene.world.plants[0];
+    plant.root = root;
+    plant.kind = kind;
+    plant.fruit = 2;
+    plant.anchor = false;
+}
+
+/// Постройка в двух клетках справа.
+fn build(scene: &mut Scene, kind: Machine) {
+    let (x, y) = cell_of(scene.world.hero.position);
+    scene.world.build(kind, Cell { x: x + 2, y }).unwrap();
+    live(scene, 0.1);
+}
+
+#[test]
+fn the_first_plates_of_free_play_speak_the_players_language() {
+    let places: [(&str, fn(&mut Scene)); 6] = [
+        ("яблоня", |scene| tree(scene, PlantKind::Apple)),
+        ("ель", |scene| {
+            scene.world.land.biome = Biome::Forest;
+            tree(scene, PlantKind::Spruce);
+        }),
+        ("сундук", |scene| build(scene, Machine::Chest)),
+        ("лежанка", |scene| build(scene, Machine::CatBed)),
+        ("терминал", |scene| {
+            terminal(scene, 2);
+        }),
+        ("усталость", |scene| {
+            scene.world.hero.fatigue = FATIGUE_EXHAUSTED
+        }),
+    ];
+    for device in [Device::Keys, Device::Gamepad, Device::Touch] {
+        for (place, set) in places {
+            let mut russian = terrace_in("ru", device);
+            set(&mut russian);
+            let said = plate(&russian);
+            assert!(is_russian(&said), "{place}, {device:?}: {said}");
+            for code in LANGUAGES {
+                let mut scene = terrace_in(code, device);
+                set(&mut scene);
+                let shown = plate(&scene);
+                assert!(
+                    !shown.is_empty() && !is_russian(&shown),
+                    "{place}, {device:?}, {code}: {said} → {shown}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn what_the_world_answers_a_kitty_is_said_in_every_language() {
+    let plights = [
+        Plight::Tired,
+        Plight::Drowsy,
+        Plight::Collapsed,
+        Plight::Slept,
+        Plight::Fresh,
+        Plight::Rested,
+        Plight::Groggy,
+        Plight::Roused,
+        Plight::Sound,
+        Plight::Startled,
+        Plight::Spared,
+        Plight::Home,
+    ];
+    let mut said: Vec<String> = Vec::new();
+    for touch in [false, true] {
+        said.extend(
+            plights
+                .iter()
+                .filter_map(|&plight| words::plight(plight, touch))
+                .map(Into::into),
+        );
+        said.push(words::warning(touch).into());
+        said.push(words::carried(touch).into());
+    }
+    said.extend([words::SLEEPY, words::TIRED, words::NIGHT_SLEEP].map(Into::into));
+    let refusals = [
+        Refusal::Far,
+        Refusal::Busy,
+        Refusal::Hero,
+        Refusal::Guarded,
+        Refusal::Yard,
+        Refusal::NoVent,
+        Refusal::NotSnow,
+        Refusal::NotWater,
+        Refusal::Lava,
+        Refusal::Shallow,
+        Refusal::NoRoom,
+        Refusal::Full,
+    ];
+    said.extend(refusals.map(|why| words::refusal(why).to_owned()));
+    let barren = [
+        Barren::Filled,
+        Barren::NoSand,
+        Barren::NoSoil,
+        Barren::Covered,
+        Barren::Taken,
+        Barren::Close,
+        Barren::Crowded,
+        Barren::Fountain,
+    ];
+    let denials = barren.map(Denial::Barren).into_iter().chain([
+        Denial::Busy,
+        Denial::Wet,
+        Denial::Cramped,
+        Denial::Soil,
+        Denial::Permanent,
+        Denial::Kept,
+        Denial::NotEmpty,
+        Denial::Shared,
+        Denial::Foreign,
+        Denial::Unready,
+        Denial::Anchor,
+        Denial::Orchard,
+        Denial::Fixed(PlantKind::Cow),
+        Denial::Fixed(PlantKind::Boletus),
+        Denial::Fixed(PlantKind::Apple),
+    ]);
+    said.extend(denials.map(|why| words::denial(why, Item::APPLE)));
+    for code in LANGUAGES {
+        let lang = Lang::from_code(code);
+        for words in &said {
+            let shown = lang.say(words);
+            let is_shown = shown.as_deref().is_some_and(|shown| !is_russian(shown));
+            assert!(is_shown, "{code}: {words} → {shown:?}");
+        }
+    }
+}

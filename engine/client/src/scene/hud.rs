@@ -269,8 +269,12 @@ impl Scene {
             Device::Keys | Device::Gamepad => (13, usize::MAX),
         };
         let labels = self.labels();
+        // Перевод — по русской строке: клавиши в нём подписывают так же, как в ней.
         let lines = lines.iter().flat_map(|line| {
-            let line = labels.line(line);
+            let line = match self.translated(line) {
+                Some(shown) => labels.line_in(self.lang, line, &shown),
+                None => labels.line(line),
+            };
             text::wrap(&line, letters)
         });
         let lines: Vec<_> = lines.collect();
@@ -965,7 +969,7 @@ impl Scene {
         canvas.rect(mark - 1, top + 17, 3, 4, if night { DANGER } else { sun });
         if dusk {
             let left = clock.until_night().ceil() as i32;
-            let words = format!("Ночь через {left} с");
+            let words = self.lang.fill("Ночь через {n} с", &[("n", &left.to_string())]);
             let wide = text::width(&words, 1);
             let (x, y) = (middle - wide / 2, top + 29);
             let plate = Rect::new((x - 6) as f32, (y - 4) as f32, (wide + 11) as f32, 15.);

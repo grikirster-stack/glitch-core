@@ -593,7 +593,7 @@ impl Scene {
                 Key::Call => self.is_called(),
                 _ => self.fingers.presses(key),
             },
-            words,
+            words: self.lang.text(words),
             done: match key {
                 Key::Pulse => Some(charge).filter(|&charge| charge < 1.),
                 Key::Use => Some(done).filter(|&done| done > 0.),
