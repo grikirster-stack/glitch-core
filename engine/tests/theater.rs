@@ -1,0 +1,634 @@
+//! Театр в конце сказки: когда он приходит, как идёт и что после него меняется. Куклы в кадре и не вылезают из
+//! балаганчика — тоже здесь.
+use mur_glitch_core::{
+    aerial::{Site, Voice, FRAME_AROUND},
+    afar::{
+        tales::{tale, TALES},
+        Name, ROUND,
+    },
+    canvas::Canvas,
+    catalog::Rgba,
+    echo::song::{Shape, Song, SCALE},
+    godot::Variant,
+    inventory::Stack,
+    legacy_save::LegacySave,
+    math::Vec2,
+    paws::Hands,
+    skills::Skills,
+    sound::Sound,
+    terrain::Biome,
+    theater::{Act, Booth, HALF, MIDDLE},
+    world::{Deed, GameWorld, Input, KnockStage, Player, Speaker, StarPhase, STEP},
+    worldgen::Cell,
+    yard,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const DAY: f64 = 0.3;
+const PURRS: &str = "Земля тихонько мурлычет";
+
+/// Котёнок Мурры знает все семь имён, а в новом мире растёт семечко: дальше стучат звёзды.
+fn whole_song() -> Song {
+    let mut song = Song::default();
+    (song.color, song.beats) = (SCALE[0], 2);
+    (song.awake, song.fallen) = (true, true);
+    for (i, shape) in Shape::ALL.into_iter().enumerate().take(7).skip(1) {
+        song.remember(shape);
+        assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
+    }
+    assert!(song.plant(SCALE[2]));
+    song
+}
+
+fn star(number: usize) -> Name {
+    Name::numbered(number as i64 * 47 % Name::COUNT).unwrap()
+}
+
+/// Двор под Большим деревом, всё, что котику сказали, что он слышал и что говорили в театре.
+struct Yard {
+    world: GameWorld,
+    said: Vec<String>,
+    heard: Vec<Sound>,
+    lines: Vec<(Speaker, String)>,
+    /// Сколько раз прозвенели колокольчики на дереве.
+    bells: usize,
+}
+
+impl Yard {
+    /// На дереве висят колокольчики стольких друзей, а ещё один, если нужно, — в лапах.
+    fn new(friends: usize, holds: bool) -> Self {
+        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        world.sower.nick = "Мура".into();
+        world.bag.slots.fill(Stack::EMPTY);
+        world.clock.time = DAY;
+        world.knock.stage = KnockStage::Done;
+        world.echo.song = whole_song();
+        let mut data = world.save();
+        let mut afar = Variant::Nil;
+        let names = (0..friends).map(|i| star(i).number());
+        afar.set("friends", names.collect::<Variant>());
+        data.get_mut("game").unwrap().set("afar", afar);
+        let mut world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+        if holds {
+            world.befriend_star(star(friends));
+        }
+        Self::with(world)
+    }
+
+    fn with(world: GameWorld) -> Self {
+        let mut yard = Self {
+            world,
+            said: Vec::new(),
+            heard: Vec::new(),
+            lines: Vec::new(),
+            bells: 0,
+        };
+        yard.live(0.1);
+        yard
+    }
+
+    fn reopened(&self) -> Self {
+        let data = self.world.save();
+        Self::with(GameWorld::open(LegacySave { data }, PLAYER).unwrap())
+    }
+
+    fn play(&mut self, input: Input) {
+        self.world.hero.hp = self.world.traits.max_hp;
+        self.world.play(input);
+        self.said.append(&mut self.world.said);
+        let strikes = self.world.knock.strikes.iter();
+        self.bells += strikes.filter(|hit| hit.bell > 0).count();
+        self.heard
+            .extend(self.world.ear.cues.drain(..).map(|cue| cue.sound));
+        if let Some((who, speech)) = self.world.afar.theater.speech() {
+            let last = self.lines.last().map(|(_, words)| words);
+            if last != Some(&speech.text) {
+                self.lines.push((who, speech.text));
+            }
+        }
+    }
+
+    fn live(&mut self, seconds: f64) {
+        for _ in 0..(seconds / STEP).round() as usize {
+            self.play(Input::default());
+        }
+    }
+
+    fn press_at(&mut self, at: Vec2) {
+        let hands = Hands {
+            at,
+            ..Hands::default()
+        };
+        self.play(Input {
+            hands,
+            touch: true,
+            ..Input::default()
+        });
+        self.play(Input::default());
+    }
+
+    /// Нажать E там, где стоит котик.
+    fn press(&mut self) {
+        self.press_at(self.world.hero.position);
+    }
+
+    fn site(&self) -> Site {
+        self.world.aerial.site.expect("театр у дерева")
+    }
+
+    /// Встать рядом с Киром.
+    fn come(&mut self) {
+        let at = self.site().seat(Voice::Kir);
+        self.world.hero.teleport(at.offset(12., -1.));
+        self.play(Input::default());
+    }
+
+    fn leave(&mut self) {
+        let at = self.world.spawn;
+        self.world.hero.teleport(at);
+        self.live(0.1);
+    }
+
+    /// Утро следующего дня.
+    fn next_morning(&mut self) {
+        self.world.clock.day += 1;
+        self.world.clock.time = DAY;
+        self.live(1.);
+    }
+
+    /// Досмотреть до конца. Столько секунд это заняло.
+    fn watch(&mut self) -> f64 {
+        let mut seconds = 0.;
+        while self.world.afar.theater.is_on() {
+            self.live(0.1);
+            seconds += 0.1;
+            assert!(seconds < 90., "сказка затянулась");
+        }
+        seconds
+    }
+
+    fn act(&self) -> Option<Act> {
+        self.world.playbill().map(|bill| bill.act)
+    }
+
+    fn told(&self, words: &str) -> usize {
+        self.said.iter().filter(|line| line.contains(words)).count()
+    }
+
+    fn card(&mut self) -> (String, String) {
+        let card = self.world.now(false).expect("карточка есть всегда");
+        (card.title.to_string(), card.text)
+    }
+
+    fn chronicle(&self, words: &str) -> usize {
+        let pages = self.world.chronicle.pages();
+        let lines = pages.flat_map(|(_, lines)| lines);
+        lines.filter(|line| line.contains(words)).count()
+    }
+}
+
+/// Всё, что скажут за одну сказку, по порядку.
+fn script(round: usize) -> Vec<(Speaker, String)> {
+    let tale = tale(round);
+    let mut lines = vec![(Speaker::Radist(Voice::Tim), tale.title)];
+    lines.extend((0..ROUND).map(|i| (Speaker::Guest(i), tale.lines[i])));
+    lines.extend([
+        (Speaker::Radist(Voice::Kir), "Ура! А ещё раз расскажете?"),
+        (
+            Speaker::Radist(Voice::Tim),
+            "Конец! А в небе ещё много звёзд, и каждая стучит по-своему.",
+        ),
+    ]);
+    lines
+        .into_iter()
+        .map(|(who, words)| (who, words.into()))
+        .collect()
+}
+
+#[test]
+fn it_comes_with_the_seventh_bell() {
+    let mut yard = Yard::new(ROUND - 1, true);
+    assert!(yard.world.aerial.site.is_some(), "Тим и Кир уже здесь");
+    let lights = yard.world.lights.count();
+    assert_eq!((yard.world.theater_round(), yard.act()), (None, None));
+    let bell = yard::bell_center(yard.world.land.camp);
+    yard.world.hero.teleport(bell.offset(-6., 0.));
+    yard.press_at(bell);
+    assert_eq!(yard.world.afar.count(), ROUND);
+    assert_eq!(
+        yard.told("Сказка «Куда укатился красный клубок?» сложилась!"),
+        1
+    );
+    yard.live(1.);
+    assert_eq!(yard.world.theater_round(), Some(0));
+    assert_eq!(yard.act(), Some(Act::Closed), "пока никто не подошёл");
+    assert_eq!(yard.world.theater_guests().count(), 0);
+    assert_eq!(
+        yard.world.lights.count(),
+        lights,
+        "лампа от антенны теперь светит сцене"
+    );
+    let card = ("Звёзды стучат".into(), "Посмотри сказку в театре".into());
+    assert_eq!(yard.card(), card);
+}
+
+/// Подошёл — и представление идёт само, а досмотреть его можно, ничего не нажимая.
+#[test]
+fn it_plays_from_the_title_to_the_end() {
+    let mut yard = Yard::new(ROUND, false);
+    yard.leave();
+    yard.live(3.);
+    assert!(!yard.world.afar.theater.is_on(), "издалека его не начинают");
+    yard.come();
+    assert_eq!(yard.act(), Some(Act::Closed));
+    assert_ne!(yard.card().1, "Посмотри сказку в театре", "уже смотрит");
+    let mut acts = Vec::new();
+    let mut seconds = 0.;
+    while yard.world.afar.theater.is_on() {
+        yard.live(0.1);
+        seconds += 0.1;
+        let act = yard.act().unwrap();
+        if acts.last() != Some(&act) {
+            acts.push(act);
+        }
+        if let (Act::Line(line), true) = (act, yard.world.playbill().unwrap().age < 1.) {
+            let speaks: Vec<_> = yard.world.theater_guests().map(|cat| cat.speaks).collect();
+            let only: Vec<_> = (0..ROUND).map(|i| i == line).collect();
+            assert_eq!(speaks, only, "{act:?}");
+        }
+    }
+    let mut expected = vec![Act::Closed, Act::Opens];
+    expected.extend((0..ROUND).map(Act::Line));
+    expected.extend([Act::Picture, Act::Closed]);
+    assert_eq!(acts, expected);
+    assert_eq!(yard.lines, script(0));
+    assert!((30. ..75.).contains(&seconds), "{seconds}");
+}
+
+/// Гости — те самые друзья, по порядку хоровода. Сидят на земле и смотрят на сцену.
+#[test]
+fn the_guests_are_friends_and_sit_on_the_grass() {
+    let mut yard = Yard::new(ROUND, false);
+    yard.come();
+    yard.live(3.);
+    let guests: Vec<_> = yard.world.theater_guests().collect();
+    let names: Vec<_> = guests.iter().map(|guest| guest.name).collect();
+    assert_eq!(names, (0..ROUND).map(star).collect::<Vec<_>>());
+    let stage = yard.site().root().x() + MIDDLE;
+    for guest in &guests {
+        let below = guest.at.offset(0., 1.);
+        let (x, y) = (below.x() as i32 / 16, below.y() as i32 / 16);
+        let cells = &yard.world.cells;
+        assert!(cells.solid(cells.tile(x, y)), "{guest:?}");
+        assert!(!cells.solid(cells.tile(x, y - 1)), "{guest:?}");
+        let ahead = stage - guest.at.x();
+        assert!(ahead * f64::from(guest.facing) > 0., "{guest:?}");
+        assert!(guest.age > 0.);
+    }
+    let landed = yard
+        .heard
+        .iter()
+        .filter(|&&sound| sound == Sound::KnockDing);
+    assert_eq!(landed.count(), ROUND, "каждый звенит своим именем");
+}
+
+#[test]
+fn the_key_turns_the_page() {
+    let mut yard = Yard::new(ROUND, false);
+    yard.come();
+    let deed = yard
+        .world
+        .target(yard.site().mast)
+        .map(|target| target.deed);
+    assert_eq!(deed, Some(Deed::Aerial));
+    // Пока гости рассаживаются, торопить некого.
+    yard.press();
+    assert_eq!(yard.act(), Some(Act::Closed));
+    yard.live(3.);
+    let script = script(0);
+    for (i, line) in script.iter().enumerate() {
+        assert_eq!(yard.lines.last(), Some(line));
+        assert_eq!(yard.lines.len(), i + 1);
+        // Только что начатую реплику E не проглатывает.
+        yard.press();
+        assert_eq!(yard.lines.len(), i + 1);
+        yard.live(0.5);
+        yard.press();
+    }
+    assert!(!yard.world.afar.theater.is_on());
+    // Ещё раз — сразу с названия: гости уже сидят.
+    yard.press();
+    assert_eq!(yard.lines.len(), script.len() + 1);
+    assert_eq!(yard.lines.last(), script.first());
+}
+
+/// Не досмотрел — сказка ждёт хоть год и начинается сначала.
+#[test]
+fn who_leaves_sees_it_from_the_start() {
+    let mut yard = Yard::new(ROUND, false);
+    yard.come();
+    yard.live(15.);
+    assert_eq!(yard.lines, script(0)[..3]);
+    yard.leave();
+    assert_eq!(yard.act(), Some(Act::Closed));
+    assert_eq!(yard.world.theater_guests().count(), 0);
+    assert_eq!(yard.told(PURRS), 0);
+    for _ in 0..9 {
+        yard.next_morning();
+        assert_eq!(yard.world.theater_round(), Some(0));
+        assert_eq!(yard.card().1, "Посмотри сказку в театре");
+    }
+    // Подружились с новой звездой — старая сказка всё ещё впереди, и гости в ней прежние.
+    yard.world.befriend_star(star(ROUND));
+    let mut yard = yard.reopened();
+    yard.come();
+    yard.live(3.);
+    assert_eq!(yard.lines, script(0)[..1]);
+    assert_eq!(yard.world.theater_guests().next().unwrap().name, star(0));
+}
+
+/// Досмотрели — Мурра мурлычет, в летописи есть строчка, и второй раз этого не повторят.
+#[test]
+fn the_end_is_remembered() {
+    let mut yard = Yard::new(ROUND, false);
+    let seen = |yard: &Yard| {
+        let save = yard.world.save();
+        save.get("game")
+            .unwrap()
+            .get("afar")
+            .unwrap()
+            .int("tales", 0)
+    };
+    let title = "Тим и Кир сыграли сказку «Куда укатился красный клубок?»";
+    yard.come();
+    assert_eq!(seen(&yard), 0);
+    yard.watch();
+    assert_eq!(
+        (seen(&yard), yard.told(PURRS), yard.chronicle(title)),
+        (1, 1, 1)
+    );
+    assert!(yard.heard.contains(&Sound::KnockPurr));
+    yard.live(8.);
+    assert_eq!(yard.bells, 3 * ROUND, "поют все семь колокольчиков");
+    assert_ne!(yard.card().1, "Посмотри сказку в театре");
+    // Сами второй раз не начинают, а по E покажут ещё — хоть до утра.
+    yard.live(5.);
+    assert!(!yard.world.afar.theater.is_on());
+    yard.press();
+    yard.watch();
+    assert_eq!(
+        (seen(&yard), yard.told(PURRS), yard.chronicle(title)),
+        (1, 1, 1)
+    );
+    let mut yard = yard.reopened();
+    assert_eq!(yard.world.theater_round(), Some(0), "до утра он ещё здесь");
+    yard.come();
+    yard.live(2.);
+    assert!(!yard.world.afar.theater.is_on());
+    // Утром гости разлетелись, а на месте театра снова антенна.
+    yard.press();
+    yard.watch();
+    assert_eq!(yard.world.theater_guests().count(), ROUND);
+    yard.next_morning();
+    assert_eq!((yard.world.theater_round(), yard.act()), (None, None));
+    assert_eq!(yard.world.theater_guests().count(), 0);
+    // Колокольчики допели — и Тим с Киром снова говорят об антенне.
+    yard.live(12.);
+    assert!(yard.world.aerial.line().is_some());
+}
+
+/// Раз в неделю театр приходит сам, со старыми сказками по кругу.
+#[test]
+fn once_a_week_an_old_tale_is_back() {
+    let mut yard = Yard::new(2 * ROUND + 3, false);
+    for round in 0..2 {
+        yard.come();
+        yard.press();
+        yard.watch();
+        assert_eq!(yard.lines, script(round));
+        yard.lines.clear();
+        yard.leave();
+    }
+    let mut days = Vec::new();
+    for _ in 0..28 {
+        yard.next_morning();
+        if let Some(round) = yard.world.theater_round() {
+            days.push((yard.world.clock.day, round));
+        }
+    }
+    assert_eq!(days, [(7, 1), (14, 0), (21, 1), (28, 0)]);
+    yard.world.clock.day = 7;
+    yard.live(1.);
+    yard.come();
+    yard.watch();
+    assert_eq!(yard.lines, script(1));
+    let told = yard.chronicle("Тим и Кир сыграли сказку");
+    assert_eq!(told, 2, "старую в летопись не пишут");
+}
+
+/// Снимок для друзей помнит и реплику, а в файле остаётся только счёт: гости слетятся снова.
+#[test]
+fn a_snapshot_keeps_the_line_and_a_file_does_not() {
+    let mut yard = Yard::new(ROUND, false);
+    yard.come();
+    yard.live(12.);
+    let copy = GameWorld::from_snapshot(&yard.world.snapshot()).unwrap();
+    let speech = yard.world.afar.theater.speech();
+    assert!(speech.is_some());
+    assert_eq!(copy.afar.theater.speech(), speech);
+    assert_eq!(copy.playbill(), yard.world.playbill());
+    let guests = |world: &GameWorld| world.theater_guests().collect::<Vec<_>>();
+    assert_eq!(guests(&copy), guests(&yard.world));
+    let mut again = yard.reopened();
+    assert_eq!(again.act(), Some(Act::Closed));
+    again.live(3.);
+    assert_eq!(again.lines, script(0)[..1], "началось сначала");
+}
+
+/// Сверка с Godot театра не знает, а без звёзд его не из чего складывать.
+#[test]
+fn there_is_no_theater_without_stars() {
+    let mut yard = Yard::new(ROUND, false);
+    yard.world.bell_only = true;
+    yard.live(1.);
+    assert_eq!(yard.world.theater_round(), None);
+    let mut yard = Yard::new(ROUND, false);
+    yard.world.echo.song.gift = 0;
+    yard.live(1.);
+    assert_eq!((yard.world.theater_round(), yard.act()), (None, None));
+    assert!(yard.world.aerial.site.is_some(), "а антенна стоит");
+    assert_eq!(yard.world.afar.phase, StarPhase::Quiet);
+}
+
+// ------------------------------------------------------------------ РИСУНОК
+
+const FLAT: Site = Site {
+    mast: Cell { x: 0, y: 0 },
+    desk: 0,
+    kir: 0,
+};
+
+/// Картинка для глаз человека: команды по порядку, как их положил бы клиент.
+struct Sheet {
+    wide: usize,
+    tall: usize,
+    dots: Vec<Rgba>,
+}
+
+impl Sheet {
+    fn new(wide: usize, tall: usize, color: Rgba) -> Self {
+        Self {
+            wide,
+            tall,
+            dots: vec![color; wide * tall],
+        }
+    }
+
+    fn lay(&mut self, canvas: &Canvas) {
+        for draw in &canvas.list {
+            let around = draw.bounds();
+            let clip = |from: f32, to: f32, most: usize| {
+                let from = (from.floor() - 1.).max(0.) as usize;
+                from..((to.ceil() + 1.).max(0.) as usize).min(most)
+            };
+            for y in clip(around.y, around.bottom(), self.tall) {
+                for x in clip(around.x, around.right(), self.wide) {
+                    if let Some(ink) = draw.ink(x as f32 + 0.5, y as f32 + 0.5) {
+                        let under = &mut self.dots[y * self.wide + x];
+                        let mix = |over: f32, under: f32| under + (over - under) * ink.a;
+                        *under = Rgba {
+                            r: mix(ink.r, under.r),
+                            g: mix(ink.g, under.g),
+                            b: mix(ink.b, under.b),
+                            a: 1.,
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    fn bytes(&self) -> Vec<u8> {
+        let part = |share: f32| (share.clamp(0., 1.) * 255.).round() as u8;
+        let dots = self.dots.iter();
+        dots.flat_map(|dot| [part(dot.b), part(dot.g), part(dot.r), 255])
+            .collect()
+    }
+}
+
+/// `cargo test --test theater -- --ignored theater_sheet` с MUR_FRAMES: все сцены на одном листе.
+#[test]
+#[ignore = "пишет картинку на диск для глаз человека"]
+fn theater_sheet() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let (wide, tall) = (74, 78);
+    for (name, age) in [("early", 0.5), ("late", 1.7)] {
+        let mut sheet = Sheet::new(wide * 9, tall * TALES.len(), Rgba::opaque(0x8FB8E8));
+        for round in 0..TALES.len() {
+            for column in 0..9 {
+                let act = match column {
+                    0 => Act::Opens,
+                    8 => Act::Picture,
+                    line => Act::Line(line - 1),
+                };
+                let booth = booth(FLAT, (round, act), age, false);
+                let mut canvas = Canvas::default();
+                canvas.move_to(Vec2::new(
+                    (wide * column + 47) as f64,
+                    (tall * round + tall - 6) as f64,
+                ));
+                booth.inside(&mut canvas);
+                booth.draw(&mut canvas);
+                sheet.lay(&canvas);
+            }
+        }
+        let file = format!("theater-{name}-{}x{}.bgra", sheet.wide, sheet.tall);
+        std::fs::write(folder.join(file), sheet.bytes()).unwrap();
+    }
+}
+
+/// Все сцены всех сказок.
+fn scenes() -> impl Iterator<Item = (usize, Act)> {
+    let lines = (0..ROUND).map(Act::Line);
+    let acts = [Act::Closed, Act::Opens, Act::Picture];
+    let acts: Vec<_> = acts.into_iter().chain(lines).collect();
+    (0..TALES.len()).flat_map(move |round| acts.clone().into_iter().map(move |act| (round, act)))
+}
+
+fn booth(site: Site, (round, act): (usize, Act), age: f64, calm: bool) -> Booth {
+    Booth {
+        site,
+        round,
+        act,
+        age,
+        time: age,
+        fur: Rgba::opaque(0xF6EEE4),
+        calm,
+    }
+}
+
+/// Кукла за кулисой не видна, а за балаганчиком была бы видна.
+#[test]
+fn puppets_stay_inside_the_booth() {
+    let (left, right) = ((MIDDLE - HALF) as f32, (MIDDLE + HALF) as f32);
+    for scene in scenes() {
+        for tenth in 0..60 {
+            let age = 0.13 * f64::from(tenth);
+            let mut canvas = Canvas::default();
+            booth(FLAT, scene, age, false).inside(&mut canvas);
+            for draw in &canvas.list {
+                let around = draw.bounds();
+                assert!(
+                    around.x >= left
+                        && around.right() <= right
+                        && around.y >= -58.
+                        && around.bottom() <= 0.,
+                    "{scene:?} на {age:.2} с: {around:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Балаганчик не выше и не шире места, которое проверили антенне, на любой земле.
+#[test]
+fn the_booth_fits_the_place_of_the_aerial() {
+    for (desk, kir) in [-1, 0, 1]
+        .into_iter()
+        .flat_map(|desk| [-1, 0, 1].map(|kir| (desk, kir)))
+    {
+        let site = Site { desk, kir, ..FLAT };
+        let mut canvas = Canvas::default();
+        let booth = booth(site, (0, Act::Opens), 0.4, false);
+        booth.inside(&mut canvas);
+        booth.draw(&mut canvas);
+        booth.shine(&mut canvas);
+        for draw in &canvas.list {
+            assert!(
+                FRAME_AROUND.encloses(draw.bounds()),
+                "{desk} {kir} {draw:?}"
+            );
+        }
+    }
+}
+
+/// «Меньше глитча»: куклы стоят, занавес открыт сразу, огоньки не мигают.
+#[test]
+fn a_calm_theater_stands_still() {
+    let drawn = |scene, age| {
+        let mut canvas = Canvas::default();
+        let booth = booth(FLAT, scene, age, true);
+        booth.inside(&mut canvas);
+        booth.draw(&mut canvas);
+        booth.shine(&mut canvas);
+        format!("{:?}", canvas.list)
+    };
+    for scene in scenes() {
+        assert_eq!(drawn(scene, 0.2), drawn(scene, 3.1), "{scene:?}");
+    }
+}

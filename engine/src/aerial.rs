@@ -22,7 +22,7 @@ pub const NAMES: &str = "Тим и Кир";
 const TIM: f64 = -52.0;
 const KIR: f64 = 32.0;
 /// Середина ящика с трансивером: оттуда говорит эфир.
-const RIG: f64 = -30.0;
+pub(crate) const RIG: f64 = -30.0;
 /// Середина корпуса котика — на столько выше земли.
 const BODY: f64 = 11.0;
 const STEP: f64 = 16.0;

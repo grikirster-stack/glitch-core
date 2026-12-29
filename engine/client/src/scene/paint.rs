@@ -637,6 +637,9 @@ impl Scene {
         done(&sketch, Material::Lit);
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        self.draw_stage(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);

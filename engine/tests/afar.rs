@@ -485,7 +485,7 @@ fn a_bell_hangs_on_the_tree_and_the_next_star_knocks() {
             (Phase::Quiet, number + 1)
         );
         assert!(yard.has(&format!("Колокольчик «{}» висит", name.title())));
-        assert_eq!(yard.has("рассказана"), number + 1 == ROUND);
+        assert_eq!(yard.has("сложилась"), number + 1 == ROUND);
         if number + 1 == ROUND {
             assert!(yard.has(tale(0).title));
             assert_eq!(yard.world.afar.round().len(), ROUND);
