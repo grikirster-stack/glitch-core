@@ -33,6 +33,8 @@ SITE = "https://github.com"
 PROGRAM = "mur-glitch.exe"
 # И в архиве для всех остальных: запустить это имя просит страница «Новая версия» в игре на Godot.
 OLD_PROGRAM = "glitch-core.exe"
+# Для Linux архив один: и для человека, и для самой игры.
+LINUX_PROGRAM = "mur-glitch"
 FORMAT = "glitch-channel/1"
 NOTES = Path(__file__).resolve().parent / "NOTES.md"
 
@@ -168,11 +170,19 @@ def pack(args):
     day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
     # Файл для своей системы игра на Godot находит по концу имени (scripts/core/update_check.gd): «-windows-x86_64.zip»
     # и «-android.apk». Поэтому второму архиву и второму APK такого конца не даём.
-    for end, program in ("windows-x86_64.zip", OLD_PROGRAM), ("windows-update.zip", PROGRAM):
+    # С «-linux-x86_64.zip» не зовём ничего: по такому концу серверы на Godot ищут новую версию для себя.
+    licences = args.windows / "THIRD_PARTY.txt"
+    for end, source, program in (
+        ("windows-x86_64.zip", args.windows / "mur-episode.exe", OLD_PROGRAM),
+        ("windows-update.zip", args.windows / "mur-episode.exe", PROGRAM),
+        ("linux.zip", args.linux, LINUX_PROGRAM),
+    ):
         with zipfile.ZipFile(place(end), "w") as archive:
-            for source, name in ("mur-episode.exe", program), ("THIRD_PARTY.txt", "THIRD_PARTY.txt"):
-                data = (args.windows / source).read_bytes()
-                archive.writestr(zipfile.ZipInfo(name, day), data, zipfile.ZIP_DEFLATED, compresslevel=9)
+            for path, name, rights in (source, program, 0o755), (licences, licences.name, 0o644):
+                entry = zipfile.ZipInfo(name, day)
+                # Право на запуск в архиве хранит только Unix. Windows этих слов не читает.
+                entry.create_system, entry.external_attr = 3, (0o100000 | rights) << 16
+                archive.writestr(entry, path.read_bytes(), zipfile.ZIP_DEFLATED, compresslevel=9)
     shutil.copyfile(args.game, place("android.apk"))
     shutil.copyfile(args.beside, place("android-beside.apk"))
     shutil.copyfile(args.windows / "Meeting.mgw", place("meeting.mgw"))
@@ -191,6 +201,7 @@ def pack(args):
     (args.out / "SHA256SUMS.txt").write_text(sums, encoding="utf-8", newline="\n")
     news_file = channel(args.repo, args.version, {
         "windows": place("windows-update.zip"),
+        "linux": place("linux.zip"),
         "android": place("android-beside.apk"),
         "android-game": place("android.apk"),
     })
@@ -209,6 +220,7 @@ def main():
     packing = commands.add_parser("pack")
     packing.add_argument("--version", required=True)
     packing.add_argument("--windows", type=Path, required=True, help="папка с mur-episode.exe, THIRD_PARTY.txt и Meeting.mgw")
+    packing.add_argument("--linux", type=Path, required=True, help="игра для Linux, mur-episode")
     packing.add_argument("--game", type=Path, required=True, help="подписанный APK на место версии на Godot")
     packing.add_argument("--beside", type=Path, required=True, help="подписанный APK, который ставится рядом с ней")
     packing.add_argument("--server", type=Path, required=True, help="mur-server для Linux")

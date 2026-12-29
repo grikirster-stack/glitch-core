@@ -41,8 +41,12 @@ impl Package {
         if archive.len() != self.size || sha256(archive) != self.sha256 {
             return None;
         }
-        // Программа в архиве одна, как бы её ни назвали. Для Windows они начинаются с этих букв.
-        entry(archive, |name| name.ends_with(b".exe")).filter(|program| program.starts_with(b"MZ"))
+        // Программа в архиве одна. Для Windows её узнают по концу имени, как бы её ни назвали, для Linux — по самому
+        // имени. С этих букв начинаются все программы каждой из систем.
+        let is_program = |name: &[u8]| name.ends_with(b".exe") || name == b"mur-glitch";
+        let is_ready =
+            |program: &Vec<u8>| program.starts_with(b"MZ") || program.starts_with(b"\x7fELF");
+        entry(archive, is_program).filter(is_ready)
     }
 }
 
@@ -169,6 +173,9 @@ pub(super) mod tests {
     pub const ARCHIVE: &[u8] = b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x00`\x9d]r\x80&B\x0a\x00\x00\x00\xa2\x00\x00\x00\x0e\x00\x00\x00mur-glitch.exe\xf3\x8d\xcaM\xcd/\x1f\xcc\x18\x00PK\x03\x04\x14\x00\x00\x00\x00\x00\x00`\x9d] \xa6\xbe\xca\x03\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00THIRD_PARTY.txtMITPK\x01\x02\x14\x00\x14\x00\x00\x00\x08\x00\x00`\x9d]r\x80&B\x0a\x00\x00\x00\xa2\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x01\x00\x00\x00\x00mur-glitch.exePK\x01\x02\x14\x00\x14\x00\x00\x00\x00\x00\x00`\x9d] \xa6\xbe\xca\x03\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x016\x00\x00\x00THIRD_PARTY.txtPK\x05\x06\x00\x00\x00\x00\x02\x00\x02\x00y\x00\x00\x00f\x00\x00\x00\x00\x00";
     pub const SUM: &str = "121da43b735b2fd27d7b4ba3f127d3e77ca76d9568d34ba3bbfcfa3481595296";
 
+    /// Такой же для Linux: у программы там своё начало и нет `.exe`.
+    const LINUX: &[u8] = b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x00`\x9d]\xdf`\xbb\xac\x0c\x00\x00\x00\xa4\x00\x00\x00\x0a\x00\x00\x00mur-glitch\xabw\xf5q\xcbM\xcd/\x1f\xcc\x18\x00PK\x03\x04\x14\x00\x00\x00\x08\x00\x00`\x9d] \xa6\xbe\xca\x05\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00THIRD_PARTY.txt\xf3\xf5\x0c\x01\x00PK\x01\x02\x14\x03\x14\x00\x00\x00\x08\x00\x00`\x9d]\xdf`\xbb\xac\x0c\x00\x00\x00\xa4\x00\x00\x00\x0a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xed\x81\x00\x00\x00\x00mur-glitchPK\x01\x02\x14\x03\x14\x00\x00\x00\x08\x00\x00`\x9d] \xa6\xbe\xca\x05\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x814\x00\x00\x00THIRD_PARTY.txtPK\x05\x06\x00\x00\x00\x00\x02\x00\x02\x00u\x00\x00\x00f\x00\x00\x00\x00\x00";
+
     fn package(size: usize, sum: &str) -> Option<Package> {
         let file = format!(r#"{{"size": {size}, "sha256": "{sum}"}}"#);
         let file = Variant::from_json(&file).unwrap();
@@ -200,6 +207,12 @@ pub(super) mod tests {
         let mut package = package(other.len(), SUM).unwrap();
         package.sha256 = sha256(&other);
         assert_eq!(package.open(&other).unwrap(), program);
+        (package.size, package.sha256) = (LINUX.len(), sha256(LINUX));
+        let program = package.open(LINUX).unwrap();
+        assert_eq!(
+            program,
+            [b"\x7fELF".as_slice(), &b"meow".repeat(40)].concat()
+        );
     }
 
     #[test]

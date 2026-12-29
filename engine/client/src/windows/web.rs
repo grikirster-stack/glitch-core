@@ -4,8 +4,6 @@ use super::{wide, Handle};
 use std::{
     ffi::c_void,
     ptr::{null, null_mut},
-    sync::mpsc::{channel, Receiver, TryRecvError},
-    thread,
 };
 
 #[link(name = "winhttp")]
@@ -78,9 +76,9 @@ const STATUS: u32 = 19 | 0x2000_0000;
 const PATIENCE: i32 = 8_000;
 const LONG_PATIENCE: i32 = 30_000;
 /// Файл канала занимает меньше килобайта. Длиннее — это не он.
-const LONGEST: usize = 1 << 16;
+pub const LONGEST: usize = 1 << 16;
 /// Игра называет себя, как и версия на Godot. Больше в запросе ничего нет (docs/privacy.md).
-const AGENT: &str = "glitch-core-update-check";
+pub const AGENT: &str = "glitch-core-update-check";
 
 /// Дескриптор WinHTTP закроется сам, на каком бы шаге запрос ни оборвался.
 struct Net(Handle);
@@ -115,7 +113,7 @@ fn split(address: &str) -> Option<(bool, &str, u16, &str)> {
 }
 
 /// Файл канала. `None` — сети нет или ответ не тот.
-fn get(address: &str) -> Option<Vec<u8>> {
+pub fn get(address: &str) -> Option<Vec<u8>> {
     load(address, LONGEST, PATIENCE, |_| {})
 }
 
@@ -180,35 +178,6 @@ fn load(
     }
 }
 
-/// Запросы, на которые ещё не ответили. Каждый живёт в своём потоке, и игра их не ждёт.
-#[derive(Default)]
-pub struct Requests(Vec<Receiver<Option<Vec<u8>>>>);
-
-impl Requests {
-    pub fn ask(&mut self, address: &'static str) {
-        let (answer, wait) = channel();
-        // Окно закрыли раньше ответа — отдавать его некому.
-        let ask = move || drop(answer.send(get(address)));
-        if thread::Builder::new().spawn(ask).is_ok() {
-            self.0.push(wait);
-        }
-    }
-
-    /// Один готовый ответ. Внутри `None` — спросить не вышло.
-    pub fn answer(&mut self) -> Option<Option<Vec<u8>>> {
-        for i in 0..self.0.len() {
-            let body = match self.0[i].try_recv() {
-                Ok(body) => body,
-                Err(TryRecvError::Disconnected) => None,
-                Err(TryRecvError::Empty) => continue,
-            };
-            self.0.remove(i);
-            return Some(body);
-        }
-        None
-    }
-}
-
 /// Открыть ссылку в браузере игрока. `false` — не вышло.
 pub fn open(window: Handle, address: &str) -> bool {
     let (verb, address) = (wide("open"), wide(address));
@@ -228,11 +197,6 @@ pub fn open(window: Handle, address: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        io::{Read, Write},
-        net::TcpListener,
-        time::{Duration, Instant},
-    };
 
     #[test]
     fn an_address_is_split_into_its_parts() {
@@ -248,86 +212,5 @@ mod tests {
         ] {
             assert_eq!(split(bad), None, "{bad}");
         }
-    }
-
-    /// Свой маленький сайт на этом же компьютере: отвечает по пути запроса и помнит, что ему прислали.
-    fn site(visits: usize) -> (String, thread::JoinHandle<Vec<String>>) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
-        let serve = move || {
-            let mut asked = Vec::new();
-            for _ in 0..visits {
-                let (mut guest, _) = listener.accept().unwrap();
-                guest
-                    .set_read_timeout(Some(Duration::from_secs(5)))
-                    .unwrap();
-                let mut words = Vec::new();
-                let mut part = [0; 1024];
-                while !words.ends_with(b"\r\n\r\n") {
-                    let read = guest.read(&mut part).unwrap();
-                    assert!(read > 0, "запрос оборвался");
-                    words.extend_from_slice(&part[..read]);
-                }
-                let words = String::from_utf8(words).unwrap();
-                let (code, extra, body) = match words.split(' ').nth(1).unwrap() {
-                    "/moved" => ("302 Found", "Location: /channel\r\n", Vec::new()),
-                    "/channel" => ("200 OK", "", b"{}".to_vec()),
-                    "/long" => ("200 OK", "", vec![b' '; LONGEST + 1]),
-                    _ => ("404 Not Found", "", b"{}".to_vec()),
-                };
-                let head = format!(
-                    "HTTP/1.1 {code}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",
-                    body.len()
-                );
-                guest.write_all(head.as_bytes()).unwrap();
-                // Слишком длинный ответ игра бросает на полпути.
-                let _ = guest.write_all(&body);
-                asked.push(words);
-            }
-            asked
-        };
-        (address, thread::spawn(serve))
-    }
-
-    #[test]
-    fn the_answer_comes_whole_or_not_at_all() {
-        let (address, server) = site(6);
-        assert_eq!(get(&format!("{address}/moved")).unwrap(), b"{}");
-        assert_eq!(get(&format!("{address}/missing")), None);
-        assert_eq!(get(&format!("{address}/long")), None);
-        let mut parts = Vec::new();
-        let long = download(&format!("{address}/long"), LONGEST + 1, |got| {
-            parts.push(got)
-        });
-        assert_eq!(long.unwrap().len(), LONGEST + 1);
-        assert!(parts.is_sorted() && parts.last() == Some(&(LONGEST + 1)));
-        // Тот же ответ приходит и из своего потока.
-        let mut requests = Requests::default();
-        requests.ask(format!("{address}/channel").leak());
-        let start = Instant::now();
-        let body = loop {
-            if let Some(body) = requests.answer() {
-                break body;
-            }
-            assert!(start.elapsed() < Duration::from_secs(20), "ответа нет");
-            thread::sleep(Duration::from_millis(5));
-        };
-        assert_eq!(body.unwrap(), b"{}");
-        assert!(requests.answer().is_none());
-        let asked = server.join().unwrap();
-        // О себе игра говорит только имя проверки: ни версии, ни ника, ни номера профиля.
-        for words in asked {
-            assert!(
-                words.contains(&format!("User-Agent: {AGENT}\r\n")),
-                "{words}"
-            );
-            let known = ["GET ", "Connection:", "User-Agent:", "Host:"];
-            let lines = words.lines().filter(|line| !line.is_empty());
-            for line in lines {
-                assert!(known.iter().any(|start| line.starts_with(start)), "{line}");
-            }
-        }
-        // Сайта больше нет.
-        assert_eq!(get(&address), None);
     }
 }
