@@ -11,6 +11,8 @@ const ASLEEP: u32 = 0x8c8f94;
 const OUT: u32 = 0xd9b3ff;
 const BAR: u32 = 0x292e38;
 const WIDTH: i32 = 40;
+/// Где на телефоне начинается строка дуг: заголовок окна должен кончиться левее.
+pub(super) const PHONE_ARCS: i32 = 184;
 
 impl Scene {
     pub(super) fn draw_progress(&self, canvas: &mut Canvas) {
@@ -18,11 +20,14 @@ impl Scene {
             return;
         }
         let core = &self.world.rainbow;
-        let label = format!("Дуги {}/{}", core.lit(), ARCS.len());
+        let (lit, all) = (core.lit().to_string(), ARCS.len().to_string());
+        let label = self
+            .lang
+            .fill("Дуги {lit}/{all}", &[("lit", &lit), ("all", &all)]);
         // Под «Разложить» на ПК. На телефоне нижняя строка занята ответом,
         // поэтому дуги стоят между заголовком и кнопками, в два ряда.
         let (x, y, arcs, top, gap, size, cat) = if self.phone {
-            (184, 8, 186, 21, 20, 12, 245)
+            (PHONE_ARCS, 8, 186, 21, 20, 12, 245)
         } else {
             (62, 296, 122, 294, 14, 10, 222)
         };

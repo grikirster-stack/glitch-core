@@ -195,7 +195,7 @@ fn first_day_frames() {
     use mur_glitch_core::catalog::balance::{DUSK_START, NIGHT_END, NIGHT_START};
     let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
     std::fs::create_dir_all(&folder).unwrap();
-    for code in ["ru", "en"] {
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
         for home in [Device::Keys, Device::Touch] {
             let mut trip = Trip::new(&format!("day-{code}-{home:?}"), home);
             trip.app.profile.language = code.into();
@@ -241,5 +241,99 @@ fn first_day_frames() {
             trip.live(0.3);
             save(&trip.app, "10-pause");
         }
+    }
+}
+
+/// Окно рюкзака и итоги рассвета — на языке игрока с любой рукой: мышью, пальцем и геймпадом.
+#[test]
+fn the_backpack_and_the_dawn_report_speak_every_language() {
+    use crate::Action;
+    use mur_glitch_core::catalog::balance::NIGHT_END;
+    for code in LANGUAGES {
+        for home in [Device::Keys, Device::Touch, Device::Gamepad] {
+            let mut trip = Trip::new(&format!("bag-{code}-{home:?}"), home);
+            trip.app.profile.language = code.into();
+            trip.app.menu_pick(Free, 1);
+            trip.live(1.0);
+            trip.press(Action::Bag);
+            trip.live(0.3);
+            for step in 0..4 {
+                let left = left_in_russian(&trip.app);
+                assert_eq!(left, Vec::<String>::new(), "{code} {home:?}, рюкзак {step}");
+                trip.press(Action::Right);
+                trip.live(0.2);
+            }
+            trip.press(Action::Close);
+            trip.live(0.3);
+            trip.scene().world_mut_for_tests().clock.time = 1.0 - 0.001;
+            trip.live(1.0);
+            trip.scene().world_mut_for_tests().clock.time = NIGHT_END - 0.001;
+            trip.live(8.0);
+            trip.press(Action::Close);
+            trip.live(0.3);
+            let left = left_in_russian(&trip.app);
+            assert_eq!(left, Vec::<String>::new(), "{code} {home:?}, рассвет");
+        }
+    }
+}
+
+/// Что ещё по-русски в свободной игре на другом языке — список для перевода, а не проверка:
+/// `cargo test russian_left_in_free_play -- --ignored --nocapture`.
+#[test]
+#[ignore = "отчёт для перевода, а не проверка"]
+fn russian_left_in_free_play() {
+    use crate::Action;
+    use mur_glitch_core::catalog::balance::{DUSK_START, NIGHT_END, NIGHT_START};
+    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
+    let mut left = std::collections::BTreeSet::new();
+    for home in [Device::Keys, Device::Touch, Device::Gamepad] {
+        let mut trip = Trip::new(&format!("left-{code}-{home:?}"), home);
+        trip.app.profile.language = code.clone();
+        trip.app.menu_pick(Free, 1);
+        trip.live(1.0);
+        let mut look = |trip: &Trip, place: &str| {
+            for line in drawn(&trip.app).into_iter().filter(|line| russian(line)) {
+                left.insert(format!("{place}\t{line}"));
+            }
+        };
+        look(&trip, "старт");
+        trip.live(20.0);
+        look(&trip, "20 с");
+        let windows = [
+            (Action::Bag, "рюкзак"),
+            (Action::Journal, "журнал"),
+            (Action::Schemes, "схемы"),
+        ];
+        for (action, name) in windows {
+            trip.press(action);
+            trip.live(0.3);
+            look(&trip, name);
+            for page in 1..4 {
+                trip.press(Action::Right);
+                trip.live(0.2);
+                look(&trip, &format!("{name} {page}"));
+            }
+            trip.press(Action::Close);
+            trip.live(0.3);
+        }
+        trip.scene().world_mut_for_tests().clock.time = DUSK_START - 0.002;
+        trip.live(12.0);
+        look(&trip, "сумерки");
+        trip.live(20.0);
+        look(&trip, "сумерки позже");
+        trip.scene().world_mut_for_tests().clock.time = NIGHT_START + 0.05;
+        trip.live(8.0);
+        look(&trip, "ночь");
+        trip.scene().world_mut_for_tests().clock.time = 1.0 - 0.001;
+        trip.live(1.0);
+        trip.scene().world_mut_for_tests().clock.time = NIGHT_END - 0.001;
+        trip.live(8.0);
+        look(&trip, "утро");
+        trip.press(Action::Close);
+        trip.live(0.3);
+        look(&trip, "пауза");
+    }
+    for line in &left {
+        println!("{line}");
     }
 }

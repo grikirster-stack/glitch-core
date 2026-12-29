@@ -111,3 +111,136 @@ ru	en	es	pt	id	tr
 Зеркало раздваивает луч	The mirror splits the beam	El espejo divide el rayo	O espelho divide o raio	Cermin membagi sinar	Ayna ışını ikiye böler
 Задержка {delay} с	Delay {delay} s	Retardo {delay} s	Atraso {delay} s	Penundaan {delay} dtk	Geciktirici {delay} sn
 Мигалка: {on} с горит, {off} с нет	Blinker: {on} s on, {off} s off	Intermitente: {on} s encendido, {off} s apagado	Pisca-pisca: {on} s aceso, {off} s apagado	Lampu kedip: {on} dtk menyala, {off} dtk mati	Flaşör: {on} sn yanık, {off} sn sönük
+# Окно рюкзака и крафта.
+Рюкзак и крафт	Backpack & crafting	Mochila y fabricación	Mochila e criação	Ransel & kerajinan	Çanta ve üretim
+Быстрый ряд	Hotbar	Barra rápida	Barra rápida	Baris cepat	Hızlı sıra
+Верхний ряд - быстрый, LB и RB	Top row - hotbar, LB and RB	Arriba: barra rápida, LB y RB	Em cima: barra rápida, LB e RB	Baris atas - baris cepat, LB dan RB	Üst sıra - hızlı sıra, LB ve RB
+Верхний ряд - быстрый, клавиши 1-0	Top row - hotbar, keys 1-0	Arriba: barra rápida, teclas 1-0	Em cima: barra rápida, teclas 1-0	Baris atas - baris cepat, tombol 1-0	Üst sıra - hızlı sıra, 1-0 tuşları
+Тайник «{name}»	Cache “{name}”	Escondite «{name}»	Esconderijo “{name}”	Simpanan “{name}”	“{name}” zulası
+{chest} с замочком	{chest} with a lock	{chest} con candado	{chest} com cadeado	{chest} bergembok	{chest} (kilitli)
+заперт: чужой сундук	locked: not your chest	cerrado: no es tu cofre	trancado: baú de outro	terkunci: bukan petimu	kilitli: başkasının sandığı
+заперт	locked	cerrado	trancado	terkunci	kilitli
+Сундук не открыт	No chest open	Ningún cofre abierto	Nenhum baú aberto	Tak ada peti terbuka	Açık sandık yok
+Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.	Walk up to a chest or a ruin cache and press E - its slots will appear here. Shift+click moves a stack between the chest and your backpack.	Acércate a un cofre o al escondite de una ruina y pulsa E: sus casillas aparecerán aquí. Shift+clic mueve una pila entre el cofre y la mochila.	Chegue perto de um baú ou esconderijo de ruína e aperte E - os espaços dele aparecem aqui. Shift+clique move uma pilha entre o baú e a mochila.	Dekati peti atau simpanan reruntuhan lalu tekan E - slotnya muncul di sini. Shift+klik memindahkan tumpukan antara peti dan ransel.	Bir sandığa ya da harabe zulasına yaklaş ve E'ye bas - gözleri burada görünür. Shift+tık bir yığını sandıkla çanta arasında taşır.
+Рецепты	Recipes	Recetas	Receitas	Resep	Tarifler
+Крестовина - выбрать. A - сделать.	D-pad - pick. A - make.	Cruceta - elegir. A - hacer.	Direcional - escolher. A - fazer.	D-pad - pilih. A - buat.	Yön tuşları - seç. A - yap.
+Чертежи: {have} из {all}	Blueprints: {have} of {all}	Planos: {have} de {all}	Plantas: {have} de {all}	Cetak biru: {have} dari {all}	Planlar: {have}/{all}
+Разложить по сундукам	Sort into chests	Repartir en cofres	Distribuir nos baús	Rapikan ke peti	Sandıklara dağıt
+Снять замочек	Remove the lock	Quitar el candado	Tirar o cadeado	Lepas gembok	Kilidi çıkar
+Переложить	Move	Mover	Mover	Pindahkan	Taşı
+Бросить	Drop	Tirar	Largar	Buang	At
+Осмотр	Look	Mirar	Olhar	Lihat	İncele
+Это метка	This is the marker	Es la marca	É a marca	Ini tandanya	İşaret bu
+Тап по ячейке - положить	Tap a slot - put it	Toca una casilla - dejar	Toque num espaço - colocar	Ketuk slot - taruh	Göze dokun - koy
+A - положить. X - одну	A - put. X - one	A - dejar. X - una	A - colocar. X - uma	A - taruh. X - satu	A - koy. X - bir tane
+ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить	click - put. right click - one. Q or a click outside - drop	clic - dejar. clic derecho - una. Q o clic fuera - tirar	clique - colocar. clique direito - uma. Q ou clique fora - largar	klik - taruh. klik kanan - satu. Q atau klik di luar - buang	tık - koy. sağ tık - bir tane. Q ya da dışarı tık - at
+В лапе: {name} ×{count}. {way}	In paw: {name} ×{count}. {way}	En la pata: {name} ×{count}. {way}	Na pata: {name} ×{count}. {way}	Di cakar: {name} ×{count}. {way}	Patide: {name} ×{count}. {way}
+Сундук заперт: положить можно, взять - нет	Chest locked: you can put in, not take out	Cofre cerrado: se puede dejar, no sacar	Baú trancado: dá para pôr, não para tirar	Peti terkunci: boleh menaruh, tak boleh mengambil	Sandık kilitli: konabilir, alınamaz
+Тап - взять в лапу. Осмотр - что это	Tap - take in paw. Look - what is it	Toca - tomar con la pata. Mirar - qué es	Toque - pegar na pata. Olhar - o que é	Ketuk - ambil ke cakar. Lihat - apa ini	Dokun - patiye al. İncele - bu ne
+Тап по ячейке переложит всю стопку	Tap a slot to move the whole stack	Toca una casilla para mover toda la pila	Toque num espaço para mover a pilha toda	Ketuk slot untuk memindahkan seluruh tumpukan	Göze dokun, tüm yığın taşınır
+Тап по ячейке или рецепту покажет, что это	Tap a slot or recipe to see what it is	Toca una casilla o receta para ver qué es	Toque num espaço ou receita para ver o que é	Ketuk slot atau resep untuk melihat apa itu	Göze ya da tarife dokun, ne olduğunu gör
+ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить. Q - бросить. E - закрыть	click - take. right click - half. Shift+click - move. Q - drop. E - close	clic - tomar. clic derecho - la mitad. Shift+clic - mover. Q - tirar. E - cerrar	clique - pegar. clique direito - metade. Shift+clique - mover. Q - largar. E - fechar	klik - ambil. klik kanan - separuh. Shift+klik - pindah. Q - buang. E - tutup	tık - al. sağ tık - yarısı. Shift+tık - taşı. Q - at. E - kapat
+A - взять. X - половину. Y - переложить. B - закрыть	A - take. X - half. Y - move. B - close	A - tomar. X - la mitad. Y - mover. B - cerrar	A - pegar. X - metade. Y - mover. B - fechar	A - ambil. X - separuh. Y - pindah. B - tutup	A - al. X - yarısı. Y - taşı. B - kapat
+A - сделать. LB и RB - раздел. B - закрыть	A - make. LB and RB - section. B - close	A - hacer. LB y RB - sección. B - cerrar	A - fazer. LB e RB - seção. B - fechar	A - buat. LB dan RB - bagian. B - tutup	A - yap. LB ve RB - bölüm. B - kapat
+A - нажать. Крестовина - дальше. B - закрыть	A - press. D-pad - next. B - close	A - pulsar. Cruceta - siguiente. B - cerrar	A - apertar. Direcional - próximo. B - fechar	A - tekan. D-pad - berikutnya. B - tutup	A - bas. Yön tuşları - sonraki. B - kapat
+Крестовина - ячейка или рецепт. LB и RB - раздел. B - закрыть	D-pad - slot or recipe. LB and RB - section. B - close	Cruceta - casilla o receta. LB y RB - sección. B - cerrar	Direcional - espaço ou receita. LB e RB - seção. B - fechar	D-pad - slot atau resep. LB dan RB - bagian. B - tutup	Yön tuşları - göz ya da tarif. LB ve RB - bölüm. B - kapat
+Shift+ЛКМ	Shift+click	Shift+clic	Shift+clique	Shift+klik	Shift+tık
+Shift+ЛКМ - убрать в рюкзак	Shift+click - put in backpack	Shift+clic - guardar en la mochila	Shift+clique - guardar na mochila	Shift+klik - simpan ke ransel	Shift+tık - çantaya koy
+Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move to hotbar	Shift+clic - mover a la barra rápida	Shift+clique - mover para a barra rápida	Shift+klik - pindah ke baris cepat	Shift+tık - hızlı sıraya taşı
+Заперто. Ячейки откроет навык «Большой рюкзак»	Locked. The “Big Backpack” skill opens these slots	Cerrado. La habilidad «Mochila grande» abre estas casillas	Trancado. A habilidade “Mochila grande” abre esses espaços	Terkunci. Keahlian “Ransel Besar” membuka slot ini	Kilitli. “Büyük Çanta” yeteneği bu gözleri açar
+Помнит дерево, с которого упало. Посадишь - вырастет помесь этого дерева и тебя.	Remembers the tree it fell from. Plant it - a cross of that tree and you will grow.	Recuerda el árbol del que cayó. Si lo plantas, crecerá una mezcla de ese árbol y tú.	Lembra da árvore de onde caiu. Plante - nasce uma mistura dessa árvore e de você.	Ingat pohon tempatnya jatuh. Tanam - tumbuh campuran pohon itu dan dirimu.	Düştüğü ağacı hatırlar. Dikersen o ağaçla senin bir karışımın büyür.
+Где взять: {source}	Where to get: {source}	Dónde conseguir: {source}	Onde conseguir: {source}	Cara dapat: {source}	Nereden: {source}
+{name} - есть {have}, нужно {need}	{name} - have {have}, need {need}	{name} - tienes {have}, hace falta {need}	{name} - tem {have}, precisa {need}	{name} - ada {have}, perlu {need}	{name} - var {have}, gerek {need}
+Тап без осмотра	Tap without Look	Toca sin Mirar	Toque sem Olhar	Ketuk tanpa Lihat	İncele kapalıyken dokun
+{click} - стопка сразу в рюкзаке	{click} - the stack goes straight to your backpack	{click} - la pila va directa a la mochila	{click} - a pilha vai direto para a mochila	{click} - tumpukan langsung ke ransel	{click} - yığın doğrudan çantaya
+{click} - сделать, сразу в рюкзак	{click} - make it, straight to your backpack	{click} - hacer, directo a la mochila	{click} - fazer, direto para a mochila	{click} - buat, langsung ke ransel	{click} - yap, doğrudan çantaya
+Все подряд	Everything	Todo	Tudo	Semua	Hepsi
+Переложить всё из сундука в рюкзак, что влезет	Move everything that fits from the chest to your backpack	Pasar a la mochila todo lo que quepa del cofre	Passar do baú para a mochila tudo o que couber	Pindahkan semua yang muat dari peti ke ransel	Sandıktan çantaya sığan her şeyi taşı
+Переложить рюкзак в сундук. Верхний ряд останется при тебе	Move your backpack into the chest. The top row stays with you	Pasar la mochila al cofre. La fila de arriba se queda contigo	Passar a mochila para o baú. A fileira de cima fica com você	Pindahkan isi ransel ke peti. Baris atas tetap bersamamu	Çantayı sandığa boşalt. Üst sıra sende kalır
+С замочком работники, прилавок и ракета этот сундук не трогают	With a lock, workers, the stall and the rocket leave this chest alone	Con candado, los trabajadores, el puesto y el cohete no tocan este cofre	Com cadeado, os trabalhadores, a banca e o foguete não mexem neste baú	Dengan gembok, pekerja, kios, dan roket tak menyentuh peti ini	Kilitliyken işçiler, tezgâh ve roket bu sandığa dokunmaz
+Ночью тени идут в налёт на постройки у метки базы. Пока её нет, метка - лагерь	At night the shadows raid the buildings by the base marker. Until there is one, the camp is the marker	De noche las sombras atacan las construcciones junto a la marca de la base. Mientras no la haya, la marca es el campamento	À noite as sombras atacam as construções perto da marca da base. Enquanto não houver uma, a marca é o acampamento	Malam hari bayangan menyerbu bangunan di dekat penanda markas. Selama belum ada, penandanya adalah kemah	Geceleri gölgeler üs işaretinin yanındaki yapılara baskın yapar. İşaret yokken işaret kamptır
+Недостающий груз котолёта уедет на склад сам:	Missing catcopter cargo will go to storage by itself:	La carga que le falta al gatocóptero irá sola al almacén:	A carga que falta ao gatocóptero vai sozinha para o armazém:	Muatan kucingkopter yang kurang akan pergi sendiri ke gudang:	Kedikopterin eksik yükü depoya kendi gider:
+# Печка и котёл.
+Помято налётом: почини камнем	Dented by a raid: fix it with stone	Abollado por el asalto: repáralo con piedra	Amassado pelo ataque: conserte com pedra	Penyok karena serbuan: perbaiki dengan batu	Baskında ezildi: taşla onar
+Мука из колосков, лапками	Flour is made from wheat, by paw	La harina sale del trigo, a mano	A farinha vem do trigo, feita na pata	Tepung dari gandum, dibuat dengan cakar	Un buğdaydan, patiyle yapılır
+Яйца в гнёздах пыхтунов	Eggs are in puffer nests	Los huevos están en los nidos de resoplones	Os ovos estão nos ninhos de bufadores	Telur ada di sarang pendengus	Yumurtalar püf yuvalarında
+Вишни на сакурах	Cherries grow on sakuras	Las cerezas crecen en los sakuras	As cerejas dão nas sakuras	Ceri tumbuh di pohon sakura	Kirazlar sakuralarda
+Яблоки на яблонях	Apples grow on apple trees	Las manzanas crecen en los manzanos	As maçãs dão nas macieiras	Apel tumbuh di pohon apel	Elmalar elma ağaçlarında
+Кокосы на пальмах	Coconuts grow on palms	Los cocos crecen en las palmeras	Os cocos dão nas palmeiras	Kelapa tumbuh di pohon palem	Hindistancevizleri palmiyelerde
+Молоко у коровки-котика	Milk comes from the cow-cat	La leche la da la vaca-gata	O leite vem da vaca-gata	Susu dari sapi-kucing	Süt inek-kediden
+Уголь в земле	Coal is in the ground	El carbón está bajo tierra	O carvão está na terra	Batu bara ada di dalam tanah	Kömür toprağın altında
+Печка полна	Oven full	Horno lleno	Forno cheio	Oven penuh	Fırın dolu
+В котле: {gifts}	In the cauldron: {gifts}	En el caldero: {gifts}	No caldeirão: {gifts}	Di kuali: {gifts}	Kazanda: {gifts}
+Рецепт края: {gifts}	Land recipe: {gifts}	Receta de la tierra: {gifts}	Receita da terra: {gifts}	Resep negeri: {gifts}	Diyar tarifi: {gifts}
+Верных {hits} из {all}: {gifts}	Right {hits} of {all}: {gifts}	Correctos {hits} de {all}: {gifts}	Certos {hits} de {all}: {gifts}	Benar {hits} dari {all}: {gifts}	Doğru {hits}/{all}: {gifts}
+Котёл ждёт три разных дара края	The cauldron waits for three different gifts of the land	El caldero espera tres regalos distintos de la tierra	O caldeirão espera três presentes diferentes da terra	Kuali menunggu tiga hadiah negeri yang berbeda	Kazan diyarın üç farklı armağanını bekliyor
+заложить ещё	add more	añadir más	colocar mais	tambah lagi	daha ekle
+заложить	load	cargar	colocar	masukkan	koy
+забрать последний дар	take the last gift	sacar el último regalo	tirar o último presente	ambil hadiah terakhir	son armağanı al
+положить дар	add a gift	poner un regalo	colocar um presente	masukkan hadiah	armağan koy
+Дары края: {gifts}	Gifts of the land: {gifts}	Regalos de la tierra: {gifts}	Presentes da terra: {gifts}	Hadiah negeri: {gifts}	Diyarın armağanları: {gifts}
+Садовница назвала один дар рецепта: {first}	The gardener named one gift of the recipe: {first}	La jardinera nombró un regalo de la receta: {first}	A jardineira disse um presente da receita: {first}	Tukang kebun menyebut satu hadiah resep: {first}	Bahçıvan tarifin bir armağanını söyledi: {first}
+Из книги рецептов, {land}: {recipe}	From the recipe book, {land}: {recipe}	Del libro de recetas, {land}: {recipe}	Do livro de receitas, {land}: {recipe}	Dari buku resep, {land}: {recipe}	Tarif kitabından, {land}: {recipe}
+Заложено! {bakes} скоро будет готово	Loaded! {bakes} will be ready soon	¡Cargado! {bakes} estará listo pronto	Colocado! {bakes} logo fica pronto	Dimasukkan! {bakes} segera siap	Kondu! {bakes} yakında hazır
+Заложено! {bakes} скоро будет готово. Прежние припасы в рюкзаке	Loaded! {bakes} will be ready soon. The old supplies are in your backpack	¡Cargado! {bakes} estará listo pronto. Las provisiones anteriores están en tu mochila	Colocado! {bakes} logo fica pronto. As provisões antigas estão na mochila	Dimasukkan! {bakes} segera siap. Bahan sebelumnya ada di ransel	Kondu! {bakes} yakında hazır. Önceki malzemeler çantanda
+Заложено! Закладок в запасе: {sets}	Loaded! Batches in stock: {sets}	¡Cargado! Tandas en reserva: {sets}	Colocado! Fornadas na reserva: {sets}	Dimasukkan! Takaran tersimpan: {sets}	Kondu! Yedekte parti: {sets}
+Заложено! Закладок в запасе: {sets}. Прежние припасы в рюкзаке	Loaded! Batches in stock: {sets}. The old supplies are in your backpack	¡Cargado! Tandas en reserva: {sets}. Las provisiones anteriores están en tu mochila	Colocado! Fornadas na reserva: {sets}. As provisões antigas estão na mochila	Dimasukkan! Takaran tersimpan: {sets}. Bahan sebelumnya ada di ransel	Kondu! Yedekte parti: {sets}. Önceki malzemeler çantanda
+Не хватает: {lack}. {place}	Missing: {lack}. {place}	Falta: {lack}. {place}	Falta: {lack}. {place}	Kurang: {lack}. {place}	Eksik: {lack}. {place}
+Не хватает: {lack}	Missing: {lack}	Falta: {lack}	Falta: {lack}	Kurang: {lack}	Eksik: {lack}
+Котёл закипел! Сейчас узнаем, что вышло	The cauldron is boiling! Let's see what comes out	¡El caldero hierve! Ahora veremos qué sale	O caldeirão ferveu! Vamos ver o que saiu	Kuali mendidih! Kita lihat hasilnya	Kazan kaynadı! Bakalım ne çıkacak
+В котле: {gifts}. Нужны три	In the cauldron: {gifts}. Three are needed	En el caldero: {gifts}. Hacen falta tres	No caldeirão: {gifts}. Precisa de três	Di kuali: {gifts}. Perlu tiga	Kazanda: {gifts}. Üç tane gerek
+Это дар другого края: {land}	That's a gift of another land: {land}	Es un regalo de otra tierra: {land}	É presente de outra terra: {land}	Ini hadiah negeri lain: {land}	Bu başka bir diyarın armağanı: {land}
+В котёл кладут: {gifts}	Into the cauldron go: {gifts}	En el caldero se pone: {gifts}	No caldeirão vai: {gifts}	Ke kuali dimasukkan: {gifts}	Kazana konur: {gifts}
+Рецепт края найден! Держи: {potion}	Land recipe found! Here you go: {potion}	¡Receta de la tierra encontrada! Toma: {potion}	Receita da terra encontrada! Tome: {potion}	Resep negeri ditemukan! Ini dia: {potion}	Diyar tarifi bulundu! Al: {potion}
+Рецепт края найден! Его покажет котёл	Land recipe found! The cauldron will show it	¡Receta de la tierra encontrada! El caldero la mostrará	Receita da terra encontrada! O caldeirão vai mostrar	Resep negeri ditemukan! Kuali akan menunjukkannya	Diyar tarifi bulundu! Kazan gösterecek
+Готово: {potion}	Ready: {potion}	Listo: {potion}	Pronto: {potion}	Siap: {potion}	Hazır: {potion}
+Пуф! Бурда: ни одного верного дара	Poof! Slop: not one right gift	¡Puf! Un mejunje: ningún regalo correcto	Puf! Uma gororoba: nenhum presente certo	Puf! Ramuan gagal: tak satu pun hadiah benar	Puf! Bulamaç: hiç doğru armağan yok
+Пуф! Не то: верный дар только один	Poof! Not quite: only one right gift	¡Puf! No es eso: solo un regalo correcto	Puf! Não é isso: só um presente certo	Puf! Bukan itu: hanya satu hadiah benar	Puf! Olmadı: yalnızca bir armağan doğru
+Пуф! Почти: верных два, замени один	Poof! Almost: two are right, swap one	¡Puf! Casi: dos correctos, cambia uno	Puf! Quase: dois certos, troque um	Puf! Hampir: dua benar, ganti satu	Puf! Az kaldı: ikisi doğru, birini değiştir
+# Хозяйство: грядка, пресс, бочка, сирена, росток света, фонарик, раздатчик.
+Лоток грядки полон	The bed's tray is full	La bandeja del bancal está llena	A bandeja do canteiro está cheia	Baki bedengan penuh	Yatağın tablası dolu
+Грядке нужен белый луч	The bed needs a white beam	El bancal necesita un rayo blanco	O canteiro precisa de um raio branco	Bedengan perlu sinar putih	Yatağa beyaz ışın gerek
+Волокно растёт: {percent} %	Fiber growing: {percent} %	La fibra crece: {percent} %	A fibra cresce: {percent} %	Serat tumbuh: {percent} %	Lif büyüyor: %{percent}
+Пресс работает: {percent} %	Press working: {percent} %	La prensa trabaja: {percent} %	A prensa trabalha: {percent} %	Mesin pres bekerja: {percent} %	Pres çalışıyor: %{percent}
+В бочке воды {left} из {all} вёдер	Water in the barrel: {left} of {all} buckets	Agua en el barril: {left} de {all} cubos	Água no barril: {left} de {all} baldes	Air di tong: {left} dari {all} ember	Fıçıda su: {left}/{all} kova
+Сирена заряжена	Siren charged	Sirena cargada	Sirene carregada	Sirene terisi	Siren dolu
+Сирена заряжается: {left} с	Siren charging: {left} s	Sirena cargando: {left} s	Sirene carregando: {left} s	Sirene mengisi: {left} dtk	Siren doluyor: {left} sn
+Раскрылся {color} цветок	A {color} flower opened	Flor abierta: {color}	Flor aberta: {color}	Bunga mekar: {color}	Çiçek açtı: {color}
+Росток растёт под {beam} лучом: {percent} %	The sprout grows under the {beam} beam: {percent} %	El brote crece bajo el rayo {beam}: {percent} %	O broto cresce sob o raio {beam}: {percent} %	Tunas tumbuh di bawah sinar {beam}: {percent} %	Filiz {beam} ışın altında büyüyor: %{percent}
+красным	red	rojo	vermelho	merah	kırmızı
+зелёным	green	verde	verde	hijau	yeşil
+жёлтым	yellow	amarillo	amarelo	kuning	sarı
+синим	blue	azul	azul	biru	mavi
+пурпурным	purple	magenta	magenta	ungu	mor
+голубым	sky blue	celeste	celeste	biru muda	turkuaz
+белым	white	blanco	branco	putih	beyaz
+Росток ждёт луч: {percent} %	The sprout waits for a beam: {percent} %	El brote espera un rayo: {percent} %	O broto espera um raio: {percent} %	Tunas menunggu sinar: {percent} %	Filiz ışın bekliyor: %{percent}
+Фонарик светит: {color}	Lantern shines: {color}	El farolillo brilla: {color}	A lanterninha brilha: {color}	Lentera bersinar: {color}	Fener yanıyor: {color}
+Фонарик пуст: вложи лепесток	Lantern empty: put in a petal	Farolillo vacío: pon un pétalo	Lanterninha vazia: coloque uma pétala	Lentera kosong: masukkan kelopak	Fener boş: bir taç yaprağı koy
+Сундук рядом чужой	The chest nearby isn't yours	El cofre de al lado no es tuyo	O baú ao lado não é seu	Peti di dekat sini bukan milikmu	Yandaki sandık senin değil
+Сундук рядом пуст	The chest nearby is empty	El cofre de al lado está vacío	O baú ao lado está vazio	Peti di dekat sini kosong	Yandaki sandık boş
+Раздатчик ждёт: {name} у носика	Dispenser waiting: {name} at the spout	El dispensador espera: {name} en la boquilla	O dispensador espera: {name} no bico	Dispenser menunggu: {name} di corong	Dağıtıcı bekliyor: {name} ağızda
+Дарит вещь любому	Gives an item to anyone	Regala un objeto a cualquiera	Dá um item para qualquer um	Memberi barang kepada siapa saja	Herkese eşya verir
+Бросает вещь по лучу	Throws an item on a beam	Lanza un objeto con el rayo	Joga um item com o raio	Melempar barang saat ada sinar	Işın gelince eşya atar
+набрать ведро	fill a bucket	llenar un cubo	encher um balde	isi ember	kova doldur
+включить	turn on	encender	ligar	nyalakan	aç
+сорвать лепестки	pick the petals	arrancar los pétalos	colher as pétalas	petik kelopak	taç yapraklarını kopar
+вложить лепесток	put in a petal	poner un pétalo	colocar uma pétala	masukkan kelopak	taç yaprağı koy
+снять цветок	take the flower off	quitar la flor	tirar a flor	lepas bunga	çiçeği çıkar
+повязать цветок	tie on a flower	atar una flor	amarrar uma flor	ikat bunga	çiçek bağla
+обнулить счёт	reset the score	poner el marcador a cero	zerar o placar	nolkan skor	skoru sıfırla
+сыграть	play	tocar	tocar	mainkan	çal
+нажать	press	pulsar	apertar	tekan	bas
+Пресс ждёт волокно	Press waiting for fiber	La prensa espera fibra	A prensa espera fibra	Mesin pres menunggu serat	Pres lif bekliyor
+Пресс работает	Press working	La prensa trabaja	A prensa trabalha	Mesin pres bekerja	Pres çalışıyor
+Пресс: панели некуда класть	Press: no room for panels	Prensa: no hay dónde poner los paneles	Prensa: sem lugar para os painéis	Mesin pres: tak ada tempat untuk panel	Pres: paneller için yer yok
+Пресс: волокно не с той стороны	Press: fiber on the wrong side	Prensa: la fibra está del lado equivocado	Prensa: fibra do lado errado	Mesin pres: serat di sisi yang salah	Pres: lif yanlış tarafta
+# Итоги рассвета, дуги ядра, цены лавки.
+всё	all	todo	tudo	semua	tümü
+Дуги {lit}/{all}	Arcs {lit}/{all}	Arcos {lit}/{all}	Arcos {lit}/{all}	Busur {lit}/{all}	Yaylar {lit}/{all}
+Сегодня — {text}  {have}/{need}	Today — {text}  {have}/{need}	Hoy — {text}  {have}/{need}	Hoje — {text}  {have}/{need}	Hari ini — {text}  {have}/{need}	Bugün — {text}  {have}/{need}
+{n} рыбку	{n} fish	{n} pez	{n} peixe	{n} ikan	{n} balık
+{n} рыбки	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
+{n} рыбок	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
++{earned} — всего {fish}	+{earned} — {fish} in total	+{earned} — {fish} en total	+{earned} — {fish} no total	+{earned} — total {fish}	+{earned} — toplam {fish}
++{earned} — на этой карте {fish}	+{earned} — {fish} on this map	+{earned} — {fish} en este mapa	+{earned} — {fish} neste mapa	+{earned} — {fish} di peta ini	+{earned} — bu haritada {fish}

@@ -145,7 +145,15 @@ impl Scene {
         let plan = self.plan();
         let Area(x, y, wide, tall) = plan.frame;
         crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
-        canvas.label(x + 8, y + 10, plan.big, "Рюкзак и крафт", TITLE);
+        let head = self.lang.text("Рюкзак и крафт");
+        // На телефоне справа от заголовка дуги ядра: длинный перевод пишем мельче.
+        let room = super::progress::PHONE_ARCS - 8 - x;
+        let big = if self.phone && text::width(head, plan.big) > room {
+            1
+        } else {
+            plan.big
+        };
+        canvas.label(x + 8, y + 10 + (plan.big - big) * 3, big, head, TITLE);
         self.draw_captions(canvas);
         let request = self
             .opened_request()
@@ -192,7 +200,12 @@ impl Scene {
             Device::Gamepad => "Верхний ряд - быстрый, LB и RB",
             _ => "Верхний ряд - быстрый, клавиши 1-0",
         };
-        over(canvas, plan.bag(world.bag.hotbar(), 0), row, DIM);
+        over(
+            canvas,
+            plan.bag(world.bag.hotbar(), 0),
+            self.lang.text(row),
+            DIM,
+        );
         let opened = world.opened().map(|i| &world.buildings[i]);
         if let Some(building) = opened {
             let mut words = match building.kind {
@@ -208,23 +221,25 @@ impl Scene {
             if building.chest.as_ref().is_some_and(|chest| chest.locked) {
                 words += " с замочком";
             }
+            let mut words = self.lang.shown(&words).into_owned();
             if world.opens_foreign() {
                 let room = if phone { 392 } else { 222 };
-                let whole = format!("{words} · заперт: чужой сундук");
+                let locked = self.lang.text("заперт: чужой сундук");
+                let whole = format!("{words} · {locked}");
                 words = if text::width(&whole, plan.big) <= room {
                     whole
                 } else {
-                    words + " · заперт"
+                    format!("{words} · {}", self.lang.text("заперт"))
                 };
             }
             over(canvas, plan.chest(0), &words, CHEST);
         } else if !phone {
             let area @ Area(x, y, ..) = plan.chest(0);
             let color = blend(PAPER, CHEST, 180);
-            over(canvas, area, "Сундук не открыт", color);
+            over(canvas, area, self.lang.text("Сундук не открыт"), color);
             let hint = "Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся \
                         здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
-            let hint = self.labels().line(hint);
+            let hint = self.tell(hint);
             canvas.rows((x, y + 6), plan.big, &wrap(&hint, 36), DIM);
         }
         let boxed = self.opened_box().is_some();
@@ -235,8 +250,10 @@ impl Scene {
         if phone && opened.is_some() {
             // У ящика заказа тут его строки.
             if !boxed && self.opened_request().is_none() {
-                let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
-                canvas.rows((x, 246), plan.big, &wrap(words, 32), DIM);
+                let words = self
+                    .lang
+                    .shown("Чтобы мастерить, закрой сундук и открой рюкзак.");
+                canvas.rows((x, 246), plan.big, &wrap(&words, 32), DIM);
             }
             return;
         }
@@ -252,6 +269,7 @@ impl Scene {
         let named = hot.map(|(_, &(section, count))| (section, count)).next();
         let (section, count) = named.unwrap_or((window.section, listed));
         let name = section.map_or("всё", |section| section.def().name);
+        let (head, name) = (self.lang.text(head), self.lang.text(name));
         let head = format!("{head}: {name}, {count}");
         if phone {
             // Наверху места нет: раздел назовёт строка под списком.
@@ -263,13 +281,14 @@ impl Scene {
             } else {
                 "Наведи - что нужно. Клик - сделать."
             };
-            canvas.label(x, 34, 1, way, DIM);
+            canvas.label(x, 34, 1, &self.lang.shown(way), DIM);
         }
         if listed == 0 {
             let words = "Пока пусто. Накопай камень и глину - тут появится рецепт горелки. Каждая \
                          новая находка открывает новый рецепт.";
+            let words = self.lang.shown(words);
             let columns = plan.line.2 / text::width("О", plan.big);
-            let rows = wrap(words, columns as usize);
+            let rows = wrap(&words, columns as usize);
             canvas.rows((x, y + 4), plan.big, &rows, DIM);
         }
         if !world.is_workshop() {
@@ -277,7 +296,11 @@ impl Scene {
             let have = BLUEPRINT_ORDER
                 .iter()
                 .filter(|&&item| known.has_blueprint(item));
-            let plans = format!("Чертежи: {} из {}", have.count(), BLUEPRINT_ORDER.len());
+            let (have, all) = (have.count().to_string(), BLUEPRINT_ORDER.len().to_string());
+            let plans = self.lang.fill(
+                "Чертежи: {have} из {all}",
+                &[("have", &have), ("all", &all)],
+            );
             let right = x + plan.line.2 - text::width(&plans, 1);
             let under = y + plan.lines as i32 * plan.step + 2;
             canvas.label(right, under, 1, &plans, HEAD);
@@ -397,7 +420,7 @@ impl Scene {
             }
             right -= 4;
         }
-        let name = catalog.item_name(item);
+        let name = self.lang.text(catalog.item_name(item));
         let name = if count > 1 {
             format!("{name} ×{count}")
         } else {
@@ -408,8 +431,9 @@ impl Scene {
         let low = y + (tall - plan.tall()) / 2;
         canvas.label(left, low, plan.big, &name, color);
         let after = left + text::width(&name, plan.big) + 6;
-        if is_goal && after + text::width("цель", 1) <= right {
-            canvas.label(after, low + plan.tall() - 7, 1, "цель", CHEST);
+        let goal = self.lang.text("цель");
+        if is_goal && after + text::width(goal, 1) <= right {
+            canvas.label(after, low + plan.tall() - 7, 1, goal, CHEST);
         }
     }
 
@@ -436,7 +460,15 @@ impl Scene {
             }
             None => {
                 let color = if on { TEXT } else { DIM };
-                canvas.centred(area, self.plan().big, "всё", color);
+                let words = self.lang.text("всё");
+                // Длинное слово перевода пишем мельче, чтобы осталось на кнопке.
+                let big = self.plan().big;
+                let big = if text::width(words, big) <= wide - 2 {
+                    big
+                } else {
+                    1
+                };
+                canvas.centred(area, big, words, color);
             }
         }
     }
@@ -480,6 +512,7 @@ impl Scene {
             _ if phone => ("Закрыть", true),
             _ => ("×", true),
         };
+        let words = &self.lang.shown(words);
         // Жёлтая — отсюда закрывается целая строка груза.
         let gold = spot == Spot::Send && self.closes_line() == Some(true);
         if gold {
@@ -533,9 +566,9 @@ impl Scene {
         let (plan, phone) = (self.plan(), self.phone);
         let Area(x, y, wide, tall) = plan.frame;
         let (told, tone, left) = &self.window.told;
-        let told = (*left > 0.).then_some(told);
+        let told = (*left > 0.).then(|| self.lang.shown(told));
         let letters = (wide - 16) / text::width("О", plan.big);
-        if let Some(told) = told.filter(|_| !phone) {
+        if let Some(told) = told.as_deref().filter(|_| !phone) {
             let rows = wrap(told, letters as usize);
             for (row, words) in (0..2).zip(&rows) {
                 canvas.label(x + 8, y + tall - 26 + row * 13, 1, words, *tone);
@@ -572,14 +605,17 @@ impl Scene {
         };
         if phone {
             // Крупной строке нужно всё место внизу, и ответ важнее подсказки.
-            let (words, color) = told.map_or((&words, color), |told| (told, *tone));
+            let words = self.lang.shown(&words);
+            let (words, color) = told
+                .as_deref()
+                .map_or((&words[..], color), |told| (told, *tone));
             let rows = wrap(words, letters as usize);
             canvas.rows((x + 8, y + tall - 38), plan.big, &rows, color);
         } else {
             // Слова для геймпада уже называют его кнопки.
             let words = match self.device {
-                Device::Keys => self.labels().line(&words),
-                _ => words,
+                Device::Keys => self.tell(&words),
+                _ => self.lang.shown(&words).into_owned(),
             };
             canvas.label(x + 8, y + tall - 13, 1, &words, color);
         }
@@ -616,8 +652,7 @@ impl Scene {
         let world = &self.world;
         let catalog = &world.catalog;
         let mut lines = Vec::new();
-        let labels = self.labels();
-        let mut say = |words: &str, color| lines.push((labels.line(words), color));
+        let mut say = |words: &str, color| lines.push((self.tell(words), color));
         match spot {
             Spot::Cell(slot) => {
                 let opened = world.opened().map(|i| &world.buildings[i]);
