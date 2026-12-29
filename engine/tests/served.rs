@@ -83,7 +83,7 @@ fn play(world: &mut GameWorld, crossings: Vec<Crossing>, step: u32) {
             Crossing::Join(_) if world.is_served() && world.uid_of(0) == 0 => 1,
             Crossing::Join(_) => count + 1,
             Crossing::Part(_) => count - 1,
-            Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => count,
+            _ => count,
         });
     let turn = Turn {
         unix: 1_800_000_000,
@@ -258,11 +258,20 @@ fn an_autosave_does_not_empty_the_paw_and_the_item_comes_back_just_once() {
 
 /// Сказать своим текстом от котика на этом месте. В ответе — что услышали все.
 fn say(world: &mut GameWorld, who: usize, words: &str) -> Option<String> {
+    speak(world, who, Words::Text(Line::new(words)))
+}
+
+/// То же готовой фразой.
+fn phrase(world: &mut GameWorld, who: usize, number: u8) -> Option<String> {
+    speak(world, who, Words::Phrase(number))
+}
+
+fn speak(world: &mut GameWorld, who: usize, words: Words) -> Option<String> {
     let turn = Turn {
         unix: 1_800_000_000,
         inputs: vec![Input::default(); world.players()],
         crossings: Vec::new(),
-        deeds: vec![(who, Command::Say(Words::Text(Line::new(words))))],
+        deeds: vec![(who, Command::Say(words))],
     };
     let done = world.take_turn(&turn);
     world.share_turn();
@@ -281,7 +290,7 @@ fn notes_of(world: &mut GameWorld, who: usize) -> Vec<String> {
 }
 
 #[test]
-fn the_moderator_purrs_one_cat_in_every_world_and_tells_only_him() {
+fn a_resting_censor_closes_own_words_in_every_world_and_one_cat_is_told_alone() {
     let mut worlds = [served(), served()];
     for world in &mut worlds {
         play(world, join(11, "Мура"), 0);
@@ -292,17 +301,16 @@ fn the_moderator_purrs_one_cat_in_every_world_and_tells_only_him() {
     }
     let [one, two] = &mut worlds;
     let (mura, pushok) = (one.seat_of(11).unwrap(), one.seat_of(12).unwrap());
-    assert_eq!(
-        say(one, mura, "пойдём строить дом").as_deref(),
-        Some("пойдём строить дом")
-    );
-    let note = "Так говорить в игре нельзя. Десять минут твои слова будут мурчанием";
+    let words = "пойдём строить дом";
+    assert_eq!(say(one, mura, words).as_deref(), Some(words));
+    assert_eq!(say(two, mura, words).as_deref(), Some(words));
+
+    // Цензор замолчал. Свой текст закрыт у всех, а что сказано одному, остальные не слышат.
+    let note = "Так говорить в игре не надо: котики тут дружат";
     for world in [&mut *one, &mut *two] {
-        play(
-            world,
-            vec![Crossing::Purr(11, 600), Crossing::Tell(11, note.into())],
-            200,
-        );
+        let told = Crossing::Tell(11, note.into());
+        play(world, vec![Crossing::Rest(true), told], 200);
+        assert!(world.is_text_resting());
     }
     assert!(notes_of(one, mura).iter().any(|said| said == note));
     assert!(!notes_of(one, pushok).iter().any(|said| said == note));
@@ -311,22 +319,41 @@ fn the_moderator_purrs_one_cat_in_every_world_and_tells_only_him() {
             play(world, Vec::new(), step);
         }
     }
-    // Слова замурлыканного одинаково мурчат у всех, а друга слышно словами.
-    let purred = say(one, mura, "а давай лучше копать");
-    assert_eq!(purred, say(two, mura, "а давай лучше копать"));
-    assert!(purred.is_some_and(|heard| heard != "а давай лучше копать"));
-    assert_eq!(say(one, pushok, "давай").as_deref(), Some("давай"));
-    // Владелец снял срок: слова снова слышны.
-    for (step, world) in [&mut *one, &mut *two].into_iter().enumerate() {
-        play(world, vec![Crossing::Purr(11, 0)], 900 + step as u32);
+    for world in [&mut *one, &mut *two] {
+        assert_eq!(say(world, mura, "а давай лучше копать"), None);
+        let rest = "Кот-цензор отдыхает. Пока говори готовыми фразами";
+        assert!(notes_of(world, mura).iter().any(|said| said == rest));
+        assert_eq!(phrase(world, pushok, 0).as_deref(), Some("Привет!"));
     }
-    for step in 901..1300 {
-        for world in [&mut *one, &mut *two] {
-            play(world, Vec::new(), step);
-        }
+    assert_eq!(one.digest(), two.digest());
+    // Кто войдёт сейчас, узнает об этом из снимка.
+    let late = GameWorld::from_snapshot(&one.snapshot()).unwrap();
+    assert!(late.is_text_resting());
+
+    // Вернулся — и слова снова слышны.
+    for world in [&mut *one, &mut *two] {
+        play(world, vec![Crossing::Rest(false)], 900);
+        assert_eq!(
+            say(world, mura, "ура снова слышно").as_deref(),
+            Some("ура снова слышно")
+        );
     }
-    assert_eq!(
-        say(one, mura, "ура снова слышно").as_deref(),
-        Some("ура снова слышно")
-    );
+    assert_eq!(one.digest(), two.digest());
+}
+
+#[test]
+fn what_the_server_let_through_leaves_no_trace_in_the_world() {
+    let mut worlds = [served(), served()];
+    for world in &mut worlds {
+        play(world, join(11, "Мура"), 0);
+    }
+    let [one, two] = &mut worlds;
+    let words = vec![
+        Crossing::Say(11, 7, "пойдём копать".into()),
+        Crossing::Mend(7, "мур мрр".into()),
+        Crossing::Say(99, 8, "его тут нет".into()),
+    ];
+    play(one, words, 1);
+    play(two, Vec::new(), 1);
+    assert_eq!(one.digest(), two.digest());
 }

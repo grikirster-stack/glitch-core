@@ -20,10 +20,22 @@ pub enum Crossing {
     Part(i64),
     /// Сервер говорит всем: скажем, что сейчас перезапустится.
     Notice(String),
-    /// Модератор сервера: столько секунд свой текст этого котика слышен мурчанием. Ноль снимает срок.
-    Purr(i64, u32),
     /// Сказать одному котику, остальные не услышат.
     Tell(i64, String),
+    /// Котик говорит своими словами, а что из них услышат, уже решил сервер: фильтр, цензор, срок мурчания
+    /// (ADR-014, § 3.6). Второе — номер реплики для [`Crossing::Mend`]. Слова показывает клиент, мир их не хранит.
+    Say(i64, u64, String),
+    /// Реплика с этим номером теперь звучит так: цензор ответил позже, чем её услышали.
+    Mend(u64, String),
+    /// Цензор сервера замолчал или вернулся: `true` — свой текст закрыт.
+    Rest(bool),
+}
+
+impl Crossing {
+    /// Сдвигаются ли от этого места в ходе. Остальное — только слова.
+    pub fn moves_seats(&self) -> bool {
+        matches!(self, Self::Join(_) | Self::Part(_))
+    }
 }
 
 /// Всё, что случилось с игроками за один шаг мира.
@@ -54,8 +66,9 @@ impl GameWorld {
             match crossing {
                 Crossing::Join(guest) => drop(self.join(Guest::clone(guest))),
                 Crossing::Part(uid) => self.part(*uid),
-                Crossing::Purr(uid, seconds) => self.talk.purr(*uid, f64::from(*seconds)),
+                Crossing::Rest(rests) => self.talk.rests = *rests,
                 Crossing::Notice(_) | Crossing::Tell(..) => {}
+                Crossing::Say(..) | Crossing::Mend(..) => {}
             }
         }
         // Выход последнего — ещё сетевой ход, но не шаг игры. Сторож не подбирает вещи и не будит тени.

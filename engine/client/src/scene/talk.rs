@@ -5,7 +5,7 @@ use super::{bag::Wish, crew::lift, folk::Bubble, Scene, FULL_ROWS};
 use crate::screen::Device;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    chat::{Line, Mode, Words},
+    chat::{clean, Line, Mode, Words, LONGEST},
     godot::{Dictionary, Variant},
     math::Vec2,
     world::{Command, Speech, STEP},
@@ -24,13 +24,15 @@ pub(super) struct Message {
     pub nick: String,
     pub text: String,
     pub is_own: bool,
+    /// Номер реплики у сервера: по нему её поправят. Ноль — поправок не будет.
+    n: u64,
 }
 
 #[derive(Default)]
 pub(super) struct Talks {
     pub history: Vec<Message>,
-    /// Что сейчас над котиками, по номерам профилей.
-    bubbles: Vec<(i64, Speech)>,
+    /// Что сейчас над котиками: номер профиля и номер реплики.
+    bubbles: Vec<(i64, u64, Speech)>,
     /// Уже подсказали, как открыть чат.
     hinted: bool,
 }
@@ -39,6 +41,13 @@ pub(super) struct Talks {
 impl Talks {
     pub fn count(&self) -> usize {
         self.bubbles.len()
+    }
+
+    /// Что сейчас написано над этим котиком.
+    pub fn over(&self, uid: i64) -> Option<&str> {
+        let mut bubbles = self.bubbles.iter();
+        let bubble = bubbles.find(|(known, ..)| *known == uid);
+        bubble.map(|(.., speech)| speech.text.as_str())
     }
 }
 
@@ -76,6 +85,41 @@ impl Scene {
             Words::Phrase(_) => Mode::Phrases,
             Words::Text(_) => Mode::Text,
         };
+        self.show_talk(who, least, 0, text);
+    }
+
+    /// То же, но что услышат, решил сервер. Фильтруем и сами: он мог быть и чужим.
+    pub(super) fn hear_line(&mut self, uid: i64, n: u64, text: &str) {
+        let text = clean(text, LONGEST).text;
+        if let Some(who) = self.world.seat_of(uid).filter(|_| !text.is_empty()) {
+            self.show_talk(who, Mode::Text, n, text);
+        }
+    }
+
+    /// Цензор ответил позже, чем реплику `n` услышали: её слова меняются везде, где они ещё видны.
+    pub(super) fn mend_talk(&mut self, n: u64, text: &str) {
+        let text = clean(text, LONGEST).text;
+        let Some(party) = &mut self.party else { return };
+        let talks = &mut party.talks;
+        let mut history = talks.history.iter_mut().rev();
+        let Some(message) = history.find(|message| n != 0 && message.n == n) else {
+            return;
+        };
+        let old = std::mem::replace(&mut message.text, text.clone());
+        let note = |words: &str| format!("{}: {words}", message.nick);
+        let (old, new) = (note(&old), note(&text));
+        let mut bubbles = talks.bubbles.iter_mut();
+        if let Some((.., speech)) = bubbles.find(|(_, known, _)| *known == n) {
+            // Новые слова читают заново.
+            speech.left = speech.left.max(lasts(&text));
+            speech.text = text;
+        }
+        if self.notes.replace(&old, &new) {
+            self.arrange_notes();
+        }
+    }
+
+    fn show_talk(&mut self, who: usize, least: Mode, n: u64, text: String) {
         let uid = self.world.uid_of(who);
         if self.chat_mode() < least || self.unheard.contains_key(&uid) {
             return;
@@ -86,13 +130,13 @@ impl Scene {
         );
         let Some(party) = &mut self.party else { return };
         let talks = &mut party.talks;
-        talks.bubbles.retain(|(known, _)| *known != uid);
+        talks.bubbles.retain(|(known, ..)| *known != uid);
         let speech = Speech {
             age: 0.,
             left: lasts(&text),
             text: text.clone(),
         };
-        talks.bubbles.push((uid, speech));
+        talks.bubbles.push((uid, n, speech));
         // Свои слова видно над котиком, а друг мог сказать и издалека.
         let note = (!is_own).then(|| format!("{nick}: {text}"));
         talks.history.push(Message {
@@ -100,6 +144,7 @@ impl Scene {
             nick,
             text,
             is_own,
+            n,
         });
         let extra = talks.history.len().saturating_sub(HISTORY);
         talks.history.drain(..extra);
@@ -114,10 +159,10 @@ impl Scene {
         let is_open = self.can_chat();
         let Some(party) = &mut self.party else { return };
         let talks = &mut party.talks;
-        for (_, speech) in &mut talks.bubbles {
+        for (.., speech) in &mut talks.bubbles {
             (speech.age, speech.left) = (speech.age + STEP, speech.left - STEP);
         }
-        talks.bubbles.retain(|(_, speech)| speech.left > 0.);
+        talks.bubbles.retain(|(.., speech)| speech.left > 0.);
         if is_open && !std::mem::replace(&mut talks.hinted, true) {
             self.say(match self.device {
                 Device::Keys => "T - сказать друзьям",
@@ -131,7 +176,7 @@ impl Scene {
         let Some(party) = &self.party else { return };
         // Котики часто стоят рядом: новое облачко встаёт над головой, прежние — выше него.
         let mut placed: Vec<Rect> = Vec::new();
-        for (uid, speech) in party.talks.bubbles.iter().rev() {
+        for (uid, _, speech) in party.talks.bubbles.iter().rev() {
             let at = self.whereabouts(*uid);
             let Some(at) = at.filter(|at| frame.contains(at.x, at.y)) else {
                 continue;

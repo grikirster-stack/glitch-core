@@ -1,7 +1,8 @@
 //! Мир и сеть вместе: сервер играет ходы, пока есть кому играть.
 
+use crate::Moderation;
 use mur_glitch_core::{
-    chat::Words,
+    chat::{Line, Words},
     godot::Variant,
     world::{Command, Crossing, GameWorld, Input, Outcome},
 };
@@ -32,6 +33,8 @@ pub enum News {
     Save(&'static str),
     /// Котик с этим номером профиля сказал, и так его услышали все. `true` — готовой фразой. В журнал не идёт.
     Heard(i64, bool, String),
+    /// Котик хочет сказать это своими словами. Пока не услышал никто: слово за [`crate::Moderation::ask`].
+    Asks(i64, Line),
     /// Игрок пожаловался, и жалобу надо записать. Мир о ней не узнаёт.
     Report(Complaint),
 }
@@ -44,8 +47,19 @@ pub struct Complaint {
     pub on: i64,
     pub on_nick: String,
     pub reason: Reason,
-    /// Его слова, на которые жалуются, как их слышали все. `None` — таких сервер не слышал: жалоба на котика.
-    pub said: Option<String>,
+    /// Его слова, на которые жалуются, как их слышали все, и номер реплики в окне разговора (ноль — неизвестен).
+    /// `None` — таких слов сервер не слышал: жалоба на котика.
+    pub said: Option<(u64, String)>,
+}
+
+/// Реплика, какой её услышали все.
+#[derive(Clone)]
+struct Said {
+    uid: i64,
+    nick: String,
+    text: String,
+    /// Её номер в окне разговора, ноль — неизвестен.
+    n: u64,
 }
 
 pub struct Hall {
@@ -59,8 +73,8 @@ pub struct Hall {
     day: i64,
     /// Шагов с последней записи.
     unsaved: u32,
-    /// Последние реплики: кто, под каким ником и что услышали все. Только в памяти.
-    said: VecDeque<(i64, String, String)>,
+    /// Последние реплики. Только в памяти.
+    said: VecDeque<Said>,
     /// Счёт жалоб по номерам профилей. Перезаход его не обнуляет.
     quotas: VecDeque<(i64, Quota)>,
 }
@@ -80,6 +94,12 @@ impl Hall {
             said: VecDeque::new(),
             quotas: VecDeque::new(),
         }
+    }
+
+    /// Что услышат из своего текста гостей, дальше решает модератор ([`Hall::consult`]). Без него текст идёт в ход
+    /// сразу, и фильтрует его каждый мир сам.
+    pub fn keep_text(&mut self) {
+        self.host.keep_text();
     }
 
     /// Прошёл шаг, `unix` — который сейчас час.
@@ -105,10 +125,13 @@ impl Hall {
                     let is_phrase = matches!(words, Words::Phrase(_));
                     let uid = self.world.uid_of(who);
                     let nick = self.world.nick_of(who).to_owned();
-                    if self.said.len() >= SAID {
-                        self.said.pop_front();
-                    }
-                    self.said.push_back((uid, nick, heard.clone()));
+                    let text = heard.clone();
+                    self.remember(Said {
+                        uid,
+                        nick,
+                        text,
+                        n: 0,
+                    });
                     news.push(News::Heard(uid, is_phrase, heard));
                 }
             }
@@ -116,6 +139,8 @@ impl Hall {
             self.host.played(&mut self.world);
             self.unsaved += 1;
         }
+        let lines = self.host.take_lines().into_iter();
+        news.extend(lines.map(|(uid, line)| News::Asks(uid, line)));
         for (from, report) in self.host.take_reports() {
             news.extend(self.check_report(from, report, unix).map(News::Report));
         }
@@ -130,6 +155,13 @@ impl Hall {
             news.push(News::Save("прошло пять минут"));
         }
         news
+    }
+
+    fn remember(&mut self, said: Said) {
+        if self.said.len() >= SAID {
+            self.said.pop_front();
+        }
+        self.said.push_back(said);
     }
 
     /// Кто сейчас играет: номер профиля и ник. Номер в журнал не пишут, он нужен модератору для метки.
@@ -148,15 +180,13 @@ impl Hall {
             guest.map(|(.., nick)| nick.clone())
         };
         let from_nick = playing(from)?;
-        let spoke = self.said.iter().rev().filter(|(uid, ..)| *uid == report.on);
+        let mut spoke = self.said.iter().rev().filter(|said| said.uid == report.on);
         let on_nick = match playing(report.on) {
             Some(nick) => nick,
-            None => spoke.clone().next()?.1.clone(),
+            None => spoke.clone().next()?.nick.clone(),
         };
-        let said = spoke
-            .map(|(.., text)| text)
-            .find(|text| **text == report.words)
-            .cloned();
+        let said = spoke.find(|said| said.text == report.words);
+        let said = said.map(|said| (said.n, said.text.clone()));
         if report.on == from || self.quota(from).take(report.on, unix as f64) != Verdict::Fresh {
             return None;
         }
@@ -196,9 +226,41 @@ impl Hall {
         self.host.bar(barred)
     }
 
-    /// Событие сервера в ближайший ход: решение модератора, слова одному котику.
-    pub fn cross(&mut self, crossing: Crossing) {
-        self.host.cross(crossing);
+    /// Разговор — модератору, а его решения — в ближайший ход. `news` — что случилось на этом шаге, `clock` — часы
+    /// сервера в секундах. В ответе — строки для журнала.
+    pub fn consult(
+        &mut self,
+        watch: &mut Moderation,
+        news: &[News],
+        now: i64,
+        clock: f64,
+    ) -> Vec<String> {
+        let mut journal = Vec::new();
+        for news in news {
+            match news {
+                News::Asks(uid, line) => watch.ask(*uid, line, now, clock),
+                News::Heard(uid, is_phrase, words) => watch.heard(*uid, *is_phrase, words, now),
+                News::Report(complaint) => {
+                    let said = complaint.said.as_ref().map(|(n, text)| (*n, &**text));
+                    let (from, on) = (complaint.from, complaint.on);
+                    if let Err(error) = watch.report(from, on, complaint.reason, said, now) {
+                        journal.push(format!("МОДЕРАТОР: жалоба не записалась: {error}"));
+                    }
+                }
+                _ => (),
+            }
+        }
+        let deeds = watch.step(&self.present(), now, clock);
+        journal.extend(deeds.said);
+        for crossing in deeds.crossings {
+            self.host.cross(crossing);
+        }
+        // Котикам говорим, только когда это меняется.
+        let is_closed = watch.is_text_closed(now);
+        if self.world.is_text_resting() != is_closed {
+            self.host.cross(Crossing::Rest(is_closed));
+        }
+        journal
     }
 
     /// Ровно в порядке хода. Одинаковый ник после выхода — уже другой вход.
@@ -221,7 +283,28 @@ impl Hall {
                         news.push(News::Left(nick, peer, self.guests.len()));
                     }
                 }
-                Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => (),
+                Crossing::Say(uid, n, text) => {
+                    let guest = self.guests.iter().find(|(id, ..)| id == uid);
+                    if let Some((_, _, nick)) = guest {
+                        self.remember(Said {
+                            uid: *uid,
+                            nick: nick.clone(),
+                            text: text.clone(),
+                            n: *n,
+                        });
+                    }
+                }
+                // Пожаловаться могут и на прежние слова: их кто-то уже прочёл.
+                Crossing::Mend(n, text) => {
+                    let said = self.said.iter().rev().find(|said| said.n == *n).cloned();
+                    if let Some(said) = said {
+                        self.remember(Said {
+                            text: text.clone(),
+                            ..said
+                        });
+                    }
+                }
+                Crossing::Notice(_) | Crossing::Tell(..) | Crossing::Rest(_) => (),
             }
         }
     }

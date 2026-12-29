@@ -1,16 +1,24 @@
-"""Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом.
+"""Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом. Потом — разговор:
+реплики читает настоящая служба tools/server/moderator.py, подставная у неё только модель.
 
     python3 -B engine/server/smoke.py <mur-server> <visitors>
 
-`visitors` — пример из этого крейта: котики, которые бегают и копают.
+`visitors` — пример из этого крейта: котики, которые бегают, копают и говорят.
 """
+import json
 import pathlib
 import re
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+
+TOOLS = pathlib.Path(__file__).resolve().parents[2] / "tools" / "server"
+sys.path.insert(0, str(TOOLS))
+
+import moderator  # noqa: E402
 
 PORT = 25642
 # По этим строкам о сервере судят и наши службы (tools/server).
@@ -54,6 +62,46 @@ class Server:
             raise SystemExit(f"код {code}, журнал:\n{self.text()}")
 
 
+def model(_settings, messages):
+    """Вместо модели: судит по слову, поэтому проба не зависит ни от сети, ни от ключа."""
+    rules, asked = messages[0]["content"], messages[1]["content"]
+    if rules == moderator.load_retell_policy():
+        answer = {"say": "не трогай мою ферму, мяу"}
+    elif "НОВАЯ реплика:" in asked:
+        line = asked.split("НОВАЯ реплика:")[1]
+        category = "bullying" if "никто не играет" in line else "rude" if "криворукий" in line else ""
+        answer = {"v": "bad", "category": category, "confidence": 0.9} if category else {"v": "ok"}
+    else:
+        answer = {"violations": []}
+    return moderator.Reply(json.dumps(answer, ensure_ascii=False))
+
+
+def talk(program, visitors):
+    """Обычную реплику слышно словами, обидную — мурчанием, грубую по делу — пересказом."""
+    said = ["пойдём копать руду", "уходи, с тобой никто не играет", "ты совсем криворукий, не трогай мою ферму"]
+    with tempfile.TemporaryDirectory() as folder:
+        folder = pathlib.Path(folder)
+        server = Server(program, folder)
+        settings = moderator.Settings(links=folder, key="проба", mode="act")
+        policies = moderator.load_policy(), moderator.load_line_policy(), moderator.load_retell_policy()
+        service = threading.Thread(target=moderator.run_forever, args=(settings, *policies, model), daemon=True)
+        service.start()
+        # Сервер узнаёт о службе из её файла, а служба о мире — из окна, которое он пишет сразу.
+        time.sleep(4)
+        guests = subprocess.run([visitors, f"127.0.0.1:{PORT}", "2", "18", *said], stdout=subprocess.PIPE,
+                                check=True, timeout=60)
+        heard = re.findall(r"^(слышно|поправка) (\d+): (.*?)\r?$", guests.stdout.decode("utf-8"), re.M)
+        server.finish((folder / "server_stop").touch)
+        print(server.text(), *heard, sep="\n")
+        assert [(kind, n) for kind, n, _ in heard] == [("слышно", "1"), ("слышно", "2"), ("слышно", "3")], heard
+        assert heard[0][2] == said[0] and heard[2][2] == "не трогай мою ферму, мяу", heard
+        assert re.fullmatch(r"((мяу|мур|мрр|фыр|мяф) ?){6}", heard[1][2]), heard
+        assert "травля. Реплика замурлыкана" in server.text(), server.text()
+        assert "грубость. Реплика пересказана" in server.text(), server.text()
+        # В журнал сервера слова детей не попадают.
+        assert not any(words in server.text() for words in said), server.text()
+
+
 def main():
     program, visitors = sys.argv[1:3]
     with tempfile.TemporaryDirectory() as folder:
@@ -81,6 +129,7 @@ def main():
         print(server.text())
         assert world.stat().st_mtime_ns == written, "пустой сервер переписал мир"
         assert rate >= 50, f"сервер отстаёт: {rate} тактов в секунду"
+    talk(program, visitors)
 
 
 if __name__ == "__main__":

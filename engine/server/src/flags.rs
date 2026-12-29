@@ -10,6 +10,9 @@ use std::{
 
 /// Сколько котиков пустит сервер, если не сказать.
 const ROOM: usize = 4;
+/// Сколько секунд реплика ждёт цензора и сколько ждать можно.
+const HOLD: f64 = 3.0;
+const LONGEST_HOLD: f64 = 8.0;
 const TITLE: &str = "Мур-Глитч";
 
 pub const HELP: &str = "\
@@ -33,6 +36,7 @@ pub const HELP: &str = "\
   --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
+  --moderator-hold=СЕК сколько свой текст ждёт цензора, прежде чем прозвучать, от 0 до 8 (3)
 
 Закрыть игроку вход: его метку из записей жалоб — в moderation/bans.json в папке миров (constellation.py ban).
 Остановить с сохранением: Ctrl+C, systemctl stop или свежий файл server_stop в папке миров.";
@@ -56,6 +60,8 @@ pub struct Flags {
     pub report: u32,
     /// Что делать с решениями службы-модератора.
     pub moderator: moderation::Mode,
+    /// Столько секунд реплика ждёт ответа цензора.
+    pub hold: f64,
 }
 
 impl Flags {
@@ -77,6 +83,7 @@ impl Flags {
             rent_minutes: 10,
             report: 60,
             moderator: moderation::Mode::Act,
+            hold: HOLD,
         };
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
@@ -129,6 +136,13 @@ impl Flags {
                 "--moderator" => {
                     flags.moderator = moderation::Mode::read(value).ok_or_else(wrong)?
                 }
+                "--moderator-hold" => {
+                    flags.hold = value
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|seconds| (0.0..=LONGEST_HOLD).contains(seconds))
+                        .ok_or_else(wrong)?
+                }
                 "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
                 // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
@@ -176,9 +190,14 @@ mod tests {
             read("--moderator=off").unwrap().moderator,
             moderation::Mode::Off
         );
+        assert_eq!(read("").unwrap().hold, HOLD);
+        assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
             "--diary=on",
             "--moderator=cat",
+            "--moderator-hold=9",
+            "--moderator-hold=NaN",
+            "--moderator-hold=долго",
             "--new-world=false",
             "--max=0",
             "--max=41",
