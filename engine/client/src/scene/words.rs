@@ -9,6 +9,8 @@ mod farm;
 pub(super) mod flasks;
 pub(super) mod fountain;
 mod kitchen;
+#[cfg(test)]
+mod languages;
 pub(super) mod potions;
 pub(super) mod rainbow;
 pub(super) mod rocket;

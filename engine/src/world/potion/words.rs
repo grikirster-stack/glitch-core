@@ -9,7 +9,7 @@ use alloc::{borrow::ToOwned, format, string::String};
 
 /// Половинки имени смеси: голова, если она этого зверя, и тело. Вместе — одно слово. В смеси песок —
 /// уже не ящерка, а тирекс.
-fn halves(form: Form) -> (&'static str, &'static str) {
+pub fn blend_halves(form: Form) -> (&'static str, &'static str) {
     match form {
         Form::Bird => ("птичко", "птичка"),
         Form::Mouse => ("мышко", "мышка"),
@@ -25,7 +25,7 @@ fn halves(form: Form) -> (&'static str, &'static str) {
 
 /// Как зовут смесь: «мышкопингвин».
 pub fn blend_name(body: Form, head: Form) -> String {
-    let ((head, _), (_, body)) = (halves(head), halves(body));
+    let ((head, _), (_, body)) = (blend_halves(head), blend_halves(body));
     format!("{head}{body}")
 }
 
@@ -34,7 +34,7 @@ pub fn beast_name(body: Form, head: Option<Form>) -> String {
     match head {
         Some(head) => blend_name(body, head),
         None if body == Form::Lizard => "ящерица".into(),
-        None => halves(body).1.into(),
+        None => blend_halves(body).1.into(),
     }
 }
 
