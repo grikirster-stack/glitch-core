@@ -42,6 +42,8 @@ impl Scene {
             (Command::Trade(deal), Outcome::Trade(answer)) => self.tell_trade(deal, answer),
             (Command::Operate { stop, .. }, Outcome::Is(done)) => self.tell_station(stop, done),
             (Command::Wish, Outcome::Is(true)) => self.tell_wish(),
+            (Command::NameStar(name), Outcome::Is(is_named)) => self.star_named(name, is_named),
+            (Command::SingToPal(_), Outcome::Is(is_his)) => self.pal_answered(is_his),
             (Command::PlantMeetingSeed(_), Outcome::Is(planted)) => {
                 self.touched |= planted;
                 self.meeting_seed_result();

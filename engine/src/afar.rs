@@ -4,6 +4,8 @@
 //! Здесь имя, его мир и нрав котёнка. Когда звезда стучит и что с ней делают дома — в [`crate::world`]. На
 //! Godot этой главы нет.
 
+pub mod art;
+pub mod pal;
 pub mod tales;
 
 use crate::{
@@ -314,10 +316,9 @@ mod tests {
             "так стучит котёнок Мурры"
         );
         let score = Temper::Climber.score(Some([6, 7, 1]), 0.5);
-        assert_eq!(
-            score.map(|hit| hit.at),
-            [0.5, 0.5 + 0.82, 0.5 + 0.82 + 0.46]
-        );
+        let gaps = [score[1].at - score[0].at, score[2].at - score[1].at];
+        assert_eq!(score[0].at, 0.5);
+        assert!((gaps[0] - 0.82).abs() < 1e-9 && (gaps[1] - 0.46).abs() < 1e-9);
         assert_eq!(score.map(|hit| hit.note), [6, 7, 1]);
         assert_eq!(Temper::Climber.sound(), "Ту-у-ук, тук, тук");
     }

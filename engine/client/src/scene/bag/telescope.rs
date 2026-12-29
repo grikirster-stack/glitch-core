@@ -3,12 +3,16 @@
 //! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
 mod answers;
 mod meeting;
+mod naming;
+
+pub(in crate::scene) use naming::{Chant, Whom};
 
 use super::{
     draw::{DIM, TEXT},
     Area, Scene,
 };
 use crate::{
+    atlas::ink,
     render::Canvas,
     scene::{
         folk::draw_portrait,
@@ -21,18 +25,22 @@ use crate::{
 use mur_glitch_core::{
     canvas,
     catalog::Rgba,
+    echo::tone,
     globe::emblem,
+    knock::Chime,
     math::Vec2,
     room::Fixture,
+    sound::{Cue, Sound},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
-    terrain::Biome,
-    world::{Answer, Command, GameWorld, Guide, Sighting, STEP},
+    world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
 const TOLD: f64 = 4.;
 const NEWS: f64 = 6.;
 const HUSH: f64 = 6.5;
+/// Звезда в линзе стучит раз в столько секунд.
+const KNOCKS: f64 = 2.6;
 
 const NOTE: u32 = 0xffc773;
 /// Небо под линзой, ночное и дневное: полосы самой линзы у края оставляют щёлки.
@@ -129,7 +137,7 @@ impl Sheet {
         let cargo = self.rows(&sighting.cargo, wide);
         let under = y + high(&story) + 4;
         let mut end = under + high(&cargo);
-        let call = sighting.calls.then(|| {
+        let call = sighting.offer.map(|_| {
             let (long, thick) = self.call;
             let area = Area(x + (wide - long) / 2, end + 4, long, thick);
             end += thick + 8;
@@ -159,7 +167,10 @@ impl Sheet {
 /// Окно, пока оно открыто.
 pub(in crate::scene) struct Lookout {
     guide: Guide,
-    chosen: Biome,
+    chosen: SightSpot,
+    /// Как мигает звезда, на которую смотрят, и сколько секунд она ещё молчит.
+    knock: Option<Chime>,
+    rest: f64,
     answers: Option<answers::Panel>,
     meeting: Option<meeting::Visit>,
     telescope: Telescope,
@@ -187,7 +198,41 @@ impl Lookout {
     }
 
     fn view(&self, world: &GameWorld) -> View {
-        world.view(self.chosen, self.time, self.falls.shot())
+        let mut view = world.view(self.chosen, self.time, self.falls.shot());
+        if let Some(star) = &mut view.star {
+            star.light = self.knock.as_ref().map_or(0., Chime::star);
+        }
+        view
+    }
+
+    fn look(&mut self, spot: SightSpot) {
+        self.chosen = spot;
+        (self.knock, self.rest) = (None, 0.4);
+    }
+
+    /// Звезда, на которую смотрят, стучит своим ритмом: её слышно тихо-тихо.
+    fn listen(&mut self, world: &GameWorld) -> Option<Cue> {
+        let SightSpot::Star(name) = self.chosen else {
+            return None;
+        };
+        let Some(knock) = &mut self.knock else {
+            self.rest -= STEP;
+            if self.rest <= 0. {
+                self.knock = Some(world.star_knock(name));
+            }
+            return None;
+        };
+        let (strikes, is_over) = knock.step(STEP);
+        if is_over {
+            (self.knock, self.rest) = (None, KNOCKS);
+        }
+        let hit = strikes.first()?;
+        Some(Cue {
+            sound: Sound::KnockDing,
+            at: None,
+            volume: -18.,
+            pitch: (2. * hit.voice()).into(),
+        })
     }
 }
 
@@ -286,9 +331,15 @@ impl Scene {
     fn open_telescope(&mut self, guide: Guide) {
         self.end_touch();
         let world = &self.world;
+        // Звезда ждёт имени — линза смотрит на неё.
+        let nameless = SightSpot::Star(None);
+        let is_waiting = world.sighting(nameless).offer.is_some() && world.can_name_star();
+        let course = world.course().unwrap_or(world.harbour());
         let mut lookout = Lookout {
             guide,
-            chosen: world.destination().unwrap_or(world.land.biome),
+            chosen: if is_waiting { nameless } else { course.into() },
+            knock: None,
+            rest: 0.8,
             answers: None,
             meeting: None,
             telescope: Telescope::default(),
@@ -312,10 +363,14 @@ impl Scene {
             Some(Fixture::Telescope) => self.open_telescope(Guide::Stargazer),
             _ => {}
         }
+        self.step_chant();
         let Some(lookout) = self.lookout.as_mut().filter(|_| self.indoors.is_some()) else {
             self.lookout = None;
             return;
         };
+        if self.chant.is_some() {
+            return;
+        }
         lookout.time += STEP;
         lookout.told.1 -= STEP;
         if lookout.meeting.is_some() {
@@ -328,6 +383,9 @@ impl Scene {
             return; // Имя не обрывается на рассвете, а падающие звёзды ждут у карты.
         }
         let is_night = lookout.view(&self.world).is_night;
+        if is_night {
+            self.cues.extend(lookout.listen(&self.world));
+        }
         if lookout.falls.step(STEP, is_night) {
             self.ask(Command::Wish);
         }
@@ -342,26 +400,34 @@ impl Scene {
         self.chirp_at(-8., 1.6);
     }
 
-    fn look_at(&mut self, land: Biome) {
+    fn look_at(&mut self, spot: SightSpot) {
         if let Some(lookout) = &mut self.lookout {
-            lookout.chosen = land;
+            lookout.look(spot);
         }
         self.chirp_at(-14., 1.25);
     }
 
-    /// Соседний край, по кругу.
+    /// Соседний край, а за краями — звёзды, по кругу.
     pub(super) fn turn_telescope(&mut self, step: i32) {
         if let Some(lookout) = self.lookout.as_ref().filter(|_| step != 0) {
-            let next = lookout.chosen as i32 + step;
-            let next = next.rem_euclid(Biome::ALL.len() as i32);
-            self.look_at(Biome::ALL[next as usize]);
+            let sights = self.world.sights();
+            let now = sights.iter().position(|&spot| spot == lookout.chosen);
+            let next = now.unwrap_or(0) as i32 + step;
+            self.look_at(sights[next.rem_euclid(sights.len() as i32) as usize]);
         }
     }
 
-    /// «Летим туда!»: склад начинает собирать груз для этого края.
+    /// Кнопка под рассказом. «Летим туда!»: склад начинает собирать груз. У звезды без имени — «Придумать имя!».
     pub(in crate::scene) fn fly_there(&mut self) {
-        if let Some(lookout) = &self.lookout {
-            self.ask(Command::SetCourse(lookout.chosen));
+        let Some(chosen) = self.lookout.as_ref().map(|lookout| lookout.chosen) else {
+            return;
+        };
+        match chosen.port() {
+            Some(port) => self.ask(Command::SetCourse(port)),
+            None if self.world.sighting(chosen).offer == Some(SightOffer::Name) => {
+                self.open_chant(Whom::Star);
+            }
+            None => {}
         }
     }
 
@@ -406,7 +472,7 @@ impl Scene {
         } else if self.page(lookout).call.is_some_and(|area| area.holds(at)) {
             self.fly_there();
         } else if let Some(land) = land_near(sheet.lens(), &lookout.view(&self.world), point) {
-            self.look_at(land);
+            self.look_at(land.into());
         }
     }
 
@@ -414,6 +480,9 @@ impl Scene {
 
     /// Готовит линзу и Звёздочку к кадру.
     pub(in crate::scene) fn settle_telescope(&mut self) {
+        if self.chant.is_some() {
+            return self.settle_chant();
+        }
         if self.at_meeting() {
             self.settle_meeting();
             return;
@@ -462,22 +531,30 @@ impl Scene {
             self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         if let Some(area) = page.call {
-            self.draw_push(canvas, (area, sheet.big), "Летим туда!", colors, true);
+            let words = match page.sighting.offer {
+                Some(SightOffer::Name) => "Придумать имя!",
+                _ => "Летим туда!",
+            };
+            self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         let Area(left, top, side, high) = sheet.back;
         let between = Area(left + side, top, sheet.next.0 - left - side, high);
-        let ink = if page.sighting.is_known {
-            emblem(lookout.chosen).0
-        } else {
-            DIM
+        let color = match lookout.chosen {
+            SightSpot::Land(land) if page.sighting.is_known => emblem(land).0,
+            SightSpot::Land(_) => DIM,
+            SightSpot::Star(name) => ink(tone(name.map_or(0, |name| name.notes()[0]))),
         };
-        canvas.centred(between, 2, page.sighting.name, ink);
+        let name = &page.sighting.name;
+        canvas.centred(between, 2, &self.lang.shown(name), color);
         let Area(left, top, ..) = sheet.column;
         canvas.rows((left, top), sheet.big, &page.story, TEXT);
         canvas.rows((left, page.under), sheet.big, &page.cargo, DIM);
         self.draw_guide(canvas, light, lookout, &page);
         if !self.phone {
-            let way = "A/D - края. Пробел - летим туда. E - закрыть";
+            let way = match page.sighting.offer {
+                Some(SightOffer::Name) => "A/D - края. Пробел - придумать имя. E - закрыть",
+                _ => "A/D - края. Пробел - летим туда. E - закрыть",
+            };
             canvas.label(left, y + tall - 13, 1, &self.labels().line(way), DIM);
         }
     }
@@ -532,7 +609,7 @@ mod tests {
         screen::Device,
         Action,
     };
-    use mur_glitch_core::{room::Room, world::Hitch, worldgen::house::Kind};
+    use mur_glitch_core::{room::Room, terrain::Biome, world::Hitch, worldgen::house::Kind};
 
     fn press(scene: &mut Scene, key: Action) {
         scene.step(|action| action == key, Press::default());
@@ -560,7 +637,10 @@ mod tests {
     }
 
     fn chosen(scene: &Scene) -> Biome {
-        scene.lookout.as_ref().unwrap().chosen
+        match scene.lookout.as_ref().unwrap().chosen {
+            SightSpot::Land(land) => land,
+            SightSpot::Star(name) => panic!("линза смотрит на звезду {name:?}"),
+        }
     }
 
     fn told(scene: &Scene) -> Option<&str> {
@@ -731,7 +811,11 @@ mod tests {
     #[test]
     fn words_of_every_land_fit_beside_the_lens() {
         let mut world = launchpad().world;
-        let short = [Hitch::Covered, Hitch::Dry(0, 6), Hitch::Empty(Biome::City)];
+        let short = [
+            Hitch::Covered,
+            Hitch::Dry(0, 6),
+            Hitch::Empty(Biome::City.into()),
+        ];
         let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
         for sheet in [&THUMBS, &DESK] {
             let arrows = sheet.next.0 - sheet.back.0 - sheet.back.2;
@@ -745,7 +829,7 @@ mod tests {
                     world.set_course(land);
                     for chosen in Biome::ALL {
                         let sighting = world.sighting(chosen);
-                        assert!(text::width(sighting.name, 2) - 2 <= arrows);
+                        assert!(text::width(&sighting.name, 2) - 2 <= arrows);
                         let says = [Guide::Computer, Guide::Stargazer];
                         let says = says.map(|guide| world.guide_words(guide, chosen));
                         let answer = world.set_course(land).words(&world);

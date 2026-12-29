@@ -102,6 +102,7 @@ macro_rules! own {
             knock: _,
             aerial: _,
             afar: _,
+            pal: _,
             echo: _,
             is_idle: _,
             bell_only: _,

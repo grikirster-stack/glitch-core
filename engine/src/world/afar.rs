@@ -8,16 +8,25 @@
 //! поэтому сверки с ней включают [`GameWorld::bell_only`]. Мир на сервере никуда не летает, и звёзды там пока
 //! молчат.
 
-use super::{knock::Stage, GameWorld};
+pub(super) mod pal;
+
+pub use pal::{Pal, LOUDEST};
+
+use super::{knock::Stage, GameWorld, Port};
 use crate::{
-    afar::{tales::tale, temper, Name, Temper, ROUND},
+    afar::{tales::tale, temper, Name, Quirk, Temper, ROUND},
     godot::Variant,
+    hero::Traits,
     knock::{Caller, Chime, Hit, Listener},
     room::Fixture,
     sound::Sound,
     state::State,
 };
-use alloc::{format, string::ToString, vec::Vec};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
 use core::mem::take;
 
 /// Столько вечеров звезда зовёт словами.
@@ -158,13 +167,129 @@ impl Afar {
         (round, &self.friends[round * ROUND..])
     }
 
+    /// Подружились ли с котёнком этой звезды.
+    pub fn is_friend(&self, name: Name) -> bool {
+        self.friends.contains(&name) || self.phase == Phase::Found && self.name == Some(name)
+    }
+
+    /// Какая она по счёту, от нуля. Та, с которой знакомятся, — следующая за друзьями.
+    fn number_of(&self, name: Name) -> usize {
+        let known = self.friends.iter().position(|&friend| friend == name);
+        known.unwrap_or(self.friends.len())
+    }
+
     /// Так уже зовут другую звезду. Когда все имена разобраны, они идут по второму кругу.
     pub fn is_taken(&self, name: Name) -> bool {
         self.friends.len() < Name::COUNT as usize && self.friends.contains(&name)
     }
 }
 
+impl Quirk {
+    /// Где стоит солнце там, где оно не двигается.
+    fn sun(self) -> Option<f64> {
+        const NOON: f64 = 0.36;
+        const MIDNIGHT: f64 = 0.94;
+        match self {
+            Self::Sunny => Some(NOON),
+            Self::Starry => Some(MIDNIGHT),
+            _ => None,
+        }
+    }
+
+    /// Каким котик становится на такой звезде. Падать на ней не больно, если прыгают там высоко.
+    fn change(self, traits: Traits) -> Traits {
+        let soft = Traits {
+            world_fall_damage: 0.0,
+            ..traits
+        };
+        match self {
+            Self::Light => Traits {
+                world_gravity: 0.45,
+                ..soft
+            },
+            Self::Springy => Traits {
+                world_jump: 1.45,
+                ..soft
+            },
+            Self::Soft => soft,
+            Self::Swift => Traits {
+                speed: 1.35 * traits.speed,
+                ..traits
+            },
+            Self::Rich | Self::Sunny | Self::Starry => traits,
+        }
+    }
+}
+
 impl GameWorld {
+    // ------------------------------------------------------------------ ГДЕ МЫ
+
+    /// Этот мир — звезда, а не край Мурры.
+    pub fn is_star(&self) -> bool {
+        self.pal.is_some()
+    }
+
+    /// Как её зовут. `None` — мы в краю Мурры.
+    pub fn star_name(&self) -> Option<Name> {
+        self.pal.as_ref().map(|pal| pal.name)
+    }
+
+    /// Где мы сейчас.
+    pub fn harbour(&self) -> Port {
+        let land = Port::Land(self.land.biome);
+        self.star_name().map_or(land, Port::Star)
+    }
+
+    /// Звёзды с именами: та, с которой знакомятся, и друзья, новые первыми. Когда имена пошли по второму
+    /// кругу, тёзка на карте одна.
+    pub(super) fn star_names(&self) -> impl Iterator<Item = Name> {
+        let known = self
+            .afar
+            .name
+            .into_iter()
+            .chain(self.afar.friends.iter().rev().copied());
+        let mut names: Vec<Name> = Vec::new();
+        for name in known {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names.into_iter()
+    }
+
+    /// Есть ли отсюда дорога к этой звезде: летают к ним из Мурграда.
+    pub(super) fn knows_way(&self, name: Name) -> bool {
+        self.has_prologue() && !self.is_served() && self.star_names().any(|known| known == name)
+    }
+
+    /// Нрав котёнка этой звезды.
+    pub(super) fn temper_of(&self, name: Name) -> Temper {
+        temper(self.home, self.afar.number_of(name))
+    }
+
+    /// Что говорят после посадки. Причуду звезды замечают сразу, а что её задало имя, игра не объясняет.
+    pub(super) fn star_greeting(&self) -> String {
+        self.star_name().map_or_else(String::new, |name| {
+            let (title, quirk) = (name.title(), name.quirk().words());
+            format!("Посадка! Это звезда «{title}». {quirk}")
+        })
+    }
+
+    /// Причуда звезды: солнце стоит, а котик меняется. Дома всё как обычно.
+    pub(super) fn settle_quirk(&mut self) {
+        let quirk = self.star_name().map(Name::quirk);
+        self.clock.held = quirk.and_then(Quirk::sun);
+        self.each_cat(Self::tune);
+    }
+
+    /// Навыки и подарки вместе с причудой звезды.
+    pub(super) fn quirky(&self, traits: Traits) -> Traits {
+        let name = self.star_name();
+        name.map_or(traits, |name| name.quirk().change(traits))
+    }
+
+    // ------------------------------------------------------------------ КТО СТУЧИТ
+
     /// Слышно ли здесь звёзды: дома, когда в новом мире уже растёт семечко.
     pub(super) fn hears_stars(&self) -> bool {
         self.echo.song.gift != 0
@@ -177,6 +302,17 @@ impl GameWorld {
     /// Нрав звезды, с которой знакомятся сейчас.
     pub fn star_temper(&self) -> Temper {
         temper(self.home, self.afar.count())
+    }
+
+    /// Как мигает и стучит звезда, на которую смотрят в телескоп.
+    pub fn star_knock(&self, name: Option<Name>) -> Chime {
+        let temper = name.map_or_else(|| self.star_temper(), |name| self.temper_of(name));
+        let score = temper.score(name.map(Name::notes), 0.0);
+        let shines = score.map(|hit| Hit {
+            shines: true,
+            ..hit
+        });
+        Chime::of(shines.to_vec(), false)
     }
 
     /// Её стук, а если имя уже есть — по его нотам. Первый удар — через `from` секунд.
@@ -306,7 +442,8 @@ impl GameWorld {
 
     /// Видно ли звезду в телескоп и на карте кабины: с первого ответа, в любом краю этой игры.
     pub fn sees_star(&self) -> bool {
-        self.afar.phase >= Phase::Hears && self.has_seven() && !self.is_served()
+        let is_away = self.is_star() || self.has_seven();
+        self.afar.phase >= Phase::Hears && is_away && !self.is_served()
     }
 
     /// Ждёт ли она имени.

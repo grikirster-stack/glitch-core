@@ -3,15 +3,17 @@
 //! `_host_process`, `travel` и `_landed` из scripts/world/voyage.gd).
 
 use super::{
+    cargo::treats,
     is_sky,
     siege::SHIELD,
     words::{lap_words, outfit},
-    GameWorld, Rocket, Voyage, VoyageEvent, SKY, STEP, TALL,
+    GameWorld, Port, Rocket, Voyage, VoyageEvent, SKY, STEP, TALL,
 };
 use crate::{
     body::cell_of,
-    catalog::{Known, Tile},
+    catalog::{Known, Machine as Kind, Tile},
     godot::{Dictionary, Variant},
+    inventory::Stack,
     legacy_save::LegacySave,
     lore::Page,
     math::floor,
@@ -45,8 +47,8 @@ pub enum Hitch {
     NoRoute,
     /// Над носом стоят блоки.
     Covered,
-    /// В трюме нет груза для этого края.
-    Empty(Biome),
+    /// В трюме нет груза для этого места.
+    Empty(Port),
     /// Бак заправляется, полон на столько процентов.
     Fueling(i32),
     /// Бак пуст. Столько дуг горит в ядре рядом и столько нужно.
@@ -113,7 +115,7 @@ impl GameWorld {
         let Some(rocket) = rocket.filter(|rocket| rocket.build >= 1.0) else {
             return Some(Hitch::Unbuilt);
         };
-        let Some(to) = self.destination() else {
+        let Some(to) = self.course() else {
             return Some(Hitch::NoRoute);
         };
         if !self.has_sky(rocket.cell) {
@@ -138,7 +140,7 @@ impl GameWorld {
             return None;
         }
         let hitch = self.start_hitch();
-        if let (None, Some(to)) = (&hitch, self.destination()) {
+        if let (None, Some(to)) = (&hitch, self.course()) {
             self.voyage.countdown = Some(COUNTDOWN);
             self.voyage.beeped = 0;
             self.voyage.events.push(VoyageEvent::Count(to));
@@ -188,7 +190,7 @@ impl GameWorld {
         self.keep_safe(FLIES);
         if time >= SWAP && !self.voyage.swapped {
             self.voyage.swapped = true;
-            if let Some(to) = self.destination().filter(|_| !self.laps()) {
+            if let Some(to) = self.course().filter(|_| !self.laps()) {
                 self.travel(to);
             }
         }
@@ -199,7 +201,8 @@ impl GameWorld {
             (self.voyage.flight, self.voyage.swapped) = (None, false);
             self.keep_safe(LANDS);
             self.voyage.events.push(VoyageEvent::Landed);
-            if outfit(self.land.biome).is_some() {
+            // На звезде живёт один котёнок, и одёжка у него своя.
+            if outfit(self.land.biome).is_some() && !self.is_star() {
                 self.voyage.events.push(VoyageEvent::Dressed);
             }
             self.find_lost_letter();
@@ -256,8 +259,8 @@ impl GameWorld {
     // ------------------------------------------------------------------ НОВЫЙ КРАЙ
 
     /// Прежний край ложится в запись, новый — из записи, если там уже были, или только что
-    /// построенный.
-    fn travel(&mut self, to: Biome) {
+    /// построенный. Звёзды ждут в записи так же, как края.
+    fn travel(&mut self, to: Port) {
         self.each_cat(|world| {
             world.close_bag();
             if world.hero.indoors {
@@ -272,11 +275,13 @@ impl GameWorld {
         self.voyage.rocket = None;
         // Из рейса кампании обратно не летают: прежний край ждать не будет.
         if !self.is_story() {
-            parks.set(self.land.biome.id(), save::encode(&self.save()));
-            parked.set(self.land.biome.id(), self.unix);
+            let here = self.harbour().id();
+            parks.set(&here, save::encode(&self.save()));
+            parked.set(&here, self.unix);
         }
         let player = self.player();
-        let file = parks.get(to.id()).and_then(Variant::as_bytes);
+        let there = to.id();
+        let file = parks.get(&there).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
         let known = known.and_then(|(save, day)| {
             let mut land = Self::restore(save, player).ok()?;
@@ -285,7 +290,10 @@ impl GameWorld {
             Some(land)
         });
         let is_known = known.is_some();
-        let mut next = known.unwrap_or_else(|| self.discover(to, player));
+        let mut next = known.unwrap_or_else(|| match to {
+            Port::Land(to) => self.discover(to, player),
+            Port::Star(name) => self.discover_star(name, player),
+        });
         if is_known {
             next.night.keep_pace(&self.night);
             (next.squad, next.flock) = (self.squad, self.flock);
@@ -298,10 +306,11 @@ impl GameWorld {
             next.voyage.count = self.voyage.count;
         }
         next.take_over(self);
-        let left = parked.int(to.id(), 0);
+        let left = parked.int(&there, 0);
         next.rest.set(PARKS, parks);
         next.rest.set(PARKED, parked);
         *self = next;
+        self.settle_quirk();
         self.note_absent();
         self.touch_down();
         if is_known {
@@ -403,7 +412,8 @@ impl GameWorld {
             ..Voyage::new(self.land.biome)
         };
         self.voyage.siege.wait = voyage.siege.wait;
-        if !self.voyage.visited.contains(&self.land.biome) {
+        // Звезда — не край Мурры, и края за неё не открывают.
+        if !self.is_star() && !self.voyage.visited.contains(&self.land.biome) {
             self.voyage.visited.push(self.land.biome);
         }
 
@@ -428,9 +438,17 @@ impl GameWorld {
         self.fair.first = take(&mut old.fair.first);
     }
 
-    /// Котолёт садится у лагеря, котики выходят к его дверце.
+    /// Котолёт садится у лагеря, котики выходят к его дверце. У звезды он сразу готов в обратный путь: домой
+    /// улетают, когда захотят.
     fn touch_down(&mut self) {
         self.land_rocket();
+        if self.is_star() {
+            if let Some(rocket) = &mut self.voyage.rocket {
+                (rocket.fuel, rocket.hold) = (1.0, Some(Biome::Meadow.into()));
+            }
+            self.unload_treats();
+            self.greet_friend();
+        }
         let Some(porch) = self.voyage.rocket.as_ref().map(Rocket::porch) else {
             return;
         };
@@ -438,6 +456,34 @@ impl GameWorld {
             world.hero.cross(porch, false);
             world.hero.invuln = world.hero.invuln.max(LANDS);
         });
+    }
+
+    /// Гостинцы из трюма ждут в сундуке у котолёта. Он остаётся на звезде: прилетели снова — в нём прибавилось.
+    fn unload_treats(&mut self) {
+        let rocket = self.voyage.rocket.as_ref();
+        let Some((Cell { x, y }, porch)) = rocket.map(|rocket| (rocket.cell, rocket.porch()))
+        else {
+            return;
+        };
+        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell { x: x + right, y });
+        let known = beside.iter().find_map(|&cell| {
+            let chest = self.building_at(cell)?;
+            (self.buildings[chest].kind == Kind::Chest).then_some(chest)
+        });
+        let chest = known.or_else(|| {
+            let holds = |cell: &Cell| self.cells.solid(self.cells.tile(cell.x, cell.y + 1));
+            let mut lots = beside.into_iter().filter(holds);
+            let lot = lots.find(|&cell| self.is_free(cell, (0, 0)))?;
+            self.build_unowned(Kind::Chest, lot).ok()
+        });
+        for (item, count) in treats(Biome::Meadow) {
+            let parcel = Stack::new(item, count);
+            let left = match chest {
+                Some(chest) => self.buildings[chest].stow(&self.catalog, parcel),
+                None => parcel,
+            };
+            self.spill(left, porch, false);
+        }
     }
 
     /// Поставить котолёт на ровное место у лагеря.

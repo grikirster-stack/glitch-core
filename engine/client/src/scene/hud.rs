@@ -206,6 +206,7 @@ impl Scene {
             }
         }
         let talk = self.talk_words().or_else(|| self.aerial_words());
+        let talk = talk.or_else(|| self.pal_words());
         let talk = talk.or_else(|| self.treat_words());
         let lines = match (talk, self.subject()) {
             (Some(words), _) => Some(vec![words]),
@@ -799,7 +800,7 @@ impl Scene {
         let place = if target.deed == Deed::Neighbour {
             let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
-        } else if let Some(at) = self.radist_aimed() {
+        } else if let Some(at) = self.radist_aimed().or_else(|| self.pal_aimed()) {
             (at.x as i32 - SIZE / 2 - left, (y + 1) * SIZE - top)
         } else if let Some(giant) = self.giant_aimed() {
             // Как у жителей: над головой имя, а буква под лапами.
@@ -834,7 +835,13 @@ impl Scene {
         };
         let walks = matches!(
             deed,
-            Deed::Talk | Deed::Neighbour | Deed::Aerial | Deed::Ball | Deed::Giant | Deed::Treat
+            Deed::Talk
+                | Deed::Neighbour
+                | Deed::Aerial
+                | Deed::Pal
+                | Deed::Ball
+                | Deed::Giant
+                | Deed::Treat
         );
         if !walks {
             let y = cell.y - i32::from(deed == Deed::Pick);
@@ -950,9 +957,10 @@ impl Scene {
     /// Который день и час, в сумерках — сколько до ночи, а ночью — уголки опасности по краям.
     fn draw_day(&self, canvas: &mut Canvas) {
         let clock = &self.world.clock;
-        // В мастерской ночь — просто темнота.
+        // В мастерской ночь — просто темнота, и на звезде бояться некого.
         let game = !clock.pace.is_workshop();
-        let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
+        let is_scary = game && !self.world.is_star();
+        let (night, dusk) = (clock.is_night() && is_scary, clock.is_dusk() && is_scary);
         let words = self.day_label();
         if !game && !self.has_window() {
             self.draw_workshop_clock(canvas);
@@ -971,7 +979,7 @@ impl Scene {
         let ink = if night { blend(DANGER, LINE, 90) } else { LINE };
         canvas.label(middle - wide / 2, top + 7, 1, &words, ink);
         let left = middle - STRIP / 2;
-        let mark = left + (clock.time * f64::from(STRIP)) as i32;
+        let mark = left + (clock.sun() * f64::from(STRIP)) as i32;
         let sun = blend(PLATE_HI, HAZARD, 90 + (clock.daylight() * 166.) as i32);
         canvas.rect(left, top + 18, STRIP, 2, PLATE_HI);
         canvas.rect(mark - 2, top + 16, 5, 6, PLATE);

@@ -41,12 +41,12 @@ pub(super) struct Panel {
 }
 
 /// Кнопки и текст вне орбиты. Телефон: учитываем вырезы в текущем кадре, а не в кадре открытия.
-struct Layout {
-    room: Area,
-    orbit: Orbit,
-    back: Area,
-    close: Area,
-    info: Area,
+pub(super) struct Layout {
+    pub room: Area,
+    pub orbit: Orbit,
+    pub back: Area,
+    pub close: Area,
+    pub info: Area,
 }
 impl Layout {
     /// Расстояние до семи слогов больше полуширины кнопки: края огоньков остаются играбельными.
@@ -57,7 +57,7 @@ impl Layout {
         Area(mid.x as i32 - w / 2, mid.y as i32 - h / 2, w, h)
     }
 
-    fn new(frame: Frame) -> Self {
+    pub fn new(frame: Frame) -> Self {
         let [left, top, right, bottom] = frame.insets;
         let (w, h) = (frame.size.0 - left - right, frame.size.1 - top - bottom);
         let header = 48;
@@ -110,6 +110,9 @@ impl Scene {
         if self.is_paused() || self.is_chatting() {
             return None;
         }
+        if self.chant.is_some() {
+            return Some(true);
+        }
         self.lookout.as_ref().map(Lookout::is_answering)
     }
 
@@ -151,6 +154,9 @@ impl Scene {
     }
 
     pub(in crate::scene) fn fold_answers(&mut self) -> bool {
+        if self.chant.take().is_some() {
+            return true;
+        }
         if self
             .lookout
             .as_mut()
@@ -354,39 +360,7 @@ impl Scene {
             }
             self.reply_button(c, button, &fly, true, self.pointer);
         }
-        for (i, syllable) in SYLLABLES.iter().enumerate() {
-            let at = layout.orbit.spot(i);
-            let (x, y) = (at.x as i32, at.y as i32);
-            let word = lang.text(syllable);
-            let big = if text::width(word, 2) <= (layout.orbit.touch_radius() * 1.4) as i32 {
-                2
-            } else {
-                1
-            };
-            let box_y = if self.device == Device::Keys {
-                y - 14
-            } else {
-                y - 10
-            };
-            c.centred(Area(x - 34, box_y, 68, 20), big, word, title::TEXT);
-            if self.device == Device::Keys {
-                c.centred(
-                    Area(x - 12, y + 7, 24, 9),
-                    1,
-                    &(i + 1).to_string(),
-                    title::LIGHT,
-                );
-            }
-            if self.device == Device::Keys
-                && !self.window.steered
-                && layout
-                    .orbit
-                    .hit(Vec2::new(self.pointer.0.into(), self.pointer.1.into()))
-                    == Some(i)
-            {
-                c.rect(x - 8, y + 17, 16, 1, title::LIGHT);
-            }
-        }
+        self.draw_dial_labels(c, &layout.orbit);
         let Area(x, y, w, h) = layout.info;
         title::panel(c, (x, y, w, h), title::BORDER, title::INK);
         let (head, body) = self.answer_words(&panel.song);
@@ -427,6 +401,41 @@ impl Scene {
             lang.text(how),
             title::LIGHT,
         );
+    }
+
+    /// Слоги на кругу голосов, а под ними — клавиши.
+    pub(super) fn draw_dial_labels(&self, c: &mut Canvas, orbit: &Orbit) {
+        let lang = self.lang;
+        for (i, syllable) in SYLLABLES.iter().enumerate() {
+            let at = orbit.spot(i);
+            let (x, y) = (at.x as i32, at.y as i32);
+            let word = lang.text(syllable);
+            let big = if text::width(word, 2) <= (orbit.touch_radius() * 1.4) as i32 {
+                2
+            } else {
+                1
+            };
+            let box_y = if self.device == Device::Keys {
+                y - 14
+            } else {
+                y - 10
+            };
+            c.centred(Area(x - 34, box_y, 68, 20), big, word, title::TEXT);
+            if self.device == Device::Keys {
+                c.centred(
+                    Area(x - 12, y + 7, 24, 9),
+                    1,
+                    &(i + 1).to_string(),
+                    title::LIGHT,
+                );
+            }
+            if self.device == Device::Keys
+                && !self.window.steered
+                && orbit.hit(Vec2::new(self.pointer.0.into(), self.pointer.1.into())) == Some(i)
+            {
+                c.rect(x - 8, y + 17, 16, 1, title::LIGHT);
+            }
+        }
     }
 
     pub(super) fn answer_sketch(

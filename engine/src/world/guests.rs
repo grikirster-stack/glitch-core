@@ -123,6 +123,9 @@ impl GameWorld {
         if self.is_workshop() {
             self.prepare_workshop();
         }
+        if self.is_star() {
+            self.tune();
+        }
         self.open_guest_purse();
         self.return_to_yard();
     }

@@ -6,7 +6,6 @@ use super::{folk::Bubble, Scene};
 use crate::tr::Lang;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    echo::song::SYLLABLES,
     hero,
     world::Speech,
 };
@@ -22,22 +21,6 @@ const FINGER_SONG: &str = "Семь голосов! Держи палец на �
 fn field<'a>(line: &'a str, key: &str, token: &str) -> Option<&'a str> {
     let (before, after) = key.split_once(token)?;
     line.strip_prefix(before)?.strip_suffix(after)
-}
-
-fn song(lang: Lang, name: &str) -> Option<String> {
-    let mut notes = Vec::new();
-    for part in name.split('-') {
-        let syllable = SYLLABLES
-            .iter()
-            .find(|syllable| syllable.to_lowercase() == part.to_lowercase())?;
-        let word = lang.text(syllable);
-        notes.push(if notes.is_empty() {
-            word.to_owned()
-        } else {
-            lang.lower_first(word)
-        });
-    }
-    Some(notes.join("-"))
 }
 
 impl Scene {
@@ -116,7 +99,7 @@ impl Scene {
             return lang.fill("Мур, {who}!", &[("who", who)]);
         }
         for end in ['!', '…'] {
-            if let Some(sung) = line.strip_suffix(end).and_then(|name| song(lang, name)) {
+            if let Some(sung) = line.strip_suffix(end).and_then(|name| lang.song(name)) {
                 return format!("{sung}{end}");
             }
         }
@@ -134,18 +117,18 @@ impl Scene {
         let lang = self.lang;
         const FLY: &str = "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети.";
         if let Some(name) = field(line, FLY, "{name}") {
-            return Some(lang.fill(FLY, &[("name", &song(lang, name)?)]));
+            return Some(lang.fill(FLY, &[("name", &lang.song(name)?)]));
         }
         const ROAD: &str = "Коснись огоньков и лети к роще «{name}»";
         if let Some(name) = field(line, ROAD, "{name}") {
-            return Some(lang.fill(ROAD, &[("name", &song(lang, name)?)]));
+            return Some(lang.fill(ROAD, &[("name", &lang.song(name)?)]));
         }
         // Сначала отделить конец с заданным именем рощи, затем ник: он может содержать даже кавычки.
         const GIFT: &str = "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же.";
         let (_, tail) = GIFT.split_once("{who}")?;
         let (middle, end) = tail.split_once("{name}")?;
         if let Some((who, name)) = line.strip_suffix(end).and_then(|s| s.rsplit_once(middle)) {
-            let translated = song(lang, name)?;
+            let translated = lang.song(name)?;
             return Some(lang.fill(GIFT, &[("who", who), ("name", &translated)]));
         }
         const EIGHTH: &str = "«А кто восьмой?» — спрашивает семёрка. {who}!";
@@ -172,7 +155,7 @@ impl Scene {
         }
         let key = "«{name}!» Котёнок запел первым, сам! Это имя твоей рощи.";
         if let Some(name) = field(line, key, "{name}") {
-            return Some(lang.fill(key, &[("name", &song(lang, name)?)]));
+            return Some(lang.fill(key, &[("name", &lang.song(name)?)]));
         }
         if line == "Зелёнчик: Бип! Я понял, что передать: «Я здесь, отзовись!»"
         {

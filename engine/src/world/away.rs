@@ -71,11 +71,11 @@ fn planted(born: f64, grows: f64, now: f64) -> f64 {
 
 impl GameWorld {
     /// Котика не было столько секунд: дать миру их прожить. `flew` — всё это время он был в другом краю.
-    /// `None` — он почти и не уходил.
+    /// `None` — он почти и не уходил или вернулся на звезду: хозяйства там нет.
     pub fn come_back(&mut self, away: f64, flew: bool) -> Option<Homecoming> {
         // Рейс туда и обратно короче десяти минут, а смена в другом краю проходит вся.
         let least = if flew { DAY_LENGTH } else { AWAY_MIN };
-        if self.is_workshop() || self.is_story() || away < least {
+        if self.is_workshop() || self.is_story() || self.is_star() || away < least {
             return None;
         }
         let clock = self.clock;

@@ -1,6 +1,6 @@
 //! Перевод принадлежит окну, а не миру. Словарю передают ключ игры до подстановки имён и чисел;
 //! введённое игроком слово (даже «Назад») само по себе не ключ. Нет перевода — остаётся русский.
-use mur_glitch_core::{godot::Variant, lore::Tongue};
+use mur_glitch_core::{echo::song::SYLLABLES, godot::Variant, lore::Tongue};
 use std::{borrow::Cow, collections::HashMap, sync::OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/lexicon.rs"));
@@ -417,6 +417,24 @@ impl Lang {
             .or_else(|| self.spoken(text, depth))
             .or_else(|| self.tallied(text, depth))
             .or_else(|| self.raised_shape(text, depth))
+            .or_else(|| self.song(text))
+    }
+
+    /// Имя из слогов: «Мур-ви-лу» поют на любом языке его слогами. `None` — это не имя.
+    pub fn song(self, name: &str) -> Option<String> {
+        let mut notes = Vec::new();
+        for part in name.split('-') {
+            let syllable = SYLLABLES
+                .iter()
+                .find(|syllable| syllable.to_lowercase() == part.to_lowercase())?;
+            let word = self.text(syllable);
+            notes.push(if notes.is_empty() {
+                word.to_owned()
+            } else {
+                self.lower_first(word)
+            });
+        }
+        Some(notes.join("-"))
     }
 
     /// Строка словаря со вставками: «Глава %d. %s». Сами вставки тоже переводятся.

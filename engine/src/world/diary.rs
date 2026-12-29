@@ -122,10 +122,10 @@ impl GameWorld {
         Tales::new_in(self.home, tongue)
     }
 
-    /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте и в игре, которая
-    /// началась не в Мурграде.
+    /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте, на звезде и в игре,
+    /// которая началась не в Мурграде.
     fn has_mail(&self) -> bool {
-        let own = !self.is_flat() && !self.is_workshop() && !self.is_story();
+        let own = !self.is_flat() && !self.is_workshop() && !self.is_story() && !self.is_star();
         own && self.voyage.visited.contains(&Biome::Meadow)
     }
 

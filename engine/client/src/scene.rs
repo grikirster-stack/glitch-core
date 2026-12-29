@@ -44,6 +44,7 @@ mod name;
 mod ninja;
 mod now;
 mod paint;
+mod pal;
 mod party;
 mod peek;
 mod preview;
@@ -82,8 +83,9 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Advisor, Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel,
-    Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise, Window,
+    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
+    NeuronPanel, Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise,
+    Whom, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -92,7 +94,7 @@ use indoors::Indoors;
 use letters::Paper;
 use links::Bonds;
 use mur_glitch_core::{
-    art::{pal, SIZE},
+    art::{pal::BEAM, SIZE},
     body::{center, Space},
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
@@ -235,6 +237,8 @@ pub(crate) struct Scene {
     display_dots: bool,
     board: Option<Board>,
     lookout: Option<Lookout>,
+    /// Круг голосов: имя для звезды или песня для её котёнка.
+    chant: Option<Chant>,
     /// Пульт станции главы и путевой журнал.
     station: Option<Station>,
     logbook: Option<Logbook>,
@@ -467,6 +471,7 @@ impl Scene {
             display_dots: false,
             board: None,
             lookout: None,
+            chant: None,
             station: None,
             logbook: None,
             story: Story::default(),
@@ -727,6 +732,9 @@ impl Scene {
                 self.step_back();
                 self.muted = true;
             }
+            Action::Jump | Action::Enter if self.chant.is_some() && !self.is_paused() => {
+                self.confirm_chant();
+            }
             Action::Place if self.lens_layer() == Some(true) => (),
             Action::Place if self.has_window() => self.throw_from_window(),
             Action::Close if !self.has_window() => self.open_pause(),
@@ -753,6 +761,9 @@ impl Scene {
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
+        if self.chant.is_some() {
+            return self.sing_syllable(slot);
+        }
         if self.lookout.is_some() {
             self.pick_voice_in_lens(slot);
             return; // Цифры в линзе не меняют предмет под окном.
@@ -1112,7 +1123,7 @@ impl Scene {
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {
             self.sparks
-                .ring(self.world.hero.position, pal::BEAM[usize::from(color)]);
+                .ring(self.world.hero.position, BEAM[usize::from(color)]);
             self.cues.push(Cue {
                 sound: Sound::Power,
                 at: None,
@@ -1317,6 +1328,7 @@ impl Scene {
         }
         match self.world.reply {
             Some(Reply::Station(stop)) => self.open_station(stop),
+            Some(Reply::Sings) => self.open_chant(Whom::Pal),
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);

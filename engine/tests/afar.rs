@@ -2,7 +2,10 @@
 //! котёнка и вешают его колокольчик на Большое дерево. Имена, нравы и сказки проверяют тесты `afar`.
 use mur_glitch_core::{
     afar::{tales::tale, temper, Name, Temper, ROUND},
-    catalog::balance::{DUSK_START, NIGHT_END},
+    catalog::{
+        balance::{DUSK_START, NIGHT_END},
+        Item,
+    },
     echo::song::{Shape, Song, SCALE},
     inventory::Stack,
     knock::Hit,
@@ -12,7 +15,10 @@ use mur_glitch_core::{
     skills::Skills,
     sound::Sound,
     terrain::Biome,
-    world::{Command, GameWorld, Input, KnockStage, Outcome, Player, StarPhase as Phase, STEP},
+    world::{
+        Answer, Command, GameWorld, Input, KnockStage, Outcome, Player, Port, SightOffer,
+        SightSpot, StarPhase as Phase, STEP,
+    },
     worldgen::house::Kind,
     yard,
 };
@@ -317,6 +323,78 @@ fn a_name_is_given_at_the_telescope_and_only_once() {
     let notes: Vec<u8> = yard.hits.iter().map(|hit| hit.note).collect();
     assert_eq!(notes, name.notes());
     assert!(!yard.has("везда"), "и слов больше нет: {:?}", yard.said);
+}
+
+/// Ответили — звезду видно в телескоп. Ночью ей придумывают имя, а с именем на неё ставят курс.
+#[test]
+fn a_star_is_on_the_map_since_it_answered() {
+    let mut yard = Yard::new();
+    let stars = |yard: &Yard| {
+        let sights = yard.world.sights().into_iter();
+        sights
+            .filter_map(|spot| match spot {
+                SightSpot::Star(name) => Some(name),
+                SightSpot::Land(_) => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    yard.next_evening();
+    yard.live(5.);
+    assert_eq!(stars(&yard), [], "ей ещё не ответили");
+    yard.press();
+    yard.live(6.);
+    assert_eq!(stars(&yard), [None]);
+    let nameless = SightSpot::Star(None);
+    yard.world.clock.time = MORNING;
+    assert_eq!(
+        yard.world.sighting(nameless).offer,
+        None,
+        "днём звёзд не видно"
+    );
+    yard.world.clock.time = NIGHT;
+    let sighting = yard.world.sighting(nameless);
+    assert_eq!(
+        (sighting.name.as_str(), sighting.offer),
+        ("Без имени", Some(SightOffer::Name))
+    );
+
+    let name = star(231);
+    assert!(yard.name(name));
+    assert_eq!(stars(&yard), [Some(name)]);
+    let sighting = yard.world.sighting(SightSpot::Star(Some(name)));
+    assert_eq!(sighting.name, name.title());
+    assert_eq!(sighting.offer, Some(SightOffer::Fly));
+    let cargo = "Груз для котолёта: бревно 12, фонарь 2, яблоко 4";
+    assert_eq!(sighting.cargo, cargo);
+    assert!(
+        yard.world.course() != Some(Port::Star(name)),
+        "сам собой курс не меняется"
+    );
+    let answer = yard.world.set_course(name_port(name));
+    assert_eq!(answer, Answer::Course(name_port(name)));
+    let words = answer.words(&yard.world);
+    assert!(words.contains(&name.title()), "{words}");
+    assert_eq!(yard.world.destination(), None, "звезда — не край");
+    let [head, _] = yard.world.course_words();
+    assert_eq!(head, format!("К звезде «{}»", name.title()));
+    let list: Vec<_> = yard
+        .world
+        .voyage
+        .cargo
+        .iter()
+        .map(|line| (line.item, line.need))
+        .collect();
+    assert_eq!(list, [(Item::LOG, 12), (Item::LAMP, 2), (Item::APPLE, 4)]);
+    // Стрелками доски до неё тоже доходят, и курс живёт в файле.
+    let yard = yard.reopened();
+    assert_eq!(yard.world.course(), Some(name_port(name)));
+    assert_ne!(yard.world.turn_course(1), Some(name_port(name)));
+    let far = yard.world.can_fly(name_port(star(5)));
+    assert!(!far, "к чужой звезде дороги нет");
+}
+
+fn name_port(name: Name) -> Port {
+    Port::Star(name)
 }
 
 /// Подружились — колокольчик вешают на дерево, а назавтра стучит следующая звезда.

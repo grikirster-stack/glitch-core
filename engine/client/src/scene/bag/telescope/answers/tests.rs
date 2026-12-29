@@ -11,7 +11,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     lore::{Page, PARTS},
     terrain::Biome,
-    world::{GameWorld, Guide},
+    world::{GameWorld, Guide, SightSpot},
 };
 
 pub(in crate::scene::bag::telescope) const PORTRAIT: Screen = Screen {
@@ -66,7 +66,7 @@ fn song(trip: &mut Trip) -> &Conversation {
         .unwrap()
         .song
 }
-fn map(trip: &mut Trip) -> Biome {
+fn map(trip: &mut Trip) -> SightSpot {
     trip.scene().lookout.as_ref().unwrap().chosen
 }
 pub(in crate::scene::bag::telescope) fn tap(trip: &mut Trip, id: i32, point: (i32, i32)) {
@@ -218,7 +218,7 @@ fn a_phone_can_finish_seven_names_after_rotating_without_overlapping_targets() {
 #[test]
 fn gamepad_focus_starts_on_the_first_heard_voice_and_requires_a_new_confirm() {
     let mut trip = lens("answer-pad", Device::Gamepad, 0.85, 2);
-    trip.scene().lookout.as_mut().unwrap().chosen = Biome::Mushroom;
+    trip.scene().lookout.as_mut().unwrap().chosen = Biome::Mushroom.into();
     let route = trip.scene().world.destination();
     trip.app.gamepad(Gamepad {
         buttons: Button::Up.bit() | Button::A.bit(),
@@ -244,7 +244,7 @@ fn gamepad_focus_starts_on_the_first_heard_voice_and_requires_a_new_confirm() {
     trip.push(Button::A);
     assert_eq!(song(&mut trip).completed, 2);
     trip.push(Button::B);
-    assert_eq!(map(&mut trip), Biome::Mushroom);
+    assert_eq!(map(&mut trip), Biome::Mushroom.into());
     trip.push(Button::B);
     assert!(trip.scene().lookout.is_none());
 }

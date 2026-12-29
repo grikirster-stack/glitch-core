@@ -325,9 +325,9 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ НОЧЬ
 
-    /// Насколько опасна ночь. В мастерской теней нет, поэтому и вентиляции там тихие.
+    /// Насколько опасна ночь. В мастерской и на звезде теней нет, поэтому и вентиляции там тихие.
     pub fn danger(&self) -> f64 {
-        if self.is_workshop() {
+        if self.is_workshop() || self.is_star() {
             0.0
         } else {
             1.0
@@ -379,7 +379,7 @@ impl GameWorld {
         let left = self.night.pending.len();
         self.ears().for_each(|ear| ear.quiet(left));
         self.phantoms = pack;
-        if !self.is_story() {
+        if !self.is_story() && !self.is_star() {
             self.run_raid();
         }
         // Кто только что вышел, уже за кем-то гонится.
