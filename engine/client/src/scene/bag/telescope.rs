@@ -21,6 +21,7 @@ use crate::{
     screen::STAGE,
     text::{self, wrap},
     title,
+    tr::Lang,
 };
 use mur_glitch_core::{
     canvas,
@@ -107,6 +108,8 @@ struct Page {
     call: Option<Area>,
     plate: Area,
     says: Vec<String>,
+    /// Во сколько раз крупнее буквы на плашке: в других языках слова длиннее, и крупные не всегда влезают.
+    says_big: i32,
     /// Хватило ли на плашке места имени того, кто говорит.
     is_signed: bool,
 }
@@ -122,19 +125,18 @@ impl Sheet {
 
     /// Шаг строк.
     fn line(&self) -> i32 {
-        7 * self.big + 4
+        step(self.big)
     }
 
-    /// Слова в столько точек шириной.
-    fn rows(&self, words: &str, wide: i32) -> Vec<String> {
-        wrap(words, (wide / text::width("О", self.big)) as usize)
-    }
-
-    fn page(&self, sighting: Sighting, says: &str) -> Page {
+    fn page(&self, lang: Lang, mut sighting: Sighting, says: &str) -> Page {
+        for words in [&mut sighting.name, &mut sighting.story, &mut sighting.cargo] {
+            *words = lang.shown(words).into_owned();
+        }
+        let says = lang.shown(says);
         let Area(x, y, wide, tall) = self.column;
         let high = |rows: &[String]| rows.len() as i32 * self.line();
-        let story = self.rows(&sighting.story, wide);
-        let cargo = self.rows(&sighting.cargo, wide);
+        let story = rows(&sighting.story, wide, self.big);
+        let cargo = rows(&sighting.cargo, wide, self.big);
         let under = y + high(&story) + 4;
         let mut end = under + high(&cargo);
         let call = sighting.offer.map(|_| {
@@ -145,9 +147,13 @@ impl Sheet {
         });
         // Плашке достаётся то, что осталось внизу. Имя того, кто говорит, — если хватает места.
         let room = y + tall - end;
-        let mut says = self.rows(says, wide - SIDE - PAD);
-        says.truncate(((room - 2 * PAD + 4) / self.line()) as usize);
-        let least = high(&says) + 2 * PAD - 4;
+        let least = |rows: &[String], big: i32| rows.len() as i32 * step(big) + 2 * PAD - 4;
+        let sizes = (1..=self.big).rev();
+        let mut sizes = sizes.map(|big| (big, rows(&says, wide - SIDE - PAD, big)));
+        let fits = |(big, rows): &(i32, Vec<String>)| least(rows, *big) <= room || *big == 1;
+        let (says_big, mut says) = sizes.find(fits).unwrap_or_default();
+        says.truncate(((room - 2 * PAD + 4) / step(says_big)) as usize);
+        let least = least(&says, says_big);
         let is_signed = room >= least + self.line();
         let signed = least + if is_signed { self.line() } else { 0 };
         let high = signed.max(LOW);
@@ -159,9 +165,20 @@ impl Sheet {
             call,
             plate: Area(x, y + tall - high, wide, high),
             says,
+            says_big,
             is_signed,
         }
     }
+}
+
+/// Шаг строк с буквами такой величины.
+fn step(big: i32) -> i32 {
+    7 * big + 4
+}
+
+/// Слова в столько точек шириной.
+fn rows(words: &str, wide: i32, big: i32) -> Vec<String> {
+    wrap(words, (wide / text::width("О", big)) as usize)
 }
 
 /// Окно, пока оно открыто.
@@ -323,7 +340,7 @@ impl Scene {
             Some(told) => told.to_owned(),
             None => self.world.guide_words(lookout.guide, lookout.chosen),
         };
-        self.tube().page(sighting, &says)
+        self.tube().page(self.lang, sighting, &says)
     }
 
     /// Тронули карту в кабине или телескоп Звёздочки: линза смотрит туда, куда летим, а если некуда —
@@ -525,7 +542,11 @@ impl Scene {
             self.draw_answer_entry(canvas);
         }
         let page = self.page(lookout);
-        let close = if self.phone { "Закрыть" } else { "×" };
+        let close = if self.phone {
+            self.lang.text("Закрыть")
+        } else {
+            "×"
+        };
         let colors = (title::INK, title::BORDER);
         for (area, words) in [(sheet.close, close), (sheet.back, "←"), (sheet.next, "→")] {
             self.draw_push(canvas, (area, sheet.big), words, colors, true);
@@ -535,6 +556,7 @@ impl Scene {
                 Some(SightOffer::Name) => "Придумать имя!",
                 _ => "Летим туда!",
             };
+            let words = self.lang.text(words);
             self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         let Area(left, top, side, high) = sheet.back;
@@ -544,8 +566,12 @@ impl Scene {
             SightSpot::Land(_) => DIM,
             SightSpot::Star(name) => ink(tone(name.map_or(0, |name| name.notes()[0]))),
         };
-        let name = &page.sighting.name;
-        canvas.centred(between, 2, &self.lang.shown(name), color);
+        canvas.centred(
+            between,
+            name_big(&page.sighting.name, between),
+            &page.sighting.name,
+            color,
+        );
         let Area(left, top, ..) = sheet.column;
         canvas.rows((left, top), sheet.big, &page.story, TEXT);
         canvas.rows((left, page.under), sheet.big, &page.cargo, DIM);
@@ -578,11 +604,26 @@ impl Scene {
         };
         let mut under = y + PAD;
         if page.is_signed {
-            canvas.label(x + SIDE, under, sheet.big, name, title::MINT);
+            canvas.label(
+                x + SIDE,
+                under,
+                sheet.big,
+                self.lang.text(name),
+                title::MINT,
+            );
             under += sheet.line();
         }
         let ink = if lookout.told().is_some() { NOTE } else { TEXT };
-        canvas.rows((x + SIDE, under), sheet.big, &page.says, ink);
+        canvas.rows((x + SIDE, under), page.says_big, &page.says, ink);
+    }
+}
+
+/// Имя между стрелками. «Floresta de Cogumelos» крупно не влезает.
+fn name_big(name: &str, Area(_, _, wide, _): Area) -> i32 {
+    if text::width(name, 2) - 2 <= wide {
+        2
+    } else {
+        1
     }
 }
 
@@ -808,7 +849,40 @@ mod tests {
         assert_eq!(told, ["Бип! Новый мир — на карте. Там растёт твой цветок."]);
     }
 
-    /// Имя края, рассказ, груз, кнопка и плашка не налезают друг на друга, что бы ни стояло на складе.
+    /// Имя, рассказ, груз, кнопка и плашка не налезают друг на друга, а русских слов на другом языке у линзы нет.
+    /// Обрывается только ответ о месте, с которого линзу уже увели: `is_left`.
+    pub(super) fn check_page(
+        (sheet, lang): (&Sheet, Lang),
+        sighting: &Sighting,
+        says: &str,
+        is_left: bool,
+    ) {
+        let is_foreign = lang != Lang::default();
+        let page = sheet.page(lang, sighting.clone(), says);
+        let Sighting {
+            name, story, cargo, ..
+        } = &page.sighting;
+        let told = page.says.join(" ");
+        for words in [name, story, cargo, &told] {
+            let is_russian = words.chars().any(|c| matches!(c, 'А'..='я' | 'ё' | 'Ё'));
+            assert!(!is_foreign || !is_russian, "{}: {words}", lang.code());
+        }
+        let arrows = Area(0, 0, sheet.next.0 - sheet.back.0 - sheet.back.2, 0);
+        let big = name_big(name, arrows);
+        assert!(text::width(name, big) - big <= arrows.2, "{name}");
+        let end = page.call.map_or_else(
+            || page.under + page.cargo.len() as i32 * sheet.line(),
+            |Area(_, y, _, tall)| y + tall,
+        );
+        assert!(end <= page.plate.1, "{}, {name}: {told}", lang.code());
+        let is_whole = told == lang.shown(says);
+        assert!(is_left || is_whole, "{}, {name}: {says}", lang.code());
+        // По-русски буквы крупные.
+        assert!(is_foreign || is_left || page.says_big == sheet.big);
+        assert!(is_foreign || big == 2);
+    }
+
+    /// Чем бы ни был занят склад и на каком бы языке ни играли, слова влезают.
     #[test]
     fn words_of_every_land_fit_beside_the_lens() {
         let mut world = launchpad().world;
@@ -818,36 +892,35 @@ mod tests {
             Hitch::Empty(Biome::City.into()),
         ];
         let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
-        for sheet in [&THUMBS, &DESK] {
-            let arrows = sheet.next.0 - sheet.back.0 - sheet.back.2;
-            for (here, visited) in Biome::ALL
-                .into_iter()
-                .flat_map(|here| [(here, 1), (here, 8)])
-            {
-                world.land.biome = here;
-                world.voyage.visited = Biome::ALL[..visited].to_vec();
-                for land in Biome::ALL {
-                    world.set_course(land);
-                    for chosen in Biome::ALL {
-                        let sighting = world.sighting(chosen);
-                        assert!(text::width(&sighting.name, 2) - 2 <= arrows);
-                        let says = [Guide::Computer, Guide::Stargazer];
-                        let says = says.map(|guide| world.guide_words(guide, chosen));
-                        let answer = world.set_course(land).words(&world);
-                        for says in says.into_iter().chain([answer]).chain(short.clone()) {
-                            let page = sheet.page(sighting.clone(), &says);
-                            let end = page.call.map_or_else(
-                                || page.under + page.cargo.len() as i32 * sheet.line(),
-                                |Area(_, y, _, tall)| y + tall,
-                            );
-                            assert!(end <= page.plate.1, "{chosen:?}, {here:?}: {says}");
-                            // Обрывается только ответ о крае, с которого линзу уже увели.
-                            let left = chosen != land && says.starts_with("Летим в «");
-                            assert!(left || page.says.join(" ") == says, "{here:?}: {says}");
+        for (here, visited) in Biome::ALL
+            .into_iter()
+            .flat_map(|here| [(here, 1), (here, 8)])
+        {
+            world.land.biome = here;
+            world.voyage.visited = Biome::ALL[..visited].to_vec();
+            for land in Biome::ALL {
+                let _ = world.set_course(land);
+                for chosen in Biome::ALL {
+                    let sighting = world.sighting(chosen);
+                    let says = [Guide::Computer, Guide::Stargazer];
+                    let says = says.map(|guide| world.guide_words(guide, chosen));
+                    let answer = world.set_course(land).words(&world);
+                    for says in says.into_iter().chain([answer]).chain(short.clone()) {
+                        let is_left = chosen != land && says.starts_with("Летим в «");
+                        for page in every_page() {
+                            check_page(page, &sighting, &says, is_left);
                         }
                     }
                 }
             }
         }
+    }
+
+    /// Окно под палец и под мышь на каждом языке.
+    pub(super) fn every_page() -> impl Iterator<Item = (&'static Sheet, Lang)> {
+        let codes = ["ru", "en", "es", "pt", "id", "tr"];
+        codes
+            .into_iter()
+            .flat_map(|code| [&THUMBS, &DESK].map(|sheet| (sheet, Lang::from_code(code))))
     }
 }

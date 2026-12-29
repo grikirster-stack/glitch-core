@@ -60,7 +60,7 @@ fn a_world_left_on_a_star_is_called_after_it() {
     let mut pal = Variant::Nil;
     pal.set("name", 250_i64);
     tree.get_mut("game").unwrap().set("pal", pal);
-    let mut label = |trip: &mut Trip, tree: &Variant, language: &str| {
+    let label = |trip: &mut Trip, tree: &Variant, language: &str| {
         fs::write(&path, save::encode(tree)).unwrap();
         trip.app.profile.language = language.into();
         trip.app.page = Some(trip.app.own_page(0));

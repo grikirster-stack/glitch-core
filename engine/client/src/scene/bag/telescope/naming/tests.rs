@@ -1,6 +1,9 @@
 //! Имя у линзы и песня певуну — клавишами, пальцем и геймпадом. Что имя значит для мира, проверяет ядро.
 use super::{
-    super::{answers::tests::tap, tests::by_the_map},
+    super::{
+        answers::tests::tap,
+        tests::{by_the_map, check_page, every_page},
+    },
     *,
 };
 use crate::{
@@ -16,6 +19,7 @@ use mur_glitch_core::{
     afar::Temper,
     godot::Variant,
     legacy_save::LegacySave,
+    terrain::Biome,
     world::{GameWorld, Guide, Port, StarPhase},
 };
 
@@ -110,6 +114,40 @@ fn a_star_gets_its_name_by_the_keys() {
     trip.press(Action::Jump);
     trip.live(0.1);
     assert_eq!(trip.scene().world.course(), Some(Port::Star(star())));
+}
+
+/// Рассказ о звезде, груз для неё и подсказка влезают рядом с линзой на любом языке: у безымянной, у той, где ждут,
+/// и у друга — днём и ночью, дома и в другом краю.
+#[test]
+fn words_of_every_star_fit_beside_the_lens() {
+    let friend = star();
+    for name in (0..7).map(|step| Name::numbered(step * 50 + 3).unwrap()) {
+        let mut trip = lens("name-fits", Device::Keys, &[friend]);
+        let world = &mut trip.scene().world;
+        let look = |world: &GameWorld, spot: SightSpot, answer: Option<String>| {
+            let sighting = world.sighting(spot);
+            let guides = [Guide::Computer, Guide::Stargazer];
+            let says = guides.map(|guide| world.guide_words(guide, spot));
+            for says in says.into_iter().chain(answer) {
+                for page in every_page() {
+                    check_page(page, &sighting, &says, false);
+                }
+            }
+        };
+        let nameless = SightSpot::Star(None);
+        look(world, nameless, None);
+        world.clock.time = 0.4;
+        look(world, nameless, None);
+        world.befriend_star(name);
+        for star in [name, friend] {
+            let spot = SightSpot::Star(Some(star));
+            look(world, spot, None);
+            let answer = world.set_course(Port::Star(star)).words(world);
+            look(world, spot, Some(answer));
+        }
+        world.land.biome = Biome::Snow;
+        look(world, SightSpot::Star(Some(name)), None);
+    }
 }
 
 #[test]
@@ -252,6 +290,7 @@ fn naming_frames() {
         (Device::Keys, "ru"),
         (Device::Touch, "ru"),
         (Device::Keys, "en"),
+        (Device::Touch, "tr"),
     ] {
         let at = format!("{home:?}-{code}");
         let mut trip = lens(&format!("name-frames-{at}"), home, &[]);
