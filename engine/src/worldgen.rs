@@ -156,7 +156,7 @@ pub(crate) enum Plan {
     /// Звезда с этим именем, а живёт на ней котёнок такого нрава.
     Star(Name, Temper),
     /// Мир сервера со своим файлом: без двора у лагеря, курорта, вулкана и мурозавра.
-    Town(Shape),
+    Town(Box<Shape>),
 }
 
 /// Табличка: название видно издалека, подсказка приходит при первом подходе.
@@ -286,7 +286,7 @@ impl World {
     /// Край мира со своим файлом: `shape` — раздел `world`. Деревня в таком мире никогда не прячется.
     pub(crate) fn visit_town(shape: Shape, seed: i64, biome: Biome) -> Self {
         let refuge = Some(Place::Surface);
-        Self::planned(Plan::Town(shape), seed, seed, biome, refuge)
+        Self::planned(Plan::Town(shape.into()), seed, seed, biome, refuge)
     }
 
     pub(crate) fn planned(
@@ -297,7 +297,7 @@ impl World {
         refuge: Option<Place>,
     ) -> Self {
         let shape = match &plan {
-            Plan::Town(shape) => shape.clone(),
+            Plan::Town(shape) => Shape::clone(shape),
             _ => Shape::of(biome),
         };
         let is_flat = plan == Plan::Flat;

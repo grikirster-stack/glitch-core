@@ -775,7 +775,7 @@ impl GameWorld {
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
             (None, Some(Pack::Town(town)), _) => {
                 (rules, host_cards) = (town.rules, town.cards);
-                Plan::Town(town.shape)
+                Plan::Town(town.shape.into())
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,

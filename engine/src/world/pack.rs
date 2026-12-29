@@ -18,7 +18,7 @@ use crate::{
         PlantKind, Shape,
     },
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{boxed::Box, format, string::String, vec::Vec};
 
 /// Имя соседа не длиннее (`Net.NICK_MAX`).
 const NICK: usize = 16;
@@ -29,7 +29,7 @@ pub(super) enum Pack {
     /// Ровная площадка и край, в котором её начинали.
     Canvas(Biome),
     /// Мир сервера.
-    Town(Town),
+    Town(Box<Town>),
 }
 
 /// Мир сервера: какая в нём земля, чего на ней бояться и какие перфокарты оставил хозяин.
@@ -221,7 +221,7 @@ pub(super) fn profile(data: &Variant) -> Result<Option<Pack>, Error> {
             None => {
                 let file = Variant::from_json(text).ok_or(Error::Pack)?;
                 let town = Town::read(&file).ok_or(Error::Pack)?;
-                Ok(Some(Pack::Town(town)))
+                Ok(Some(Pack::Town(town.into())))
             }
         },
         _ => Err(Error::Pack),
