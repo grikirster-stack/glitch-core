@@ -884,20 +884,7 @@ fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
 
 /// Строка JSON.
 fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+    Variant::from(text).to_json()
 }
 
 /// Тайна для меток: шестнадцать случайных байт, один раз на папку. Папка бывает общей, и два сервера придумывают

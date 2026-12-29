@@ -85,10 +85,11 @@ impl GameWorld {
         Some(step.titled(TITLE))
     }
 
-    /// Имя есть, а курс ещё не туда. Дальше карточка собирает груз сама.
+    /// Имя есть, а курс ещё не туда. Дальше карточка собирает груз сама. Загруженный котолёт сперва слетает,
+    /// куда собрался: звезда подождёт.
     fn star_way_step(&self) -> Option<Step> {
         let name = self.afar.name()?;
-        if self.course() == Some(Port::Star(name)) || self.voyage.countdown.is_some() {
+        if self.course() == Some(Port::Star(name)) || self.is_loaded() {
             return None;
         }
         let (at, text) = self.lens_at_hand()?;

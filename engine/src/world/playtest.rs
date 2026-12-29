@@ -9,13 +9,14 @@ mod events;
 mod goals;
 mod path;
 mod place;
+mod session;
 mod summary;
 mod words;
 
 pub use path::Chart;
 
 use super::{Card, GameWorld, Memo, StoryStep};
-use crate::{body::TILE, catalog::ItemSet, math::Vec2};
+use crate::{body::TILE, catalog::ItemSet, hero::Hurt, math::Vec2};
 use alloc::{format, string::String, vec::Vec};
 use deeds::{Chore, Deeds, Sum};
 use events::{Day, Past};
@@ -154,6 +155,8 @@ struct Minute {
 pub struct Record {
     /// Сколько шагов в неё играли. Пока окно игры в фоне, счёт стоит.
     now: i64,
+    /// Ни строк, ни карты пути: нужен только итог ([`Record::session`]).
+    is_brief: bool,
     /// Строки, которых ещё нет в файле.
     lines: Vec<String>,
     past: Past,
@@ -182,8 +185,10 @@ pub struct Record {
     /// Сколько рыбок сегодня пришло и сколько ушло.
     today: [Sum; 2],
     days: Vec<Day>,
-    deaths: Vec<String>,
-    finds: Vec<String>,
+    /// Отчего он погибал и как об этом сказать.
+    deaths: Vec<(Option<Hurt>, String)>,
+    /// На каком шаге и что впервые попало к нему в лапы.
+    finds: Vec<(i64, String)>,
     /// Что он в этом прогоне уже мастерил.
     made: ItemSet,
     /// О каких шагах истории сегодня уже сказано.
@@ -200,6 +205,7 @@ impl Record {
         world.take_memos();
         Self {
             now: 0,
+            is_brief: false,
             lines: Vec::new(),
             past: Past::of(world),
             goals: Goals::default(),
@@ -287,6 +293,9 @@ impl Record {
     }
 
     fn say(&mut self, words: &str) {
+        if self.is_brief {
+            return;
+        }
         let words = words.replace(['|', '\n'], "/");
         self.lines
             .push(format!("| {} | {words} |", clock(self.now)));

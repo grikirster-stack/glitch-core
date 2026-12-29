@@ -112,6 +112,46 @@ impl Variant {
         let value = parser.value(0)?;
         parser.0.iter().all(|&c| c <= b' ').then_some(value)
     }
+
+    /// Значение одной строкой JSON. Чего в нём не бывает — точек, цветов, упакованных списков, — то `null`.
+    pub fn to_json(&self) -> String {
+        match self {
+            Self::Bool(value) => format!("{value}"),
+            Self::Int(value) => format!("{value}"),
+            Self::Float(value) if value.is_finite() => format!("{value:?}"),
+            Self::String(text) | Self::StringName(text) => escaped(text),
+            Self::Array(items) => {
+                let items: Vec<_> = items.iter().map(Self::to_json).collect();
+                format!("[{}]", items.join(","))
+            }
+            Self::Dictionary(Dictionary(fields)) => {
+                let fields = fields.iter().map(|(name, value)| {
+                    // Имя поля в JSON — всегда строка, а в словаре Godot бывает и числом.
+                    let name = name
+                        .as_str()
+                        .map_or_else(|| escaped(&name.to_json()), escaped);
+                    format!("{name}:{}", value.to_json())
+                });
+                format!("{{{}}}", fields.collect::<Vec<_>>().join(","))
+            }
+            _ => "null".into(),
+        }
+    }
+}
+
+/// Строка JSON: управляющие знаки в ней пишут кодом.
+fn escaped(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            '\n' => out.push_str("\\n"),
+            c if c < ' ' => out += &format!("\\u{:04x}", u32::from(c)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Строка в кавычках, как её пишут и ConfigFile, и JSON.
@@ -498,5 +538,9 @@ mod tests {
         for bad in ["", "{", "[1,2] 3", r#""\ud83d""#, r#""\u12""#, &deep] {
             assert_eq!(Variant::from_json(bad), None, "{bad:.9}");
         }
+        let text = r#"{"t":"Дверь \"раз\"\n\\ \u0007мяу","c":[[0,-1,1.5],[]],"b":true,"n":null}"#;
+        assert_eq!(Variant::from_json(text).unwrap().to_json(), text);
+        let odd = Variant::Array(vec![f64::NAN.into(), Variant::Vector2i([1, 2])]);
+        assert_eq!(odd.to_json(), "[null,null]");
     }
 }

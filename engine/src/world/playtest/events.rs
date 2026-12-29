@@ -161,8 +161,8 @@ impl Record {
         if world.deaths > self.past.deaths {
             let (why, aim) = (hurt(world.hero.hurt), self.aim());
             self.say(&format!("**гибель**{aim} — {why}"));
-            self.deaths
-                .push(format!("{}{aim} — {why}", clock(self.now)));
+            let words = format!("{}{aim} — {why}", clock(self.now));
+            self.deaths.push((world.hero.hurt, words));
             self.mark(world, Mark::Died);
         }
         self.past.deaths = world.deaths;
@@ -171,7 +171,7 @@ impl Record {
             for item in seen.iter().filter(|&item| !known.contains(item)) {
                 let name = world.catalog.item_name(item);
                 self.say(&format!("впервые в лапах: {name}"));
-                self.finds.push(format!("{} {name}", clock(self.now)));
+                self.finds.push((self.now, name.into()));
             }
         }
         self.past.seen = seen;

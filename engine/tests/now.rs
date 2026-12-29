@@ -403,6 +403,9 @@ fn a_loaded_rocket_waits_for_its_arcs_but_the_yard_does_not() {
     let load = card(&mut world);
     assert_eq!(load.text, "Положи уголь в горелку");
     assert_eq!(load.title, "Котолёт → «Снег»");
+    idle(&mut world, 301.0);
+    let load = card(&mut world);
+    assert_eq!(load.text, "Положи уголь в горелку", "дугу не бросают");
 }
 
 #[test]

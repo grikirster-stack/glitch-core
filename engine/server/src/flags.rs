@@ -35,6 +35,7 @@ pub const HELP: &str = "\
   --rentals=N          сколько прокатов курорта можно поставить (1)
   --rent-time=МИН      на сколько минут выдают лыжи (10)
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
+  --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
   --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
@@ -64,6 +65,8 @@ pub struct Flags {
     pub rent_minutes: i32,
     /// Раз в столько секунд — строка здоровья. Ноль — никогда.
     pub report: u32,
+    /// Записывать ли, что котики делали в мире.
+    pub diary: bool,
     /// Что делать с решениями службы-модератора.
     pub moderator: moderation::Mode,
     /// Столько секунд реплика ждёт ответа цензора.
@@ -90,6 +93,7 @@ impl Flags {
             rentals: 1,
             rent_minutes: 10,
             report: 60,
+            diary: true,
             moderator: moderation::Mode::Act,
             hold: HOLD,
         };
@@ -142,6 +146,13 @@ impl Flags {
                         .ok()
                         .filter(|n| *n <= 3600)
                         .ok_or_else(wrong)?
+                }
+                "--diary" => {
+                    flags.diary = match value {
+                        "on" => true,
+                        "off" => false,
+                        _ => return Err(wrong()),
+                    }
                 }
                 "--moderator" => {
                     flags.moderator = moderation::Mode::read(value).ok_or_else(wrong)?
@@ -206,10 +217,12 @@ mod tests {
             read("--moderator=off").unwrap().moderator,
             moderation::Mode::Off
         );
+        assert!(read("").unwrap().diary && read("--diary=on").unwrap().diary);
+        assert!(!read("--diary=off").unwrap().diary);
         assert_eq!(read("").unwrap().hold, HOLD);
         assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
-            "--diary=on",
+            "--diary=maybe",
             "--moderator=cat",
             "--moderator-hold=9",
             "--moderator-hold=NaN",

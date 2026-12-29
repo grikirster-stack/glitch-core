@@ -7,7 +7,7 @@ use mur_glitch_core::{
     inventory::Stack,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{save, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Slot, Sower},
+    world::{save, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Record, Slot, Sower},
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -16,7 +16,7 @@ use mur_glitch_net::{
 use mur_server::{
     moderation::{Mode, NOTE_LINE},
     trial::Trial,
-    Complaint, Hall, Moderation, News, Vault,
+    Complaint, Diary, Hall, Moderation, News, Played, Vault,
 };
 use std::path::PathBuf;
 
@@ -206,6 +206,104 @@ fn folder(name: &str) -> PathBuf {
         }
     }
     unreachable!()
+}
+
+/// Взрослый потом прочтёт, чем был занят каждый котик, а мир о дневниках не знает.
+#[test]
+fn a_diary_is_written_when_the_cat_leaves_and_when_the_server_stops() {
+    let ether = Ether::new(Air::default());
+    let mut hall = hall(&ether, fresh(), NOON);
+    hall.keep_diaries();
+    let mut anya = Cat::new(&ether, 2, 123_456_789, "Аня");
+    let mut klyopa = Cat::new(&ether, 3, 78, "Клёпа");
+    live(&ether, &mut hall, &mut [&mut anya, &mut klyopa], 100, NOON);
+    // Аня скачет туда и обратно по четыре секунды, Клёпа стоит.
+    for step in 0..40 * 60 {
+        let is_right = step / 240 % 2 == 0;
+        let keys = Keys {
+            right: is_right,
+            left: !is_right,
+            jump: step % 60 < 20,
+            ..Keys::default()
+        };
+        hall.step(NOON + 2 + step / 60);
+        anya.step(
+            Input {
+                keys,
+                ..Input::default()
+            },
+            Vec::new(),
+        );
+        klyopa.step(Input::default(), Vec::new());
+        ether.tick();
+    }
+    anya.visit.leave();
+    let news = live(&ether, &mut hall, &mut [&mut klyopa], 60, NOON + 42);
+    let [News::Left(..), News::Played(played)] = &news[..] else {
+        panic!("{news:?}");
+    };
+    assert_eq!((played.uid, &*played.nick), (123_456_789, "Аня"));
+    assert_eq!((played.from, played.to), (NOON, NOON + 42));
+    assert!((40..=43).contains(&played.seconds), "{played:?}");
+    assert!(
+        played.gist.starts_with("больше всего — ходил"),
+        "{played:?}"
+    );
+
+    // Сервер выключают: у того, кто остался, тоже есть дневник.
+    let rest = hall.end_sessions(NOON + 50);
+    let [still] = &rest[..] else {
+        panic!("{rest:?}");
+    };
+    assert_eq!((&*still.nick, &*still.gist), ("Клёпа", "стоял"));
+    assert_eq!(hall.repairs(), 0);
+
+    let folder = folder("diary");
+    let diary = Diary::new(&folder, "Мурград");
+    let line = diary.write(played).unwrap();
+    assert!(line.starts_with("ДНЕВНИК: Аня — 0:4"), "{line}");
+    diary.write(still).unwrap();
+    let text = std::fs::read_to_string(diary.path()).unwrap();
+    let rows: Vec<_> = text
+        .lines()
+        .map(|row| Variant::from_json(row).unwrap())
+        .collect();
+    let [first, second] = &rows[..] else {
+        panic!("{text}");
+    };
+    assert_eq!(
+        (first.text("who", ""), second.text("who", "")),
+        ("Аня", "Клёпа")
+    );
+    assert_eq!(first.text("world", ""), "Мурград");
+    assert_eq!(first.text("key", ""), Record::tag(123_456_789));
+    assert_eq!((first.int("v", 0), first.int("from", 0)), (1, NOON));
+    assert!(
+        first.get("activity").unwrap().int("ходил", 0) > 20,
+        "{text}"
+    );
+    // Номера профиля в файле нет: по метке его не узнать.
+    assert!(!text.contains("123456789"));
+
+    // Кто заглянул на миг, тот ещё не играл.
+    let glance = Played {
+        seconds: 29,
+        ..Played::clone(played)
+    };
+    assert_eq!(diary.write(&glance), None);
+    // Большой файл уходит в сторону, и начинается новый.
+    std::fs::write(diary.path(), vec![b'\n'; 3 << 20]).unwrap();
+    diary.write(played).unwrap();
+    let old = folder.join("diary").join("sessions.jsonl.old");
+    assert_eq!(std::fs::metadata(old).unwrap().len(), 3 << 20);
+    assert_eq!(
+        std::fs::read_to_string(diary.path())
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

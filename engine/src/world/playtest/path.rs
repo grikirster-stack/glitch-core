@@ -181,6 +181,9 @@ impl Record {
 
     /// Котик улетает: пока край ещё вокруг него, запоминаем, какой он.
     pub(super) fn watch_flight(&mut self, world: &GameWorld) {
+        if self.is_brief {
+            return;
+        }
         let flies = world.voyage.flight.is_some();
         let trail = self.trail(world);
         if flies && trail.land.is_none() {
@@ -192,6 +195,9 @@ impl Record {
 
     /// Прошла секунда. `is_walked` — за неё он шёл, а не перенёсся. В комнате и в полёте на карте его нет.
     pub(super) fn watch_path(&mut self, world: &GameWorld, is_walked: bool) {
+        if self.is_brief {
+            return;
+        }
         let trail = self.trail(world);
         trail.is_torn |= !is_walked;
         let hero = &world.hero;
@@ -207,6 +213,9 @@ impl Record {
 
     /// Здесь что-то случилось. Погибший очнётся в другом месте.
     pub(super) fn mark(&mut self, world: &GameWorld, mark: Mark) {
+        if self.is_brief {
+            return;
+        }
         let trail = self.trail(world);
         trail.is_torn |= mark == Mark::Died;
         trail.marks.push((spot(world), mark));

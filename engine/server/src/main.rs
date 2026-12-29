@@ -6,8 +6,8 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    locks, moderation, refusal, signals, trial, Bans, Flags, Hall, Moderation, News, Pulse, Sight,
-    Vault, HELP,
+    locks, moderation, refusal, signals, trial, Bans, Diary, Flags, Hall, Moderation, News, Pulse,
+    Sight, Vault, HELP,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -208,6 +208,12 @@ fn run(args: Vec<String>) -> Result<(), String> {
         bans.path().display(),
         bans.len()
     );
+    // Дневник — тоже для владельца: чем котики заняты в его мире.
+    let diary = Diary::new(&flags.folder, &flags.title);
+    if flags.diary {
+        hall.keep_diaries();
+        println!("СЕРВЕР: дневник сессий — {}", diary.path().display());
+    }
     signals::watch();
     let stop = flags.folder.join(STOP);
     println!("СЕРВЕР: мир — {}", vault.path().display());
@@ -225,10 +231,17 @@ fn run(args: Vec<String>) -> Result<(), String> {
         &mut vault,
         watch.as_mut(),
         &mut bans,
+        &diary,
         room,
         &stop,
         started,
     );
+    for played in hall.end_sessions(unix(SystemTime::now())) {
+        diary
+            .write(&played)
+            .iter()
+            .for_each(|line| println!("{line}"));
+    }
     hall.close();
     vault
         .finish()
@@ -249,6 +262,7 @@ fn live(
     vault: &mut Vault,
     mut watch: Option<&mut Moderation>,
     bans: &mut Bans,
+    diary: &Diary,
     room: usize,
     stop: &Path,
     started: SystemTime,
@@ -292,6 +306,10 @@ fn live(
                     complaint.on_nick,
                     complaint.reason.words()
                 ),
+                News::Played(played) => diary
+                    .write(played)
+                    .iter()
+                    .for_each(|line| println!("{line}")),
             }
         }
         if let Some(watch) = watch.as_deref_mut() {
