@@ -25,6 +25,8 @@ const GAP: i32 = 6;
 /// Поля у названия и у значения.
 const PAD: i32 = 8;
 const BACK: Rect = (450, 312, 160, 34);
+/// «Звать на телефон» стоит в нижнем ряду, как и в игре на Godot: пятой паре настроек места нет.
+const CALLS: Rect = (30, 312, 410, TALL);
 
 /// Что настраивают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -37,6 +39,7 @@ pub(crate) enum Spot {
     Chat,
     Rentals,
     Steps,
+    Calls,
     Back,
 }
 use Spot::*;
@@ -44,7 +47,9 @@ use Spot::*;
 impl Spot {
     /// Все настройки, без «Назад».
     #[cfg(test)]
-    pub const ALL: [Self; 8] = [Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps];
+    pub const ALL: [Self; 9] = [
+        Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Calls,
+    ];
 }
 
 /// О чём страница просит игру.
@@ -53,12 +58,16 @@ pub(super) enum Plea {
     Close,
     /// Запомнить в профиле: раздел, поле и значение.
     Set(&'static str, &'static str, Variant),
+    /// Звать ли уведомлением.
+    Call(bool),
 }
 
 pub(super) struct Page {
     lang: Lang,
     /// Чем играют: на телефоне ещё и «Ступеньки».
     device: Device,
+    /// Включён ли зов уведомлением. `None` — это устройство звать не умеет.
+    pub calls: Option<bool>,
     focus: Spot,
     /// Ответ на последнее нажатие.
     pub told: &'static str,
@@ -97,10 +106,11 @@ fn hotbar(profile: &Profile, device: Device) -> usize {
 }
 
 impl Page {
-    pub fn new(lang: Lang, device: Device) -> Self {
+    pub fn new(lang: Lang, device: Device, calls: Option<bool>) -> Self {
         Self {
             lang,
             device,
+            calls,
             focus: Sound,
             told: "",
         }
@@ -119,6 +129,7 @@ impl Page {
             Rentals => format!("Прокатов на карте: {}", profile.rentals),
             Steps if profile.auto_step => "Ступеньки: сам".into(),
             Steps => "Ступеньки: кнопкой".into(),
+            Calls => format!("Звать на телефон: {}", yes(self.calls == Some(true))),
             Back => "Назад".into(),
         }
     }
@@ -132,6 +143,7 @@ impl Page {
             Chat => "Для взрослого: что ребёнок видит и пишет в игре по сети. Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».",
             Rentals => "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер.",
             Steps => "Котик сам заходит на ступеньку в одну клетку — или только прыжком.",
+            Calls => "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера.",
             Marks | Back => "",
         }
     }
@@ -148,30 +160,28 @@ impl Page {
     }
 
     fn cells(&self, profile: &Profile) -> Vec<Cell> {
+        let cell = |spot, rect: Rect| {
+            let note = self.lang.text(Self::note(spot));
+            Cell {
+                spot,
+                rect,
+                label: self.lang.shown(&self.label(spot, profile)).into_owned(),
+                note: text::wrap(note, text::fit(rect.2 - 8)),
+            }
+        };
         let mut cells = Vec::new();
         let mut y = TOP;
         for pair in self.pairs() {
-            let mut most = 0;
-            for (&spot, x) in pair.iter().zip(LEFT) {
-                let note = self.lang.text(Self::note(spot));
-                let note = text::wrap(note, text::fit(WIDE - 8));
-                most = most.max(note.len() as i32);
-                let label = self.label(spot, profile);
-                cells.push(Cell {
-                    spot,
-                    rect: (x, y, WIDE, TALL),
-                    label: self.lang.shown(&label).into_owned(),
-                    note,
-                });
-            }
-            y += TALL + 4 + most * LINE + GAP;
+            let row = pair.into_iter().zip(LEFT);
+            let row: Vec<_> = row
+                .map(|(spot, x)| cell(spot, (x, y, WIDE, TALL)))
+                .collect();
+            let most = row.iter().map(|cell| cell.note.len()).max().unwrap_or(0);
+            y += TALL + 4 + most as i32 * LINE + GAP;
+            cells.extend(row);
         }
-        cells.push(Cell {
-            spot: Back,
-            rect: BACK,
-            label: self.lang.text("Назад").into(),
-            note: Vec::new(),
-        });
+        cells.extend(self.calls.map(|_| cell(Calls, CALLS)));
+        cells.push(cell(Back, BACK));
         cells
     }
 
@@ -219,6 +229,7 @@ impl Page {
                 Some(Plea::Set("world", "rentals", next))
             }
             Steps => set("auto_step", Variant::Bool(!profile.auto_step)),
+            Calls => Some(Plea::Call(self.calls != Some(true))),
         }
     }
 
@@ -310,6 +321,7 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::HEIGHT;
     use mur_glitch_core::godot::ConfigFile;
 
     /// Ниже пояснения не заходят: там «Назад».
@@ -323,11 +335,12 @@ mod tests {
         let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
         for code in ["ru", "en", "es", "pt", "id", "tr"] {
             for device in [Device::Keys, Device::Touch] {
-                for marks in [false, true] {
-                    profile.color_marks = marks;
-                    let page = Page::new(Lang::from_code(code), device);
+                for on in [false, true] {
+                    profile.color_marks = on;
+                    let calls = (device == Device::Touch).then_some(on);
+                    let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    let count = if device == Device::Touch { 9 } else { 8 };
+                    let count = if device == Device::Touch { 10 } else { 8 };
                     assert_eq!(cells.len(), count, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
@@ -340,8 +353,11 @@ mod tests {
                             assert!(code == "ru" || !russian(words), "{code}: {words}");
                         }
                         let low = y + tall + 4 + cell.note.len() as i32 * LINE;
-                        let ends = low <= BOTTOM || cell.spot == Back;
-                        assert!(ends, "{code}: {:?} до {low}", cell.spot);
+                        let most = match cell.spot {
+                            Back | Calls => HEIGHT as i32,
+                            _ => BOTTOM,
+                        };
+                        assert!(low <= most, "{code}: {:?} до {low}", cell.spot);
                         for other in &cells[i + 1..] {
                             let (u, v, across, down) = other.rect;
                             let apart =
@@ -358,7 +374,7 @@ mod tests {
     #[test]
     fn the_frame_reaches_every_setting() {
         let profile = Profile::read(&ConfigFile::default());
-        let mut page = Page::new(Lang::default(), Device::Touch);
+        let mut page = Page::new(Lang::default(), Device::Touch, Some(false));
         let mut seen = vec![page.focus];
         for action in [
             Action::Right,
@@ -371,13 +387,12 @@ mod tests {
             Action::Down,
             Action::Up,
             Action::Right,
+            Action::Down,
         ] {
             assert_eq!(page.key(action, &profile), None);
             seen.push(page.focus);
         }
-        for spot in [
-            Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Back,
-        ] {
+        for spot in Spot::ALL.into_iter().chain([Back]) {
             assert!(seen.contains(&spot), "{spot:?}: {seen:?}");
         }
     }
