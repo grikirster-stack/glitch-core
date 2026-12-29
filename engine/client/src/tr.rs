@@ -17,42 +17,40 @@ enum Slot {
 struct Template {
     key: &'static str,
     /// Слова вокруг вставок, на одно больше, чем вставок.
-    parts: Vec<&'static str>,
+    parts: Vec<String>,
     slots: Vec<Slot>,
 }
 
 impl Template {
     fn parse(key: &'static str) -> Option<Self> {
-        let (mut parts, mut slots, mut start, mut at) = (Vec::new(), Vec::new(), 0, 0);
-        let bytes = key.as_bytes();
-        while at < bytes.len() {
-            let slot = match bytes[at] {
-                b'%' => match bytes.get(at + 1)? {
-                    b's' => (Slot::Words, at + 2),
-                    b'd' => (Slot::Number, at + 2),
-                    // «%%», «%02d» и прочее — не для узнавания.
-                    _ => return None,
-                },
-                b'{' => {
-                    let end = at + key[at..].find('}')?;
-                    let name = &key[at + 1..end];
-                    let is_name = !name.is_empty()
-                        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-                    if !is_name {
-                        return None;
-                    }
-                    (Slot::Named(name), end + 1)
+        let (mut parts, mut slots, mut part) = (Vec::new(), Vec::new(), String::new());
+        let mut rest = key;
+        while let Some(at) = rest.find(['%', '{']) {
+            part += &rest[..at];
+            let tail = &rest[at..];
+            let (slot, used) = if let Some(after) = tail.strip_prefix('{') {
+                let (name, _) = after.split_once('}')?;
+                let is_name = !name.is_empty()
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+                if !is_name {
+                    return None;
                 }
-                _ => {
-                    at += 1;
-                    continue;
-                }
+                (Slot::Named(name), name.len() + 2)
+            } else if tail.starts_with("%s") {
+                (Slot::Words, 2)
+            } else if tail.starts_with("%d") {
+                (Slot::Number, 2)
+            } else {
+                // «%%» в PO — один знак процента, как и одинокий «%» в строке клиента: «Котёл варит: 40 %».
+                part.push('%');
+                rest = tail.strip_prefix("%%").unwrap_or(&tail[1..]);
+                continue;
             };
-            parts.push(&key[start..at]);
-            slots.push(slot.0);
-            (start, at) = (slot.1, slot.1);
+            parts.push(std::mem::take(&mut part));
+            slots.push(slot);
+            rest = &tail[used..];
         }
-        parts.push(&key[start..]);
+        parts.push(part + rest);
         if slots.is_empty() {
             return None;
         }
@@ -69,7 +67,7 @@ impl Template {
 
     /// Что стоит на местах вставок, если строку собрали по этому шаблону.
     fn fit<'t>(&self, text: &'t str) -> Option<Vec<&'t str>> {
-        let (first, last) = (self.parts[0], self.parts[self.parts.len() - 1]);
+        let (first, last) = (&self.parts[0], &self.parts[self.parts.len() - 1]);
         if text.len() < first.len() + last.len()
             || !text.starts_with(first)
             || !text.ends_with(last)
@@ -79,7 +77,7 @@ impl Template {
         let (mut at, end) = (first.len(), text.len() - last.len());
         let mut values = Vec::new();
         for part in &self.parts[1..self.parts.len() - 1] {
-            let found = at + text.get(at..end)?.find(part)?;
+            let found = at + text.get(at..end)?.find(part.as_str())?;
             values.push(&text[at..found]);
             at = found + part.len();
         }
@@ -110,6 +108,10 @@ impl Template {
                 } else if tail.starts_with("%s") || tail.starts_with("%d") {
                     order += 1;
                     (values.get(order - 1)?, 2)
+                } else if let Some(after) = tail.strip_prefix("%%") {
+                    out.push('%');
+                    rest = after;
+                    continue;
                 } else {
                     out += &tail[..1];
                     rest = &tail[1..];
@@ -221,6 +223,14 @@ impl Lang {
             known.insert(key, said.clone());
         });
         said
+    }
+
+    /// Строка мира, как её показать игроку: перевод, если он есть, иначе как была.
+    pub fn shown(self, text: &str) -> std::borrow::Cow<'_, str> {
+        match self.say(text) {
+            Some(said) => said.into(),
+            None => text.into(),
+        }
     }
 
     fn say_at(self, text: &str, depth: usize) -> Option<String> {
@@ -557,6 +567,46 @@ mod tests {
             "Night in 12 s"
         );
         assert_eq!(english.text("где вы?"), "where?");
+    }
+
+    #[test]
+    fn composed_lines_of_the_backpack_kitchen_and_farm_are_found() {
+        let lines = [
+            "Котёл варит: 40 %",
+            "Хлеб: мука ×3, вишня",
+            "Хлеб: 40 %. Печка полна",
+            "В котле: мука, вишня ×2. Нужны три",
+            "Росток растёт под красным лучом: 40 %",
+            "Заложено! Хлеб скоро будет готово. Прежние припасы в рюкзаке",
+            "Не хватает: мука ×2. Мука из колосков, лапками",
+            "Лавка в Мурграде: сегодня кольцо для мяча за 3 рыбки. Хозяин — Уголёк-разведчик.",
+            "+3 рыбки — всего 3",
+            "Бревно - есть 4, нужно 6",
+            "В лапе: Бревно ×4. ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
+            "Сундук с замочком",
+            "Клик - сделать, сразу в рюкзак",
+            "Мигалка: 0.5 с горит, 0.5 с нет",
+            "Датчик пускает луч когда ящик полон",
+        ];
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let lang = Lang::from_code(code);
+            for line in lines {
+                let shown = lang.say(line);
+                let is_shown = shown.as_deref().is_some_and(|shown| !is_russian(shown));
+                assert!(is_shown, "{code}: {line} → {shown:?}");
+            }
+        }
+        // Процент в PO пишут «%%», а показывают одним знаком.
+        let english = Lang::from_code("en");
+        assert_eq!(
+            english.say("Котёл варит: 40 %").as_deref(),
+            Some("Cauldron brewing: 40 %")
+        );
+        let turkish = Lang::from_code("tr");
+        assert_eq!(
+            turkish.say("Котёл варит: 40 %").as_deref(),
+            Some("Kazan pişiriyor: %40")
+        );
     }
 
     #[test]

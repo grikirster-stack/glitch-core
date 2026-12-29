@@ -83,6 +83,25 @@ fn relabel<'a>(words: &'a str, mut name: impl FnMut(&'a str) -> Option<&'static 
     line
 }
 
+/// `from` целым словом заменить на `to`: «click» в «right click», но не в «clicking».
+fn replace_word(line: &str, from: &str, to: &str) -> String {
+    let is_part = |ch: char| ch.is_alphanumeric() || ch == '+';
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find(from) {
+        let before = rest[..at]
+            .chars()
+            .next_back()
+            .or_else(|| out.chars().next_back());
+        let after = rest[at + from.len()..].chars().next();
+        out.push_str(&rest[..at]);
+        let is_word = !before.is_some_and(is_part) && !after.is_some_and(is_part);
+        out.push_str(if is_word { to } else { from });
+        rest = &rest[at + from.len()..];
+    }
+    out + rest
+}
+
 /// Кнопка геймпада вместо этой клавиши. У остальных клавиш кнопки нет, их подпись остаётся.
 fn button(key: &str) -> Option<&'static str> {
     Some(match key {
@@ -168,7 +187,23 @@ impl Labels {
         let space = ["пробел", "Пробел"]
             .into_iter()
             .find(|space| keys.contains(space));
-        relabel(shown, |word| {
+        // Мышь перевод называет по-своему: «click», «right click». Такое название меняем на кнопку
+        // целиком, длинное раньше. Пробел узнаётся ниже.
+        let mut aliases: Vec<_> = keys
+            .iter()
+            .filter(|key| !matches!(**key, "пробел" | "Пробел"))
+            .filter_map(|&key| {
+                let alias = lang.text(key);
+                (alias != key && !is_russian(alias)).then_some((alias, self.swap(key)?))
+            })
+            .collect();
+        aliases.sort_by_key(|(alias, _)| std::cmp::Reverse(alias.len()));
+        let shown = aliases
+            .iter()
+            .fold(shown.to_owned(), |line, (alias, button)| {
+                replace_word(&line, alias, button)
+            });
+        relabel(&shown, |word| {
             if keys.iter().any(|key| *key == word) {
                 return self.swap(word);
             }
@@ -189,6 +224,24 @@ mod tests {
         let text = format!("[access]\nkeys={keys}\n");
         let keys = Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap()).keys;
         Labels { device, keys }
+    }
+
+    #[test]
+    fn a_translated_mouse_word_becomes_a_gamepad_button() {
+        let english = Lang::from_code("en");
+        let pad = labels(Device::Gamepad, "{}");
+        let said = "E - потрясти: Яблоня · ЛКМ - срубить";
+        let shown = pad.line_in(english, said, "E - shake: Apple tree · click - chop");
+        assert_eq!(shown, "X - shake: Apple tree · RT - chop");
+        let said = "ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить";
+        let shown = "click - take. right click - half. Shift+click - move. Clicking";
+        assert_eq!(
+            pad.line_in(english, said, shown),
+            "RT - take. LT - half. Y - move. Clicking"
+        );
+        // Клавиатуре слова мыши не меняют.
+        let keys = labels(Device::Keys, "{}");
+        assert_eq!(keys.line_in(english, said, shown), shown);
     }
 
     #[test]

@@ -8,6 +8,8 @@ use crate::{render::Canvas, text, title};
 use mur_glitch_core::world::recap::{goal, Report};
 
 const SHOW: f64 = 12.;
+/// Так ядро разделяет награду за рассвет и доход хозяйства.
+const REWARD_GAP: &str = "   ·   ";
 const PAD: i32 = 6;
 const ROW: i32 = 11;
 
@@ -142,27 +144,38 @@ impl Scene {
         let side = self.recap_close(room)[2];
         let width = w - 2 * PAD - side;
         let letters = text::fit(width);
-        let title_size = if h >= 80 && text::width(&self.recap.title, 2) <= width {
+        let title_size = if h >= 80 && text::width(&self.lang.shown(&self.recap.title), 2) <= width
+        {
             2
         } else {
             1
         };
         let header = 2 * PAD + 7 * title_size + 2;
         let rows = ((h - header) / ROW) as usize;
+        // Итоги собраны по-русски: на язык игрока их переводят здесь, по частям.
+        let lang = self.lang;
         let today = self.now.card.as_ref().map_or_else(String::new, |card| {
-            goal(&self.retell(&card.text), card.have.into(), card.need.into())
+            self.tell(&goal(&card.text, card.have.into(), card.need.into()))
         });
         let target = text::wrap(&today, letters);
-        let mut reward = text::wrap(&self.recap.reward, letters);
-        let mut fair = text::wrap(&self.world.fair_recap(), letters);
+        let reward = self.recap.reward.split(REWARD_GAP);
+        let reward: Vec<_> = reward.map(|part| lang.shown(part).into_owned()).collect();
+        let mut reward = text::wrap(&reward.join(REWARD_GAP), letters);
+        let mut fair = text::wrap(&lang.shown(&self.world.fair_recap()), letters);
         // Оставим по строке под цель и место, даже если награда длинная.
         let room = rows.saturating_sub(usize::from(!target.is_empty()));
         reward.truncate(room.saturating_sub(usize::from(!fair.is_empty())));
         fair.truncate(room - reward.len());
         // Последние дела можно прочесть в ленте. Цель нового дня важнее.
-        let mut n = self.recap.facts.len();
+        let facts: Vec<_> = self
+            .recap
+            .facts
+            .iter()
+            .map(|fact| lang.shown(fact))
+            .collect();
+        let mut n = facts.len();
         let facts = loop {
-            let lines = text::wrap(&self.recap.facts[..n].join("  ·  "), letters);
+            let lines = text::wrap(&facts[..n].join("  ·  "), letters);
             if n == 0 || reward.len() + fair.len() + lines.len() + target.len() <= rows {
                 break lines;
             }
@@ -224,7 +237,8 @@ impl Scene {
             title::TEXT,
         );
         let size = sheet.title_size;
-        let title = text::cut(&self.recap.title, text::fit((w - 2 * PAD - side) / size));
+        let title = self.lang.shown(&self.recap.title);
+        let title = text::cut(&title, text::fit((w - 2 * PAD - side) / size));
         c.label(x + PAD, y + PAD, size, &title, title::MINT);
         let mut row = y + PAD + 7 * size + 5;
         for (line, ink) in sheet.lines {
