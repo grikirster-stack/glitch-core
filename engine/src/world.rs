@@ -805,6 +805,7 @@ impl GameWorld {
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
+        world.owners.read_friends(rest.get("lapse"));
         world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));

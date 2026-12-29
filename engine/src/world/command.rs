@@ -43,6 +43,11 @@ pub enum Command {
     HangSigns(Option<Signs>),
     /// Попробовать значки на чужом.
     TrySigns(Signs),
+    /// Делить ли хозяйство с котиком этого номера.
+    ShareFarm {
+        with: i64,
+        shares: bool,
+    },
     MarkBase,
     SortBag,
     /// Бросить столько штук из лапы или прямо из ячейки.
@@ -160,6 +165,8 @@ pub enum Outcome {
     /// Какой подарок уступил место новому.
     Gift(Result<Option<Perk>, NoCard>),
     Trade(Option<Result<String, String>>),
+    /// Общее ли теперь хозяйство. `Err` — почему прежнее.
+    Shared(Result<String, String>),
     /// Загадал ли, взлетел ли, принял ли экран команду, сработал ли прибор на станции.
     Is(bool),
     /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
@@ -206,6 +213,7 @@ impl GameWorld {
             Command::SwitchLock => Outcome::Notice(self.switch_lock()),
             Command::HangSigns(signs) => Outcome::Notice(self.hang_signs(signs)),
             Command::TrySigns(signs) => Outcome::Notice(self.try_signs(signs)),
+            Command::ShareFarm { with, shares } => Outcome::Shared(self.share_farm(with, shares)),
             Command::MarkBase => Outcome::Notice(self.mark_base()),
             Command::SortBag => Outcome::Notice(Some(self.sort_bag())),
             Command::ThrowHand(count) => Outcome::Notice(self.throw_hand(count)),

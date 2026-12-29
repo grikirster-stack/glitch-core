@@ -233,6 +233,10 @@ impl GameWorld {
             return Err(Why::Bare);
         }
         let n = self.beside_cat(i, post, takes_cargo).ok_or(Why::Nowhere)?;
+        let source = console.source.and_then(|cell| self.building_at(cell));
+        if source.is_some_and(|source| self.is_cargo_barred(source, n)) {
+            return Err(Why::Nowhere);
+        }
         let taken = self.receive_cargo(n, console.cargo);
         // Пустил луч, и груз принят в дело, а не просто переложен в сундук.
         let is_deed = !matches!(self.buildings[n].kind, Kind::Chest | Kind::RequestBox);

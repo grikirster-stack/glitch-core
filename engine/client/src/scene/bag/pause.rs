@@ -1,6 +1,7 @@
 //! Пауза: мир стоит, поверх него меню (scripts/ui/pause_menu.gd). Отсюда смотрят, что нажимать,
 //! переставляют клавиши, меняют настройки и уходят к мирам.
 mod cards;
+mod cats;
 mod help;
 mod home;
 #[cfg(test)]
@@ -119,6 +120,8 @@ enum Page {
     Home,
     /// Кто играет и как позвать ещё.
     Friends,
+    /// Кто играет на сервере и с кем делить хозяйство, по столько-то на листе.
+    Cats(usize),
     /// Код для друга из другого дома, и как взрослому открыть порт самому.
     Far,
     Manual,
@@ -146,6 +149,11 @@ enum Button {
     /// Позвать друзей на перекличку и сказать им что-нибудь.
     Call,
     Talk,
+    /// Делить ли хозяйство с котиком этого номера.
+    Farm {
+        with: i64,
+        shares: bool,
+    },
     /// Спросить роутер ещё раз, вставить внешний адрес дома и отправить код.
     Door,
     Paste,
@@ -256,6 +264,9 @@ struct Sheet {
     news: Vec<(Area, Item, i32, Vec<String>)>,
     /// Вопрос под ними и пояснение к нему: где, какими буквами и сами слова.
     asks: Vec<(Area, i32, Vec<String>)>,
+    /// Котики в игре. Строк под названием там несколько, и ответ на нажатие встаёт на их место.
+    cats: Vec<cats::Row>,
+    speech: Vec<(Area, String)>,
 }
 
 /// Просьба запомнить настройку: все они в разделе `access`.
@@ -489,6 +500,7 @@ impl Scene {
                 self.resume(); // Огоньки видно только в мире.
                 self.call_friends();
             }
+            Button::Farm { with, shares } => self.ask(Command::ShareFarm { with, shares }),
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
@@ -809,6 +821,7 @@ impl Scene {
             Page::Gift => self.lay_gift(),
             Page::Home => self.lay_home(&pause.news, pause.question.as_deref()),
             Page::Friends => self.lay_friends(),
+            Page::Cats(leaf) => self.lay_cats(leaf),
             Page::Far => self.lay_far(),
             Page::Manual => self.lay_manual(),
             Page::Rules => self.lay_rules(),
@@ -911,8 +924,12 @@ impl Scene {
         }
         let friends = self.friend_nicks().count();
         if self.party.is_some() {
-            let words = format!("Друзья: {friends}");
-            list.push((Button::Turn(Page::Friends), words));
+            let (page, words) = if self.world.is_served() {
+                (Page::Cats(0), format!("Котики в игре: {friends}"))
+            } else {
+                (Page::Friends, format!("Друзья: {friends}"))
+            };
+            list.push((Button::Turn(page), words));
         } else if !self.world.is_workshop() && self.map_start.is_none() {
             list.push((Button::Invite, "Позвать друзей".into()));
         }
@@ -1359,7 +1376,9 @@ impl Scene {
         let under = Area(x, y + 12 + 7 * size + 8, wide, 7 * sizes.big);
         // Длинный ответ крупно не влезет.
         let fits = text::width(words, sizes.big) < wide - SIDE;
-        canvas.centred(under, if fits { sizes.big } else { 1 }, words, color);
+        if sheet.speech.is_empty() {
+            canvas.centred(under, if fits { sizes.big } else { 1 }, words, color);
+        }
         for ((x, y), words, bright) in &sheet.words {
             canvas.label(*x, *y, sizes.big, words, if *bright { CAP } else { TEXT });
         }
@@ -1376,6 +1395,7 @@ impl Scene {
             canvas.centred(*area, sizes.big, words, DIM);
         }
         self.draw_home(canvas, &sheet);
+        self.draw_cats(canvas, &sheet);
     }
 
     fn draw_pause_button(&self, canvas: &mut Canvas, button: Button, area: Area, words: &str) {

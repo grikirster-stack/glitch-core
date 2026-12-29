@@ -10,7 +10,7 @@ const PROMISE: &str = "Пока тебя нет, мир не замрёт: по�
     бочках, подрастут ростки света, пока в горелке есть топливо. Росток света в темноте: посвети на него \
     горелкой — и он будет расти без тебя.";
 
-fn russian(line: &str) -> bool {
+pub(super) fn russian(line: &str) -> bool {
     line.chars()
         .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
 }
@@ -26,7 +26,7 @@ fn drawn(scene: &Scene) -> Vec<String> {
 
 /// Страница переведена, влезает в кадр и до каждой кнопки доходит рамка. Подписям, которым тесно под
 /// пальцем, можно быть мельче: так их и рисуют.
-fn speaks(scene: &mut Scene, code: &str) -> Sheet {
+pub(super) fn speaks(scene: &mut Scene, code: &str) -> Sheet {
     let sheet = scene.pause_sheet();
     let big = scene.sizes().big;
     check_small(&sheet, big, 1);

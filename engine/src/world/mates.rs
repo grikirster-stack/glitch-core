@@ -615,6 +615,16 @@ impl GameWorld {
         }
     }
 
+    /// Каков он собой, номер вида.
+    pub fn face_of(&self, who: usize) -> u16 {
+        let look = if who == self.seated() {
+            self.statue_look
+        } else {
+            self.mates[who].statue_look
+        };
+        look.unwrap_or(0)
+    }
+
     /// Как котика, чей ход, назвать друзьям.
     pub(super) fn shown_nick(&self) -> String {
         match self.sower.nick.as_str() {

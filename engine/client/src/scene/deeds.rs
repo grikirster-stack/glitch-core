@@ -40,6 +40,7 @@ impl Scene {
             (Command::Learn(skill), Outcome::Learnt(answer)) => self.tell_skill(skill, answer),
             (Command::TakeGift(perk), Outcome::Gift(Ok(gone))) => self.tell_gift(perk, gone),
             (Command::Trade(deal), Outcome::Trade(answer)) => self.tell_trade(deal, answer),
+            (_, Outcome::Shared(answer)) => self.tell_farm(answer),
             (Command::Operate { stop, .. }, Outcome::Is(done)) => self.tell_station(stop, done),
             (Command::Wish, Outcome::Is(true)) => self.tell_wish(),
             (Command::PlantMeetingSeed(_), Outcome::Is(planted)) => {
