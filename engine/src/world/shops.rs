@@ -206,8 +206,11 @@ impl GameWorld {
     }
 
     /// Новость рассвета: в Городе — о сегодняшней редкости, дома — о товаре в лавке разведчика, если
-    /// рыбок на него хватает.
+    /// рыбок на него хватает. Мир сервера о лавках молчит.
     pub(super) fn shop_news(&self) -> Option<String> {
+        if self.has_pack() {
+            return None;
+        }
         let day = self.clock.day;
         match self.land.biome {
             Biome::City => rarity(day).map(|(_, offer, place)| {
