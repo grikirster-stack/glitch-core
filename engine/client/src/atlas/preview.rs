@@ -82,8 +82,9 @@ impl Preview {
                 }
             }
         }
-        c.label(330, 284, 2, "ВЕДИ ПО КАРТЕ", MINT);
-        c.label(330, 309, 2, "КОСНИСЬ СНОВА", TEXT);
-        c.label(330, 330, 2, "ДЛЯ ПОВОРОТА", GOLD);
+        let lang = c.lang;
+        c.label(330, 284, 2, lang.text("ВЕДИ ПО КАРТЕ"), MINT);
+        c.label(330, 309, 2, lang.text("КОСНИСЬ СНОВА"), TEXT);
+        c.label(330, 330, 2, lang.text("ДЛЯ ПОВОРОТА"), GOLD);
     }
 }

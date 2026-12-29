@@ -15,6 +15,7 @@ pub(crate) fn draw(
     gamepad: bool,
     pointer: super::Pointer,
 ) {
+    let lang = c.lang;
     sky(c);
     header(c, page, count, pointer);
     c.rect(0, TOP as i32 - 1, 640, 1, BORDER);
@@ -27,14 +28,14 @@ pub(crate) fn draw(
                 view.draw(c, map);
                 if !phone && !gamepad {
                     c.rect(326, 306, 166, 42, INK);
-                    c.label(330, 309, 2, "Нажми ещё раз", TEXT);
-                    c.label(330, 330, 2, "для поворота", GOLD);
+                    c.label(330, 309, 2, lang.text("Нажми ещё раз"), TEXT);
+                    c.label(330, 330, 2, lang.text("для поворота"), GOLD);
                 }
             } else {
-                let play = match page {
+                let play = lang.text(match page {
                     Page::New(..) => "Играть",
                     Page::Own(_) => "Продолжить",
-                };
+                });
                 panel(
                     c,
                     PLAY,
@@ -54,8 +55,9 @@ pub(crate) fn draw(
             }
         }
         Err(why) => {
-            centered(c, 320, 164, 2, reason(why), GOLD);
-            centered(c, 320, 198, 1, "Выбери другой мир или создай новый", LIGHT);
+            centered(c, 320, 164, 2, lang.text(reason(why)), GOLD);
+            let other = lang.text("Выбери другой мир или создай новый");
+            centered(c, 320, 198, 1, other, LIGHT);
         }
     }
 
@@ -66,8 +68,8 @@ pub(crate) fn draw(
         } else {
             "Файл не открылся"
         };
-        centered(c, 320, 163, 2, title, GOLD);
-        centered(c, 320, 189, 1, reason(why), TEXT);
+        centered(c, 320, 163, 2, lang.text(title), GOLD);
+        centered(c, 320, 189, 1, lang.text(reason(why)), TEXT);
     }
     if phone {
         // Импорт остаётся поверх карты, в том числе в режиме тумана.
@@ -77,9 +79,9 @@ pub(crate) fn draw(
         Page::New(..) => ("Край", "Номер"),
         Page::Own(_) => ("Мир", "Новый"),
     };
-    centered(c, 68, 282, 1, arrows, LIGHT);
-    centered(c, 542, 282, 1, dice, GOLD);
-    centered(c, 602, 282, 1, "Меню", LIGHT);
+    centered(c, 68, 282, 1, lang.text(arrows), LIGHT);
+    centered(c, 542, 282, 1, lang.text(dice), GOLD);
+    centered(c, 602, 282, 1, lang.text("Меню"), LIGHT);
     key(c, pointer, 38, 325, MINT, &[8, 24, 48, 127, 48, 24, 8]);
     key(c, pointer, 98, 325, MINT, &[8, 12, 6, 127, 6, 12, 8]);
     key(c, pointer, 542, 325, GOLD, &[62, 127, 93, 119, 93, 127, 62]);
@@ -96,6 +98,7 @@ pub(crate) fn draw(
 /// «Ярмарка с соседями: да» рядом с «Играть» (`_fair_button` из scripts/ui/main_menu.gd).
 pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool, pointer: super::Pointer) {
     let (x, y, wide, _) = CHOICE;
+    let lang = c.lang;
     let (ink, choice) = if is_on {
         (TEXT, "с соседями: да")
     } else {
@@ -103,8 +106,8 @@ pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool, pointer:
     };
     crate::title::toggle(c, CHOICE, is_on, pointer.over(CHOICE));
     let middle = x + wide / 2;
-    centered(c, middle, y + 10, 1, "Ярмарка", GOLD);
-    centered(c, middle, y + 24, 1, choice, ink);
+    centered(c, middle, y + 10, 1, lang.text("Ярмарка"), GOLD);
+    centered(c, middle, y + 24, 1, lang.text(choice), ink);
     if gamepad {
         centered(c, middle, y - 12, 1, "Back", LIGHT);
     }
@@ -120,6 +123,7 @@ fn reason(why: &str) -> &str {
 }
 
 fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer) {
+    let lang = c.lang;
     let [x, y, w, h] = workshop::OPEN;
     crate::title::control(c, (x, y, w, h), pointer.over(workshop::OPEN));
     if let Ok(map) = page.map() {
@@ -130,31 +134,36 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer
     }
     let title = match page {
         Page::New(map, view) => {
-            c.label(102, 15, 2, "Новый мир", MINT);
+            c.label(102, 15, 2, lang.text("Новый мир"), MINT);
             let fog = super::FOG_OR_COPIES;
             crate::title::toggle(c, fog.into(), view.is_some(), pointer.over(fog));
-            centered(c, fog[0] + fog[2] / 2, 52, 2, "Туман", TEXT);
-            centered(c, 569, 19, 1, "Номер", LIGHT);
+            centered(c, fog[0] + fog[2] / 2, 52, 2, lang.text("Туман"), TEXT);
+            centered(c, 569, 19, 1, lang.text("Номер"), LIGHT);
             let seed = map.seed.to_string();
             let scale = if text::width(&seed, 2) <= 126 { 2 } else { 1 };
             centered(c, 569, 51, scale, &seed, GOLD);
-            name(map.biome)
+            crate::title::land_name(lang, map.biome)
         }
         Page::Own(own) => {
-            c.label(102, 15, 2, "Загрузить", MINT);
+            c.label(102, 15, 2, lang.text("Загрузить"), MINT);
             let source = if own.godot { " · Godot" } else { "" };
-            let place = format!("Мир {} из {count}{source}", own.place + 1);
-            c.label(marks::LEFT, 15, 1, &place, LIGHT);
+            let (n, all) = ((own.place + 1).to_string(), count.to_string());
+            let place = lang.fill("Мир {n} из {count}", &[("n", &n), ("count", &all)]);
+            c.label(marks::LEFT, 15, 1, &(place + source), LIGHT);
             if own.map.is_ok() {
-                let day = format!("День {}", own.day);
+                let day = lang.fill("День {day}", &[("day", &own.day.to_string())]);
                 let scale = if text::width(&day, 2) <= 112 { 2 } else { 1 };
                 c.label(618 - text::width(&day, scale), 52, scale, &day, GOLD);
             }
-            own.name.as_str()
+            // Мир без своего названия зовётся по краю — его и переводим.
+            match &own.map {
+                Ok(map) if own.name == name(map.biome) => crate::title::land_name(lang, map.biome),
+                _ => own.name.clone(),
+            }
         }
     };
     let width = marks::LEFT - 112;
-    let title = text::cut(&title.to_uppercase(), text::fit(width));
+    let title = text::cut(&lang.shout(&title), text::fit(width));
     let scale = (1..=3)
         .rev()
         .find(|&n| text::width(&title, n) <= width)

@@ -109,3 +109,89 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Передышка	A little rest	Un descanso	Um descanso	Istirahat sejenak	Kısa bir mola
 Вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат	This world is closed to you for now — the grown-ups who run it decided so	Este mundo está cerrado para ti por ahora — así lo decidieron los adultos que lo cuidan	Este mundo ainda está fechado para você — assim decidiram os adultos que cuidam dele	Dunia ini masih tertutup untukmu — begitu keputusan orang dewasa yang mengelolanya	Bu dünyaya girişin şimdilik kapalı — dünyayı yöneten büyükler böyle karar verdi
 Этот котик уже приходил сюда с другого устройства. Играй с него или перенеси профиль	This cat already came here from another device. Play from it or move your profile	Este gato ya vino aquí desde otro dispositivo. Juega desde él o pasa tu perfil	Este gato já veio aqui de outro aparelho. Jogue nele ou transfira seu perfil	Kucing ini sudah datang ke sini dari perangkat lain. Main dari sana atau pindahkan profilmu	Bu kedi buraya başka bir cihazdan geldi. Oradan oyna ya da profilini taşı
+# Выбор мира: новый и свой мир, туман, ярмарка, избранное, знаки цвета, копии и мастерская.
+Нажми ещё раз	Click again	Otra vez	Outra vez	Klik lagi	Tekrar tıkla
+для поворота	to rotate	para girar	para girar	untuk memutar	çevirmek için
+Выбери другой мир или создай новый	Pick another world or make a new one	Elige otro mundo o crea uno nuevo	Escolha outro mundo ou crie um novo	Pilih dunia lain atau buat yang baru	Başka bir dünya seç ya da yenisini yap
+Файл не открылся	The file didn't open	El archivo no se abrió	O arquivo não abriu	Berkas tidak terbuka	Dosya açılmadı
+Край	Land	Tierra	Terra	Negeri	Diyar
+Номер	Number	Número	Número	Nomor	Numara
+Новый	New	Nuevo	Novo	Baru	Yeni
+Меню	Menu	Menú	Menu	Menu	Menü
+Ярмарка	Fair	Feria	Feira	Bazar	Panayır
+с соседями: да	neighbors: yes	vecinos: sí	vizinhos: sim	tetangga: ya	komşular: evet
+с соседями: нет	neighbors: no	vecinos: no	vizinhos: não	tetangga: tidak	komşular: hayır
+Сетевой мир пока доступен только в Godot	A server world only opens in Godot for now	Por ahora el mundo de red solo se abre en Godot	Por enquanto o mundo de rede só abre no Godot	Dunia server untuk sementara hanya di Godot	Sunucu dünyası şimdilik yalnızca Godot'ta açılır
+Туман	Fog	Niebla	Névoa	Kabut	Sis
+Мир {n} из {count}	World {n} of {count}	Mundo {n} de {count}	Mundo {n} de {count}	Dunia {n} dari {count}	Dünya {n}/{count}
+День {day}	Day {day}	Día {day}	Dia {day}	Hari {day}	{day}. gün
+Не удалось изменить избранное	Couldn't change favorites	No se pudo cambiar los favoritos	Não deu para mudar os favoritos	Favorit gagal diubah	Favoriler değiştirilemedi
+В избранном	Favorite	Favorito	Favorito	Favorit	Favoride
+В избранное	Add to favorites	A favoritos	Favoritar	Jadikan favorit	Favorilere ekle
+Знаки	Signs	Signos	Sinais	Tanda	İşaret
+Знаки цвета на лучах	Color signs on beams	Signos de color en los rayos	Sinais de cor nos raios	Tanda warna pada sinar	Işınlarda renk işaretleri
+Как смешиваются цвета	How colors mix	Cómo se mezclan los colores	Como as cores se misturam	Cara warna bercampur	Renkler nasıl karışır
+Знаки: {state}	Signs: {state}	Signos: {state}	Sinais: {state}	Tanda: {state}	İşaretler: {state}
+Не удалось сохранить настройку	Couldn't save the setting	No se pudo guardar el ajuste	Não deu para salvar a opção	Pengaturan gagal disimpan	Ayar kaydedilemedi
+ВЕДИ ПО КАРТЕ	MOVE ON THE MAP	MUEVE POR EL MAPA	MOVA PELO MAPA	GESER DI PETA	HARİTADA GEZDİR
+КОСНИСЬ СНОВА	TOUCH AGAIN	TOCA OTRA VEZ	TOQUE DE NOVO	SENTUH LAGI	TEKRAR DOKUN
+ДЛЯ ПОВОРОТА	TO ROTATE	PARA GIRAR	PARA GIRAR	UNTUK MEMUTAR	ÇEVİRMEK İÇİN
+Копии	Copies	Copias	Cópias	Salinan	Kopya
+Вернуть	Restore	Recuperar	Restaurar	Pulihkan	Geri yükle
+Недоступно	Unavailable	No disponible	Indisponível	Tidak tersedia	Kullanılamaz
+Ещё раз — удалить только эту копию	Once more to delete only this copy	Otra vez: borra solo esta copia	De novo: apaga só esta cópia	Sekali lagi untuk menghapus salinan ini saja	Bir kez daha: yalnızca bu kopyayı sil
+После возврата можно снова выбрать прежний мир	After restoring you can pick the previous world again	Después podrás volver a elegir el mundo anterior	Depois dá para escolher de novo o mundo anterior	Setelah dipulihkan, dunia sebelumnya tetap bisa dipilih	Geri yükledikten sonra önceki dünyayı yine seçebilirsin
+Список копий изменился	The list of copies changed	La lista de copias cambió	A lista de cópias mudou	Daftar salinan berubah	Kopya listesi değişti
+Копия не удалена. Открой список заново	The copy wasn't deleted. Open the list again	La copia no se borró. Abre la lista otra vez	A cópia não foi apagada. Abra a lista de novo	Salinan tidak terhapus. Buka daftarnya lagi	Kopya silinmedi. Listeyi yeniden aç
+Не удалось вернуть мир. Проверь файл и открой список заново	Couldn't restore the world. Check the file and open the list again	No se pudo recuperar el mundo. Revisa el archivo y abre la lista otra vez	Não deu para restaurar o mundo. Confira o arquivo e abra a lista de novo	Dunia gagal dipulihkan. Periksa berkas dan buka daftarnya lagi	Dünya geri yüklenemedi. Dosyayı kontrol et ve listeyi yeniden aç
+Мир восстановлен, но не открылся	The world was restored but didn't open	El mundo se recuperó, pero no se abrió	O mundo foi restaurado, mas não abriu	Dunia dipulihkan, tetapi tidak terbuka	Dünya geri yüklendi ama açılmadı
+Вход в игру	Game start	Inicio de partida	Início do jogo	Masuk permainan	Oyuna giriş
+Мир перед началом игры	The world before the game began	El mundo antes de empezar a jugar	O mundo antes de começar o jogo	Dunia sebelum permainan dimulai	Oyun başlamadan önceki dünya
+До возврата	Before restoring	Antes de recuperar	Antes de restaurar	Sebelum pemulihan	Geri yüklemeden önce
+Мир до восстановления копии	The world before the copy was restored	El mundo antes de recuperar la copia	O mundo antes de restaurar a cópia	Dunia sebelum salinan dipulihkan	Kopya geri yüklenmeden önceki dünya
+Рассвет	Dawn	Amanecer	Amanhecer	Fajar	Şafak
+Автосохранение в начале дня	Autosave at the start of the day	Autoguardado al empezar el día	Salvamento automático no início do dia	Simpan otomatis di awal hari	Gün başında otomatik kayıt
+{title} · день {day}	{title} · day {day}	{title} · día {day}	{title} · dia {day}	{title} · hari {day}	{title} · {day}. gün
+Дата неизвестна	Date unknown	Fecha desconocida	Data desconhecida	Tanggal tidak diketahui	Tarih bilinmiyor
+Копия другого мира или режима	A copy of another world or mode	Copia de otro mundo o modo	Cópia de outro mundo ou modo	Salinan dunia atau mode lain	Başka bir dünyanın ya da modun kopyası
+Повреждён список краёв	The list of lands is damaged	La lista de tierras está dañada	A lista de terras está danificada	Daftar negeri rusak	Diyar listesi bozuk
+Повреждён край	A land is damaged	Una tierra está dañada	Uma terra está danificada	Satu negeri rusak	Bir diyar bozuk
+Край не соответствует записи	The land doesn't match the save	La tierra no coincide con el guardado	A terra não bate com o salvamento	Negeri tidak cocok dengan simpanan	Diyar kayıtla uyuşmuyor
+Мир повреждён, а целых копий нет	The world is damaged and there are no whole copies	El mundo está dañado y no hay copias enteras	O mundo está danificado e não há cópias inteiras	Dunia rusak dan tidak ada salinan utuh	Dünya bozuk ve sağlam kopya yok
+Не удалось восстановить мир из истории	Couldn't restore the world from its history	No se pudo recuperar el mundo del historial	Não deu para restaurar o mundo do histórico	Dunia gagal dipulihkan dari riwayat	Dünya geçmişten geri yüklenemedi
+Мир или его история изменились либо недоступны	The world or its history changed or can't be reached	El mundo o su historial cambió o no está disponible	O mundo ou o histórico mudou ou está indisponível	Dunia atau riwayatnya berubah atau tidak tersedia	Dünya ya da geçmişi değişti veya erişilemiyor
+Строй без опасностей. «Играть» запускает игру на копии карты	Build with no dangers. “Play” starts a game on a copy of the map	Construye sin peligros. «Jugar» abre una partida en una copia del mapa	Construa sem perigos. “Jogar” começa um jogo numa cópia do mapa	Bangun tanpa bahaya. “Main” memulai permainan di salinan peta	Tehlikesiz inşa et. “Oyna” haritanın kopyasında oyun açar
+Мастерская {n}	Workshop {n}	Taller {n}	Oficina {n}	Bengkel {n}	Atölye {n}
+{land} · № {seed}	{land} · No. {seed}	{land} · n.º {seed}	{land} · nº {seed}	{land} · No. {seed}	{land} · No. {seed}
+Проверь файл	Check the file	Revisa el archivo	Confira o arquivo	Periksa berkasnya	Dosyayı kontrol et
+Убрать?	Remove?	¿Quitar?	Remover?	Hapus?	Kaldır?
+Создать мастерскую {n}	Create workshop {n}	Crear taller {n}	Criar oficina {n}	Buat bengkel {n}	Atölye {n} oluştur
+Случайный	Random	Al azar	Aleatório	Acak	Rastgele
+Без пещер и руды	No caves or ore	Sin cuevas ni mineral	Sem cavernas nem minério	Tanpa gua dan bijih	Mağarasız, cevhersiz
+С холмами, пещерами и рудой	With hills, caves and ore	Con colinas, cuevas y mineral	Com morros, cavernas e minério	Dengan bukit, gua, dan bijih	Tepeli, mağaralı, cevherli
+Ровный холст	Flat canvas	Lienzo plano	Tela plana	Kanvas datar	Düz tuval
+Обычный холст	Usual canvas	Lienzo normal	Tela comum	Kanvas biasa	Olağan tuval
+A D выбор · Enter вход · Q играть · X заново	A D choose · Enter open · Q play · X restart	A D elegir · Enter entrar · Q jugar · X de nuevo	A D escolher · Enter entrar · Q jogar · X refazer	A D pilih · Enter masuk · Q main · X ulang	A D seç · Enter gir · Q oyna · X baştan
+← → выбор · A вход · Y играть · View заново	← → choose · A open · Y play · View restart	← → elegir · A entrar · Y jugar · View de nuevo	← → escolher · A entrar · Y jogar · View refazer	← → pilih · A masuk · Y main · View ulang	← → seç · A gir · Y oyna · View baştan
+Коснись строки, чтобы открыть редактор	Tap a row to open the editor	Toca una fila para abrir el editor	Toque numa linha para abrir o editor	Sentuh baris untuk membuka editor	Düzenleyiciyi açmak için bir satıra dokun
+Прежняя карта останется в отдельной папке	The old map stays in a separate folder	El mapa anterior queda en una carpeta aparte	O mapa anterior fica numa pasta separada	Peta lama tetap di folder terpisah	Eski harita ayrı bir klasörde kalır
+Место свободно. Прежняя карта в отдельной папке	The place is free. The old map is in a separate folder	El sitio está libre. El mapa anterior está en una carpeta aparte	O lugar está livre. O mapa anterior está numa pasta separada	Tempat ini kosong. Peta lama ada di folder terpisah	Yer boş. Eski harita ayrı bir klasörde
+Место уже занято	The place is already taken	El sitio ya está ocupado	O lugar já está ocupado	Tempat ini sudah terisi	Bu yer zaten dolu
+Мир не записался	The world wasn't saved	El mundo no se guardó	O mundo não foi salvo	Dunia tidak tersimpan	Dünya kaydedilmedi
+Исходную мастерскую из Godot здесь не стирают	The original Godot workshop isn't erased here	El taller original de Godot no se borra aquí	A oficina original do Godot não se apaga aqui	Bengkel asli dari Godot tidak dihapus di sini	Godot'taki asıl atölye burada silinmez
+Есть вторая запись этого места. Обе оставлены	This place has a second save. Both are kept	Este sitio tiene un segundo guardado. Se quedan los dos	Este lugar tem um segundo salvamento. Os dois ficam	Tempat ini punya simpanan kedua. Keduanya disimpan	Bu yerin ikinci bir kaydı var. İkisi de duruyor
+Мастерская не читается	The workshop can't be read	El taller no se puede leer	A oficina não pode ser lida	Bengkel tidak terbaca	Atölye okunamıyor
+Здесь сохранён обычный мир	A normal world is saved here	Aquí hay guardado un mundo normal	Aqui está salvo um mundo comum	Di sini tersimpan dunia biasa	Burada normal bir dünya kayıtlı
+Мастерская недоступна или уже изменилась	The workshop is unavailable or has changed	El taller no está disponible o ya cambió	A oficina está indisponível ou já mudou	Bengkel tidak tersedia atau sudah berubah	Atölye kullanılamıyor ya da değişti
+Не удалось отложить карту. Место осталось занятым	Couldn't set the map aside. The place is still taken	No se pudo apartar el mapa. El sitio sigue ocupado	Não deu para guardar o mapa à parte. O lugar continua ocupado	Peta gagal disisihkan. Tempatnya masih terisi	Harita kenara alınamadı. Yer hâlâ dolu
+Нет имени карты	The map has no name	El mapa no tiene nombre	O mapa não tem nome	Peta tidak punya nama	Haritanın adı yok
+Мастерская изменилась. Выберите её заново	The workshop changed. Pick it again	El taller cambió. Elígelo otra vez	A oficina mudou. Escolha de novo	Bengkel berubah. Pilih lagi	Atölye değişti. Yeniden seç
+Мастерская с историей в отдельной папке	The workshop and its history are in a separate folder	El taller con su historial está en una carpeta aparte	A oficina com o histórico está numa pasta separada	Bengkel beserta riwayatnya ada di folder terpisah	Atölye geçmişiyle ayrı bir klasörde
+Место занято. Прежняя история в отдельной папке	The place is taken. The old history is in a separate folder	El sitio está ocupado. El historial anterior está en una carpeta aparte	O lugar está ocupado. O histórico anterior está numa pasta separada	Tempat terisi. Riwayat lama ada di folder terpisah	Yer dolu. Eski geçmiş ayrı bir klasörde
+Список миров изменился	The list of worlds changed	La lista de mundos cambió	A lista de mundos mudou	Daftar dunia berubah	Dünya listesi değişti
+Копия не записалась	The copy wasn't saved	La copia no se guardó	A cópia não foi salva	Salinan tidak tersimpan	Kopya kaydedilmedi
+Все 99 названий «Моя карта» заняты	All 99 “My map” names are taken	Los 99 nombres «Mi mapa» están ocupados	Os 99 nomes “Meu mapa” estão ocupados	Ke-99 nama “Petaku” sudah dipakai	99 “Haritam” adının hepsi dolu
+Карта не записалась	The map wasn't saved	El mapa no se guardó	O mapa não foi salvo	Peta tidak tersimpan	Harita kaydedilmedi
+Мир ещё в режиме мастерской	The world is still in workshop mode	El mundo sigue en modo taller	O mundo ainda está no modo oficina	Dunia masih dalam mode bengkel	Dünya hâlâ atölye modunda
+Редактор карты: A — палитра, RT — рисовать.	Map editor: A — palette, RT — draw.	Editor de mapa: A — paleta, RT — dibujar.	Editor de mapa: A — paleta, RT — desenhar.	Editor peta: A — palet, RT — gambar.	Harita düzenleyici: A — palet, RT — çiz.
+Левый стик — камера, LB и RB — масштаб.	Left stick — camera, LB and RB — zoom.	Stick izquierdo — cámara, LB y RB — zoom.	Analógico esquerdo — câmera, LB e RB — zoom.	Stik kiri — kamera, LB dan RB — zoom.	Sol çubuk — kamera, LB ve RB — yakınlaştır.
