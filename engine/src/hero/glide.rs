@@ -2,7 +2,7 @@
 //! Прыжок в воздухе раскрывает крылья: в пике котик разгоняется, а запас скорости тратит на высоту.
 //! Ракета тащит его вверх сама.
 
-use super::{Hero, Keys, COYOTE_TIME, JUMP, NOISE_WALK};
+use super::{Hero, Keys, COYOTE_TIME, CRASHES, JUMP, NOISE_WALK};
 use crate::{
     body::{Space, TILE},
     catalog::balance::{
@@ -133,11 +133,13 @@ impl Hero {
                 glide.speed *= BUMP_KEEP;
             }
         }
+        let rush = self.velocity.x().abs();
         if moved.hit_x {
             self.velocity.x = 0.;
         }
         // У стены ракета тащит дальше вверх, а без неё крылья складываются.
         let crashes = moved.hit_x && !(boosts && self.velocity.y < 0.);
+        self.feats.crashed |= crashes && rush > CRASHES;
         self.glide = Some(glide);
         if self.on_ground || crashes {
             self.feats.folded |= self.fold_wings();

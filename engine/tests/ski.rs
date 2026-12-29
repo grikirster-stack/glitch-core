@@ -139,6 +139,37 @@ fn sled_runs_down_by_itself_and_brakes() {
     assert_eq!(speed(&world), 0.);
 }
 
+/// С горы на санках в стену — над головой звёздочки. А пешком, хоть и бегом, в неё просто упираются.
+#[test]
+fn a_wall_under_the_hill_makes_the_head_spin() {
+    let wall = START + SLOPE + 3;
+    let mut world = piste();
+    for y in TOP..TOP + SLOPE {
+        world.set_tile(wall, y, Tile::STONE.0);
+    }
+    hold(&mut world, Item::SLED);
+    stand(&mut world, START + 2, TOP + 1);
+    until(&mut world, NOTHING, |world| world.hero.feats.crashed);
+    for _ in 0..60 {
+        play(&mut world, PUSH);
+        assert!(!world.hero.feats.crashed, "один удар — один раз");
+    }
+    hold(&mut world, Item::NONE);
+    stand(&mut world, START + SLOPE - 6, TOP + SLOPE - 7);
+    let run = Keys {
+        sprint: true,
+        ..PUSH
+    };
+    for _ in 0..120 {
+        play(&mut world, run);
+        assert!(!world.hero.feats.crashed);
+    }
+    assert!(
+        world.hero.position.x() > f64::from((wall - 1) * 16),
+        "добежал"
+    );
+}
+
 #[test]
 fn cat_without_gear_or_snow_goes_on_foot() {
     let mut world = piste();

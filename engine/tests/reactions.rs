@@ -4,7 +4,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Draw},
     cat::{Look, Mood, Outfit, Pose, Stance},
     catalog::{Item, Machine, Rgba, Tile},
-    hero::{Hero, Hurt, Nap},
+    hero::{Hero, Hurt, Keys, Landing, Nap, Soft},
     inventory::Stack,
     math::Vec2,
     nap::{self, Doze, Kit},
@@ -74,6 +74,19 @@ fn at(right: i32) -> Vec2 {
     center((HERE.x + right, HERE.y))
 }
 
+fn calm_pose() -> Pose {
+    Pose {
+        facing: 1,
+        walk: 0.,
+        breath: 0.,
+        speed: 0.,
+        air: false,
+        work: false,
+        crouch: false,
+        stance: Stance::Free,
+    }
+}
+
 fn drawn(world: &GameWorld, reactions: Option<Reactions>, held: Option<Held>) -> Canvas {
     lit(world, reactions, held).0
 }
@@ -89,16 +102,7 @@ fn lit(
         held,
         ..Kit::from(Ride::new(&Stand::default(), &world.catalog))
     };
-    let pose = Pose {
-        facing: 1,
-        walk: 0.,
-        breath: 0.,
-        speed: 0.,
-        air: false,
-        work: false,
-        crouch: false,
-        stance: Stance::Free,
-    };
+    let pose = calm_pose();
     let (mood, outfit) = (Mood::default(), Outfit::default());
     let mut canvas = Canvas::default();
     let body = (&Doze::default(), &kit);
@@ -152,15 +156,149 @@ fn the_fur_stands_on_end_after_a_pulse_and_settles_within_a_second() {
     assert_eq!(cat.marks(), 0, "просили поменьше глитча");
 }
 
+/// Упал и ушибся — вокруг головы кружат звёздочки: чем больнее, тем дольше. Бежать они не мешают, а от прыжка с
+/// небольшой высоты их нет.
 #[test]
-fn a_bite_brings_stars_and_a_fall_does_not() {
-    let mut cat = Watched::new();
-    let was = cat.world.hero.hp;
-    cat.world.hero.teleport(at(0).offset(0., -300.));
-    cat.live(Input::default(), 2.);
-    assert!(cat.world.hero.on_ground && cat.world.hero.hp < was);
-    assert_eq!(cat.marks(), 0, "ушибся, но в глазах не темнеет");
+fn a_hard_fall_makes_the_head_spin() {
+    let mut spells = Vec::new();
+    for height in [90., 130., 300.] {
+        let mut cat = Watched::new();
+        let was = cat.world.hero.hp;
+        cat.world.hero.teleport(at(0).offset(0., -height));
+        cat.live(Input::default(), STEP);
+        while !cat.world.hero.on_ground {
+            assert!(!cat.reactions.is_dizzy());
+            cat.live(Input::default(), STEP);
+        }
+        assert_eq!(cat.reactions.is_dizzy(), cat.world.hero.hp < was);
+        let mut steps = 0;
+        while cat.reactions.is_dizzy() {
+            assert!(cat.marks() > 35, "звёздочки, а под ними мордочка");
+            let keys = Keys {
+                right: steps < 60,
+                left: steps >= 60,
+                ..Keys::default()
+            };
+            let input = Input {
+                keys,
+                ..Input::default()
+            };
+            cat.live(input, STEP);
+            steps += 1;
+            if steps == 30 {
+                assert!(cat.world.hero.velocity.x() > 160., "и он уже бежит");
+            }
+        }
+        assert_eq!(cat.marks(), 0);
+        spells.push(f64::from(steps) * STEP);
+    }
+    let [soft, hard, hardest] = spells[..] else {
+        unreachable!()
+    };
+    assert_eq!(soft, 0., "с пяти клеток не больно");
+    assert!((1.6..2.).contains(&hard), "{hard}");
+    assert!(hardest > hard + 0.5 && hardest <= 3., "{hardest}");
+}
 
+/// С большой высоты на мягкое — ни царапинки, но голова всё равно немного кружится.
+#[test]
+fn a_soft_landing_from_high_above_makes_the_head_spin_a_little() {
+    let spell = |landing: Landing| {
+        let mut cat = Watched::new();
+        cat.world.hero.feats.landed = Some(landing);
+        let mut steps = 0;
+        loop {
+            cat.reactions.step(&cat.world.hero, false, false, STEP);
+            cat.world.hero.feats = Default::default();
+            if !cat.reactions.is_dizzy() {
+                return f64::from(steps) * STEP;
+            }
+            steps += 1;
+        }
+    };
+    let hurt = spell(Landing::Hurt(8, 12));
+    for soft in [
+        Landing::Soft(Soft::Leaves),
+        Landing::Rubber(20),
+        Landing::Cap,
+        Landing::Pads(8),
+    ] {
+        let soft = spell(soft);
+        assert!((1. ..hurt).contains(&soft), "{soft} {hurt}");
+    }
+}
+
+/// Ближние звёздочки проплывают перед ушками, дальние — за ними, а глаза бегут по кругу. Кто просил поменьше глитча,
+/// видит те же звёздочки, но они стоят.
+#[test]
+fn the_stars_go_round_unless_the_player_wants_less_glitch() {
+    for calm in [false, true] {
+        let mut cat = Watched::new();
+        cat.world.hero.feats.landed = Some(Landing::Hurt(12, 36));
+        cat.reactions.step(&cat.world.hero, false, calm, STEP);
+        cat.world.hero.feats = Default::default();
+        let mut views = Vec::new();
+        for _ in 0..60 {
+            cat.reactions.step(&cat.world.hero, false, calm, STEP);
+            let canvas = drawn(&cat.world, Some(cat.reactions), None);
+            views.push(format!("{:?}", canvas.list));
+        }
+        assert!(cat.reactions.is_dizzy() && cat.marks() > 35);
+        views.dedup();
+        if calm {
+            assert_eq!(views.len(), 1, "ничего не мелькает");
+        } else {
+            assert!(views.len() > 40, "{}", views.len());
+        }
+    }
+}
+
+/// Устал или едет на санках — звёздочки видны всё равно. Спящему и зверю из котла не до них.
+#[test]
+fn a_tired_rider_sees_stars_too() {
+    let mut cat = Watched::new();
+    cat.world.hero.feats.landed = Some(Landing::Hurt(12, 36));
+    cat.reactions.step(&cat.world.hero, false, false, STEP);
+    let dizzy = cat.reactions;
+    let gold = Rgba::opaque(0xFFE45C);
+    let stars = |gear: Option<Item>, tired: bool, reactions: Reactions| {
+        let stand = Stand {
+            gear,
+            on_ground: true,
+            ..Stand::default()
+        };
+        let kit = Kit {
+            reactions: Some(reactions),
+            ..Kit::from(Ride::new(&stand, &cat.world.catalog))
+        };
+        let doze = Doze {
+            tired,
+            ..Doze::default()
+        };
+        let mut canvas = Canvas::default();
+        let looks = (&calm_pose(), &Mood::default(), &Outfit::default());
+        nap::draw(&mut canvas, Vec2::default(), (&doze, &kit), Look(0), looks);
+        let is_gold = |draw: &&Draw| {
+            let color = match draw {
+                Draw::Rect(_, color) | Draw::Triangle(_, color) => *color,
+                _ => return false,
+            };
+            color.alpha(1.) == gold
+        };
+        canvas.list.iter().filter(is_gold).count()
+    };
+    for (gear, tired) in [(None, true), (Some(Item::SLED), false)] {
+        assert_eq!(stars(gear, tired, Reactions::default()), 0);
+        assert!(stars(gear, tired, dizzy) >= 15, "{gear:?}");
+    }
+    cat.world.hero.nap = Some(Nap::Floor);
+    cat.reactions.step(&cat.world.hero, false, false, STEP);
+    assert!(!cat.reactions.is_dizzy());
+}
+
+#[test]
+fn a_bite_brings_stars() {
+    let mut cat = Watched::new();
     let push = Vec2::new(40., -40.);
     assert!(cat.world.hero.strike(5., push, Hurt::Shadow));
     cat.reactions.step(&cat.world.hero, false, false, STEP);
