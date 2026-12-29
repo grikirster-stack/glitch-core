@@ -12,6 +12,8 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 OUT = ENGINE / "target" / "android"
 APK = OUT / "mur-episode-debug.apk"
+# Та же игра следующей версии: на эмуляторе до неё обновляются из самой игры.
+NEXT = OUT / "mur-episode-debug-next.apk"
 # Что ещё собирают кроме тестовой игры: пакет, имя на рабочем столе и файл без подписи. Выпуск Rust ставится рядом
 # с версией на Godot, а обновление заменяет её.
 KINDS = {
@@ -146,7 +148,9 @@ def build(tmp, kind=None, version=None):
         print(f"Готово без подписи: {unsigned} ({unsigned.stat().st_size} байт)")
         if kind == "upgrade":
             return
-    aligned = pack("debug", HERE / "AndroidManifest.xml", icons)
+    newer = tmp / "next-AndroidManifest.xml"
+    newer.write_text((HERE / "AndroidManifest.xml").read_text("utf-8").replace(
+        'android:versionCode="1" android:versionName="0.1"', 'android:versionCode="2" android:versionName="0.2"'), "utf-8")
     # Отдельный ключ годится только для тестового пакета.
     key = OUT / "debug.keystore"
     if not key.exists():
@@ -154,11 +158,12 @@ def build(tmp, kind=None, version=None):
             "-keyalg", "RSA", "-keysize", "2048", "-validity", "3650",
             "-dname", "CN=Android Debug,O=Android,C=US",
             "-storepass", "android", "-keypass", "android")
-    run(tools / "apksigner", "sign", "--ks", key, "--ks-pass", "pass:android",
-        "--out", APK, aligned)
-    run(tools / "apksigner", "verify", APK)
-    run(tools / "zipalign", "-c", "-P", "16", "4", APK)
-    print(f"Готово: {APK} ({APK.stat().st_size} байт)")
+    for apk, manifest_file in (APK, HERE / "AndroidManifest.xml"), (NEXT, newer):
+        run(tools / "apksigner", "sign", "--ks", key, "--ks-pass", "pass:android",
+            "--out", apk, pack(apk.stem, manifest_file, icons))
+        run(tools / "apksigner", "verify", apk)
+        run(tools / "zipalign", "-c", "-P", "16", "4", apk)
+        print(f"Готово: {apk} ({apk.stat().st_size} байт)")
 
 
 if __name__ == "__main__":
