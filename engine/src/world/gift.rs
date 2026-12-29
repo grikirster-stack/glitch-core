@@ -251,6 +251,7 @@ impl GameWorld {
         self.traits = Traits {
             auto_step: self.traits.auto_step,
             exhausted: self.traits.exhausted,
+            world_fall_damage: self.rules.fall,
             ..Traits::of(self.skills, self.gifts.worn)
         };
     }

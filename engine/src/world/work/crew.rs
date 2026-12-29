@@ -11,7 +11,7 @@ use crate::{
             WORKERS_PER_HERO, WORKERS_PER_WORLD, WORKER_FAIR_WAIT, WORKER_HIRE_CELLS,
             WORKER_SWITCH_CELLS, WORKER_WALK_WEIGHT, WORKER_WATCH,
         },
-        Machine as Kind,
+        Item, Machine as Kind,
     },
     godot::Dictionary,
     math::Vec2,
@@ -508,6 +508,35 @@ impl GameWorld {
              копилки.{board}"
         );
         (Some(i), words)
+    }
+
+    /// Ниндзя здесь не водятся, и работники приходят сами (`Workers.come_alone`). Иначе хозяйство не началось бы никогда:
+    /// рецепты рабочих мест открывает первый расколдованный котик. В мастерской место занимают кистью.
+    pub fn has_guests(&self) -> bool {
+        !self.is_workshop() && !self.rules().ninjas
+    }
+
+    /// Рассвет в таком мире: к котику заглядывает один работник. Есть свободное место — остаётся, где бы ни был хозяин. С
+    /// первым гостем открываются рецепты хозяйства (`Workers.dawn_guests`).
+    pub(in crate::world) fn greet_guest(&mut self) -> Option<String> {
+        if self.hero.is_dead() {
+            return None;
+        }
+        let mut free = self.places().filter(|(_, place)| {
+            place.owner == Some(self.uid) && place.worker.is_none() && place.is_hiring()
+        });
+        let place = free.next().map(|(i, _)| self.buildings[i].cell);
+        drop(free);
+        let hired = place.map(|Cell { x, y }| self.hire(center((x, y))));
+        let is_first = self.bag.seen.insert(Item::WORK_BASKET);
+        match hired {
+            Some((Some(_), words)) => Some(format!("Утром пришёл котик: «Мур! Помогу?» {words}")),
+            _ => is_first.then(|| {
+                "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и \
+                 тележка: поставь — и завтра он останется."
+                    .to_owned()
+            }),
+        }
     }
 
     /// Первая смена — даром: та, в которую он впервые выйдет работать. У сторожа это сегодняшняя ночь.

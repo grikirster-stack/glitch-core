@@ -141,7 +141,12 @@ impl Cauldron {
 impl GameWorld {
     /// Секретный рецепт этого мира.
     pub fn recipe(&self) -> [Item; GIFTS] {
-        brew::recipe(self.land.seed, self.land.biome)
+        brew::recipe_of(self.land.seed, self.land.biome, &self.land.wild)
+    }
+
+    /// Дары этого мира.
+    pub fn larder(&self) -> Vec<Item> {
+        brew::larder_of(self.land.biome, &self.land.wild)
     }
 
     /// Рецепт края в игре, которая началась в том же мире, что эта. По нему здесь варят из
@@ -160,7 +165,7 @@ impl GameWorld {
     /// Берёт ли котёл такую вещь у этого котика.
     pub fn is_gift(&self, item: Item) -> bool {
         let grows = |land: Biome| brew::larder(land).contains(&item);
-        grows(self.land.biome) || self.lands(self.book).any(grows)
+        self.larder().contains(&item) || self.lands(self.book).any(grows)
     }
 
     /// Клавиша E у котла: положить дар из лапы, а пустой лапой — забрать последний.
@@ -232,7 +237,7 @@ impl GameWorld {
         } else {
             self.lands(book).find(|&land| abroad(land) == GIFTS)
         };
-        let larder = brew::larder(here);
+        let larder = self.larder();
         let hits = if land.is_some() {
             GIFTS
         } else if pot.iter().all(|gift| larder.contains(gift)) {

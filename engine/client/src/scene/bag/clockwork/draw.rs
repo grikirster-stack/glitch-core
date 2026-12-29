@@ -282,7 +282,7 @@ impl Scene {
                 Key::Card(i) => {
                     let title = cards[i].title(i + 1);
                     let is_lit = chosen == Some(i);
-                    draw_card(canvas, area, &cards[i], &title, is_lit, layout.tall);
+                    draw_card(canvas, area, cards[i], &title, is_lit, layout.tall);
                     self.light_up(canvas, area, hot);
                     continue;
                 }
@@ -304,7 +304,7 @@ impl Scene {
         let info = match chosen {
             _ if !note.is_empty() => note.to_owned(),
             Some(i) => {
-                let Card { tape, by, .. } = &cards[i];
+                let Card { tape, by, .. } = cards[i];
                 let by = if by.is_empty() {
                     String::new()
                 } else {

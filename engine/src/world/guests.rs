@@ -77,6 +77,7 @@ impl GameWorld {
         self.open_to_friends(Mode::default());
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
+        mate.traits.world_fall_damage = self.rules.fall;
         mate.ear = self.ear.of_guest();
         self.mates.push(mate);
         if matches!(self.warden, Warden::Alone) {

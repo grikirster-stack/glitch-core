@@ -36,7 +36,8 @@ use crate::inventory::Stack;
 use crate::lore::Lore;
 use crate::rng::Rng;
 use crate::state::State;
-use crate::terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH};
+use crate::terrain::{tile::*, Biome, Relief, Terrain, HEIGHT, WIDTH};
+use crate::weather::Mode;
 use alloc::{boxed::Box, string::String, vec::Vec};
 
 /// Версия генератора. Поднимаем, когда тот же сид начинает давать другой мир: файл мира помнит,
@@ -99,8 +100,40 @@ pub enum Machine {
     },
 }
 
+/// Земля, озёра и растения мира. Мир сервера называет их сам, в разделе `world` файла мира (docs/world-packs.md), и чего
+/// там нет, то как на лугу, а не как в его крае ([`Shape::default`]).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Shape {
+    pub relief: Relief,
+    /// Во сколько раз больше озёр и диких растений.
+    pub lakes: f64,
+    pub density: f64,
+    /// Что растёт само, повтор — «чаще». Пусто — растения края.
+    pub wild: Vec<PlantKind>,
+    /// `None` — погода края.
+    pub weather: Option<Mode>,
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self::of(Biome::Meadow)
+    }
+}
+
+impl Shape {
+    fn of(biome: Biome) -> Self {
+        Self {
+            relief: biome.relief(),
+            lakes: 1.,
+            density: 1.,
+            wild: Vec::new(),
+            weather: None,
+        }
+    }
+}
+
 /// Для чего мир: от этого зависит, что в нём построено.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Plan {
     /// Обычная игра.
     Full,
@@ -108,8 +141,8 @@ pub(crate) enum Plan {
     Flat,
     /// Глава кампании: Большого дерева у лагеря нет, там встаёт её база.
     Story,
-    /// Мир сервера со своим файлом: край обычный, но без двора у лагеря, курорта, вулкана и мурозавра.
-    Town,
+    /// Мир сервера со своим файлом: без двора у лагеря, курорта, вулкана и мурозавра.
+    Town(Shape),
 }
 
 /// Табличка: название видно издалека, подсказка приходит при первом подходе.
@@ -183,6 +216,9 @@ pub struct World {
     pub peaks: Vec<Cell>,
     pub added_sand: Vec<Cell>,
     pub plants: Vec<Plant>,
+    /// Что в этом мире растёт само, если это решил файл мира. Пусто — как всегда в этом крае.
+    pub wild: Vec<PlantKind>,
+    pub weather: Mode,
     pub sky_cache: Option<SkyCache>,
     pub has_city_cable: bool,
 }
@@ -219,10 +255,9 @@ impl World {
         Self::planned(Plan::Full, home_seed, seed, biome, refuge)
     }
 
-    /// Край, куда прилетели из мира со своим файлом.
-    pub(crate) fn visit_town(home_seed: i64, seed: i64, biome: Biome) -> Self {
-        let refuge = hidden::place(seed, biome);
-        Self::planned(Plan::Town, home_seed, seed, biome, refuge)
+    /// Край мира со своим файлом: `shape` — раздел `world`. Деревня в таком мире никогда не прячется.
+    pub(crate) fn visit_town(shape: Shape, seed: i64, biome: Biome) -> Self {
+        Self::planned(Plan::Town(shape), seed, seed, biome, Place::Surface)
     }
 
     pub(crate) fn planned(
@@ -232,6 +267,10 @@ impl World {
         biome: Biome,
         refuge: Place,
     ) -> Self {
+        let shape = match &plan {
+            Plan::Town(shape) => shape.clone(),
+            _ => Shape::of(biome),
+        };
         let is_flat = plan == Plan::Flat;
         let Terrain {
             seed,
@@ -243,10 +282,10 @@ impl World {
         } = if is_flat {
             Terrain::flat(seed, biome)
         } else {
-            Terrain::generate(seed, biome)
+            Terrain::shaped(seed, biome, shape.relief)
         };
-        // Мурград — всегда дом.
-        let home_seed = if biome == Biome::Meadow {
+        // Мурград — всегда дом, и каждый край мира сервера — тоже сам себе дом.
+        let home_seed = if biome == Biome::Meadow || matches!(plan, Plan::Town(_)) {
             seed
         } else {
             home_seed
@@ -287,6 +326,8 @@ impl World {
             peaks: Vec::new(),
             added_sand: Vec::new(),
             plants: Vec::new(),
+            wild: shape.wild.clone(),
+            weather: shape.weather.unwrap_or(Mode::of(biome, "")),
             sky_cache: None,
             has_city_cable: false,
         };
@@ -300,8 +341,12 @@ impl World {
         world.rng_state = rng.state();
         world.place_village();
         world.place_city();
-        world.place_landscape(plan);
-        world.place_plants(is_flat);
+        world.place_landscape(plan, shape.lakes);
+        if is_flat {
+            world.place_plants(0., 0.);
+        } else {
+            world.place_plants(shape.density, shape.relief.trees);
+        }
         world.place_lianas();
         world.place_way_signs();
         world.place_volcano_sign();
@@ -312,7 +357,7 @@ impl World {
     }
 
     /// Шаги 10a' — 10a''. Порядок важен: каждый обходит то, что уже стоит.
-    fn place_landscape(&mut self, plan: Plan) {
+    fn place_landscape(&mut self, plan: Plan, lakes: f64) {
         // Ровная площадка — встроенный файл мира. У неё нет озёр и крупных
         // построек края, но снег замораживает воду, а в Аду остаётся обсидиан.
         if plan == Plan::Flat {
@@ -322,8 +367,8 @@ impl World {
             self.place_obsidian_flows();
             return;
         }
-        let is_town = plan == Plan::Town;
-        self.place_lakes();
+        let is_town = matches!(plan, Plan::Town(_));
+        self.place_lakes(lakes);
         if self.biome == Biome::Snow {
             self.freeze_water();
             if !is_town {

@@ -38,7 +38,7 @@ impl GameWorld {
             return None;
         }
         // У новичка платят по рыбке, а камень и уголь на полке уже есть: урожай выручки не прибавит.
-        let goods = market::goods(self.land.biome, 1).into_iter();
+        let goods = market::goods(self.fields(), 1).into_iter();
         let plain = goods.flat_map(|(ware, _)| {
             let orders = |&n| self.pieces(n, &[ware.item]) / i64::from(ware.count);
             own.iter().map(orders).collect::<Vec<_>>()
@@ -71,7 +71,7 @@ impl GameWorld {
 
     /// Плоды, которые в этом краю спрашивают у прилавка с такими звёздами.
     fn crops_on_sale(&self, stars: usize) -> Vec<Item> {
-        let goods = market::goods(self.land.biome, stars).into_iter();
+        let goods = market::goods(self.fields(), stars).into_iter();
         let crops = goods.map(|(ware, _)| ware.item);
         crops.filter(|&item| PlantKind::bears(item)).collect()
     }

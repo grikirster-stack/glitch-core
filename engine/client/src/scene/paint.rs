@@ -414,7 +414,7 @@ impl Scene {
         // В обзоре котик спрятан над картой. Белка не пугается пролетающей камеры.
         let hero = camera.is_none().then_some(world.hero.position);
         // Пока нет серверных правил WorldPack.weather(), погоду задаёт биом.
-        let mode = Mode::of(world.land.biome, "");
+        let mode = world.land.weather;
         let wanted = weather::wanted(&world.land.surface, world.room().is_none().then_some(eye));
         self.weather.step(dt, mode, wanted, world.eruption.heat());
         let cone = world.offers_cone();

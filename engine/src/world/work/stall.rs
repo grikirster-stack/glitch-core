@@ -10,7 +10,7 @@ mod words;
 
 use super::{
     gap,
-    market::{self, has_rubber, Shelf, Ware},
+    market::{self, Shelf, Ware},
     Cell, Duty, GameWorld, Job, Variant, Workplace, RED,
 };
 use crate::{
@@ -299,6 +299,13 @@ impl Stall {
 }
 
 impl GameWorld {
+    pub(super) fn fields(&self) -> market::Fields {
+        market::Fields {
+            biome: self.land.biome,
+            rubber: self.land.grows_rubber(),
+        }
+    }
+
     pub fn stall(&self, i: usize) -> Option<&Stall> {
         match &self.workplace(i)?.job {
             Job::Stall(stall) => Some(stall),
@@ -400,7 +407,7 @@ impl GameWorld {
                 && (is_mine || !plant.by.is_empty() && is_near)
         };
         let grove =
-            has_rubber(self.land.biome) && self.plants.iter().filter(counts).count() >= GROVE;
+            self.land.grows_rubber() && self.plants.iter().filter(counts).count() >= GROVE;
         if grove {
             Vec::from([Item::LATEX])
         } else {
@@ -573,7 +580,7 @@ impl GameWorld {
         let numbers = [self.land.seed, owner, day].map(hash::int);
         let seed = hash::list(numbers.into_iter().chain([hash::text("stall")]));
         let (shelf, known) = (self.shelf(i), self.known_goods(i));
-        market::plan(seed.into(), stars, self.land.biome, &shelf, &known)
+        market::plan(seed.into(), stars, self.fields(), &shelf, &known)
     }
 
     // ------------------------------------------------------------------ ОЧЕРЕДЬ
@@ -683,7 +690,7 @@ impl GameWorld {
             return;
         }
         let known = self.known_goods(i);
-        let order = market::carried(self.land.biome, stars, ware.price, spare, &known);
+        let order = market::carried(self.fields(), stars, ware.price, spare, &known);
         if let Some(order) = order {
             self.household_mut(owner).plan[k] = order;
         }

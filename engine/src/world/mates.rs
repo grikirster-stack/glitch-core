@@ -87,6 +87,8 @@ macro_rules! own {
             rainbow: _,
             cards: _,
             schemes: _,
+            host_cards: _,
+            rules: _,
             city: _,
             chronicle: _,
             fireworks: _,

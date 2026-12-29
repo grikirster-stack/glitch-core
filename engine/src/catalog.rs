@@ -384,16 +384,21 @@ pub struct Catalog {
     items: [ItemDef; Item::COUNT],
     recipes: Vec<Recipe>,
     pack_names: Vec<String>,
+    /// Ниндзя здесь нет, работники приходят сами: заметки говорят об этом ([`Catalog::said`]).
+    pub has_guests: bool,
 }
 
 /// Каталог по краю собирается тот же. Миров со своими блоками (`WorldPack`) в игре ещё нет.
 impl State for Catalog {
     fn write(&self, out: &mut Vec<u8>) {
         self.biome.write(out);
+        self.has_guests.write(out);
     }
 
     fn read(input: &mut &[u8]) -> Option<Self> {
-        Biome::read(input).map(Self::new)
+        let mut catalog = Biome::read(input).map(Self::new)?;
+        catalog.has_guests = bool::read(input)?;
+        Some(catalog)
     }
 }
 
@@ -405,6 +410,7 @@ impl Catalog {
             items: tables::ITEMS,
             recipes: tables::RECIPES.to_vec(),
             pack_names: Vec::new(),
+            has_guests: false,
         }
     }
 
@@ -599,6 +605,14 @@ impl Tile {
 }
 
 impl Item {
+    /// Вещь по имени из файла мира. Снятых из игры и своих блоков мира среди них нет (`WorldPack.item_id`).
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        let key = key.trim().to_uppercase();
+        let number = (1..).zip(&ids::ITEMS[1..]).find(|(_, name)| **name == key);
+        let item = number.map(|(number, _)| Self(number))?;
+        (!item.is_legacy()).then_some(item)
+    }
+
     /// Снаряжение, на котором едут по снегу. Прокатное ведёт себя как своё.
     pub fn ski_gear(self) -> Option<Self> {
         balance::RENT_ITEM

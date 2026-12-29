@@ -95,14 +95,15 @@ impl GameWorld {
     pub fn find_card(&self, item: Item, is_open: bool, solved: Solved) -> Vec<FindLine> {
         let note = item.note();
         let mut rows = if is_open {
-            vec![say(FindTone::About, note.about)]
+            vec![say(FindTone::About, self.catalog.about(item))]
         } else {
             vec![say(FindTone::Hidden, "Ещё не найдено. Подсказка — ниже.")]
         };
         if is_open && !note.steps.is_empty() {
             rows.push(say(FindTone::Head, "Как пользоваться"));
             let steps = (1..).zip(note.steps);
-            rows.extend(steps.map(|(i, step)| say(FindTone::Step, format!("{i}. {step}"))));
+            let steps = steps.map(|(i, step)| format!("{i}. {}", self.catalog.said(step)));
+            rows.extend(steps.map(|step| say(FindTone::Step, step)));
         }
         let ways = self.catalog.ways(item, &self.known());
         if !ways.is_empty() {

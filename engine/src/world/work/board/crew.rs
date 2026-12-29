@@ -14,8 +14,11 @@ use crate::{
 };
 use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
-pub(super) const HOW: &str = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью \
-                              котика-ниндзя — он останется работать.";
+const HOW: &str = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью \
+                   котика-ниндзя — он останется работать.";
+/// То же там, где котики приходят сами.
+const HOW_GUESTS: &str = "Поставь корзину, тележку, удочку или верстак — на рассвете придёт \
+                          котик и останется работать.";
 /// Столько процентов смены без дела — работник лишний, а двое таких — уже совет.
 const SPARE_IDLE: i32 = 60;
 const SPARE_HANDS: usize = 2;
@@ -34,6 +37,15 @@ fn icon(kind: Kind) -> Item {
 }
 
 impl GameWorld {
+    /// С чего начинаются работники.
+    pub(super) fn crew_how(&self) -> &'static str {
+        if self.has_guests() {
+            HOW_GUESTS
+        } else {
+            HOW
+        }
+    }
+
     pub(super) fn crew_section(&self, yard: &Yard) -> Section {
         let rows = yard.places.iter().map(|&i| match self.place(i).worker {
             Some(_) => self.worker_row(i),
@@ -41,7 +53,7 @@ impl GameWorld {
         });
         let mut rows: Vec<Row> = rows.collect();
         if rows.is_empty() {
-            rows.push(Row::tip(HOW));
+            rows.push(Row::tip(self.crew_how()));
         }
         rows.extend(self.school_row());
         rows.extend(self.feast_row());
@@ -61,6 +73,8 @@ impl GameWorld {
         let pooled = self.joins_pool(i) && self.pool_size(self.place(i).owner) > 0;
         let who = if pooled {
             "работник придёт сам"
+        } else if self.has_guests() {
+            "котик придёт на рассвете"
         } else {
             "ждёт котика-ниндзя"
         };
@@ -70,7 +84,7 @@ impl GameWorld {
                 format!("рыбачь своими лапами; чтобы рыбачил работник — {lack}")
             }
             (Job::Rod(_), None) => {
-                let who = if pooled {
+                let who = if pooled || self.has_guests() {
                     who
                 } else {
                     "расколдуй котика-ниндзя"

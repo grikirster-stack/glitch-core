@@ -346,7 +346,7 @@ impl GameWorld {
             Item::SAND_POTION => "Песчаное",
             _ => "Мышиное",
         };
-        let gift = self.catalog.item_name(brew::recipe(seed, biome)[1]);
+        let gift = self.catalog.item_name(self.recipe()[1]);
         Some(format!(
             "Старая книжка с рецептами: «{potion} зелье нашего края. Один из трёх даров — {}. \
              Остальные знают садовница и котёл».",

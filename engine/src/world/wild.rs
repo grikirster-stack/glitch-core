@@ -565,7 +565,7 @@ impl GameWorld {
     /// Дикие черви в мире: кто приползёт к котику в глубине и какие набеги будут этой ночью
     /// (`Game._tick_worm` и `WormRaids.tick`).
     pub(super) fn tend_wilds(&mut self) {
-        if !self.is_workshop() {
+        if self.rules().worms {
             self.watch_depths();
             self.run_worm_raids();
         }

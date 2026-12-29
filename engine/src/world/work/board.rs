@@ -314,12 +314,15 @@ impl GameWorld {
         if yard.is_empty() {
             let stall = self.stall_how();
             let start = [
-                ("РАБОТНИКИ", crew::HOW),
+                ("РАБОТНИКИ", self.crew_how()),
                 ("ПРИЛАВОК", stall.as_str()),
                 ("ПОЧТА", trade::MAIL_HOW),
                 ("РЫБА", FISHING),
-                ("ЧЕРВИ", worms::HOW),
             ];
+            // Где червей нет, приручать некого.
+            let has_worms = self.is_workshop() || self.rules().worms;
+            let worms = has_worms.then_some(("ЧЕРВИ", worms::HOW));
+            let start = start.into_iter().chain(worms);
             let tips = start.map(|(title, how)| Section::new(title, "", vec![Row::tip(how)]));
             let ruins = Some(ruins).filter(|ruins| !ruins.rows.is_empty());
             return Board {

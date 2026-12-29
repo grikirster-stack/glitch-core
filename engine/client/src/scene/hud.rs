@@ -536,7 +536,7 @@ impl Scene {
         let under = |wide: i32, from: i32, tall: i32| [middle - wide / 2, top + from, wide, tall];
         let mut panels = vec![self.bars_area(), self.map_area(), self.clock_area()];
         panels.extend(self.bell_area().into_iter().chain(self.team_area()));
-        if self.world.clock.is_dusk() {
+        if self.world.clock.is_dusk() && !self.world.is_night_calm() {
             panels.push(under(120, 25, 15));
         }
         if self.world.rainbow.hold.is_some() {
@@ -950,9 +950,10 @@ impl Scene {
     /// Который день и час, в сумерках — сколько до ночи, а ночью — уголки опасности по краям.
     fn draw_day(&self, canvas: &mut Canvas) {
         let clock = &self.world.clock;
-        // В мастерской ночь — просто темнота.
         let game = !clock.pace.is_workshop();
-        let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
+        // Где бояться некого, ночь — просто темнота.
+        let grim = !self.world.is_night_calm();
+        let (night, dusk) = (clock.is_night() && grim, clock.is_dusk() && grim);
         let words = self.day_label();
         if !game && !self.has_window() {
             self.draw_workshop_clock(canvas);

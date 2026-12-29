@@ -7,6 +7,20 @@ extends "res://tools/terrain_reference.gd"
 ##     … -- --seeds=1,2,3   — другие миры для проверки у себя
 
 const OUTPUT := "res://engine/target/world.bin"
+## Миры серверов, у которых своя земля (worlds/*.json). Построек и соседа здесь нет: они приезжают уже в сохранении.
+const PACKS: Array[String] = ["rubber_forest", "clockwork_yard", "keeper_glade"]
+## Мир, где всё с краю: горы круче некуда, пещер нет, озёр вдвое больше, а растёт что угодно.
+const WILD := {
+	"format": "glitch-world/1",
+	"title": "Дикий край",
+	"world": {
+		"biome": "meadow", "seed": 5, "hills": 3.0, "caves": 0.0, "lakes": 2.2, "weather": "spores",
+		"plants": {"density": 2.5, "kinds": ["spruce", "wheat", "nest", "cow", "boletus", "rubber", "bush", "bush"]},
+	},
+}
+
+## Миллисекунды без отрисовки, света и поиска пути: их Rust в этой сверке не считает.
+var _spent := 0.0
 
 
 func _seeds() -> Array:
@@ -27,9 +41,6 @@ func _write_maps() -> bool:
 		printerr("Не удалось создать ", OUTPUT)
 		return false
 	var count := 0
-	# Миллисекунды без отрисовки, света и поиска пути: их Rust в этой сверке не считает.
-	var spent := 0.0
-	var voyage: Node = root.get_node("Game").voyage
 	for seed_value in _seeds():
 		for canvas in _slots.CANVASES:
 			# Первая семёрка — из дома (ADR-039). На первом сиде и плоском холсте край сам себе дом.
@@ -37,27 +48,50 @@ func _write_maps() -> bool:
 			for biome in _biomes.ORDER:
 				if not _select_canvas(world, seed_value, biome, canvas):
 					return false
-				voyage.home_seed = home
-				# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
-				var start := Time.get_ticks_usec()
-				var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
-				world._finish_generation(rng, start)
-				var stats: Dictionary = world.gen_stats
-				spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
-				file.store_64(home)
-				file.store_64(seed_value)
-				file.store_pascal_string(canvas)
-				file.store_pascal_string(biome)
-				file.store_pascal_string(_pack.text)
-				for y in world.surface:
-					file.store_8(y)
-				file.store_buffer(world.tiles)
-				file.store_pascal_string("\n".join(_lines(world, lore, rng)))
+				_write_map(file, world, lore, canvas, home, seed_value)
 				count += 1
+	for pack in PACKS.map(_read_pack) + [WILD]:
+		var seed_value := int(pack["world"]["seed"])
+		for biome in _biomes.ORDER:
+			var error: String = _pack.apply_text(JSON.stringify(pack))
+			if error != "":
+				printerr("Не удалось взять мир «", pack["title"], "»: ", error)
+				return false
+			# Из мира сервера улетают и в другие края: земля там тоже по его файлу.
+			var is_own: bool = world.biome == biome
+			world.biome = biome
+			_write_map(file, world, lore, "pack", seed_value if is_own else seed_value + 7, seed_value)
+			count += 1
 	var ok := file.get_error() == OK
 	file.close()
-	print("Готовые миры — %d в %s, в среднем %.0f мс на мир" % [count, OUTPUT, spent / count])
+	print("Готовые миры — %d в %s, в среднем %.0f мс на мир" % [count, OUTPUT, _spent / count])
 	return ok
+
+
+func _read_pack(name: String) -> Dictionary:
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/%s.json" % name))
+	pack.erase("structures")
+	pack.erase("keeper")
+	return pack
+
+
+func _write_map(file: FileAccess, world: Node, lore: Node, canvas: String, home: int, seed_value: int) -> void:
+	root.get_node("Game").voyage.home_seed = home
+	# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
+	var start := Time.get_ticks_usec()
+	var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
+	world._finish_generation(rng, start)
+	var stats: Dictionary = world.gen_stats
+	_spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
+	file.store_64(home)
+	file.store_64(seed_value)
+	file.store_pascal_string(canvas)
+	file.store_pascal_string(world.biome)
+	file.store_pascal_string(_pack.text)
+	for y in world.surface:
+		file.store_8(y)
+	file.store_buffer(world.tiles)
+	file.store_pascal_string("\n".join(_lines(world, lore, rng)))
 
 
 func _lines(world: Node, lore: Node, rng: RandomNumberGenerator) -> PackedStringArray:

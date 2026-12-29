@@ -166,6 +166,16 @@ impl GameWorld {
         self.close_fair_shift(is_met);
         let mut farms = Vec::new();
         self.each_cat(|world| farms.push(world.close_farm_day()));
+        if is_met && self.has_guests() {
+            let mut farms = farms.iter_mut();
+            self.each_cat(|world| {
+                let guest = world.greet_guest();
+                farms
+                    .next()
+                    .into_iter()
+                    .for_each(|farm| farm.extend(guest.clone()));
+            });
+        }
         self.chronicle.close(day - 1);
         self.meet_guests();
         let mut farms = farms.into_iter();
@@ -217,7 +227,7 @@ impl GameWorld {
             {
                 continue;
             }
-            let kind = PlantKind::Sakura.native(self.land.biome);
+            let kind = self.land.native(PlantKind::Sakura);
             let kind = if kind == PlantKind::Sakura {
                 match f64::from(rng.randf()) {
                     roll if roll < 0.45 => PlantKind::Sakura,
@@ -237,6 +247,10 @@ impl GameWorld {
 
     /// Колоски можно срезать под корень все до одного, поэтому рассвет возвращает их сам.
     fn sprout_wheat(&mut self, day: i64) {
+        let wild = &self.land.wild;
+        if !wild.is_empty() && !wild.contains(&PlantKind::Wheat) {
+            return;
+        }
         let alive = self.plants.iter().filter(|plant| plant.alive);
         let taken: Vec<i32> = alive.clone().map(|plant| plant.stands().0).collect();
         if alive.filter(|p| p.kind == PlantKind::Wheat).count() >= WHEAT_KEPT {

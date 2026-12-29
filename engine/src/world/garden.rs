@@ -346,7 +346,7 @@ impl GameWorld {
 
     /// Новый росток в клетке над землёй, без плодов (`World.add_planted`).
     pub(super) fn sprout(&mut self, kind: PlantKind, cell: Cell, dna: i64, by: &str) {
-        let kind = kind.native(self.land.biome);
+        let kind = self.land.native(kind);
         let ground = Cell {
             y: cell.y + 1,
             ..cell

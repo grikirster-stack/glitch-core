@@ -252,7 +252,7 @@ impl GameWorld {
     fn sales_row(&self, i: usize) -> Row {
         let farm = self.household(self.uid);
         let stars = self.stall(i).map_or(1, |stall| market::stars(stall.hearts));
-        let mut goods = market::goods(self.land.biome, STARS);
+        let mut goods = market::goods(self.fields(), STARS);
         goods.sort_by_key(|&(_, star)| star);
         let stamps = goods.iter().map(|&(ware, star)| {
             let stamp = if farm.is_some_and(|farm| farm.has_sold(ware.item)) {
