@@ -357,10 +357,11 @@ mod tests {
     const ELDER: usize = 0;
     const GARDENER: usize = 3;
 
-    /// Котик рядом с жителем Мурграда.
+    /// Котик рядом с жителем Мурграда. Дорогу туда он уже знает.
     fn visit(npc: usize) -> Scene {
         let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
         let mut world = GameWorld::new(31337, Biome::Meadow, player);
+        world.explored.fill(1);
         world.hero.position = world.villagers[npc].home.offset(-26., 0.);
         let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), None);
         live(&mut scene, 0.5);

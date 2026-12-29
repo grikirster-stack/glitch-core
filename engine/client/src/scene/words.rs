@@ -22,6 +22,7 @@ use mur_glitch_core::{
         balance::{BLINK_TICKS, DELAY_TICKS, LOGIC_HZ},
         Item, Machine,
     },
+    inventory::Inventory,
     paws::Refusal,
     scheme::PAGES,
     world::{
@@ -94,9 +95,13 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
         Refusal::Guarded => "Это фундамент Мурграда, копать нельзя",
         Refusal::Yard => "Здесь хозяйство соседа по ярмарке",
         Refusal::NoVent => "Решётку ставят на вентиляцию",
-        Refusal::NotSnow => "Шейпер лепит только снег",
+        Refusal::NotSnow => {
+            "Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в краю «Снег»)"
+        }
         Refusal::NotWater => "Наведи на воду",
-        Refusal::Lava => "Лаву не зачерпнуть: горячо!",
+        Refusal::Lava => {
+            "Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро"
+        }
         Refusal::Shallow => "Воды тут на донышке",
         Refusal::NoRoom => "Сюда воду не вылить: клетка занята",
         Refusal::Full => "Котик сыт, здоровье полное",
@@ -116,6 +121,9 @@ pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
         Denial::Cramped if held == Item::STATUE => {
             "Памятнику нужно место: клетка и ещё три над ней — пустые"
         }
+        Denial::Cramped if held == Item::PYLON => {
+            "Опоре нужно место: клетка и ещё две над ней — пустые"
+        }
         Denial::Cramped if held == Item::GOAL => {
             "Воротам нужно место: клетка и ещё две над ней — пустые"
         }
@@ -129,7 +137,7 @@ pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
         Denial::Soil => "Росток света сажают на траву или землю",
         Denial::Permanent => "Это постройка базы, её не трогают",
         Denial::Kept => "Это штука соседа, её можно только крутить",
-        Denial::NotEmpty => "Сундук не пуст",
+        Denial::NotEmpty => "Сундук не пуст: вынь из него всё — тогда заберёшь",
         Denial::Shared => "Доска порта общая, её не забрать",
         Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Inhabited(name) => {
@@ -255,6 +263,16 @@ fn sown(grows: PlantKind, seed: PlantKind, dna: i64, tip: bool) -> (String, bool
         ),
     };
     (line, false)
+}
+
+/// Рюкзак полон, а вещь рядом лежит. Ей срока нет, а место добавит навык, если он ещё не выучен.
+pub(super) fn crammed(world: &GameWorld) -> String {
+    let more = if world.bag.open() < Inventory::SIZE {
+        " или выучи «Большой рюкзак» (пауза → «Навыки котика»)"
+    } else {
+        ""
+    };
+    format!("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук{more}.")
 }
 
 pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
@@ -437,6 +455,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         }
         Reply::Lifted(i) => format!("Могилка {} в лапах: X у земли — поставить", nick(i)),
         Reply::Settled(i) => format!("Могилка {} встала на новое место", nick(i)),
+        Reply::Mourned => "Это могилка другого котика: в игре по сети переносят только свою".into(),
         Reply::Groundless => "Сюда могилку не поставить: нужна свободная клетка над землёй".into(),
         Reply::Distant => refusal(Refusal::Far).into(),
         Reply::Switched(cell) => switched(world, cell).unwrap_or_default(),

@@ -539,6 +539,26 @@ fn a_roll_call_is_answered_from_any_device() {
     assert!(!duo.host.scene().has_key(Key::Call) && duo.host.scene().team_area().is_none());
 }
 
+/// Могилку друга читают, а унести не предлагают: переносит её только он.
+#[test]
+fn a_grave_of_a_friend_is_read_and_left_where_it_is() {
+    let mut duo = Duo::in_yard("grave", |world| world.bury());
+    let plate = |player: &mut Player| {
+        player
+            .scene()
+            .plate_words()
+            .map(|(lines, _)| lines.join(" "))
+    };
+    let grave = "Могилка Мура. E - прочитать";
+    let own = format!("{grave}, X - перенести");
+    assert_eq!(plate(&mut duo.host), Some(own));
+    assert_eq!(plate(&mut duo.guest).as_deref(), Some(grave));
+    for (player, can) in [(&mut duo.host, true), (&mut duo.guest, false)] {
+        player.scene().play_with(Device::Touch);
+        assert_eq!(player.scene().has_key(Key::Take), can);
+    }
+}
+
 #[test]
 fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
     let mut duo = Duo::new("draw");
