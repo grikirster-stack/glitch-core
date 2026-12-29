@@ -302,11 +302,12 @@ fn weather_uses_the_logical_canvas_and_keeps_thin_needles_visible() {
 
 #[test]
 fn weather_changes_on_arrival_and_follows_the_editor_camera() {
+    use mur_glitch_core::weather::Mode;
     let mut scene = super::tests::terrace();
-    scene.world.land.biome = Biome::Snow;
+    scene.world.land.weather = Mode::Snow;
     scene.step_effects(1.);
     assert_eq!(scene.weather.fade(), 1.);
-    scene.world.land.biome = Biome::Mushroom;
+    scene.world.land.weather = Mode::Spores;
     scene.arrive();
     scene.step_effects(0.25);
     assert_eq!(scene.weather.fade(), 0.375);
