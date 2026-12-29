@@ -101,6 +101,7 @@ macro_rules! own {
             cheered: _,
             knock: _,
             aerial: _,
+            afar: _,
             echo: _,
             is_idle: _,
             bell_only: _,

@@ -384,6 +384,7 @@ impl GameWorld {
         self.rainbow.heard = old.rainbow.heard;
         self.rainbow.look = old.rainbow.look;
         self.echo.follow(&mut old.echo, self.blooms > 0);
+        self.afar = take(&mut old.afar);
 
         // Счёт склянок и реплик и случай у игры тоже одни.
         (self.thrown, self.gossip) = (old.thrown, old.gossip);

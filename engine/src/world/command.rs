@@ -8,6 +8,7 @@ use super::{
     Unready,
 };
 use crate::{
+    afar::Name,
     catalog::Item,
     chat::Words,
     craft::Line,
@@ -124,6 +125,8 @@ pub enum Command {
     ShareScheme(Scheme),
     /// Первое подтверждённое семечко на поляне у телескопа; цвет — голос выбранного автора.
     PlantMeetingSeed(u8),
+    /// Дать имя звезде, которая стучит.
+    NameStar(Name),
 }
 
 impl Command {
@@ -235,6 +238,7 @@ impl GameWorld {
             }
             Command::Wish => Outcome::Is(self.wish()),
             Command::PlantMeetingSeed(mask) => Outcome::Is(self.plant_meeting_seed(mask)),
+            Command::NameStar(name) => Outcome::Is(self.name_star(name)),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

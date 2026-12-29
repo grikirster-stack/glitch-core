@@ -59,20 +59,84 @@ impl Default for AnswerSky {
     }
 }
 
+/// Как сейчас выглядит один из семи голосов.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Voice {
+    /// Горит, а не ждёт.
+    pub bright: bool,
+    /// Поют его: над ним стрелка.
+    pub expected: bool,
+    pub selected: bool,
+    pub completed: bool,
+    /// На нём рамка крестовины.
+    pub cursor: bool,
+    /// Насколько он сейчас вспыхнул.
+    pub pulse: f64,
+}
+
+fn ring(canvas: &mut Canvas, at: Vec2, radius: f64, width: f64, color: Rgba) {
+    canvas.arc(at, radius, (0., TAU), 64, width, color);
+}
+
+/// Голос на своём месте круга.
+pub(super) fn voice(canvas: &mut Canvas, orbit: Orbit, i: usize, voice: Voice) {
+    let at = orbit.spot(i);
+    let radius = orbit.button();
+    let Voice {
+        bright,
+        expected,
+        pulse,
+        ..
+    } = voice;
+    let tone = tone(SCALE[i]);
+    if bright {
+        canvas.disk(
+            at,
+            radius + 5. + pulse * 7.,
+            tone.alpha(0.16 + 0.14 * pulse),
+        );
+    }
+    canvas.disk(at, radius, INK);
+    canvas.disk(
+        at,
+        radius - 1.,
+        tone.alpha(if bright { 0.22 } else { 0.05 }),
+    );
+    let rim = if bright {
+        tone
+    } else {
+        Rgba::opaque(0x4f5875)
+    };
+    ring(canvas, at, radius, 2., rim);
+    if voice.selected {
+        ring(canvas, at, radius + 3., 2., MINT);
+    }
+    if expected {
+        let tip = at.offset(0., -radius - 6.);
+        canvas.triangle([tip, tip.offset(-5., -6.), tip.offset(5., -6.)], GOLD);
+    }
+    if voice.completed {
+        star(
+            canvas,
+            at.offset(0.77 * radius, -0.74 * radius),
+            GOLD,
+            6.,
+            1.,
+        );
+    }
+    if voice.cursor {
+        let side = (radius + 6.) as f32;
+        canvas.frame(
+            Rect::new(at.x - side, at.y - side, 2. * side, 2. * side),
+            2.,
+            MINT,
+        );
+    }
+}
+
 impl AnswerSky {
-    pub fn draw(
-        &self,
-        canvas: &mut Canvas,
-        room: Rect,
-        orbit: Orbit,
-        choir: &Conversation,
-        heard: u8,
-        art: &Art,
-        time: f64,
-        calm: bool,
-    ) {
-        let t = if calm { 0. } else { time };
-        let hands = if calm { 0. } else { choir.pulse };
+    /// Ночь вокруг семи голосов: свечение, звёздная пыль и латунный лимб.
+    pub(super) fn backdrop(&self, canvas: &mut Canvas, room: Rect, orbit: Orbit, t: f64) {
         let (mid, r) = (orbit.center, orbit.radius);
         canvas.rect(room, INK);
         for k in 0..18 {
@@ -98,8 +162,6 @@ impl AnswerSky {
             }
         }
         let rim = f64::from(crate::math::floor(r * 1.28));
-        let ring =
-            |c: &mut Canvas, p, radius, width, color| c.arc(p, radius, (0., TAU), 64, width, color);
         ring(canvas, mid, rim, 2., BRASS);
         ring(canvas, mid, rim + 6., 1., BRASS);
         for i in 0..84 {
@@ -108,6 +170,23 @@ impl AnswerSky {
             canvas.stroke(mid + dir * rim, mid + dir * (rim - len), 1., GOLD);
         }
         ring(canvas, mid, r, 1., PALE.alpha(0.27));
+    }
+
+    pub fn draw(
+        &self,
+        canvas: &mut Canvas,
+        room: Rect,
+        orbit: Orbit,
+        choir: &Conversation,
+        heard: u8,
+        art: &Art,
+        time: f64,
+        calm: bool,
+    ) {
+        let t = if calm { 0. } else { time };
+        let hands = if calm { 0. } else { choir.pulse };
+        let (mid, r) = (orbit.center, orbit.radius);
+        self.backdrop(canvas, room, orbit, t);
         for (i, mask) in SCALE.into_iter().enumerate() {
             let at = orbit.spot(i);
             if choir.completed >> i & 1 != 0 || choir.expected == Some(i) {
@@ -175,57 +254,21 @@ impl AnswerSky {
                 1.,
             );
         }
-        for (i, mask) in SCALE.into_iter().enumerate() {
-            let at = orbit.spot(i);
-            let radius = orbit.button();
+        for i in 0..SCALE.len() {
             let expected = choir.expected == Some(i);
-            let bright = heard >> i & 1 != 0 || expected;
-            let pulse = if choir.sounding == Some(i) { hands } else { 0. };
-            let tone = tone(mask);
-            if bright {
-                canvas.disk(
-                    at,
-                    radius + 5. + pulse * 7.,
-                    tone.alpha(0.16 + 0.14 * pulse),
-                );
-            }
-            canvas.disk(at, radius, INK);
-            canvas.disk(
-                at,
-                radius - 1.,
-                tone.alpha(if bright { 0.22 } else { 0.05 }),
-            );
-            ring(
+            voice(
                 canvas,
-                at,
-                radius,
-                2.,
-                if bright { tone } else { Rgba::opaque(0x4f5875) },
+                orbit,
+                i,
+                Voice {
+                    bright: heard >> i & 1 != 0 || expected,
+                    expected,
+                    selected: choir.selected == Some(i),
+                    completed: choir.completed >> i & 1 != 0,
+                    cursor: choir.cursor == Some(i),
+                    pulse: if choir.sounding == Some(i) { hands } else { 0. },
+                },
             );
-            if choir.selected == Some(i) {
-                ring(canvas, at, radius + 3., 2., MINT);
-            }
-            if expected {
-                let tip = at.offset(0., -radius - 6.);
-                canvas.triangle([tip, tip.offset(-5., -6.), tip.offset(5., -6.)], GOLD);
-            }
-            if choir.completed >> i & 1 != 0 {
-                star(
-                    canvas,
-                    at.offset(0.77 * radius, -0.74 * radius),
-                    GOLD,
-                    6.,
-                    1.,
-                );
-            }
-            if choir.cursor == Some(i) {
-                let side = (radius + 6.) as f32;
-                canvas.frame(
-                    Rect::new(at.x - side, at.y - side, 2. * side, 2. * side),
-                    2.,
-                    MINT,
-                );
-            }
         }
     }
 }

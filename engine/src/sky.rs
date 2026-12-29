@@ -4,6 +4,7 @@
 mod far;
 mod grove;
 mod paint;
+mod round;
 
 pub use far::Mask;
 use grove::Grove;
@@ -61,6 +62,8 @@ pub struct Sky {
     shades: [[[u32; 2]; 256]; 3],
     /// Роща за озером. `None` — имени у неё ещё нет.
     grove: Option<Grove>,
+    /// Звёзды, которые стучат, и нитка между ними, сверху вниз.
+    round: Vec<round::Dot>,
 }
 
 /// Свет в этот час.
@@ -90,6 +93,7 @@ impl Sky {
             moon: Default::default(),
             shades: [[[0; 2]; 256]; 3],
             grove: None,
+            round: Vec::new(),
         };
         sky.turn(clock);
         sky
@@ -121,10 +125,12 @@ impl Sky {
         }
     }
 
-    /// Что выросло за озером и чей голос сейчас отзывается. Роща летит с котиком из края в край. Зовём раз на кадр.
+    /// Что выросло за озером, чей голос сейчас отзывается и какие звёзды мигают над двором. Роща и звёзды летят с
+    /// котиком из края в край. Зовём раз на кадр, после [`Sky::turn`].
     /// `own` — своя роща гостя: её видно из мира на сервере, у которого своей рощи нет.
     pub fn grow(&mut self, world: &GameWorld, own: Option<&crate::echo::song::Song>) {
         self.grove = Grove::of(world, own, self.grove.take());
+        self.round = round::dots(world, self.size, self.hour.phase);
     }
 
     pub fn hour(&self) -> &Hour {

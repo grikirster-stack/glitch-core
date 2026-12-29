@@ -67,6 +67,7 @@ impl Sky {
         let drift = |share: f32| floor((left * share).into());
         let rows = rows.clamp(0, height);
         let mut stars = self.stars.iter().peekable();
+        let mut round = self.round.iter().peekable();
         for y in 0..rows {
             let line = &mut pixels[(y * width) as usize..][..width as usize];
             let above = horizon - y;
@@ -86,6 +87,9 @@ impl Sky {
                 }
                 self.sun_row(line, y);
                 self.moon_row(line, y);
+                while let Some(&(x, _, color, share)) = round.next_if(|dot| dot.1 <= y) {
+                    over(&mut line[x as usize], color, share);
+                }
             }
             // Дали стоят на горизонте, деревья чуть ниже него.
             self.far.row(line, above, drift(FAR), &far);

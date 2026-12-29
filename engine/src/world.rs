@@ -6,6 +6,7 @@
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
 mod aerial;
+mod afar;
 mod aim;
 mod away;
 mod bag;
@@ -99,6 +100,7 @@ pub mod work;
 pub mod worm;
 
 pub use aerial::Aerial;
+pub use afar::{Afar, Phase as StarPhase};
 pub use aim::{Aim, Goal, Preview, Shows};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
@@ -489,6 +491,8 @@ pub struct GameWorld {
     pub knock: Knock,
     /// Радисты с антенной: они тоже услышали стук.
     pub aerial: Aerial,
+    /// Звёзды, которые стучат: с кем уже подружились и чьё имя придумывают.
+    pub afar: Afar,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
@@ -807,6 +811,7 @@ impl GameWorld {
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
         world.aerial = Aerial::read(&game);
+        world.afar = Afar::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
         world.kitten_day = kitten::read_day(&game, world.land.seed);
@@ -1027,6 +1032,7 @@ impl GameWorld {
             cheered: 0,
             knock: Knock::default(),
             aerial: Aerial::default(),
+            afar: Afar::default(),
             echo: Echo::default(),
             is_idle: false,
             bell_only: false,
