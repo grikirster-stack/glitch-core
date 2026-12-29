@@ -223,6 +223,7 @@ impl GameWorld {
         file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
         file.set("light_blooms", self.blooms);
         self.rainbow.save(&mut file);
+        self.save_guide(&mut file);
         file.set("world_cards", list(self.cards.iter().map(Card::save)));
         file.set("world_schemes", list(self.schemes.iter().map(Scheme::save)));
         self.city.save(&mut file);

@@ -17,7 +17,7 @@ use mur_glitch_core::{
     catalog::Item,
     letters,
     math::Vec2,
-    world::{Card, Command},
+    world::{Card, Command, Help},
 };
 
 /// Карточка смотрит, что изменилось, раз в столько секунд.
@@ -46,6 +46,9 @@ const SIGN: i32 = 20;
 const DESK: &str = "Нажми [J] или на карточку";
 /// Рамка на цели стоит, пока клетка не ближе стольких точек к краю.
 const INSIDE: i32 = 8;
+/// Кнопка помощи световой мастерской у правого края карточки: «?» её включает, «×» сворачивает
+/// (`HUD._guide_help` и `_guide_hide`). Её ширина.
+const TAB: i32 = 16;
 /// Занято — стрелка отходит на столько точек и пробует столько раз.
 const NUDGE: i32 = 6;
 const TRIES: i32 = 24;
@@ -107,7 +110,11 @@ impl Scene {
                 self.now.swing = 1.;
                 self.cues.append(&mut self.world.ear.cues);
             }
-            self.now.card = self.world.now(self.by_touch());
+            let touch = self.by_touch();
+            if let Some(words) = self.world.note_guide(touch) {
+                self.say(words);
+            }
+            self.now.card = self.world.now(touch);
             if self.world.take_fair_call() {
                 self.ask(Command::HearFair { read: false });
             }
@@ -209,7 +216,7 @@ impl Scene {
     /// Обе строки карточки. Половину кадра она не займёт.
     pub(super) fn card_words(&self) -> Option<[String; 2]> {
         let card = self.now.card.as_ref()?;
-        let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON;
+        let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON - self.tab_wide();
         let caption = if card.desk.is_some() {
             self.tell(DESK)
         } else {
@@ -252,6 +259,7 @@ impl Scene {
             0
         };
         let wide = (ICON + wide[0].max(wide[1]) + 4).max(hinted.unwrap_or(0) + 8);
+        let wide = wide + self.tab_wide();
         let rows = hint.len() as i32;
         let hinted = if rows > 0 { rows * HINT + 3 } else { 0 };
         Some([left + 6, top + low, wide, TALL + bars + hinted])
@@ -286,6 +294,59 @@ impl Scene {
         for (row, words) in (0..).zip(self.hint_rows()) {
             canvas.label(x + 5, under + row * HINT, 1, &words, HINT_INK);
         }
+        self.draw_help(canvas);
+    }
+
+    // ------------------------------------------------------------------ ПОМОЩЬ
+
+    /// Какую кнопку помощи световой мастерской поставить на карточку. `None` — учить нечему.
+    fn help_tab(&self) -> Option<Help> {
+        let help = self.world.help();
+        (self.now.card.is_some() && help != Help::None).then_some(help)
+    }
+
+    fn tab_wide(&self) -> i32 {
+        if self.help_tab().is_some() {
+            TAB
+        } else {
+            0
+        }
+    }
+
+    /// Кнопка помощи у правого края карточки.
+    pub(crate) fn help_area(&self) -> Option<Area> {
+        self.help_tab()?;
+        let [x, y, wide, _] = self.card_area()?;
+        Some([x + wide - TAB, y, TAB, TALL])
+    }
+
+    /// Нажали на «?» или «×» карточки: помощь включается или сворачивается, и карточка сразу о другом.
+    /// `false` — мимо кнопки.
+    pub fn press_help(&mut self, at: (i32, i32)) -> bool {
+        let (Some(help), Some(area)) = (self.help_tab(), self.help_area()) else {
+            return false;
+        };
+        // Палец промахивается вверх, вниз и вправо, а левее кнопки — уже сама карточка.
+        let slop = if self.by_touch() { 6 } else { 0 };
+        let hit = holds(grow(area, slop), at) && at.0 >= area[0];
+        if hit {
+            self.world.show_help(help == Help::Folded);
+            self.now.card = self.world.now(self.by_touch());
+        }
+        hit
+    }
+
+    fn draw_help(&self, canvas: &mut Canvas) {
+        let (Some(help), Some([x, y, wide, tall])) = (self.help_tab(), self.help_area()) else {
+            return;
+        };
+        canvas.rect(x, y + 3, 1, tall - 6, title::BORDER);
+        let (glyph, ink) = match help {
+            Help::Shown => ("×", LINE),
+            _ => ("?", LIFE),
+        };
+        let left = x + (wide - text::width(glyph, 2)) / 2 + 1;
+        canvas.label(left, y + (tall - 14) / 2, 2, glyph, ink);
     }
 
     /// Нажали на карточку. `false` — мимо неё.
@@ -570,6 +631,105 @@ pub(super) mod tests {
             assert!(lines[0].starts_with("Открой доску") && !is_button);
             let (plate, rows) = scene.plate().unwrap();
             assert!(rows.len() <= 2 && plate[0] >= 0, "{shape:?}: {rows:?}");
+        }
+    }
+
+    /// «?» у правого края карточки включает помощь световой мастерской, «×» на том же месте её
+    /// сворачивает. Кнопка не задевает ни карту, ни пульт, и левее неё — уже сама карточка.
+    #[test]
+    fn the_question_mark_on_the_card_turns_the_workshop_help_on_and_off() {
+        for mut scene in screens() {
+            live(&mut scene, 0.3);
+            let shape = scene.shape;
+            assert_eq!(scene.world.help(), Help::Folded, "{shape:?}");
+            let [x, y, wide, tall] = scene.help_area().unwrap();
+            let card = scene.card_area().unwrap();
+            assert_eq!(
+                x + wide,
+                card[0] + card[2],
+                "{shape:?}: у правого края карточки"
+            );
+            assert!(
+                !crosses([x, y, wide, tall], scene.map_area()),
+                "{shape:?}: карта"
+            );
+            assert!(
+                scene.pad.leaves([x, y, wide, tall], |_| true),
+                "{shape:?}: пульт"
+            );
+            assert!(!scene.press_help((x - 2, y + tall / 2)), "левее — карточка");
+            assert!(scene.press_help((x + wide / 2, y + tall / 2)));
+            assert_eq!(scene.world.help(), Help::Shown);
+            let guide = scene.now.card.clone().unwrap();
+            assert_eq!(guide.title, "Световая мастерская", "{shape:?}");
+            assert!(scene.card_words().unwrap()[1].starts_with("Шаг "));
+            let [x, y, wide, tall] = scene.help_area().unwrap();
+            assert!(scene.press_help((x + wide - 1, y + tall / 2)));
+            assert_eq!(scene.world.help(), Help::Folded);
+            let usual = scene.now.card.as_ref().unwrap();
+            assert_ne!(usual.title, "Световая мастерская");
+        }
+    }
+
+    /// Всё, что может сказать помощь световой мастерской, есть на каждом языке игры.
+    #[test]
+    fn the_workshop_help_speaks_every_language() {
+        let said = [
+            "Поставь панель у лагеря",
+            "Выбери панель для стены · ПКМ у лагеря",
+            "Выбери панель для стены · тап у лагеря",
+            "Поставь дверь",
+            "Выбери дверь · ПКМ рядом с панелью",
+            "Выбери дверь · тап рядом с панелью",
+            "Сделай споровую грядку",
+            "Открой рецепт на карточке",
+            "Поставь грядку",
+            "Выбери грядку · ПКМ у стены",
+            "Выбери грядку · тап у стены",
+            "Подведи белый луч",
+            "Нет белого луча",
+            "Ночь: свет гаснет",
+            "Луч перекрыт: стена (12, 34)",
+            "Выход полон — забери",
+            "Почини камнем или хламом",
+            "Сделай коллектор",
+            "Поставь коллектор у грядки",
+            "На уровне грядки, под открытым небом",
+            "Почини коллектор",
+            "Открой небо над коллектором",
+            "Убери крышу над коллектором",
+            "Поставь коллектор на уровне грядки",
+            "Оставь прямой проход для луча",
+            "Поверни коллектор к грядке",
+            "«Строить» · тап по коллектору",
+            "Правая кнопка мыши по коллектору",
+            "Проверь путь от коллектора до грядки",
+            "Дождись первого волокна",
+            "Грядка растёт под белым лучом",
+            "Забери волокно",
+            "Забери волокно: [E] у грядки",
+            "Забери волокно: тап [E] у грядки",
+            "Поставь сундук у выхода",
+            "Поставь сундук у выхода грядки",
+            "Закрой комнату дверью",
+            "Закрой комнату дверью: панели и дверь",
+            "Почини после налёта",
+            "Почини участок: дождись суток",
+            "Почини: камень или хлам на устройство",
+            "Световая мастерская",
+            "Шаг",
+            "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели.",
+        ];
+        let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let lang = crate::tr::Lang::from_code(code);
+            for words in said {
+                let shown = lang.say(words);
+                assert!(
+                    shown.as_deref().is_some_and(|shown| !russian(shown)),
+                    "{code}: {words} → {shown:?}"
+                );
+            }
         }
     }
 

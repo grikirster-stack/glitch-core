@@ -235,7 +235,9 @@ fn fresh(files: &[Variant]) -> usize {
         let (tree, player) = (save.data.clone(), player(file));
         let saved = GameWorld::open(save, player).expect("мир открывается");
         let (seed, biome) = (saved.land.seed, saved.land.biome);
-        let new = GameWorld::new(seed, biome, player);
+        let mut new = GameWorld::new(seed, biome, player);
+        // Экран игры уже глянул, чему учить: защёлка шагов помощи (`HUD._note_guide_facts`).
+        new.note_guide(false);
         let parts = describe(&new).into_iter().zip(describe(&saved));
         // Героя новой игре задаёт её начало, а не генератор.
         let parts = parts.filter(|((part, _), _)| *part != "hero");

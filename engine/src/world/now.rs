@@ -4,10 +4,14 @@
 //!
 //! Рядом со складом и грузом она ведёт [двор](farm): кого нанять, чего ему не хватает и что построить
 //! дальше. Оттуда же зовёт к истории и к письмам. О схемах карточка пока молчит: их ещё переносят.
+//!
+//! Кнопка «?» рядом с ней включает помощь [световой мастерской](guide): тогда карточка учит строить
+//! комнату со споровой грядкой, пока игрок её не свернёт.
 
 mod calls;
 mod errand;
 mod farm;
+mod guide;
 mod light;
 mod make;
 mod ore;
@@ -15,6 +19,7 @@ mod signal;
 mod store;
 
 pub use calls::Calls;
+pub use guide::Help;
 
 use super::{voyage::siege::Foe, Chest, GameWorld};
 use crate::{
@@ -147,6 +152,7 @@ pub(super) struct Focus {
     fell: Option<(Vec2, f64)>,
     cargo: store::Memory,
     farm: farm::Memory,
+    guide: guide::Memory,
     signal: signal::Memory,
     /// За каким врагом у котолёта котика послали в прошлый раз.
     pub(super) chased: Option<Foe>,
@@ -163,6 +169,10 @@ impl GameWorld {
             return self.story_card().map(|card| self.short(card));
         }
         self.focus.touch = touch;
+        // Шаг помощи световой мастерской готовит экран заранее (`note_guide`).
+        if let Some(card) = self.guide_card() {
+            return Some(self.short(card));
+        }
         let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
             None => match self.voyage_card() {

@@ -12,8 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, FountainReply, GameWorld, Hitch, Input, Player, Purse, Reply, Rocket,
-        Tap, VoyageEvent, STEP,
+        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Purse, Reply,
+        Rocket, Tap, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -662,6 +662,30 @@ fn a_task_of_the_day_flies_along() {
         (world.land.biome, line(&world)),
         (Biome::Meadow, done.into())
     );
+}
+
+/// Помощь световой мастерской летит с котиком: включена и в другом крае, а шаги не начинаются заново.
+#[test]
+fn the_workshop_help_flies_along() {
+    let mut world = ready_rocket();
+    let Cell { x, y } = world.land.camp;
+    world.set_tile(x + 2, y - 3, Tile::ROOM_PANEL.0);
+    world.set_tile(x - 2, y - 1, Tile::DOOR.0);
+    world.show_help(true);
+    let step = |world: &mut GameWorld| {
+        world.note_guide(false);
+        world.now(false).unwrap().text
+    };
+    assert_eq!(step(&mut world), "Сделай споровую грядку");
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Snow);
+    let after = step(&mut world);
+    assert_eq!(
+        after, "Сделай споровую грядку",
+        "панель и дверь уже ставили"
+    );
+    assert_eq!(world.help(), Help::Shown);
 }
 
 #[test]

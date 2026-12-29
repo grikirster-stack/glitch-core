@@ -58,7 +58,7 @@ pub enum Stage {
 
 /// Что сломал налёт: участок стены или постройку.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
-enum Harm {
+pub(super) enum Harm {
     Section,
     Device,
 }
@@ -209,6 +209,11 @@ impl Raid {
         night.set("raid_side", self.side.map_or("", Side::word));
         night.set("raid_section", section);
         night.set("raid_section_t", left);
+    }
+
+    /// Что сломал последний налёт. `None` — чинить нечего.
+    pub(super) fn harm(&self) -> Option<Harm> {
+        self.harm
     }
 
     /// Ночи сброшены (`Threat.reset`), а счёт налётов и метка базы остаются.
@@ -686,8 +691,8 @@ impl GameWorld {
     }
 
     /// Где хозяин живёт: у метки базы. Сундук он не отметил, а в лагере стен нет — у первой панели рядом
-    /// с его постройкой (`HUD._guide_home`).
-    fn raid_home(&self) -> Cell {
+    /// с его постройкой (`HUD._guide_home`). Здесь же строят и по помощи световой мастерской.
+    pub(super) fn raid_home(&self) -> Cell {
         let mark = self.base_mark();
         let panels = self.cells.tiles().iter().enumerate();
         let panels = panels.filter(|&(_, &tile)| tile == Tile::ROOM_PANEL.0);
