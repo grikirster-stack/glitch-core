@@ -494,3 +494,21 @@ fn russian_left_in_the_atlas() {
         println!("{line}");
     }
 }
+
+/// Какие строки из файла `MUR_LINES` (по одной в строке) словарь не переводит на язык `MUR_LANG`:
+/// `MUR_LINES=lines.txt MUR_LANG=en cargo test lines_left_untranslated -- --ignored --nocapture`.
+#[test]
+#[ignore = "отчёт для перевода, а не проверка"]
+fn lines_left_untranslated() {
+    let Ok(path) = std::env::var("MUR_LINES") else {
+        return;
+    };
+    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
+    let lang = Lang::from_code(&code);
+    for line in std::fs::read_to_string(path).unwrap().lines() {
+        let shown = lang.say(line);
+        if shown.as_deref().map_or(true, russian) {
+            println!("НЕТ\t{line}\t{shown:?}");
+        }
+    }
+}

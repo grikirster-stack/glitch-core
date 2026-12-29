@@ -5,9 +5,10 @@ extends "res://tools/load_reference.gd"
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
-## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Перекличка тоже зовёт к ядру. Карточек схем и ярмарки в этой сверке
-## пока нет. А зовы к истории, минуту в дороге и ближний росток инструмент считает как новый движок (STORY_CALLS,
-## LONG_WAY, NEAR_BUD).
+## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Перекличка тоже зовёт к ядру. Карточка о схемах
+## автоматики — тоже как в игре, но призраков в этих мирах нет: их детали ядро ищет нарочно иначе
+## (engine/tests/scheme_card.rs). Ярмарки в этой сверке пока нет. А зовы к истории, минуту в дороге и ближний росток
+## инструмент считает как новый движок (STORY_CALLS, LONG_WAY, NEAR_BUD).
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -148,7 +149,6 @@ func _prepare_card() -> void:
 	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
-			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]",
 			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"}
 			.merged(STORY_CALLS).merged(LONG_WAY))
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
@@ -651,7 +651,8 @@ func _sack() -> Array:
 
 ## Что на карточке: слова, счёт, картинка, куда стрелка, что считают, зачем и как, рецепт под
 ## нажатием, сундук ли это с грузом, на какой строке открыть доску хозяйства и ради какой вещи всё. За ней
-## дуги ядра и этап сигнала, а последнее — чьё это дело: у сигнала строк «зачем» и «как» нет.
+## дуги ядра, этап сигнала и страница тетради схем под нажатием (−1 — никакой), а последнее — чьё это дело: у сигнала
+## строк «зачем» и «как» нет.
 func _ask(touch: bool) -> Array:
 	for memory in ["_asked", "_far", "_left"]:   # жилу игра ищет раз в секунду настоящего времени
 		_ore.set(memory, {})
@@ -667,4 +668,4 @@ func _ask(touch: bool) -> Array:
 			_hud.card_at if _hud.card_at != Vector2.INF else NEVER, _hud._voyage_counter if mine else "",
 			_hud.tracker_title if mine else (_hud._call_caption if sack else ""), _hud.tracker_detail if mine else "", make,
 			_hud._card_send, _hud._card_board, _voyage.store_step if mine else IDs.I.NONE, _game.core_arcs, _game.objective_stage,
-			"котолёт" if mine else ("мешок" if sack else "сигнал")]
+			_hud._card_scheme, "котолёт" if mine else ("мешок" if sack else "сигнал")]

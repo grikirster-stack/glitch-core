@@ -3,11 +3,12 @@
 //! карточка говорит не дольше [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело
 //! сдвинулось — счёт времени заново. Сюда же она зовёт ради [истории](story) и [писем](letter).
 //!
-//! Схемы придут сюда со своей системой.
+//! А построенному карточка предлагает [схему](scheme) автоматики и ведёт за её деталями.
 
 mod build;
 mod letter;
 mod pond;
+mod scheme;
 mod story;
 
 use super::{apart, middle, Card};
@@ -117,6 +118,7 @@ pub(super) struct Memory {
     offer: Option<Offer>,
     offered: Wait,
     turn: usize,
+    scheme: scheme::Plan,
     /// Рядом с каким делом ведут хозяйство, давно ли оно стоит, дошла ли очередь до двора и чего ему не
     /// хватает.
     main: Option<Main>,
@@ -245,6 +247,9 @@ impl Memory {
     fn make_offer(&mut self, world: &GameWorld) {
         self.offer = self.pick_offer(world);
         self.has_invited |= self.offer == Some(Offer::Fair);
+        if self.offer == Some(Offer::Scheme) {
+            self.scheme.offer(world);
+        }
         self.offered = Wait::default();
     }
 
@@ -617,6 +622,16 @@ impl GameWorld {
     /// Как нанять первого работника, пока ниндзя рядом или вот-вот придут.
     pub(super) fn hire_card(&mut self) -> Option<Card> {
         self.ask_farm(Memory::hire)
+    }
+
+    /// Детали схемы, призрак которой котик уже поставил.
+    pub(super) fn ghost_card(&mut self) -> Option<Card> {
+        self.ask_farm(|memory, world| memory.scheme.ghost_card(world))
+    }
+
+    /// Предлагала ли карточка эту страницу тетради: ленте повторять незачем.
+    pub fn has_offered_scheme(&self, page: usize) -> bool {
+        self.focus.farm.scheme.has_offered(page)
     }
 
     /// Зов на минуту раз в день, чем бы котик ни был занят. `bound` — котолёт готов и ждёт его.

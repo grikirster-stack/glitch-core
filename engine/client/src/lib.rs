@@ -47,6 +47,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+pub use tr::{set_launch_language, set_system_language};
 use worlds::flights;
 
 /// Обычный кадр. Под экран другой формы он шире или выше.
@@ -276,7 +277,9 @@ impl App {
             Device::Keys
         };
         let worlds = dir.join("worlds");
-        Ok(Self {
+        // Профиль уже был: человек выбирал или не выбирал язык сам.
+        let had_profile = worlds::has_settings(&worlds);
+        let mut app = Self {
             world,
             menu: None,
             page: None,
@@ -330,7 +333,32 @@ impl App {
             notice: None,
             meter: RefCell::default(),
             zone: 0,
-        })
+        };
+        app.start_language(had_profile);
+        Ok(app)
+    }
+
+    /// На каком языке игра откроется (`Tr._start_language`): ключ запуска `--lang=` — на один запуск; выбранный
+    /// раньше язык остаётся; профиль без выбора — русский, на нём человек и играл; новому игроку — язык телефона,
+    /// если его перевод готов. Выбор нового игрока запоминаем сразу, если это не русский: со второго запуска
+    /// профиль уже есть.
+    fn start_language(&mut self, had_profile: bool) {
+        if let Some(code) = tr::launch_language() {
+            self.profile.language = code.into();
+            return;
+        }
+        if !self.profile.language.is_empty() || had_profile {
+            return;
+        }
+        let picked = tr::Lang::for_new_player(tr::system_language().unwrap_or("ru"));
+        if picked == tr::Lang::default() {
+            return;
+        }
+        let code = picked.code().to_owned();
+        let chosen = Variant::String(code.clone());
+        if worlds::set(&self.worlds, "ui", "language", chosen).is_ok() {
+            self.profile.language = code;
+        }
     }
 
     /// Показывать в атласе миры из версии на Godot. `folder` — её `app_userdata`.

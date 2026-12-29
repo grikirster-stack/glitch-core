@@ -73,13 +73,16 @@ impl Advisor {
 }
 
 impl Scene {
-    /// Прошло столько секунд: советник смотрит на двор. Пока открыто окно или стоит призрак схемы, он молчит.
+    /// Прошло столько секунд: советник смотрит на двор. Пока открыто окно или стоит призрак схемы, он молчит. О том,
+    /// что уже предложила карточка «Сейчас», не повторяет.
     pub(in crate::scene) fn advise(&mut self, seconds: f64) {
         let can_speak = !self.has_window() && !self.has_ghost();
         let world = &self.world;
-        let advice = self
-            .advisor
-            .step(seconds, can_speak, || world.scheme_advice());
+        let advice = self.advisor.step(seconds, can_speak, || {
+            let mut picks = world.scheme_advice();
+            picks.retain(|advice| !world.has_offered_scheme(advice.page));
+            picks
+        });
         if let Some(advice) = advice {
             let line = self.advice_line(&advice);
             self.say_with_ink(&line, Some(STAR));

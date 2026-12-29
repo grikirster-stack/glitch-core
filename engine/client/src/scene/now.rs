@@ -148,6 +148,7 @@ impl Scene {
             ],
             Device::Gamepad => &[
                 ("Открой рецепт на карточке", "Back - открыть рецепт"),
+                ("Открой схему на карточке", "Back - открыть схему"),
                 ("левую кнопку мыши", "RT"),
                 ("правой кнопкой мыши", "LT"),
                 ("Правая кнопка мыши", "LT"),
@@ -361,13 +362,16 @@ impl Scene {
         hit
     }
 
-    /// Показать, что нужно карточке: рецепт в рюкзаке, строку на доске хозяйства или место, куда идти.
+    /// Показать, что нужно карточке: рецепт в рюкзаке, страницу тетради схем, строку на доске хозяйства или место,
+    /// куда идти.
     pub fn follow_card(&mut self) {
         let Some(card) = self.now.card.as_ref().filter(|_| self.is_up()) else {
             return;
         };
         if let Some(item) = card.make {
             self.open_recipe(item);
+        } else if let Some(page) = card.scheme {
+            self.open_scheme_page(page);
         } else if let Some(desk) = card.desk {
             self.open_desk(desk);
         } else if let Some(at) = card.at.filter(|_| self.indoors.is_none()) {
@@ -586,6 +590,7 @@ pub(super) mod tests {
             send: false,
             aim: None,
             desk: None,
+            scheme: None,
         }
     }
 
