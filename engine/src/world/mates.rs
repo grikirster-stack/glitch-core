@@ -101,6 +101,7 @@ macro_rules! own {
             lock_quest: _,
             cheered: _,
             knock: _,
+            aerial: _,
             echo: _,
             is_idle: _,
             bell_only: _,

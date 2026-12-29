@@ -1,16 +1,22 @@
 //! Новая версия игры: где о ней спросить, что в ответе и куда ведёт «Обновить» (перенос
 //! scripts/core/update_check.gd). Здесь только разбор и порядок шагов: в сеть ходит и браузер открывает система,
-//! кнопку и страницу рисует меню.
+//! кнопку и страницу рисует меню. На Windows игра умеет и больше, чем на Godot: сама качает [`Package`] и встаёт
+//! на место старой.
 //!
 //! Версии на Rust выходят рядом с обычными, и `releases/latest` о них не знает. Поэтому каждый выпуск обновляет файл
 //! канала (docs/adr/0015-release-channels.md, § 4.4): какая версия последняя, её страница и файл для каждой системы.
+mod package;
+
 use mur_glitch_core::godot::Variant;
+pub use package::Package;
 use std::sync::OnceLock;
 
 /// Файл канала. Адрес постоянный: его кладёт выпуск (`engine/release/release.py`).
 const CHANNEL: &str =
     "https://github.com/grikirster-stack/glitch-core/releases/download/rust-channel/rust.json";
 const FORMAT: &str = "glitch-channel/1";
+/// Как зовут программу в архиве для Windows (`engine/release/release.py`).
+pub(crate) const PROGRAM: &str = "mur-glitch.exe";
 /// Нажали «Обновить»: перед скачиванием спрашиваем ещё раз, вдруг вышла версия свежее. Ждём недолго — без ответа
 /// открываем ту, о которой уже знаем.
 const PATIENCE: u32 = 5_000;
@@ -37,6 +43,8 @@ pub(crate) struct Release {
     page: String,
     /// Файл для этой системы. Нет его — ведём на страницу.
     file: Option<String>,
+    /// Он же, если игра может поставить его сама.
+    package: Option<Package>,
 }
 
 impl Release {
@@ -83,6 +91,18 @@ fn is_github(address: &str) -> bool {
     })
 }
 
+/// Можно ли идти по этой ссылке. У проверки со своим файлом канала файлы лежат рядом с ним.
+fn is_trusted(address: &str) -> bool {
+    let beside = |channel: &String| {
+        let folder = channel.rsplit_once('/').map_or("", |(folder, _)| folder);
+        !folder.is_empty()
+            && address
+                .strip_prefix(folder)
+                .is_some_and(|rest| rest.starts_with('/'))
+    };
+    is_github(address) || LAUNCH_CHANNEL.get().is_some_and(beside)
+}
+
 /// Ответ канала → последняя версия для этой системы. `None` — это не файл канала или в нём нет версии и страницы.
 fn read(text: &str, system: &str) -> Option<Release> {
     let file = Variant::from_json(text)?;
@@ -95,15 +115,32 @@ fn read(text: &str, system: &str) -> Option<Release> {
     if !is_version(version) || !is_github(page) {
         return None;
     }
-    let link = file
-        .get("files")
-        .and_then(|files| files.get(system))
-        .map(|file| file.text("url", ""));
+    let file = file.get("files").and_then(|files| files.get(system));
+    let file = file.map(|file| (file, file.text("url", "")));
+    let file = file.filter(|(_, link)| is_trusted(link));
     Some(Release {
         version: version.into(),
         page: page.into(),
-        file: link.filter(|link| is_github(link)).map(Into::into),
+        // Ставить сама игра умеет только на Windows.
+        package: file
+            .filter(|_| system == "windows")
+            .and_then(|(file, link)| Package::read(file, link, PROGRAM)),
+        file: file.map(|(_, link)| link.into()),
     })
+}
+
+/// Как идёт своя загрузка.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum Load {
+    /// Не начиналась: или рано, или качает браузер.
+    #[default]
+    Idle,
+    /// Пришло столько байт из стольких.
+    Going(usize, usize),
+    /// Новая программа проверена и лежит рядом со старой.
+    Ready,
+    /// Не скачалась, оказалась не той или не записалась.
+    Failed,
 }
 
 /// Что игра знает о новых версиях. Спрашивает один раз при запуске и ещё раз, когда нажали «Обновить», —
@@ -120,6 +157,14 @@ pub(crate) struct Updates {
     found: Option<Release>,
     /// Что открыть в браузере.
     link: Option<String>,
+    /// Умеет ли программа встать на место старой. На телефоне это дело системы, а качает файл браузер.
+    installs: bool,
+    /// Игрок выбрал браузер, хотя можно и без него.
+    by_browser: bool,
+    load: Load,
+    /// Пакет, который программа ещё не забрала качать.
+    package: Option<Package>,
+    restarting: bool,
 }
 
 impl Updates {
@@ -191,14 +236,70 @@ impl Updates {
         self.patience.is_none()
     }
 
-    /// Открыть ссылку найденной версии.
+    /// Забрать найденную версию: самим, если умеем, иначе отдать ссылку браузеру.
     pub fn launch(&mut self) {
-        self.link = self.found.as_ref().map(|found| found.link().into());
+        let Some(found) = &self.found else { return };
+        let own = self.installs && !self.by_browser;
+        match found.package.as_ref().filter(|_| own) {
+            Some(package) => {
+                self.load = Load::Going(0, package.size);
+                self.package = Some(package.clone());
+            }
+            None => self.link = Some(found.link().into()),
+        }
     }
 
-    /// Игрок ушёл из меню: «Обновить» он нажмёт ещё раз, когда вернётся.
+    /// «Через браузер»: до конца разговора о версии качает он.
+    pub fn browse(&mut self) {
+        self.by_browser = true;
+        self.launch();
+    }
+
+    /// Качает ли эту версию браузер.
+    pub fn is_by_browser(&self) -> bool {
+        self.by_browser
+            || !self.installs
+            || self.found().is_none_or(|found| found.package.is_none())
+    }
+
+    /// Игрок ушёл со страницы или из меню: «Обновить» он нажмёт ещё раз, когда вернётся. Своя загрузка идёт дальше.
     pub fn cancel(&mut self) {
-        (self.patience, self.link) = (None, None);
+        (self.patience, self.link, self.by_browser) = (None, None, false);
+    }
+
+    /// Программа умеет встать на место старой.
+    pub fn installs(&mut self) {
+        self.installs = true;
+    }
+
+    pub fn load(&self) -> Load {
+        self.load
+    }
+
+    /// Пакет, который пора качать. О том, как идёт, — в [`Updates::arrived`] и [`Updates::loaded`].
+    pub fn asks_package(&mut self) -> Option<Package> {
+        self.package.take()
+    }
+
+    /// Пришло уже столько байт.
+    pub fn arrived(&mut self, bytes: usize) {
+        if let Load::Going(got, size) = &mut self.load {
+            *got = bytes.min(*size);
+        }
+    }
+
+    /// Новая программа лежит рядом или так туда и не легла.
+    pub fn loaded(&mut self, done: bool) {
+        self.load = if done { Load::Ready } else { Load::Failed };
+    }
+
+    /// Нажали «Перезапустить».
+    pub fn restart(&mut self) {
+        self.restarting = self.load == Load::Ready;
+    }
+
+    pub fn asks_restart(&mut self) -> bool {
+        std::mem::take(&mut self.restarting)
     }
 
     /// Адрес, который пора открыть в браузере.
@@ -211,10 +312,11 @@ impl Updates {
 #[cfg(test)]
 pub(crate) fn channel(version: &str) -> String {
     let releases = "https://github.com/grikirster-stack/glitch-core/releases";
+    let (size, sum) = (package::tests::ARCHIVE.len(), package::tests::SUM);
     let file = |end: &str| {
         let name = format!("mur-glitch-rust-v{version}-{end}");
         format!(
-            r#"{{"url": "{releases}/download/rust-v{version}/{name}", "size": 7, "sha256": "00"}}"#
+            r#"{{"url": "{releases}/download/rust-v{version}/{name}", "size": {size}, "sha256": "{sum}"}}"#
         )
     };
     format!(
@@ -278,6 +380,9 @@ mod tests {
             assert!(release.has_file());
             let link = format!("{DOWNLOAD}mur-glitch-rust-v0.94.1-{end}");
             assert_eq!(release.link(), link);
+            // Сама игра ставит только архив для Windows: APK ставит телефон.
+            assert_eq!(release.package.is_some(), system == "windows");
+            assert!(release.package.is_none_or(|package| package.url == link));
         }
         // Файла для этой системы в выпуске нет — ведём на его страницу.
         let release = read(&text, "linux").unwrap();
@@ -308,7 +413,8 @@ mod tests {
         }
         // Файл с чужого сайта не берём, а страница остаётся.
         let alien = good.replace(DOWNLOAD, "https://evil.example/");
-        assert!(!read(&alien, "windows").unwrap().has_file());
+        let release = read(&alien, "windows").unwrap();
+        assert!(!release.has_file() && release.package.is_none());
         for address in [
             "https://github.com@evil.example/",
             "https://evil.example/github.com/",
@@ -390,5 +496,62 @@ mod tests {
         updates.launch();
         updates.cancel();
         assert!(updates.asks_link().is_none() && !updates.advance(PATIENCE));
+    }
+
+    /// Там, где игра умеет встать на место старой, она качает пакет сама, а браузер остаётся запасным путём.
+    #[test]
+    fn a_game_that_can_install_downloads_the_package_itself() {
+        let ready = || {
+            let mut updates = Updates::of("0.94.0", "windows");
+            updates.installs();
+            updates.asks();
+            updates.answered(Some(channel("0.94.1").as_bytes()));
+            updates.press();
+            updates.asks();
+            assert!(updates.answered(None));
+            updates.launch();
+            updates
+        };
+        let mut updates = ready();
+        let package = updates.asks_package().unwrap();
+        assert!(package.url.ends_with("rust-v0.94.1-windows-x86_64.zip"));
+        assert!(updates.asks_package().is_none() && updates.asks_link().is_none());
+        assert_eq!(updates.load(), Load::Going(0, package.size));
+        updates.arrived(100);
+        assert_eq!(updates.load(), Load::Going(100, package.size));
+        // Со страницы ушли — загрузка идёт дальше. Перезапускать ещё нечего.
+        updates.cancel();
+        updates.restart();
+        assert!(!updates.asks_restart());
+        updates.arrived(package.size + 5);
+        assert_eq!(updates.load(), Load::Going(package.size, package.size));
+        assert!(package.open(package::tests::ARCHIVE).is_some());
+        updates.loaded(true);
+        assert_eq!(updates.load(), Load::Ready);
+        updates.restart();
+        assert!(updates.asks_restart() && !updates.asks_restart());
+
+        // Не вышло — можно ещё раз или через браузер. Из браузера уже не возвращаемся, пока не закрыли страницу.
+        let mut updates = ready();
+        updates.asks_package();
+        updates.loaded(false);
+        assert_eq!(updates.load(), Load::Failed);
+        updates.browse();
+        assert!(updates.is_by_browser() && updates.asks_package().is_none());
+        assert!(updates.asks_link().unwrap().ends_with(".zip"));
+        updates.launch();
+        assert!(updates.asks_link().is_some());
+        updates.cancel();
+        updates.launch();
+        assert!(!updates.is_by_browser() && updates.asks_package().is_some());
+
+        // Без размера или суммы пакету веры нет: его качает браузер.
+        let mut updates = Updates::of("0.94.0", "windows");
+        updates.installs();
+        let bare = channel("0.94.1").replace("sha256", "sum");
+        updates.answered(Some(bare.as_bytes()));
+        updates.launch();
+        assert!(updates.asks_package().is_none() && updates.asks_link().is_some());
+        assert!(updates.is_by_browser());
     }
 }

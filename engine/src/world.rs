@@ -5,6 +5,7 @@
 //! `Save.apply` и `World.load_state`. Генератор по сиду строит то, чего в файле нет: дома,
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
+mod aerial;
 mod aim;
 mod away;
 mod bag;
@@ -98,6 +99,7 @@ mod wings;
 pub mod work;
 pub mod worm;
 
+pub use aerial::Aerial;
 pub use aim::{Aim, Goal, Preview, Shows};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
@@ -490,6 +492,8 @@ pub struct GameWorld {
     pub cheered: i64,
     /// «Кто стучит?» — история, которая начинается у колокольчика двора.
     pub knock: Knock,
+    /// Радисты с антенной: они тоже услышали стук.
+    pub aerial: Aerial,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
@@ -807,6 +811,7 @@ impl GameWorld {
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
+        world.aerial = Aerial::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
         world.kitten_day = kitten::read_day(&game, world.land.seed);
@@ -1028,6 +1033,7 @@ impl GameWorld {
             lock_quest: 0,
             cheered: 0,
             knock: Knock::default(),
+            aerial: Aerial::default(),
             echo: Echo::default(),
             is_idle: false,
             bell_only: false,
@@ -1462,6 +1468,7 @@ impl GameWorld {
         self.step_volcano(STEP, editing);
         self.salute_hall();
         self.tend_knock();
+        self.tend_aerial();
         self.note_guests();
         self.tend_fair();
         self.grow_fish();

@@ -205,7 +205,8 @@ impl Scene {
                 return hint(&words);
             }
         }
-        let talk = self.talk_words().or_else(|| self.treat_words());
+        let talk = self.talk_words().or_else(|| self.aerial_words());
+        let talk = talk.or_else(|| self.treat_words());
         let lines = match (talk, self.subject()) {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
@@ -798,6 +799,8 @@ impl Scene {
         let place = if target.deed == Deed::Neighbour {
             let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
+        } else if let Some(at) = self.radist_aimed() {
+            (at.x as i32 - SIZE / 2 - left, (y + 1) * SIZE - top)
         } else if let Some(giant) = self.giant_aimed() {
             // Как у жителей: над головой имя, а буква под лапами.
             (giant.x as i32 - SIZE / 2 - left, giant.y as i32 + 21 - top)
@@ -831,7 +834,7 @@ impl Scene {
         };
         let walks = matches!(
             deed,
-            Deed::Talk | Deed::Neighbour | Deed::Ball | Deed::Giant | Deed::Treat
+            Deed::Talk | Deed::Neighbour | Deed::Aerial | Deed::Ball | Deed::Giant | Deed::Treat
         );
         if !walks {
             let y = cell.y - i32::from(deed == Deed::Pick);

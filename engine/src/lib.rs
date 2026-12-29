@@ -55,6 +55,7 @@ pub mod daily;
 pub mod fair;
 
 // Картинка.
+pub mod aerial;
 pub mod art;
 pub mod ball;
 pub mod beast;
@@ -119,7 +120,7 @@ pub mod yard_sign;
 pub mod sound;
 
 // Миры и профиль из версии на Godot.
-mod deflate;
+pub mod deflate;
 pub mod godot;
 pub mod keymap;
 pub mod legacy_save;

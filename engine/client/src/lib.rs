@@ -49,7 +49,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 pub use tr::{set_launch_language, set_system_language};
-pub use update::{set_launch_channel, set_launch_version};
+pub use update::{set_launch_channel, set_launch_version, Package};
 use worlds::flights;
 
 /// Обычный кадр. Под экран другой формы он шире или выше.
@@ -567,6 +567,38 @@ impl App {
     /// Открылся ли браузер.
     pub fn link_opened(&mut self, done: bool) {
         self.menu_link_opened(done);
+    }
+
+    /// Программа умеет сама встать на место старой: качать новую версию будет игра, а не браузер.
+    pub fn with_own_updates(mut self) -> Self {
+        self.updates.installs();
+        self
+    }
+
+    /// Пакет с новой версией, который игра просит скачать, проверить через [`Package::open`] и положить рядом с этой
+    /// программой. Как идёт — в [`App::package_arrived`], чем кончилось — в [`App::package_ready`].
+    pub fn asks_package(&mut self) -> Option<Package> {
+        self.updates.asks_package()
+    }
+
+    /// Пришло уже столько байт.
+    pub fn package_arrived(&mut self, bytes: usize) {
+        self.updates.arrived(bytes);
+    }
+
+    /// Новая программа лежит рядом. `false` — не скачалась, не та или не записалась.
+    pub fn package_ready(&mut self, done: bool) {
+        self.updates.loaded(done);
+    }
+
+    /// Просят ли закрыть эту программу и открыть новую.
+    pub fn asks_restart(&mut self) -> bool {
+        self.updates.asks_restart()
+    }
+
+    /// Ждёт ли новая программа рядом. Не перезапустили сразу — она встанет на место, когда игру закроют.
+    pub fn has_package(&self) -> bool {
+        self.updates.load() == update::Load::Ready
     }
 
     /// Открыт ли мир, где вместе с игроком могут быть друзья: такой никого не ждёт.

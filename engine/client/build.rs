@@ -1,6 +1,9 @@
+mod resources;
+
 fn main() {
     lexicon();
     version();
+    appearance();
     // cdylib нужен для JNI на Android. В Windows программа использует rlib.
     // Без явных экспортов MinGW пытается экспортировать все символы Rust
     // и в отладочной сборке выходит за пределы таблицы имён DLL.
@@ -29,6 +32,43 @@ fn version() {
     let release = std::env::var("MUR_VERSION").unwrap_or_default();
     println!("cargo:rustc-env=MUR_COMMIT={commit}");
     println!("cargo:rustc-env=MUR_RELEASE={release}");
+}
+
+/// Значок и сведения о версии у программы Windows. Номера у сборки нет — в сведениях нули: с пустой строкой вместо
+/// номера .NET не показывает и остальное.
+fn appearance() {
+    use std::{env, fs, path::Path};
+    const ICON: &str = "../../assets/icon/icon.ico";
+    println!("cargo:rerun-if-changed={ICON}");
+    let target = |name: &str| env::var(format!("CARGO_CFG_TARGET_{name}")).unwrap_or_default();
+    let is_64 = match target("ARCH").as_str() {
+        "x86_64" => true,
+        "x86" => false,
+        _ => return,
+    };
+    if target("OS") != "windows" {
+        return;
+    }
+    let release = env::var("MUR_VERSION").unwrap_or_default();
+    let release = if release.is_empty() {
+        "0.0.0"
+    } else {
+        &release
+    };
+    let mut parts = release.split('.').map(|part| part.parse().unwrap_or(0));
+    let version = [(); 3].map(|()| parts.next().unwrap_or(0));
+    let words = [
+        // Так игру назовут диспетчер задач и вопрос брандмауэра.
+        ("FileDescription", "Мур-Глитч"),
+        ("ProductName", "Мур-Глитч на Rust"),
+        ("ProductVersion", release),
+        ("FileVersion", release),
+        ("OriginalFilename", "mur-glitch.exe"),
+    ];
+    let object = resources::object(is_64, &fs::read(ICON).unwrap(), version, &words);
+    let file = Path::new(&env::var("OUT_DIR").unwrap()).join("resources.obj");
+    fs::write(&file, object).unwrap();
+    println!("cargo:rustc-link-arg-bins={}", file.display());
 }
 
 /// Для экрана берём только обычные строки gettext. Контексты и формы числа не подменяют
@@ -82,12 +122,19 @@ fn po(source: &str) -> impl Iterator<Item = (String, String)> + '_ {
 
 /// Одна таблица ключей, по столбцу на язык, без комментариев и путей из PO. В игру не нужно
 /// устанавливать ни gettext, ни Python. Строки клиента, которых нет в PO: `menu.tsv` — меню,
-/// `pause.tsv` — пауза, `world.tsv` — плашки и подсказки мира. Первая строка у каждого файла — те же языки.
+/// `pause.tsv` — пауза, `world.tsv` — плашки и подсказки мира, `story.tsv` — главы истории, которых нет в
+/// Godot. Первая строка у каждого файла — те же языки.
 fn lexicon() {
     use std::{collections::BTreeMap, env, fs, path::PathBuf};
     let mut codes: Vec<String> = Vec::new();
     let mut extra: Vec<String> = Vec::new();
-    for file in ["i18n/menu.tsv", "i18n/pause.tsv", "i18n/world.tsv"] {
+    let files = [
+        "i18n/menu.tsv",
+        "i18n/pause.tsv",
+        "i18n/world.tsv",
+        "i18n/story.tsv",
+    ];
+    for file in files {
         println!("cargo:rerun-if-changed={file}");
         let supplement = fs::read_to_string(file).unwrap();
         let mut rows = supplement
