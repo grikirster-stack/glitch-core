@@ -29,6 +29,12 @@ const BAYER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 
 const SPORE: i32 = 22;
 /// Свет в окне далёкого дома.
 const LAMP: Rgba = Rgba::rgb(1., 0.82, 0.44);
+/// Полосы луны: чётные, нечётные и одна тёплая.
+const STRIPES: [Rgba; 3] = [
+    Rgba::rgb(0.851, 0.765, 0.863),
+    Rgba::rgb(0.765, 0.651, 0.788),
+    Rgba::rgb(0.91, 0.725, 0.659),
+];
 
 fn chance(x: i32, y: i32, salt: u32) -> f32 {
     hash(x, y, salt) as f32 / 65535.
@@ -148,29 +154,36 @@ impl Sky {
         let ([day, dusk, night], sky) = (self.hour.phase, self.hour.colors[0]);
         let light = day + dusk * 0.75 + night * 0.35;
         let place = |cell: i32, middle: f32| ((cell * 2 + 1) as f32 - middle) / radius;
-        let color = |u: f32, v: f32| {
-            let wave = sin(f64::from(u * 3.)) as f32 * 0.6;
-            let band = floor(((v + 1.) * 5. + wave).into());
-            let mut color = match band {
-                6 => Rgba::rgb(0.91, 0.725, 0.659),
-                _ if band % 2 == 0 => Rgba::rgb(0.851, 0.765, 0.863),
-                _ => Rgba::rgb(0.765, 0.651, 0.788),
-            };
-            color = color.lerp(sky, ((-u - 0.15) * 1.4).clamp(0., 0.8).into());
+        let shaded = |stripe: Rgba, u: f32| {
+            let mut color = stripe.lerp(sky, ((-u - 0.15) * 1.4).clamp(0., 0.8).into());
             if u > 0.55 {
                 color = color.lerp(Rgba::rgb(1., 0.69, 0.478), (0.5 * dusk).into());
             }
             dot(color.lerp(sky, (1. - light).into()))
         };
+        // Утром и вечером луну перерисовывают по нескольку раз в секунду, а цвет у неё зависит только от столбца
+        // и полосы. Поэтому его считаем по столбцам, а не по точкам.
+        let columns = (0..(self.size.0 + 1) / 2).map(|cell| (cell, place(cell, middle[0])));
+        let columns = columns.filter(|(_, u)| u * u <= 1.).map(|(cell, u)| {
+            let wave = sin(f64::from(u * 3.)) as f32 * 0.6;
+            (cell, u * u, wave, STRIPES.map(|stripe| shaded(stripe, u)))
+        });
+        let columns: Vec<_> = columns.collect();
         let row = |row| {
             let v = place(row, middle[1]);
-            let inside = |&cell: &i32| {
-                let u = place(cell, middle[0]);
-                u * u + v * v <= 1.
-            };
-            let mut cells = (0..(self.size.0 + 1) / 2).filter(inside).peekable();
-            let first = cells.peek().map_or(0, |cell| cell * 2);
-            let dots = cells.flat_map(|cell| [color(place(cell, middle[0]), v); 2]);
+            let mut cells = columns
+                .iter()
+                .filter(|(_, square, ..)| square + v * v <= 1.)
+                .peekable();
+            let first = cells.peek().map_or(0, |(cell, ..)| cell * 2);
+            let dots = cells.flat_map(|(_, _, wave, colors)| {
+                let band = floor(((v + 1.) * 5. + wave).into());
+                let stripe = match band {
+                    6 => 2,
+                    _ => (band % 2 != 0) as usize,
+                };
+                [colors[stripe]; 2]
+            });
             (
                 first as usize,
                 dots.take((self.size.0 - first) as usize).collect(),
