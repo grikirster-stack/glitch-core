@@ -5,6 +5,7 @@
 //! Godot этой главы нет.
 
 pub mod art;
+pub mod guest;
 pub mod pal;
 pub mod tales;
 

@@ -119,6 +119,11 @@ impl Aerial {
         game.set("aerial", file);
     }
 
+    /// Играют ли сейчас сценку.
+    pub(super) fn talks(&self) -> bool {
+        self.play.is_some()
+    }
+
     /// Реплика, которая сейчас звучит, и её облачко.
     pub fn line(&self) -> Option<(&'static Line, Speech)> {
         let play = self.play.as_ref()?;
@@ -178,12 +183,15 @@ impl GameWorld {
             let gap = self.aerial_gap(site);
             if let Some(round) = self.theater_round() {
                 self.aerial.play = None;
+                self.afar.horn.hush();
                 return self.tend_theater(site, round, gap);
             }
             if gap < SEEN && !replace(&mut self.aerial.is_known, true) {
                 self.tell_all(NEWS);
             }
-            self.play_skit(site, gap);
+            if !self.tend_horn(site) {
+                self.play_skit(site, gap);
+            }
         }
     }
 
@@ -212,6 +220,7 @@ impl GameWorld {
         if site != old {
             (self.aerial.site, self.aerial.play) = (site, None);
             self.afar.theater.leave();
+            self.afar.horn.hang_up();
         }
         let is_stage = self.theater_round().is_some();
         if !is_stage {
@@ -304,8 +313,10 @@ impl GameWorld {
 
     fn play_skit(&mut self, site: Site, gap: f64) {
         let Some(play) = &mut self.aerial.play else {
-            // Пока звонит колокольчик или поёт семёрка, слушают и они.
-            let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
+            // Пока звонит колокольчик, поёт семёрка или говорит гость, слушают и они.
+            let is_quiet = !self.knock.is_ringing()
+                && self.rainbow.concert.is_none()
+                && self.is_guest_silent();
             if gap < MEETS && is_quiet && self.aerial.day != self.clock.day {
                 self.start_skit(site);
             }
@@ -353,15 +364,22 @@ impl GameWorld {
         }
     }
 
-    /// Тим мяукает пониже, Кир повыше, а эфир шипит.
     fn say_line(&mut self, site: Site, play: Play) {
-        let who = play.line().who;
         self.aerial.play = Some(play);
+        self.voice_from(site, play.line().who);
+    }
+
+    /// Тим мяукает пониже, Кир повыше, эфир шипит, а друг со звезды мяукает сквозь шипение.
+    pub(super) fn voice_from(&mut self, site: Site, who: Voice) {
         let at = site.seat(who);
         match who {
             Voice::Tim => self.hear_from(at, Sound::CatMeow, -13.0, 0.82..=0.94),
             Voice::Kir => self.hear_from(at, Sound::CatMeow, -12.0, 1.22..=1.42),
             Voice::Air => self.hear_from(at, Sound::LavaHiss, -20.0, 1.5..=1.7),
+            Voice::Horn => {
+                self.hear_from(at, Sound::LavaHiss, -22.0, 1.5..=1.7);
+                self.hear_from(at, Sound::CatMeow, -11.0, 1.5..=1.7);
+            }
         }
     }
 
@@ -384,13 +402,15 @@ impl GameWorld {
         (gap < TALK).then_some(at)
     }
 
-    /// E у радистов: дальше по сценке, а если молчат — следующая.
+    /// E у радистов: ответить в рупор, дальше по сценке, а если молчат — следующая.
     pub(super) fn ask_aerial(&mut self) {
         let Some(site) = self.aerial.site else {
             return;
         };
         if let Some(round) = self.theater_round() {
             return self.ask_theater(site, round);
+        } else if self.afar.horn.is_on() {
+            return self.ask_horn(site);
         }
         match &self.aerial.play {
             Some(play) if play.age < SKIP => {}

@@ -8,8 +8,12 @@
 //! поэтому сверки с ней включают [`GameWorld::bell_only`]. Мир на сервере никуда не летает, и звёзды там пока
 //! молчат.
 
+mod guest;
+mod horn;
 pub(super) mod pal;
 
+pub use guest::Guest;
+pub use horn::Horn;
 pub use pal::{Pal, LOUDEST};
 
 use super::{knock::Stage, GameWorld, Port, Theater};
@@ -107,6 +111,8 @@ pub struct Afar {
     is_replying: bool,
     /// Театр, где показывают рассказанные сказки.
     pub theater: Theater,
+    /// Рупор, в который звонят старые друзья, и тот из них, кто сегодня в гостях.
+    pub horn: Horn,
 }
 
 impl Afar {
@@ -135,6 +141,7 @@ impl Afar {
             is_new_visit: phase == Phase::Calls,
             is_replying: false,
             theater: Theater::read(file),
+            horn: Horn::read(file),
         }
     }
 
@@ -156,6 +163,7 @@ impl Afar {
         file.set("said", self.said);
         file.set("answered", self.answered);
         self.theater.save(&mut file);
+        self.horn.save(&mut file);
         game.set("afar", file);
     }
 
@@ -537,6 +545,8 @@ impl GameWorld {
         self.afar.name = None;
         self.afar.friends.push(name);
         self.afar.phase = Phase::Quiet;
+        // Сегодня говорит колокольчик, а друзья позвонят завтра.
+        self.afar.horn.rest_until(self.clock.day + 1);
         let nick = self.sower.nick.clone();
         self.note_thing(["bell", &nick, &name.number().to_string()], 1);
         let song = self.bell_song();
