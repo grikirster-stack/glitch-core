@@ -195,7 +195,7 @@ fn first_day_frames() {
     use mur_glitch_core::catalog::balance::{DUSK_START, NIGHT_END, NIGHT_START};
     let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
     std::fs::create_dir_all(&folder).unwrap();
-    for code in ["ru", "en"] {
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
         for home in [Device::Keys, Device::Touch] {
             let mut trip = Trip::new(&format!("day-{code}-{home:?}"), home);
             trip.app.profile.language = code.into();

@@ -146,7 +146,14 @@ impl Scene {
         let Area(x, y, wide, tall) = plan.frame;
         crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         let head = self.lang.text("Рюкзак и крафт");
-        canvas.label(x + 8, y + 10, plan.big, head, TITLE);
+        // На телефоне справа от заголовка дуги ядра: длинный перевод пишем мельче.
+        let room = super::progress::PHONE_ARCS - 8 - x;
+        let big = if self.phone && text::width(head, plan.big) > room {
+            1
+        } else {
+            plan.big
+        };
+        canvas.label(x + 8, y + 10 + (plan.big - big) * 3, big, head, TITLE);
         self.draw_captions(canvas);
         let request = self
             .opened_request()
@@ -453,7 +460,15 @@ impl Scene {
             }
             None => {
                 let color = if on { TEXT } else { DIM };
-                canvas.centred(area, self.plan().big, self.lang.text("всё"), color);
+                let words = self.lang.text("всё");
+                // Длинное слово перевода пишем мельче, чтобы осталось на кнопке.
+                let big = self.plan().big;
+                let big = if text::width(words, big) <= wide - 2 {
+                    big
+                } else {
+                    1
+                };
+                canvas.centred(area, big, words, color);
             }
         }
     }

@@ -114,8 +114,8 @@ ru	en	es	pt	id	tr
 # Окно рюкзака и крафта.
 Рюкзак и крафт	Backpack & crafting	Mochila y fabricación	Mochila e criação	Ransel & kerajinan	Çanta ve üretim
 Быстрый ряд	Hotbar	Barra rápida	Barra rápida	Baris cepat	Hızlı sıra
-Верхний ряд - быстрый, LB и RB	Top row - hotbar, LB and RB	Fila de arriba - barra rápida, LB y RB	Fileira de cima - barra rápida, LB e RB	Baris atas - baris cepat, LB dan RB	Üst sıra - hızlı sıra, LB ve RB
-Верхний ряд - быстрый, клавиши 1-0	Top row - hotbar, keys 1-0	Fila de arriba - barra rápida, teclas 1-0	Fileira de cima - barra rápida, teclas 1-0	Baris atas - baris cepat, tombol 1-0	Üst sıra - hızlı sıra, 1-0 tuşları
+Верхний ряд - быстрый, LB и RB	Top row - hotbar, LB and RB	Arriba: barra rápida, LB y RB	Em cima: barra rápida, LB e RB	Baris atas - baris cepat, LB dan RB	Üst sıra - hızlı sıra, LB ve RB
+Верхний ряд - быстрый, клавиши 1-0	Top row - hotbar, keys 1-0	Arriba: barra rápida, teclas 1-0	Em cima: barra rápida, teclas 1-0	Baris atas - baris cepat, tombol 1-0	Üst sıra - hızlı sıra, 1-0 tuşları
 Тайник «{name}»	Cache “{name}”	Escondite «{name}»	Esconderijo “{name}”	Simpanan “{name}”	“{name}” zulası
 {chest} с замочком	{chest} with a lock	{chest} con candado	{chest} com cadeado	{chest} bergembok	{chest} (kilitli)
 заперт: чужой сундук	locked: not your chest	cerrado: no es tu cofre	trancado: baú de outro	terkunci: bukan petimu	kilitli: başkasının sandığı
@@ -236,7 +236,7 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 Пресс: панели некуда класть	Press: no room for panels	Prensa: no hay dónde poner los paneles	Prensa: sem lugar para os painéis	Mesin pres: tak ada tempat untuk panel	Pres: paneller için yer yok
 Пресс: волокно не с той стороны	Press: fiber on the wrong side	Prensa: la fibra está del lado equivocado	Prensa: fibra do lado errado	Mesin pres: serat di sisi yang salah	Pres: lif yanlış tarafta
 # Итоги рассвета, дуги ядра, цены лавки.
-всё	all	todo	tudo	semua	hepsi
+всё	all	todo	tudo	semua	tümü
 Дуги {lit}/{all}	Arcs {lit}/{all}	Arcos {lit}/{all}	Arcos {lit}/{all}	Busur {lit}/{all}	Yaylar {lit}/{all}
 Сегодня — {text}  {have}/{need}	Today — {text}  {have}/{need}	Hoy — {text}  {have}/{need}	Hoje — {text}  {have}/{need}	Hari ini — {text}  {have}/{need}	Bugün — {text}  {have}/{need}
 {n} рыбку	{n} fish	{n} pez	{n} peixe	{n} ikan	{n} balık
