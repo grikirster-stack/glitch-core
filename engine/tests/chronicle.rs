@@ -22,7 +22,7 @@ const PLAYER: Player = Player {
 const NICK: &str = "Мурзик";
 
 fn pages(chronicle: &Chronicle) -> Vec<(String, Vec<String>)> {
-    chronicle.pages().collect()
+    chronicle.pages("", true).collect()
 }
 
 fn reopen(world: &GameWorld) -> GameWorld {

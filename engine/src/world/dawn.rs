@@ -176,7 +176,7 @@ impl GameWorld {
                     .for_each(|farm| farm.extend(guest.clone()));
             });
         }
-        self.chronicle.close(day - 1);
+        self.close_chronicle(day - 1);
         self.meet_guests();
         let mut farms = farms.into_iter();
         self.each_cat(|world| {

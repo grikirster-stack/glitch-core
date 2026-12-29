@@ -92,6 +92,7 @@ macro_rules! own {
             rules: _,
             city: _,
             chronicle: _,
+            print: _,
             fireworks: _,
             voyage: _,
             mission: _,
@@ -595,6 +596,14 @@ impl GameWorld {
             &self.bag
         } else {
             &self.mates[who].bag
+        }
+    }
+
+    pub(super) fn traits_of(&self, who: usize) -> &Traits {
+        if who == self.seated() {
+            &self.traits
+        } else {
+            &self.mates[who].traits
         }
     }
 

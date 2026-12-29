@@ -6,7 +6,7 @@ use super::{
     fair,
     work::{Job, Pad, Rod},
     Barrel, Bud, Building, Burrow, Cauldron, Console, Dispenser, Feeder, FlowerLamp, GameWorld,
-    Launcher, Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
+    Keeper, Launcher, Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -98,6 +98,7 @@ pub enum Work {
     Burrow(Box<Burrow>),
     Feeder(Feeder),
     Console(Box<Console>),
+    Keeper(Box<Keeper>),
 }
 
 #[derive(Clone, Debug, PartialEq, State)]
@@ -239,6 +240,7 @@ impl Work {
             Kind::WormBurrow => Self::Burrow(Box::new(Burrow::read(saved))),
             Kind::WormFeeder => Self::Feeder(Feeder::read(saved)),
             Kind::Clockwork => Self::Console(Box::new(Console::read(saved, catalog))),
+            Kind::KeeperPost => Self::Keeper(Box::new(Keeper::read(saved))),
             _ => Self::Idle,
         }
     }
@@ -252,6 +254,7 @@ impl Work {
             Self::Oven(oven) => oven.progress(),
             Self::Cauldron(cauldron) => cauldron.progress(),
             Self::Place(place) => place.has_catch().then_some(0.0),
+            Self::Keeper(keeper) => Some(keeper.progress),
             _ => None,
         }
     }
@@ -304,6 +307,7 @@ impl Work {
             Self::Burrow(home) => home.save(file),
             Self::Feeder(feeder) => feeder.save(file),
             Self::Console(console) => console.save(file),
+            Self::Keeper(keeper) => keeper.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -521,6 +525,8 @@ impl GameWorld {
                     self.buildings[i].work_time += STEP;
                     self.run_console(i);
                 }
+                // Сосед чинит чужими лапами не тронутое: ставит блоки и машины, копает, рубит.
+                Work::Keeper(_) => self.run_keeper(i),
                 // Металл остывает, а счётчик работы станка при этом стоит.
                 Work::Statue(_) => {
                     self.tick_statue(i, STEP);

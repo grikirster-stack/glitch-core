@@ -188,7 +188,7 @@ impl Yard {
     }
 
     fn chronicle(&self, words: &str) -> usize {
-        let pages = self.world.chronicle.pages();
+        let pages = self.world.chronicle.pages("", true);
         let lines = pages.flat_map(|(_, lines)| lines);
         lines.filter(|line| line.contains(words)).count()
     }

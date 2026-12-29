@@ -46,6 +46,7 @@ mod guests;
 mod harvest;
 mod hear;
 mod indoors;
+mod keeper;
 mod kitchen;
 mod kitten;
 mod knock;
@@ -143,6 +144,9 @@ pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
 pub use guests::story::{GuestStory, MissedStory};
 pub use hear::Ear;
+pub use keeper::{
+    Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
+};
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
@@ -255,7 +259,7 @@ use crate::{
     terrain::{Biome, Lands, HEIGHT, WIDTH},
     worldgen::{Cell, Place, Plan, PlantKind, Terminal, World},
 };
-use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeSet, format, string::String, sync::Arc, vec, vec::Vec};
 
 /// Руда, в которой «Котячья удача» находит вторую (`Player._ore_drop`).
 const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
@@ -471,6 +475,9 @@ pub struct GameWorld {
     /// Поручения города.
     city: CityHall,
     pub chronicle: Chronicle,
+    /// Каким сосед держит этот мир. Складывается заново, когда понадобится.
+    #[state(skip)]
+    print: Option<Arc<keeper::Print>>,
     /// Фейерверки последнего шага и когда котик пустит следующий.
     pub fireworks: Vec<Firework>,
     fuse: Fuse,
@@ -880,6 +887,9 @@ impl GameWorld {
         world.schemes = schemes::read(game.list("world_schemes"));
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
+        if game.get("chronicle").is_none() {
+            world.start_keeper_work();
+        }
         world.settle_core();
         world.pal = pal;
         // К звёздам летают из дома, и краем Мурры они не считаются.
@@ -1118,6 +1128,7 @@ impl GameWorld {
             solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),
+            print: None,
             fireworks: Vec::new(),
             fuse: Fuse::default(),
             roof: Roof::default(),
@@ -1370,6 +1381,7 @@ impl GameWorld {
             });
             self.scatter();
             self.note_paws();
+            self.note_blocks();
             self.hear_paws();
             self.denied = self.use_held(input).err();
         }

@@ -180,10 +180,10 @@ fn some_places_do_not_suit() {
         world.build(Machine::Scoreboard, at(3, 2)),
         Err(Denial::Cramped)
     );
-    // Соседа по миру в ядре ещё нет.
+    // Табличку соседа ставит только файл мира.
     assert_eq!(
         world.build(Machine::KeeperPost, at(8, 0)),
-        Err(Denial::Unready)
+        Err(Denial::Post)
     );
 }
 

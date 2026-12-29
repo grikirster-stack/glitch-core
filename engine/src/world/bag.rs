@@ -311,18 +311,32 @@ impl GameWorld {
     pub fn open_bag(&mut self, chest: Option<Cell>) {
         self.close_bag();
         self.chest = chest;
+        if self.opens_keeper_chest() {
+            let words = self.keeper_chest_words();
+            self.said.push(words);
+        }
+    }
+
+    /// Дело в окне рюкзака. Что котик положил при этом в сундук соседа, за ним и числится.
+    fn in_window<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.keeper_goods_now();
+        let done = act(self);
+        self.note_put(before);
+        done
     }
 
     /// Закрыть окно. Стопка из лапы ложится в рюкзак, не влезла — в открытый сундук, а нет места
     /// и там — под ноги.
     pub fn close_bag(&mut self) {
-        let hand = core::mem::take(&mut self.hand);
-        let mut left = self.bag.add(&self.catalog, hand);
-        if let Some(i) = self.opened().filter(|_| !hand.item.is_rented()) {
-            left = stow(&self.catalog, self.buildings[i].slots(), left);
-        }
-        self.spill(left, self.hero.position, false);
-        self.chest = None;
+        self.in_window(|world| {
+            let hand = core::mem::take(&mut world.hand);
+            let mut left = world.bag.add(&world.catalog, hand);
+            if let Some(i) = world.opened().filter(|_| !hand.item.is_rented()) {
+                left = stow(&world.catalog, world.buildings[i].slots(), left);
+            }
+            world.spill(left, world.hero.position, false);
+            world.chest = None;
+        });
     }
 
     /// Номер постройки, чьи ячейки открыты в окне. Сломанный сундук закрывается сам.
@@ -350,6 +364,10 @@ impl GameWorld {
     /// Нажать на ячейку. Левая кнопка берёт стопку, кладёт её или меняет на ту, что в ячейке,
     /// правая (`second`) берёт половину и кладёт по одной.
     pub fn click(&mut self, slot: Slot, second: bool) -> Option<Notice> {
+        self.in_window(|world| world.press_slot(slot, second))
+    }
+
+    fn press_slot(&mut self, slot: Slot, second: bool) -> Option<Notice> {
         if self.takes_foreign(slot) && !self.hand.item.is_rented() {
             return Some(Notice::Locked);
         }
@@ -376,6 +394,10 @@ impl GameWorld {
     /// Щелчок с Shift: вся стопка едет в сундук или обратно, а без сундука — в быстрый ряд
     /// или из него.
     pub fn quick(&mut self, slot: Slot) -> Option<Notice> {
+        self.in_window(|world| world.send_slot(slot))
+    }
+
+    fn send_slot(&mut self, slot: Slot) -> Option<Notice> {
         if matches!(slot, Slot::Chest(_)) && self.opens_foreign() {
             return Some(Notice::Locked);
         }
@@ -426,8 +448,10 @@ impl GameWorld {
     /// «Сложить всё». Быстрый ряд остаётся при герое.
     pub fn fill_chest(&mut self) -> Option<Notice> {
         let opened = self.opened()?;
-        let slots = self.buildings[opened].slots();
-        Some(Notice::Filled(self.bag.put_all(&self.catalog, slots)))
+        self.in_window(|world| {
+            let slots = world.buildings[opened].slots();
+            Some(Notice::Filled(world.bag.put_all(&world.catalog, slots)))
+        })
     }
 
     /// Свои сундуки и ящики заказа рядом с героем, ближний — первым.

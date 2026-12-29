@@ -367,7 +367,13 @@ fn a_friend_pays_for_the_rental_and_its_owner_gets_the_fish() {
 #[test]
 fn the_chronicle_names_who_met_the_dawn() {
     let mut world = yard();
-    let page = |world: &GameWorld| world.chronicle.pages().next().map(|(title, _)| title);
+    let page = |world: &GameWorld| {
+        world
+            .chronicle
+            .pages("", true)
+            .next()
+            .map(|(title, _)| title)
+    };
     live(&mut world, &[], 20.0);
     assert_eq!(page(&world), None, "заглянул на минутку");
     live(&mut world, &[], 20.0);

@@ -10,6 +10,7 @@ use alloc::{
     boxed::Box,
     collections::{BTreeMap, BTreeSet, VecDeque},
     string::String,
+    sync::Arc,
     vec::Vec,
 };
 use core::cmp::Ordering;
@@ -160,6 +161,16 @@ impl<T: State> State for Option<T> {
 }
 
 impl<T: State> State for Box<T> {
+    fn write(&self, out: &mut Vec<u8>) {
+        T::write(self, out);
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        T::read(input).map(Self::new)
+    }
+}
+
+impl<T: State> State for Arc<T> {
     fn write(&self, out: &mut Vec<u8>) {
         T::write(self, out);
     }

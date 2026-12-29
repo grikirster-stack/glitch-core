@@ -36,7 +36,7 @@ pub const STORE: i32 = 8;
 pub const TASKS: i64 = 5;
 /// Ростом котолёт в столько клеток, и столько неба нужно ему над носом.
 pub const TALL: i32 = 7;
-const SKY: i32 = 12;
+pub(super) const SKY: i32 = 12;
 /// Собирается он столько секунд, а площадку ему ищут не дальше стольких клеток от доски.
 const BUILD: f64 = 4.0;
 const NEAR: i32 = 18;

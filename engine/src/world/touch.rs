@@ -3,8 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, FountainReply, GameWorld,
-    Haven, Picked, PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
+    giant, rainbow, terminal, Building, Cabin, FountainReply, GameWorld, Haven, Picked,
+    PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -561,6 +561,7 @@ impl GameWorld {
                 Kind::CatBed
                 | Kind::Chest
                 | Kind::Clockwork
+                | Kind::KeeperPost
                 | Kind::Neuron
                 | Kind::OrderBox
                 | Kind::RequestBox
@@ -568,7 +569,6 @@ impl GameWorld {
                 | Kind::Storage,
                 _,
             ) => Deed::Open,
-            (kind, _) if is_waiting(kind) => Deed::Open,
             (Kind::Statue, _) => Deed::Statue,
             (Kind::SkiRental, _) => {
                 return (away < crate::catalog::balance::RENT_REACH).then_some(Deed::Rent)
@@ -981,13 +981,6 @@ impl GameWorld {
             (Deed::Statue, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| Reply::Statue(i, self.use_statue(i)));
-            }
-            (Deed::Open, Some(i)) if is_waiting(self.buildings[i].kind) => {
-                key.used = true;
-                if fresh {
-                    self.said.push(self.keeper_words());
-                }
-                return None;
             }
             (Deed::Open, Some(i)) => {
                 key.used = true;

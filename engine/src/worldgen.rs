@@ -47,7 +47,7 @@ use crate::sky::Dome;
 use crate::state::State;
 use crate::terrain::{tile::*, Biome, Relief, Terrain, HEIGHT, WIDTH};
 use crate::weather::Mode;
-use alloc::{boxed::Box, string::String, vec::Vec};
+use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
 
 /// Версия генератора. Поднимаем, когда тот же сид начинает давать другой мир: файл мира помнит,
 /// с каким генератором его строили.
@@ -244,6 +244,8 @@ pub struct World {
     pub dome: Option<Dome>,
     /// Свои блоки этого мира. В игре они переезжают в его каталог.
     pub(crate) blocks: Vec<PackBlock>,
+    /// Что построено по файлу мира и устав того, кто за этим смотрит.
+    pub(crate) town: Option<Arc<town::Town>>,
     pub sky_cache: Option<SkyCache>,
     pub has_city_cable: bool,
     /// Где на звезде живёт тот, кто стучит. В краях Мурры его дома нет.
@@ -374,6 +376,7 @@ impl World {
             weather: shape.weather.unwrap_or(Mode::of(biome, "")),
             dome: shape.dome,
             blocks: shape.blocks.clone(),
+            town: None,
             sky_cache: None,
             has_city_cable: false,
             den: None,
@@ -423,7 +426,11 @@ impl World {
             self.freeze_water();
         }
         if let Plan::Town(shape) = &plan {
-            self.place_town(&shape.builds);
+            let town = town::Town {
+                stood: self.place_town(&shape.builds),
+                builds: shape.builds.clone(),
+            };
+            self.town = Some(Arc::new(town));
             self.place_way();
             return self.place_obsidian_flows();
         }
