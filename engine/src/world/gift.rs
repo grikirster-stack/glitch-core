@@ -175,8 +175,8 @@ impl GameWorld {
 
     /// На каком по счёту рассвете придёт следующий подарок, если этот уже взят.
     pub fn next_gift(&self) -> i64 {
-        use crate::catalog::balance::PLAY_CYCLE;
-        dawns_until(self.gifts.wait(), self.clock.until_dawn(), PLAY_CYCLE)
+        let clock = &self.clock;
+        dawns_until(self.gifts.wait(), clock.until_dawn(), clock.cycle())
     }
 
     /// Живой котик встретил рассвет: подарки, чей срок вышел, уходят, а если с прошлого прошло

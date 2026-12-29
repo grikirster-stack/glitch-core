@@ -719,7 +719,8 @@ impl GameWorld {
 
     fn start(mut land: World, player: Player) -> Self {
         let ores = Ores::count(&land.tiles);
-        let cells = Cells::new(&Catalog::new(land.biome), core::mem::take(&mut land.tiles));
+        let tiles = core::mem::take(&mut land.tiles);
+        let cells = Cells::new(&land.catalog(), tiles);
         let machines = core::mem::take(&mut land.machines);
         let clock = Clock {
             time: START_TIME,
@@ -777,17 +778,19 @@ impl GameWorld {
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
         let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
+        let mut catalog = Catalog::new(biome);
         let plan = match (&story, pack, &pal) {
             (Some(_), ..) => Plan::Story,
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
             (None, Some(Pack::Town(town)), _) => {
                 (rules, host_cards) = (town.rules, town.cards);
+                catalog = Catalog::with_pack(biome, &town.shape.blocks, &[]);
                 Plan::Town(town.shape.into())
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
         };
-        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
             Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
@@ -807,7 +810,7 @@ impl GameWorld {
             day: summary.day,
             seconds: game.float("game_time", 0.0),
             pace: Pace::from_file(summary.creative, game.int("clock_mode", 0)),
-            held: None,
+            ..Clock::default()
         };
         let mut records = match rest.take("machines") {
             Variant::Array(records) => records,
@@ -949,7 +952,7 @@ impl GameWorld {
         records: Vec<Variant>,
         player: Player,
     ) -> Self {
-        let catalog = Catalog::new(land.biome);
+        let catalog = land.catalog();
         let terminals = land.terminals.iter().map(|terminal| terminal.cell);
         let lights = Lights::new(&catalog, cells.tiles(), &land.vents, terminals);
         let (buildings, mut beams) = restore_buildings(records, &cells, &clock);
@@ -965,6 +968,7 @@ impl GameWorld {
         // Яблоню двора генератор сажает последней.
         let yard_apple = land.has_yard.then(|| wild.len() - 1);
         land.tiles = Box::default();
+        land.blocks.clear();
         land.machines.clear();
         let traits = Traits {
             auto_step: player.auto_step,

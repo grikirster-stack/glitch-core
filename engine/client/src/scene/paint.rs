@@ -125,6 +125,8 @@ impl Stones {
 
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
+    /// Как выглядят свои блоки мира, для которого всё это нарисовано.
+    styles: [Style; 8],
     pub(super) tiles: Atlas,
     /// С какого номера в атласе за тайлами лежат картинки декора.
     decor: u16,
@@ -139,8 +141,22 @@ pub(crate) struct Gallery {
 }
 
 impl Gallery {
+    #[cfg(test)]
     pub fn new() -> Self {
-        let mut tiles = Atlas::new(&[Style::default(); 8]);
+        Self::dressed([Style::default(); 8])
+    }
+
+    /// Картинки для мира с этим каталогом. Прежние годятся всем, пока свои блоки в мирах одинаковы.
+    pub fn of(catalog: &Catalog, known: &mut Option<Rc<Self>>) -> Rc<Self> {
+        let styles = catalog.styles();
+        match known {
+            Some(gallery) if gallery.styles == styles => gallery.clone(),
+            _ => known.insert(Rc::new(Self::dressed(styles))).clone(),
+        }
+    }
+
+    fn dressed(styles: [Style; 8]) -> Self {
+        let mut tiles = Atlas::new(&styles);
         let first = tiles.tiles.len() as u16;
         tiles.tiles.extend(decor());
         // Обшивка — панель комнаты сквозь полупрозрачный зелёный (`World._build_sheath_layer`).
@@ -152,6 +168,7 @@ impl Gallery {
         }
         let album = Album::new(&tiles, &Catalog::new(Biome::Meadow));
         Self {
+            styles,
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
             pins: Pins::new(album.icon(PINNED)),

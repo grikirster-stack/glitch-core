@@ -423,7 +423,7 @@ impl Scene {
         world.statue_look = Some(look.0);
         let land = &world.land;
         let view = look_over(&world);
-        let sky = Sky::new(land.biome, STAGE.size, &world.clock);
+        let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -573,7 +573,8 @@ impl Scene {
     /// Подогнать мир под кадр и устройство: повернули телефон, растянули окно.
     pub fn fit(&mut self, shape: Frame, device: Device) {
         if self.shape.size != shape.size {
-            self.sky = Sky::new(self.world.land.biome, shape.size, &self.world.clock);
+            let land = &self.world.land;
+            self.sky = Sky::new(land.biome, land.dome, shape.size, &self.world.clock);
         }
         if self.shape != shape && self.display.is_some() {
             // После поворота на месте буквы может оказаться «Стереть всё».

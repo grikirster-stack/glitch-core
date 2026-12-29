@@ -33,9 +33,7 @@ use mur_glitch_core::{
     room::Fixture,
     sound::{Cue, Sound},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
-    world::{
-        Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP,
-    },
+    world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.

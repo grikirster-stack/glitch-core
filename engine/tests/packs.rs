@@ -1,10 +1,11 @@
-//! Миры сервера со своим файлом (docs/world-packs.md): Мурград, Резиновый лес, Заводной двор и Поляна открываются, а миры
-//! со своими блоками ждут.
+//! Миры сервера со своим файлом (docs/world-packs.md): наши пять открываются, а миры со своими рецептами и жителями
+//! ждут.
 use mur_glitch_core::{
+    art::Pattern,
     body::center,
     catalog::{
-        balance::{NIGHT_END, NIGHT_START},
-        Item, Machine,
+        balance::{NIGHT_END, NIGHT_START, PLAY_CYCLE},
+        Item, Machine, Rgba, Tile,
     },
     clockwork::Tape,
     godot::Variant,
@@ -30,6 +31,7 @@ const MURGRAD: &str = include_str!("../../worlds/murgrad.json");
 const RUBBER: &str = include_str!("../../worlds/rubber_forest.json");
 const CLOCKWORK: &str = include_str!("../../worlds/clockwork_yard.json");
 const GLADE: &str = include_str!("../../worlds/keeper_glade.json");
+const SPACE: &str = include_str!("../../worlds/kosmosklon.json");
 
 /// Сохранение края с этим файлом мира.
 fn land(pack: &str, biome: Biome) -> Variant {
@@ -310,9 +312,182 @@ fn the_neighbor_leaves_his_cards_and_his_weather() {
 }
 
 #[test]
-fn worlds_with_their_own_blocks_are_not_opened_yet() {
+fn a_world_brings_its_own_blocks_sky_and_kit() {
+    let world = open(SPACE, Biome::Snow);
+    let (violet, gold, lattice) = (Tile::CUSTOM_0, Tile::CUSTOM_2, Tile::CUSTOM_4);
+    let named = |world: &GameWorld| {
+        [violet, gold, lattice].map(|tile| world.catalog.tile_name(tile).to_owned())
+    };
+    let names = ["Аметистовое стекло", "Золотой фонарь", "Опора канатки"];
+    assert_eq!(named(&world), names);
+    assert_eq!(world.catalog.item_name(Item::CUSTOM_2), names[1]);
+    assert_eq!(world.catalog.tile(gold).light, 0.85);
+    assert!(world.catalog.tile(violet).solid && !world.catalog.tile(lattice).solid);
+    let styles = world.catalog.styles();
+    assert_eq!(styles[0].pattern, Pattern::Tiles);
+    assert_eq!(styles[0].colors[0], Rgba::opaque(0x835dc6));
+    let dome = world.land.dome.unwrap();
+    assert_eq!(dome.hours[0], [0x304078, 0xdabbe9].map(Rgba::opaque));
+    assert_eq!(dome.far, [0xa37faf, 0x605495].map(Rgba::opaque));
+    assert_eq!(world.land.weather, weather::Mode::Snow);
+    assert!(world.is_night_calm());
+
+    // Всё это остаётся после записи и доходит до гостя.
+    let back = decode(&encode(&world.save())).unwrap();
+    let back = GameWorld::open(back, PLAYER).unwrap();
+    let guest = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    for world in [&back, &guest] {
+        assert_eq!(named(world), names);
+        assert_eq!(world.land.dome, Some(dome));
+        assert_eq!(world.catalog.styles(), styles);
+    }
+    let plain = GameWorld::new(1, Biome::Snow, PLAYER);
+    assert_eq!(
+        (plain.land.dome, plain.catalog.styles()[0]),
+        (None, Default::default())
+    );
+
+    // Набор хозяина мира — вместо обычного, а не вместе с ним.
+    let mut world = world;
+    world.give_kit();
+    let held: Vec<(Item, u32)> = world
+        .bag
+        .slots
+        .iter()
+        .filter(|slot| !slot.is_empty())
+        .map(|slot| (slot.item, slot.count))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            (Item::SKIS, 1),
+            (Item::SNOWBOARD, 1),
+            (Item::SLED, 1),
+            (Item::SHAPER, 1),
+            (Item::SNOW, 32),
+            (Item::LAMP, 4),
+            (Item::COAL, 12),
+            (Item::PANEL, 12),
+            (Item::ELYTRA, 1),
+            (Item::FIREWORK, 12),
+        ]
+    );
+}
+
+#[test]
+fn own_blocks_are_dug_and_placed_like_any_other() {
+    let mut world = open(SPACE, Biome::Snow);
+    let at = {
+        let x = world.land.camp.x + 40;
+        (x, i32::from(world.land.surface[x as usize]))
+    };
+    world.hero.position = center((at.0, at.1 - 1));
+    live(&mut world);
+    world.cells.set_tile(at.0 + 1, at.1 - 1, Tile::CUSTOM_1.0);
+    let hands = |dig| Input {
+        hands: Hands {
+            at: center((at.0 + 1, at.1 - 1)),
+            dig,
+            place: !dig,
+        },
+        ..Input::default()
+    };
+    for _ in 0..90 {
+        world.play(hands(true));
+    }
+    assert_eq!(world.cells.tile(at.0 + 1, at.1 - 1), Tile::AIR.0);
+    // Блок падает и сам прыгает в лапы.
+    for _ in 0..120 {
+        world.play(Input::default());
+    }
+    assert_eq!(world.bag.count_of(Item::CUSTOM_1), 1);
+    let mut slots = world.bag.slots.iter();
+    world.bag.selected = slots.position(|slot| slot.item == Item::CUSTOM_1).unwrap();
+    world.play(hands(false));
+    assert_eq!(world.cells.tile(at.0 + 1, at.1 - 1), Tile::CUSTOM_1.0);
+    assert_eq!(world.bag.count_of(Item::CUSTOM_1), 0);
+}
+
+#[test]
+fn a_day_is_as_long_as_the_world_says() {
+    let mut world = open(SPACE, Biome::Snow);
+    let usual = open(MURGRAD, Biome::Meadow);
+    assert_eq!(
+        (usual.clock.cycle(), world.clock.cycle()),
+        (PLAY_CYCLE, PLAY_CYCLE * 1.1)
+    );
+    world.clock.time = NIGHT_END;
+    let whole = world.clock.until_dawn();
+    assert!((whole - PLAY_CYCLE * 1.1).abs() < 1e-9);
+    // Часы идут ровно настолько медленнее, и до рассвета остаётся столько, сколько обещано.
+    let mut clock = world.clock;
+    let steps = (1..).find(|_| clock.step()).unwrap();
+    assert!((f64::from(steps) / 60. - whole).abs() < 0.05, "{steps}");
+    // Секунды игры не растягиваются: деревья растут как везде.
+    assert!((clock.seconds - world.clock.seconds - whole).abs() < 0.05);
+}
+
+/// Сохранение, с которого Космосклон начинался на сервере ребят. Его записала старая версия игры.
+#[test]
+fn the_ski_resort_opens_with_everything_that_stands_on_it() {
+    let saved = LegacySave::read(include_bytes!("../../worlds/save_kosmosklon.sav")).unwrap();
+    let was = saved.grid().unwrap().tiles.to_vec();
+    let cable = saved.data.get("world").and_then(|world| world.get("cable"));
+    let cabins = cable.unwrap().list("c").len();
+    let mut world = GameWorld::open(saved, PLAYER).unwrap();
+    let own = |tile: u8| (Tile::CUSTOM_0.0..=Tile::CUSTOM_7.0).contains(&tile);
+    let is_same = |world: &GameWorld| {
+        let cells = world.cells.tiles().iter().zip(&was);
+        cells
+            .filter(|(_, was)| own(**was))
+            .all(|(now, was)| now == was)
+    };
+    assert_eq!(was.iter().filter(|&&tile| own(tile)).count(), 421);
+    assert!(is_same(&world));
+    assert_eq!(world.catalog.tile_name(Tile::CUSTOM_3), "Лунное стекло");
+    assert_eq!((cabins, world.cable.cabins.len()), (10, 10));
+    for _ in 0..600 {
+        world.play(Input::default());
+    }
+    assert!(is_same(&world));
+    let back = decode(&encode(&world.save())).unwrap();
+    assert!(is_same(&GameWorld::open(back, PLAYER).unwrap()));
+}
+
+#[test]
+fn a_block_goes_by_the_key_its_world_gave_it() {
+    let pack = |more: &str| {
+        format!(
+            r##"{{"format": "glitch-world/1", "blocks": [{{"key": "Sea Glass", "colors": ["#5FC8E8"]}}], {more}}}"##
+        )
+    };
+    let build = |tile: &str| {
+        format!(r#""structures": [{{"x": 60, "rows": ["aa"], "legend": {{"a": "{tile}"}}}}]"#)
+    };
+    let world = open(&pack(&build("custom:sea_glass")), Biome::Meadow);
+    assert_eq!(world.catalog.tile_name(Tile::CUSTOM_0), "sea_glass");
+    let kit = r#""rules": {"starter_kit": [["custom:sea_glass", 5]]}"#;
+    let mut world = open(&pack(kit), Biome::Meadow);
+    world.give_kit();
+    assert_eq!(world.bag.count_of(Item::CUSTOM_0), 5);
+    assert_eq!(world.bag.count_of(Item::LAMP), 0);
+    // Тень и блик, которых автор не назвал, выходят из основы.
+    let [base, shade, shine] = world.catalog.styles()[0].colors;
+    assert_eq!((shade, shine), (base.darkened(0.3), base.lightened(0.3)));
+
+    for wrong in [
+        pack(&build("custom:other")),
+        pack(&build("CUSTOM_0")),
+        pack(r#""rules": {"starter_kit": [["custom:other", 1]]}"#),
+    ] {
+        let opened = GameWorld::open(save(&wrong), PLAYER);
+        assert_eq!(opened.err(), Some(Error::Pack), "{wrong}");
+    }
+}
+
+#[test]
+fn worlds_with_more_of_their_own_are_not_opened_yet() {
     for pack in [
-        include_str!("../../worlds/kosmosklon.json"),
         include_str!("../../worlds/star_garden.json"),
         "{}",
         "[]",
@@ -325,8 +500,11 @@ fn worlds_with_their_own_blocks_are_not_opened_yet() {
         r#"{"format": "glitch-world/1", "world": {"ores": {"coal": 2}}}"#,
         r#"{"format": "glitch-world/1", "world": {"plants": {"kinds": ["sakura"]}}}"#,
         r#"{"format": "glitch-world/1", "rules": {"gifts": false}}"#,
-        r#"{"format": "glitch-world/1", "rules": {"starter_kit": []}}"#,
+        r#"{"format": "glitch-world/1", "rules": {"starter_kit": [["ЧУЖОЕ", 1]]}}"#,
         r#"{"format": "glitch-world/1", "rules": {"starter_extra": [["ЧУЖОЕ", 1]]}}"#,
+        r##"{"format": "glitch-world/1", "blocks": [{"key": "", "colors": ["#FFFFFF"]}]}"##,
+        r#"{"format": "glitch-world/1", "blocks": [{"key": "ice", "colors": ["белый"]}]}"#,
+        r##"{"format": "glitch-world/1", "blocks": [{"key": "ice", "colors": ["#FFFFFF"], "gen": {"where": "cave"}}]}"##,
         r#"{"format": "glitch-world/1", "structures": [{"rows": ["?"]}]}"#,
         r#"{"format": "glitch-world/1", "keeper": {"name": "Мур", "keeps": ["Нет такой"]}}"#,
         r#"{"format": "glitch-world/1", "cards": [{"name": "Танец", "tape": "прыг"}]}"#,

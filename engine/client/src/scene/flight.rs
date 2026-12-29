@@ -28,7 +28,8 @@ impl Scene {
         let (world, gallery) = (&self.world, &self.gallery);
         self.view = look_over(world);
         self.minimap = Minimap::new(world);
-        self.sky = Sky::new(world.land.biome, self.shape.size, &world.clock);
+        let land = &world.land;
+        self.sky = Sky::new(land.biome, land.dome, self.shape.size, &world.clock);
         self.sights = super::Sights::new(gallery, &world.land);
         self.stones = Default::default();
         self.beads = Default::default();
