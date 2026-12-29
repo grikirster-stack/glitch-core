@@ -13,7 +13,7 @@ pub use flight::{Hitch, FLIGHT};
 pub use siege::{Siege, Watch};
 pub use sights::{Guide, Offer as SightOffer, Sighting, Spot};
 
-use super::{cell, Building, GameWorld, STEP};
+use super::{cell, Building, GameWorld, Memo, STEP};
 use crate::{
     afar::Name,
     body::{center, TILE},
@@ -650,6 +650,9 @@ impl GameWorld {
         }
         self.hear(Sound::Place, -8.0, 1.1);
         self.count_cargo();
+        for &(item, count) in &parts {
+            self.jot(Memo::Stored(item, count));
+        }
         Some(Answer::Stored { parts, full })
     }
 

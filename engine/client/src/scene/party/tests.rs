@@ -244,6 +244,49 @@ fn friends_meet_walk_and_part() {
     assert_eq!(duo.host.scene().world.players(), 1);
 }
 
+/// «Запись прогона» у каждого своя: чей это мир, в ней сказано, а как зовут друга — нет.
+#[test]
+fn everyone_keeps_a_record_without_the_nick_of_a_friend() {
+    let read = |player: &Player| {
+        let folder = fs::read_dir(player.folder.join("playtest")).expect("записи есть");
+        let files: Vec<_> = folder.map(|file| file.unwrap().path()).collect();
+        assert_eq!(files.len(), 1, "{files:?}");
+        let page = fs::read_to_string(&files[0]).unwrap();
+        for nick in ["Мура", "Пушок"] {
+            let words: Vec<_> = page.split(|c: char| !c.is_alphabetic()).collect();
+            assert!(!words.contains(&nick), "{nick}: {page}");
+        }
+        page
+    };
+    let mut duo = Duo::with_guest("record", |host, guest| {
+        for player in [&mut *host, guest] {
+            player.app.profile.playtest = true;
+        }
+        host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+        host.app.enter(None);
+    });
+    duo.live(90);
+    assert!(read(&duo.host).contains("; сеть: открыт друзьям\n"));
+    assert!(read(&duo.guest).contains("; сеть: игра друга\n"));
+
+    // Мир идёт и за свёрнутым окном. Что игрок вернулся, скажет только его нажатие.
+    duo.host.app.lost_focus().unwrap();
+    duo.live(120);
+    let back = "окно игры снова перед глазами";
+    assert!(!read(&duo.host).contains(back));
+    duo.host.press(Action::Jump);
+    duo.live(90);
+    assert!(read(&duo.host).contains(back));
+
+    duo.guest.app.leave();
+    assert!(read(&duo.guest).contains(" | вышел из мира |\n"));
+
+    let mut served = Served::new("record");
+    served.cats[0].app.profile.playtest = true;
+    served.live(90);
+    assert!(read(&served.cats[0]).contains("; сеть: сервер\n"));
+}
+
 #[test]
 fn a_guest_uses_his_bag_and_everyone_keeps_the_same_world() {
     let mut duo = Duo::new("bag");

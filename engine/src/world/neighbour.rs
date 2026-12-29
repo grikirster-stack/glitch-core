@@ -2,7 +2,7 @@
 use super::{
     folk::{READING, TALK},
     spell::Cat,
-    GameWorld, STEP,
+    GameWorld, Memo, STEP,
 };
 use crate::{
     catalog::Item,
@@ -128,6 +128,7 @@ impl GameWorld {
         let line = self.ask_neighbour()?;
         self.end_conversation();
         self.neighbour.speak(line.clone(), Some(self.uid));
+        self.jot(Memo::Talked(None));
         Some(line)
     }
 }

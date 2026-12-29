@@ -126,6 +126,7 @@ use Pick::*;
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
 const NOT_KEPT: &str = "Не записалось: мало места";
+const NOT_OPEN: &str = "Не открылось. Нажми ещё раз";
 
 const ITEMS: [(Pick, Rect); 23] = [
     (Play, (325, 130, 292, 32)),
@@ -402,6 +403,7 @@ fn about_opens_from_the_menu_and_copies_the_addresses() {
     assert_eq!(sheet(&app), Some(about::Sheet::About));
     app.menu_key(Action::Enter);
     assert_eq!(sheet(&app), Some(about::Sheet::Adults));
+    app.menu_key(Action::Down);
     app.menu_key(Action::Enter);
     let addresses = app.asks_share().expect("адреса ждут буфера обмена");
     assert!(
@@ -637,6 +639,23 @@ impl App {
             None => {}
             Some(about::Plea::Close) => menu.about = None,
             Some(about::Plea::Copy(addresses)) => self.letter = Some(addresses),
+            Some(about::Plea::Record(on)) => {
+                let written = self.set_setting("access", "playtest", on.into());
+                self.tell_about(if written { "" } else { NOT_KEPT });
+            }
+            Some(about::Plea::Files) => {
+                let is_ready = self.show_records();
+                self.tell_about(if is_ready { "" } else { NOT_OPEN });
+            }
+        }
+    }
+
+    /// Ответить на открытой странице «Об игре».
+    fn tell_about(&mut self, words: &'static str) {
+        let records = self.records();
+        let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
+        if let Some(about) = about {
+            (about.told, about.records) = (words, records);
         }
     }
 
@@ -916,7 +935,8 @@ impl App {
             Some(Plea::Agree) => self.learn_rules(),
             Some(Plea::Adults) => {
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                menu.about = Some(about::Page::adults(lang));
+                let page = about::Page::adults(lang).with_records(self.records());
+                self.menu.as_mut().unwrap().about = Some(page);
             }
             Some(Plea::Host) => {
                 menu.lobby = None;
@@ -1097,7 +1117,8 @@ impl App {
             About => {
                 menu.focus = About;
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                menu.about = Some(about::Page::about(lang));
+                let page = about::Page::about(lang).with_records(self.records());
+                self.menu.as_mut().unwrap().about = Some(page);
             }
             Settings => {
                 menu.focus = Settings;

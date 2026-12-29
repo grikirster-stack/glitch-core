@@ -6,7 +6,7 @@
 //! приходит сам с одной из старых. Куклы и балаганчик — в [`crate::theater`], место ему держит антенна:
 //! [`super::Aerial`].
 
-use super::{GameWorld, Speech, STEP};
+use super::{GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
     aerial::{Site, Voice},
     afar::{tales::tale, Name, ROUND},
@@ -340,6 +340,11 @@ impl GameWorld {
             let nick = self.sower.nick.clone();
             self.note_thing(["tale", &nick, &format!("{round}")], 1);
             self.tell_all(PURRS);
+            self.each_cat(|world| {
+                if world.hero.position.distance_to(site.root()) < LEAVES {
+                    world.jot(Memo::Story(StoryStep::AfarTale));
+                }
+            });
         }
     }
 

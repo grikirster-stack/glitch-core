@@ -1,7 +1,7 @@
 //! Доля за задание, которое сдал друг (`note_team_play` и `take_team_share` из
 //! scripts/entities/player.gd). Её получает тот, кто сам играл: ходил, копал, строил, мастерил, гонял теней.
 
-use super::GameWorld;
+use super::{GameWorld, Memo};
 use crate::{
     body::center,
     catalog::{balance::PLAY_CYCLE, Place},
@@ -10,6 +10,7 @@ use crate::{
     state::State,
     worldgen::Cell,
 };
+use alloc::vec::Vec;
 use core::mem::replace;
 
 /// Рыбок другу за чужое задание (`Game.FISH_QUEST_TEAM`).
@@ -55,28 +56,30 @@ impl GameWorld {
         }
     }
 
-    /// Лапы выкопали клетку или поставили блок либо фон.
+    /// Лапы выкопали клетку, поставили блок либо фон или скормили котику плод.
     pub(super) fn note_paws(&mut self) {
-        let mut works = false;
         let mut placed = None;
+        let mut memos = Vec::new();
         for event in &self.paws.events {
             match *event {
-                Event::Broken { .. } => works = true,
-                Event::Used { cell, item }
-                    if matches!(
-                        self.catalog.item(item).place,
-                        Place::Tile(_) | Place::Sheath(_)
-                    ) =>
-                {
-                    self.recap.placed += 1;
-                    works = true;
-                    placed = Some(cell);
-                }
+                Event::Broken { tile, .. } => memos.push(Memo::Dug(tile)),
+                Event::Used { cell, item } => match self.catalog.item(item) {
+                    thing if matches!(thing.place, Place::Tile(_) | Place::Sheath(_)) => {
+                        self.recap.placed += 1;
+                        placed = Some(cell);
+                        memos.push(Memo::Placed(item));
+                    }
+                    thing if thing.food > 0. => memos.push(Memo::Ate(item)),
+                    _ => {}
+                },
                 _ => {}
             }
         }
-        if works {
-            self.note_effort();
+        for memo in memos {
+            if !matches!(memo, Memo::Ate(_)) {
+                self.note_effort();
+            }
+            self.jot(memo);
         }
         if let Some((x, y)) = placed {
             self.reach_for(Cell { x, y });

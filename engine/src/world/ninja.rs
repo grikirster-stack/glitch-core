@@ -11,7 +11,7 @@ use super::{
     clock::STEP,
     mates::pick,
     mob::{sign, Body, Grip},
-    GameWorld, Omen, Star,
+    Cause, GameWorld, Omen, Star,
 };
 use crate::{
     body::center,
@@ -586,7 +586,7 @@ impl GameWorld {
         } else {
             format!("Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» {words}")
         });
-        self.purse.earn(NINJA_FISH);
+        self.purse.earn(NINJA_FISH, Cause::Ninja);
         let i = place?;
         let name = self.workplace(i)?.worker?.name;
         let Cell { x, y } = self.buildings[i].cell;

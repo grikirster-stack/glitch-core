@@ -18,7 +18,10 @@ use mur_glitch_core::{
     sound::Sound,
     terrain::Biome,
     theater::{Act, Booth, HALF, MIDDLE},
-    world::{Deed, GameWorld, Input, KnockStage, Player, Speaker, StarPhase, STEP},
+    world::{
+        Deed, GameWorld, Input, KnockStage, Memo, Player, Record, Speaker, StarPhase, StoryStep,
+        STEP,
+    },
     worldgen::Cell,
     yard,
 };
@@ -399,6 +402,33 @@ fn the_end_is_remembered() {
     // Колокольчики допели — и Тим с Киром снова говорят об антенне.
     yard.live(12.);
     assert!(yard.world.aerial.line().is_some());
+}
+
+/// «Запись прогона» знает, что сказка ждёт, а досмотренную замечает один раз.
+#[test]
+fn the_record_hears_the_tale() {
+    let mut yard = Yard::new(ROUND, false);
+    let news = |yard: &mut Yard| {
+        let memos = yard.world.take_memos().into_iter();
+        let tale = Memo::Story(StoryStep::AfarTale);
+        memos.filter(|&memo| memo == tale).count()
+    };
+    let waits = |yard: &Yard| {
+        let words = Record::tale(&yard.world).unwrap();
+        assert!(words.contains("друзей среди звёзд 7"), "{words}");
+        words.ends_with("сказка ждёт в кукольном театре")
+    };
+    news(&mut yard);
+    yard.come();
+    yard.live(15.);
+    yard.leave();
+    assert_eq!((news(&mut yard), waits(&yard)), (0, true), "не досмотрел");
+    yard.come();
+    yard.watch();
+    assert_eq!((news(&mut yard), waits(&yard)), (1, false));
+    yard.press();
+    yard.watch();
+    assert_eq!((news(&mut yard), waits(&yard)), (0, false), "уже видел");
 }
 
 /// Раз в неделю театр приходит сам, со старыми сказками по кругу.
