@@ -1,6 +1,8 @@
 //! Перевод принадлежит окну, а не миру. Словарю передают ключ игры до подстановки имён и чисел;
 //! введённое игроком слово (даже «Назад») само по себе не ключ. Нет перевода — остаётся русский.
-use mur_glitch_core::{echo::song::SYLLABLES, godot::Variant, lore::Tongue};
+use mur_glitch_core::{
+    catalog::Form, echo::song::SYLLABLES, godot::Variant, lore::Tongue, world::blend_halves,
+};
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -422,6 +424,7 @@ impl Lang {
             return Some(shown);
         }
         self.shaped(text, depth)
+            .or_else(|| self.stopped_shape(text, depth))
             .or_else(|| self.sentences(text, depth))
             .or_else(|| self.listed(text, depth))
             .or_else(|| self.joined(text, depth, ", "))
@@ -431,6 +434,9 @@ impl Lang {
             .or_else(|| self.tallied(text, depth))
             .or_else(|| self.quoted(text, depth))
             .or_else(|| self.raised_shape(text, depth))
+            .or_else(|| self.redashed(text, depth))
+            .or_else(|| self.blended(text))
+            .or_else(|| self.scale(text, depth))
             .or_else(|| self.song(text))
     }
 
@@ -481,6 +487,15 @@ impl Lang {
         (shown != full).then(|| shown.strip_suffix('.').unwrap_or(shown).to_owned())
     }
 
+    /// То же со вставками: «В сачке — %s! … на память осталось перо.» из Godot, а на плашке точки в конце нет.
+    fn stopped_shape(self, text: &str, depth: usize) -> Option<String> {
+        if let Some(head) = text.strip_suffix('.') {
+            return Some(self.shaped(head, depth)? + ".");
+        }
+        let shown = self.shaped(&format!("{text}."), depth)?;
+        Some(shown.strip_suffix('.').map_or(shown.clone(), Into::into))
+    }
+
     /// Клавиша и дело на плашке: «E - прочитать (держи)», «ЛКМ - срубить». В Godot такие строки писали
     /// «[E] — ответить на стук» или «[E] — потрясти: %s» — так их сперва и ищем, а клавишу оставляем, как была.
     fn keyed(self, text: &str, depth: usize) -> Option<String> {
@@ -508,6 +523,41 @@ impl Lang {
         let godot = text.replace(" - ", " — ");
         let shown = self.text(&godot);
         (godot != text && shown != godot).then(|| shown.to_owned())
+    }
+
+    /// Строка с коротким тире не нашлась ни целиком, ни по частям — ищем её с длинным, как писали в Godot.
+    fn redashed(self, text: &str, depth: usize) -> Option<String> {
+        let godot = text.replace(" - ", " — ");
+        (godot != text).then(|| self.say_at(&godot, depth))?
+    }
+
+    /// Зверь из двух зелий: «мышкопингвин». Голова и тело — две строки словаря.
+    fn blended(self, name: &str) -> Option<String> {
+        const FORMS: [Form; 8] = [
+            Form::Mouse,
+            Form::Salamander,
+            Form::Penguin,
+            Form::Mole,
+            Form::Snail,
+            Form::Ball,
+            Form::Squirrel,
+            Form::Lizard,
+        ];
+        let halves = || FORMS.into_iter().map(blend_halves);
+        let (head, body) = halves().find_map(|(head, _)| {
+            let rest = name.strip_prefix(head)?;
+            let (_, body) = halves().find(|&(_, body)| body == rest)?;
+            Some((head, body))
+        })?;
+        let (start, end) = (self.text(head), self.text(body));
+        let is_known = start != head && end != body;
+        is_known.then(|| format!("{}-{end}", start.trim_end_matches('-')))
+    }
+
+    /// Ноты через дефис: «ДО-РЕ-МИ».
+    fn scale(self, text: &str, depth: usize) -> Option<String> {
+        let is_loud = text.chars().all(|ch| ch == '-' || ch.is_uppercase());
+        is_loud.then(|| self.joined(text, depth, "-"))?
     }
 
     /// Реплика с подписью, как в ленте: «Пушок-сосед: Это не я звонил…». Кто говорит — целая строка словаря.
@@ -648,6 +698,8 @@ impl Lang {
                 let piece = &text[starts[i]..end(j)];
                 let shown = if j == i + 1 {
                     self.say_at(piece, depth + 1)
+                } else if j - i < starts.len() {
+                    self.shaped(piece, depth + 1)
                 } else {
                     None
                 };
@@ -1025,6 +1077,7 @@ mod tests {
         for line in menu
             .chain(pause)
             .chain(rows(include_str!("../i18n/world.tsv")))
+            .chain(rows(include_str!("../i18n/things.tsv")))
         {
             let cells: Vec<_> = line.split('\t').collect();
             assert_eq!(cells.len(), COLUMNS.len(), "{line}");

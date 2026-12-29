@@ -15,8 +15,11 @@ pub(in crate::scene) fn drink(form: Form, touch: bool) -> String {
         Form::Squirrel => "полезешь белкой по ёлкам",
         Form::Lizard => "поплывёшь ящеркой сквозь песок",
     };
-    let press = if touch { "Тапни" } else { "ПКМ" };
-    format!("{press} — выпить зелье: {gives}")
+    if touch {
+        format!("Тапни — выпить зелье · {gives}")
+    } else {
+        format!("ПКМ — выпить зелье: {gives}")
+    }
 }
 
 /// Кто котик сейчас, что ему делать и сколько секунд осталось.

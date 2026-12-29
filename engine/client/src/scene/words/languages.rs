@@ -1,0 +1,314 @@
+//! Всё, что говорят вещи и постройки, переведено. Строки берём у тех же функций, что и экран, а слова, для которых
+//! нужен целый двор, записаны здесь такими, какими он их показывает.
+use super::*;
+use crate::{scene::tests::terrace, screen::Device, tr::Lang};
+use mur_glitch_core::{
+    catalog::Form,
+    hero::Plume,
+    terrain::Biome,
+    world::{Best, Haven, Lift, RainbowEvent, Snag},
+};
+
+const FORMS: [Form; 8] = [
+    Form::Mouse,
+    Form::Salamander,
+    Form::Penguin,
+    Form::Mole,
+    Form::Snail,
+    Form::Ball,
+    Form::Squirrel,
+    Form::Lizard,
+];
+
+/// Проверить строки на всех языках: ни одной русской буквы остаться не должно.
+fn check(lines: impl IntoIterator<Item = String>) {
+    let is_russian = |line: &str| line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+    let mut left = Vec::new();
+    for line in lines {
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let shown = Lang::from_code(code).say(&line);
+            if shown.as_deref().is_none_or(is_russian) {
+                left.push(format!("{code}: {line} → {shown:?}"));
+            }
+        }
+    }
+    assert!(left.is_empty(), "{}", left.join("\n"));
+}
+
+#[test]
+fn potions_and_flasks_speak_every_language() {
+    let mut lines: Vec<String> = vec![potions::sand(9.), flasks::filled()];
+    for touch in [false, true] {
+        lines.extend(FORMS.map(|form| potions::drink(form, touch)));
+        lines.extend(FORMS.map(|form| potions::beast(form, 9., touch)));
+        lines.extend([false, true].map(|has_potion| flasks::throw(has_potion, touch)));
+        lines.push(flasks::fill(touch).into());
+    }
+    for head in FORMS {
+        let bodies = FORMS.into_iter().filter(|&body| body != head);
+        lines.extend(bodies.map(|body| potions::blend(body, head, 9.)));
+    }
+    lines.extend(FORMS.map(|form| potions::stuck(form).into()));
+    let refusals = [Refusal::Lava, Refusal::NotWater, Refusal::Shallow];
+    lines.extend(refusals.map(|why| flasks::refusal(why).into()));
+    let world = &mut terrace().world;
+    for rock in [Item::CLAY, Item::SAND, Item::SNOW, Item::STONE] {
+        lines.push(flasks::cure(world, rock, false));
+    }
+    check(lines);
+}
+
+#[test]
+fn slopes_wings_and_birds_speak_every_language() {
+    let mut lines: Vec<String> = vec![
+        ski::eased(12),
+        ski::best(Best::Jump(12)),
+        ski::best(Best::Speed(40)),
+        ski::status(&terrace().world),
+        "Прыжок 12 м, Mia. Скорость 40 км/ч, Leo".into(),
+        "Прыжок 12 м, скорость 40 км/ч: Mia".into(),
+        wings::RECIPE.into(),
+    ];
+    for touch in [false, true] {
+        lines.extend([ski::slide(touch), ski::roof(touch)].map(Into::into));
+        lines.extend([wings::unfurl(touch), wings::first_wings(touch)].map(Into::into));
+        lines.extend([birds::how(touch), birds::wave(touch), birds::net(touch)].map(Into::into));
+        for has in [false, true] {
+            let words = [
+                wings::steer(has, touch),
+                wings::launch(has, touch),
+                wings::first_rocket(has, touch),
+            ];
+            lines.extend(words.map(Into::into));
+            let gears = [
+                None,
+                Some(Item::SLED),
+                Some(Item::SKIS),
+                Some(Item::SNOWBOARD),
+            ];
+            lines.extend(gears.map(|gear| ski::launched(gear, has, touch)));
+        }
+    }
+    lines.extend([Item::SLED, Item::SKIS, Item::SNOWBOARD].map(|gear| ski::find_snow(gear).into()));
+    for land in Biome::ALL {
+        lines.push(birds::netted(land));
+        let name = mur_glitch_core::bird::name(land);
+        lines.push(format!("В птичьем альбоме новая птичка: {name}, 3 из 8"));
+        let land = crate::title::land_key(land);
+        lines.push(format!("В книге рецептов новый край: {land}, 3 из 8"));
+    }
+    let known = [
+        birds::FLOCK,
+        birds::WINGS,
+        birds::FEATHER,
+        birds::ALBUM,
+        birds::SOILED,
+        birds::RINSED,
+    ];
+    lines.extend(known.map(Into::into));
+    for device in [Device::Keys, Device::Touch, Device::Gamepad] {
+        let plumes = [Plume::Waved, Plume::Spent, Plume::Floats];
+        lines.extend(plumes.map(|plume| birds::plume(plume, device).into()));
+    }
+    check(lines);
+}
+
+#[test]
+fn charges_and_the_core_speak_every_language() {
+    let world = &terrace().world;
+    let mut lines: Vec<String> = vec![
+        blast::SNUFFED.into(),
+        blast::BURNS.into(),
+        blast::placed(false).into(),
+        blast::placed(true).into(),
+        blast::cushioned(12),
+        rainbow::HOLD_ON.into(),
+        rainbow::countdown(65.),
+        rainbow::status(world),
+        rainbow::help(world),
+        // Заряд и ядро посреди дела.
+        "Фитиль горит: 5 с".into(),
+        "Взрыв через 6 с. Фитиль зажжёт и луч".into(),
+        "Осторожно: волна до 61 клеток. Взрыв через 12 с".into(),
+        "Фитиль горит! Отбеги: взрыв через 6 с".into(),
+        "Фитиль горит! Взрыв через 6 с".into(),
+        "Отсчёт идёт: держись у ядра".into(),
+        "Радужное ядро: горят все дуги".into(),
+        "Дуг 2 из 6. Дальше синяя: загрузи в горелку кристалл и направь луч в ядро. Кристаллы копают в глубине.".into(),
+    ];
+    let havens = [Haven::Homes, Haven::Tree, Haven::Yard];
+    lines.extend(havens.map(|haven| blast::refusal(world, haven)));
+    let events = [
+        RainbowEvent::Launched,
+        RainbowEvent::Left(30),
+        RainbowEvent::Sent(1),
+        RainbowEvent::Sent(2),
+        RainbowEvent::CatOut,
+        RainbowEvent::CatHome,
+        RainbowEvent::CatReady,
+    ];
+    lines.extend(events.map(rainbow::event));
+    let arcs = mur_glitch_core::world::ARCS;
+    lines.extend(arcs.map(|color| rainbow::event(RainbowEvent::Lit(color, 2))));
+    check(lines);
+}
+
+#[test]
+fn the_cable_the_ball_and_the_fountain_speak_every_language() {
+    let mut lines: Vec<String> = Vec::new();
+    let snags = [
+        Snag::Tied,
+        Snag::Full,
+        Snag::Looped,
+        Snag::Far,
+        Snag::Blocked,
+    ];
+    let lifts = [
+        Lift::Boarded,
+        Lift::Moving,
+        Lift::Called,
+        Lift::Bare,
+        Lift::Empty,
+        Lift::Roped(12, false),
+        Lift::Roped(12, true),
+        Lift::Loose(None),
+        Lift::NoRope,
+        Lift::Hung(false),
+        Lift::Hung(true),
+        Lift::Boxed,
+        Lift::NoPylon,
+        Lift::Far,
+        Lift::Taken,
+        Lift::Ridden,
+    ];
+    let lifts = lifts
+        .into_iter()
+        .chain(snags.map(|snag| Lift::Loose(Some(snag))));
+    for lift in lifts {
+        lines.extend([false, true].map(|rides| cable::lift(lift, rides)));
+    }
+    for (one, two) in [(false, false), (false, true), (true, false), (true, true)] {
+        lines.push(balls::throw(one, two).into());
+        lines.push(fountain::hint(one, two).into());
+        lines.push(balls::take(one).into());
+    }
+    let yard = [
+        balls::STUCK,
+        "Ворота · забито 3",
+        "Кольцо · попаданий 3",
+        "Опора без каната",
+        "Канат готов: повесь у опоры гондолу",
+        "Груз: камень ×3",
+        "Луч в опоре: гондола ходит сама",
+        "Гондола. E - сесть",
+        "Гондола едет, подожди её у опоры",
+        "E - выйти, прыжок - выпрыгнуть",
+        "E - выйти, пробел - выпрыгнуть",
+        "Гондола едет. Прыжок - выпрыгнуть",
+        "Гондола едет. Пробел - выпрыгнуть",
+    ];
+    lines.extend(yard.map(Into::into));
+    check(lines);
+}
+
+/// Дело клавиши E стоит на плашке по-разному: в одиночку, с «забрать», с «повернуть» и с именем постройки.
+#[test]
+fn every_deed_of_a_plate_speaks_every_language() {
+    let deeds = [
+        "вложить копилку: зона шире",
+        "положить рыбки",
+        "забрать рыбок",
+        "спросить",
+        "отдать",
+        "что возить",
+        "выбрать образец",
+        "сделать образцом",
+        "возить всё подряд",
+        "возить только это",
+        "погладить",
+        "тянуть",
+        "покормить рыбу: вырастет быстрее",
+        "выпустить двух рыбок из копилки",
+        "закинуть удочку",
+        "натянуть канат",
+        "сесть в гондолу",
+        "позвать гондолу",
+        "потушить",
+        "поджечь",
+        "что делать",
+        "держать 3 с, запустить сигнал",
+        "заложить",
+        "заложить ещё",
+        "положить дар",
+        "чинить",
+    ];
+    let plates = |deed: &str| {
+        [
+            format!("E - {deed}"),
+            format!("E - {deed}, X - забрать"),
+            format!("Тележка. E - {deed}, ПКМ - повернуть, X - забрать"),
+            format!("Забрать: Тележка. E - {deed}"),
+        ]
+    };
+    let mut lines: Vec<String> = deeds.into_iter().flat_map(plates).collect();
+    let yard = [
+        "Просят: камень × 8",
+        "В почтовом ящике 1 рыбка",
+        "В почтовом ящике 3 рыбки",
+        "В почтовом ящике 12 рыбок",
+        "Нота СОЛЬ",
+        "Нота СОЛЬ. Песенка «Мур-ви-лу»: ДО-РЕ-МИ",
+        "Спеть «Мур-ви-лу» · Озеро",
+        "Тапни призрак: Горелка",
+        "ПКМ — поставить по схеме: Горелка",
+    ];
+    lines.extend(yard.map(Into::into));
+    check(lines);
+}
+
+/// Подсказки котику под лапой: лиана и уступ, вода, ниндзя, батут, полёт, друзья, карточка «Сейчас» на геймпаде.
+#[test]
+fn words_under_the_paw_speak_every_language() {
+    let lines = [
+        "W и S - лезть по лиане, пробел - спрыгнуть",
+        "Джойстик вверх и вниз - лезть, прыжок - спрыгнуть",
+        "S - спрыгнуть ниже, держи W - выше",
+        "Джойстик вниз - спрыгнуть ниже, вверх - выше",
+        "Держи W - запрыгнуть на уступ",
+        "Держи джойстик вверх - запрыгнуть на уступ",
+        "E - поймать рачка",
+        "E - поймать рыбку",
+        "ПКМ по воде - зачерпнуть ведро",
+        "Тап по воде - зачерпнуть ведро",
+        "ПКМ - вылить воду",
+        "Тап - вылить воду",
+        "ПКМ по своему пруду - выпустить рыбку",
+        "Тап по своему пруду - выпустить рыбку",
+        "Мур сердится! Возьми вишню, яблоко или кокос - и E",
+        "Пришли котики-ниндзя клана Тени — они забыли свои имена! Тапни, когда летит звёздочка: она полетит обратно и расколдует котика",
+        "Пришли котики-ниндзя клана Тени — они забыли свои имена! Нажми на летящую звёздочку: она полетит обратно и расколдует котика",
+        "Ниндзя рядом! Тап, когда летит звёздочка, её отобьёт",
+        "Ниндзя рядом! ЛКМ по звёздочке её отобьёт",
+        "Тап - бросить звёздочку, целься во врага",
+        "ПКМ - бросить звёздочку в ниндзя или в тень",
+        "Новый рекорд батута: 22 клетки! Прошлый — 9.",
+        "Новый рекорд батута: 22 клетки! Прошлый — 9. Чем толще резина, тем выше подбросит.",
+        "Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю.",
+        "Полёт! Вверх и вниз — W и S. Прыжок дважды — на землю.",
+        "Полёт! Вверх и вниз — левым стиком. Дважды A — на землю.",
+        "T - сказать друзьям",
+        "Сказать друзьям: пауза, «Друзья»",
+        "Сказать друзьям: кнопка «чат»",
+        "Мир открыт. Друзья жмут «Играть вместе»",
+        "Хозяин мира пропал. Ждём ещё 20 с",
+        "Сервер пропал. Ждём ещё 20 с",
+        "Mia теперь играет с тобой",
+        "Mia выходит из игры",
+        "Не удалось сохранить нитку света. Лепестки остались в рюкзаке.",
+        "Счёт показа не записался. При сохранении попробую ещё раз.",
+        "Щёлкай по ней — бей лапой",
+        "Бей лапой: RT",
+        "Открой рюкзак (Y)",
+    ];
+    check(lines.map(Into::into));
+}
