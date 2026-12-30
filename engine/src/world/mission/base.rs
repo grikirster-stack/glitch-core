@@ -4,7 +4,7 @@
 
 use super::Mission;
 use crate::{
-    body::{cell_of, TILE},
+    body::{cell_of, center, TILE},
     campaign::{Chapter, Spot, Station, Station::*},
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
@@ -518,6 +518,18 @@ impl GameWorld {
         };
         for x in mission.pits()[pits].to_vec() {
             self.span_pit(x, below);
+            self.each_cat(|world| world.climb_onto(x));
+        }
+    }
+
+    /// Дорогу построили, а котик сидел в яме: он стоит на ней, а не под досками.
+    fn climb_onto(&mut self, pit: i32) {
+        let (x, y) = cell_of(self.hero.position);
+        let sky = i32::from(self.land.surface[pit as usize]) - 5;
+        let road = self.ground_below(x, sky);
+        if (x - pit).abs() <= 3 && y >= road && !self.hero.is_dead() {
+            let above = center((x, road - 1)).offset(0.0, -3.0);
+            self.hero.teleport(above);
         }
     }
 

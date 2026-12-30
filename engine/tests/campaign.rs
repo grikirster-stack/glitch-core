@@ -383,7 +383,7 @@ fn villagers_wait_at_their_stations_and_the_scout_is_away() {
 #[test]
 fn a_villager_who_went_home_leaves_no_double() {
     let doubles = |flight: &Flight| {
-        let cats = props::draw(&mut Canvas::default(), &flight.world, 0.);
+        let cats = props::draw(&mut Canvas::default(), &flight.world, 0., Vec2::default());
         cats.iter().any(|cat| cat.station == Station::Ryzh)
     };
     let mut flight = Flight::begin(Chapter::Radio);
@@ -419,10 +419,7 @@ fn a_mail_burner_waits_for_its_lamp() {
     });
     assert_eq!(flight.world.reply, Some(Reply::Switched(cell)));
     let hint = flight.world.story_hint();
-    assert_eq!(
-        hint,
-        "Горелка выключена. Подойди к ней и нажми E пустой лапой."
-    );
+    assert_eq!(hint, "Горелка выключена. Подойди к ней и нажми E.");
 }
 
 /// Открытку взяли на островке, и к телескопу по лиане больше не зовут. А если её читали внизу, в кладовой, лезть
@@ -432,7 +429,8 @@ fn the_telescope_is_near_for_the_cat_on_its_island() {
     let mut flight = Flight::begin(Chapter::Postcard);
     let mission = flight.mission_mut();
     (mission.stage, mission.found) = (3, vec![Station::Vine, Station::Card]);
-    let [card, scope] = [Station::Card, Station::Scope].map(|station| mission.place(station).unwrap());
+    let [card, scope] =
+        [Station::Card, Station::Scope].map(|station| mission.place(station).unwrap());
     let ground = flight.world.land.surface[cell_of(scope).0 as usize];
     let below = Vec2::new(scope.x(), f64::from(ground) * 16. - 14.);
     for (at, words) in [
@@ -442,6 +440,144 @@ fn the_telescope_is_near_for_the_cat_on_its_island() {
         flight.world.hero.teleport(at);
         let hint = flight.world.story_hint();
         assert!(hint.starts_with(words), "{hint}");
+    }
+}
+
+/// Лезут к нему по лиане: снизу стрелка ведёт к ней, у самой лианы — вверх, а на островке — к телескопу.
+#[test]
+fn the_arrow_to_the_telescope_goes_by_the_liana() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    let mission = flight.mission_mut();
+    (mission.stage, mission.found) = (3, vec![Station::Vine, Station::Card]);
+    let scope = mission.place(Station::Scope).unwrap();
+    let way = |flight: &mut Flight, at: Vec2| {
+        flight.world.hero.teleport(at);
+        flight.world.now(true).unwrap().at.unwrap()
+    };
+    let spawn = flight.world.spawn;
+    let foot = way(&mut flight, spawn);
+    let (x, y) = cell_of(foot);
+    let mut lianas = flight.world.land.lianas.iter();
+    let liana = lianas.find(|liana| liana.top.x == x);
+    let bottom = liana.map(|liana| liana.top.y + liana.len - 1);
+    assert_eq!(bottom, Some(y), "внизу стрелка ведёт к концу лианы");
+    let top = way(&mut flight, foot);
+    assert!(top.x() == foot.x() && top.y() < foot.y() - 100.);
+    assert_eq!(way(&mut flight, scope), scope);
+}
+
+/// На телефоне карточка сама даёт нужную вещь: рецепт зеркала, потом само зеркало, а у котолёта — стену.
+#[test]
+fn the_card_hands_over_what_the_task_needs() {
+    let card = |flight: &mut Flight| {
+        let card = flight.world.now(true).unwrap();
+        (card.make, card.paw, card.at.is_some())
+    };
+    let give = |flight: &mut Flight, item: Item, count: u32| {
+        let world = &mut flight.world;
+        assert!(world
+            .bag
+            .add(&world.catalog, Stack::new(item, count))
+            .is_empty());
+    };
+    let mut flight = Flight::begin(Chapter::Radio);
+    let mission = flight.mission_mut();
+    mission.found = vec![
+        Station::Ryzh,
+        Station::Probe,
+        Station::Eaves,
+        Station::Glass,
+    ];
+    mission.stage = 1;
+    // Меди с собой нет: сначала к сундуку почты.
+    let known = [
+        Item::COPPER_ORE,
+        Item::COPPER_INGOT,
+        Item::MIRROR,
+        Item::GLASS,
+    ];
+    for item in known {
+        let count = flight.world.bag.count_of(item);
+        flight.world.bag.remove(item, count);
+    }
+    assert_eq!(card(&mut flight), (None, None, true));
+    give(&mut flight, Item::GLASS, 1);
+    give(&mut flight, Item::COPPER_ORE, 4);
+    assert_eq!(card(&mut flight), (Some(Item::COPPER_INGOT), None, false));
+    give(&mut flight, Item::COPPER_INGOT, 2);
+    assert_eq!(card(&mut flight), (Some(Item::MIRROR), None, false));
+    give(&mut flight, Item::MIRROR, 1);
+    flight.live(0.3);
+    assert!(flight.mission().has(Station::Forge));
+    assert_eq!(card(&mut flight), (None, Some(Item::MIRROR), true));
+
+    let mut flight = Flight::begin(Chapter::Launch);
+    flight.mission_mut().stage = 1;
+    give(&mut flight, Item::STEEL_WALL, 2);
+    assert_eq!(card(&mut flight).1, Some(Item::STEEL_WALL));
+}
+
+/// Горелку у ядра котик заправляет сам, и как раз тем, чего ждёт дуга. А рубильник там слушается и занятой лапы.
+#[test]
+fn a_burner_of_the_core_takes_the_fuel_of_the_next_arc() {
+    let mut flight = Flight::begin(Chapter::Launch);
+    flight.mission_mut().stage = 2;
+    let core = flight.world.rainbow.cell.unwrap();
+    let burners = [(-4, 0), (6, 0)].map(|(right, down)| Cell {
+        x: core.x + right,
+        y: core.y + down,
+    });
+    let bag = &mut flight.world.bag;
+    bag.slots.fill(Stack::EMPTY);
+    let stacks = [
+        (Item::STEEL_WALL, 5),
+        (Item::COAL, 9),
+        (Item::COPPER_ORE, 9),
+    ];
+    for (slot, (item, count)) in bag.slots.iter_mut().zip(stacks) {
+        *slot = Stack::new(item, count);
+    }
+    bag.selected = 0;
+    let touch = |flight: &mut Flight, cell: Cell| {
+        flight.world.hero.teleport(center((cell.x, cell.y)));
+        flight.world.play(Input {
+            touch: true,
+            ..Input::default()
+        });
+        let reply = flight.world.reply.take();
+        flight.world.play(Input::default());
+        reply
+    };
+    let [red, green] = burners;
+    assert_eq!(touch(&mut flight, red), Some(Reply::Loaded(red)));
+    assert_eq!(flight.world.bag.count_of(Item::COAL), 0);
+    for _ in 0..2 {
+        assert_eq!(touch(&mut flight, red), Some(Reply::Switched(red)));
+    }
+    // Красная дуга зажглась. Зелёной нужна медь.
+    flight.world.rainbow.arcs = 1;
+    assert_eq!(flight.world.now(true).unwrap().paw, Some(Item::COPPER_ORE));
+    assert_eq!(touch(&mut flight, green), Some(Reply::Loaded(green)));
+    assert_eq!(flight.world.bag.count_of(Item::COPPER_ORE), 0);
+}
+
+/// Сани идут следом за котиком, и E у метки достаёт раньше, чем они подъедут.
+#[test]
+fn a_sled_beside_the_cat_is_loaded() {
+    let mut flight = Flight::begin(Chapter::Cargo);
+    let stop = loop {
+        let station = flight.open()[0];
+        let stop = Stop::Station(station);
+        if flight.mission().device(stop) == Device::Load {
+            break stop;
+        }
+        flight.visit(station);
+    };
+    let at = flight.world.stop_place(stop).unwrap();
+    flight.world.hero.teleport(at.offset(0., -3.));
+    for (away, is_loaded) in [(90., false), (60., true)] {
+        flight.mission_mut().party[0] = at.offset(away, 0.);
+        assert_eq!(flight.push(stop, 0), is_loaded, "{away}");
     }
 }
 
@@ -615,6 +751,45 @@ fn a_pit_on_the_road_lets_the_cat_out() {
                 let y = rows.find(is_open).expect("яма") + 1;
                 let (far, _) = flight.run(Cell { x, y }, side, Vec2::default());
                 assert!(far >= 4., "{chapter:?}, яма {pit}, {side}: {far:.1}");
+            }
+        }
+    }
+}
+
+/// Переход достроили, пока друг сидел в яме. Он стоит на досках, а не под ними.
+#[test]
+fn a_road_over_the_pit_lifts_the_cat_who_fell_into_it() {
+    for (chapter, stations) in [
+        (Chapter::Cargo, &[Station::Bridge][..]),
+        (Chapter::Snow, &[Station::Cross1, Station::Cross2]),
+    ] {
+        for cargo in [Cargo::Bridge, Cargo::Light] {
+            let world = GameWorld::begin_chapter(chapter, PLAYER, cargo, false);
+            let mut flight = Flight::of(world);
+            flight.world.uid = 1;
+            assert_eq!(flight.world.join(guest("Пушок")), 1);
+            while !flight.mission().is_open(stations[0]) {
+                let station = flight.open()[0];
+                flight.visit(station);
+            }
+            let pits = flight.mission().pits();
+            for (&station, x) in stations.iter().zip(pits) {
+                let top = i32::from(flight.world.land.surface[x as usize]);
+                let is_open = |&y: &i32| !flight.world.space().def(x, y).solid;
+                let bottom = (top..top + 6).rev().find(is_open).expect("яма");
+                flight.world.pass_turn(1);
+                flight
+                    .world
+                    .hero
+                    .teleport(center((x, bottom)).offset(0., -3.));
+                flight.world.share_turn();
+                flight.visit(station);
+                flight.world.pass_turn(1);
+                let (x, y) = cell_of(flight.world.hero.position);
+                let space = flight.world.space();
+                assert!(space.def(x, y + 1).solid, "{chapter:?} {cargo:?}");
+                assert!((y - 6..=y).all(|y| !space.def(x, y).solid), "{station:?}");
+                flight.world.share_turn();
             }
         }
     }

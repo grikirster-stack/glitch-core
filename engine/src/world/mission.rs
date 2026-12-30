@@ -43,6 +43,9 @@ const CREW: f64 = 136.0;
 const CATCH_UP: f64 = 190.0;
 /// Первый держится на таком расстоянии от котика, каждый следующий — ещё на столько же дальше.
 const SPACE: f64 = 9.0;
+/// Сани у станции, если до неё не больше стольких пикселей. E достаёт на три клетки, а сани идут следом за котиком, и
+/// от той же E они оказывались «ещё далеко».
+const LOADS: f64 = REACH + SLACK + 2.0 * SPACE;
 /// Котик дома, если до печки не больше стольких пикселей.
 const HOME: f64 = 56.0;
 /// Пробная тень выходит в стольких клетках от котика и бродит не дольше стольких секунд.
@@ -374,8 +377,10 @@ pub fn look_of(station: Station) -> Option<Look> {
         Station::Table => NPCS[ELDER].look,
         Station::Ryzh => NPCS[SMITH].look,
         Station::Ember => NPCS[SCOUT].look,
-        Station::Iva => 0x8642,
-        Station::Tisha => 0xb652,
+        // В Godot оба рыжие, как Рыжик, и друг от друга их не отличить. Ива лиловая, с бантиком — это она вязала
+        // ленточки — и с почтовой сумкой, а Тиша полосатый.
+        Station::Iva => 0x1109,
+        Station::Tisha => 0x0008,
         _ => return None,
     };
     Some(Look(look))
@@ -903,6 +908,38 @@ impl GameWorld {
         Some((stop, self.stop_place(stop)?))
     }
 
+    /// Отвечает ли сейчас прибор этой остановки.
+    fn is_ready(&self, mission: &Mission, stop: Stop) -> bool {
+        match stop {
+            Stop::Station(station) => mission.is_open(station) && !mission.is_open_air(station),
+            Stop::Crate => self.can_swap_crate(),
+            Stop::Sled => mission.has_sled(),
+        }
+    }
+
+    /// Показали ли пальцем на остановку, до которой E не достаёт: на прибор, на котика у метки или на стрелку над ним.
+    pub fn is_far_stop(&self, at: Vec2) -> bool {
+        const ARROW: f64 = 38.0;
+        let has_landed = |mission: &&Mission| {
+            mission.chapter == Chapter::Launch && self.land.biome == Biome::Snow
+        };
+        let Some(mission) = self.running().filter(|mission| !has_landed(mission)) else {
+            return false;
+        };
+        let stations = mission.chapter.book().spots.iter();
+        let stations = stations.map(|spot| Stop::Station(spot.station));
+        let mut stops = stations.chain([Stop::Crate, Stop::Sled]);
+        stops.any(|stop| {
+            let place = self.stop_place(stop);
+            place.is_some_and(|place| {
+                let aside = at - place;
+                let is_there = aside.x().abs() <= TILE && (-ARROW..=TILE).contains(&aside.y());
+                let is_far = place.distance_to(self.hero.position) >= REACH;
+                is_there && is_far && self.is_ready(mission, stop)
+            })
+        })
+    }
+
     /// Нажать кнопку прибора. `version` — каким его видел котик: пока он думал, друг мог нажать раньше.
     /// `true` — дело сделано.
     pub(super) fn press_dial(
@@ -918,11 +955,7 @@ impl GameWorld {
         }) else {
             return false;
         };
-        let is_open = match stop {
-            Stop::Station(station) => mission.is_open(station) && !mission.is_open_air(station),
-            Stop::Crate => self.can_swap_crate(),
-            Stop::Sled => mission.has_sled(),
-        };
+        let is_open = self.is_ready(mission, stop);
         let device = mission.device(stop);
         let place = self.stop_place(stop).filter(|_| is_open);
         let Some(at) = place.filter(|&at| {
@@ -933,7 +966,7 @@ impl GameWorld {
         };
         let sled = mission.party.first();
         let refusal = match device {
-            Device::Load if sled.is_none_or(|sled| sled.distance_to(at) > REACH) => {
+            Device::Load if sled.is_none_or(|sled| sled.distance_to(at) > LOADS) => {
                 Some("Сани ещё далеко. Приведи их сюда и попробуй снова.")
             }
             Device::Trial if mission.trial.is_some() => Some("Тень ещё здесь. Прогони её!"),
