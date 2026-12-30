@@ -4,7 +4,7 @@ use mur_glitch_core::{
     chat::Mode,
     room::Fixture,
     skills::Skills,
-    world::{Arrival, Departure, Purse, Shut, WorldFile, WorldId},
+    world::{Arrival, Departure, Purse, Shut, Trade, WorldFile, WorldId},
 };
 use std::sync::{Arc, Mutex};
 
@@ -134,6 +134,7 @@ fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
         players: 0,
         seats: 8,
         rests: None,
+        trade: Trade::default(),
     }
 }
 

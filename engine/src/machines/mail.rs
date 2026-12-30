@@ -17,7 +17,7 @@ use crate::{
     math::{round, sin},
     terrain::Biome,
     world::{
-        work::{Offer, Pad},
+        work::{Address, Offer, Pad},
         GameWorld,
     },
 };
@@ -145,7 +145,8 @@ impl Pen<'_> {
     }
 
     /// Строка доски: край, вещь и сколько её, справа рыбки. Зелёная — вещи уже в сундуке, жёлтая — они в
-    /// хозяйстве, осталось донести. Цена зелёная — платят больше обычного, красная — меньше.
+    /// хозяйстве, осталось донести. Цена зелёная — платят больше обычного, красная — меньше. У заказа из
+    /// другого мира над краем звёздочка, а перед рыбками — вещь, которой доплатит его сосед.
     fn offer(&mut self, album: &Album, offer: &Offer, (left, top): (f32, f32)) {
         let canvas = &mut *self.canvas;
         let lies = match offer {
@@ -158,12 +159,22 @@ impl Pen<'_> {
         if let Some(color) = lies {
             canvas.rect(Rect::new(left + 1., top, WIDE - 2., ROW - 1.), color);
         }
-        land_mark(canvas, (left + 2., top + 4.), offer.parcel.to);
+        land_mark(canvas, (left + 2., top + 4.), offer.land);
+        if matches!(offer.parcel.to, Address::World(_)) {
+            for (x, y, wide) in [(6., 0., 1.), (5., 1., 3.), (5., 2., 1.), (7., 2., 1.)] {
+                canvas.rect(Rect::new(left + x, top + y, wide, 1.), GOLD);
+            }
+        }
         let place = Rect::new(left + 11., top, 16., 16.);
         let whole = Rect::new(0., 0., 16., 16.);
         canvas.region(album.icon(offer.parcel.item), place, whole, Rgba::WHITE);
         let count = format!("{}", offer.parcel.count);
         plates::write(canvas, (left + 29., top + 3.), &count, OUTLINE);
+        if let Some(barter) = offer.parcel.barter {
+            let place = Rect::new(left + 44., top + 2., 12., 12.);
+            canvas.rect(place, GOLD.alpha(0.5));
+            canvas.region(album.icon(barter.item), place.grow(-1.), whole, Rgba::WHITE);
+        }
         let price = format!("{}", offer.parcel.price);
         let x = left + WIDE - 3. - plates::width(&price);
         let color = match offer.price {

@@ -97,6 +97,7 @@ macro_rules! own {
             fireworks: _,
             voyage: _,
             sisters: _,
+            outbox: _,
             mission: _,
             diary: _,
             home: _,

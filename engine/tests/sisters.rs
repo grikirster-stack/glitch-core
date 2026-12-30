@@ -10,8 +10,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Arrival, Crossing, Departure, GameWorld, Hitch, Input, Player, Port, Purse, Shut, Sister,
-        Turn, VoyageEvent, WorldFile, WorldId, STEP,
+        Arrival, Crossing, Departure, GameWorld, Hitch, Input, Letter, Load, Player, Port, Purse,
+        Shut, Sister, Trade, Turn, VoyageEvent, WorldFile, WorldId, STEP,
     },
 };
 
@@ -38,6 +38,7 @@ fn sister(name: &str, title: &str, biome: Biome) -> Sister {
         players: 0,
         seats: 8,
         rests: None,
+        trade: Trade::default(),
     }
 }
 
@@ -432,8 +433,12 @@ fn a_hold_carries_what_the_backpack_cannot() {
 
     // Груз вернулся, пока её не было: отсек ждёт, и о нём скажут, когда она зайдёт.
     let strange = Stack::new(Item::CUSTOM_0, 4);
-    let load = [cargo.clone(), vec![strange]].concat();
-    turn(&mut world, vec![Crossing::Cargo(MURA, load)], &[]);
+    let back = Letter {
+        from: id("murgrad"),
+        title: "Мурград".into(),
+        load: Load::Cargo(MURA, [cargo.clone(), vec![strange]].concat()),
+    };
+    turn(&mut world, vec![Crossing::Letter(back)], &[]);
     let is_cargo = |line: &String| line.contains("трюме");
     assert!(!live(&mut world, 3.).iter().any(is_cargo));
     assert_eq!(world.voyage.hold_of(MURA), cargo, "чужие блоки не берут");

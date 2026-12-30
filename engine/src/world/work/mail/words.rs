@@ -2,7 +2,7 @@
 
 use super::{
     dawn::{Dawn, Trouble},
-    Offer, Parcel, Service,
+    Address, Offer, Parcel, Service,
 };
 use crate::{
     catalog::{
@@ -11,8 +11,9 @@ use crate::{
     },
     terrain::Biome,
     world::{
-        voyage::words::land,
+        voyage::{post::Barter, words::land},
         work::{words::fishes, GameWorld},
+        WorldId,
     },
 };
 use alloc::{format, string::String, vec::Vec};
@@ -110,28 +111,50 @@ pub(super) fn closed(service: Service) -> &'static str {
     }
 }
 
-impl Parcel {
-    /// Кому посылка: «Снегу».
-    pub(in crate::world::work) fn receiver(&self) -> &'static str {
-        names(self.to)[0]
-    }
-}
-
 impl GameWorld {
+    /// Кому посылка и откуда письмо: «Снегу» и «Снега», «Миру «Космосклон»» и «мира «Космосклон»».
+    pub(in crate::world::work) fn mail_names(&self, to: Address) -> [String; 2] {
+        match to {
+            Address::Land(land) => names(land).map(Into::into),
+            Address::World(id) => {
+                let name = self.port_name(id.into());
+                [format!("Миру «{name}»"), format!("мира «{name}»")]
+            }
+        }
+    }
+
+    /// Как зовут соседа того мира. `None` — неизвестно.
+    fn far_keeper(&self, id: WorldId) -> Option<&str> {
+        let keeper = &*self.sister(id)?.trade.keeper;
+        (!keeper.is_empty()).then_some(keeper)
+    }
+
+    /// Письмо соседа другого мира: они тоже идут по кругу.
+    pub(super) fn world_letter(&self, id: WorldId, turn: i64) -> String {
+        let keeper = self.far_keeper(id).unwrap_or("Сосед");
+        match turn.rem_euclid(4) {
+            0 => format!("{keeper}: спасибо! Посылка уже в деле."),
+            1 => format!("{keeper} передаёт привет: всё пригодилось."),
+            2 => format!("{keeper} говорит «Мяу!» — это значит «спасибо»."),
+            _ => "Твоя посылка уже на месте — прилетай посмотреть!".into(),
+        }
+    }
+
     /// Что сказать хозяину на рассвете (`MailPad.dawn_text`).
     pub(super) fn dawn_words(&self, dawn: &Dawn) -> Option<String> {
         let mut said = Vec::new();
         if let Some(fish) = dawn.back {
             said.push(format!("Почтовая ракета вернулась: {}.", fishes(fish)));
         }
-        if let Some((land, letter)) = dawn.letter {
-            let [_, from] = names(land);
+        if let Some((from, letter)) = &dawn.letter {
+            let [_, from] = self.mail_names(*from);
             said.push(format!("Письмо из {from}: «{letter}»"));
         }
         if !dawn.sent.is_empty() {
             let sent = dawn.sent.iter().map(|parcel| {
                 let order = self.order_words(parcel.item, parcel.count);
-                format!("{} — {order}", parcel.receiver())
+                let [to, _] = self.mail_names(parcel.to);
+                format!("{to} — {order}")
             });
             let sent: Vec<String> = sent.collect();
             let sent = sent.join(", ");
@@ -199,7 +222,8 @@ impl GameWorld {
         } else {
             String::from("положи в сундук рядом")
         };
-        let (to, order) = (offer.parcel.receiver(), self.order_words(item, count));
+        let [to, _] = self.mail_names(offer.parcel.to);
+        let order = self.order_words(item, count);
         let pay = fishes(offer.parcel.price);
         let mut said = Vec::from([format!("{to} нужно: {order} — заплатят {pay}, {place}.")]);
         match offer.price {
@@ -209,6 +233,17 @@ impl GameWorld {
         }
         if super::is_potion(item) && !offer.is_ready {
             said.push("Зелье варят в котле: рецепт этого края уже найден.".into());
+        }
+        if let Address::World(id) = offer.parcel.to {
+            let keeper = self.far_keeper(id);
+            let keeper = keeper.map_or_else(String::new, |keeper| format!(" — {keeper}"));
+            said.push(format!(
+                "Это настоящий мир: посылку получит его сосед{keeper}."
+            ));
+        }
+        if let Some(Barter { item, count, .. }) = offer.parcel.barter {
+            let goods = self.order_words(item, count);
+            said.push(format!("И ещё пришлют из его излишков: {goods}."));
         }
         if item == Item::COAL && !offer.is_ready {
             said.push(format!("Ракете на старт нужно ещё {MAIL_FUEL} угля."));

@@ -3,7 +3,7 @@
 
 use super::{
     siege::{FILL, RANKS},
-    Answer, GameWorld, Hitch, Port, Shut, Voyage, VoyageEvent, STORE,
+    Answer, GameWorld, Hitch, Port, Shut, Sister, Voyage, VoyageEvent, STORE,
 };
 use crate::{
     catalog::Item,
@@ -14,6 +14,9 @@ use crate::{
     world::{purse::LAP, work::words::plural},
 };
 use alloc::{format, string::String, vec::Vec};
+
+/// Миров в книге миров — не больше.
+const BOOK: usize = 4;
 
 /// Имя края на доске и на карте и что там есть (`Biomes.NAMES`, `BLURBS`).
 pub(in crate::world) fn land(land: Biome) -> [&'static str; 2] {
@@ -87,12 +90,32 @@ impl GameWorld {
             Some(Port::World(id)) => self.sister(id),
             _ => None,
         };
+        let asks = sister.map_or(&[][..], |sister| &sister.trade.asks);
+        if !asks.is_empty() {
+            let asks = self.parcel_words(asks);
+            return format!(
+                "Летим в соседний мир. Там ждут: {asks} — это отправляют почтовой ракетой. Летят те, кто в кабине; \
+                 рюкзак там свой."
+            );
+        }
         let blurb = sister.map_or("", |sister| land(sister.biome)[1]);
         format!("Летим в соседний мир. Там: {blurb}. Летят те, кто в кабине; рюкзак там свой.")
     }
 
+    /// Книга миров: чего ждут соседи других миров, по строке на мир (`Voyage.book_rows`). Кто спит, тому сейчас ничего не
+    /// послать.
+    pub(in crate::world) fn far_asks(&self) -> Vec<String> {
+        let waits = |sister: &&Sister| sister.rests.is_none() && !sister.trade.asks.is_empty();
+        let worlds = self.sisters.iter().filter(waits).take(BOOK);
+        let words = worlds.map(|sister| {
+            let asks = self.parcel_words(&sister.trade.asks);
+            format!("«{}» — {asks}", sister.name)
+        });
+        words.collect()
+    }
+
     /// «Уголь ×20, Камень ×40».
-    fn parcel_words(&self, parts: &[(Item, u32)]) -> String {
+    pub(in crate::world) fn parcel_words(&self, parts: &[(Item, u32)]) -> String {
         let words = parts.iter().map(|&(item, count)| {
             let name = self.catalog.item_name(item);
             format!("{name} ×{count}")

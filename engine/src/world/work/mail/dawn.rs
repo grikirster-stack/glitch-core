@@ -3,7 +3,7 @@
 
 use super::{
     super::{household::Missed, GameWorld},
-    drip_share, is_potion, launch_fuel, payout, words, Parcel,
+    drip_share, is_potion, launch_fuel, payout, words, Address, Parcel, BOARD,
 };
 use crate::{
     brew,
@@ -16,7 +16,7 @@ use crate::{
     terrain::Biome,
     world::building::is_fair_neighbor,
 };
-use alloc::vec::Vec;
+use alloc::{string::String, vec::Vec};
 
 /// Первую посылку соседа собирают по заказам не старше стольких дней.
 const DAYS_BACK: i64 = 40;
@@ -25,7 +25,7 @@ const DAYS_BACK: i64 = 40;
 #[derive(Default)]
 pub(super) struct Dawn {
     pub back: Option<i32>,
-    pub letter: Option<(Biome, &'static str)>,
+    pub letter: Option<(Address, String)>,
     pub sent: Vec<Parcel>,
     /// Края, которым посылка улетела впервые.
     pub first: Vec<Biome>,
@@ -71,14 +71,15 @@ impl GameWorld {
             mail.waiting = mail.waiting.saturating_add(due);
             dawn.back = Some(due);
             let is_brew = core::mem::take(&mut mail.brewed);
-            dawn.letter = core::mem::take(&mut mail.from).first().map(|&land| {
-                let turn = mail.trust(land).unwrap_or(1) - 1;
-                let words = if is_brew {
-                    words::BREW_LETTER
-                } else {
-                    words::letter(land, turn)
+            let from = core::mem::take(&mut mail.from).first().copied();
+            let from = from.map(|from| (from, mail.trust(from).unwrap_or(1) - 1));
+            dawn.letter = from.map(|(from, turn)| {
+                let words = match from {
+                    Address::Land(_) if is_brew => words::BREW_LETTER.into(),
+                    Address::Land(land) => words::letter(land, turn).into(),
+                    Address::World(id) => self.world_letter(id, turn),
                 };
-                (land, words)
+                (from, words)
             });
         }
         let mail = self.mail_mut(owner);
@@ -106,6 +107,7 @@ impl GameWorld {
         }
         let seed = self.mail_seed(owner, day);
         let is_known = self.secret.known;
+        let sisters = self.sisters.clone();
         let sent: Vec<Item> = dawn.sent.iter().map(|parcel| parcel.item).collect();
         let mail = self.mail_mut(owner);
         if is_new {
@@ -114,6 +116,13 @@ impl GameWorld {
             mail.sway_demand(home, &sent);
         }
         mail.parcels = mail.draw_parcels(seed, home);
+        // Последний заказ уступает место соседу другого мира, если он чего-то ждёт.
+        let lands = &mail.parcels[..mail.parcels.len().min(BOARD - 1)];
+        let taken: Vec<Item> = lands.iter().map(|parcel| parcel.item).collect();
+        if let Some(parcel) = mail.world_parcel(&sisters, seed, &taken) {
+            mail.parcels.truncate(BOARD - 1);
+            mail.parcels.push(parcel);
+        }
         // Рецепт края найден — раз в несколько дней первый край просит зелья вместо своего.
         let is_brew_due = mail.potion < 0 || day - mail.potion >= MAIL_POTION_EVERY.into();
         if let Some(first) = mail.parcels.first_mut().filter(|_| is_known && is_brew_due) {
@@ -156,13 +165,15 @@ impl GameWorld {
             item,
             count,
             price,
+            ..
         } in &dawn.sent
         {
             self.draw_from(chests, item, count);
             let mail = self.mail_mut(owner);
             mail.due += payout(price, mail.demand(item));
-            if mail.note_parcel(to) && !dawn.first.contains(&to) {
-                dawn.first.push(to);
+            // Отметки в книге товаров — только за края.
+            if let (true, Address::Land(land)) = (mail.note_parcel(to), to) {
+                dawn.first.push(land);
             }
             if mail.from.is_empty() {
                 mail.brewed = is_potion(item);
@@ -178,6 +189,8 @@ impl GameWorld {
     /// Ракета улетела или вернулась: видно, слышно, и хозяину — строка.
     pub(super) fn greet_rocket(&mut self, i: usize, owner: i64, dawn: &Dawn) {
         let leaves = !dawn.sent.is_empty();
+        let nick = self.pad_mut(i).nick.clone();
+        self.post_parcels(owner, &nick, dawn);
         if leaves || dawn.back.is_some() {
             let pad = self.pad_mut(i);
             (pad.flight, pad.rises) = (1., leaves);

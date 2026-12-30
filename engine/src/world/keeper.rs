@@ -12,6 +12,7 @@ mod gel;
 mod rules;
 mod save;
 mod shelf;
+mod trade;
 mod trip;
 mod words;
 

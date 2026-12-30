@@ -219,6 +219,7 @@ impl GameWorld {
             String::new()
         };
         let order = self.order_words(parcel.item, parcel.count);
+        let [to, _] = self.mail_names(parcel.to);
         let price = match offer.price {
             Ordering::Greater => " ▲",
             Ordering::Less => " ▼",
@@ -233,7 +234,7 @@ impl GameWorld {
             count: format!("{}{price}", fishes(parcel.price)),
             ..Row::new(
                 parcel.item,
-                parcel.receiver(),
+                to,
                 format!("{order} — {lies}{fuel}"),
                 mark,
             )

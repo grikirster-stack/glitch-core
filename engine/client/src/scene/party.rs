@@ -476,7 +476,7 @@ impl Scene {
                 // Это мир скажет сам.
                 Crossing::Notice(_) | Crossing::Tell(..) => continue,
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
-                Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Cargo(..) => continue,
+                Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Letter(_) => continue,
             };
             self.say(&words);
         }
