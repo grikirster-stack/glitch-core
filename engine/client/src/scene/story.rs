@@ -93,7 +93,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
         let mut led = self.story.party.iter();
         let mut names = Vec::new();
-        for cat in props::draw(sketch, &self.world, age) {
+        for cat in props::draw(sketch, &self.world, age, props::SMITHY) {
             let walk = if cat.is_led { led.next() } else { None };
             let Some(look) = look_of(cat.station) else {
                 continue;

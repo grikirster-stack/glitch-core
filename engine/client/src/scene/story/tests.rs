@@ -4,7 +4,8 @@ use crate::{Action, App, Button, Gamepad, Screen};
 use mur_glitch_core::{
     campaign::Station,
     canvas::Canvas as Sketch,
-    catalog::balance::NIGHT_END,
+    catalog::{balance::NIGHT_END, Item},
+    inventory::Stack,
     world::{Alarm, Stop},
 };
 use std::{fs, path::PathBuf};
@@ -187,7 +188,10 @@ fn the_names_of_the_led_cats_never_run_together() {
         for (i, plate) in plates.iter().enumerate() {
             assert!(shown[i].0.x() == at(i).x(), "над своим котиком");
             let mut rest = plates[..i].iter();
-            assert!(!rest.any(|other| other.intersects(*plate)), "{gap}: {plates:?}");
+            assert!(
+                !rest.any(|other| other.intersects(*plate)),
+                "{gap}: {plates:?}"
+            );
         }
         assert!(gap < 60. || shown.iter().all(|(at, _)| at.y() == 300.));
     }
@@ -241,6 +245,21 @@ fn a_chapter_greets_the_morning_without_the_totals_of_the_day() {
     assert!(trip.said(&format!("День {}.", day + 1)) && !trip.said("За день"));
     let scene = trip.scene();
     assert!(scene.world.day_report().is_none() && scene.recap_area().is_none());
+}
+
+/// В главе говорит она сама: рассказ о каждой новой вещи вытеснил бы её слова из ленты.
+#[test]
+fn a_chapter_tells_no_tales_about_every_thing() {
+    let news = |trip: &mut Trip| {
+        let feed = trip.scene().notes.notes().len();
+        trip.scene().world.bag.slots[8] = Stack::new(Item::CRYSTAL, 3);
+        trip.live(0.5);
+        trip.scene().notes.notes().len() - feed
+    };
+    let mut trip = Trip::new("tales", Device::Keys);
+    trip.app.begin_flight(Chapter::Radio);
+    trip.live(0.5);
+    assert_eq!(news(&mut trip), 0);
 }
 
 #[test]

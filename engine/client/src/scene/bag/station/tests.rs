@@ -306,6 +306,55 @@ fn a_finger_presses_buttons_and_misses_do_nothing() {
     assert!(trip.scene().station.is_none());
 }
 
+/// Рисунок слушается и сам: кружок идёт по карте туда, куда показали, шаг за шагом. Кнопка его останавливает.
+#[test]
+fn a_finger_on_the_map_walks_there_step_by_step() {
+    let mut trip = Trip::new("points", Hand::Touch);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.skip_to(1, &[Place::Table, Place::Shutter, Place::Puddle]);
+    trip.come(Place::Roof);
+    let scene = trip.scene();
+    scene.open_station(Stop::Station(Place::Roof));
+    let places = scene.station_places(scene.station.as_ref().unwrap());
+    let Places { picture, buttons } = places.unwrap();
+    let Area(x, y, wide, tall) = picture;
+    let size = Vec2::new(wide.into(), tall.into());
+    // Кнопки, которые палец в этой точке рисунка нажмёт за раз.
+    let road = |hands: &Hands, (u, v): (i32, i32)| {
+        poke::presses(Device::Bearing, hands, size, Vec2::new(u.into(), v.into()))
+    };
+    let pressed = |presses: &[usize]| {
+        let mut dial = Dial::default();
+        for &button in presses {
+            dial.press(Device::Bearing, button);
+        }
+        dial
+    };
+    let dots = (0..tall).flat_map(|v| (0..wide).map(move |u| (u, v)));
+    let start = Hands::default();
+    let far = dots.clone().max_by_key(|&dot| road(&start, dot).len());
+    let far = far.unwrap();
+    let there = road(&start, far);
+    assert!(there.len() > 8, "{there:?}");
+    trip.tap((x + far.0, y + far.1));
+    trip.live(0.05);
+    let now = |trip: &mut Trip| trip.scene().dial().unwrap().2;
+    assert_eq!(now(&mut trip), pressed(&there[..1]), "дорогу видно");
+    trip.live(there.len() as f64 * 0.1);
+    assert_eq!(now(&mut trip), pressed(&there));
+
+    // Обратно идти передумали.
+    let mut dots = dots;
+    let home = dots.find(|&dot| road(&start, dot) == [4]).unwrap();
+    let back = road(&now(&mut trip).hands, home);
+    trip.tap((x + home.0, y + home.1));
+    trip.live(0.05);
+    trip.tap(buttons[4].1.middle());
+    trip.live(1.);
+    let way = [&there[..], &back[..1], &[4]].concat();
+    assert_eq!(now(&mut trip), pressed(&way));
+}
+
 #[test]
 fn the_logbook_replaces_the_journal_and_turns_its_pages() {
     let mut trip = Trip::new("logbook", Hand::Keys);

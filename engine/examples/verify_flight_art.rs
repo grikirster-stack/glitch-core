@@ -48,7 +48,7 @@ fn main() {
                 if what == "scenery" {
                     scenery::draw(&mut canvas, world, &hold, age);
                 } else {
-                    let cats = props::draw(&mut canvas, world, age);
+                    let cats = props::draw(&mut canvas, world, age, Vec2::default());
                     check_pins(world, &about);
                     commands += recording.check(&canvas, title(&about));
                     let theirs = recording.variant();

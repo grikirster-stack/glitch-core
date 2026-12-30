@@ -21,6 +21,9 @@ const IRON: Rgba = Rgba::opaque(0x55505C);
 /// Острие стрелки на столько пикселей выше станции, а над двором с зеркалами — ещё выше.
 const TIP: f64 = -28.0;
 const HIGH_TIP: f64 = -58.0;
+/// Окно кузницы висит на её стене, левее метки. В Godot оно стояло прямо на Рыжике, а рисунки сверяются с ним, поэтому
+/// сдвиг задаёт тот, кто рисует.
+pub const SMITHY: Vec2 = Vec2 { x: -35.0, y: -10.0 };
 
 /// Котик главы: у метки, в пути или уже дома.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -62,8 +65,9 @@ fn stage(world: &GameWorld) -> Option<&Mission> {
     (!has_landed).then_some(mission)
 }
 
-/// Все метки главы. Ответ — котики, которых надо поставить рядом с ними.
-pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
+/// Все метки главы. Окно кузницы сдвинуто от своей метки на `window`. Ответ — котики, которых надо поставить рядом с
+/// метками.
+pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64, window: Vec2) -> Vec<Extra> {
     let Some(mission) = stage(world) else {
         return at_home(world);
     };
@@ -94,7 +98,12 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
             found: &mission.found,
             age,
         };
-        canvas.aside(at, |canvas| prop.draw(canvas));
+        let aside = if station == Station::Shutter {
+            window
+        } else {
+            Vec2::default()
+        };
+        canvas.aside(at + aside, |canvas| prop.draw(canvas));
     }
     if let Some(at) = world
         .stop_place(Stop::Crate)

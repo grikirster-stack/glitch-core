@@ -716,6 +716,10 @@ impl Scene {
         if self.window.open {
             self.window.book.refresh(catalog, &known);
         }
+        // В главе говорит она сама: рассказ о каждой вещи вытеснил бы её слова из ленты.
+        if world.is_story() {
+            return;
+        }
         let fresh = known.seen.iter().filter(|&item| !seen.contains(item));
         let fresh: Vec<Item> = fresh.collect();
         // Шкатулка тут же открывается и говорит сама.

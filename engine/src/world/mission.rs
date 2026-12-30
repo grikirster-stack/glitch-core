@@ -43,6 +43,9 @@ const CREW: f64 = 136.0;
 const CATCH_UP: f64 = 190.0;
 /// Первый держится на таком расстоянии от котика, каждый следующий — ещё на столько же дальше.
 const SPACE: f64 = 9.0;
+/// Сани у станции, если до неё не больше стольких пикселей. E достаёт на три клетки, а сани идут следом за котиком, и
+/// от той же E они оказывались «ещё далеко».
+const LOADS: f64 = REACH + SLACK + 2.0 * SPACE;
 /// Котик дома, если до печки не больше стольких пикселей.
 const HOME: f64 = 56.0;
 /// Пробная тень выходит в стольких клетках от котика и бродит не дольше стольких секунд.
@@ -933,7 +936,7 @@ impl GameWorld {
         };
         let sled = mission.party.first();
         let refusal = match device {
-            Device::Load if sled.is_none_or(|sled| sled.distance_to(at) > REACH) => {
+            Device::Load if sled.is_none_or(|sled| sled.distance_to(at) > LOADS) => {
                 Some("Сани ещё далеко. Приведи их сюда и попробуй снова.")
             }
             Device::Trial if mission.trial.is_some() => Some("Тень ещё здесь. Прогони её!"),

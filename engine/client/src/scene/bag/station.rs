@@ -24,7 +24,7 @@ use mur_glitch_core::{
     campaign::{
         chart::{self, Walk},
         picture::{Label, Picture},
-        Device, Dial, Hands,
+        poke, Device, Dial, Hands,
     },
     canvas,
     cat::{self, Mood, Outfit},
@@ -32,6 +32,7 @@ use mur_glitch_core::{
     math::Vec2,
     world::{look_of, name_of, Command, Mission, Stop, STEP},
 };
+use std::collections::VecDeque;
 
 /// Отойти от станции можно на столько пикселей, дальше окно закрывается.
 const AWAY: f64 = 64.;
@@ -43,6 +44,9 @@ const GAP: i32 = 4;
 const FACE: (f64, f64) = (5., 24.);
 /// Столько секунд после открытия полосы E и пробел молчат: их ещё не отпустили, а слов никто не прочёл.
 const LISTEN: f64 = 0.4;
+/// Кружок по карте шагает раз в столько секунд, чтобы дорогу было видно. Не ответил прибор за столько — дальше не идём.
+const PACE: f64 = 0.07;
+const PATIENCE: f64 = 1.0;
 
 /// Показания прибора и его ответ.
 const READOUT: u32 = 0x99e3d8;
@@ -111,6 +115,16 @@ pub(in crate::scene) struct Station {
     rows: usize,
     sketch: canvas::Canvas,
     labels: Vec<Label>,
+    road: Road,
+}
+
+/// Кнопки, которые осталось нажать, чтобы вышло то, что тронули на рисунке.
+#[derive(Default)]
+struct Road {
+    buttons: VecDeque<usize>,
+    /// Сколько секунд назад нажали прошлую и каким по счёту нажатием прибор тогда менялся.
+    age: f64,
+    version: Option<u32>,
 }
 
 /// Кнопка пульта, рисунок и слова на своих местах.
@@ -137,7 +151,11 @@ impl Sheet {
     /// портрет, и имя стоит над словами.
     fn strip(is_talk: bool, rows: usize, phone: bool) -> Self {
         // Пальцу нужны кнопки крупнее, чем мыши. «Закрыть» на телефоне — словом, как в больших окнах.
-        let (button, close) = if phone { (42, (90, 28)) } else { (28, (17, 17)) };
+        let (button, close) = if phone {
+            (42, (90, 28))
+        } else {
+            (28, (17, 17))
+        };
         let (big, words, low) = (2, 32, STAGE.size.1 - 12);
         let top = low - (words + rows as i32 * Self::row(big) + GAP + button);
         let (left, wide) = if is_talk { (152, 456) } else { (284, 324) };
@@ -275,6 +293,7 @@ impl Scene {
             rows,
             sketch: canvas::Canvas::default(),
             labels: Vec::new(),
+            road: Road::default(),
         });
         self.chirp(1.1);
         if self.device == Hand::Gamepad {
@@ -300,6 +319,29 @@ impl Scene {
             self.station = None;
         } else if let Some(station) = &mut self.station {
             station.age += STEP;
+            station.road.age += STEP;
+            self.follow_road();
+        }
+    }
+
+    /// Следующая кнопка дороги по рисунку. По сети ответ на прошлую идёт дольше, и её дожидаются.
+    fn follow_road(&mut self) {
+        let Some(stop) = self.station.as_ref().map(|open| open.stop) else {
+            return;
+        };
+        let version = self.mission().map(|mission| mission.version(stop));
+        let Some(Station { road, .. }) = &mut self.station else {
+            return;
+        };
+        if road.version == version {
+            if road.age >= PATIENCE {
+                road.buttons.clear();
+            }
+        } else if road.age >= PACE {
+            if let Some(button) = road.buttons.pop_front() {
+                (road.age, road.version) = (0., version);
+                self.press_dial(button);
+            }
         }
     }
 
@@ -376,8 +418,15 @@ impl Scene {
         Some(station.sheet.places(device, station.rows, count))
     }
 
-    /// Нажать кнопку пульта.
+    /// Нажать кнопку пульта. Что начали по рисунку, на этом кончилось.
     fn operate(&mut self, button: usize) {
+        if let Some(station) = &mut self.station {
+            station.road = Road::default();
+        }
+        self.press_dial(button);
+    }
+
+    fn press_dial(&mut self, button: usize) {
         let (Some(station), Some(mission)) = (&self.station, self.mission()) else {
             return;
         };
@@ -404,6 +453,10 @@ impl Scene {
             let dial = self.dial();
             let is_refused = dial.is_some_and(|(_, _, dial)| !dial.note.is_empty());
             self.chirp_at(-14., if is_refused { 0.8 } else { 1.15 });
+            // Ящик на дороге подвинул друг.
+            if let Some(station) = self.station.as_mut().filter(|_| is_refused) {
+                station.road.buttons.clear();
+            }
         }
     }
 
@@ -423,10 +476,31 @@ impl Scene {
             .station
             .as_ref()
             .and_then(|open| self.station_places(open));
-        let buttons = places.map_or(Vec::new(), |places| places.buttons);
+        let Some(Places { picture, buttons }) = places else {
+            return;
+        };
         let button = buttons.into_iter().find(|(_, area)| area.holds(at));
         if let Some((button, _)) = button {
             self.operate(button);
+        } else if picture.holds(at) {
+            self.poke_picture(picture, at);
+        }
+    }
+
+    /// Тронули сам рисунок: он нажмёт кнопки за палец.
+    fn poke_picture(&mut self, Area(x, y, wide, tall): Area, at: (i32, i32)) {
+        let Some((_, device, dial)) = self.dial() else {
+            return;
+        };
+        let size = Vec2::new(wide.into(), tall.into());
+        let at = Vec2::new((at.0 - x).into(), (at.1 - y).into());
+        let buttons = poke::presses(device, &dial.hands, size, at);
+        if let Some(station) = self.station.as_mut().filter(|_| !buttons.is_empty()) {
+            station.road = Road {
+                buttons: buttons.into(),
+                age: PACE,
+                version: None,
+            };
         }
     }
 
@@ -658,7 +732,9 @@ impl Scene {
         let options = mission.buttons(stop);
         for (button, area) in places.buttons {
             let words = self.station_label(device, button, options[button]);
-            let is_main = options.len() == 1 || is_map(device) && button + 1 == options.len();
+            // «Начать заново» у ящиков зелёной не бывает: её нажимали, чтобы пойти дальше, а всё вставало как было.
+            let is_answer = is_map(device) && device != Device::Stow;
+            let is_main = options.len() == 1 || is_answer && button + 1 == options.len();
             let colors = if is_main { MAIN } else { BUTTON };
             let is_arrow = is_map(device) && button < 4;
             let most = if is_arrow { 3 } else { big };
