@@ -1,5 +1,8 @@
 //! Весь путь через обычные органы управления, а не вызовы обработчика посадки.
-use super::super::answers::tests::{entry, lens, tap, PORTRAIT};
+use super::super::{
+    answers::tests::{entry, lens, tap, PORTRAIT},
+    NEWS,
+};
 use super::*;
 use crate::{
     scene::{rocket::tests::PLAYER, Trip},
@@ -7,6 +10,7 @@ use crate::{
     Action as Key, Button, Gamepad,
 };
 use mur_glitch_core::{
+    catalog::balance::{NIGHT_END, NIGHT_START},
     echo::song::SCALE,
     telescope::meeting::PLACES,
     world::{save, GameWorld, Memo, Outcome, StoryStep},
@@ -47,20 +51,25 @@ fn shot(trip: &mut Trip, name: &str) {
         .unwrap();
     }
 }
+/// Из линзы — к голосам, а от них на поляну. Полёт начинается именно с кнопки внутри звёзд, а не с нажатия на
+/// голос.
+fn set_off(trip: &mut Trip) {
+    let at = entry(trip);
+    tap(trip, 0, at);
+    let (w, h) = trip.app.frame.size;
+    let [l, t, r, b] = trip.app.frame.insets;
+    let column = ((w - l - r) / 2).min(h - t - b - 48 + 34);
+    let board = (l + column / 2, t + 48 + (h - t - b - 48) / 2);
+    tap(trip, 0, board);
+    assert!(trip.scene().at_meeting());
+}
+
 #[test]
 fn meeting_phone_can_choose_change_its_mind_and_plant_once_after_rotating() {
     let mut trip = lens("meeting-touch", Device::Touch, 0.85, 255);
     let route = trip.scene().world.destination();
     let bag = trip.scene().world.bag.slots.clone();
-    let at = entry(&mut trip);
-    tap(&mut trip, 0, at);
-    // Полёт начинается именно с кнопки внутри звёзд, а не с нажатия на голос.
-    let (w, h) = trip.app.frame.size;
-    let [l, t, r, b] = trip.app.frame.insets;
-    let column = ((w - l - r) / 2).min(h - t - b - 48 + 34);
-    let board = (l + column / 2, t + 48 + (h - t - b - 48) / 2);
-    tap(&mut trip, 0, board);
-    assert!(trip.scene().at_meeting());
+    set_off(&mut trip);
     let center = controls(&mut trip).action.middle();
     tap(&mut trip, 0, center);
     assert_eq!(
@@ -150,6 +159,51 @@ fn meeting_keyboard_and_pad_keep_focus_and_back_out_without_sowing() {
     assert_eq!(trip.scene().world.echo.song.gift, 0);
     trip.press(Key::Use);
     assert_eq!(trip.scene().world.echo.song.gift, SCALE[6]);
+}
+
+/// Котик только сел на поляне, а уже рассвело, и мир записался. Семёрка ждёт, и семечко сажают утром: до следующей
+/// ночи с ним не прогоняют.
+#[test]
+fn the_dawn_does_not_take_the_cat_away_from_the_seven() {
+    let mut trip = lens("meeting-dawn", Device::Touch, 0.85, 255);
+    (trip.app.file, trip.app.first_write) = (trip.app.worlds.join("dawn.mgw"), true);
+    set_off(&mut trip);
+    let scene = trip.scene();
+    (scene.touched, scene.world.clock.time) = (true, NIGHT_END - 0.0001);
+    trip.live(4.);
+    assert!(!trip.scene().world.clock.is_night());
+    assert!(trip.app.file.is_file(), "мир записан");
+    assert!(trip.scene().at_meeting());
+    // Выбрать гряду, дойти и посадить.
+    let center = controls(&mut trip).action.middle();
+    for _ in 0..3 {
+        tap(&mut trip, 0, center);
+        trip.live(2.);
+    }
+    assert_ne!(trip.scene().world.echo.song.gift, 0);
+}
+
+/// Карточка зовёт к линзе ещё засветло, а огоньки видно только ночью. Подождать просят словами, а стемнело — говорят
+/// уже о них, и открывать линзу заново не нужно.
+#[test]
+fn before_dark_the_guide_waits_for_the_seven_with_the_cat() {
+    let mut trip = lens("meeting-dusk", Device::Touch, NIGHT_START - 0.05, 255);
+    let told = |trip: &mut Trip| {
+        let lookout = trip.scene().lookout.as_ref().unwrap();
+        lookout.told().unwrap_or_default().to_owned()
+    };
+    // Сперва — что нового на самой планете.
+    assert_eq!(
+        told(&mut trip),
+        "Бип! У планеты ушки и хвост. Я не сломан: это кошка!"
+    );
+    trip.live(NEWS + 0.1);
+    let waits = "Бип! Семь огоньков загорятся, как стемнеет. Я подожду с тобой.";
+    assert_eq!(told(&mut trip), waits);
+    trip.scene().world.clock.time = NIGHT_START;
+    trip.live(0.1);
+    let lights = "Бип! Новые огоньки в небе: 7 из 7. Первая семёрка на связи.";
+    assert_eq!(told(&mut trip), lights);
 }
 
 /// Что сделали в линзе, узнаёт и «Запись прогона»: каждый шаг истории — один раз, пока линзу не откроют заново.

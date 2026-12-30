@@ -409,6 +409,10 @@ impl Scene {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let status = words::status(&self.world, building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
+        // Семёрка отвечает: новый сигнал подождёт, и забирать ядро незачем.
+        if building.kind == Machine::RainbowCore && self.world.rainbow.concert.is_some() {
+            return status.map(|words| vec![words]);
+        }
         if self.by_touch()
             && target.is_some_and(|t| t.deed == Deed::Launch)
             && self.world.rainbow.hold.is_none()

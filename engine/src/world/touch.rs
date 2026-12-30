@@ -1176,7 +1176,7 @@ impl GameWorld {
         known
     }
 
-    /// Горелка включена, а топка у неё пуста, и в лапе не топливо.
+    /// Топка у горелки пуста, а в лапе не топливо.
     fn is_cold(&self, i: usize) -> bool {
         let held = self.bag.selected_stack().item;
         matches!(
@@ -1190,13 +1190,22 @@ impl GameWorld {
     fn feed_from_bag(&mut self, i: usize) -> Reply {
         let cell = self.buildings[i].cell;
         let coal = Stack::new(Item::COAL, self.bag.count_of(Item::COAL));
-        let taken = self.feed(i, coal);
+        let taken = self.fire_up(i, coal);
         if taken == 0 {
             return Reply::Status(cell);
         }
         self.bag.remove(Item::COAL, taken);
         self.hear_at(cell, Sound::Craft, -12.0, 1.0);
         Reply::Loaded(cell)
+    }
+
+    /// Топливо в пустую топку кладут, чтобы горело: выключенную горелку оно заодно включает. Если же топливо в ней
+    /// уже лежит, её выключили нарочно. В Godot и пустая ждёт, пока щёлкнут рубильником.
+    fn fire_up(&mut self, i: usize, fuel: Stack) -> u32 {
+        if let Work::Burner(burner) = &mut self.buildings[i].work {
+            burner.enabled |= burner.is_out() && !fuel.is_empty() && !self.bell_only;
+        }
+        self.feed(i, fuel)
     }
 
     /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
@@ -1225,7 +1234,7 @@ impl GameWorld {
             let left = self.bag.add(&self.catalog, stack);
             self.spill(left, center((cell.x, cell.y)).offset(0.0, -4.0), false);
         }
-        let taken = self.feed(i, held);
+        let taken = self.fire_up(i, held);
         self.spend(taken);
         if taken > 0 || swapped.is_some() {
             let pitch = if swapped.is_some() { 1.15 } else { 1.0 };
