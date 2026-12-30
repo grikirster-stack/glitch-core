@@ -85,8 +85,9 @@ fn distant_panels_survive_editor_ticks_and_accept_input_without_a_stroke() {
     }
 }
 
+/// Запись окон не закрывает: набирать надпись можно и дальше.
 #[test]
-fn f5_closes_the_panel_and_the_new_letter_survives_restarting_the_workshop() {
+fn f5_leaves_the_panel_open_and_the_new_letter_survives_restarting_the_workshop() {
     let dir = std::env::temp_dir().join(format!("mur-sign-editor-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap().with_device(Device::Keys);
     for action in [
@@ -109,7 +110,7 @@ fn f5_closes_the_panel_and_the_new_letter_survives_restarting_the_workshop() {
     assert!(app.writing_sign());
     app.type_sign('М');
     app.quick_save();
-    assert!(!scene(&app).has_window());
+    assert!(app.writing_sign());
     assert!(!scene(&app).editor.as_ref().unwrap().dirty);
     drop(app);
     let mut app = App::open(&dir).unwrap().at_last_world();

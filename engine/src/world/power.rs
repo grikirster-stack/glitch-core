@@ -382,9 +382,9 @@ impl Burner {
         }
     }
 
-    /// Горелка включена, но гореть в ней нечему.
+    /// Топка пуста, и пламя догорело: гореть нечему, включена горелка или нет.
     pub fn is_out(&self) -> bool {
-        self.enabled && self.left <= 0.0 && self.fuel.is_empty()
+        self.left <= 0.0 && self.fuel.is_empty()
     }
 
     /// Годится ли вещь в топку.

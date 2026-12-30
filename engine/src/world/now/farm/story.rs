@@ -496,12 +496,18 @@ impl GameWorld {
         covers((x, y), &self.hero)
     }
 
-    /// Дорога первого подарка снизу: взять его, посадить, посветить, а раскрылся — отнести лепесток к озеру. `None` —
-    /// росток тянется к лучу, или лапа лепесток уже видела, и дальше к истории зовут как обычно. В Godot и сюда зовут
-    /// только раз в день.
-    pub(super) fn first_light_step(&self, tale: &mut Tale) -> Option<Step> {
-        let is_begun = self.knock.stage >= Stage::Gift && self.hears_knock();
-        if self.bell_only || !is_begun {
+    /// Куда карточка ведёт сама, не дожидаясь минуты и утра. Сперва это дорога первого подарка снизу: взять его, посадить,
+    /// посветить, а раскрылся — отнести лепесток к озеру. А в конце — вечер, когда семёрка ждёт на поляне. `None` — росток
+    /// тянется к лучу, или идти пока некуда, и к истории зовут как обычно. В Godot и сюда зовут только раз в день.
+    pub(super) fn lead_step(&self, tale: &mut Tale) -> Option<Step> {
+        if self.bell_only {
+            return None;
+        }
+        let meeting = self.meeting_step();
+        if meeting.is_some() {
+            return meeting;
+        }
+        if self.knock.stage < Stage::Gift || !self.hears_knock() {
             return None;
         }
         if self.has_bloomed() {

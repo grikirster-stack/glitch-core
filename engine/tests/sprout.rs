@@ -271,3 +271,33 @@ fn an_empty_burner_takes_coal_from_the_bag() {
     godot.0.bag.slots[4] = Stack::new(Item::COAL, 5);
     assert_eq!((godot.press(i), godot.burner(i)), (switched, (0, false)));
 }
+
+/// Пустую горелку когда-то выключили. Уголь её зажигает — и из лапы, и со дна рюкзака: искать рубильник незачем. А с
+/// топливом внутри её выключили нарочно, и она ждёт.
+#[test]
+fn coal_lights_a_burner_that_was_off_and_empty() {
+    let loaded = Some(Reply::Loaded(cell(HOME + 1)));
+    // Где уголь, сколько его уже в топке, игра ли это на Godot — и горит ли она потом.
+    let cases = [
+        (0, 0, false, true),
+        (4, 0, false, true),
+        (0, 2, false, false),
+        (0, 0, true, false),
+    ];
+    for (slot, had, is_godot, burns) in cases {
+        let mut garden = Garden::new();
+        garden.0.bell_only = is_godot;
+        let i = garden.build(Machine::Burner, HOME + 1);
+        let Work::Burner(burner) = &mut garden.0.buildings[i].work else {
+            panic!("это горелка");
+        };
+        burner.enabled = false;
+        garden.0.feed(i, Stack::new(Item::COAL, had));
+        garden.0.bag.slots[slot] = Stack::new(Item::COAL, 5);
+        assert_eq!(garden.press(i), loaded);
+        garden.live(0.2);
+        // Один уголёк уже горит.
+        let left = had + 5 - u32::from(burns);
+        assert_eq!(garden.burner(i), (left, burns), "{slot} {had} {is_godot}");
+    }
+}
