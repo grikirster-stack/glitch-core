@@ -845,7 +845,7 @@ fn number(value: Option<&Variant>) -> i64 {
     }
 }
 
-fn read_json(path: &Path) -> Option<Variant> {
+pub(crate) fn read_json(path: &Path) -> Option<Variant> {
     let mut text = String::new();
     File::open(path)
         .ok()?
@@ -876,7 +876,7 @@ fn read_sanctions(path: &Path, now: i64) -> Option<BTreeMap<String, i64>> {
 }
 
 /// Записать целиком или не записать вовсе: служба читает файл в любой миг.
-fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
     let draft = path.with_extension("tmp");
     fs::write(&draft, text)?;
     fs::rename(&draft, path)

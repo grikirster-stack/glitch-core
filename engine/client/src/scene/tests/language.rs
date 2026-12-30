@@ -86,6 +86,34 @@ fn the_first_plates_of_free_play_speak_the_players_language() {
     }
 }
 
+/// Плашка каждой постройки, которую ставит игрок, — на его языке.
+#[test]
+fn the_plate_of_every_building_speaks_every_language() {
+    let (mut left, mut read) = (Vec::new(), 0);
+    for kind in Item::collection().iter().filter_map(|item| item.machine()) {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = terrace_in("ru", device);
+            let (x, y) = cell_of(scene.world.hero.position);
+            // Росток света сажают только на траву, а его слова — в проверке фермы.
+            if scene.world.build(kind, Cell { x: x + 2, y }).is_err() {
+                continue;
+            }
+            live(&mut scene, 0.1);
+            let said = plate(&scene);
+            read += usize::from(is_russian(&said));
+            for code in LANGUAGES {
+                scene.lang = Lang::from_code(code);
+                let shown = plate(&scene);
+                if is_russian(&shown) {
+                    left.push(format!("{code}: {said} → {shown}"));
+                }
+            }
+        }
+    }
+    assert!(read > 100, "прочитано плашек: {read}");
+    assert!(left.is_empty(), "{}", left.join("\n"));
+}
+
 /// Старый мир достроился, когда его открыли. Игра говорит об этом один раз.
 #[test]
 fn an_older_world_tells_once_what_has_grown_in_it() {

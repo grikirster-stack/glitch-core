@@ -377,3 +377,14 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 Котики Мурграда живут на острове в небе: иди %s по табличкам, у последней лезь вверх по лиане ↑				Kucing-kucing Murgrad tinggal di pulau langit: pergi %s mengikuti papan petunjuk, di papan terakhir panjat sulur ↑	
 # Плашка у таблички соседа мира.
 %s. E - хроника мира. Блоки — в сундук рядом	%s. E - world chronicle. Blocks — into the chest nearby	%s. E - crónica del mundo. Bloques: al cofre de al lado	%s. E - crônica do mundo. Blocos — no baú ao lado	%s. E - kronik dunia. Balok — ke peti di dekatnya	%s. E - dünya tarihçesi. Bloklar — yandaki sandığa
+# Рейсы в миры соседних серверов.
+Рейсы	Flights	Vuelos	Voos	Penerbangan	Seferler
+полон	full	lleno	lotado	penuh	dolu
+Порт: куда летит котолёт	Port: where the catcopter flies	Puerto: adónde vuela el gatocóptero	Porto: para onde voa o gatocóptero	Pelabuhan: ke mana kucingkopter terbang	Liman: kedikopter nereye uçuyor
+Порт: билет на котолёт {done}/{all}	Port: catcopter ticket {done}/{all}	Puerto: billete del gatocóptero {done}/{all}	Porto: passagem do gatocóptero {done}/{all}	Pelabuhan: tiket kucingkopter {done}/{all}	Liman: kedikopter bileti {done}/{all}
+Возвращаемся в мир «{world}»…	Heading back to world “{world}”…	Volviendo al mundo «{world}»…	Voltando ao mundo “{world}”…	Kembali ke dunia “{world}”…	“{world}” dünyasına dönüyoruz…
+Груз в трюме котолёта! Летим в мир «{world}».	The cargo is in the catcopter's hold! Flying to world “{world}”.	¡La carga está en la bodega del gatocóptero! Volamos al mundo «{world}».	A carga está no porão do gatocóptero! Voamos para o mundo “{world}”.	Muatan di palka kucingkopter! Terbang ke dunia “{world}”.	Yük kedikopterin ambarında! “{world}” dünyasına uçuyoruz.
+[E] — красная кнопка: летим в мир «{world}»!	[E] — red button: fly to world “{world}”!	[E] — botón rojo: ¡volamos al mundo «{world}»!	[E] — botão vermelho: voamos para o mundo “{world}”!	[E] — tombol merah: terbang ke dunia “{world}”!	[E] — kırmızı düğme: “{world}” dünyasına uçuyoruz!
+Летим в мир «{world}»! Билет не нужен.	Flying to world “{world}”! No ticket needed.	¡Volamos al mundo «{world}»! No hace falta billete.	Voamos para o mundo “{world}”! Não precisa de passagem.	Terbang ke dunia “{world}”! Tak perlu tiket.	“{world}” dünyasına uçuyoruz! Bilet gerekmez.
+Летим в мир «{world}»! Билет: {cargo}.	Flying to world “{world}”! Ticket: {cargo}.	¡Volamos al mundo «{world}»! Billete: {cargo}.	Voamos para o mundo “{world}”! Passagem: {cargo}.	Terbang ke dunia “{world}”! Tiket: {cargo}.	“{world}” dünyasına uçuyoruz! Bilet: {cargo}.
+Кошелёк не записался — котолёт улетел без тебя	Your purse wasn't saved — the catcopter left without you	El monedero no se guardó: el gatocóptero se fue sin ti	A carteira não foi salva — o gatocóptero partiu sem você	Dompet tak tersimpan — kucingkopter pergi tanpamu	Kesen kaydedilmedi — kedikopter sensiz gitti

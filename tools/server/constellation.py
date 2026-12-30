@@ -264,15 +264,23 @@ def rust_args(config, world):
             f"--folder={home_spec(world.folder)}"]
     if world.seed is not None:
         args.append(f"--seed={world.seed}")
-    if world.world and knows_files(config):
+    if world.world and knows(config, "--world="):
         args.append(f"--world={world.world}")
-    return args + [f"--links={home_spec(config.links)}", f"--link-id={world.id}"]
+    args += [f"--links={home_spec(config.links)}", f"--link-id={world.id}"]
+    if world.public and knows(config, "--link-addr="):
+        args.append(f"--link-addr={world.public}")
+    return args
 
 
-def knows_files(config):
-    """Умеет ли поставленный сервер на Rust --world. Если его ещё нет, поставится свежий, и он умеет."""
+def knows(config, flag):
+    """Знает ли этот флаг поставленный сервер на Rust. Если его ещё нет, поставится свежий, и он знает."""
     build = config.rust_root / "current"
-    return not (build / rust_worlds.BINARY).is_file() or rust_worlds.knows(build, "--world=")
+    return not (build / rust_worlds.BINARY).is_file() or rust_worlds.knows(build, flag)
+
+
+def card(config, world, is_rust):
+    """Карточка мира для соседей. Игра одного движка в миры другого не войдёт, поэтому папки у них разные."""
+    return config.links / ("rust/worlds" if is_rust else "worlds") / f"{world.id}.json"
 
 
 def quoted(args):
@@ -512,7 +520,7 @@ def plan(config, kit):
     if config.on_rust and not (config.rust_root / "current" / rust_worlds.BINARY).is_file():
         steps.append(("сервер", "сборка", f"скачать свежий сервер на Rust в {config.rust_root}"))
     for world in config.on_rust:
-        steps += move_plan(world, knows_files(config))
+        steps += move_plan(world, knows(config, "--world="))
     for world in config.worlds:
         unit_path = config.units / world.unit
         want = unit_text(config, world)
@@ -770,6 +778,8 @@ def apply(config, kit, force=False):
                     if not world.save.is_file():
                         raise RuntimeError(f"{world.unit}: после остановки нет сохранения {world.save}")
                     start_and_check(config, world)
+                # После переезда соседи на прежнем движке не должны звать сюда: «мир спит».
+                card(config, world, not world.is_rust).unlink(missing_ok=True)
             except Exception:
                 # Не вышло: мир, который работал, возвращаем на прежний файл службы.
                 systemctl("stop", world.unit, check=False)
@@ -890,11 +900,11 @@ def show_status(config):
         status = unit_status(world.unit)
         state = "работает" if status["active"] else ("остановлен" if status["loaded"] else "службы нет")
         count = players(world.unit, status)
-        card = config.links / "worlds" / f"{world.id}.json"
-        age = f"карточка {int(now - card.stat().st_mtime)} с назад" if card.is_file() else "карточки нет"
-        if running_program(status) == rust_worlds.BINARY:
-            # Рейсов между мирами на Rust ещё нет, и карточек о себе он не пишет.
-            age = "сервер на Rust"
+        is_rust = running_program(status) == rust_worlds.BINARY
+        path = card(config, world, is_rust)
+        age = f"карточка {int(now - path.stat().st_mtime)} с назад" if path.is_file() else "карточки нет"
+        if is_rust:
+            age = f"сервер на Rust, {age}"
         print(f"{world.id:<16} {state:<11} {running_tag(status) or '—':<9} порт {world.port}  "
               f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
     if config.on_godot:

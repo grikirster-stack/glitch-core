@@ -18,7 +18,7 @@ use crate::{
 use mur_glitch_core::{
     chat::{is_name, Line, Words},
     terrain::Biome,
-    world::{Command, Crossing, GameWorld, Guest, Input, Turn},
+    world::{Arrival, Command, Crossing, GameWorld, Guest, Input, Turn},
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -230,6 +230,8 @@ pub struct Host {
     lines: Vec<(i64, Line)>,
     /// Кого владелец сервера не пускает, по номеру профиля. Решает человек, а не игра.
     barred: Box<dyn Fn(i64) -> bool + Send>,
+    /// Кто из входящих прилетел от соседей, по номеру профиля.
+    arrivals: Box<dyn FnMut(i64) -> Option<Arrival> + Send>,
     /// Кому отказали и почему: пакет с отказом мог потеряться, и тогда на следующий отвечаем тем же.
     refused: VecDeque<(u32, Refusal)>,
     locks: Locks,
@@ -273,6 +275,7 @@ impl Host {
             keeps_text: false,
             lines: Vec::new(),
             barred: Box::new(|_| false),
+            arrivals: Box::new(|_| None),
             refused: VecDeque::new(),
             locks: Locks::default(),
             is_relocked: false,
@@ -356,6 +359,11 @@ impl Host {
             self.dismiss(i);
         }
         gone
+    }
+
+    /// Спрашивать у сервера о каждом, кто входит, не прилетел ли он котолётом. Сам гость сказать такого не может.
+    pub fn meet(&mut self, arrivals: impl FnMut(i64) -> Option<Arrival> + Send + 'static) {
+        self.arrivals = Box::new(arrivals);
     }
 
     /// Событие сервера в ближайший ход: реплика, прошедшая цензора, слова одному котику. Пока все спят, ходов
@@ -630,6 +638,9 @@ impl Host {
                     guest.sewn = Default::default();
                 }
                 self.crossings.push(Crossing::Join(guest.into()));
+                if let Some(arrival) = (self.arrivals)(uid) {
+                    self.crossings.push(Crossing::Arrive(uid, arrival));
+                }
                 self.seats.push(uid);
                 let friend = &mut self.friends[i];
                 (friend.uid, friend.nick, friend.stage) = (uid, nick, Stage::Entering);

@@ -1,18 +1,22 @@
 //! Игра с друзьями (ADR-041). Мир живёт ходами, которые приходят по сети, и у гостя от кнопки до мира
 //! проходит около десятой доли секунды. Поэтому своего котика показываем там, где он окажется, когда мир
 //! дойдёт до последнего ввода. А вещи и постройки — какими их знает мир.
+mod hop;
 mod story;
 #[cfg(test)]
 pub(super) mod tests;
 
 use super::{friends::Friend, look_over, talk::Talks, Scene};
+use hop::{Hop, Landing};
 use mur_glitch_core::{
     cat::patch::Sewn,
     chat::Words,
     fog::Fog,
     minimap::Minimap,
     paws,
-    world::{Command, Crossing, Foresight, GameWorld, Input, Outcome, Turn},
+    world::{
+        Command, Crossing, Foresight, GameWorld, Guest, Input, Outcome, Sister, Turn, FLIGHT, STEP,
+    },
 };
 use mur_glitch_net::{
     own_address, spell, Door, End, Gate, Host, Invite, Link, Next, Passage, Place, Quota, Refusal,
@@ -22,6 +26,8 @@ use std::net::SocketAddr;
 
 /// Столько шагов пробуем вернуться к хозяину, который пропал.
 const PATIENCE: u32 = 60 * 60;
+/// На этой секунде полёта котолёт летит среди звёзд, пока соседний мир не откроет двери.
+const CRUISE: f64 = FLIGHT - 1.;
 
 /// Связь с друзьями и всё, что о них помнит экран.
 pub(crate) struct Party {
@@ -47,6 +53,13 @@ pub(crate) struct Party {
     reports: Quota,
     /// Только вид уже показанной сводки, не её содержание. Для отчёта в этой сессии.
     pub(super) story_greeting: Option<&'static str>,
+    /// Рейс к соседям: связь с прежним сервером закрыта, а новой ещё нет.
+    hop: Option<Box<Hop>>,
+    /// Мир, в который котолёт прилетел. `true` — соседний, `false` — прежний.
+    landing: Option<Box<(GameWorld, Visit, bool)>>,
+    /// Котик улетел, а игра осталась: лететь с незаписанным кошельком нельзя.
+    stays: bool,
+    pub(super) wires: hop::Wires,
 }
 
 /// Видно ли этот мир из других домов.
@@ -92,6 +105,10 @@ impl Party {
             over: None,
             reports: Quota::default(),
             story_greeting: None,
+            hop: None,
+            landing: None,
+            stays: false,
+            wires: hop::wires(),
         }
     }
 
@@ -211,6 +228,79 @@ impl Scene {
         party.is_some_and(|party| matches!(party.link, Link::Visit(_)))
     }
 
+    /// Куда улетел котик, а игра ещё нет.
+    pub(crate) fn departure(&self) -> Option<Sister> {
+        let party = self.party.as_ref()?;
+        let to = self
+            .world
+            .flown
+            .filter(|_| party.hop.is_none() && !party.stays)?
+            .to;
+        self.world.sister(to).cloned()
+    }
+
+    /// Лететь за котиком. Здешний котик ждёт у дверцы, а в тот мир игра приходит из профиля, как из меню.
+    pub(crate) fn depart(&mut self, to: &Sister, me: Guest, secret: u64) {
+        let from = self.world.title.clone();
+        let Some(party) = &mut self.party else { return };
+        let Link::Visit(visit) = &party.link else {
+            return;
+        };
+        let home = visit.host();
+        party.link.leave();
+        let wires = std::mem::replace(&mut party.wires, hop::wires());
+        party.hop = Some(Hop::new(to, from, home, (me, secret), wires).into());
+    }
+
+    /// Котолёт улетел без этой игры, и её котик остался у дверцы.
+    pub(crate) fn stay(&mut self, why: &str) {
+        if let Some(party) = &mut self.party {
+            party.stays = true;
+        }
+        self.warn(why);
+    }
+
+    /// Мир, в который прилетели. Прежний этому экрану больше не нужен.
+    pub(crate) fn take_landing(&mut self) -> Option<Box<(GameWorld, Visit, bool)>> {
+        self.party.as_mut()?.landing.take()
+    }
+
+    /// Котолёт сел: звёзды гаснут, и видно, что это за мир.
+    pub(crate) fn touch_down(&mut self, came: bool) {
+        self.descent = Some(CRUISE);
+        self.steam.land();
+        let title = &self.world.title;
+        if came {
+            self.say(&format!("Посадка! Это мир «{title}»."));
+            self.say(
+                "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
+            );
+        } else {
+            self.say("Соседний мир не ответил — котолёт вернулся.");
+        }
+    }
+
+    /// Что написано под звёздами, пока летим к соседям. `None` — летит сам мир или никто.
+    pub(super) fn hop_words(&self) -> Option<String> {
+        Some(self.party.as_ref()?.hop.as_ref()?.words())
+    }
+
+    /// Шаг рейса к соседям. Прежний мир стоит, движутся только звёзды.
+    fn fly_on(&mut self) {
+        let Some(party) = &mut self.party else { return };
+        let Some(hop) = &mut party.hop else { return };
+        let time = self.world.voyage.flight.unwrap_or(CRUISE);
+        self.world.voyage.flight = Some((time + STEP).min(CRUISE));
+        match hop.step() {
+            Some(Landing::World(bytes, visit, came)) => match GameWorld::from_snapshot(&bytes) {
+                Some(world) => party.landing = Some((world, visit, came).into()),
+                None => party.over = Some(End::Silent),
+            },
+            Some(Landing::Lost(end)) => party.over = Some(end),
+            None => {}
+        }
+    }
+
     /// Почему игра в гостях кончилась.
     pub(crate) fn farewell(&self) -> Option<End> {
         self.party.as_ref()?.over
@@ -260,6 +350,10 @@ impl Scene {
         let Some(party) = &mut self.party else {
             return false;
         };
+        if party.hop.is_some() {
+            self.fly_on();
+            return false;
+        }
         party.watch_door();
         let deeds = std::mem::take(&mut party.deeds);
         party.link.step(input, deeds, party.unix);
@@ -355,8 +449,14 @@ impl Scene {
 
     /// Кто пришёл и кто ушёл. Спрашиваем до хода: ушедшего мир потом не вспомнит.
     fn meet_crossings(&mut self, turn: &Turn) {
+        // О том, кто прилетел от соседей, скажет сам мир.
+        let flew = |uid| {
+            let mut crossings = turn.crossings.iter();
+            crossings.any(|crossing| matches!(crossing, Crossing::Arrive(who, _) if *who == uid))
+        };
         for crossing in &turn.crossings {
             let words = match crossing {
+                Crossing::Join(guest) if flew(guest.uid) => continue,
                 Crossing::Join(guest) => {
                     // Друг тут уже что-то построит, поэтому край пора хранить, даже если хозяин лишь гуляет.
                     self.touched = true;
@@ -366,11 +466,16 @@ impl Scene {
                     let Some(who) = self.world.seat_of(*uid) else {
                         continue;
                     };
-                    format!("{} выходит из игры", self.world.nick_of(who))
+                    let (nick, flown) = (self.world.nick_of(who), self.world.departure_of(who));
+                    match flown.and_then(|flown| self.world.sister(flown.to)) {
+                        Some(sister) => format!("{nick} летит в мир «{}».", sister.name),
+                        None => format!("{nick} выходит из игры"),
+                    }
                 }
                 // Это мир скажет сам.
                 Crossing::Notice(_) | Crossing::Tell(..) => continue,
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
+                Crossing::Worlds(_) | Crossing::Arrive(..) => continue,
             };
             self.say(&words);
         }
