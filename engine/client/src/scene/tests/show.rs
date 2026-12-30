@@ -85,7 +85,7 @@ fn the_final_viewer_opens_a_pattern_once_and_a_locked_file_can_be_retried() {
             step(&mut scene, npc);
             app.finish_show(&mut scene);
         }
-        let (_, score, _) = worlds::atelier::for_editor(&own, None).unwrap();
+        let score = worlds::atelier::for_editor(&own, None).unwrap().score;
         assert_eq!(score.thanks, day * viewers as i64);
         assert_eq!(score.guides.biomes().collect::<Vec<_>>(), ["meadow"]);
         assert_eq!(fanfares(&scene), usize::from(day == 1));

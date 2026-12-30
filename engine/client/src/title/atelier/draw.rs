@@ -31,32 +31,79 @@ const COLORS: [&str; 16] = [
     "Коричневый",
     "Персиковый",
 ];
-const CLOTH: u32 = 0x232b3e;
+pub(super) const CLOTH: u32 = 0x232b3e;
 const NIGHT: u32 = 0x0c1424;
 
-pub(super) fn rect(spot: Spot) -> Rect {
-    let grid = |x, y, i: i32, cols, side| (x + i % cols * side, y + i / cols * side, side, side);
-    match spot {
-        Cell(i) => grid(24, 58, i as i32, 8, 34),
-        Swatch(i) => grid(312, 84, i32::from(i), 4, 38),
-        Tab(Chest) => (136, 16, 78, 35),
-        Tab(Hat) => (218, 16, 78, 35),
-        Guide => (478, 16, 138, 35),
-        Wear(i) => (490 + i as i32 * 40, 218, 36, 36),
-        Spool => (306, 267, 164, 34),
-        Shine => (478, 267, 138, 34),
-        Clear => (24, 304, 108, 37),
-        Crew => (136, 304, 88, 37),
-        Back => (228, 304, 68, 37),
+pub(super) fn button(c: &mut Canvas<'_>, area: Rect, name: &str, on: bool, hot: bool, fill: u32) {
+    let name = c.lang.shown(name).into_owned();
+    let edge = if hot {
+        MINT
+    } else if on {
+        GOLD
+    } else {
+        BORDER
+    };
+    let fill = if hot {
+        crate::title::shade(true, false)
+    } else {
+        fill
+    };
+    panel(c, area, edge, fill);
+    let (x, y, w, h) = area;
+    let ink = if on { GOLD } else { TEXT };
+    centered(c, x + w / 2, y + (h - 7) / 2, 1, &name, ink);
+}
+
+/// Строка под холстом: что сейчас происходит или что делать дальше.
+pub(super) fn note(c: &mut Canvas<'_>, words: &str, color: u32) {
+    // Заметки ателье ядро и клиент пишут по-русски: здесь они на языке игрока.
+    let words = c.lang.shown(words);
+    panel(c, (306, 305, 310, 36), BORDER, INK);
+    let lines = text::wrap(&words, 48);
+    let y = 319 - 5 * (lines.len().min(3) as i32 - 1);
+    for (i, line) in lines.iter().take(3).enumerate() {
+        centered(c, 461, y + i as i32 * 10, 1, &text::cut(line, 48), color);
     }
 }
 
 impl Editor {
+    pub(super) fn rect(&self, spot: Spot) -> Rect {
+        let grid =
+            |x, y, i: i32, cols, side| (x + i % cols * side, y + i / cols * side, side, side);
+        match spot {
+            Cell(i) => grid(24, 58, i as i32, 8, 34),
+            Swatch(i) => grid(312, 84, i32::from(i), 4, 38),
+            Tab(Chest) => (136, 16, 78, 35),
+            Tab(Hat) => (218, 16, 78, 35),
+            Patterns => (478, 16, 67, 35),
+            Share => (549, 16, 67, 35),
+            Wear(i) => (490 + i as i32 * 40, 218, 36, 36),
+            Spool => (306, 267, 164, 34),
+            Shine => (478, 267, 138, 34),
+            Clear => (24, 304, 104, 37),
+            Crew => (132, 304, 92, 37),
+            Back | Leave => (228, 304, 68, 37),
+            Tile(i) => self.tile(i),
+            Accept => (24, 304, 124, 37),
+            Forget => (152, 304, 72, 37),
+        }
+    }
+
     pub(in crate::title) fn hit(&self, x: i32, y: i32) -> Option<Spot> {
-        self.spots().find(|&spot| {
-            let (u, v, w, h) = rect(spot);
+        self.spots().into_iter().find(|&spot| {
+            let (u, v, w, h) = self.rect(spot);
             (u..u + w).contains(&x) && (v..v + h).contains(&y)
         })
+    }
+
+    fn draw_tabs(&self, c: &mut Canvas<'_>, pointed: Option<Spot>) {
+        let lang = c.lang;
+        for (tab, label) in [(Chest, "Грудка"), (Hat, "Шапка")] {
+            let spot = Tab(tab);
+            let area @ (x, y, w, h) = self.rect(spot);
+            crate::title::toggle(c, area, self.canvas == tab, pointed == Some(spot));
+            centered(c, x + w / 2, y + (h - 7) / 2, 1, lang.text(label), TEXT);
+        }
     }
 
     pub(in crate::title) fn draw(
@@ -68,9 +115,15 @@ impl Editor {
     ) {
         let lang = c.lang;
         panel(c, (12, 8, 616, 344), BORDER, crate::title::BACKGROUND);
+        self.draw_tabs(c, pointed);
+        if self.sheet {
+            return self.draw_sheet(c, pointed);
+        }
         c.symbol(25, 24, 2, &[127, 34, 62, 62, 62, 34, 127], 7, GOLD);
         c.rect(30, 29, 6, 4, MINT);
-        c.label(48, 24, 2, lang.text("Ателье"), MINT);
+        // «Costurero» и «Terzihane» крупно заехали бы на вкладку.
+        let (size, title) = text::squeeze(lang.text("Ателье"), 2, 84);
+        c.label(48, 31 - 7 * size / 2, size, &title, MINT);
         let (free, total) = (self.state.free(), self.state.threads());
         let (free_count, all) = (free.to_string(), total.to_string());
         let slots = [("free", free_count.as_str()), ("total", all.as_str())];
@@ -89,47 +142,15 @@ impl Editor {
         );
 
         let button = |c: &mut Canvas<'_>, spot, name: &str, on, fill| {
-            let name = c.lang.shown(name).into_owned();
-            let (x, y, w, h) = rect(spot);
-            let hot = pointed == Some(spot);
-            let edge = if hot {
-                MINT
-            } else if on {
-                GOLD
-            } else {
-                BORDER
-            };
-            let fill = if hot {
-                crate::title::shade(true, false)
-            } else {
-                fill
-            };
-            panel(c, (x, y, w, h), edge, fill);
-            centered(
-                c,
-                x + w / 2,
-                y + (h - 7) / 2,
-                1,
-                &name,
-                if on { GOLD } else { TEXT },
-            );
+            button(c, self.rect(spot), name, on, pointed == Some(spot), fill);
         };
-        for (tab, label) in [(Chest, "Грудка"), (Hat, "Шапка")] {
-            let spot = Tab(tab);
-            let area @ (x, y, w, h) = rect(spot);
-            crate::title::toggle(c, area, self.canvas == tab, pointed == Some(spot));
-            centered(c, x + w / 2, y + (h - 7) / 2, 1, lang.text(label), TEXT);
-        }
-        if let Some((name, _)) = &self.guide {
-            let pattern = lang.fill("Схема: {name}", &[("name", lang.text(name))]);
-            button(c, Guide, &text::cut(&pattern, 21), true, INK);
-        } else {
-            button(c, Guide, "Вышить по схеме", false, INK);
-        }
+        button(c, Patterns, "Узоры", self.guide.is_some(), INK);
+        button(c, Share, "Отправить", false, INK);
         let cells = self.state.cells(self.canvas);
-        let guide = self.guide.as_ref().filter(|(_, g)| g.len() == cells.len());
+        let guide = self.guide.as_ref();
+        let guide = guide.filter(|hint| hint.cells.len() == cells.len());
         for (i, &color) in cells.iter().enumerate() {
-            let (x, y, s, _) = rect(Cell(i));
+            let area @ (x, y, s, _) = self.rect(Cell(i));
             let edge = if pointed == Some(Cell(i)) {
                 MINT
             } else {
@@ -140,10 +161,10 @@ impl Editor {
             if color == 0 {
                 c.rect(x + s / 2 - 1, y + s / 2 - 1, 2, 2, BORDER);
             } else {
-                stitch(c, profile, Cell(i), color);
+                stitch(c, profile, area, false, color);
             }
             // На пустой ткани полупрозрачная точка. Ошибку отмечаем яркой точкой в рамке.
-            let want = guide.map_or(0, |(_, g)| g[i]);
+            let want = guide.map_or(0, |hint| hint.cells[i]);
             if want != 0 && want != color {
                 let side = s * 3 / 10;
                 let d = (s - side) / 2;
@@ -166,7 +187,7 @@ impl Editor {
         centered(c, 388, 69, 1, lang.text("Палитра"), LIGHT);
         for i in 0..16 {
             let spot = Swatch(i);
-            let (x, y, s, _) = rect(spot);
+            let area @ (x, y, s, _) = self.rect(spot);
             let edge = if pointed == Some(spot) {
                 MINT
             } else if i == self.color {
@@ -179,7 +200,7 @@ impl Editor {
             if i == 0 {
                 c.symbol(x + 12, y + 12, 2, &[65, 34, 20, 8, 20, 34, 65], 7, LIGHT);
             } else {
-                stitch(c, profile, spot, i);
+                stitch(c, profile, area, true, i);
             }
         }
         centered(c, 388, 244, 1, lang.text(COLORS[self.color as usize]), GOLD);
@@ -231,7 +252,7 @@ impl Editor {
         if self.confirm {
             crate::title::wide_button(
                 c,
-                rect(Clear),
+                self.rect(Clear),
                 lang.text("Точно?"),
                 pointed == Some(Clear),
                 crate::title::CONFIRM,
@@ -254,13 +275,13 @@ impl Editor {
         button(c, Crew, &crew, self.crew != 0, INK);
         crate::title::wide_button(
             c,
-            rect(Back),
+            self.rect(Back),
             lang.text("Готово"),
             true,
             crate::title::primary(pointed == Some(Back), false),
         );
         let progress;
-        let (note, color) = if self.confirm {
+        let (words, color) = if self.confirm {
             let warning = if self.failed {
                 "Выйти без сохранения? «Готово» повторит запись"
             } else if self.canvas == Hat {
@@ -290,27 +311,18 @@ impl Editor {
         } else {
             (self.note.as_str(), GOLD)
         };
-        // Заметки ателье ядро и клиент пишут по-русски: здесь они на языке игрока.
-        let note = lang.shown(note);
-        panel(c, (306, 305, 310, 36), BORDER, INK);
-        let lines = text::wrap(&note, 48);
-        let y = 319 - 5 * (lines.len().min(3) as i32 - 1);
-        for (i, line) in lines.iter().take(3).enumerate() {
-            centered(c, 461, y + i as i32 * 10, 1, &text::cut(line, 48), color);
-        }
+        note(c, words, color);
     }
 }
 
-fn rgb(color: u8) -> u32 {
+pub(super) fn rgb(color: u8) -> u32 {
     let shade = PALETTE[color as usize];
     let [r, g, b] = [shade.r, shade.g, shade.b].map(|v| (v * 255.).round() as u8);
     u32::from_be_bytes([0, r, g, b])
 }
 
 /// Как у котика, у одного цвета могут быть и искра света, и блик блестящей нитки.
-fn stitch(c: &mut Canvas<'_>, profile: &Profile, spot: Spot, color: u8) {
-    let (x, y, w, _) = rect(spot);
-    let big = matches!(spot, Swatch(_));
+fn stitch(c: &mut Canvas<'_>, profile: &Profile, (x, y, w, _): Rect, big: bool, color: u8) {
     let pad = if big { 4 } else { 2 };
     c.rect(x + pad, y + pad, w - 2 * pad, w - 2 * pad, rgb(color));
     let sample = Stitch {
@@ -345,12 +357,16 @@ fn the_atelier_keeps_the_chosen_stripe_when_the_other_tab_is_hovered() {
     let mut app = App::game(&dir).unwrap().at_menu();
     app.open_atelier();
     let mut pixels = vec![0; WIDTH * HEIGHT];
+    let area = |app: &App, tab| {
+        let menu = app.menu.as_ref().unwrap();
+        menu.atelier.as_ref().unwrap().rect(Tab(tab))
+    };
     let mut stripe = |app: &App, tab| {
         app.render(&mut pixels);
-        let (x, y, w, h) = rect(Tab(tab));
+        let (x, y, w, h) = area(app, tab);
         pixels[(y + h - 2) as usize * WIDTH + (x + w / 2) as usize] == 0xff000000 | MINT
     };
-    let (x, y, w, h) = rect(Tab(Hat));
+    let (x, y, w, h) = area(&app, Hat);
     let (x, y) = (x + w / 2, y + h / 2);
     app.hover(x, y);
     assert!(stripe(&app, Chest));
