@@ -226,6 +226,7 @@ fn main() {
                 yard: &|_, _| false,
                 vent: &vent,
                 soiled: &|_, _| false,
+                pond: &|_, _, _| false,
             };
             let dt = 1. / 60.;
             let start = Instant::now();

@@ -155,6 +155,7 @@ impl GameWorld {
         });
         self.share_turn();
         self.see_owner(uid);
+        self.forget_waits(uid);
         // Новости этого шага называют котиков по местам, а места сдвинутся.
         self.forget_news();
         self.drops.events.clear();

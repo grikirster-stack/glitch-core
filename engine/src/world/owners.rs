@@ -120,6 +120,8 @@ enum Told {
     Refused { taker: Cell, chest: Cell },
     /// Хозяйство ушедшего обошло чужую постройку.
     Skipped { home: Cell, other: Cell },
+    /// Котик подошёл к вещи, которая ждёт не его.
+    Waits { cat: i64, owner: i64 },
 }
 
 /// Кто угадал значки, из файла мира.

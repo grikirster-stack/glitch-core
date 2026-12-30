@@ -5,10 +5,10 @@
 use super::{add, count_of, rules::Print, spend, Counts, Keeper, Post};
 use crate::{
     catalog::{Item, Place, Tile},
-    drops::{Drop, MAGNET},
+    drops::MAGNET,
     inventory::Stack,
     paws::Event,
-    world::{Chest, GameWorld, Loot},
+    world::{Chest, GameWorld},
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -95,19 +95,8 @@ impl GameWorld {
         }
         let at = post.middle().offset(0.0, -4.0);
         let parcel = Stack::new(item, count);
-        let Some(uid) = owner.filter(|&uid| uid > 0) else {
-            return self.spill(parcel, at, owner.is_some());
-        };
-        let mut drop = Drop::new(parcel, at);
-        drop.velocity = self.drops.leap();
-        drop.keeps = true;
-        self.drops.enroll(&mut drop);
-        self.loot.push(Loot {
-            drop,
-            bag: Vec::new(),
-            bag_owner: None,
-            kept_for: uid,
-        });
+        self.spill(parcel, at, owner.is_some());
+        self.drops.hold_last(owner.map_or(0, |uid| uid.max(0)));
     }
 
     /// Счёт чужого — не больше того, что лежит в сундуке. Чего не хватает, то он пустил в дело: у того, за кем числится

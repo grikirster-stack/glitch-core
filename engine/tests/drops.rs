@@ -53,7 +53,7 @@ impl Yard {
                 traits: &self.traits,
             };
             self.drops
-                .step(&self.catalog, &self.cells, &mut [taker], 1. / 60.);
+                .step(&self.catalog, &self.cells, &mut [taker], &[], 1. / 60.);
             self.log.extend(&self.drops.events);
         }
     }
@@ -76,6 +76,23 @@ fn stones_from_one_hole_gather_into_a_single_pile() {
     assert_eq!(yard.piles(), [(Item::STONE, 20), (Item::COAL, 1)]);
     let rest = yard.drops.list[0].rest();
     assert!((rest.y() - (f64::from(FLOOR) * TILE - 5.)).abs() < 0.02);
+}
+
+/// Вещи, которые ждут своих хозяев, складываются только между собой.
+#[test]
+fn piles_that_wait_for_different_cats_do_not_mix() {
+    let mut yard = Yard::new();
+    for owner in [0, 7, 8, 7, 0] {
+        yard.drop(Item::APPLE, 1, (HOME, FLOOR - 1));
+        let last = yard.drops.list.last_mut().unwrap();
+        (last.kept_for, last.keeps) = (owner, owner != 0);
+    }
+    yard.wait(3.);
+    let piles = yard.drops.list.iter();
+    let piles: Vec<_> = piles
+        .map(|drop| (drop.kept_for, drop.stack.count))
+        .collect();
+    assert_eq!(piles, [(0, 2), (7, 2), (8, 1)]);
 }
 
 #[test]
