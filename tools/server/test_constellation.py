@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import re
@@ -388,19 +390,46 @@ class RustWorldTests(unittest.TestCase):
         here = "%h/" + self.folder.name
         self.assertIn("/current/mur-server --server=24642 --mp-bind=127.0.0.1 --name=Мурград --max=40 "
                       f"--folder={here}/data/home/rust --world={config.worlds[0].world} "
-                      f"--links={here}/links --link-id=home\n", text)
+                      f"--links={here}/links --link-id=home --link-addr=a.example.org:51164\n", text)
         self.assertIn("Restart=always\n", text)
         self.assertNotIn("glitch-core.x86_64", text)
 
-    def test_an_older_server_is_not_told_about_the_world_file(self):
+    def test_an_older_server_is_not_told_about_newer_flags(self):
         """С незнакомым флагом сервер не поднимется, а набор берут из main раньше, чем выйдет новый сервер."""
         config = self.config()
         self.put(config.rust_root / "current" / rust_worlds.BINARY)
         for knows in (True, False):
             with patch.object(rust_worlds, "knows", return_value=knows):
                 args = constellation.rust_args(config, config.worlds[0])
-                self.assertEqual(any(arg.startswith("--world=") for arg in args), knows)
-                self.assertEqual(constellation.knows_files(config), knows)
+                for flag in ("--world=", "--link-addr="):
+                    self.assertEqual(any(arg.startswith(flag) for arg in args), knows)
+                    self.assertEqual(constellation.knows(config, flag), knows)
+
+    def test_worlds_of_one_engine_have_their_own_cards(self):
+        config = self.config()
+        home, yard = config.worlds
+        # Папку карточек сервера на Rust называет он сам.
+        self.assertIn('common.join("rust")', (KIT.parent.parent / "engine/server/src/links.rs").read_text(encoding="utf-8"))
+        rust = self.put(constellation.card(config, home, True), age=5)
+        self.assertEqual(rust.relative_to(config.links).as_posix(), "rust/worlds/home.json")
+        godot = constellation.card(config, yard, False)
+        self.assertEqual(godot.relative_to(config.links).as_posix(), "worlds/yard.json")
+        status = {"active": True, "loaded": True, "invocation": "", "exec": ""}
+        shown = io.StringIO()
+        programs = {home.unit: rust_worlds.BINARY, yard.unit: "glitch-core.x86_64"}
+        with (
+            patch.object(constellation, "unit_status", side_effect=lambda unit: dict(status, exec=unit)),
+            patch.object(constellation, "running_program", side_effect=lambda status: programs[status["exec"]]),
+            patch.object(constellation, "running_tag", return_value="v1.0.0"),
+            patch.object(constellation, "players", return_value=0),
+            patch.object(constellation, "systemctl", return_value="active"),
+            patch.object(constellation.time, "time", return_value=1_800_000_000),
+            contextlib.redirect_stdout(shown),
+        ):
+            constellation.show_status(config)
+        lines = shown.getvalue().splitlines()
+        self.assertIn("сервер на Rust, карточка 5 с назад", lines[0])
+        self.assertIn("карточки нет", lines[1])
 
     def test_every_updater_gets_its_own_worlds(self):
         config = self.config()

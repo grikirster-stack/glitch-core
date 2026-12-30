@@ -2,7 +2,7 @@
 //! всех один. Своего котика клиент показывает впереди мира: ввод ещё в пути, а куда он приведёт, видно и
 //! сейчас.
 
-use super::{Command, GameWorld, Guest, Input, Outcome, STEP};
+use super::{Arrival, Command, GameWorld, Guest, Input, Outcome, Sister, STEP};
 use crate::{
     hero::{Feats, Hero, Traits},
     math::Vec2,
@@ -29,6 +29,10 @@ pub enum Crossing {
     Mend(u64, String),
     /// Цензор сервера замолчал или вернулся: `true` — свой текст закрыт.
     Rest(bool),
+    /// Какие соседние миры видит сервер.
+    Worlds(Vec<Sister>),
+    /// Котик с этим номером только что вошёл, и прилетел он от соседей. Говорит это сервер, а не гость.
+    Arrive(i64, Arrival),
 }
 
 impl Crossing {
@@ -67,6 +71,8 @@ impl GameWorld {
                 Crossing::Join(guest) => drop(self.join(Guest::clone(guest))),
                 Crossing::Part(uid) => self.part(*uid),
                 Crossing::Rest(rests) => self.talk.rests = *rests,
+                Crossing::Worlds(sisters) => self.sisters.clone_from(sisters),
+                Crossing::Arrive(uid, arrival) => self.meet_flight(*uid, arrival),
                 Crossing::Notice(_) | Crossing::Tell(..) => {}
                 Crossing::Say(..) | Crossing::Mend(..) => {}
             }
@@ -80,6 +86,7 @@ impl GameWorld {
             match crossing {
                 Crossing::Notice(words) => self.tell_all(words),
                 Crossing::Tell(uid, words) => self.tell_one(*uid, words),
+                Crossing::Arrive(uid, arrival) => self.greet_flight(*uid, arrival),
                 _ => {}
             }
         }

@@ -263,6 +263,13 @@ impl GameWorld {
         (self.keeper_chest(self.buildings[post].cell) == Some(i)).then_some(post)
     }
 
+    /// Запас соседа: сундук у его таблички, который никому не забрать (`Chest.neighbour`).
+    pub(in crate::world) fn keeper_store(&self) -> Option<usize> {
+        let post = self.buildings[self.keeper_post()?].cell;
+        let chest = self.keeper_chest(post);
+        chest.filter(|&i| self.buildings[i].permanent)
+    }
+
     /// Открыт ли сундук соседа: «Забрать всё» в его окне — «Забрать своё».
     pub fn opens_keeper_chest(&self) -> bool {
         self.opened().and_then(|i| self.post_of_chest(i)).is_some()

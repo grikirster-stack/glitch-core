@@ -8,7 +8,7 @@ use mur_glitch_core::{
     canvas,
     math::Vec2,
     rocket::{self, Look, Steam},
-    world::{VoyageEvent, FLIGHT},
+    world::{VoyageEvent, FLIGHT, STEP},
     worldgen::Cell,
 };
 
@@ -20,8 +20,9 @@ impl Scene {
             self.touched = true;
             if event == VoyageEvent::Landed {
                 self.steam.land();
-                // Облёт: о посадке говорят только тем, кто летал.
-                if self.world.laps() && !self.world.is_aboard(self.world.seated()) {
+                // Облёт: о посадке говорят только тем, кто летал. А кто улетел к соседям, тому скажет их мир.
+                let is_aboard = self.world.is_aboard(self.world.seated());
+                if self.world.flies_out() || self.world.laps() && !is_aboard {
                     continue;
                 }
             }
@@ -35,11 +36,13 @@ impl Scene {
         Some(Look {
             build: voyage.rocket.as_ref()?.build,
             countdown: voyage.countdown,
-            // С облёта котолёт возвращается на ту же площадку: с земли видно и взлёт, и посадку.
-            flight: voyage.flight.map(|time| match self.world.laps() {
-                true => time.min(FLIGHT - time),
-                false => time,
-            }),
+            // С облёта и из порта котолёт возвращается на ту же площадку: с земли видно и взлёт, и посадку.
+            flight: voyage
+                .flight
+                .map(|time| match self.world.laps() || self.world.is_port() {
+                    true => time.min(FLIGHT - time),
+                    false => time,
+                }),
             time: self.world.clock.seconds,
         })
     }
@@ -49,6 +52,8 @@ impl Scene {
             Some(look) => self.steam.step(&look),
             None => self.steam = Steam::new(0),
         }
+        let descent = self.descent.map(|time| time + STEP);
+        self.descent = descent.filter(|time| *time < FLIGHT);
     }
 
     pub(super) fn draw_rocket(&self, sketch: &mut canvas::Canvas) {
@@ -74,7 +79,7 @@ pub(super) mod tests {
         inventory::Stack,
         skills::Skills,
         terrain::Biome,
-        world::{GameWorld, Player, STEP},
+        world::{GameWorld, Player},
     };
     use std::rc::Rc;
 

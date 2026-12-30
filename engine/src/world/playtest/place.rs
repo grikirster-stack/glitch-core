@@ -26,9 +26,10 @@ impl GameWorld {
     /// Как зовётся этот край или звезда: «Снег», «звезда «Мур-ви-лу»».
     pub(super) fn harbour_words(&self) -> String {
         let port = self.harbour();
+        let name = self.port_name(port);
         match port.land() {
-            Some(_) => port.name(),
-            None => format!("звезда «{}»", port.name()),
+            Some(_) => name,
+            None => format!("звезда «{name}»"),
         }
     }
 
