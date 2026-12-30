@@ -55,7 +55,7 @@ pub struct Own {
 }
 
 /// Груз одного котика с рейса. Второй раз его никто не возьмёт: запись застолблена.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Load {
     pub uid: i64,
     /// Как зовётся мир, из которого он летел.
@@ -299,7 +299,9 @@ impl Links {
     pub fn ship(&self, uid: i64, departure: &Departure, now: i64) -> io::Result<()> {
         let folder = self.cargo(departure.to);
         fs::create_dir_all(&folder)?;
-        if fs::read_dir(&folder)?.count() >= LOADS {
+        let files = fs::read_dir(&folder)?.filter_map(|file| Some(file.ok()?.path()));
+        let is_free = |path: &PathBuf| path.extension().is_some_and(|kind| kind == "json");
+        if files.filter(is_free).count() >= LOADS {
             return Err(io::Error::other("там давно не забирают груз"));
         }
         let line = |stack: &Stack| -> Variant {
@@ -481,7 +483,7 @@ mod tests {
         let mut home = open(home_card.clone());
         let mut snow = open(snow_card.clone());
         // Семечко помнит своё дерево и в другом мире.
-        let seed = Stack::with_dna(Item::SEED, 2, 0x7fff_ffff_ffff);
+        let seed = Stack::with_dna(Item::SEED_APPLE, 2, 0x7fff_ffff_ffff);
         let departure = Departure {
             to: snow_card.id,
             is_paid: true,

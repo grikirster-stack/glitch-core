@@ -11,25 +11,22 @@ use crate::{
     godot::Variant,
     inventory::{stow, Stack},
     state::State,
-    world::{stack_of, work::words::plural},
+    world::{stack_of, work::words::plural, STEP},
 };
-use alloc::{
-    collections::{BTreeMap, BTreeSet},
-    format,
-    string::String,
-    vec::Vec,
-};
+use alloc::{collections::BTreeMap, format, string::String, vec::Vec};
 
 /// Стопок в одном отсеке. Прилететь может и больше: лишь бы ничего не пропало.
 const SLOTS: usize = 4;
 const STACKS: [&str; 3] = ["стопка", "стопки", "стопок"];
+/// О грузе говорят через столько секунд игры. Вошедший получает мир не сразу, и слов первых ходов он бы не увидел.
+const TELLS: f64 = 2.0;
 
 /// Отсеки котиков по номеру профиля. Пустых среди них нет.
 #[derive(Clone, Debug, Default, State)]
 pub struct Holds {
     rows: BTreeMap<i64, Vec<Stack>>,
-    /// Кому груз пришёл, а сказать об этом ещё не вышло: котика нет в игре.
-    news: BTreeSet<i64>,
+    /// Кому груз пришёл, а он об этом ещё не знает, и сколько секунд его игры осталось ждать.
+    news: BTreeMap<i64, f64>,
 }
 
 impl Holds {
@@ -193,21 +190,30 @@ impl GameWorld {
             stow(&self.catalog, &mut row, stack);
         }
         if row.iter().any(|stack| !stack.is_empty()) {
-            self.voyage.holds.news.insert(uid);
+            self.voyage.holds.news.insert(uid, TELLS);
         }
         self.voyage.holds.keep(uid, row);
     }
 
-    /// Сказать котику, что в трюме его ждёт груз: он прилетел или вернулся, пока игрока не было.
-    pub(in crate::world) fn tell_cargo(&mut self, uid: i64) {
-        if self.seat_of(uid).is_none() || !self.voyage.holds.news.remove(&uid) {
-            return;
-        }
-        let count = self.voyage.hold_of(uid).len();
-        let stacks = plural(count as i64, STACKS);
-        let words = format!(
-            "В трюме котолёта твой груз: {count} {stacks}. Зайди в кабину — E у ящика «Трюм»."
-        );
-        self.tell_one(uid, &words);
+    /// Сказать котикам, что в трюме их ждёт груз: он прилетел или вернулся, пока игрока не было.
+    pub(in crate::world) fn tell_cargo(&mut self) {
+        let mut news = core::mem::take(&mut self.voyage.holds.news);
+        news.retain(|&uid, left| {
+            if self.seat_of(uid).is_none() {
+                return true;
+            }
+            *left -= STEP;
+            if *left > 0. {
+                return true;
+            }
+            let count = self.voyage.hold_of(uid).len();
+            let stacks = plural(count as i64, STACKS);
+            let words = format!(
+                "В трюме котолёта твой груз: {count} {stacks}. Зайди в кабину — E у ящика «Трюм»."
+            );
+            self.tell_one(uid, &words);
+            false
+        });
+        self.voyage.holds.news = news;
     }
 }

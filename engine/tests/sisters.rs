@@ -89,7 +89,11 @@ fn live(world: &mut GameWorld, seconds: f64) -> Vec<String> {
 
 /// Мурград на сервере, и в нём двое.
 fn murgrad() -> GameWorld {
-    let mut world = WorldFile::read(MURGRAD).unwrap().found(31337, PLAYER);
+    found(MURGRAD)
+}
+
+fn found(file: &str) -> GameWorld {
+    let mut world = WorldFile::read(file).unwrap().found(31337, PLAYER);
     world.take_purse(Purse::default(), 7);
     world.open_to_guests(Mode::Text);
     let guests = vec![join(&world, MURA, "Мура"), join(&world, PUSHOK, "Пушок")];
@@ -311,7 +315,8 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
 /// Трюм: в кабине у каждого котика свой ящик, и груз летит вместе с ним.
 #[test]
 fn a_hold_carries_what_the_backpack_cannot() {
-    let mut world = murgrad();
+    let gifts = r#"{"rules": {"starter_extra": [["LAMP", 2]]},"#;
+    let mut world = found(&MURGRAD.replacen('{', gifts, 1));
     enter(&mut world, 0);
     world.pass_turn(0);
     let has_hold = |world: &GameWorld| {
@@ -399,14 +404,18 @@ fn a_hold_carries_what_the_backpack_cannot() {
     // Груз вернулся, пока её не было: отсек ждёт, и о нём скажут, когда она зайдёт.
     let strange = Stack::new(Item::CUSTOM_0, 4);
     let load = [cargo.clone(), vec![strange]].concat();
-    let said = turn(&mut world, vec![Crossing::Cargo(MURA, load)], &[]);
-    assert!(said.iter().all(|line| !line.contains("трюме")), "{said:?}");
+    turn(&mut world, vec![Crossing::Cargo(MURA, load)], &[]);
+    let is_cargo = |line: &String| line.contains("трюме");
+    assert!(!live(&mut world, 3.).iter().any(is_cargo));
     assert_eq!(world.voyage.hold_of(MURA), cargo, "чужие блоки не берут");
     let crossings = vec![join(&world, MURA, "Мура")];
     let said = turn(&mut world, crossings, &[]);
+    assert!(!said.iter().any(is_cargo), "мира у вошедшего ещё нет, и слова пропали бы");
     let news = "В трюме котолёта твой груз: 1 стопка. Зайди в кабину — E у ящика «Трюм».";
-    assert!(has(&said, news), "{said:?}");
-    assert!(!has(&turn(&mut world, Vec::new(), &[]), news), "второй раз не говорят");
+    let said = live(&mut world, 2.1);
+    let told = said.iter().filter(|line| *line == news).count();
+    assert_eq!(told, 1, "{said:?}");
+    assert!(!live(&mut world, 3.).iter().any(is_cargo), "второй раз не говорят");
 }
 
 #[test]

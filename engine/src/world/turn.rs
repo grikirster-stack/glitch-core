@@ -91,11 +91,10 @@ impl GameWorld {
                 Crossing::Notice(words) => self.tell_all(words),
                 Crossing::Tell(uid, words) => self.tell_one(*uid, words),
                 Crossing::Arrive(uid, arrival) => self.greet_flight(*uid, arrival),
-                Crossing::Join(guest) => self.tell_cargo(guest.uid),
-                Crossing::Cargo(uid, _) => self.tell_cargo(*uid),
                 _ => {}
             }
         }
+        self.tell_cargo();
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
         let deeds = turn.deeds.iter().filter(|(who, _)| *who < self.players());
         let deeds: Vec<_> = deeds.cloned().collect();

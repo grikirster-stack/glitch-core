@@ -818,6 +818,8 @@ fn a_cat_flies_from_one_server_to_another() {
     assert_eq!(flew, Some((77, "Мура", "kosmosklon")));
     let flight = folder.join("rust").join("flights").join("77.json");
     assert!(flight.exists());
+    let has_cargo = news.iter().any(|item| matches!(item, News::Stowed(_)));
+    assert!(has_cargo, "груз прилетел раньше котика и ждёт его в трюме");
 
     // Игра уходит с прежнего сервера и стучится в соседний.
     cat.visit.leave();
@@ -834,7 +836,6 @@ fn a_cat_flies_from_one_server_to_another() {
     assert_eq!(there.world().voyage.hold_of(77), [stack]);
     let mut said = there.said.iter();
     assert!(said.any(|line| line.contains("твой груз: 1 стопка")));
-    assert!(news.iter().any(|item| matches!(item, News::Stowed(_))));
     let mut left = std::fs::read_dir(folder.join("rust/cargo/kosmosklon")).unwrap();
     assert!(left.next().is_none(), "груз забрали, и записи о нём больше нет");
     let _ = std::fs::remove_dir_all(&folder);
