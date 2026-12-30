@@ -1,6 +1,7 @@
 //! Комната на экране: домик или кабина котолёта поверх мира, хозяин и слова о том, что сделает E.
 //! Правила — engine/src/world/indoors.rs, рисунки — engine/src/interior.rs и engine/src/cabin.rs.
 use super::{light::Material, Scene};
+use crate::screen::Device;
 use mur_glitch_core::{
     cabin::{Flash, Interior},
     catalog::Rgba,
@@ -53,13 +54,40 @@ impl Indoors {
     }
 }
 
+/// Вещи стоят вплотную, и с клавиатуры E берёт ближнюю, а мышью показывают любую, до которой достаёт лапа. Решает
+/// то, чем игрок пользовался последним: повёл мышью — вещь под ней, пошёл — ближняя. Иначе мышь, забытая посреди
+/// экрана, не выпускала бы котика из домика.
+#[derive(Default)]
+pub(super) struct Mouse {
+    leads: bool,
+    walks: bool,
+}
+
+impl Mouse {
+    pub(super) fn point(&mut self) {
+        self.leads = true;
+    }
+
+    pub(super) fn walk(&mut self, walks: bool) {
+        self.leads &= !walks || self.walks;
+        self.walks = walks;
+    }
+}
+
 impl Scene {
+    /// Куда в комнате показывает мышь, если E сейчас за ней.
+    pub(super) fn shown_indoors(&self) -> Option<Vec2> {
+        let leads = self.device == Device::Keys && self.mouse.leads;
+        (leads && self.indoors.is_some()).then(|| self.aimed())
+    }
+
     /// Котик вошёл, вышел или тронул вещь. За порогом другая карта, и камера встаёт на место сразу.
     pub(super) fn step_room(&mut self) {
         let room = self.world.room();
         if room.is_some() != self.indoors.is_some() {
             self.indoors = room.map(|room| Indoors::new(&self.world, room));
             self.camera = self.aim();
+            self.mouse = Mouse::default();
         }
         if self.zoom.is_landing && self.indoors.is_none() {
             self.show_city();
@@ -118,7 +146,9 @@ impl Scene {
     /// Дверь рядом, а внутри — вещь, лесенка или выход: что с ними сделает E.
     pub(super) fn room_words(&self) -> Option<String> {
         const LADDER: &str = "W / S";
-        let words = if self.indoors.is_some() {
+        let words = if let Some(at) = self.shown_indoors() {
+            self.world.room_words_under(at)?
+        } else if self.indoors.is_some() {
             self.world.room_words()?
         } else if self.target()?.deed == Deed::Enter {
             self.world.door_words()
@@ -306,6 +336,130 @@ pub(super) mod tests {
         scene.close_window();
         tap(&mut scene, Fixture::Button);
         assert!(scene.world.voyage.countdown.is_some());
+    }
+
+    /// Точка кадра над этой вещью: её рисунок — на стене, выше лапок.
+    fn over(scene: &Scene, kind: Fixture) -> (i32, i32) {
+        let room = scene.world.room().unwrap();
+        let (_, place) = things(room).find(|(thing, _)| *thing == kind).unwrap();
+        let (left, top) = scene.corner();
+        let at = place.offset(0., -30.);
+        (at.x as i32 - left, at.y as i32 - top)
+    }
+
+    fn things(room: &Room) -> impl Iterator<Item = (Fixture, Vec2)> + '_ {
+        let place = |thing: &Thing| (thing.kind, room.corner + room.middle(thing));
+        room.things.iter().map(place)
+    }
+
+    /// Котик у кресла рядом с картой: лапа достаёт до обоих, а кресло ближе.
+    fn sit_by_the_map(scene: &mut Scene) {
+        let mut near = things(scene.world.room().unwrap());
+        let (_, map) = near.find(|(kind, _)| *kind == Fixture::Map).unwrap();
+        drop(near);
+        scene.world.hero.position = map.offset(-16., 0.);
+        // Камера догоняет котика, и вещи под мышью стоят на месте.
+        live(scene, 1.);
+        assert_eq!(hint(scene), "сесть в кресло");
+    }
+
+    /// Прожить столько секунд с мышью в этой точке кадра и с этой клавишей.
+    fn hold(scene: &mut Scene, at: (i32, i32), key: Option<Action>, seconds: f64) {
+        for _ in 0..(seconds * 60.).ceil() as usize {
+            let press = Press {
+                at,
+                ..Press::default()
+            };
+            scene.step(|action| Some(action) == key, press);
+        }
+    }
+
+    /// Плашка на экране без имени клавиши.
+    fn hint(scene: &Scene) -> String {
+        plate(scene).replace("E — ", "")
+    }
+
+    /// Вещи в кабине стоят вплотную. Мышью показали на карту — и плашка, и E говорят о ней, хоть кресло и ближе. А
+    /// любая кнопка мыши трогает то, что под ней.
+    #[test]
+    fn the_mouse_picks_one_of_the_things_that_stand_close() {
+        let mut scene = beside_the_hatch();
+        scene.world.bell_only = false;
+        press(&mut scene, Action::Use, 0.05);
+        sit_by_the_map(&mut scene);
+
+        let map = over(&scene, Fixture::Map);
+        hold(&mut scene, map, None, 0.05);
+        assert_eq!(hint(&scene), "карта Мурры: куда летим (сейчас — «Снег»)");
+        hold(&mut scene, map, Some(Action::Use), 0.05);
+        assert!(scene.lookout.is_some(), "E открыла карту");
+        scene.close_window();
+        hold(&mut scene, map, None, 0.05);
+
+        // До дальнего кресла лапа не достаёт: E достанется ближнему, а щелчок позовёт подойти.
+        let far = over(&scene, Fixture::Seat);
+        hold(&mut scene, far, None, 0.05);
+        assert_eq!(hint(&scene), "сесть в кресло");
+        assert!(scene.click(far, false));
+        let mut notes = scene.notes.notes().iter();
+        assert!(notes.any(|note| note.original() == "Подойди ближе"));
+
+        // Щелчок открывает карту и без E, а по пустой стене не делает ничего.
+        assert!(!scene.click((far.0, far.1 - 60), false));
+        assert!(scene.click(map, false));
+        hold(&mut scene, map, None, 0.2);
+        assert!(scene.lookout.is_some(), "щелчок открыл карту");
+    }
+
+    /// Мышь забыли посреди экрана: котик пошёл — и E снова у ближней вещи, а у двери она выпускает наружу.
+    #[test]
+    fn a_forgotten_mouse_does_not_keep_the_cat_inside() {
+        let mut scene = beside_the_hatch();
+        scene.world.bell_only = false;
+        let seat = |scene: &Scene| over(scene, Fixture::Seat);
+        // Мышью показывали и на улице, а за порогом под ней уже другое место.
+        hold(&mut scene, (300, 170), None, 0.05);
+        hold(&mut scene, (301, 170), Some(Action::Use), 0.05);
+        assert!(scene.indoors.is_some());
+        let at = scene.pointer;
+        hold(&mut scene, at, None, 0.1);
+        assert_eq!(hint(&scene), "выйти из котолёта");
+
+        let first = things(scene.world.room().unwrap()).next().unwrap().1;
+        scene.world.hero.position = first.offset(-14., 0.);
+        let at = seat(&scene);
+        hold(&mut scene, at, None, 0.1);
+        assert_eq!(hint(&scene), "сесть в кресло");
+        hold(&mut scene, at, Some(Action::Left), 0.1);
+        hold(&mut scene, at, None, 0.1);
+        assert_eq!(hint(&scene), "выйти из котолёта");
+        hold(&mut scene, at, Some(Action::Use), 0.05);
+        assert!(scene.indoors.is_none(), "котик вышел");
+    }
+
+    /// Палец остался на карте, а котик отошёл к креслу: плашка делает то, что на ней написано.
+    #[test]
+    fn the_plate_does_what_it_says_wherever_the_finger_was() {
+        let mut scene = beside_the_hatch();
+        scene.world.bell_only = false;
+        scene.fit(scene.shape, Device::Touch);
+        press(&mut scene, Action::Use, 0.05);
+        approach(&mut scene, Fixture::Map);
+        let map = over(&scene, Fixture::Map);
+        scene.put_finger(0, map);
+        scene.lift_finger(0);
+        live(&mut scene, 0.2);
+        assert!(scene.lookout.is_some());
+        scene.close_window();
+
+        sit_by_the_map(&mut scene);
+        let ([left, top, wide, tall], _) = scene.plate().unwrap();
+        scene.put_finger(0, (left + wide / 2, top + tall / 2));
+        scene.lift_finger(0);
+        live(&mut scene, 0.2);
+        assert!(scene.lookout.is_none(), "карта закрыта");
+        let mut notes = scene.notes.notes().iter();
+        assert!(notes.any(|note| note.original().starts_with("Ремни пристёгнуты!")));
     }
 
     /// Рамка карточки стоит и в кабине — на самой вещи. А к тому, что осталось на улице, отсюда не ведут.
