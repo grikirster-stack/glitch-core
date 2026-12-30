@@ -11,6 +11,7 @@ mod chest;
 mod gel;
 mod head;
 mod lot;
+pub(super) mod report;
 mod rules;
 mod save;
 mod shelf;

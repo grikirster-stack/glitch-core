@@ -21,9 +21,9 @@ use mur_glitch_core::{
     weather,
     world::{
         save::{decode, encode},
-        Console, GameWorld, Input, KnockStage, Player, Purse, Reply, WorldFile, NPCS,
+        Bake, Console, GameWorld, Input, KnockStage, Player, Purse, Reply, WorldFile, NPCS,
     },
-    worldgen::Cell,
+    worldgen::{Cell, PlantKind},
 };
 
 const PLAYER: Player = Player {
@@ -587,6 +587,31 @@ fn a_file_with_a_mistake_is_not_opened() {
     let plain = r#"{"format": "glitch-world/1", "rules": {}, "blocks": [], "keeper": {}}"#;
     let world = GameWorld::open(save(plain), PLAYER).unwrap();
     assert!(world.keeper().is_none() && world.charter().is_none());
+}
+
+/// Автор посадил в Снегу яблони и сакуры: яблоки и вишни там теперь свои, и просят их, а не шишки.
+#[test]
+fn trees_planted_by_the_file_bear_their_own_fruit() {
+    let pack = r#"{"format": "glitch-world/1", "title": "Снежный сад",
+        "world": {"biome": "snow", "plants": {"kinds": ["apple", "sakura", "spruce"]}}}"#;
+    let orchard = WorldFile::read(pack).unwrap().found(31337, PLAYER);
+    let snow = GameWorld::new(31337, Biome::Snow, PLAYER);
+    let grows = |world: &GameWorld, kind| world.plants.iter().any(|plant| plant.kind == kind);
+    assert!(grows(&orchard, PlantKind::Apple) && grows(&orchard, PlantKind::Sakura));
+    let [apple, cherry] = [(GARDENER, 1), (ELDER, 1)];
+    let asks = |world: &GameWorld| [apple, cherry].map(|(npc, level)| world.quest(npc, level).0);
+    assert_eq!(asks(&orchard), [Item::APPLE, Item::CHERRY]);
+    assert_eq!(asks(&snow), [Item::SEED_SPRUCE; 2]);
+    // И в пирог идёт вишня, а не шишка с привозной вишней.
+    let filling = |world: &GameWorld| Bake::Pie.parts(world.fruits())[2].any;
+    assert_eq!(filling(&orchard), [Item::CHERRY]);
+    assert_eq!(filling(&snow), [Item::SEED_SPRUCE, Item::CHERRY]);
+    // Пальм автор не сажал: кокос здесь по-прежнему чужой. А в край за этим миром его сад не переезжает.
+    assert_eq!(filling(&open(pack, Biome::Snow)), [Item::CHERRY]);
+    assert_eq!(
+        filling(&GameWorld::new(1, Biome::Bones, PLAYER))[0],
+        Item::COCONUT
+    );
 }
 
 const ELDER: usize = 0;

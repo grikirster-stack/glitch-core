@@ -15,7 +15,7 @@ pub const PREFIX: &str = "murcard1:";
 /// Длина кода без начала, имени котика и названия карты.
 const CODE: usize = 40;
 const NICK: usize = 24;
-const NAME: usize = 20;
+pub(crate) const NAME: usize = 20;
 const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 #[derive(Clone, Debug, Eq, PartialEq, State)]

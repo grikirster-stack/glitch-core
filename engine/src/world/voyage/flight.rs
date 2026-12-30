@@ -511,7 +511,7 @@ impl GameWorld {
             let lot = lots.find(|&cell| self.is_free(cell, (0, 0)))?;
             self.build_unowned(Kind::Chest, lot).ok()
         });
-        for (item, count) in treats(Biome::Meadow) {
+        for (item, count) in treats(Biome::Meadow.into()) {
             let parcel = Stack::new(item, count);
             let left = match chest {
                 Some(chest) => self.buildings[chest].stow(&self.catalog, parcel),

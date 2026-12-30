@@ -6,6 +6,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
+    check::Question,
     farms,
     links::{Beat, Envelope, Links, Own},
     locks, moderation, refusal, signals, trial, worlds, Bans, Diary, Flags, Hall, Moderation, News,
@@ -175,6 +176,9 @@ fn main() -> ExitCode {
     if let Some(place) = args.iter().find_map(|arg| arg.strip_prefix("--visit=")) {
         return visit(place);
     }
+    if let Some(code) = check(&args) {
+        return code;
+    }
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
@@ -182,6 +186,23 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// Файл мира смотрит его автор: сам мир при этом не поднимаем.
+fn check(args: &[String]) -> Option<ExitCode> {
+    let answer = match Question::read(args).transpose()? {
+        Ok(question) => question.answer((lot() >> 33) as i64),
+        Err(why) => {
+            eprintln!("МИР: {why}");
+            return Some(ExitCode::from(2));
+        }
+    };
+    answer.lines.iter().for_each(|line| println!("{line}"));
+    Some(if answer.is_fine {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
 }
 
 /// Проба: пускает ли мир гостей и сходится ли у них с сервером.
@@ -213,7 +234,8 @@ fn run(args: Vec<String>) -> Result<(), String> {
         .map_err(|why| format!("не могу занять папку {}: {why}", flags.folder.display()))?;
     let file = match &flags.world {
         Some(name) => {
-            let file = worlds::read(name)?;
+            let (file, remarks) = worlds::read(name)?;
+            remarks.iter().for_each(|line| println!("{line}"));
             println!("МИР: «{}» ({name})", file.title);
             Some(file)
         }

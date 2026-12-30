@@ -789,7 +789,7 @@ impl GameWorld {
 
     /// Груз для рейса туда. Котёнку звезды везут гостинцы, и список у них один.
     fn cargo_for(&self, to: Port) -> Vec<(Item, u32)> {
-        let here = self.land.biome;
+        let here = self.fruits();
         match to {
             Port::Land(to) => cargo::list(to, self.voyage.visited.contains(&to), here),
             Port::Star(_) => cargo::treats(here),
