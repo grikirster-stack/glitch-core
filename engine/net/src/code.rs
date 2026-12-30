@@ -115,6 +115,21 @@ impl From<Press> for Input {
 }
 
 impl Press {
+    /// Кнопки движения: лево, право, прыжок, вверх, вниз и бег.
+    const KEYS: u32 = 0b111_0111;
+
+    pub fn keys(self) -> u32 {
+        self.held & Self::KEYS
+    }
+
+    /// То же без движения: кнопки лап.
+    pub fn paws(self) -> Self {
+        Self {
+            held: self.held & !Self::KEYS,
+            ..self
+        }
+    }
+
     /// Кнопки обоих: нажатие, которое длилось один шаг, не должно пропасть.
     pub fn with(self, earlier: Self) -> Self {
         Self {
