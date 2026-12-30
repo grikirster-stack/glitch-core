@@ -31,6 +31,8 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 
 /// Имя соседа не длиннее (`Net.NICK_MAX`).
 const NICK: usize = 16;
+/// Метка в записи обычного края, куда прилетели из мира с файлом.
+const BEYOND: &str = "beyond_pack";
 
 /// Что за файл мира лежит в сохранении.
 #[derive(Clone, Debug, PartialEq)]
@@ -217,6 +219,14 @@ fn relief(land: &Variant) -> Relief {
     }
 }
 
+/// Край, который построил автор файла. Не назван — луг.
+fn ground(file: &Variant) -> Biome {
+    let land = file.get("world").unwrap_or(&Variant::Nil);
+    let name = land.text("biome", "");
+    let land = Biome::ALL.into_iter().find(|land| land.id() == name);
+    land.unwrap_or(Biome::Meadow)
+}
+
 /// Рецепт хозяина мира: он открыт сразу. `None` — такой вещи нет.
 fn recipe(saved: &Variant, names: Names) -> Option<Recipe> {
     let out = names.item(saved.text("out", ""))?;
@@ -300,14 +310,11 @@ impl WorldFile {
     pub fn read(text: &str) -> Option<Self> {
         let file = Variant::from_json(text)?;
         let land = file.get("world").unwrap_or(&Variant::Nil);
-        let biome = land.text("biome", "");
-        let biome = Biome::ALL.into_iter().find(|land| land.id() == biome);
         Some(Self {
-            // Копию этого текста мир носит в сохранении, а под Windows те же строки кончаются иначе.
-            text: text.replace("\r\n", "\n"),
+            text: text.into(),
             title: cut(file.text("title", ""), 80),
             seed: Some(land.int("seed", -1)).filter(|&seed| seed >= 0),
-            biome: biome.unwrap_or(Biome::Meadow),
+            biome: ground(&file),
             town: Town::read(&file)?,
         })
     }
@@ -321,7 +328,7 @@ impl WorldFile {
     pub fn found(&self, seed: i64, player: Player) -> GameWorld {
         let mut world = GameWorld::start(self.land(seed), player);
         world.rest.set("world_pack", self.text.as_str());
-        world.adopt(&self.town);
+        world.adopt(&self.town, false);
         world.count_cargo();
         world.settle_beams();
         world
@@ -392,6 +399,11 @@ pub(super) fn profile(data: &Variant) -> Result<Option<Pack>, Error> {
     }
 }
 
+/// Файл мира рассказывает не об этом крае: из «Звёздного сада» котолёт возит в обычные края Мурры.
+pub(super) fn is_beyond(data: &Variant) -> bool {
+    data.flag(BEYOND, false)
+}
+
 impl World {
     /// Край мира сервера по его файлу. `None` — такого мира здесь ещё нет.
     pub fn of_pack(file: &str, seed: i64, biome: Biome) -> Option<Self> {
@@ -401,9 +413,14 @@ impl World {
 }
 
 impl GameWorld {
-    /// У мира свой файл (`WorldPack.active`): писем, котят на крышах и событий края в нём нет.
+    /// У мира свой файл (`WorldPack.active`): писем в нём нет.
     pub(super) fn has_pack(&self) -> bool {
         !self.rest.text("world_pack", "").is_empty()
+    }
+
+    /// И этот край построен по файлу: ни котят на крышах, ни событий края тут нет.
+    pub(super) fn is_hosted(&self) -> bool {
+        self.has_pack() && !is_beyond(&self.rest)
     }
 
     /// Ровная площадка, а не настоящий край.
@@ -447,13 +464,35 @@ impl GameWorld {
         rules.danger <= 0. && !rules.ninjas && !rules.birds
     }
 
-    /// Мир только что поднят: правила, рецепты, перфокарты и жители в нём такие.
-    pub(super) fn adopt(&mut self, town: &Town) {
-        self.set_rules(town.rules);
+    /// Мир только что поднят: правила, рецепты, перфокарты и жители в нём такие. В обычном крае за его пределами от
+    /// файла — только то, что котик везёт с собой: рецепты, карты и журнал.
+    pub(super) fn adopt(&mut self, town: &Town, is_beyond: bool) {
         self.host_cards.clone_from(&town.cards);
         self.catalog.add_recipes(&town.recipes);
+        if is_beyond {
+            self.tale = town.tale.abroad();
+            return;
+        }
+        self.set_rules(town.rules);
         self.tale.clone_from(&town.tale);
         self.dress_villagers();
+    }
+
+    /// Край, куда ещё не прилетали из мира с этим файлом. Файл — об одном крае, и остальные обычные: другая земля,
+    /// погода, жители и правила. Свои блоки мира котик привозит в рюкзаке, поэтому каталог их знает везде.
+    pub(super) fn discover_from(&self, town: &Town, biome: Biome, player: Player) -> Self {
+        let seed = biome.seed(self.home);
+        let is_beyond = !town.tale.is_about(biome);
+        let mut land = if is_beyond {
+            World::visit(self.home, seed, biome)
+        } else {
+            World::visit_town(town.shape.clone(), seed, biome)
+        };
+        land.blocks.clone_from(&town.shape.blocks);
+        let mut next = Self::start(land, player);
+        next.rest.set_or_drop(BEYOND, is_beyond.then_some(true));
+        next.adopt(town, is_beyond);
+        next
     }
 
     fn set_rules(&mut self, rules: Rules) {

@@ -59,7 +59,7 @@ impl GameWorld {
     /// Как место зовётся: «Снег», «Мур-ви-лу», «Космосклон».
     pub fn port_name(&self, to: Port) -> String {
         match to {
-            Port::Land(to) => land(to)[0].into(),
+            Port::Land(to) => self.host_land(to).unwrap_or(land(to)[0]).into(),
             Port::Star(name) => name.title(),
             Port::World(id) => match self.sister(id) {
                 Some(sister) => sister.name.clone(),
@@ -159,7 +159,7 @@ impl GameWorld {
                 return [format!("«{}»", self.port_name(to)), self.sister_words()];
             }
         };
-        let [name, blurb] = land(to);
+        let (name, [_, blurb]) = (self.port_name(to.into()), land(to));
         if self.laps() {
             let about = format!(
                 "Этот сервер живёт в одном краю: котолёт взлетит, облетит «{name}» и сядет на место. Летят те, \
@@ -282,7 +282,7 @@ impl GameWorld {
     /// Строка под звёздами, пока котолёт летит.
     pub fn flight_words(&self) -> String {
         if self.laps() {
-            return format!("Облетаем «{}»…", land(self.land.biome)[0]);
+            return format!("Облетаем «{}»…", self.port_name(self.land.biome.into()));
         }
         let to = if let Some(flown) = &self.flown {
             Some(flown.to.into())
@@ -405,12 +405,13 @@ impl VoyageEvent {
             Self::Stopped => "Отсчёт остановлен.".into(),
             Self::Bailed => "Отсчёт отменён: кто-то выскочил из котолёта.".into(),
             Self::Landed if world.laps() => {
-                let [name, _] = land(world.land.biome);
+                let name = world.port_name(world.land.biome.into());
                 format!("Посадка! Облетели «{name}» — и снова дома.")
             }
             Self::Landed if world.is_star() => world.star_greeting(),
             Self::Landed => {
-                let [name, blurb] = land(world.land.biome);
+                let here = world.land.biome;
+                let (name, [_, blurb]) = (world.port_name(here.into()), land(here));
                 format!("Посадка! Это «{name}»: {blurb}.")
             }
             Self::Dressed => outfit(world.land.biome).unwrap_or_default().into(),

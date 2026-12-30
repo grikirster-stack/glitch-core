@@ -711,23 +711,16 @@ impl GameWorld {
         if !self.has_pack() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        // Земля и правила у всех краёв мира те, что назвал его файл.
-        let town = match pack::profile(&self.rest) {
-            Ok(Some(Pack::Town(town))) => Some(town),
-            _ => None,
+        let mut next = match pack::profile(&self.rest) {
+            Ok(Some(Pack::Town(town))) => self.discover_from(&town, biome, player),
+            _ => {
+                let refuge = Some(Place::Surface);
+                let land = World::planned(Plan::Flat, self.home, seed, biome, refuge);
+                Self::start(land, player)
+            }
         };
-        let land = if let Some(town) = &town {
-            World::visit_town(town.shape.clone(), seed, biome)
-        } else {
-            let refuge = Some(Place::Surface);
-            World::planned(Plan::Flat, self.home, seed, biome, refuge)
-        };
-        let mut next = Self::start(land, player);
         next.rest
             .set("world_pack", self.rest.text("world_pack", ""));
-        if let Some(town) = &town {
-            next.adopt(town);
-        }
         next
     }
 
@@ -802,6 +795,7 @@ impl GameWorld {
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
+        let is_beyond = pack::is_beyond(&rest);
         let mut host = None;
         let mut catalog = Catalog::new(biome);
         let plan = match (&story, pack, &pal) {
@@ -811,7 +805,11 @@ impl GameWorld {
                 catalog = Catalog::with_pack(biome, &town.shape.blocks, &[]);
                 let shape = town.shape.clone();
                 host = Some(town);
-                Plan::Town(shape.into())
+                if is_beyond {
+                    Plan::Full
+                } else {
+                    Plan::Town(shape.into())
+                }
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
@@ -824,6 +822,9 @@ impl GameWorld {
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
+        if let Some(host) = &host {
+            land.blocks.clone_from(&host.shape.blocks);
+        }
         let pal = pal.map(|(pal, den)| {
             // Котёнок живёт там же, где жил, даже если новый генератор выбрал бы другое место.
             land.den = Some(den);
@@ -850,7 +851,7 @@ impl GameWorld {
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
         if let Some(host) = &host {
-            world.adopt(host);
+            world.adopt(host, is_beyond);
         }
         world.home = summary.home_seed;
         world.title = summary.title;

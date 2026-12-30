@@ -13,9 +13,9 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Port, Purse,
-        Reply, Rocket, Tap, VoyageEvent, WorldFile, STEP,
+        Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
     },
-    worldgen::Cell,
+    worldgen::{Cell, World},
 };
 
 const PLAYER: Player = Player {
@@ -770,24 +770,60 @@ fn flat_ground_and_the_home_canvas_travel_both_ways() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
 }
 
-/// Мир со своим файлом остаётся собой и в другом краю: те же жители, рецепты и правила.
+/// Файл мира рассказывает об одном крае. В остальных всё как обычно, а дома котика ждёт тот же мир.
 #[test]
-fn a_world_with_a_file_of_its_own_takes_it_along() {
+fn a_rocket_leaves_a_world_with_a_file_for_the_usual_lands() {
     let file = WorldFile::read(include_str!("../../worlds/star_garden.json")).unwrap();
     let mut world = pack(prepare_yard(file.found(4242, PLAYER)));
+    world.title.clone_from(&file.title);
+    let left = world.bag.add(&world.catalog, Stack::new(Item::CUSTOM_0, 5));
+    assert!(left.is_empty());
     assert_eq!(world.build_rocket(), None);
     live(&mut world, 4.1);
     beside_the_hatch(&mut world);
     let own = |world: &GameWorld| {
         let names = [0, 2, 4].map(|npc| world.npc_name(npc).to_owned());
         let looks = [0, 2, 4].map(|npc| world.villagers[npc].body.look);
-        let recipes = world.catalog.recipes().to_vec();
-        (names, looks, recipes, world.rules(), world.traits)
+        let rules = (world.rules(), world.clock.length, world.traits);
+        (names, looks, rules, world.land.surface)
     };
     let home = own(&world);
+    let recipes = world.catalog.recipes().to_vec();
     fly(&mut world);
-    assert_eq!(world.land.biome, Biome::Snow);
-    assert_eq!(own(&world), home);
+
+    let is_usual = |world: &GameWorld| {
+        let snow = World::visit(4242, Biome::Snow.seed(4242), Biome::Snow);
+        assert_eq!(world.land.biome, Biome::Snow);
+        assert!(world.land.surface == snow.surface && world.land.resort.is_some());
+        assert_eq!((world.rules(), world.clock.length), (Rules::default(), 1.));
+        assert_eq!(world.traits.world_gravity, 1.);
+        assert_eq!(world.npc_name(0), NPCS[0].name);
+        // Свои блоки и рецепты котик привёз с собой.
+        let brick = world.catalog.item_name(Item::CUSTOM_0);
+        assert_eq!(
+            (brick, world.bag.count_of(Item::CUSTOM_0)),
+            ("Розовый кафель", 5)
+        );
+        assert_eq!(world.catalog.recipes(), recipes);
+        // И помнит, что дом у него в саду.
+        let place = |land: Biome| world.port_name(land.into());
+        let names = [Biome::Meadow, Biome::Snow].map(place);
+        assert_eq!(names, ["Звёздный сад", "Снег"]);
+        assert_eq!(world.sighting(Biome::Meadow).name, "Звёздный сад");
+    };
+    is_usual(&world);
+    world.set_tile(HOME, 8, Tile::CUSTOM_0.0);
+    let saved = encode(&world.save());
+    let mut world = GameWorld::open(decode(&saved).unwrap(), PLAYER).unwrap();
+    is_usual(&world);
+    assert_eq!(world.cells.tile(HOME, 8), Tile::CUSTOM_0.0);
+
+    world.set_course(Biome::Meadow);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert!(own(&world) == home);
+    world.title = "Мой сад".into();
+    assert_eq!(world.port_name(Biome::Meadow.into()), "Мурград");
 }
 
 #[test]
