@@ -1,7 +1,7 @@
 //! Куда идти и что делать: задачи этапа, стрелка, подсказка под карточкой, слова у приборов и путевой журнал.
 //! Всё это — глазами котика, чей ход.
 
-use super::{Mission, Stop, HOME, PARTY_REACH, REACH};
+use super::{base, Mission, Stop, HOME, PARTY_REACH, REACH};
 use crate::{
     beams::{BLUE, GREEN, RED},
     campaign::{Cargo, Chapter, Device, Station, Station::*},
@@ -16,6 +16,7 @@ use alloc::{format, string::String, vec::Vec};
 const YARD: f64 = 150.0;
 const TURN: &str =
     "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы.";
+const DARK: &str = "Горелка выключена. Подойди к ней и нажми E пустой лапой.";
 
 /// Как называется каждая дуга и что сделать с горелкой такого цвета: включить, положить топливо, выключить.
 const ARC_NAMES: [&str; ARCS.len()] = [
@@ -394,15 +395,26 @@ impl GameWorld {
             let at = mission.place(station);
             at.is_some_and(|at| self.hero.position.distance_to(at) < YARD)
         };
+        // Без луча зеркала не настроить, а выключить горелку просто: E у неё нажимают, чтобы посмотреть.
+        let turn = |station: Station| {
+            let burner = mission.cell_of(station).map(base::burner);
+            let burner = burner.and_then(|cell| self.building_at(cell));
+            let is_dark = burner.is_some_and(|i| !self.burns(i));
+            if is_dark {
+                DARK
+            } else {
+                TURN
+            }
+        };
         if !mission.is_done(&[Eaves, Workshop]) {
-            return [Eaves, Workshop].iter().any(is_near).then_some(TURN);
+            return [Eaves, Workshop].into_iter().find(is_near).map(turn);
         }
         let is_time = mission.has(Forge) && !mission.has(Receive);
         let socket = mission
             .cell_of(Receive)
             .filter(|_| is_time && is_near(&Receive))?;
         Some(if self.building_at(socket).is_some() {
-            TURN
+            turn(Receive)
         } else {
             "Возьми своё зеркало в лапу и поставь на пустое место у метки."
         })

@@ -175,7 +175,10 @@ fn the_key_that_opens_a_strip_presses_its_button() {
         let here = scene.world.hero.position;
         let (_, paws) = scene.onto((here.x() as i32, here.y() as i32 + 12));
         let top = scene.strip_top().unwrap();
-        assert!((top / 2..top).contains(&paws), "котик над полосой: {paws} из {top}");
+        assert!(
+            (top / 2..top).contains(&paws),
+            "котик над полосой: {paws} из {top}"
+        );
         // Что Бабушка сказала, то услышано, как бы разговор ни закончили.
         trip.press(leave);
         trip.live(0.1);
@@ -206,6 +209,19 @@ fn the_key_that_opens_a_strip_presses_its_button() {
     assert!(trip.scene().station.is_some());
     trip.push(Pad::X);
     assert!(trip.has(Place::Ryzh) && trip.scene().station.is_none());
+}
+
+/// Кадр рисовался долго, и за это время клавишу успели нажать и отпустить. Дело всё равно открылось.
+#[test]
+fn a_key_tapped_within_one_long_frame_still_works() {
+    let mut trip = Trip::new("blink", Hand::Keys);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.come(Place::Table);
+    for down in [true, false] {
+        trip.app.key(Action::Use, down);
+    }
+    trip.app.advance(100);
+    assert!(trip.scene().station.is_some());
 }
 
 #[test]
