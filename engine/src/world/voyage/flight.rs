@@ -400,7 +400,7 @@ impl GameWorld {
         self.share_turn();
         old.share_turn();
         self.mission = old.mission.take();
-        self.home = old.home;
+        (self.home, self.bell_only) = (old.home, old.bell_only);
         self.recap = take(&mut old.recap);
         (self.clock, self.unix, self.tires) = (old.clock, old.unix, old.tires);
         self.clock.length = self.rules.day;

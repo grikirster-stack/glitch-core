@@ -807,7 +807,24 @@ impl GameWorld {
         let voyage = &self.voyage;
         let known = voyage.visited.contains(&to);
         let opened = || place(to) <= 1 || voyage.helped >= TASKS;
-        to != self.land.biome && (known || next(voyage.frontier()) == Some(to) && opened())
+        to != self.land.biome && (known || self.further() == Some(to) && opened())
+    }
+
+    /// Край, дорога в который откроется следующей: первый по порядку, где ещё не были. Игру начали не в Мурграде —
+    /// значит, туда и летят, там живёт история. В Godot это край за самым дальним из посещённых, и из мира, который
+    /// начали в последнем, лететь некуда.
+    pub(super) fn further(&self) -> Option<Biome> {
+        let voyage = &self.voyage;
+        if self.bell_only {
+            return next(voyage.frontier());
+        }
+        let mut lands = Biome::ALL.into_iter();
+        lands.find(|land| !voyage.visited.contains(land))
+    }
+
+    /// Игру начали в другом краю, и в Мурграде котик ещё не был.
+    pub(super) fn longs_home(&self) -> bool {
+        !self.bell_only && !self.voyage.visited.contains(&Biome::Meadow)
     }
 
     /// Куда сейчас собирают груз. `None` — лететь некуда. В главе кампании один рейс — в Снег.
@@ -824,7 +841,7 @@ impl GameWorld {
         if self.flies_out() {
             return own.or_else(|| self.sisters.first().map(|sister| sister.id.into()));
         }
-        let further = || next(voyage.frontier()).map(Port::Land).filter(open);
+        let further = || self.further().map(Port::Land).filter(open);
         let lands = || Biome::ALL.into_iter().map(Port::Land);
         own.or_else(further).or_else(|| lands().find(open))
     }

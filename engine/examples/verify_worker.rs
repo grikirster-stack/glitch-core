@@ -79,6 +79,7 @@ fn workplace(work: &mut Work) -> &mut Workplace {
 /// Небо, в котором стоят все рабочие места, и у каждого один и тот же котик.
 fn yard(biome: Biome) -> (GameWorld, [Cell; 8]) {
     let mut world = GameWorld::new(31337, biome, PLAYER);
+    world.bell_only = true;
     let cells = [100, 130, 160, 190, 220, 250, 280, 310].map(|x| Cell { x, y: 30 });
     for (kind, cell) in PLACES.into_iter().zip(cells) {
         for y in cell.y - 6..cell.y + 6 {

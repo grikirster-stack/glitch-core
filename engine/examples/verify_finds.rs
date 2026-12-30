@@ -27,6 +27,7 @@ fn main() {
         let file = cat.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player).expect("мир открывается");
+        world.bell_only = true;
         world.book = Lands(cat.int("book", 0) as u8);
         world.album = Lands(cat.int("album", 0) as u8);
         let solved = Solved(cat.int("solved", 0) as u16);

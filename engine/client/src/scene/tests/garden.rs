@@ -120,12 +120,12 @@ fn the_garden_stands_after_the_eight_lands() {
 }
 
 #[test]
-fn the_garden_pages_read_and_fit_in_every_language() {
+fn the_pages_of_new_worlds_read_and_fit_in_every_language() {
     let mut wrong = Vec::new();
     for home in [Device::Keys, Device::Touch, Device::Gamepad] {
         for code in ["ru"].into_iter().chain(LANGUAGES) {
             let mut read = |trip: &Trip, page: &str| {
-                let place = format!("garden-{page}-{code}-{home:?}");
+                let place = format!("page-{page}-{code}-{home:?}");
                 let size @ (wide, tall) = trip.app.frame.size;
                 let mut dots = vec![0; (wide * tall) as usize];
                 let start = dots.as_ptr() as usize;
@@ -141,6 +141,19 @@ fn the_garden_pages_read_and_fit_in_every_language() {
             let mut trip = Trip::new(&format!("garden-pages-{code}-{home:?}"), home);
             let own = trip.app.worlds.clone();
             worlds::set(&own, "ui", "language", Variant::String(code.into())).unwrap();
+            // Над «Играть» сказано, где начинается история.
+            trip.app.toggle_atlas();
+            let lang = crate::tr::Lang::from_code(code);
+            for (name, tale) in [
+                ("meadow", "История начинается здесь"),
+                ("snow", "История ждёт в Мурграде"),
+            ] {
+                let words = read(&trip, name);
+                let tale = lang.text(tale);
+                assert!(words.iter().any(|line| line == tale), "{words:?}");
+                trip.press(Action::Right);
+            }
+            trip.app.toggle_atlas();
             trip.app.toggle_atlas();
             trip.press(Action::Left);
             for seed in ["31337", "4242", "12345"] {

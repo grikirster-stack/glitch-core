@@ -28,6 +28,7 @@ fn main() {
             auto_step: false,
         };
         let mut world = GameWorld::new(seed, biome, player);
+        world.bell_only = true;
         let mut view = View::new(biome, &world.land.surface, &world.cells);
         if let Some(city) = &world.land.city {
             view.pave(city.span);

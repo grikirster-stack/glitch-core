@@ -73,9 +73,8 @@ pub struct Sighting {
 impl GameWorld {
     /// Виден ли край: там были, или он следующий по цепочке. Остальные — тёмные пятна.
     fn is_sighted(&self, to: Biome) -> bool {
-        let voyage = &self.voyage;
-        let been = to == self.land.biome || voyage.visited.contains(&to);
-        been || next(voyage.frontier()) == Some(to)
+        let been = to == self.land.biome || self.voyage.visited.contains(&to);
+        been || self.further() == Some(to)
     }
 
     /// Сложено ли письмо из этого края. В Мурграде письма нет.
@@ -231,7 +230,7 @@ impl GameWorld {
             )
         } else if self.laps() {
             "этот сервер живёт в одном краю — котолёт летает над своей планетой".into()
-        } else if next(voyage.frontier()) == to {
+        } else if self.further() == to {
             let done = voyage.helped.min(TASKS);
             format!("помоги котикам этого края: заданий {done}/{TASKS}")
         } else {
@@ -262,6 +261,8 @@ impl GameWorld {
             "Его ещё не разглядеть — сначала открой ближние края".into()
         } else if self.voyage.visited.contains(&to) {
             format!("Уже были: {blurb}. Обратно — за четверть груза")
+        } else if to == Biome::Meadow && self.longs_home() && self.has_saga() && opens {
+            "Открыт! По вечерам там кто-то стучит из-под земли".into()
         } else if opens {
             format!("Открыт! Там {blurb}")
         } else {
@@ -407,9 +408,7 @@ impl GameWorld {
             "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
         } else if voyage.ready {
             "Груз собран! Беги к доске склада — строй котолёт!"
-        } else if !self.laps()
-            && next(voyage.frontier()).is_some_and(|further| !self.can_fly(further))
-        {
+        } else if !self.laps() && self.further().is_some_and(|further| !self.can_fly(further)) {
             let done = voyage.helped.min(TASKS);
             return format!(
                 "Новый край откроется, когда поможешь котикам: заданий {done} из {TASKS}."

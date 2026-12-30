@@ -47,8 +47,8 @@ fn the_menu_has_no_russian_left_in_any_language() {
         let mut trip = Trip::new(&format!("menu-{code}"), Device::Keys);
         trip.app.profile.language = code.into();
         assert_eq!(left_in_russian(&trip.app), Vec::<String>::new(), "{code}");
-        // Каждый край, окрас, ушки, одёжка и рюкзак.
-        let mut turns = vec![Land; Biome::ALL.len()];
+        // Каждый край и сад, окрас, ушки, одёжка и рюкзак.
+        let mut turns = vec![Land; Biome::ALL.len() + 1];
         for (i, names) in PARTS.iter().enumerate() {
             turns.extend(std::iter::repeat_n(Part(i), names.len()));
         }
@@ -174,6 +174,27 @@ fn every_menu_button_holds_its_words_in_every_language() {
     }
 }
 
+/// Между стрелками две строки: как зовётся место и ждёт ли там история.
+#[test]
+fn every_place_says_where_the_story_is() {
+    let (_, (_, _, wide, tall)) = ITEMS.into_iter().find(|item| item.0 == Land).unwrap();
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        let lang = Lang::from_code(code);
+        let mut start = Start::default();
+        for _ in 0..=Biome::ALL.len() {
+            // Длинное название кончается многоточием, а эти слова видно целиком.
+            let words = lang.text(start.tale()[0]);
+            assert!(text::width(words, 1) <= wide - 2 * tall, "{code}: {words}");
+            start = start.turn(1);
+        }
+    }
+    let tales = [0, 1, 8].map(|step| Start::default().turn(step).tale()[0]);
+    assert_eq!(
+        tales,
+        ["история здесь", "история в Мурграде", "своя история"]
+    );
+}
+
 /// Кадры меню и глав на каждом языке для вычитки: `MUR_FRAMES=папка cargo test frames_for_proofreading
 /// -- --ignored`. В папке появятся `<язык>-<экран>.bgra` по 640 × 360 точек.
 #[test]
@@ -196,6 +217,11 @@ fn frames_for_proofreading() {
             .unwrap();
         };
         save(&trip.app, "menu");
+        for (step, name) in [(1, "menu-snow"), (-2, "menu-garden")] {
+            trip.app.menu_pick(Land, step);
+            save(&trip.app, name);
+        }
+        trip.app.menu_pick(Land, 1);
         // Вышла новая версия: кнопка в углу и страница, что делать с файлом.
         let news = crate::update::channel("0.94.10");
         for system in ["windows", "android"] {

@@ -121,6 +121,7 @@ fn world(input: &mut Input) -> GameWorld {
         auto_step: false,
     };
     let mut world = GameWorld::new(seed, biome.expect("незнакомый край"), player);
+    world.bell_only = true;
     for _ in 0..input.u16() {
         let tree = world.land.lianas[input.u16()].anchor;
         world.plants[tree.expect("у лианы есть дерево")].alive = false;

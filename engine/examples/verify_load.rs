@@ -41,6 +41,7 @@ fn main() {
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
         opened += start.elapsed();
+        world.bell_only = true;
         buildings += world.buildings.len();
         let title = format!("Мир {number}, {}", world.land.biome.id());
         let whole = number + RELEASES < cases.len();
@@ -132,6 +133,7 @@ fn dawns(cases: &[Variant]) -> (usize, usize, usize) {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+        world.bell_only = true;
         let (plants, rich) = (world.plants.len(), ore(&world));
         for (day, expected) in case.list("days").iter().enumerate() {
             let Some(&Variant::Vector2([x, y])) = expected.get("hero") else {

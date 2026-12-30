@@ -66,7 +66,7 @@ impl Record {
 
     /// Докуда он дошёл в истории «Отзовись!»: «росток взят, цветок раскрылся, имён за озером 2 из 7».
     /// `None` — здесь никто не стучит: это мастерская, глава или «Мир дня». Так же и в дальнем краю, если
-    /// котик ничего с собой не принёс.
+    /// котик дома уже бывал, но ничего оттуда не принёс.
     pub fn tale(world: &GameWorld) -> Option<String> {
         if !world.has_saga() && !world.is_star() {
             return None;
@@ -87,6 +87,9 @@ impl Record {
         let parts = [
             // Стучат снизу только дома, и помнят об этом там же.
             world.has_prologue().then(|| knock.into()),
+            world
+                .longs_home()
+                .then(|| "ждёт в Мурграде, а котик там ещё не был".into()),
             world.has_bloomed().then(|| "цветок раскрылся".into()),
             names.map(|count| format!("имён за озером {count} из {}", EXTRA + 1)),
             letters.map(|count| format!("писем семёрки {count} из {LETTER_COUNT}")),

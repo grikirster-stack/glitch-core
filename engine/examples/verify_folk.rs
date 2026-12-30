@@ -69,6 +69,7 @@ fn live(number: usize, case: &Variant, tally: &mut Tally) -> usize {
     let file = case.get("file").and_then(Variant::as_bytes).unwrap();
     let save = LegacySave::read(file).expect("файл читается");
     let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+    world.bell_only = true;
     let title = format!("Мир {number}, {}", world.land.biome.id());
     tally.cats += world.villagers.len() + world.citizens.len();
     let mut failures = compare(&title, case, vec![("newcomers", newcomers(&world))]);

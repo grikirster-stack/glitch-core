@@ -324,6 +324,40 @@ fn a_cat_far_from_home_hears_the_knock_under_its_paws() {
     assert!(at.distance_to(yard::bell_center(camp)) > 1000.);
 }
 
+/// Игру начали не в Мурграде. Стучат не здесь, и первые вечера котик слышит где.
+#[test]
+fn another_land_says_where_the_story_is() {
+    let words = "А в краю «Мурград» кто-то стучит";
+    let mut evening = Evening::new();
+    evening.world = GameWorld::new(31337, Biome::Bones, PLAYER);
+    evening.world.clock.time = DUSK_START - 0.0001;
+    evening.live(9.);
+    assert_eq!(evening.times(words), 1);
+    evening.next_evening();
+    assert_eq!(evening.times(words), 1);
+    // Сколько раз сказали, мир помнит и после загрузки.
+    let data = evening.world.save();
+    evening.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+    for times in [1, 0, 0] {
+        evening.next_evening();
+        assert_eq!(evening.times(words), times);
+    }
+    assert!(evening.heard.is_empty() && evening.world.knock.stage == Stage::Quiet);
+
+    // В Godot об этом молчат. Молчим и мы, если котик в Мурграде уже был или спит глубоко в шахте.
+    let quiet: [fn(&mut Evening); 3] = [
+        |evening| evening.world.bell_only = true,
+        |evening| evening.world.voyage.visited.push(Biome::Meadow),
+        |evening| evening.go_down(20),
+    ];
+    for prepare in quiet {
+        evening.world = GameWorld::new(31337, Biome::Bones, PLAYER);
+        prepare(&mut evening);
+        evening.next_evening();
+        assert!(!evening.has("стучит"));
+    }
+}
+
 /// До колокольчика полмира, а стучат прямо под лапами: в ответ можно постучать здесь же.
 #[test]
 fn far_from_home_a_paw_answers_where_the_ground_glows() {

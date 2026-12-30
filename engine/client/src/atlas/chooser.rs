@@ -1,6 +1,6 @@
 //! Выбор мира из главного меню. Карта и места нажатий общие с атласом.
 
-use super::{marks, workshop, Canvas, Page, Pointer, CHOICE, LIFE, PLAY, TOP};
+use super::{marks, workshop, Canvas, Page, Pointer, Start, CHOICE, LIFE, PLAY, TOP};
 use crate::{
     text,
     title::{centered, panel, sky, toggle, Rect, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
@@ -49,8 +49,15 @@ pub(crate) fn draw(
                 let left = 329 - text::width(play, 2) / 2;
                 c.symbol(left - 20, 312, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
                 c.label(left, 312, 2, play, TEXT);
-                if gamepad {
-                    centered(c, 320, 279, 2, "A", MINT);
+                match page {
+                    Page::New(map, _) => {
+                        story(c, map.start, gamepad);
+                        if gamepad {
+                            c.label(PLAY.0 + 12, 312, 2, "A", MINT);
+                        }
+                    }
+                    Page::Own(_) if gamepad => centered(c, 320, 279, 2, "A", MINT),
+                    Page::Own(_) => (),
                 }
             }
         }
@@ -100,6 +107,19 @@ pub(crate) fn draw(
             centered(c, x, y - 3, 1, label, TEXT);
         }
     }
+}
+
+/// Над «Играть» сказано, ждёт ли в этом мире история. С геймпадом рядом стоят подписи его кнопок.
+fn story(c: &mut Canvas<'_>, start: Start, gamepad: bool) {
+    let words = c.lang.text(start.tale()[1]);
+    let room = if gamepad { 260 } else { 392 };
+    let size = if text::width(words, 2) <= room { 2 } else { 1 };
+    let ink = if start == Start::default() {
+        GOLD
+    } else {
+        LIGHT
+    };
+    centered(c, 320, 284 - 7 * size / 2, size, words, ink);
 }
 
 /// Правила нового мира по бокам от «Играть» (`_fair_button` и `hardcore_box` из scripts/ui/main_menu.gd).

@@ -28,6 +28,7 @@ fn main() {
             auto_step: false,
         };
         let mut world = GameWorld::new(seed, biome, player);
+        world.bell_only = true;
         let name = format!("{seed}, {}", biome.id());
         same_map(
             &format!("{name}, начало"),
