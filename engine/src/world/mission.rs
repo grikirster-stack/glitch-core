@@ -7,17 +7,19 @@ mod base;
 mod guide;
 mod journal;
 
+pub(super) use guide::Picture;
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
 
 use super::{
     clock::STEP,
     quests::{ELDER, GARDENER, NPCS, SCOUT, SMITH},
+    touch::BOX,
     Cause, GameWorld, Pace, Player, Work,
 };
 use crate::{
     body::{cell_of, center, TILE},
-    campaign::{Cargo, Chapter, Device, Dial, Episode, Station, SEED},
+    campaign::{props, Cargo, Chapter, Device, Dial, Episode, Station, SEED},
     cat::Look,
     catalog::{balance::DUSK_START, Item, Tile},
     inventory::Stack,
@@ -620,10 +622,33 @@ impl GameWorld {
         }
     }
 
+    /// Печка разгорелась, и все трое бегут к ней сами. В Godot они так и стояли у котолёта, а рассказчик говорил, что
+    /// они греют лапы.
+    fn warm_party(&mut self) {
+        let stove = self.running().and_then(|mission| {
+            let stove = mission.place(Station::Stove);
+            stove.filter(|_| mission.has(Station::Stove))
+        });
+        let Some(stove) = stove else {
+            return;
+        };
+        for (i, aside) in props::WARM.into_iter().enumerate() {
+            let party = self.mission.as_ref().map(|mission| &mission.party);
+            let Some(x) = party.and_then(|party| party.get(i)).map(|at| at.x()) else {
+                return;
+            };
+            let goal = stove.x() + aside;
+            let at = self.on_the_road(move_toward(x, goal, CREW * STEP));
+            if let Some(mission) = self.mission.as_mut().filter(|_| x != goal) {
+                mission.party[i] = at;
+            }
+        }
+    }
+
     /// Сани и котики идут за ближайшим котиком.
     fn lead_party(&mut self) {
         let Some(mission) = self.running().filter(|mission| mission.is_led()) else {
-            return;
+            return self.warm_party();
         };
         let is_loaded = mission.has(Station::Coal) || mission.has(Station::Lens);
         let pace = match mission.chapter {
@@ -919,7 +944,6 @@ impl GameWorld {
 
     /// Показали ли пальцем на остановку, до которой E не достаёт: на прибор, на котика у метки или на стрелку над ним.
     pub fn is_far_stop(&self, at: Vec2) -> bool {
-        const ARROW: f64 = 38.0;
         let has_landed = |mission: &&Mission| {
             mission.chapter == Chapter::Launch && self.land.biome == Biome::Snow
         };
@@ -933,9 +957,8 @@ impl GameWorld {
             let place = self.stop_place(stop);
             place.is_some_and(|place| {
                 let aside = at - place;
-                let is_there = aside.x().abs() <= TILE && (-ARROW..=TILE).contains(&aside.y());
                 let is_far = place.distance_to(self.hero.position) >= REACH;
-                is_there && is_far && self.is_ready(mission, stop)
+                BOX.contains(aside.x, aside.y) && is_far && self.is_ready(mission, stop)
             })
         })
     }

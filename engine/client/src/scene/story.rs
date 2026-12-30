@@ -18,7 +18,10 @@ use crate::{
     text::{self, wrap},
 };
 use mur_glitch_core::{
-    campaign::{props, scenery, Chapter},
+    campaign::{
+        props::{self, Style},
+        scenery, Chapter,
+    },
     canvas::{self, Rect},
     cat::{self, Mood, Outfit},
     math::Vec2,
@@ -93,7 +96,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
         let mut led = self.story.party.iter();
         let mut names = Vec::new();
-        for cat in props::draw(sketch, &self.world, age, props::SMITHY) {
+        for cat in props::draw(sketch, &self.world, age, Style::Ours) {
             let walk = if cat.is_led { led.next() } else { None };
             let Some(look) = look_of(cat.station) else {
                 continue;
