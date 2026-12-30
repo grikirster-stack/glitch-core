@@ -88,14 +88,14 @@ pub(super) fn draw(pen: &mut Pen, prop: &Prop) -> bool {
 
 // ---------------------------------------------------------------------- ГЛАВА 1
 
-/// Лужа у дороги, в ней мигает огонёк из Снега.
+/// Лужа у дороги, в ней мигает огонёк из Снега. Ниже восьми точек всё закрывает земля.
 fn puddle(pen: &mut Pen, lit: bool) {
-    pen.rect((-13.0, 7.0, 26.0, 3.0), WATER);
-    pen.rect((-9.0, 6.0, 18.0, 5.0), WATER);
-    pen.rect((-8.0, 9.0, 5.0, 1.0), GLINT);
-    pen.rect((4.0, 7.0, 4.0, 1.0), GLINT);
+    pen.rect((-14.0, 6.0, 28.0, 2.0), WATER);
+    pen.rect((-10.0, 5.0, 20.0, 1.0), WATER);
+    pen.rect((-9.0, 6.0, 5.0, 1.0), GLINT);
+    pen.rect((5.0, 7.0, 5.0, 1.0), GLINT);
     if lit {
-        pen.rect((-3.0, 7.0, 6.0, 2.0), Rgba::WHITE);
+        pen.rect((-3.0, 5.0, 7.0, 2.0), Rgba::WHITE);
     }
 }
 
@@ -370,13 +370,23 @@ fn ribbon_crate(pen: &mut Pen, is_open: bool) {
     pen.frame(box_, 1.0, INK);
 }
 
-/// Следы маленьких лап: идут по снегу в сторону леса.
+/// Свежий сугроб, а по нему — следы маленьких лап.
 fn prints(pen: &mut Pen) {
-    for (i, x) in (0..).zip([-20.0, -12.0, -4.0, 4.0, 12.0]) {
-        let y = if i % 2 == 0 { 9.0 } else { 11.0 };
-        pen.rect((x, y + 1.0, 3.0, 2.0), PRINT);
-        for toe in [-1.0, 1.0, 3.0] {
-            pen.rect((x + toe, y - 1.0, 1.0, 1.0), PRINT);
+    const DRIFT: Rgba = Rgba::opaque(0xF4F8FB);
+    let hill = [
+        (-28.0, 8.0),
+        (-22.0, -1.0),
+        (-14.0, -4.0),
+        (-3.0, -3.0),
+        (12.0, 2.0),
+        (24.0, 8.0),
+    ];
+    pen.shape(&hill, DRIFT);
+    for (x, y) in [(-17.0, 2.0), (-5.0, 3.0), (7.0, 5.0)] {
+        pen.rect((x - 2.0, y, 5.0, 2.0), PRINT);
+        pen.rect((x - 1.0, y - 1.0, 3.0, 1.0), PRINT);
+        for (dx, dy) in [(-3.0, -2.0), (-1.0, -3.0), (1.0, -3.0), (3.0, -2.0)] {
+            pen.rect((x + dx, y + dy, 1.0, 1.0), PRINT);
         }
     }
 }

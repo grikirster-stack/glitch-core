@@ -515,7 +515,8 @@ impl GameWorld {
             Defend => Item::STEEL_WALL,
             Arcs => Item::RAINBOW_CORE,
             Land => Item::FIREWORK,
-            Prints | Iva => Item::SNOW,
+            Prints => Item::SNOW,
+            Iva => Item::FLOWER,
             Cross1 | Cross2 => match cargo {
                 Cargo::Bridge => Item::PLANKS,
                 Cargo::Light => Item::LAMP,
