@@ -79,6 +79,7 @@ impl App {
         if self.naming() || self.writing_sign() || !self.touches.is_empty() {
             return;
         }
+        self.settle();
         let Some(scene) = self.scene.as_mut() else {
             return;
         };

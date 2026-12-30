@@ -3,7 +3,9 @@
 
 mod album;
 pub(crate) mod atelier;
+pub(crate) mod clerk;
 mod favorites;
+pub(crate) use clerk::Clerk;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
 pub(crate) mod history;
