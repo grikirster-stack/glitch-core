@@ -18,8 +18,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::Biome,
     world::{
-        Bud, Card, Command, GameWorld, Guest, Input, KnockStage, Memo, Outcome, Player, StoryStep,
-        Work, STEP,
+        Bud, Card, Command, Crossing, GameWorld, Guest, Input, KnockStage, Memo, Outcome, Player,
+        StoryStep, Turn, Work, STEP,
     },
     worldgen::Cell,
     yard,
@@ -59,6 +59,8 @@ const NAMES: [(Shape, u8); 6] = [
 /// Котик, который идёт за карточкой.
 struct Walk {
     world: GameWorld,
+    /// Края вселенной, где его сейчас нет: время там стоит.
+    lands: Vec<GameWorld>,
     /// Его место: на нулевом — хозяин мира, дальше — друзья.
     who: usize,
     /// Закрывать игру после каждого дела и открывать её снова.
@@ -87,6 +89,7 @@ impl Walk {
         world.clock.time = MORNING;
         let mut walk = Self {
             world,
+            lands: Vec::new(),
             who: 0,
             reopens,
             asked: Vec::new(),
@@ -118,6 +121,13 @@ impl Walk {
         walk.world.open_to_guests(Mode::Text);
         walk.who = walk.world.join(me);
         walk.live(0.5);
+        walk
+    }
+
+    /// То же во вселенной: летает котолёт, как в своей игре, но в другой край уходит не мир, а котик.
+    fn universal() -> Self {
+        let mut walk = Self::served(Biome::Meadow);
+        walk.world.join_universe();
         walk
     }
 
@@ -211,8 +221,8 @@ impl Walk {
         None
     }
 
-    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же. На сервере звёзды
-    /// не стучат, и после семечка просить там не о чем.
+    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же. На сервере с одним
+    /// краем звёзды не стучат, и после семечка просить там не о чем.
     fn read_page(&self, card: Option<&Card>) {
         let page = self.world.story_page();
         let mut todos = page.iter().flat_map(|act| &act.todos);
@@ -223,7 +233,7 @@ impl Walk {
                 assert!(is_same, "{card:?}: {page:?}");
             }
             None => {
-                let is_told = self.world.is_served() && self.world.echo.song.gift != 0;
+                let is_told = self.world.is_alone() && self.world.echo.song.gift != 0;
                 assert_eq!(todos.next().is_none(), is_told, "{page:?}");
             }
         }
@@ -603,9 +613,36 @@ impl Walk {
         let corner = self.world.room().expect("котик в кабине").corner;
         self.world.hero.position = corner.offset(168., -11.);
         self.tap();
-        self.live(990. * STEP);
+        if self.world.is_universe {
+            self.live(13.2);
+            self.cross();
+        } else {
+            self.live(990. * STEP);
+        }
         assert_eq!(self.world.land.biome, to);
         self.world.clock.time = MORNING;
+    }
+
+    /// Середина полёта: сервер переносит котика в тот край, куда он летит. Что нашли в прежнем, там уже знают.
+    fn cross(&mut self) {
+        let uid = self.world.uid;
+        let (to, traveler) = self.world.traveler(uid).expect("котик в пути");
+        self.world.part(uid);
+        let known = self.lands.iter().position(|land| land.harbour() == to);
+        let mut next = match known {
+            Some(land) => self.lands.remove(land),
+            None => self.world.open_land(to, None).unwrap(),
+        };
+        next.keep_time(&self.world);
+        next.share_common(&self.world.common());
+        next.take_turn(&Turn {
+            crossings: vec![Crossing::Land(traveler.into())],
+            inputs: vec![Input::default()],
+            ..Turn::default()
+        });
+        self.lands.push(std::mem::replace(&mut self.world, next));
+        self.who = self.world.seat_of(uid).unwrap();
+        self.world.pass_turn(self.who);
     }
 
     /// Слетать в каждый из этих краёв и сложить тамошнее письмо.
@@ -619,8 +656,8 @@ impl Walk {
         self.follow();
     }
 
-    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере звёзды
-    /// молчат.
+    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере с одним
+    /// краем они молчат.
     fn finish(&self) {
         // Восьмыми зовут всех, кто в мире.
         let mut asked = self
@@ -643,7 +680,7 @@ impl Walk {
             MeetingGift,
             AfarCall,
         ];
-        let told = &told[..told.len() - usize::from(self.world.is_served())];
+        let told = &told[..told.len() - usize::from(self.world.is_alone())];
         let steps = &self.steps;
         assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");
         let (first, last) = (&told[..4], &told[7..]);
@@ -695,6 +732,18 @@ fn the_card_leads_a_guest_of_a_server_there_too() {
         walk.follow();
     }
     walk.finish();
+}
+
+/// А во вселенной за письмами летают по краям, как в своей игре, и вечером после семечка стучит звезда.
+#[test]
+fn the_card_leads_through_the_lands_of_a_universe() {
+    let mut walk = Walk::universal();
+    walk.meet();
+    walk.teach();
+    walk.prepare();
+    walk.collect(&Biome::ALL[1..]);
+    walk.finish();
+    assert_eq!(walk.lands.len(), Biome::ALL.len() - 1);
 }
 
 /// Сервер держит другой край, и в Мурград оттуда не попасть. Письма всё равно прилетают.
