@@ -278,10 +278,8 @@ impl GameWorld {
         if cargo.is_empty() {
             return;
         }
-        let left = match self.cart_source(i) {
-            Some(source) => self.put_back(source, cargo),
-            None => cargo,
-        };
-        self.put_out(i, left, false);
+        let source = self.cart_source(i);
+        let left = source.map_or(cargo, |source| self.put_back(source, cargo));
+        self.put_out_of(i, source, left, false);
     }
 }

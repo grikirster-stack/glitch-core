@@ -265,11 +265,8 @@ impl GameWorld {
             .source
             .take()
             .and_then(|cell| self.building_at(cell));
-        let left = match chest {
-            Some(n) => self.put_back(n, cargo),
-            None => cargo,
-        };
-        self.put_out(i, left, true);
+        let left = chest.map_or(cargo, |chest| self.put_back(chest, cargo));
+        self.put_out_of(i, chest, left, true);
     }
 
     // ------------------------------------------------------------------ БЛОКИ
@@ -344,7 +341,7 @@ impl GameWorld {
         }
         self.set_tile(x, y, Tile::AIR.0);
         self.omens.push(Omen::Smashed { cell, tile });
-        self.keep(n, loot, (x, y));
+        self.keep(i, n, loot, (x, y));
         // Срубил ствол — крона без опоры падает, и брёвна из неё — туда же.
         let fallen = floating_near(&self.space(), (x, y), tile);
         let is_trunk = |&(x, y): &(i32, i32)| self.cells.tile(x, y) == Tile::TREE.0;
@@ -353,16 +350,16 @@ impl GameWorld {
             self.set_tile(x, y, Tile::AIR.0);
         }
         for log in logs {
-            self.keep(n, Item::LOG, log);
+            self.keep(i, n, Item::LOG, log);
         }
         Ok(())
     }
 
     /// Выкопанное — в сундук, а чему нет места — на землю там, где выкопано (`_keep`).
-    fn keep(&mut self, chest: usize, item: Item, from: (i32, i32)) {
+    fn keep(&mut self, i: usize, chest: usize, item: Item, from: (i32, i32)) {
         if item != Item::NONE {
             let left = self.buildings[chest].stow(&self.catalog, Stack::new(item, 1));
-            self.spill(left, center(from), false);
+            self.set_down(i, Some(chest), left, center(from), false);
         }
     }
 

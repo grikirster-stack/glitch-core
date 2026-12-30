@@ -161,7 +161,8 @@ impl GameWorld {
         if gear > 0 {
             // Прежнее снаряжение возвращается хозяину.
             let left = self.bag.add(&self.catalog, Stack::new(gear_item(gear), 1));
-            self.put_out(i, left, false);
+            let cell = self.buildings[i].cell;
+            self.spill(left, center((cell.x, cell.y)).offset(0., -6.), false);
         }
         if let Some(home) = self.burrow_mut(i) {
             home.hug = HUG;

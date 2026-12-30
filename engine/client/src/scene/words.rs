@@ -107,7 +107,8 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
         Refusal::Shallow => "Воды тут на донышке",
         Refusal::NoRoom => "Сюда воду не вылить: клетка занята",
         Refusal::Full => "Котик сыт, здоровье полное",
-        Refusal::Blocked => "",
+        // Чей это пруд, говорит мир.
+        Refusal::Blocked | Refusal::Pond => "",
     }
 }
 
