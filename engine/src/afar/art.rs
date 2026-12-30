@@ -47,7 +47,7 @@ const SACK_ASIDE: f32 = 22.0;
 /// Круг стука расходится за столько секунд на столько точек.
 const RINGS: (f64, f64) = (1.1, 64.0);
 /// А из-за края кадра волна видна столько секунд и заходит на столько точек.
-const ECHO: (f64, f64) = (0.9, 120.0);
+const ECHO: (f64, f64) = (1.1, 160.0);
 /// Столько секунд он прыгает от радости.
 const JOY: f64 = 3.0;
 /// Середина его тела над точкой под лапками.
@@ -292,7 +292,7 @@ impl Portrait {
         }
         let [first, second, _] = self.name.notes().map(tone);
         let share = self.struck / lasts;
-        let fades = (1.0 - share) * (0.3 + 0.5 * loud);
+        let fades = (1.0 - share) * (0.45 + 0.45 * loud);
         let share = if self.calm { 0.6 } else { share };
         for (i, color) in [first, second, first].into_iter().enumerate() {
             let reach = share - 0.17 * i as f64;
@@ -303,7 +303,7 @@ impl Portrait {
                     radius,
                     (0.0, TAU),
                     49,
-                    2.0,
+                    2.5,
                     color.alpha(fades),
                 );
             }

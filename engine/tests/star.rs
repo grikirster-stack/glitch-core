@@ -192,6 +192,17 @@ impl Trip {
             .unwrap_or_default()
     }
 
+    /// Встать у сундука с гостинцами. Ответ — кому там достанется E.
+    fn at_the_chest(&mut self) -> Option<Deed> {
+        let mut buildings = self.world.buildings.iter();
+        let chest = buildings.find(|building| building.chest.is_some());
+        let Cell { x, y } = chest.expect("сундук у котолёта").cell;
+        self.world.hero.teleport(center((x, y)).offset(0., -3.));
+        self.live(0.1);
+        let target = self.world.target(Cell { x: 0, y: 0 });
+        target.map(|target| target.deed)
+    }
+
     /// Подружились: колокольчик у котика, а котёнок рассказывает свою строчку.
     fn check_friend(&mut self) {
         let name = self.world.star_name().unwrap();
@@ -664,8 +675,11 @@ fn a_sweet_tooth_makes_friends_over_a_treat() {
     assert_eq!(trip.says(), Temper::Sweet.plea());
     // Угощать нечем — карточка ведёт к сундуку с гостинцами.
     assert_eq!(trip.card().0, "Возьми гостинец из сундука");
+    assert_eq!(trip.at_the_chest(), Some(Deed::Open));
+    trip.meet(-20.);
     trip.world.bag.slots[3] = Stack::new(Item::APPLE, 2);
-    assert_eq!(trip.card().0, "Угости его");
+    let treat = "Гостинец уже с тобой: подойди и угости";
+    assert_eq!(trip.card(), ("Угости его".into(), treat.into()));
     trip.press();
     trip.check_friend();
     assert_eq!(trip.world.bag.count_of(Item::APPLE), 1);
@@ -758,6 +772,8 @@ fn a_friend_waits_for_you_to_come_again() {
     }
     assert_eq!(trip.card().0, "Вези колокольчик домой");
     assert_eq!(trip.page(), "Вези колокольчик домой");
+    // Сундук с гостинцами — у самой дверцы, но он уже не нужен: E зовёт в котолёт.
+    assert_eq!(trip.at_the_chest(), Some(Deed::Enter));
 
     trip.fly();
     assert_eq!(trip.world.harbour(), Port::Land(Biome::Meadow));

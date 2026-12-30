@@ -21,6 +21,7 @@ const PACK: &str = "Возьми гостинцы с собой";
 const PACKED: &str = "В сундуке у котолёта всё, что может понравиться котёнку";
 const SEEK: &str = "Найди, кто стучит";
 const LISTEN: &str = "Прислушайся: чем ближе, тем громче";
+const TREAT: &str = "Гостинец уже с тобой: подойди и угости";
 const BRING: &str = "Вези колокольчик домой";
 const ABOARD: &str = "Садись в котолёт: он заправлен и ждёт";
 
@@ -112,7 +113,10 @@ impl GameWorld {
         };
         let at = self.pal.as_ref().map(|pal| pal.body());
         let icon = gift.map_or(Item::GARLAND, |(item, _)| item);
-        let detail = temper.wish();
+        let detail = match temper {
+            Temper::Sweet if self.has_gift(temper) => TREAT,
+            _ => temper.wish(),
+        };
         if let Some((item, words)) = gift.filter(|_| !self.has_gift(temper)) {
             if let Some(chest) = self.chest_with(item, self.hero.position) {
                 let place = Some(middle(self.buildings[chest].cell));

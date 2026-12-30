@@ -5,7 +5,7 @@
 
 mod home;
 
-use super::{touch::BOX, Deed, GameWorld, Input, Rocket, Sister, Tap, Target};
+use super::{touch::BOX, Deed, GameWorld, Input, Rocket, Sister, StarPhase, Tap, Target};
 use crate::{
     body::{cell_of, center, TILE},
     cabin::Dials,
@@ -25,7 +25,7 @@ use alloc::{format, string::String, vec::Vec};
 /// До двери домика и до дверцы котолёта E достаёт с такого расстояния, а сам проём — вот такой.
 const DOOR_REACH: f64 = 20.0;
 const HATCH_REACH: f64 = 22.0;
-/// Глава уже зовёт в котолёт: дверца достаёт до котика дальше.
+/// Карточка уже зовёт в котолёт: дверца достаёт до котика дальше.
 const CALLED_REACH: f64 = 44.0;
 const DOORWAY: Rect = Rect::new(-11.0, -30.0, 22.0, 46.0);
 /// На крыльце котик стоит на столько ниже середины проёма.
@@ -142,7 +142,7 @@ impl GameWorld {
         let rocket = self.voyage.rocket.as_ref()?;
         let ready = rocket.build >= 1.0 && self.voyage.flight.is_none();
         let hatch = rocket.hatch();
-        let reach = if self.calls_aboard() {
+        let reach = if self.boards_now() {
             CALLED_REACH
         } else {
             HATCH_REACH
@@ -151,14 +151,20 @@ impl GameWorld {
         (ready && near).then_some(hatch)
     }
 
+    /// Карточка зовёт в котолёт: в главе — к старту, а на звезде — домой с колокольчиком.
+    fn boards_now(&self) -> bool {
+        self.calls_aboard() || self.is_star() && self.afar.phase == StarPhase::Found
+    }
+
     /// Дверца, которой достанется E. Доске склада, сундуку и починке рядом она уступает: E у того,
     /// на что показали, а иначе — у того, кто ближе. `thing` — кому E досталась бы без дверцы.
     fn hatch(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
         let hatch = self.hatch_near()?;
         let is_rival = |target: &Target| match target.deed {
             Deed::Repair => true,
-            // Котолёт главы встаёт на лагерь, и сундук лагеря оказывается у самой дверцы.
-            Deed::Open if self.calls_aboard() => false,
+            // Котолёт главы встаёт на лагерь, и сундук лагеря оказывается у самой дверцы. На звезде там же сундук с
+            // гостинцами.
+            Deed::Open if self.boards_now() => false,
             Deed::Open => {
                 let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
                 building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some())
