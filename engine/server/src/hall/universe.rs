@@ -104,6 +104,7 @@ impl Hall {
 
     fn add_room(&mut self, world: GameWorld, since: i64) -> usize {
         self.rooms.push(Room::new(world, since));
+        self.open_head(self.rooms.len() - 1);
         self.host.add_world()
     }
 

@@ -5,17 +5,21 @@ mod universe;
 
 pub use universe::Draft;
 
-use crate::{links::Envelope, Moderation};
+use crate::{head::Head, links::Envelope, Moderation};
 use mur_glitch_core::{
     chat::{Line, Words},
     godot::Variant,
+    keeper::Charter,
     world::{
         Arrival, Command, Common, Crossing, GameWorld, Input, Letter, Load, Outcome, Park, Pay,
         Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
 use mur_glitch_net::{Host, Locks, Quota, Reason, Report, Traffic, Verdict};
-use std::collections::VecDeque;
+use std::{
+    collections::VecDeque,
+    path::{Path, PathBuf},
+};
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
 const SECOND: u32 = 60;
@@ -140,6 +144,8 @@ struct Room {
     day: i64,
     /// Шагов с последней записи.
     unsaved: u32,
+    /// Кто придумывает постройки его соседу.
+    head: Option<Head>,
 }
 
 impl Room {
@@ -149,6 +155,7 @@ impl Room {
             world,
             slept: Some(since),
             unsaved: 0,
+            head: None,
         }
     }
 }
@@ -173,6 +180,8 @@ pub struct Hall {
     /// Письма из других миров: те, что ждут своего хода, и те, что роздали без гостей.
     letters: VecDeque<Envelope>,
     opened: Vec<Envelope>,
+    /// Где просьбы соседей и как там зовут дом.
+    heads: Option<(PathBuf, String)>,
 }
 
 impl Hall {
@@ -193,6 +202,7 @@ impl Hall {
             quotas: VecDeque::new(),
             letters: VecDeque::new(),
             opened: Vec::new(),
+            heads: None,
         }
     }
 
@@ -528,6 +538,48 @@ impl Hall {
         journal
     }
 
+    /// Соседи миров просят рисунки новых построек у службы: просьбы и ответы лежат в `keepers` этой папки. `name` — как в
+    /// ней зовут дом. В ответе — кто из соседей строит своё.
+    pub fn open_heads(&mut self, common: &Path, name: &str) -> Vec<String> {
+        self.heads = Some((common.into(), name.into()));
+        (0..self.rooms.len()).for_each(|number| self.open_head(number));
+        let inventors = self.rooms.iter().filter(|room| room.head.is_some());
+        let names = inventors.filter_map(|room| Some(room.world.charter()?.name.clone()));
+        names.collect()
+    }
+
+    fn open_head(&mut self, number: usize) {
+        let room = &mut self.rooms[number];
+        let does_invent = room.world.charter().is_some_and(Charter::invents);
+        let Some((common, home)) = self.heads.as_ref().filter(|_| does_invent) else {
+            return;
+        };
+        let name = match number {
+            0 => home.clone(),
+            _ => format!("{home}-{}", room.world.harbour().id()),
+        };
+        room.world.help_keeper();
+        room.head = Some(Head::new(common, &name));
+    }
+
+    /// Просьбы соседей — службе, а её рисунки — в ближайший ход. `clock` — часы сервера в секундах. В ответе — строки для
+    /// журнала.
+    pub fn consult_heads(&mut self, unix: i64, clock: f64) -> Vec<String> {
+        let mut journal = Vec::new();
+        for (number, room) in self.rooms.iter_mut().enumerate() {
+            let Some(head) = room.head.as_mut().filter(|_| room.slept.is_none()) else {
+                continue;
+            };
+            journal.extend(head.note(&mut room.world, unix));
+            match head.step(&mut room.world, clock) {
+                Ok(Some(plan)) => self.host.cross_in(number, Crossing::Plan(plan.into())),
+                Ok(None) => (),
+                Err(error) => journal.push(format!("СОСЕД: просьба не записалась: {error}")),
+            }
+        }
+        journal
+    }
+
     /// Решение модератора — туда, где этот котик, а о прежней реплике узнают все края: кто её слышал, мог и улететь.
     fn cross(&mut self, crossing: Crossing) {
         let uid = match &crossing {
@@ -620,6 +672,7 @@ impl Hall {
                 Crossing::Notice(_) | Crossing::Tell(..) => (),
                 Crossing::Rest(_) | Crossing::Worlds(_) => (),
                 Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => (),
+                Crossing::Plan(_) => (),
             }
         }
     }

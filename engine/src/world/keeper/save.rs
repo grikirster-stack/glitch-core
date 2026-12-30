@@ -5,6 +5,7 @@ use super::{
     add,
     chest::{owe, Book, JUNK},
     gel::MOST,
+    head::{plain, Ask, Head, NAMES, TITLE, TRIES},
     rules::MINES,
     shelf::{NAMED, PLAQUES},
     Counts, Duty, Keeper, Library, Own, Sewing, Tally, CELLS, STITCH,
@@ -24,10 +25,10 @@ use alloc::{
     vec::Vec,
 };
 
-/// Площадка его постройки и яма под ней не больше стольких клеток, название — стольких букв.
+/// Площадка его постройки и яма под ней не больше стольких клеток, а что не так с рисунком — стольких букв.
 const SITE: (i64, i64) = (24, 16);
 const PIT: i64 = 4;
-const TITLE: usize = 24;
+const ERROR: usize = 200;
 /// Букв в нике.
 const NICK: usize = 16;
 /// За столько секунд он доносит домой то, с чем его застали.
@@ -117,21 +118,36 @@ fn save_nicks(nicks: &[String]) -> Variant {
 
 // ---------------------------------------------------------------------- СВОИ ПОСТРОЙКИ
 
+/// Площадка из записи (`work_rect`). `None` — записана не так.
+fn site_area(saved: &Variant) -> Option<Area> {
+    let [x, y, w, h] = numbers(saved.get("rect"));
+    let is_inside = (1..=SITE.0).contains(&w)
+        && (1..=SITE.1).contains(&h)
+        && inside(x, y).is_some()
+        && inside(x + w - 1, y + h - 1).is_some();
+    is_inside.then_some(Area {
+        x: x as i32,
+        y: y as i32,
+        w: w as i32,
+        h: h as i32,
+    })
+}
+
+fn save_area(Area { x, y, w, h }: Area) -> Variant {
+    Variant::from_iter([x, y, w, h])
+}
+
 impl Own {
     /// `None` — записано не так: постройка остаётся в мире, но он её больше не держит.
     fn read(site: &Variant, saved: &Variant) -> Option<Self> {
         let site: i64 = site.as_str()?.parse().ok()?;
-        let [x, y, w, h] = numbers(saved.get("rect"));
-        let is_inside = (1..=SITE.0).contains(&w)
-            && (1..=SITE.1).contains(&h)
-            && inside(x, y).is_some()
-            && inside(x + w - 1, y + h - 1).is_some();
+        let area = site_area(saved)?;
         let row = |row: &Variant| -> String {
             let row = row.as_str().unwrap_or_default().chars();
             row.take(SITE.0 as usize).collect()
         };
         let rows: Vec<String> = saved.list("rows").iter().map(row).collect();
-        if site < 0 || !is_inside || rows.is_empty() || rows.len() > h as usize {
+        if site < 0 || rows.is_empty() || rows.len() > area.h as usize {
             return None;
         }
         let sign = |(sign, block): &(Variant, Variant)| {
@@ -139,21 +155,12 @@ impl Own {
         };
         let pits = saved.list("fill").iter().map(|pit| numbers(Some(pit)));
         let pits = pits.map(|[x, depth]| (x as i32, depth.min(PIT) as i32));
-        let letters = saved.text("name", "").chars();
-        let letters: String = letters
-            .map(|letter| if letter < ' ' { ' ' } else { letter })
-            .collect();
         Some(Self {
             site,
             number: saved.int("n", 0).max(0),
-            area: Area {
-                x: x as i32,
-                y: y as i32,
-                w: w as i32,
-                h: h as i32,
-            },
+            area,
             fill: pits.collect(),
-            name: letters.trim().chars().take(TITLE).collect(),
+            name: plain(saved.text("name", ""), TITLE),
             rows,
             legend: fields(saved.get("legend"))
                 .iter()
@@ -166,8 +173,7 @@ impl Own {
 
     fn save(&self) -> Variant {
         let mut file = Variant::Nil;
-        let Area { x, y, w, h } = self.area;
-        file.set("rect", Variant::from_iter([x, y, w, h]));
+        file.set("rect", save_area(self.area));
         let pits = self.fill.iter();
         let pits = pits.map(|&(x, depth)| Variant::from_iter([x, depth]));
         file.set("fill", pits.collect::<Variant>());
@@ -181,6 +187,30 @@ impl Own {
         let helpers = (!self.helpers.is_empty()).then(|| save_nicks(&self.helpers));
         file.set_or_drop("helpers", helpers);
         file
+    }
+}
+
+impl Head {
+    fn read(saved: &Variant) -> Self {
+        let names = saved.list("names").iter().filter_map(Variant::as_str);
+        let names = names.map(|name| plain(name, TITLE)).take(NAMES);
+        let ask = saved.get("wait").and_then(|wait| {
+            let site = wait.int("site", -1);
+            Some(Ask {
+                site: Some(site).filter(|&site| site >= 0)?,
+                area: site_area(wait)?,
+                tries: wait.int("tries", 0).clamp(0, TRIES),
+                error: plain(wait.text("error", ""), ERROR),
+                since: 0.0,
+            })
+        });
+        Self {
+            seq: saved.int("seq", 0).max(0),
+            count: saved.int("n", 0).max(0),
+            names: names.collect(),
+            ask,
+            ..Self::default()
+        }
     }
 }
 
@@ -237,6 +267,7 @@ impl Keeper {
             works: works
                 .filter_map(|(site, work)| Own::read(site, work))
                 .collect(),
+            head: Head::read(head),
             rest: head.float("rest", 0.0).max(0.0),
             finds: counts(saved.get("bag")),
             back: book(owes.get("back")),
@@ -292,7 +323,7 @@ impl Keeper {
         let has_built = begun != 0 || day != 0;
         let library = [begun as i64, day, is_busy.into()];
         file.set_or_drop("lib", has_built.then(|| Variant::from_iter(library)));
-        self.save_works(file);
+        file.set_or_drop("head", self.save_head());
         let has_shots = !self.area_shots.is_empty();
         let shots = self.area_shots.iter().map(|shot| base64::encode(shot));
         let shots = shots.map(|shot| Variant::from(shot.as_str()));
@@ -307,16 +338,33 @@ impl Keeper {
         file.set_or_drop("bhelp", save_named(&self.build_help));
     }
 
-    /// Свои постройки лежат в записи головы, которая их придумала. Голова сюда ещё не переехала, и остальное в её записи
-    /// остаётся как было.
-    fn save_works(&self, file: &mut Variant) {
-        let Some(head @ Variant::Dictionary(_)) = file.get_mut("head") else {
-            return;
-        };
+    /// Свои постройки, что он просил придумать и чего ждёт (`_head_save`). `None` — писать нечего.
+    fn save_head(&self) -> Option<Variant> {
+        let head = &self.head;
+        if self.works.is_empty() && head.seq == 0 && head.names.is_empty() {
+            return None;
+        }
+        let mut file = Variant::Nil;
+        for (key, number) in [
+            ("seq", head.seq),
+            ("n", head.count),
+            ("rest", self.rest as i64),
+        ] {
+            file.set(key, number);
+        }
+        file.set("names", save_nicks(&head.names));
         let works = self.works.iter();
         let works = works.map(|own| (own.site.to_string().as_str().into(), own.save()));
-        head.set("works", Variant::Dictionary(Dictionary(works.collect())));
-        head.set("rest", self.rest as i64);
+        file.set("works", Variant::Dictionary(Dictionary(works.collect())));
+        if let Some(ask) = &head.ask {
+            let mut wait = Variant::Nil;
+            wait.set("site", ask.site);
+            wait.set("rect", save_area(ask.area));
+            wait.set("tries", ask.tries);
+            wait.set("error", ask.error.as_str());
+            file.set("wait", wait);
+        }
+        Some(file)
     }
 
     /// Что у него в сумке и чьё это. Блоки игроков, которые он несёт домой, — уже в счёте: после загрузки они лягут в сундук

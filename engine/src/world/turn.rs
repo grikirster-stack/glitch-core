@@ -3,7 +3,8 @@
 //! сейчас.
 
 use super::{
-    Arrival, Command, Common, GameWorld, Guest, Input, Letter, Outcome, Sister, Traveler, STEP,
+    Arrival, Command, Common, GameWorld, Guest, Input, KeeperPlan, Letter, Outcome, Sister,
+    Traveler, STEP,
 };
 use crate::{
     hero::{Feats, Hero, Traits},
@@ -43,6 +44,8 @@ pub enum Crossing {
     Common(Box<Common>),
     /// Котик с этим номером профиля играет в другом краю, и двор его здесь не заброшен.
     Seen(i64),
+    /// Соседу мира ответили, что построить.
+    Plan(Box<KeeperPlan>),
 }
 
 impl Crossing {
@@ -89,6 +92,7 @@ impl GameWorld {
                 Crossing::Letter(letter) => self.open_letter(letter),
                 Crossing::Land(traveler) => self.receive(traveler),
                 Crossing::Seen(uid) => self.see_elsewhere(*uid),
+                Crossing::Plan(plan) => self.answer_keeper(plan),
                 Crossing::Notice(_) | Crossing::Tell(..) | Crossing::Common(_) => {}
                 Crossing::Say(..) | Crossing::Mend(..) => {}
             }

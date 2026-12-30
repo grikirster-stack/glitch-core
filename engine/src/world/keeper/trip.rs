@@ -68,6 +68,7 @@ impl GameWorld {
 
     /// Сверка и план ходки (`_plan`).
     pub(super) fn plan_trip(&mut self, keeper: &mut Keeper, post: &Post) {
+        keeper.head.news.clear();
         self.unpack_kit(keeper, post);
         self.roll_ball(keeper, post);
         let print = self.keeper_print(keeper, post);
@@ -80,9 +81,9 @@ impl GameWorld {
             }
             keeper.stay_home(Duty::Home);
             if !self.open_library(keeper, post) && !keeper.library.is_busy {
-                self.finish_works(keeper);
+                self.think_up(keeper, post);
             }
-            if !keeper.library.is_busy {
+            if !keeper.library.is_busy && !keeper.is_waiting_for_plan() {
                 self.go_sowing(keeper, post);
             }
             return;
@@ -135,10 +136,10 @@ impl GameWorld {
             if keeper.voice.nags(NAGS) {
                 self.keeper_says(keeper, post, Case::Wait);
             }
-            // Пока ждёт, своё не бросает: недостроенное оставит как есть.
+            // Пока ждёт, своё не бросает: недостроенное оставит как есть, новое придумает.
             if !keeper.library.is_busy {
                 self.trim_works(keeper);
-                self.finish_works(keeper);
+                self.think_up(keeper, post);
             }
             return;
         };

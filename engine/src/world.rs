@@ -149,7 +149,8 @@ pub use guests::{
 };
 pub use hear::Ear;
 pub use keeper::{
-    Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
+    Duty as KeeperDuty, Idea as KeeperIdea, Job as KeeperJob, Keeper, Line as KeeperLine,
+    Plan as KeeperPlan, Stance as KeeperStance,
 };
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},

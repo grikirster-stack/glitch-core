@@ -10,6 +10,7 @@ mod diary;
 pub mod farms;
 mod flags;
 mod hall;
+mod head;
 pub mod links;
 pub mod locks;
 pub mod moderation;

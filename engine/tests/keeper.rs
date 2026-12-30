@@ -16,6 +16,9 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+#[path = "keeper/head.rs"]
+mod head;
+
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
@@ -28,7 +31,7 @@ const NAME: &str = "Попрыгун";
 /// Поляна, где сосед уже поставил по рисункам файла и беседку, и батут, а в сундуке у него остался запас. Котик — у таблички.
 /// Последнее — стекло крыши.
 fn glade() -> (GameWorld, Cell, Vec<(i32, i32)>) {
-    let (mut world, post) = meadow();
+    let (mut world, post) = meadow(GLADE);
     let old = glass(&world);
     live(&mut world, 120);
     let keeper = world.keeper().unwrap();
@@ -48,7 +51,7 @@ fn glade() -> (GameWorld, Cell, Vec<(i32, i32)>) {
 }
 
 /// Луг без построек: в файле мира они уже есть, а поставит их сосед. Котика рядом нет.
-fn meadow() -> (GameWorld, Cell) {
+fn meadow(pack: &str) -> (GameWorld, Cell) {
     let mut tree = GameWorld::new(31337, Biome::Meadow, PLAYER).save();
     let x = 346;
     let world = tree.get("world").unwrap();
@@ -70,7 +73,7 @@ fn meadow() -> (GameWorld, Cell) {
     let mut machines = tree.list("machines").to_vec();
     machines.extend([machine("KeeperPost", post), machine("Chest", chest)]);
     tree.set("machines", Variant::Array(machines));
-    tree.set("world_pack", GLADE);
+    tree.set("world_pack", pack);
     let mut world = GameWorld::open(decode(&encode(&tree)).unwrap(), PLAYER).unwrap();
     let stock = [
         (Item::GLASS, 14),

@@ -542,6 +542,7 @@ impl Scene {
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
                 Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Letter(_) => continue,
                 Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => continue,
+                Crossing::Plan(_) => continue,
             };
             self.say(&words);
         }
