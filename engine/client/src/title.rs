@@ -1408,7 +1408,20 @@ impl App {
                     } else {
                         menu.start.name(lang)
                     };
-                    centered(c, x + w / 2, y + (h - 7) / 2, 1, &label, TEXT);
+                    let middle = x + w / 2;
+                    if pick == Land {
+                        // Под названием сказано, ждёт ли там история.
+                        let ink = if menu.start == Start::default() {
+                            GOLD
+                        } else {
+                            LIGHT
+                        };
+                        let label = text::cut(&label, text::fit(w - 2 * h));
+                        centered(c, middle, y + 6, 1, &label, TEXT);
+                        centered(c, middle, y + 16, 1, lang.text(menu.start.tale()[0]), ink);
+                    } else {
+                        centered(c, middle, y + (h - 7) / 2, 1, &label, TEXT);
+                    }
                     if pick == Part(0) {
                         let fur = look.fur();
                         let byte = |f: f32| (f * 255.).round() as u32;

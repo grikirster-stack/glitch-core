@@ -540,8 +540,11 @@ fn the_record_says_how_far_the_story_went() {
 
     let workshop = GameWorld::new_workshop(1, Biome::Meadow, PLAYER, 1);
     assert_eq!(Record::tale(&workshop), None);
-    // Прилетел в дальний край: о стуке снизу помнит дом, а песня летит с котиком.
+    // Игру начали в другом краю: истории там нет, и взрослый увидит почему.
     let mut snow = GameWorld::new(31337, Biome::Snow, PLAYER);
+    assert_eq!(tale(&snow), "ждёт в Мурграде, а котик там ещё не был");
+    // Прилетел в дальний край: о стуке снизу помнит дом, а песня летит с котиком.
+    snow.voyage.visited.push(Biome::Meadow);
     assert_eq!(Record::tale(&snow), None);
     snow.echo.song = world.echo.song.clone();
     assert_eq!(tale(&snow), far.replacen("росток взят, ", "", 1));

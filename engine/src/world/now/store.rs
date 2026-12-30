@@ -8,7 +8,7 @@ use crate::{
     terrain::Biome,
     world::{
         garden::CHOP_REACH,
-        voyage::{flight::COUNTDOWN, next, siege::CORE, STORE},
+        voyage::{flight::COUNTDOWN, siege::CORE, STORE},
         work::words::plural,
         GameWorld, Line, Port, Rocket, VolcanoPhase,
     },
@@ -162,7 +162,7 @@ impl GameWorld {
             return None;
         }
         let voyage = &self.voyage;
-        let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
+        let further = self.further().filter(|&further| !self.can_fly(further));
         let is_free = voyage.target.is_none() && voyage.board.is_none();
         further.filter(|_| is_free || self.course().is_none())
     }

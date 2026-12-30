@@ -2,7 +2,7 @@
 //! Покадрово их сверяет examples/verify_voyage.rs, рисунок — examples/verify_rocket.rs.
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Machine, Tile},
+    catalog::{balance::DUSK_START, Item, Machine, Tile},
     chat::Mode,
     daily::{Date, Goal},
     godot::Variant,
@@ -824,6 +824,47 @@ fn a_rocket_leaves_a_world_with_a_file_for_the_usual_lands() {
     assert!(own(&world) == home);
     world.title = "Мой сад".into();
     assert_eq!(world.port_name(Biome::Meadow.into()), "Мурград");
+}
+
+/// История живёт в Мурграде, и дорога туда открыта из любого края, даже из последнего. Долетел — вечером стучат.
+#[test]
+fn a_game_from_another_land_finds_its_way_to_the_story() {
+    let home: Port = Biome::Meadow.into();
+    for land in [Biome::Snow, Biome::Bones] {
+        let mut world = GameWorld::new(4242, land, PLAYER);
+        assert_eq!((world.course(), world.can_fly(home)), (Some(home), true));
+        let seen = world.sighting(Biome::Meadow);
+        assert!(seen.is_known && seen.story.contains("кто-то стучит"));
+        world.bell_only = true;
+        assert!(!world.can_fly(home), "в Godot её нет");
+    }
+    let mut world = prepare_yard(GameWorld::new(4242, Biome::Bones, PLAYER));
+    assert_eq!(world.course_words()[0], "Летим в «Мурград»");
+    let store = chest(&mut world, 1);
+    let list = world.voyage.cargo.iter().map(|line| (line.item, line.need));
+    let list: Vec<_> = list.collect();
+    for (slot, (item, need)) in list.into_iter().enumerate() {
+        cells(&mut world, store)[slot] = Stack::new(item, need);
+    }
+    assert_eq!(live(&mut world, 0.5), [VoyageEvent::Ready(false)]);
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Meadow);
+    assert!(world.land.has_yard && world.voyage.visited.contains(&Biome::Bones));
+
+    world.clock.time = DUSK_START;
+    let mut told = Vec::new();
+    for _ in 0..180 {
+        live(&mut world, STEP);
+        told.append(&mut world.said);
+    }
+    let call = "Колокольчик у Большого дерева зазвонил сам";
+    assert!(told.iter().any(|line| line.starts_with(call)), "{told:?}");
+    // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
+    let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
+    assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
 }
 
 #[test]

@@ -35,6 +35,7 @@ fn main() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+        world.bell_only = true;
         let yard: Vec<Cell> = case.list("yard").iter().map(cell).collect();
         let title = format!("Мир {number}, {}", world.land.biome.id());
         let before = failures;

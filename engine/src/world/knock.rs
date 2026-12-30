@@ -56,6 +56,8 @@ const BURST: f64 = 0.2;
 const FIRST: &str =
     "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!";
 const AGAIN: &str = "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!";
+/// Игру начали в другом краю, а стучат только в Мурграде.
+const ELSEWHERE: &str = "Вечером здесь тихо. А в Мурграде кто-то стучит из-под земли! Туда возит котолёт, а новую игру там начинают из меню.";
 const REPLIED: &str = "Снизу повторили твой стук, а потом постучали по-своему. Тебя услышали!";
 const NEIGHBOUR_CALLS: &str = "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!";
 const NEIGHBOUR_HEARS: &str = "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают.";
@@ -390,7 +392,11 @@ impl GameWorld {
 
     fn watch_evening(&mut self) {
         let is_heard = self.cats().any(|hero| !self.is_far_below(hero));
-        if !self.has_prologue() || !self.yard_stands() || !is_heard || self.is_abandoned() {
+        if !is_heard || self.is_abandoned() {
+            return;
+        } else if self.has_saga() && self.longs_home() && !self.takes_riders() {
+            return self.point_home();
+        } else if !self.has_prologue() || !self.yard_stands() {
             return;
         }
         let day = self.clock.day;
@@ -401,6 +407,16 @@ impl GameWorld {
             self.tell_all(WAITS);
         } else if knock.rang != day && self.is_awake_below() && !is_singing {
             self.ring_itself();
+        }
+    }
+
+    /// В этом краю не стучат, и где стучат, котик сам не узнает. Первые вечера ему об этом говорят.
+    fn point_home(&mut self) {
+        let (knock, day) = (&mut self.knock, self.clock.day);
+        let is_time = self.clock.is_dusk() || self.clock.is_night();
+        if is_time && knock.rang != day && knock.calls < CALLS {
+            (knock.rang, knock.calls) = (day, knock.calls + 1);
+            self.tell_all(ELSEWHERE);
         }
     }
 
