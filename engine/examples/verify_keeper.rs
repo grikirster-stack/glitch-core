@@ -47,13 +47,14 @@ fn main() {
         cases.len()
     );
     println!(
-        "Поставили {}, убрали {}, выкопали {}, срубили {}, посеяли {}, подкинули угля {}, построили на вырост {}, с \
-         табличками помощников {}",
+        "Поставили {}, убрали {}, выкопали {}, срубили {}, посеяли {}, взяли из ничьих сундуков {}, подкинули угля {}, \
+         построили на вырост {}, с табличками помощников {}",
         sum(|world| world.keeper().unwrap().tally.fixed),
         sum(|world| world.keeper().unwrap().tally.tidied),
         sum(|world| world.keeper().unwrap().tally.dug),
         sum(|world| world.keeper().unwrap().tally.chopped),
         sum(|world| world.keeper().unwrap().tally.sown),
+        cases.iter().map(|case| case.int("taken", 0)).sum::<i64>(),
         sum(|world| world.keeper().unwrap().tally.fed),
         sum(|world| world.keeper().unwrap().numbers()[9]),
         sum(|world| world.plaques().len() as i64),
@@ -88,8 +89,9 @@ fn replay(case: &Variant) -> (usize, usize, GameWorld) {
         if !agree(&when, &godot, &rust, scene) {
             return (1, lines, world);
         }
-        let failures =
-            compare_scene(&when, scene, &world) + compare_trade(&when, scene, &mut world);
+        let failures = compare_scene(&when, scene, &world)
+            + compare_farm(&when, case.list("farm"), scene, &world)
+            + compare_trade(&when, scene, &mut world);
         if failures > 0 {
             return (failures, lines, world);
         }
@@ -308,26 +310,38 @@ fn compare_scene(when: &str, scene: &Variant, world: &GameWorld) -> usize {
     let mut machines = tree.list("machines").iter();
     let post = machines.find(|machine| machine.text("kind", "") == "KeeperPost");
     let godot = record(scene.get("record").unwrap());
-    let failures = compare_part(when, &godot, &record(post.unwrap()));
-    let slots = world.buildings[chest(world)].chest.as_ref().unwrap().slots;
+    compare_part(when, &godot, &record(post.unwrap()))
+        + compare_stock(when, scene.get("chest").unwrap(), world, chest(world))
+}
+
+/// Ничьи сундуки, из которых сосед берёт блоки.
+fn compare_farm(when: &str, farm: &[Variant], scene: &Variant, world: &GameWorld) -> usize {
+    let chests = farm.iter().zip(scene.list("farm"));
+    let wrong = chests.map(|(at, stock)| {
+        let chest = world.building_at(cell(at)).expect("сундук на месте");
+        compare_stock(when, stock, world, chest)
+    });
+    wrong.sum()
+}
+
+fn compare_stock(when: &str, stock: &Variant, world: &GameWorld, chest: usize) -> usize {
+    let slots = world.buildings[chest].chest.as_ref().unwrap().slots;
     let slots = slots.iter().filter(|slot| !slot.is_empty());
     let slots: Vec<i32> = slots
         .flat_map(|slot| [slot.item.0.into(), slot.count as i32])
         .collect();
-    let Some(Variant::PackedInt32Array(chest)) = scene.get("chest") else {
-        panic!("сундука нет");
+    let Variant::PackedInt32Array(stock) = stock else {
+        panic!("запаса нет");
     };
-    let godot = chest
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .filter(|[_, count]| *count > 0);
+    let godot = stock.as_chunks::<2>().0.iter();
+    let godot = godot.filter(|[_, count]| *count > 0);
     let godot: Vec<i32> = godot.flatten().copied().collect();
     let is_same = godot == slots;
     if !is_same {
-        eprintln!("{when}, сундук\n  Godot {godot:?}\n  Rust  {slots:?}");
+        let at = world.buildings[chest].cell;
+        eprintln!("{when}, сундук в клетке {at:?}\n  Godot {godot:?}\n  Rust  {slots:?}");
     }
-    failures + usize::from(!is_same)
+    usize::from(!is_same)
 }
 
 /// Чего он ждёт от других миров и чего у него в избытке.

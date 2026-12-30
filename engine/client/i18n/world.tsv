@@ -391,3 +391,12 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 Летим в мир «{world}»! Билет не нужен.	Flying to world “{world}”! No ticket needed.	¡Volamos al mundo «{world}»! No hace falta billete.	Voamos para o mundo “{world}”! Não precisa de passagem.	Terbang ke dunia “{world}”! Tak perlu tiket.	“{world}” dünyasına uçuyoruz! Bilet gerekmez.
 Летим в мир «{world}»! Билет: {cargo}.	Flying to world “{world}”! Ticket: {cargo}.	¡Volamos al mundo «{world}»! Billete: {cargo}.	Voamos para o mundo “{world}”! Passagem: {cargo}.	Terbang ke dunia “{world}”! Tiket: {cargo}.	“{world}” dünyasına uçuyoruz! Bilet: {cargo}.
 Кошелёк не записался — котолёт улетел без тебя	Your purse wasn't saved — the catcopter left without you	El monedero no se guardó: el gatocóptero se fue sin ti	A carteira não foi salva — o gatocóptero partiu sem você	Dompet tak tersimpan — kucingkopter pergi tanpamu	Kesen kaydedilmedi — kedikopter sensiz gitti
+
+# Хозяин давно не заходил: через сколько дней его сундук станет общим.
+Замок, {soon}	Locked, {soon}	Cerradura, {soon}	Trancado, {soon}	Terkunci, {soon}	Kilitli, {soon}
+Заперт, {soon}	Locked, {soon}	Cerrado, {soon}	Trancado, {soon}	Terkunci, {soon}	Kilitli, {soon}
+дня	days	días	dias	hari	gün
+дней	days	días	dias	hari	gün
+через 1 день станет общим	shared in 1 day	será de todos dentro de 1 día	vira de todos em 1 dia	jadi milik bersama dalam 1 hari	1 gün sonra ortak olur
+Через 1 день он станет общим.	In 1 day it becomes shared.	Dentro de 1 día pasará a ser de todos.	Em 1 dia ele vira de todos.	Dalam 1 hari ia jadi milik bersama.	1 gün sonra ortak olacak.
+Через 1 день она станет общей.	In 1 day it becomes shared.	Dentro de 1 día pasará a ser de todos.	Em 1 dia ela vira de todos.	Dalam 1 hari ia jadi milik bersama.	1 gün sonra ortak olacak.

@@ -544,7 +544,7 @@ impl GameWorld {
         best.map(|(_, number)| number)
     }
 
-    /// Добудет ли он такое сам.
+    /// Добудет ли он такое сам: выкопает или срубит.
     pub(super) fn can_gather(&self, print: &Print, post: &Post, item: Item) -> bool {
         self.mine_cell(print, post.cell, item).is_some()
             || self.tree_for(post.cell, &post.charter.name, item).is_some()

@@ -1,14 +1,19 @@
 extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: сосед мира сервера (scripts/machines/keeper_post.gd). В наших пяти мирах он живёт шесть смен, а остальной
 ## мир стоит. Рядом ходит котик. Смену он шалит: ломает постройки соседа, ставит на них своё, крутит и бьёт машины, выносит
-## запас. Смену помогает: несёт, чего соседу не хватает, и тот строит на вырост. Приходят и посылки из другого мира. В
+## запас. Смену помогает: несёт, чего соседу не хватает, и тот строит на вырост. Приходят и посылки из другого мира. В двух
+## мирах рядом стоит хозяйство, которое давно стало общим, и сосед берёт блоки из ничьих сундуков. В
 ## engine/target/keeper.bin — файл каждого мира, дела котика и что вышло: чем сосед занят, что говорит, где стоит, какие
-## клетки сменились, его запись, сундук и чего он ждёт от других миров. То же самое повторяет engine/examples/verify_keeper.rs.
+## клетки сменились, его запись, сундуки и чего он ждёт от других миров. То же самое повторяет engine/examples/verify_keeper.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/keeper_reference.gd --quit-after 2
 
 const KEEPER_OUTPUT := "res://engine/target/keeper.bin"
 const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade", "kosmosklon"]
+## Где рядом ничья ферма и на сколько клеток от таблички её сундуки. Последний соседу далеко, а у третьего есть хозяин.
+const DESERTED: Array[String] = ["rubber_forest", "clockwork_yard"]
+const FARM_GAPS: Array[int] = [-118, -61, -34, 33, 57, 60, 122]
+const OWNED := 2
 const SHIFTS := 6
 ## В смене столько сцен, в сцене столько шагов. Дела котика — в начале сцены.
 const SCENES := 12
@@ -30,6 +35,9 @@ var _bag: GDScript
 var _tr: GDScript
 var _mail: GDScript
 var _links: GDScript
+var _lapse: GDScript
+## Сундуки ничьей фермы этого мира.
+var _yard: Array[Vector2i] = []
 var _said: PackedStringArray = PackedStringArray()
 var _tiles: PackedByteArray
 var _count := 0
@@ -43,6 +51,7 @@ func _run() -> void:
 	_tr = load("res://scripts/core/tr.gd")
 	_mail = load("res://scripts/world/mail.gd")
 	_links = load("res://scripts/net/links.gd")
+	_lapse = load("res://scripts/net/net_lapse.gd")
 	_links.configure(WORLDS_FOLDER, "home")
 	load("res://scripts/net/net_chat.gd").solo_setting = 2   # чат в одиночной игре включён, со своим текстом
 	_game.connect("notification", func(text: String, _color: Color) -> void: _said.append(text))
@@ -51,8 +60,11 @@ func _run() -> void:
 		_rng.seed = pack.hash()
 		if not _open(_found(pack)):
 			return
+		_lapse.cells = {}
+		for c in _yard:
+			_lapse.cells[c] = true
 		_post = _world.keeper_post()
-		var case := {"pack": pack, "file": _file, "skills": Skills.pack(_hero.skills)}
+		var case := {"pack": pack, "file": _file, "farm": _yard.duplicate(), "skills": Skills.pack(_hero.skills)}
 		case.merge(_dress(cases.size()))
 		if _hero.nick == "":
 			_hero.nick = "Кира"   # безымянного игра зовёт по профилю того, кто снимает эталон
@@ -61,6 +73,7 @@ func _run() -> void:
 		case["machines"] = _save.gather()["machines"]
 		case["chronicle"] = _chronicle.to_save()
 		case["plaques"] = _post.plaque_spots()
+		case["taken"] = _post.taken
 		cases.append(case)
 	load("res://scripts/world/world_pack.gd").clear()
 	_links.wipe()
@@ -92,8 +105,29 @@ func _found(pack: String) -> PackedByteArray:
 	_save.title = ""
 	_threat.reset()
 	_chronicle.reset()
-	_file = _save.encode(_save.gather())
+	_yard.clear()
+	var data: Dictionary = _save.gather() if pack not in DESERTED else _desert()
+	_file = _save.encode(data)
 	return _file
+
+
+## Мир, в котором рядом с соседом стоит хозяйство давно ушедшего котика.
+func _desert() -> Dictionary:
+	var at := PackedInt32Array()
+	for gap in FARM_GAPS:
+		var x: int = _world.keeper_cell.x + gap
+		var c := Vector2i(x, _world.surface[x] - 1)
+		if not _machines.place_machine("Chest", c):
+			continue
+		var chest: Node = _world.machines[c]
+		for i in 5:
+			chest.slots[i] = ItemStack.new(THINGS[_rng.randi_range(0, THINGS.size() - 1)], _rng.randi_range(3, 40))
+		chest.owner_uid = 5 if _yard.size() == OWNED else -1
+		_yard.append(c)
+		at.append(c.y * _world.W + c.x)
+	var data: Dictionary = _save.gather()
+	data["lapse"] = {"v": 1, "cells": at}
+	return data
 
 
 # ------------------------------------------------------------------ СМЕНЫ
@@ -115,7 +149,8 @@ func _neighbour() -> Array:
 				deeds.append(_mischief() if shift % 2 == 0 else _help())
 			_tiles = _world.tiles.duplicate()
 			life.append({"day": _game.day_number, "time": _game.game_time, "deeds": deeds, "log": "\n".join(_live_on()),
-					"record": _post.save_state(), "chest": _stock_line(_post.chest()), "trade": _exchange()})
+					"record": _post.save_state(), "chest": _stock_line(_post.chest()), "trade": _exchange(),
+					"farm": _yard.map(func(c: Vector2i) -> PackedInt32Array: return _stock_line(_world.machines[c]))})
 	return life
 
 
