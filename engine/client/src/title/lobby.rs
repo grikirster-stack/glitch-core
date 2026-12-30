@@ -131,7 +131,7 @@ fn why(end: End) -> &'static str {
 }
 
 /// Мир для списка: название, край и кто играет. Название придумал кто угодно, а читает ребёнок: его не
-/// переводим, остальное — на языке игрока.
+/// переводим, остальное — на языке игрока. «Мир котика Катя» игра назвала сама, и тут переводим всё, кроме имени.
 fn words(found: &Found, lang: Lang) -> (String, String) {
     let Some(about) = &found.about else {
         return (
@@ -154,7 +154,12 @@ fn words(found: &Found, lang: Lang) -> (String, String) {
             lang.fill("{host} · {players} из {seats}", &slots)
         }
     };
-    (clean(&about.title, TITLE).text, format!("{place} · {who}"))
+    let title = clean(&about.title, TITLE).text;
+    let title = match title.strip_prefix("Мир котика ") {
+        Some(nick) => lang.fill("Мир котика {nick}", &[("nick", nick)]),
+        None => title,
+    };
+    (title, format!("{place} · {who}"))
 }
 
 /// Строка посередине. Крупная, если влезает: с телефона мелкую не прочесть.
@@ -756,6 +761,12 @@ mod tests {
             assert_eq!(address, "192.168.1.5");
             assert!(!russian(&about), "{code}: {about}");
         }
+        // Мир без названия игра зовёт по хозяину.
+        found.about.as_mut().unwrap().title = "Мир котика Катя".into();
+        let title = |code| words(&found, Lang::from_code(code)).0;
+        assert_eq!(title("ru"), "Мир котика Катя");
+        assert_eq!(title("en"), "Катя's world");
+        assert_eq!(title("tr"), "Катя adlı kedinin dünyası");
     }
 
     /// Каждая страница «Играть вместе» на языке игрока: ждём миры, рядом никого, код, адрес сервера и

@@ -244,6 +244,24 @@ mod tests {
         assert_eq!(keys.line_in(english, said, shown), shown);
     }
 
+    /// Слова для пальца есть на каждом языке, иначе на телефоне осталась бы клавиатура.
+    #[test]
+    fn every_word_for_a_finger_has_a_translation() {
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let lang = Lang::from_code(code);
+            for words in TOUCH.into_iter().flat_map(|(key, tap)| [key, tap]) {
+                assert!(!is_russian(lang.text(words)), "{code}: {words}");
+            }
+        }
+        let touch = labels(Device::Touch, "{}");
+        let said = "Схема — в тетради схем (J → «Тетрадь схем»).";
+        let shown = "The blueprint is in the notebook (J → “Blueprint notebook”).";
+        assert_eq!(
+            touch.line_in(Lang::from_code("en"), said, shown),
+            "The blueprint is in the notebook (“journal” → “Blueprints”)."
+        );
+    }
+
     #[test]
     fn a_gamepad_reads_its_own_buttons_and_nothing_else_changes() {
         let words = "Сундук. E - открыть, X - забрать";

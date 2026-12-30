@@ -1,0 +1,50 @@
+# Слова двора, которых нет в PO: удочка, копилка, прилавок, прокат, нитка света. Знаки «%s» и «%d» — вставки.
+# Переводы сделал Claude по словам, которые уже есть в PO; носитель языка их ещё не читал.
+ru	en	es	pt	id	tr
+# Число и слово за ним. В PO это формы числа, а клиент их не берёт.
+рейс	trip	viaje	viagem	perjalanan	sefer
+рейса	trips	viajes	viagens	perjalanan	sefer
+рейсов	trips	viajes	viagens	perjalanan	sefer
+раз	times	veces	vezes	kali	kez
+раза	times	veces	vezes	kali	kez
+# Удочка у пруда.
+Жди: поплавок нырнёт — тяни	Wait: when the float dips, pull	Espera: si el flotador se hunde, tira	Espere: quando a boia afundar, puxe	Tunggu: pelampung tenggelam — tarik	Bekle: şamandıra dalınca çek
+Клюёт!	A bite!	¡Pican!	Está mordendo!	Dimakan!	Vurdu!
+Рыбы нет	No fish	Sin peces	Sem peixes	Tak ada ikan	Balık yok
+# Копилка и работники.
+Копилка, уровень %d. Зона — %s	Fish bank, level %d. Zone — %s	Alcancía, nivel %d. Zona: %s	Cofrinho, nível %d. Zona — %s	Celengan, level %d. Zona — %s	Kumbara, seviye %d. Bölge — %s
+В копилке %d из %d, %s	Fish bank: %d of %d, %s	Alcancía: %d de %d, %s	Cofrinho: %d de %d, %s	Celengan: %d dari %d, %s	Kumbara: %d / %d, %s
+Рыбак придёт сам — на рассвете.	A fisher will come by itself — at dawn.	El pescador vendrá solo, al amanecer.	O pescador vem sozinho — ao amanhecer.	Pemancing akan datang sendiri — saat fajar.	Balıkçı kendi gelir — şafakta.
+Ярмарка · 0 очк. за смену: у удочки нет рыбака. Котик придёт к ней на рассвете — и будет ловить сам.	Fair · 0 points this shift: your rod has no fisher. A kitty will come at dawn and fish on its own.	Feria · 0 puntos este turno: tu caña no tiene pescador. Un gatito vendrá al amanecer y pescará solo.	Feira · 0 pontos neste turno: sua vara não tem pescador. Um gatinho virá ao amanhecer e pescará sozinho.	Bazar · 0 poin giliran ini: joranmu tak punya pemancing. Kucing akan datang saat fajar dan memancing sendiri.	Panayır · bu vardiyada 0 puan: oltanın balıkçısı yok. Şafakta bir kedi gelir, kendi balık tutar.
+# Прилавок, прокат и схемы.
+Прилавок лежит в рюкзаке	The stall is in your backpack	El puesto está en tu mochila	A barraca está na sua mochila	Lapak ada di ranselmu	Tezgâh çantanda duruyor
+Жители теперь знают тебя! В рюкзаке появился рецепт прилавка	The villagers know you now! A stall recipe appeared in your backpack	¡Los habitantes ya te conocen! En tu mochila apareció la receta del puesto	Os moradores já conhecem você! Na sua mochila apareceu a receita da barraca	Warga sekarang mengenalmu! Resep lapak muncul di ranselmu	Sakinler artık seni tanıyor! Çantanda tezgâh tarifi belirdi
+Достигнут предел прокатов на карте.	The map has all the rental stands it can hold.	En el mapa ya no caben más puestos de alquiler.	No mapa já não cabem mais casinhas de aluguel.	Penyewaan di peta sudah sampai batasnya.	Haritada kiralama sınırına ulaşıldı.
+Поможет схема «%s» (%s).	This blueprint helps: “%s” (%s).	Te ayuda el plano «%s» (%s).	Este projeto ajuda: “%s” (%s).	Rancangan ini membantu: “%s” (%s).	Bu plan yardım eder: “%s” (%s).
+J → «Тетрадь схем»	J → “Blueprint notebook”	J → «Cuaderno de planos»	J → “Caderno de projetos”	J → “Buku rancangan”	J → “Plan defteri”
+В домике схему не поставить: выйди на улицу и открой тетрадь снова.	You can't place a blueprint inside a house: go outside and open the notebook again.	Dentro de la casita no se puede poner un plano: sal afuera y abre el cuaderno otra vez.	Dentro da casinha não dá para pôr um projeto: vá para fora e abra o caderno de novo.	Rancangan tak bisa dipasang di dalam rumah: keluar dulu, lalu buka bukunya lagi.	Evin içinde plan konmaz: dışarı çık ve defteri yeniden aç.
+Свой блок %d	Custom block %d	Bloque propio %d	Bloco próprio %d	Balok sendiri %d	Özel blok %d
+# Нитка света: вшить её просят дважды.
+Повтори тап — вшить %s нитку (%d лепестков)	Tap again — sew in the %s thread (%d petals)	Toca otra vez: coser el hilo %s (%d pétalos)	Toque de novo — costurar o fio %s (%d pétalas)	Ketuk lagi — jahit benang %s (%d kelopak)	Yeniden dokun — %s ipliği dik (%d taç yaprağı)
+Ещё раз ПКМ — вшить %s нитку (%d лепестков)	Right click again — sew in the %s thread (%d petals)	Clic derecho otra vez: coser el hilo %s (%d pétalos)	Botão direito de novo — costurar o fio %s (%d pétalas)	Klik kanan lagi — jahit benang %s (%d kelopak)	Yeniden sağ tık — %s ipliği dik (%d taç yaprağı)
+# Как назвать мир, если игрок его не назвал: такое название видят друзья в списке миров.
+Мир котика {nick}	{nick}'s world	El mundo de {nick}	O mundo de {nick}	Dunia {nick}	{nick} adlı kedinin dünyası
+# Те же слова для пальца: куда нажать на телефоне.
+(J → «Тетрадь схем»	(J → “Blueprint notebook”	(J → «Cuaderno de planos»	(J → “Caderno de projetos”	(J → “Buku rancangan”	(J → “Plan defteri”
+(«журнал» → «Схемы»	(“journal” → “Blueprints”	(«diario» → «Planos»	(“diário” → “Projetos”	(“jurnal” → “Rancangan”	(“defter” → “Planlar”
+(«меню» → «Навыки»)	(“menu” → “Skills”)	(«menú» → «Habilidades»)	(“menu” → “Habilidades”)	(“menu” → “Keahlian”)	(“menü” → “Yetenekler”)
+съешь правой кнопкой	right click to eat it	cómela con clic derecho	coma com o clique direito	makan dengan klik kanan	sağ tıkla ye
+съешь: тапни	tap to eat it	cómela con un toque	coma com um toque	makan dengan ketukan	dokunup ye
+# Прокат: сколько стоит. На телефоне выбирать нечем, и конца «· ПКМ — выбрать» там нет.
+за {n} рыбку	for {n} fish	por {n} {#pez|peces}	por {n} {#peixe|peixes}	seharga {n} ikan	{n} balık karşılığı
+за {n} рыбки	for {n} fish	por {n} {#pez|peces}	por {n} {#peixe|peixes}	seharga {n} ikan	{n} balık karşılığı
+за {n} рыбок	for {n} fish	por {n} {#pez|peces}	por {n} {#peixe|peixes}	seharga {n} ikan	{n} balık karşılığı
+[E] — %s бесплатно	[E] — %s for free	[E] — %s gratis	[E] — %s de graça	[E] — %s gratis	[E] — %s bedava
+[E] — %s за {n} рыбку	[E] — %s for {n} fish	[E] — %s por {n} {#pez|peces}	[E] — %s por {n} {#peixe|peixes}	[E] — %s seharga {n} ikan	[E] — %s, {n} balık
+[E] — %s за {n} рыбки	[E] — %s for {n} fish	[E] — %s por {n} {#pez|peces}	[E] — %s por {n} {#peixe|peixes}	[E] — %s seharga {n} ikan	[E] — %s, {n} balık
+[E] — %s за {n} рыбок	[E] — %s for {n} fish	[E] — %s por {n} {#pez|peces}	[E] — %s por {n} {#peixe|peixes}	[E] — %s seharga {n} ikan	[E] — %s, {n} balık
+# Нора, рекорды и своя схема.
+Нора пуста	The burrow is empty	La madriguera está vacía	A toca está vazia	Liang kosong	Yuva boş
+Рекорд прыжка: %d м	Jump record: %d m	Récord de salto: %d m	Recorde de salto: %d m	Rekor lompatan: %d m	Atlayış rekoru: %d m
+Рекорд скорости: %d км/ч	Speed record: %d km/h	Récord de velocidad: %d km/h	Recorde de velocidade: %d km/h	Rekor kecepatan: %d km/jam	Hız rekoru: %d km/sa
+Моя схема	My blueprint	Mi plano	Meu projeto	Rancanganku	Planım
