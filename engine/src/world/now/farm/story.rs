@@ -35,6 +35,8 @@ const VOICES: &str = "Голоса за озером";
 const MEETING: &str = "Точка сбора";
 /// Горелка дальше стольких клеток от ростка — чужая этому делу.
 const NEAR: i32 = 8;
+/// Место для ростка ищут не дальше стольких клеток, а рядом в том же ряду — столько свободных для горелки.
+const SITE: (i32, i32) = (80, 3);
 /// Дальше стольких клеток от лагеря карточка сундук не вспоминает: о тайнике далёкой руины котик ещё не
 /// знает.
 const CHEST: i32 = 40;
@@ -338,8 +340,14 @@ impl GameWorld {
         let item = Item::LIGHT_BUD;
         let Some((i, bud)) = self.own_bud() else {
             if self.bag.count_of(item) > 0 {
-                let detail = "На траву или землю, над ростком — пустая клетка";
-                return gift(step("Посади росток света", item, None, 20, detail));
+                let site = self.bud_site().filter(|_| !self.bell_only);
+                let detail = if site.is_some() {
+                    "Стрелка ведёт к мягкой земле: сажай прямо там"
+                } else {
+                    "На траву или землю, над ростком — пустая клетка"
+                };
+                let at = site.map(middle);
+                return gift(step("Посади росток света", item, at, 20, detail));
             }
             let found = self.lost(item).or_else(|| self.stored(item, GROWS))?;
             return gift(Step::new(found.titled(TITLE), 15));
@@ -400,6 +408,38 @@ impl GameWorld {
             ),
         };
         gift(step(words, Item::BURNER, place, done, detail))
+    }
+
+    /// Ближнее место, где на верхней земле встанет росток, а рядом в том же ряду — горелка. Словами его не назвать:
+    /// мягкую землю в одном краю зовут снегом, в другом — мицелием. В Godot карточка места не показывает.
+    fn bud_site(&self) -> Option<Cell> {
+        let (away, row) = SITE;
+        let here = self.here().x;
+        let columns = (0..=away).flat_map(|step| [here + step, here - step]);
+        let sites = columns.map(|x| Cell {
+            x,
+            y: self.land.grass(x) - 1,
+        });
+        sites.into_iter().find(|&site| {
+            let has_row = |side: i32| {
+                (1..=row).all(|right| {
+                    let x = site.x + side * right;
+                    self.land.grass(x) - 1 == site.y && self.fits(Item::BURNER, Cell { x, ..site })
+                })
+            };
+            self.fits(Item::LIGHT_BUD, site) && (has_row(1) || has_row(-1))
+        })
+    }
+
+    /// Дорога первого подарка снизу: взять его, посадить и посветить на росток. `None` — росток уже тянется к лучу или
+    /// раскрылся, и дальше к нему зовут как обычно. В Godot и сюда зовут только раз в день.
+    pub(super) fn first_light_step(&self) -> Option<Step> {
+        let is_lit = self.own_bud().is_some_and(|(_, bud)| bud.lit != 0);
+        let is_begun = self.knock.stage >= Stage::Gift && self.hears_knock();
+        if self.bell_only || !is_begun || is_lit || self.has_bloomed() {
+            return None;
+        }
+        self.gift_step().map(|(_, step)| step)
     }
 
     /// Росток котика, который ещё не раскрылся: первым — под лучом, потом со своей горелкой, потом тот, что

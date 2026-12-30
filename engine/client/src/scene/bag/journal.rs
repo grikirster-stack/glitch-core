@@ -589,17 +589,19 @@ impl Scene {
         leaf.gap();
         let mut past = Vec::new();
         for act in self.world.story_page() {
-            let Some(todo) = act.todo else {
+            if act.todos.is_empty() {
                 past.push(act.title);
                 continue;
-            };
+            }
             let title = match act.count {
-                Some((done, all)) => format!("{} · {done} из {all}", act.title),
+                Some((done, all)) => format!("{} · {done}/{all}", act.title),
                 None => act.title.into(),
             };
             leaf.say(&title, HEAD);
-            leaf.inset(&format!("→ {}", todo.text), STEP);
-            leaf.inset(&todo.detail, FACT);
+            for todo in act.todos {
+                leaf.inset(&format!("→ {}", todo.text), STEP);
+                leaf.inset(&todo.detail, FACT);
+            }
             leaf.gap();
         }
         if !past.is_empty() {

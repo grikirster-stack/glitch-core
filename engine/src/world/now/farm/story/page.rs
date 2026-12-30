@@ -16,7 +16,7 @@ use crate::{
         GameWorld,
     },
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{format, string::String, vec, vec::Vec};
 
 const LETTERS: &str = "Письма Первой семёрки";
 const ROLL_CALL: &str = "Кто отзовётся?";
@@ -33,11 +33,11 @@ pub struct StoryAct {
     pub title: &'static str,
     /// Сколько в ней сделано и сколько всего. `None` — считать нечего.
     pub count: Option<(usize, usize)>,
-    /// Что делать сейчас и как. `None` — глава уже позади.
-    pub todo: Option<Todo>,
+    /// Что делать сейчас, главное — первым. Пусто — глава уже позади.
+    pub todos: Vec<Todo>,
 }
 
-/// Дело, которое двинет главу дальше.
+/// Дело, которое двинет главу дальше: что сделать и как.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Todo {
     pub text: String,
@@ -74,7 +74,7 @@ impl GameWorld {
             return Vec::new();
         }
         let acts = [
-            self.knock_act(),
+            Some(self.knock_act()),
             self.paw_act(),
             self.voices_act(),
             self.letters_act(),
@@ -85,26 +85,40 @@ impl GameWorld {
         acts.into_iter().flatten().collect()
     }
 
-    /// Пролог: стук, ответ, подарок и первый цветок.
-    fn knock_act(&self) -> Option<StoryAct> {
-        let is_over = self.knock.stage == Stage::Done && self.has_bloomed();
-        Some(StoryAct {
+    // ------------------------------------------------------------------ КТО СТУЧИТ
+
+    /// Пролог: стук, ответ, подарок и первый цветок. Дневник и Бабушка Мурлыка ждут по пути: в вечер ответа они
+    /// первые, а потом — после ростка. О домашнем стуке помнит только дом, и в другом краю о нём не спрашивают.
+    fn knock_act(&self) -> StoryAct {
+        let stage = self.knock.stage;
+        let is_over = self.has_bloomed() && (stage == Stage::Done || !self.has_prologue());
+        let next = (!is_over).then(|| self.knock_todo()).into_iter();
+        let asks = match stage {
+            Stage::Quiet | Stage::Called => [None, None],
+            _ => [self.diary_step(), self.ask_step()],
+        };
+        let asks = asks.into_iter().flatten().map(told);
+        StoryAct {
             title: TITLE,
             count: None,
-            todo: (!is_over).then(|| self.knock_todo()),
-        })
+            todos: if stage == Stage::Answered {
+                asks.chain(next).collect()
+            } else {
+                next.chain(asks).collect()
+            },
+        }
     }
 
     fn knock_todo(&self) -> Todo {
-        let stage = self.knock.stage;
-        if !self.has_prologue() && stage != Stage::Done {
-            return todo(HOME, "Там снизу стучат и ждут ответа");
+        if !self.has_prologue() {
+            let waits = || todo(HOME, "История ждёт тебя у Большого дерева");
+            return self.bud_todo().unwrap_or_else(waits);
         }
+        let stage = self.knock.stage;
         let step = match stage {
-            Stage::Quiet => None,
             Stage::Called => self.answer_step(),
-            Stage::Answered => self.diary_step().or_else(|| self.ask_step()),
-            Stage::Gift | Stage::Done => self.gift_step().map(|(_, step)| step),
+            Stage::Gift => self.gift_step().map(|(_, step)| step),
+            _ => None,
         };
         if let Some(step) = step {
             return told(step);
@@ -130,16 +144,24 @@ impl GameWorld {
                 "Дождись утра",
                 "Тебя услышали! Утром загляни туда, где стучали",
             ),
-            Stage::Done if self.own_bud().is_some() => todo(
-                "Подожди, пока раскроется цветок",
-                "Росток тянется к лучу и берёт его цвет",
-            ),
-            Stage::Done => todo(
-                "Сделай новый росток света",
-                "Его делают из двух цветков и фонаря",
-            ),
+            Stage::Done => self.bud_todo().unwrap_or_else(|| {
+                let how = "Его делают из двух цветков и фонаря";
+                todo("Сделай новый росток света", how)
+            }),
         }
     }
+
+    /// Что делать с ростком: посадить, посветить на него или подождать. `None` — ростка нет.
+    fn bud_todo(&self) -> Option<Todo> {
+        let step = self.light_step().map(|(_, step)| told(step));
+        step.or_else(|| {
+            let grows = "Росток тянется к лучу и берёт его цвет";
+            let wait = || todo("Подожди, пока раскроется цветок", grows);
+            self.own_bud().map(|_| wait())
+        })
+    }
+
+    // ------------------------------------------------------------------ ЛАПА И ГОЛОСА
 
     /// Первый лепесток — лапе, что тянется из озера.
     fn paw_act(&self) -> Option<StoryAct> {
@@ -153,10 +175,11 @@ impl GameWorld {
                 "Лапа в озере ждёт лепесток любого цвета",
             )
         };
+        let next = (!is_over).then(|| self.lake_todo(self.paw_step(), grow));
         Some(StoryAct {
             title: PAW,
             count: None,
-            todo: (!is_over).then(|| self.lake_todo(self.paw_step(), grow)),
+            todos: next.into_iter().collect(),
         })
     }
 
@@ -195,23 +218,27 @@ impl GameWorld {
         };
         // Здесь зовут сразу, а не назавтра, как карточка: страницу открыли сами.
         let step = || self.names_step(&mut (-1, named));
+        let next = (!song.is_whole()).then(|| self.lake_todo(step(), grow));
         Some(StoryAct {
             title: VOICES,
             count: Some((named + 1, SEVEN)),
-            todo: (!song.is_whole()).then(|| self.lake_todo(step(), grow)),
+            todos: next.into_iter().collect(),
         })
     }
 
-    /// Письма семёрки: по одному в каждом краю. За ними зовут, когда подарок снизу уже в лапах.
+    // ------------------------------------------------------------------ ПИСЬМА И ПЕРЕКЛИЧКА
+
+    /// Письма семёрки: по одному в каждом краю. За ними зовут, когда подарок снизу уже в лапах или котолёт уже летал.
     fn letters_act(&self) -> Option<StoryAct> {
         let whole = self.letters_whole();
-        let is_begun = self.knock.stage == Stage::Done || self.diary.has_letters();
+        let has_flown = self.voyage.visited.len() > 1;
+        let is_begun = self.knock.stage == Stage::Done || has_flown || self.diary.has_letters();
         // Где летают к соседним мирам, писем нет, а на сервере с облётами они есть, только если он живёт на лугу.
         let has_none = self.flies_out() || self.laps() && !self.has_mail();
         if !is_begun || has_none {
             return None;
         }
-        let todo = if whole == SEVEN {
+        let next = if whole == SEVEN {
             None
         } else if let Some(step) = self.letter_step() {
             Some(told(step))
@@ -227,7 +254,7 @@ impl GameWorld {
         Some(StoryAct {
             title: LETTERS,
             count: Some((whole, SEVEN)),
-            todo,
+            todos: next.into_iter().collect(),
         })
     }
 
@@ -236,12 +263,11 @@ impl GameWorld {
         letters.filter(|&land| self.diary.is_whole(land)).count()
     }
 
-    /// За следующим письмом: в первый по порядку край, где оно ещё не сложено.
+    /// За следующим письмом: в первый по порядку край, где оно ещё не сложено. `None` — оно здесь, а дойти до него нельзя.
     fn flight_todo(&self) -> Option<Todo> {
-        let mut lands = Biome::ALL.into_iter().skip(1).zip(0..LETTER_COUNT);
-        let is_next =
-            |&(to, letter): &(Biome, u8)| to != self.land.biome && !self.diary.is_whole(letter);
-        let (to, _) = lands.find(is_next)?;
+        let lands = Biome::ALL.into_iter().skip(1).zip(0..LETTER_COUNT);
+        let mut lands = lands.filter(|&(_, letter)| !self.diary.is_whole(letter));
+        let (to, _) = lands.find(|&(to, _)| to != self.land.biome)?;
         Some(if self.can_fly(to) {
             let why = "Туда возит котолёт. Семёрка искала того, кто стучит, и оставила там письмо";
             todo(format!("Лети в край «{}»", land(to)[0]), why)
@@ -260,27 +286,23 @@ impl GameWorld {
             return None;
         }
         let heard = self.heard_voices().count_ones() as usize;
-        let todo = if self.heard_eighth() {
-            None
+        let todos = if self.heard_eighth() {
+            Vec::new()
         } else if let Some(step) = self.signal_step() {
-            Some(told(step))
+            vec![told(step)]
         } else if self.rainbow.cell.is_none() || self.rainbow.next_arc().is_some() {
-            Some(todo(
-                "Зажги шесть дуг у ядра",
-                "Тогда ядро пошлёт сигнал тем, чьи письма сложены",
-            ))
+            let why = "Тогда ядро пошлёт сигнал тем, чьи письма сложены";
+            vec![todo("Зажги шесть дуг у ядра", why)]
         } else if heard == SEVEN && !self.echo.song.is_whole() {
-            Some(todo(
-                "Дай имена всем голосам за озером",
-                "Тогда у ядра запоёт и тот, кто стучит",
-            ))
+            let why = "Тогда у ядра запоёт и тот, кто стучит";
+            vec![todo("Дай имена всем голосам за озером", why)]
         } else {
             return None;
         };
         Some(StoryAct {
             title: ROLL_CALL,
             count: Some((heard, SEVEN)),
-            todo,
+            todos,
         })
     }
 
@@ -290,6 +312,8 @@ impl GameWorld {
         let core = self.rainbow.cell.map(middle);
         Some(step("Пошли сигнал", Item::RAINBOW_CORE, core, 0, detail).titled(ROLL_CALL))
     }
+
+    // ------------------------------------------------------------------ НОВЫЙ МИР И ЗВЁЗДЫ
 
     /// Прогулка в мир, который назвали сами.
     fn meeting_act(&self) -> Option<StoryAct> {
@@ -301,20 +325,22 @@ impl GameWorld {
             let look = "Как стемнеет, загляни в телескоп Звёздочки: там горят семь огоньков";
             todo(EVENING, look)
         };
+        let next = (!is_over).then(|| self.meeting_step().map_or_else(wait, told));
         Some(StoryAct {
             title: MEETING,
             count: None,
-            todo: (!is_over).then(|| self.meeting_step().map_or_else(wait, told)),
+            todos: next.into_iter().collect(),
         })
     }
 
     /// Звёзды: сколько их в этой картинке уже горит ровно и что ждёт следующая. Конца у этой главы нет.
     fn stars_act(&self) -> Option<StoryAct> {
-        let is_begun = self.echo.song.gift != 0 && self.knock.stage > Stage::Called;
-        if !is_begun || self.is_served() {
+        // Не ответил на самый первый стук — звёзд ещё не слышно.
+        let is_deaf = self.has_prologue() && self.knock.stage <= Stage::Called;
+        if self.echo.song.gift == 0 || is_deaf || self.is_served() {
             return None;
         }
-        let todo = if !self.has_prologue() {
+        let next = if !self.has_prologue() {
             todo(HOME, "Звёздам отвечает колокольчик под Большим деревом")
         } else if let Some((_, step)) = self.star_step() {
             told(step)
@@ -328,7 +354,7 @@ impl GameWorld {
                 _ => todo(EVENING, "Мигнёт звезда — позвони ей в ответ"),
             }
         };
-        Some(self.sky_act(todo))
+        Some(self.sky_act(next))
     }
 
     /// Котик на звезде: здесь есть только она.
@@ -337,12 +363,12 @@ impl GameWorld {
         Some(self.sky_act(told(Step::new(card, 0))))
     }
 
-    fn sky_act(&self, todo: Todo) -> StoryAct {
+    fn sky_act(&self, next: Todo) -> StoryAct {
         let (_, shining) = self.afar.sky();
         StoryAct {
             title: star::TITLE,
             count: Some((shining.len(), ROUND)),
-            todo: Some(todo),
+            todos: vec![next],
         }
     }
 }

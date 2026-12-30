@@ -209,7 +209,7 @@ impl Trip {
     fn page(&self) -> String {
         let page = self.world.story_page();
         assert_eq!(page.len(), 1, "{page:?}");
-        page[0].todo.clone().expect("дело есть").text
+        page[0].todos[0].text.clone()
     }
 
     fn reopened(&self) -> Self {

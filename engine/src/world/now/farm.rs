@@ -159,6 +159,8 @@ pub(super) struct Memory {
     letter_calls: [u8; PARTS as usize],
     story: Option<i64>,
     tale: story::Tale,
+    /// Давно ли стоит дело с первым подарком снизу: к нему карточка ведёт сама.
+    led: Wait,
     mend: Option<i64>,
     mend_calls: u8,
     school: Option<i64>,
@@ -365,9 +367,9 @@ impl Memory {
     /// и ждёт. Двор тогда молчит, но письмо, новый голос и историю котик увезёт с собой недосказанными: к ним зовут
     /// и тут.
     fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
-        let knock = world.knock_card();
-        if knock.is_some() {
-            return knock;
+        let first = world.knock_card().or_else(|| self.lead(world));
+        if first.is_some() {
+            return first;
         }
         let (now, day) = (world.clock.seconds, world.clock.day);
         if let Some(call) = self.call {
@@ -444,6 +446,14 @@ impl Memory {
         (self.done, self.trail) = (step.done, None);
         self.is_coming(step.card.at, world.hero.position); // Отсюда он и пойдёт.
         Some(step.card)
+    }
+
+    /// Снизу подарили росток, и лента тут же говорит: «Загляни!» Карточка ведёт туда же, а не к удочке: до подарка, до
+    /// мягкой земли и до первого луча. Дело стоит [`KEEP`] секунд — котик занят своим, и дальше к нему зовут раз в день.
+    fn lead(&mut self, world: &GameWorld) -> Option<Card> {
+        let Step { card, done } = world.first_light_step()?;
+        let is_told = self.led.is_over(world.clock.seconds, done);
+        (!is_told).then_some(card)
     }
 
     /// Идёт ли котик туда, куда позвали: стал ближе ещё на [`STRIDE`]. Дорога бывает длиннее минуты, а карточка

@@ -727,7 +727,8 @@ fn the_story_speaks_every_language() {
     use mur_glitch_core::{
         afar::Name,
         echo::song::{Shape, Song, SCALE},
-        world::{petal, KnockStage, StarPhase},
+        world::{petal, KnockStage, PawShore, StarPhase},
+        worldgen::Cell,
     };
     fn sing(world: &mut GameWorld, names: usize) {
         let mut song = Song::default();
@@ -743,9 +744,22 @@ fn the_story_speaks_every_language() {
         world.rainbow.cell = Some(world.land.camp);
         world.rainbow.arcs = 0x3f;
     }
+    fn flood(world: &mut GameWorld) {
+        let bank = world.land.camp;
+        let palm = Cell {
+            x: bank.x + 2,
+            ..bank
+        };
+        world.echo.shore = Some(PawShore { bank, palm });
+    }
+    fn pick(world: &mut GameWorld) {
+        world.bag.slots[0] = Stack::new(petal(SCALE[1]), 1);
+    }
     type Step = (&'static str, fn(&mut GameWorld));
+    // Первый день: журнал ещё пустой.
+    let dawn: [Step; 1] = [("dawn", |_| ())];
     // Сложено одно письмо, и впереди почти всё.
-    let morning: [Step; 8] = [
+    let morning: [Step; 10] = [
         ("first", |_| ()),
         ("called", |world| world.knock.stage = KnockStage::Called),
         ("taken", |world| {
@@ -754,12 +768,24 @@ fn the_story_speaks_every_language() {
         }),
         ("bloomed", |world| world.echo.song.awake = true),
         ("grove", |world| sing(world, 0)),
-        ("deed", |world| {
-            world.bag.slots[0] = Stack::new(petal(SCALE[1]), 1);
+        ("lake", flood),
+        ("deed", pick),
+        ("petal", |world| {
+            assert!(world.echo.song.remember(Shape::Lake))
         }),
         ("shut", |world| world.voyage.visited.push(Biome::Snow)),
         ("signal", light),
     ];
+    // Сложены три письма из семи, лепесток в лапках, и ядро ждёт сигнала.
+    let noon: [Step; 1] = [("noon", |world| {
+        world.knock.stage = KnockStage::Done;
+        world.voyage.visited.extend([Biome::Snow, Biome::Mushroom]);
+        sing(world, 0);
+        flood(world);
+        pick(world);
+        light(world);
+        assert!(world.echo.song.remember(Shape::Lake));
+    })];
     // Сложены все письма, и семеро уже отозвались.
     let evening: [Step; 4] = [
         ("names", |world| {
@@ -782,7 +808,23 @@ fn the_story_speaks_every_language() {
         .map(|part| Page::Letter { land: 0, part })
         .collect();
     let all: Vec<Page> = Page::all().collect();
-    for (pages, steps) in [(one, &morning[..]), (all, &evening[..])] {
+    let is_known = |page: &&Page| {
+        !matches!(
+            page,
+            Page::Letter {
+                land: 2..=4 | 6,
+                ..
+            }
+        )
+    };
+    let some: Vec<Page> = all.iter().filter(is_known).copied().collect();
+    let days = [
+        (Vec::new(), &dawn[..]),
+        (one, &morning[..]),
+        (some, &noon[..]),
+        (all, &evening[..]),
+    ];
+    for (pages, steps) in days {
         let begin = || reader(&pages, 0, Device::Keys);
         proofread(Proof::new("story"), begin, |scene, look| {
             for (name, change) in steps {

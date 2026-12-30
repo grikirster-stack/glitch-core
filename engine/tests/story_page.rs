@@ -64,18 +64,18 @@ fn letters(lands: impl IntoIterator<Item = u8>) -> Vec<Page> {
     lands.into_iter().flat_map(parts).collect()
 }
 
-/// Что на странице просят сделать, глава за главой. О том, что позади, — пустая строка. Слова короткие: страницу
-/// читают и на телефоне.
+/// Что на странице просят сделать прежде всего, глава за главой. О том, что позади, — пустая строка. Слова короткие:
+/// страницу читают и на телефоне.
 fn page(world: &GameWorld) -> Vec<(&'static str, String)> {
     let acts = world.story_page().into_iter();
     acts.map(|act| {
-        let text = act.todo.map_or_else(String::new, |todo| {
+        for todo in &act.todos {
             assert!(todo.text.chars().count() <= 45, "{}", todo.text);
             assert!(todo.detail.chars().count() <= 140, "{}", todo.detail);
             assert!(!todo.text.is_empty() && !todo.detail.is_empty(), "{todo:?}");
-            todo.text
-        });
-        (act.title, text)
+        }
+        let first = act.todos.into_iter().next();
+        (act.title, first.map(|todo| todo.text).unwrap_or_default())
     })
     .collect()
 }
@@ -87,8 +87,8 @@ fn asks(world: &GameWorld, title: &str) -> Option<String> {
 
 fn detail(world: &GameWorld, title: &str) -> String {
     let mut acts = world.story_page().into_iter();
-    let act = acts.find(|act| act.title == title).expect("глава началась");
-    act.todo.expect("дело есть").detail
+    let act = acts.find(|act| act.title == title);
+    act.expect("глава началась").todos.remove(0).detail
 }
 
 fn count(world: &GameWorld, title: &str) -> Option<(usize, usize)> {
@@ -146,13 +146,21 @@ fn every_hour_of_the_prologue_has_its_word() {
     assert_eq!(asks(&home, KNOCK).unwrap(), "Ответь на стук");
 
     // Ответили: сперва дневник, за ним — Бабушка Мурлыка, а потом остаётся ждать утра.
+    let todos = |world: &GameWorld| -> Vec<String> {
+        let todos = world.story_page().remove(0).todos.into_iter();
+        todos.map(|todo| todo.text).collect()
+    };
+    let (read_it, ask_it) = ("Прочитай терминал", "Спроси, кто стучит");
     for world in [&mut bones, &mut home] {
         world.knock.stage = KnockStage::Answered;
-        assert_eq!(asks(world, KNOCK).unwrap(), "Прочитай терминал");
+        assert_eq!(todos(world), [read_it, ask_it, "Дождись утра"]);
         let mut told = read(world, [Page::Chapter(1)]);
-        assert_eq!(asks(&told, KNOCK).unwrap(), "Спроси, кто стучит");
+        assert_eq!(todos(&told), [ask_it, "Дождись утра"]);
         told.talk_to(0);
-        assert_eq!(asks(&told, KNOCK).unwrap(), "Дождись утра");
+        assert_eq!(todos(&told), ["Дождись утра"]);
+        // Наутро главное — подарок, а спросить можно и потом.
+        world.knock.stage = KnockStage::Done;
+        assert_eq!(todos(world)[1..], [read_it, ask_it]);
     }
 
     // Глубоко в шахте стука не слышно: об этом тоже сказано.
@@ -215,7 +223,8 @@ fn the_paw_asks_for_a_petal_a_colour_and_a_deed() {
     assert_eq!(asks(&world, PAW).unwrap(), "Поищи озеро в другом краю");
     live(&mut world, 2.);
     assert!(world.echo.shore.is_some());
-    assert_eq!(asks(&world, KNOCK).unwrap(), "", "цветок раскрылся");
+    // Цветок раскрылся. Дневник и Бабушка Мурлыка подождут, но со страницы не пропадут.
+    assert_eq!(asks(&world, KNOCK).unwrap(), "Прочитай терминал");
     assert_eq!(asks(&world, PAW).unwrap(), "Вырасти цветок света");
     world.bag.slots[0] = Stack::new(petal(SCALE[1]), 1);
     assert_eq!(asks(&world, PAW).unwrap(), "Отнеси лепесток к озеру");
@@ -292,5 +301,24 @@ fn the_stars_always_have_the_last_word() {
         afar.set("friends", Variant::from_iter(1..=7_i64));
     });
     assert_eq!(count(&seven, STARS), Some((7, 7)));
+    let mut seven = seven;
+    live(&mut seven, 1.);
     assert_eq!(last(&seven).1, "Посмотри сказку в театре");
+}
+
+/// В другом краю о домашнем стуке мир не помнит: на странице — росток, письма и дорога домой, а «дождись вечера» там
+/// никто не скажет.
+#[test]
+fn away_from_home_the_page_does_not_wait_for_a_knock() {
+    let mut snow = world(Biome::Snow);
+    snow.voyage.visited = [Biome::Meadow, Biome::Snow].to_vec();
+    snow.bag.slots.fill(Stack::EMPTY);
+    assert_eq!(asks(&snow, KNOCK).unwrap(), "Вернись в Мурград");
+    assert_eq!(asks(&snow, LETTERS).unwrap(), "Прочитай терминал · 0 из 3");
+    snow.bag.slots[0] = Stack::new(Item::LIGHT_BUD, 1);
+    assert_eq!(asks(&snow, KNOCK).unwrap(), "Посади росток света");
+    snow.echo.song = song(6);
+    assert_eq!(asks(&snow, KNOCK).unwrap(), "");
+    assert!(snow.echo.song.plant(SCALE[2]));
+    assert_eq!(asks(&snow, STARS).unwrap(), "Вернись в Мурград");
 }

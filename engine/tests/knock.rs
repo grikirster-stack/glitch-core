@@ -633,6 +633,35 @@ fn the_chest_by_the_bell_does_not_take_the_answer_away() {
     );
 }
 
+/// Сюжет ищут и у жителей. Просьбу они уже сказали — тогда один раз скажут, что слушать надо вечером. В Мурграде и в
+/// любом другом краю.
+#[test]
+fn asked_again_before_the_first_knock_they_tell_when_to_listen() {
+    for land in [Biome::Meadow, Biome::Bones] {
+        let mut evening = Evening::in_land(land);
+        evening.world.clock.time = 0.3;
+        for npc in 0..6 {
+            let hello = evening.talk(npc);
+            assert!(hello.contains("Принеси"), "{hello}");
+            let omen = evening.talk(npc);
+            assert!(!omen.contains("Принеси"), "{omen}");
+            assert!(omen.contains("ечер") || omen.contains("стемнеет"), "{omen}");
+            assert_eq!(evening.talk(npc), hello, "и снова о деле");
+        }
+        // Постучали — и у жителей уже не подсказки, а версии.
+        evening.world.clock.time = DUSK_START;
+        evening.live(3.);
+        let guess = evening.talk(ELDER);
+        assert!(guess.starts_with("Две короткие, одна длинная"), "{guess}");
+    }
+    // Где Мурград такой же, как в Godot, жители говорят только о деле.
+    let mut old = Evening::new();
+    old.world.clock.time = 0.3;
+    old.world.bell_only = true;
+    let hello = old.talk(ELDER);
+    assert_eq!(old.talk(ELDER), hello);
+}
+
 #[test]
 fn everyone_in_the_village_has_a_guess_and_tells_it_once() {
     let mut evening = Evening::new();
