@@ -48,7 +48,7 @@ pub(crate) struct Slip {
 
 impl App {
     /// Прежде чем решать по файлам мира и кошелька, дожидаемся писаря.
-    pub(crate) fn settle(&mut self) {
+    pub fn settle(&mut self) {
         if let Some(answer) = self.clerk.wait() {
             self.accept(answer);
         }
