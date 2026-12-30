@@ -6,6 +6,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
+    farms,
     links::{Beat, Envelope, Links, Own},
     locks, moderation, refusal, signals, trial, worlds, Bans, Diary, Flags, Hall, Moderation, News,
     Pulse, Sight, Vault, HELP, WARDEN,
@@ -41,14 +42,23 @@ fn home() -> PathBuf {
     root.or_else(share).unwrap_or_default().join("mur-server")
 }
 
-/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. С ним — с какого часа он ждёт. `file` — файл мира из
-/// `--world`: новый мир строится по нему, а живому он заменяет прежнюю копию.
+/// Мир, с которого сервер начинает.
+struct Raised {
+    world: GameWorld,
+    /// С какого часа он ждёт гостей.
+    since: i64,
+    /// Сроки хозяев сдвинулись, или чей-то вышел. Мир пишем сразу: после второй остановки подряд первой уже не узнать.
+    is_changed: bool,
+}
+
+/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. `file` — файл мира из `--world`: новый мир строится по
+/// нему, а живому он заменяет прежнюю копию.
 fn raise(
     flags: &Flags,
     file: Option<&WorldFile>,
     vault: &Vault,
     now: i64,
-) -> Result<(GameWorld, i64), String> {
+) -> Result<Raised, String> {
     let show = |path: &Path, why: String| format!("{}: {why}", path.display());
     let own = if flags.is_new {
         None
@@ -65,7 +75,7 @@ fn raise(
         (None, None) => None,
     };
     let is_new = saved.is_none();
-    let (mut world, since) = match saved {
+    let (mut world, since, alive) = match saved {
         Some(((mut save, since), path)) => {
             println!("СЕРВЕР: продолжаю мир из {}", path.display());
             let info = save.summary();
@@ -93,7 +103,7 @@ fn raise(
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
             }
-            (world, since)
+            (world, since, vault.alive_at(path))
         }
         None => {
             // Сид, который назвал владелец, главнее того, что подобрал автор файла.
@@ -104,7 +114,7 @@ fn raise(
                 Some(file) => file.found(seed, WARDEN),
                 None => GameWorld::new(seed, flags.biome.unwrap_or(Biome::Meadow), WARDEN),
             };
-            (world, now)
+            (world, now, now)
         }
     };
     if let Some(charter) = world.charter() {
@@ -119,7 +129,31 @@ fn raise(
     }
     world.set_rental_rules(flags.rentals, flags.rent_minutes);
     world.open_to_guests(flags.chat);
-    Ok((world, since))
+    let stood = if alive > 0 { now - alive } else { 0 };
+    let is_changed = settle_owners(&mut world, flags.farm_lapse, stood);
+    Ok(Raised {
+        world,
+        since,
+        is_changed,
+    })
+}
+
+/// Сроки хозяев после запуска. Пока сервер стоял, войти не мог никто, и эти секунды в срок не идут. `true` — мир от
+/// этого изменился.
+fn settle_owners(world: &mut GameWorld, days: i64, stood: i64) -> bool {
+    println!("СЕРВЕР: заброшенная ферма — {}", farms::term(days));
+    world.set_farm_lapse(days);
+    let is_shifted = world.excuse_absence(stood);
+    if is_shifted {
+        let stood = farms::stood(stood);
+        println!("СЕРВЕР: сервер стоял {stood} — это время в срок хозяев не идёт");
+    }
+    world.sweep_farms();
+    let freed = world.take_freed();
+    for (who, count) in &freed {
+        println!("СЕРВЕР: {}", farms::freed(who, *count, days));
+    }
+    is_shifted || !freed.is_empty()
 }
 
 fn lot() -> u64 {
@@ -179,7 +213,11 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
         None => None,
     };
-    let (world, since) = raise(&flags, file.as_ref(), &vault, unix(started))?;
+    let Raised {
+        world,
+        since,
+        is_changed,
+    } = raise(&flags, file.as_ref(), &vault, unix(started))?;
     // Ни нехватка порта, ни неподходящий файл для импорта не отодвигают рабочий мир.
     if flags.is_new && vault.path().exists() {
         let aside = vault
@@ -201,7 +239,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         hall.set_locks(known);
     }
     // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY.
-    if !vault.path().exists() {
+    if is_changed || !vault.path().exists() {
         let first = vault.save(hall.save(), unix(started));
         first.and_then(|()| vault.finish()).map_err(|error| {
             let path = vault.path().display();
@@ -426,6 +464,9 @@ fn live(
                     why = Some("пришло из другого мира");
                     opened.push(envelope.clone());
                 }
+                News::Freed(who, count) => {
+                    println!("СЕРВЕР: {}", farms::freed(who, *count, flags.farm_lapse))
+                }
                 News::Played(played) => diary
                     .write(played)
                     .iter()
@@ -502,6 +543,7 @@ fn live(
             line = Instant::now();
         }
 
+        vault.beat(now, false);
         ticks = ticks.wrapping_add(1);
         if leaves.is_none() && ticks.is_multiple_of(20) && must_stop(stop, started) {
             println!("СЕРВЕР: просят остановиться");
@@ -517,6 +559,7 @@ fn live(
             if !hall.is_asleep() || hall.is_dirty() {
                 record(hall, vault, "остановка", now);
             }
+            vault.beat(now, true);
             if let Some(links) = links.filter(|_| !opened.is_empty() && vault.finish().is_ok()) {
                 opened.iter().for_each(|envelope| links.done(envelope));
             }

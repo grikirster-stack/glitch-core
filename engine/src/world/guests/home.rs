@@ -98,6 +98,12 @@ impl Holdings {
     }
 }
 
+/// Когда котик с этой записью ушёл, секунды Unix. Ноль — неизвестно.
+pub(super) fn left(entry: &Variant) -> i64 {
+    let marks = [MARK, STORY].map(|key| entry.get(key).map_or(0, |mark| mark.int("at", 0)));
+    marks.into_iter().max().unwrap_or(0)
+}
+
 /// Котик улетел в другой край вместе с миром: здешнего хозяйства там нет, и сравнивать нечего.
 pub(super) fn forget_farm(entry: &mut Variant) {
     if let Some(mark) = entry.get_mut(MARK) {
@@ -151,14 +157,24 @@ impl GameWorld {
 
     /// Котик, чей ход, вернулся туда, где его помнят. Считать надо сразу, пока он ничего не тронул.
     pub(super) fn welcome_back(&mut self) -> Welcome {
-        let left = |key| self.entry.get(key).map_or(0, |mark| mark.int("at", 0));
-        let key = if left(STORY) > left(MARK) {
-            STORY
+        let at = left(&self.entry);
+        if let Some((seen, farm)) = self.take_lapse(self.uid) {
+            // Сундуки уже не его: что в них прибавилось, говорить не о чем.
+            let left = if at > 0 { at } else { seen };
+            return Welcome {
+                seconds: (self.unix - left).max(1),
+                farm,
+                ..Welcome::default()
+            };
+        }
+        let mark = self.entry.get(MARK);
+        let is_story = mark.is_none_or(|mark| mark.int("at", 0) < at);
+        let mark = if is_story {
+            self.entry.get(STORY)
         } else {
-            MARK
+            mark
         };
-        let (at, mark) = (left(key), self.entry.get(key).cloned());
-        let Some(mark) = mark.filter(|_| at > 0 && !self.is_workshop()) else {
+        let Some(mark) = mark.filter(|_| at > 0 && !self.is_workshop()).cloned() else {
             return Welcome::default();
         };
         let (was, have) = (Holdings::read(&mark), self.holdings(self.uid));

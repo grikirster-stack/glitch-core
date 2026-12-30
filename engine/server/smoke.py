@@ -7,6 +7,7 @@
 `visitors` — пример из этого крейта: котики, которые бегают, копают и говорят.
 """
 import json
+import os
 import pathlib
 import re
 import signal
@@ -130,6 +131,17 @@ def main():
         server.finish((folder / "server_stop").touch)
         print(server.text())
         assert world.stat().st_mtime_ns == written, "пустой сервер переписал мир"
+
+        # Сервер простоял трое суток: войти было нельзя, и хозяевам это время в срок не идёт.
+        stamp = world.with_suffix(".alive")
+        assert abs(int(stamp.read_text()) - time.time()) < 60, stamp.read_text()
+        gone = int(time.time()) - 3 * 86_400 - 60
+        stamp.write_text(str(gone))
+        os.utime(world, (gone, gone))
+        server = Server(program, folder)
+        assert "СЕРВЕР: сервер стоял 3 дн. — это время в срок хозяев не идёт" in server.text(), server.text()
+        server.finish((folder / "server_stop").touch)
+        assert world.stat().st_mtime > gone + 86_400, "сроки сдвинулись, а мир не записан"
         assert rate >= 50, f"сервер отстаёт: {rate} тактов в секунду"
     talk(program, visitors)
     kit_smoke.main(program)

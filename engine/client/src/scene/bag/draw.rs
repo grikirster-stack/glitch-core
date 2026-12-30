@@ -614,6 +614,47 @@ impl Scene {
         (!empty).then(|| self.world.closes_cargo(opened))
     }
 
+    /// Что сейчас можно сделать.
+    pub(super) fn hint(&self) -> (String, u32) {
+        let world = &self.world;
+        let hand = world.hand;
+        if !hand.is_empty() {
+            let name = world.catalog.item_name(hand.item);
+            let way = match self.device {
+                Device::Touch => "Тап по ячейке - положить",
+                Device::Gamepad => "A - положить. X - одну",
+                Device::Keys => "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
+            };
+            return (format!("В лапе: {name} ×{}. {way}", hand.count), HELD);
+        }
+        if let Some(soon) = world.opened().and_then(|chest| world.lapse_hint(chest)) {
+            let words = if world.must_guess() {
+                "Угадай три значка - и сундук откроется"
+            } else {
+                "Сундук заперт: положить можно, взять - нет"
+            };
+            return (format!("{words} · {soon}"), DIM);
+        }
+        let words = if world.must_guess() {
+            "Угадай три значка - и сундук откроется. Положить можно и так"
+        } else if world.opens_keeper_chest() {
+            "Сундук соседа: положить можно, взять — только своё"
+        } else if world.opens_foreign() {
+            "Сундук заперт: положить можно, взять - нет"
+        } else {
+            match (self.device, self.window.finger) {
+                (Device::Touch, Finger::Take) => "Тап - взять в лапу. Осмотр - что это",
+                (Device::Touch, Finger::Move) => "Тап по ячейке переложит всю стопку",
+                (Device::Touch, Finger::Look) => "Тап по ячейке или рецепту покажет, что это",
+                (Device::Gamepad, _) => self.steered_words(),
+                (Device::Keys, _) => {
+                    "ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить. Q - бросить. E - закрыть"
+                }
+            }
+        };
+        (words.into(), DIM)
+    }
+
     /// Ответ окна и подсказка, что сейчас можно сделать.
     fn draw_foot(&self, canvas: &mut Canvas) {
         let (plan, phone) = (self.plan(), self.phone);
@@ -631,37 +672,7 @@ impl Scene {
                 return;
             }
         }
-        let world = &self.world;
-        let hand = world.hand;
-        let (words, color) = if !hand.is_empty() {
-            let name = world.catalog.item_name(hand.item);
-            let way = match self.device {
-                Device::Touch => "Тап по ячейке - положить",
-                Device::Gamepad => "A - положить. X - одну",
-                Device::Keys => "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
-            };
-            (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
-        } else if world.must_guess() {
-            let words = "Угадай три значка - и сундук откроется. Положить можно и так";
-            (words.into(), DIM)
-        } else if world.opens_keeper_chest() {
-            let words = "Сундук соседа: положить можно, взять — только своё";
-            (words.into(), DIM)
-        } else if world.opens_foreign() {
-            let words = "Сундук заперт: положить можно, взять - нет";
-            (words.into(), DIM)
-        } else {
-            let way = match (self.device, self.window.finger) {
-                (Device::Touch, Finger::Take) => "Тап - взять в лапу. Осмотр - что это",
-                (Device::Touch, Finger::Move) => "Тап по ячейке переложит всю стопку",
-                (Device::Touch, Finger::Look) => "Тап по ячейке или рецепту покажет, что это",
-                (Device::Gamepad, _) => self.steered_words(),
-                (Device::Keys, _) => {
-                    "ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить. Q - бросить. E - закрыть"
-                }
-            };
-            (way.into(), DIM)
-        };
+        let (words, color) = self.hint();
         if phone {
             // Крупной строке нужно всё место внизу, и ответ важнее подсказки.
             let words = self.lang.shown(&words);

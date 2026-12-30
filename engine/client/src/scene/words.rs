@@ -387,12 +387,16 @@ pub(super) fn neighbor_words(world: &GameWorld, target: Target) -> Option<String
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
     if world.is_foreign_chest(i) {
-        let words = if world.has_signs(i) {
-            "Замок: угадай три значка"
+        let (state, hint) = if world.has_signs(i) {
+            ("Замок", "угадай три значка")
         } else {
-            "Заперт: чужой сундук"
+            ("Заперт", "чужой сундук")
         };
-        return Some(words.into());
+        // Хозяина давно нет: скоро сундук станет общим, и это важнее.
+        return Some(match world.lapse_hint(i) {
+            Some(soon) => format!("{state}, {soon}"),
+            None => format!("{state}: {hint}"),
+        });
     }
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),

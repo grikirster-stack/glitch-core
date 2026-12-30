@@ -1,7 +1,12 @@
 //! Как подняли сервер. Понятна часть флагов прежней службы; с незнакомыми условиями мир не поднимаем.
 
 use crate::{links, moderation};
-use mur_glitch_core::{chat::Mode, terrain::Biome, world::FairRule};
+use mur_glitch_core::{
+    catalog::balance::FARM_LAPSE_DAYS,
+    chat::Mode,
+    terrain::Biome,
+    world::{FairRule, FARM_TERM},
+};
 use mur_glitch_net::{SERVER, SERVER_SEATS};
 use std::{
     net::Ipv4Addr,
@@ -38,6 +43,7 @@ pub const HELP: &str = "\
   --fair, --no-fair    есть ли в новом мире ярмарка с соседями
   --rentals=N          сколько прокатов курорта можно поставить (1)
   --rent-time=МИН      на сколько минут выдают лыжи (10)
+  --farm-lapse=ДНЕЙ    сколько дней хозяйство ждёт хозяина, прежде чем станет общим: 0 — всегда, до 3650 (100)
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
   --patterns=off       рисунков из Ателье на котиках нет ни у кого (on)
   --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
@@ -73,6 +79,8 @@ pub struct Flags {
     pub fair: Option<FairRule>,
     pub rentals: i32,
     pub rent_minutes: i32,
+    /// Через сколько дней без хозяина его хозяйство становится общим. Ноль — никогда.
+    pub farm_lapse: i64,
     /// Раз в столько секунд — строка здоровья. Ноль — никогда.
     pub report: u32,
     /// Видно ли в мире, что котики вышили в Ателье.
@@ -106,6 +114,7 @@ impl Flags {
             fair: None,
             rentals: 1,
             rent_minutes: 10,
+            farm_lapse: FARM_LAPSE_DAYS.into(),
             report: 60,
             drawings: true,
             diary: true,
@@ -157,6 +166,13 @@ impl Flags {
                 "--no-fair" => flags.fair = Some(FairRule::Off),
                 "--rentals" => flags.rentals = value.parse().map_err(|_| wrong())?,
                 "--rent-time" => flags.rent_minutes = value.parse().map_err(|_| wrong())?,
+                "--farm-lapse" => {
+                    flags.farm_lapse = value
+                        .parse()
+                        .ok()
+                        .filter(|days| FARM_TERM.contains(days))
+                        .ok_or_else(wrong)?
+                }
                 "--server-stats" => {
                     flags.report = value
                         .parse::<u32>()
@@ -231,6 +247,9 @@ mod tests {
             (3, 20, 0)
         );
         assert_eq!(read("").unwrap().bind, Ipv4Addr::LOCALHOST);
+        let lapse = ["", "--farm-lapse=30", "--farm-lapse=0"];
+        let lapse = lapse.map(|line| read(line).unwrap().farm_lapse);
+        assert_eq!(lapse, [100, 30, 0]);
         assert_eq!(read("").unwrap().moderator, moderation::Mode::Act);
         assert_eq!(
             read("--moderator=advise").unwrap().moderator,
@@ -256,6 +275,9 @@ mod tests {
             "--max=0",
             "--max=41",
             "--server-stats=3601",
+            "--farm-lapse=месяц",
+            "--farm-lapse=-1",
+            "--farm-lapse=3651",
         ] {
             assert!(read(arg).is_err(), "{arg}");
         }

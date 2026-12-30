@@ -1,13 +1,17 @@
 //! Замок со значками с обеих сторон: хозяйка его вешает и снимает, гость угадывает.
 use super::*;
-use crate::{scene::tests::terrace, screen::Device, tr::Lang};
+use crate::{
+    scene::{tests::terrace, words::status},
+    screen::Device,
+    tr::Lang,
+};
 use mur_glitch_core::{
     body::cell_of,
     catalog::{Item, Machine, Tile},
     chat::Mode,
     inventory::Stack,
     math::Vec2,
-    world::{Notice, STEP},
+    world::{Notice, Turn, STEP},
 };
 
 const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
@@ -293,4 +297,92 @@ fn everything_about_a_padlock_is_said_in_every_language() {
             assert!(!is_russian(&words), "{code}: {words}");
         }
     }
+}
+
+/// Хозяйка давно не заходила: скоро её сундуки станут общими, и гость узнаёт об этом с плашки, из окна и из отказов.
+#[test]
+fn a_guest_reads_when_a_forgotten_chest_becomes_everyones() {
+    for device in [Device::Keys, Device::Touch] {
+        let (mut scene, cell) = beside_a_chest(device);
+        press(&mut scene, Spot::Signs);
+        choose(&mut scene, SECRET);
+        press(&mut scene, Spot::HangSigns);
+        scene.close_window();
+        let boxed = Cell {
+            x: cell.x + 2,
+            y: cell.y,
+        };
+        let world = &mut scene.world;
+        world.build(Machine::RequestBox, boxed).unwrap();
+        world.unix = 1_900_000_000;
+        world.part(7);
+        world.pass_turn(0);
+        world.unix += 97 * 86_400;
+        let mut said = vec![
+            world.barred_words(7),
+            world.settings_words(7),
+            "Это чужая постройка: забрать её может только хозяин. Через 9 дней она станет общей.".into(),
+            "Хозяина этого ящика сейчас нет в мире: настройки менять нельзя. Через 1 день он станет общим.".into(),
+            "Хозяина этого сундука сейчас нет в мире: положить можно, взять — нет. Через 1 день он станет общим.".into(),
+            "Это сундук котика Mura: положить можно, взять — нет.".into(),
+            "На сундуке замок: угадай три значка — и он откроется. Через 9 дней он станет общим.".into(),
+        ];
+        for (cell, plate, hint) in [
+            (
+                cell,
+                "Замок, через 3 дня станет общим",
+                "Угадай три значка - и сундук откроется · через 3 дня станет общим",
+            ),
+            (
+                boxed,
+                "Заперт, через 3 дня станет общим",
+                "Сундук заперт: положить можно, взять - нет · через 3 дня станет общим",
+            ),
+        ] {
+            assert_eq!(status(&scene.world, cell).as_deref(), Some(plate));
+            scene.open_window(Some(cell));
+            assert_eq!(scene.hint().0, hint);
+            scene.pointer = (0, 0);
+            frame(&mut scene, &format!("{device:?}-forgotten-{}", cell.x));
+            let denied = Notice::Locked.words(&scene.world);
+            assert!(
+                denied.ends_with(" Через 3 дня он станет общим."),
+                "{denied}"
+            );
+            said.extend([plate.into(), hint.into(), denied]);
+        }
+
+        // Срок вышел: сундук открыт, а об общем хозяйстве сказано вслух.
+        scene.close_window();
+        let unix = scene.world.unix + 4 * 86_400;
+        let turn = Turn {
+            unix,
+            ..Turn::default()
+        };
+        scene.world.unix = unix;
+        scene.world.sweep_farms();
+        scene.world.take_turn(&turn);
+        let i = scene.world.building_at(cell).unwrap();
+        assert!(!scene.world.is_foreign_chest(i));
+        let news = "Хозяйство котика Mura стало общим: его можно разобрать и построить своё.";
+        assert!(scene.world.said.iter().any(|words| words == news));
+        said.push(news.into());
+        said.push(
+            "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё.".into(),
+        );
+        said.push("Замок, через 1 день станет общим".into());
+        for code in LANGUAGES {
+            let lang = Lang::from_code(code);
+            for words in &said {
+                let shown = lang.say(words);
+                let is_shown = shown.as_deref().is_some_and(|shown| !is_russian(shown));
+                assert!(is_shown, "{code}: {words} → {shown:?}");
+            }
+        }
+    }
+    let one = |code| Lang::from_code(code).say("Замок, через 1 день станет общим");
+    assert_eq!(
+        one("id").unwrap(),
+        "Terkunci, jadi milik bersama dalam 1 hari"
+    );
 }

@@ -164,7 +164,7 @@ pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Ta
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk, Help};
-pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
+pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -928,7 +928,7 @@ impl GameWorld {
             biome
         };
         world.voyage = Voyage::read(rest.get("voyage"), here);
-        world.owners.read_friends(rest.get("lapse"));
+        world.owners = owners::Owners::read(rest.get("lapse"));
         world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));

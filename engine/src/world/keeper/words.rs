@@ -369,6 +369,7 @@ impl GameWorld {
             (Duty::Goes | Duty::Works, Job::Dig) => "копает в своей шахте",
             (Duty::Goes | Duty::Works, Job::Chop) => "рубит дерево",
             (Duty::Goes | Duty::Works, Job::Sow) => "засевает гелем пустоты своей шахты",
+            (Duty::Goes | Duty::Works, Job::Take) => "берёт блоки из ничьего сундука",
             (Duty::Goes | Duty::Works, Job::Fix) => "чинит и строит",
             (Duty::Returns, _) => "несёт находки в сундук",
             (Duty::Waits, _) => "ждёт блоки: нужных в сундуке нет",

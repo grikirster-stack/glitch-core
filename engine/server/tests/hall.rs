@@ -1,6 +1,6 @@
 //! Сервер от входа до перезапуска: мир спит без гостей, просыпается с первым и переживает остановку.
 use mur_glitch_core::{
-    body::center,
+    body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     chat::{purr, Line, Mode as Chat, Words},
     godot::Variant,
@@ -485,6 +485,77 @@ fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
     assert!(live(&ether, &mut game, &mut [&mut cat], 60, NOON + 5).is_empty());
     drop(vault);
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// Сервер отмечает, что жив, — раз в пять минут. По отметке, а без неё по файлу мира видно, сколько он простоял.
+#[test]
+fn a_living_server_leaves_a_stamp_beside_the_world() {
+    let folder = folder("stamp");
+    let mut vault = Vault::new(&folder, "Дом").unwrap();
+    let stamp = folder.join("Дом.alive");
+    assert_eq!(vault.alive_at(vault.path()), 0, "ни мира, ни отметки");
+    for (now, expected) in [(NOON, NOON), (NOON + 299, NOON), (NOON + 300, NOON + 300)] {
+        vault.beat(now, false);
+        assert_eq!(vault.alive_at(vault.path()), expected);
+    }
+    vault.beat(NOON + 301, true);
+    assert_eq!(vault.alive_at(vault.path()), NOON + 301);
+
+    // Чужому файлу, из которого взяли мир, эта отметка ни о чём не говорит, а испорченная — никакому.
+    let other = folder.join("чужой.sav");
+    std::fs::write(&other, "мир").unwrap();
+    let written = vault.alive_at(&other);
+    assert!((now() - 60..=now() + 60).contains(&written));
+    std::fs::write(&stamp, "вчера").unwrap();
+    assert_eq!(vault.alive_at(vault.path()), 0);
+    std::fs::copy(&other, vault.path()).unwrap();
+    assert!(vault.alive_at(vault.path()) >= written);
+    drop(vault);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// Хозяин не вернулся за сто дней. Мир всё это время спал, и вышедший срок находит первый, кто его разбудил.
+#[test]
+fn a_farm_without_its_cat_becomes_everyones_and_the_journal_knows() {
+    let ether = Ether::new(Air::default());
+    let mut world = fresh();
+    world.unix = NOON;
+    let anna = world.join(guest(77, "Аня"));
+    world.pass_turn(anna);
+    let (x, y) = cell_of(world.hero.position);
+    let mut lots = (2..40).map(|right| Cell { x: x + right, y });
+    let cell = lots.find(|&lot| world.build(Machine::Chest, lot).is_ok());
+    let cell = cell.expect("рядом есть место для сундука");
+    world.hero.position = world.hero.position.offset(64., 0.);
+    world.part(77);
+    let mut hall = hall(&ether, world, NOON);
+    let mut boris = Cat::new(&ether, 2, 78, "Борис");
+    let news = live(
+        &ether,
+        &mut hall,
+        &mut [&mut boris],
+        200,
+        NOON + 101 * 24 * HOUR,
+    );
+    assert!(news.contains(&News::Freed("Аня".into(), 1)), "{news:?}");
+    let told = "Хозяйство котика Аня стало общим: его можно разобрать и построить своё.";
+    assert!(
+        boris.said.iter().any(|words| words == told),
+        "{:?}",
+        boris.said
+    );
+    let chest = boris.world().building_at(cell).unwrap();
+    assert!(boris.world().can_take(chest));
+
+    // Опоздала — прочтёт об этом один раз, и у обоих мир один.
+    let mut anna = Cat::new(&ether, 3, 77, "Аня");
+    let now = NOON + 101 * 24 * HOUR + 60;
+    live(&ether, &mut hall, &mut [&mut boris, &mut anna], 400, now);
+    let Some(GuestStory::Return(welcome)) = anna.world().guest_story() else {
+        panic!("{:?}", anna.world().guest_story());
+    };
+    assert!(welcome.farm[0].words.contains("твоё хозяйство стало общим"));
+    assert_eq!(hall.repairs(), 0);
 }
 
 /// Сервер с модератором, как в `main.rs`, и котики в гостях.

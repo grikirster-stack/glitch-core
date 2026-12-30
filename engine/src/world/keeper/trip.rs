@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     body::TILE,
-    catalog::{balance::WORKER_STEP, Item, Tile},
+    catalog::{balance::WORKER_STEP, Item, Place, Tile},
     dna,
     inventory::Stack,
     keeper::Case,
@@ -35,6 +35,8 @@ const ASKS: usize = 3;
 const NAGS: f64 = 30.0;
 /// Каким блоком видна в лапках машина.
 const MACHINE: Tile = Tile::STEEL;
+/// Не дальше стольких клеток от таблички он ходит к ничьему сундуку.
+const FARM: i32 = 120;
 
 impl Keeper {
     /// Ещё раз обойти эту клетку. Какой раз — в ответе.
@@ -179,8 +181,11 @@ impl GameWorld {
     /// Чего не хватило и что ему самому не добыть: сначала то, чего нужно больше (`_asks_now`).
     fn keeper_asks(&self, keeper: &Keeper, post: &Post, print: &Print) -> Counts {
         let short = keeper.short.iter().copied();
+        let has = |item| {
+            self.can_gather(print, post, item) || self.free_chest_for(post.cell, item).is_some()
+        };
         let mut asks: Counts = short
-            .filter(|&(item, _)| !self.can_gather(print, post, item))
+            .filter(|&(item, _)| !has(item))
             .map(|(item, count)| (item, count.clamp(1, 255)))
             .collect();
         asks.sort_by_key(|&(item, count)| (core::cmp::Reverse(count), item.0));
@@ -232,6 +237,10 @@ impl GameWorld {
             Job::Dig => self.dig_one(keeper, post, &print),
             Job::Chop => {
                 self.chop_tree(keeper, post);
+                false
+            }
+            Job::Take => {
+                self.take_shared(keeper, post);
                 false
             }
         }
@@ -330,35 +339,103 @@ impl GameWorld {
 
     /// Пойти за тем, чего не хватило. `false` — сам он такого не добудет (`_gather`).
     fn go_gathering(&mut self, keeper: &mut Keeper, post: &Post, print: &Print) -> bool {
+        // Давно оставленное хозяйство не пустует зря: первым делом — его сундуки.
+        let farm = keeper.short.iter().find_map(|&need| {
+            let chest = self.free_chest_for(post.cell, need.0)?;
+            Some((need, self.buildings[chest].cell))
+        });
+        if let Some((need, spot)) = farm {
+            self.set_gathering(keeper, post, need, (Job::Take, spot, Case::Farm));
+            return true;
+        }
         for i in 0..keeper.short.len() {
             let (item, count) = keeper.short[i];
-            let (job, spot, case) =
-                if let Some((spot, mine)) = self.mine_cell(print, post.cell, item) {
-                    keeper.mine = mine;
-                    let is_new = mine >= keeper.mines;
-                    if is_new {
-                        // В прежних шахтах такой породы больше нет, и он открывает соседнюю.
-                        keeper.mines = mine + 1;
-                        self.note("mine", "", keeper.mines.into());
-                    }
-                    (Job::Dig, spot, if is_new { Case::Mine } else { Case::Dig })
-                } else if let Some(tree) = self.tree_for(post.cell, &post.charter.name, item) {
-                    keeper.tree = tree;
-                    let (x, y) = self.plants[tree].stands();
-                    (Job::Chop, Cell { x, y: y - 1 }, Case::Dig)
-                } else {
-                    continue;
-                };
-            keeper.job = job;
-            keeper.want = item;
-            keeper.needs = count.clamp(1, post.charter.carry);
-            (keeper.got, keeper.stall) = (0, 0.0);
-            keeper.cargo = Tile::AIR;
-            self.set_keeper_out(keeper, post, spot);
-            self.keeper_says(keeper, post, case);
+            let way = if let Some((spot, mine)) = self.mine_cell(print, post.cell, item) {
+                keeper.mine = mine;
+                let is_new = mine >= keeper.mines;
+                if is_new {
+                    // В прежних шахтах такой породы больше нет, и он открывает соседнюю.
+                    keeper.mines = mine + 1;
+                    self.note("mine", "", keeper.mines.into());
+                }
+                (Job::Dig, spot, if is_new { Case::Mine } else { Case::Dig })
+            } else if let Some(tree) = self.tree_for(post.cell, &post.charter.name, item) {
+                keeper.tree = tree;
+                let (x, y) = self.plants[tree].stands();
+                (Job::Chop, Cell { x, y: y - 1 }, Case::Dig)
+            } else {
+                continue;
+            };
+            self.set_gathering(keeper, post, (item, count), way);
             return true;
         }
         false
+    }
+
+    /// Идёт за этой вещью: каким делом, куда и что об этом скажет (`_gather_start`).
+    fn set_gathering(
+        &mut self,
+        keeper: &mut Keeper,
+        post: &Post,
+        (item, count): (Item, u32),
+        (job, spot, case): (Job, Cell, Case),
+    ) {
+        keeper.job = job;
+        keeper.want = item;
+        keeper.needs = count.clamp(1, post.charter.carry);
+        (keeper.got, keeper.stall) = (0, 0.0);
+        keeper.cargo = Tile::AIR;
+        self.set_keeper_out(keeper, post, spot);
+        self.keeper_says(keeper, post, case);
+    }
+
+    /// Ничей сундук, где это есть, — ближний к табличке. Сундуки хозяев, тайники руин и его собственный сюда не попадают
+    /// (`free_chest_for`).
+    pub(super) fn free_chest_for(&self, post: Cell, item: Item) -> Option<usize> {
+        let own = self.keeper_chest(post);
+        let gap = |i: usize| {
+            let Cell { x, y } = self.buildings[i].cell;
+            ((x - post.x).abs(), (y - post.y).abs())
+        };
+        let chests = self.shared_chests().filter(|&i| {
+            let (right, down) = gap(i);
+            let stock = self.buildings[i].chest.as_ref();
+            Some(i) != own
+                && right.max(down) <= FARM
+                && stock.is_some_and(|stock| stock.count_of(item) > 0)
+        });
+        chests.min_by_key(|&i| {
+            let (right, down) = gap(i);
+            right + down
+        })
+    }
+
+    /// Взять из ничьего сундука, сколько не хватает. Пока он шёл, сундук могли опустошить или забрать (`_take_one`).
+    fn take_shared(&mut self, keeper: &mut Keeper, post: &Post) {
+        let (right, down) = keeper.trip;
+        let spot = Cell {
+            x: post.cell.x + right,
+            y: post.cell.y + down,
+        };
+        let chest = self
+            .shared_chests()
+            .find(|&i| self.buildings[i].cell == spot);
+        let stock = |i: usize| self.buildings[i].chest.as_ref();
+        let has = chest
+            .and_then(stock)
+            .map_or(0, |stock| stock.count_of(keeper.want));
+        let count = has.min(keeper.needs.saturating_sub(keeper.got));
+        let Some(chest) = chest.filter(|_| count > 0) else {
+            return;
+        };
+        self.buildings[chest].take_out(Stack::new(keeper.want, count));
+        add(&mut keeper.finds, keeper.want, count);
+        keeper.got += count;
+        keeper.cargo = match self.catalog.item(keeper.want).place {
+            Place::Tile(tile) => tile,
+            _ => MACHINE,
+        };
+        self.hear_at(spot, Sound::Pickup, -10.0, 0.9);
     }
 
     /// Выкопать один блок в шахте. Порода в ней кончилась посреди ходки — домой.

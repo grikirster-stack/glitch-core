@@ -51,6 +51,8 @@ pub enum News {
     Posted(WorldId, Load),
     /// Письмо из общей папки роздано: мир пора записать, а запись о нём — стереть.
     Opened(Envelope),
+    /// Хозяин не вернулся в срок, и его хозяйство стало общим: как его зовут и сколько в нём построек.
+    Freed(String, i64),
 }
 
 /// Сессия одного котика, от входа до выхода.
@@ -215,6 +217,8 @@ impl Hall {
             self.host.played(&mut self.world);
             self.unsaved += 1;
         }
+        let freed = self.world.take_freed().into_iter();
+        news.extend(freed.map(|(who, count)| News::Freed(who, count)));
         let lines = self.host.take_lines().into_iter();
         news.extend(lines.map(|(uid, line)| News::Asks(uid, line)));
         for (from, report) in self.host.take_reports() {

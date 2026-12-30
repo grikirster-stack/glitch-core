@@ -7,6 +7,7 @@
 
 mod bans;
 mod diary;
+pub mod farms;
 mod flags;
 mod hall;
 pub mod links;

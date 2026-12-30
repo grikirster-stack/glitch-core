@@ -183,6 +183,7 @@ impl GameWorld {
             world.said.extend(world.shop_news());
             world.said.extend(farms.next().into_iter().flatten());
         });
+        self.sweep_farms();
         self.close_shift();
     }
 
