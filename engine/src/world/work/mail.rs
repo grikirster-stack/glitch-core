@@ -31,7 +31,7 @@ use crate::{
     rng::Rng,
     state::State,
     terrain::Biome,
-    world::{building::is_fair_neighbor, quests::local, voyage::post::Barter},
+    world::{building::is_fair_neighbor, voyage::post::Barter, Fruits},
 };
 use alloc::{string::String, vec::Vec};
 
@@ -321,7 +321,7 @@ impl Mail {
 
     /// Привезённое дешевеет, остальное дорожает. Чего в этом краю не заказывают, то дороже обычного
     /// не станет.
-    fn sway_demand(&mut self, home: Biome, sent: &[Item]) {
+    fn sway_demand(&mut self, home: Fruits, sent: &[Item]) {
         let common = asked_for(home);
         for &item in &common {
             let demand = self.demand(item);
@@ -350,10 +350,10 @@ impl Mail {
 
     /// Заказы дня: по одному от трёх краёв, и вещи в них разные. Чем больше доверия, тем крупнее заказ
     /// (`Mail.make_orders`).
-    fn draw_parcels(&self, seed: i64, home: Biome) -> Vec<Parcel> {
+    fn draw_parcels(&self, seed: i64, home: Fruits) -> Vec<Parcel> {
         let mut rng = Rng::new(seed);
         let mut lands: Vec<Biome> = Biome::ALL.into();
-        lands.retain(|&land| land != home);
+        lands.retain(|&land| land != home.biome);
         for i in (1..lands.len()).rev() {
             lands.swap(i, rng.pick(i + 1));
         }
@@ -366,7 +366,7 @@ impl Mail {
             let start = rng.pick(wants.len());
             let mut wares = (0..wants.len()).map(|k| {
                 let (item, count) = wants[(start + k) % wants.len()];
-                (local(item, home), count)
+                (home.local(item), count)
             });
             let to = Address::Land(land);
             let growth = growth(self.trust(to).unwrap_or(0));
@@ -384,11 +384,11 @@ impl Mail {
 }
 
 /// Всё, чего в этом краю могут попросить другие.
-fn asked_for(home: Biome) -> Vec<Item> {
+fn asked_for(home: Fruits) -> Vec<Item> {
     let mut items = Vec::new();
-    for land in Biome::ALL.into_iter().filter(|&land| land != home) {
+    for land in Biome::ALL.into_iter().filter(|&land| land != home.biome) {
         for (item, _) in wants(land) {
-            let item = local(item, home);
+            let item = home.local(item);
             if !items.contains(&item) {
                 items.push(item);
             }

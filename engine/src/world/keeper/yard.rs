@@ -13,7 +13,7 @@ use crate::{
     world::{index, GameWorld, Plant},
     worldgen::{Area, Cell, PlantKind},
 };
-use alloc::vec::Vec;
+use alloc::{format, string::String, vec::Vec};
 
 const WIDE: i32 = WIDTH as i32;
 const HIGH: i32 = HEIGHT as i32;
@@ -31,6 +31,36 @@ const SLIDE: i32 = 8;
 const WALK: i32 = 96;
 /// Канат висит над полом опоры на столько клеток: кабинке нужна вся полоса до него.
 const ROPE: i32 = 3;
+
+/// Что мешает занять площадку. Слова — для автора файла мира (`site_problem`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Trouble<'a> {
+    Camp,
+    Build(&'a str),
+    Post,
+    Port,
+    Yard,
+    Rebuilt,
+    Tree,
+    Water,
+    Foreign,
+}
+
+impl Trouble<'_> {
+    pub fn words(self) -> String {
+        match self {
+            Self::Camp => "тут лагерь или деревня".into(),
+            Self::Build(name) => format!("тут постройка «{name}»"),
+            Self::Post => "тут его пост".into(),
+            Self::Port => "тут порт".into(),
+            Self::Yard => "тут другая его площадка".into(),
+            Self::Rebuilt => "тут всё перестроено".into(),
+            Self::Tree => "тут растёт дерево".into(),
+            Self::Water => "тут вода".into(),
+            Self::Foreign => "тут чья-то постройка".into(),
+        }
+    }
+}
 
 /// Достаёт ли дерево до этих столбцов: его крона смешалась бы с постройкой (`KeeperHead.tree_in`).
 fn reaches(plant: &Plant, area: Area) -> bool {
@@ -73,7 +103,7 @@ impl GameWorld {
 
     /// Где встала бы площадка с этим столбцом посередине: пол — середина из высот её столбцов, и чужая башенка его не
     /// поднимет (`site_rect`).
-    fn site_at(&self, middle: i32, (w, h): (i32, i32)) -> Option<Area> {
+    pub(super) fn site_at(&self, middle: i32, (w, h): (i32, i32)) -> Option<Area> {
         let x = middle - w / 2;
         if x < 3 || x + w > WIDE - 3 {
             return None;
@@ -98,7 +128,7 @@ impl GameWorld {
         let areas: Vec<Area> = areas.collect();
         [false, true].into_iter().find_map(|trees| {
             let mut areas = areas.iter().copied();
-            areas.find(|&area| self.is_yard_free(area, post, taken, trees))
+            areas.find(|&area| self.yard_trouble(area, post, taken, trees).is_none())
         })
     }
 
@@ -152,43 +182,58 @@ impl GameWorld {
         is_near
             && (x..x + w).all(is_ground)
             && cells_of(area).all(is_empty)
-            && self.is_yard_free(area, post, taken, false)
+            && self.yard_trouble(area, post, taken, false).is_none()
             && !kept.any(|&area| overlaps(near, area))
             && !ropes.any(has_rope)
     }
 
-    /// Можно ли занять площадку: не лагерь, не деревня, не постройка файла, не его пост, не порт, не другая его площадка,
-    /// и пол там, где его оставил генератор. Вода, чужая машина или блок, которого в природе нет, — это чьё-то
-    /// (`site_problem`).
-    fn is_yard_free(&self, area: Area, post: &Post, taken: &[Area], trees: bool) -> bool {
+    /// Почему площадку сейчас не занять. `None` — можно: это не лагерь, не деревня, не постройка файла, не его пост, не
+    /// порт, не другая его площадка, и пол там, где его оставил генератор. Вода, чужая машина или блок, которого в природе
+    /// нет, — это чьё-то (`site_problem`).
+    pub(super) fn yard_trouble<'a>(
+        &self,
+        area: Area,
+        post: &Post<'a>,
+        taken: &[Area],
+        trees: bool,
+    ) -> Option<Trouble<'a>> {
         let Area { x, y, w, h } = area;
         let closed = self.land.closed();
-        let mut stood = post.town.stood.iter().flatten();
+        if closed.iter().any(|&(from, to)| x < to && x + w > from) {
+            return Some(Trouble::Camp);
+        }
+        let builds = post.town.builds.list.iter().zip(&post.town.stood);
+        let mut stood = builds.filter_map(|(build, stood)| Some((&*build.name, (*stood)?)));
+        if let Some((name, _)) = stood.find(|&(_, stood)| is_beside(area, stood, SITE_GAP)) {
+            return Some(Trouble::Build(name));
+        }
         let near = grown(area, SITE_GAP);
-        let is_post =
-            near.contains(post.cell.x, post.cell.y) || near.contains(post.cell.x + 1, post.cell.y);
+        if near.contains(post.cell.x, post.cell.y) || near.contains(post.cell.x + 1, post.cell.y) {
+            return Some(Trouble::Post);
+        }
         let port = self.port_area().map(within);
-        if closed.iter().any(|&(from, to)| x < to && x + w > from)
-            || stood.any(|&stood| is_beside(area, stood, SITE_GAP))
-            || is_post
-            || port.is_some_and(|port| is_beside(area, port, PORT_GAP))
-            || taken.iter().any(|&other| is_beside(area, other, SITE_GAP))
-        {
-            return false;
+        if port.is_some_and(|port| is_beside(area, port, PORT_GAP)) {
+            return Some(Trouble::Port);
+        } else if taken.iter().any(|&other| is_beside(area, other, SITE_GAP)) {
+            return Some(Trouble::Yard);
         }
         let relief = self.land.surface.iter().skip(x as usize).take(w as usize);
         let mut relief: Vec<i32> = relief.map(|&top| top.into()).collect();
         relief.sort_unstable();
         let middle = relief.get(relief.len() / 2);
-        if middle.is_some_and(|middle| (y + h - middle).abs() > DRIFT)
-            || !trees && self.plants.iter().any(|plant| reaches(plant, area))
-        {
-            return false;
+        if middle.is_some_and(|middle| (y + h - middle).abs() > DRIFT) {
+            return Some(Trouble::Rebuilt);
+        } else if !trees && self.plants.iter().any(|plant| reaches(plant, area)) {
+            return Some(Trouble::Tree);
         }
         // Вместе с рядом пола под ней.
-        cells_of(Area { h: h + 1, ..area }).all(|cell| {
+        cells_of(Area { h: h + 1, ..area }).find_map(|cell| {
             let tile = Tile(self.cells.tile(cell.x, cell.y));
-            !tile.is_liquid() && !is_made(tile) && self.building_at(cell).is_none()
+            if tile.is_liquid() {
+                return Some(Trouble::Water);
+            }
+            let is_foreign = is_made(tile) || self.building_at(cell).is_some();
+            is_foreign.then_some(Trouble::Foreign)
         })
     }
 

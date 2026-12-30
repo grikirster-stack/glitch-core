@@ -39,7 +39,7 @@ impl GameWorld {
     pub(super) fn star_card(&mut self) -> Option<Card> {
         let pal = self.pal.as_ref()?;
         let title = format!("Звезда «{}»", pal.name.title());
-        let card = if self.voyage.flight.is_some() {
+        let card = if self.is_in_flight() {
             Card::new("Котолёт в полёте", Item::STORAGE, None).told("Дождись посадки")
         } else if pal.is_friend || self.voyage.countdown.is_some() {
             self.homeward_card()

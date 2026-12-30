@@ -18,7 +18,6 @@ use crate::{
     world::{
         building::{self, Building, YARDS},
         plant::{self, Plant},
-        quests::local,
     },
     worldgen::{Area, Cell, PlantKind},
 };
@@ -357,7 +356,7 @@ impl GameWorld {
         let store = self.put_up(Bot::Merchant, Kind::Chest, STORE, Vec::new());
         self.put_up(Bot::Merchant, Kind::Mail, PAD, Vec::new());
         if let Some(store) = store {
-            let fruit = local(Item::APPLE, self.land.biome);
+            let fruit = self.fruits().local(Item::APPLE);
             self.stow_goods(store, fruit, 30);
             self.stow_goods(store, Item::COAL, 4);
             // Первую посылку Ириска отправила накануне: иначе первые смены выходили бы у неё пустыми.

@@ -20,7 +20,7 @@ use crate::{
     inventory::Stack,
     scheme::PAGES,
     terrain::tile::{AIR, PLANKS},
-    world::{quests::local, Bake},
+    world::Bake,
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -250,11 +250,11 @@ impl GameWorld {
 
     /// Какой пирог печёт Ириска и из какого плода: из того, что растёт у неё в саду.
     fn her_pie(&self) -> (Bake, Item) {
-        let fruit = local(Item::APPLE, self.land.biome);
-        if fruit == Item::APPLE {
-            (Bake::ApplePie, fruit)
+        let fruits = self.fruits();
+        if fruits.has(Item::APPLE) {
+            (Bake::ApplePie, Item::APPLE)
         } else {
-            (Bake::Pie, Bake::Pie.parts(self.land.biome)[2].any[0])
+            (Bake::Pie, Bake::Pie.parts(fruits)[2].any[0])
         }
     }
 
@@ -321,13 +321,13 @@ impl GameWorld {
 
     /// Мешок припасов — в печку.
     fn fill_oven(&mut self) {
-        let biome = self.land.biome;
+        let land = self.fruits();
         let Some(i) = self.at_yard(Bot::Merchant, OVEN, Kind::Oven) else {
             return;
         };
         if let Work::Oven(oven) = &mut self.buildings[i].work {
             for item in [Item::FLOUR, Item::EGG, Item::COAL] {
-                oven.add(Stack::new(item, SACK), biome);
+                oven.add(Stack::new(item, SACK), land);
             }
         }
     }
@@ -540,7 +540,7 @@ impl GameWorld {
             .find(|&number| ours(self, number) && !self.shake_down(number).is_empty());
         let is_fed = fruit.is_some()
             || store.is_some_and(|store| {
-                let fruit = local(Item::APPLE, self.land.biome);
+                let fruit = self.fruits().local(Item::APPLE);
                 !self.buildings[store]
                     .take_out(Stack::new(fruit, 1))
                     .is_empty()

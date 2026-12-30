@@ -301,7 +301,7 @@ impl Stall {
 impl GameWorld {
     pub(super) fn fields(&self) -> market::Fields {
         market::Fields {
-            biome: self.land.biome,
+            fruits: self.fruits(),
             rubber: self.land.grows_rubber(),
         }
     }

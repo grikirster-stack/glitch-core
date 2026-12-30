@@ -64,9 +64,14 @@ fn slug(text: &str) -> String {
 }
 
 impl PackBlock {
+    /// Как блок зовут в файле. Пусто — ключа нет, или в нём ни одной латинской буквы.
+    pub(crate) fn key_of(saved: &Variant) -> String {
+        slug(saved.text("key", ""))
+    }
+
     /// `None` — у блока нет ключа или цвета.
-    fn read(saved: &Variant) -> Option<Self> {
-        let key = slug(saved.text("key", ""));
+    pub(crate) fn read(saved: &Variant) -> Option<Self> {
+        let key = Self::key_of(saved);
         if key.is_empty() {
             return None;
         }
