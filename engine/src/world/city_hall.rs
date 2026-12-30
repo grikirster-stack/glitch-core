@@ -144,7 +144,7 @@ impl GameWorld {
 
     /// Что сегодня просит город. `None` — ратуши тут нет, а в мастерской и в мире сервера на доске одни объявления.
     pub fn errand(&self) -> Option<Errand> {
-        let is_plain = !self.is_workshop() && !self.has_pack();
+        let is_plain = !self.is_workshop() && !self.is_hosted();
         self.hall().filter(|_| is_plain)?;
         Some(Errand {
             is_done: self.city.done == self.errand_key(),

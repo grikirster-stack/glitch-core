@@ -254,7 +254,7 @@ impl GameWorld {
             Spot::Land(to) => to,
             Spot::Star(name) => return self.star_sighting(name),
         };
-        let [name, blurb] = land(to);
+        let [_, blurb] = land(to);
         let (is_known, opens) = (self.is_sighted(to), self.can_fly(to));
         let story = if self.harbour() == to.into() {
             format!("Мы здесь — {blurb}")
@@ -269,7 +269,7 @@ impl GameWorld {
         };
         Sighting {
             name: if is_known {
-                name.into()
+                self.port_name(to.into())
             } else {
                 "Далёкий край".into()
             },

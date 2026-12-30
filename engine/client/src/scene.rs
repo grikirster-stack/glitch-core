@@ -1030,15 +1030,15 @@ impl Scene {
     }
 
     /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
-    /// автор, и тогда больше ничего.
+    /// автор, а о Мурре тогда ни слова.
     pub fn introduce(&mut self, about: Vec<String>) {
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
+        }
         if let Some((title, told)) = self.world.host_intro() {
             let (title, told) = (format!("Мир «{title}»"), told.to_vec());
             self.say_with_ink(&title, Some(0xffe68c));
             return told.iter().for_each(|line| self.say(line));
-        }
-        if self.world.one_life().is_some() {
-            self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
         }
         about.iter().for_each(|line| self.say(line));
         self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");

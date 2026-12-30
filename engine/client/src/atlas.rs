@@ -8,17 +8,19 @@ pub(crate) use lights::Lights;
 pub(crate) mod marks;
 pub(crate) mod parcel;
 mod preview;
+mod start;
+pub(crate) use start::Start;
 pub(crate) mod workshop;
 
 use crate::render::{blend, Canvas};
 use crate::{
-    title::{self, GOLD, INK, MINT, TEXT},
+    title::{GOLD, INK, MINT, TEXT},
     tr::Lang,
     worlds, HEIGHT, WIDTH,
 };
 use mur_glitch_core::{
     catalog::{Catalog, Rgba, Tile},
-    globe::emblem,
+    sky::Dome,
     terrain::{self, tile, Biome, Terrain},
     world::{GameWorld, Player},
 };
@@ -76,9 +78,41 @@ const BUILT: u8 = 254;
 const HERO: u8 = 253;
 
 pub(crate) enum Page {
-    /// Край по сиду, ещё без домов и построек.
-    New(Terrain, Option<Preview>),
+    /// Мир по сиду, ещё без жителей и вещей, и лупа тумана.
+    New(Map, Option<Preview>),
     Own(Own),
+}
+
+/// Карта мира в разрезе и чем её красить.
+pub(crate) struct Map {
+    pub start: Start,
+    pub land: Terrain,
+    /// Цвет клетки по её номеру. У мира с файлом свои блоки, и цвет им дал автор.
+    inks: Box<[u32; 256]>,
+    /// Небо: верх и горизонт.
+    sky: [u32; 2],
+}
+
+impl Map {
+    fn new(start: Start, land: Terrain, catalog: &Catalog, dome: Option<Dome>) -> Self {
+        let horizon = match land.biome {
+            Biome::Snow | Biome::Mountains => 0xc3e6ff,
+            Biome::Mushroom | Biome::City => 0xffa4c9,
+            Biome::Hell => 0xfd7956,
+            _ => 0xffbe87,
+        };
+        let sky = dome.map_or([0x694e8d, horizon], |dome| dome.hours[0].map(ink));
+        let inks = std::array::from_fn(|id| {
+            let id = id as u8;
+            material(id).unwrap_or_else(|| ink(catalog.tile(Tile(id)).color))
+        });
+        Self {
+            start,
+            land,
+            inks: inks.into(),
+            sky,
+        }
+    }
 }
 
 /// Мир игрока.
@@ -97,7 +131,7 @@ pub(crate) struct Own {
     /// Сохранение версии на Godot, в эту ещё не играли.
     godot: bool,
     /// Карта или почему мир не открылся.
-    map: Result<Terrain, &'static str>,
+    map: Result<Map, &'static str>,
 }
 
 impl Own {
@@ -111,17 +145,17 @@ impl Own {
     }
 }
 
-/// Где стоит котик: в краю Мурры или на звезде, которой дали имя.
+/// Где стоит котик: в краю Мурры, в саду или на звезде, которой дали имя.
 fn whereabouts(world: &GameWorld) -> String {
     match world.star_name() {
         Some(star) => format!("Звезда «{}»", star.title()),
-        None => title::land_key(world.land.biome),
+        None => Start::of(world).key(),
     }
 }
 
 impl Page {
-    pub fn new(seed: i64, biome: Biome) -> Self {
-        Self::New(Terrain::generate(seed, biome), None)
+    pub fn new(seed: i64, start: impl Into<Start>) -> Self {
+        Self::New(start.into().map(seed), None)
     }
 
     /// Мир игрока под номером `number` в списке.
@@ -136,7 +170,8 @@ impl Page {
                     "" => whereabouts(&world),
                     title => title.to_owned(),
                 },
-                is_place: world.title.is_empty(),
+                // Название от автора файла переводим вместе с остальными его словами.
+                is_place: world.title.is_empty() || world.host_title() == Some(&world.title),
                 day: world.clock.day,
                 one_life: world.one_life().is_some(),
                 copies: worlds::history::count(&files[number]),
@@ -158,7 +193,7 @@ impl Page {
         })
     }
 
-    pub(crate) fn map(&self) -> Result<&Terrain, &'static str> {
+    pub(crate) fn map(&self) -> Result<&Map, &'static str> {
         match self {
             Self::New(map, _) => Ok(map),
             Self::Own(own) => own.map.as_ref().map_err(|why| *why),
@@ -167,7 +202,7 @@ impl Page {
 
     pub fn summary(&self) -> String {
         let place = match self.map() {
-            Ok(map) => format!("seed={} biome={}", map.seed, map.biome as usize),
+            Ok(map) => format!("seed={} biome={}", map.land.seed, map.start.number()),
             Err(why) => why.to_owned(),
         };
         match self {
@@ -178,7 +213,7 @@ impl Page {
 }
 
 /// Карта мира игрока. Где он ещё не был, темно.
-fn sketch(world: &GameWorld) -> Terrain {
+fn sketch(world: &GameWorld) -> Map {
     let mut tiles: Box<[u8]> = world.cells.tiles().into();
     let mut mark = |x: i32, y: i32, id| {
         let inside =
@@ -208,14 +243,15 @@ fn sketch(world: &GameWorld) -> Terrain {
     for (dx, dy) in [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)] {
         mark(x + dx, y + dy, HERO);
     }
-    Terrain {
+    let ground = Terrain {
         seed: world.land.seed,
         biome: world.land.biome,
         tiles,
         surface: world.land.surface,
         tree_spots: Vec::new(),
         rng_state: 0,
-    }
+    };
+    Map::new(Start::of(world), ground, &world.catalog, world.land.dome)
 }
 
 /// Ряд мира под точкой кадра, если она на карте.
@@ -270,9 +306,9 @@ pub(crate) fn ink(color: Rgba) -> u32 {
 }
 
 impl Canvas<'_> {
-    /// Значок края, 7 × 7 клеток по `n` точек.
-    pub(crate) fn emblem(&mut self, x: i32, y: i32, n: i32, land: Biome) {
-        let (color, mark) = emblem(land);
+    /// Значок края или сада, 7 × 7 клеток по `n` точек.
+    pub(crate) fn emblem(&mut self, x: i32, y: i32, n: i32, start: impl Into<Start>) {
+        let (color, mark) = start.into().emblem();
         for (j, row) in (0..).zip(mark.split(' ')) {
             for (i, ch) in (0..).zip(row.bytes()) {
                 let color = match ch {
@@ -286,25 +322,20 @@ impl Canvas<'_> {
         }
     }
 
-    fn map(&mut self, map: &Terrain) {
-        let (accent, _) = emblem(map.biome);
-        let horizon = match map.biome {
-            Biome::Snow | Biome::Mountains => 0xc3e6ff,
-            Biome::Mushroom | Biome::City => 0xffa4c9,
-            Biome::Hell => 0xfd7956,
-            _ => 0xffbe87,
-        };
-        let catalog = Catalog::new(map.biome);
-        let inks: [u32; 256] = std::array::from_fn(|id| {
-            let id = id as u8;
-            material(id).unwrap_or_else(|| ink(catalog.tile(Tile(id)).color))
-        });
+    fn map(&mut self, map: &Map) {
+        let Map {
+            land: map,
+            inks,
+            sky: [zenith, horizon],
+            ..
+        } = map;
+        let (accent, _) = Start::from(map.biome).emblem();
         const { assert!(WIDTH == terrain::WIDTH) };
         let (rows, rest) = map.tiles.as_chunks::<WIDTH>();
         debug_assert!(rest.is_empty() && rows.len() == terrain::HEIGHT);
         for (y, row) in rows.iter().enumerate() {
             let line = self.row((TOP + y) as i32);
-            let sky = blend(0x694e8d, horizon, y as i32 * 5);
+            let sky = blend(*zenith, *horizon, y as i32 * 5);
             let stone = blend(0x73658a, 0x44385f, y as i32 * 3 / 2);
             for (x, &id) in row.iter().enumerate() {
                 let color = match id {
