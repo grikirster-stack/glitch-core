@@ -310,17 +310,25 @@ impl Song {
     }
 
     /// Сложить с именами из другого края вселенной (`Universe._merge_song`): где их больше, там и новее. Дела двора
-    /// открывают места всем краям сразу, а семечко не теряется, где бы его ни посадили.
+    /// открывают места всем краям сразу, а семечко не теряется, где бы его ни посадили. Дали имена в двух краях
+    /// разом — в Godot одно из них пропадало, а здесь остаются оба, если не заняли один голос.
     pub fn absorb(&mut self, other: &Self) {
         let named = |song: &Self| song.words.len() + usize::from(song.color != 0);
         let mine = self.clone();
-        if named(other) >= named(self) {
-            self.clone_from(other);
-        }
+        let late = match named(other) >= named(self) {
+            true => {
+                self.clone_from(other);
+                &mine
+            }
+            false => other,
+        };
         self.worked = mine.worked | other.worked;
         self.fallen = mine.fallen || other.fallen;
         self.awake = mine.awake || other.awake;
         self.gift = mine.gift.max(other.gift);
+        for word in &late.words {
+            self.learn(word.shape, word.color, &word.notes);
+        }
     }
 
     /// Посадить в новом мире семечко этого цвета. Оно одно на всю игру.
@@ -434,6 +442,29 @@ mod tests {
         assert!(Song::read(None, true).awake);
         assert_eq!(Song::read(None, true).save(0, true), None);
         assert!(Song::read(None, true).save(0, false).is_some());
+    }
+
+    #[test]
+    fn names_given_in_two_lands_at_once_are_both_kept() {
+        let mut home = grove();
+        let mut snow = grove();
+        assert!(home.learn(Shape::Lake, 2, &[2, 1]));
+        assert!(snow.learn(Shape::Mill, 3, &[3, 1]));
+        let mut all = Song::default();
+        all.absorb(&home);
+        all.absorb(&snow);
+        for land in [&mut home, &mut snow] {
+            land.absorb(&all);
+            assert_eq!(*land, all);
+            assert_eq!(land.shape_of(2), Some(Shape::Lake));
+            assert_eq!(land.shape_of(3), Some(Shape::Mill));
+        }
+        // Один голос на двоих: имя даст тот, кто был раньше на слуху, а место останется открытым.
+        let mut hell = grove();
+        assert!(hell.learn(Shape::Market, 2, &[2, 1]));
+        all.absorb(&hell);
+        assert_eq!(all.shape_of(2), Some(Shape::Lake));
+        assert_eq!(all.words.len(), 2);
     }
 
     #[test]
