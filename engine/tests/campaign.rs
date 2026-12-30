@@ -415,6 +415,28 @@ fn the_launch_pad_leaves_no_terminal_of_the_camp() {
     assert!(covered > 0);
 }
 
+/// Сундук лагеря стоит в четвёртой главе у самой дверцы котолёта. Пока глава в котолёт не зовёт, E открывает сундук, а
+/// с полным баком — дверцу. И второй ночи с тенями бак не ждёт.
+#[test]
+fn a_fueled_rocket_opens_its_hatch_and_not_the_chest_beside_it() {
+    let mut flight = Flight::begin(Chapter::Launch);
+    let rocket = flight.world.voyage.rocket.as_ref().expect("котолёт").cell;
+    let deeds = |flight: &mut Flight| {
+        [-34., 0., 34.].map(|aside| {
+            let at = center((rocket.x, rocket.y)).offset(aside, -4.);
+            flight.world.hero.teleport(at);
+            flight.world.target(rocket).map(|target| target.deed)
+        })
+    };
+    assert_eq!(deeds(&mut flight)[1], Some(Deed::Open));
+    flight.mission_mut().stage = 3;
+    flight.world.voyage.rocket.as_mut().expect("котолёт").fuel = 1.;
+    flight.world.clock.time = 0.3;
+    flight.live(200.);
+    assert!((flight.world.clock.time - 0.32).abs() < 0.01);
+    assert_eq!(deeds(&mut flight), [Some(Deed::Enter); 3]);
+}
+
 #[test]
 fn the_sun_waits_and_nothing_else_calls() {
     let mut flight = Flight::begin(Chapter::Postcard);

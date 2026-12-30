@@ -336,11 +336,17 @@ impl Mission {
         is_done
     }
 
+    /// Четвёртая глава: котолёт заправлен и ждёт пассажира.
+    fn is_fueled(&self) -> bool {
+        self.chapter == Chapter::Launch && self.stage == 3 && self.latched & 1 == 1
+    }
+
     /// Доля суток, на которой глава держит солнце.
     fn sun(&self) -> Option<f64> {
         match self.chapter {
-            // С заправкой приходит ночь.
-            Chapter::Launch => (self.stage < 3).then_some(EVENING),
+            Chapter::Launch if self.stage < 3 => Some(EVENING),
+            // С заправкой приходит ночь. А с полным баком пассажира ждут днём: вторая ночь с тенями ни к чему.
+            Chapter::Launch => self.is_fueled().then_some(NOON),
             _ => Some(NOON),
         }
     }
@@ -447,6 +453,11 @@ impl GameWorld {
     /// Идёт глава кампании, пройденная она или нет.
     pub fn is_story(&self) -> bool {
         self.mission.is_some()
+    }
+
+    /// Глава зовёт сесть в котолёт.
+    pub(super) fn calls_aboard(&self) -> bool {
+        self.land.biome == Biome::Meadow && self.running().is_some_and(Mission::is_fueled)
     }
 
     /// Глава дошла до заправки котолёта.
@@ -873,7 +884,14 @@ impl GameWorld {
             let at = self.stop_place(*stop);
             at.is_some_and(|at| here.distance_to(at) < REACH)
         };
-        let load = self.can_swap_crate().then_some(Stop::Crate);
+        // Пора в котолёт — и ящик зовёт к себе, только если он ближе дверцы.
+        let hatch = self.voyage.rocket.as_ref().map(|rocket| rocket.hatch());
+        let hatch = hatch.filter(|_| self.calls_aboard());
+        let crate_at = self.stop_place(Stop::Crate);
+        let is_shut_out = hatch
+            .zip(crate_at)
+            .is_some_and(|(hatch, load)| here.distance_to(hatch) < here.distance_to(load));
+        let load = (self.can_swap_crate() && !is_shut_out).then_some(Stop::Crate);
         let sled = mission.has_sled().then_some(Stop::Sled);
         let other = || load.filter(is_near).or(sled.filter(is_near));
         nearest.1.or_else(other)

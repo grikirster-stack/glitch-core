@@ -25,6 +25,8 @@ use alloc::{format, string::String, vec::Vec};
 /// До двери домика и до дверцы котолёта E достаёт с такого расстояния, а сам проём — вот такой.
 const DOOR_REACH: f64 = 20.0;
 const HATCH_REACH: f64 = 22.0;
+/// Глава уже зовёт в котолёт: дверца достаёт до котика дальше.
+const CALLED_REACH: f64 = 44.0;
 const DOORWAY: Rect = Rect::new(-11.0, -30.0, 22.0, 46.0);
 /// На крыльце котик стоит на столько ниже середины проёма.
 const PORCH: f64 = 4.0;
@@ -131,7 +133,12 @@ impl GameWorld {
         let rocket = self.voyage.rocket.as_ref()?;
         let ready = rocket.build >= 1.0 && self.voyage.flight.is_none();
         let hatch = rocket.hatch();
-        let near = hatch.distance_to(self.hero.position) < HATCH_REACH;
+        let reach = if self.calls_aboard() {
+            CALLED_REACH
+        } else {
+            HATCH_REACH
+        };
+        let near = hatch.distance_to(self.hero.position) < reach;
         (ready && near).then_some(hatch)
     }
 
@@ -141,6 +148,8 @@ impl GameWorld {
         let hatch = self.hatch_near()?;
         let is_rival = |target: &Target| match target.deed {
             Deed::Repair => true,
+            // Котолёт главы встаёт на лагерь, и сундук лагеря оказывается у самой дверцы.
+            Deed::Open if self.calls_aboard() => false,
             Deed::Open => {
                 let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
                 building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some())
