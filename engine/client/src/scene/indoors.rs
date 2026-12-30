@@ -73,6 +73,9 @@ impl Scene {
         match indoors {
             Indoors::Cabin(interior, flashes) => {
                 let mut dials = self.world.dials();
+                let stacks = self.world.voyage.hold_of(self.world.uid).iter();
+                let icons = stacks.map(|stack| self.gallery.album.icon(stack.item).clone());
+                dials.hold = icons.collect();
                 if self.less_glitch {
                     dials.time = 0.;
                 }
@@ -164,7 +167,7 @@ pub(super) mod tests {
         let mut scene = launchpad();
         let rocket = scene.world.voyage.rocket.as_mut().unwrap();
         rocket.fuel = 1.;
-        let door = Room::cabin(rocket.cell).threshold();
+        let door = Room::cabin(rocket.cell, false).threshold();
         scene.world.hero.position = door;
         scene.world.clock.time = 0.3;
         live(&mut scene, 0.1);

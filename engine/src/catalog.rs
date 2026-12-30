@@ -654,15 +654,22 @@ impl Tile {
 
 impl Item {
     /// Вещь по имени из файла мира. Снятых из игры и своих блоков мира среди них нет (`WorldPack.item_id`).
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
+    pub fn from_key(key: &str) -> Option<Self> {
         let key = key.trim().to_uppercase();
         let number = (1..).zip(&ids::ITEMS[1..]).find(|(_, name)| **name == key);
         let item = number.map(|(number, _)| Self(number))?;
         (!item.is_legacy() && !item.is_own()).then_some(item)
     }
 
+    /// Как вещь зовут в файлах: номер у неё в каждой сборке мог быть свой, а имя одно.
+    pub fn key(self) -> &'static str {
+        ids::ITEMS
+            .get(usize::from(self.0))
+            .unwrap_or(&ids::ITEMS[0])
+    }
+
     /// Свой блок мира сервера.
-    fn is_own(self) -> bool {
+    pub(crate) fn is_own(self) -> bool {
         (Self::CUSTOM_0.0..=Self::CUSTOM_7.0).contains(&self.0)
     }
 

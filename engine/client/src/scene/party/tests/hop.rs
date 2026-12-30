@@ -170,6 +170,8 @@ impl Constellation {
         all.live(120);
         let snow = sister("kosmosklon", "Космосклон", Biome::Snow, SNOW);
         all.home.host.cross(Crossing::Worlds(vec![snow]));
+        let home = sister("murgrad", "Мурград", Biome::Meadow, HOME);
+        all.snow.world.sisters = vec![home];
         // У игры для каждого стука свой провод.
         let ether = all.ether.clone();
         let mut number = 20;
@@ -188,8 +190,10 @@ impl Constellation {
                 let flown = self.home.world.departure_of(guest);
                 let uid = self.home.world.uid_of(guest);
                 let mut flights = self.flights.lock().unwrap();
-                if let Some(Departure { is_paid, .. }) = flown {
+                if let Some(Departure { is_paid, cargo, .. }) = flown.cloned() {
                     if flights.iter().all(|(who, _)| *who != uid) {
+                        // Там сейчас никого, и груз ложится в трюм сразу.
+                        self.snow.world.stow_cargo(uid, &cargo);
                         let from = WorldId::named("murgrad").unwrap();
                         let name = "Мурград".into();
                         flights.push((
@@ -209,28 +213,54 @@ impl Constellation {
         }
     }
 
-    /// Войти в кабину, дойти до красной кнопки и нажать.
-    fn press_the_button(&mut self) {
-        self.tap(Action::Use);
-        let at_button = |cat: &mut Player| {
+    /// Дойти в кабине до этой вещи.
+    fn walk_to(&mut self, kind: Fixture, way: Action) {
+        let is_there = |cat: &mut Player| {
             let world = &cat.scene().world;
-            let thing = world
-                .room()
-                .and_then(|room| room.thing_near(world.hero.position));
-            thing.is_some_and(|(thing, _)| thing.kind == Fixture::Button)
+            let at = world.hero.position;
+            let room = world.room().filter(|room| !room.leads_out(at));
+            let thing = room.and_then(|room| room.thing_near(at));
+            thing.is_some_and(|(thing, _)| thing.kind == kind)
         };
-        self.cat.hold(Action::Right, true);
+        self.cat.hold(way, true);
         for _ in 0..400 {
-            if at_button(&mut self.cat) {
+            if is_there(&mut self.cat) {
                 break;
             }
             self.live(1);
         }
-        self.cat.hold(Action::Right, false);
+        self.cat.hold(way, false);
         self.live(10);
-        assert!(at_button(&mut self.cat), "до кнопки не дошёл");
+        assert!(is_there(&mut self.cat), "не дошёл до {kind:?}");
+    }
+
+    fn enter_the_cabin(&mut self) {
+        if self.cat.scene().world.room().is_none() {
+            self.tap(Action::Use);
+        }
+    }
+
+    /// Дойти в кабине до красной кнопки и нажать.
+    fn press_the_button(&mut self) {
+        self.enter_the_cabin();
+        self.walk_to(Fixture::Button, Action::Right);
         self.tap(Action::Use);
         assert!(self.cat.scene().world.voyage.countdown.is_some());
+    }
+
+    /// Сложить в трюм первые стопки рюкзака. В ответе — что уложили.
+    fn load_the_hold(&mut self, stacks: usize) -> Vec<Stack> {
+        self.enter_the_cabin();
+        self.walk_to(Fixture::Hold, Action::Left);
+        let bag = self.cat.scene().world.bag.slots[..10].iter().enumerate();
+        let goods = bag.filter(|(_, stack)| stack.count > 1).take(stacks);
+        let goods: Vec<(usize, Stack)> = goods.map(|(i, stack)| (i, *stack)).collect();
+        for &(slot, _) in &goods {
+            self.cat.scene().ask(Command::Select(slot));
+            self.live(20);
+            self.tap(Action::Use);
+        }
+        goods.into_iter().map(|(_, stack)| stack).collect()
     }
 
     fn tap(&mut self, action: Action) {
@@ -247,6 +277,8 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     assert!(all.cat.scene().world.is_port());
     let uid = all.cat.scene().world.uid;
     let fish = all.cat.scene().world.purse.fish;
+    let cargo = all.load_the_hold(2);
+    assert_eq!(all.cat.scene().world.voyage.hold_of(uid), cargo);
     all.press_the_button();
     assert!(said(
         &mut all.cat,
@@ -273,6 +305,10 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     let rocket = scene.world.voyage.rocket.as_ref().unwrap().cell;
     let away = (scene.world.hero.position.x() - f64::from(rocket.x * 16 + 8)).abs();
     assert!(away < 24., "котик у дверцы: {away}");
+    // А груз ждёт её в трюме.
+    assert_eq!(scene.world.voyage.hold_of(uid), cargo);
+    all.live(60);
+    assert!(said(&mut all.cat, "В трюме котолёта твой груз: 2 стопки."));
     assert_eq!(all.snow.host.repairs(), 0);
 }
 
@@ -361,6 +397,11 @@ fn frames_of_a_flight() {
         if label == "ticket" {
             continue;
         }
+        all.load_the_hold(1);
+        save(&mut all.cat, "hold-one");
+        all.load_the_hold(3);
+        all.live(30);
+        save(&mut all.cat, "hold");
         all.press_the_button();
         all.live(5 * 60);
         save(&mut all.cat, "cabin");
@@ -372,5 +413,8 @@ fn frames_of_a_flight() {
         }
         all.live(240);
         save(&mut all.cat, "there");
+        all.enter_the_cabin();
+        all.walk_to(Fixture::Hold, Action::Left);
+        save(&mut all.cat, "hold-there");
     }
 }

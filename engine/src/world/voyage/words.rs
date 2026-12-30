@@ -220,6 +220,7 @@ impl GameWorld {
         Some(match room.thing_near(at)?.0.kind {
             Fixture::Seat => "[E] — сесть в кресло".into(),
             Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),
+            Fixture::Hold => self.hold_words(),
             Fixture::Map => match to.map(|to| self.port_name(to)) {
                 Some(name) if self.flies_out() && self.sisters.len() < 2 => {
                     format!("Курс — мир «{name}». Других рейсов отсюда нет")
@@ -260,7 +261,7 @@ impl GameWorld {
         if self.laps() {
             return format!("Облетаем «{}»…", land(self.land.biome)[0]);
         }
-        let to = if let Some(flown) = self.flown {
+        let to = if let Some(flown) = &self.flown {
             Some(flown.to.into())
         } else if self.voyage.swapped && !self.flies_out() {
             Some(self.harbour())

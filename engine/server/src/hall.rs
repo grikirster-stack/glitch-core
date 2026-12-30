@@ -1,6 +1,6 @@
 //! Мир и сеть вместе: сервер играет ходы, пока есть кому играть.
 
-use crate::Moderation;
+use crate::{links::Load, Moderation};
 use mur_glitch_core::{
     chat::{Line, Words},
     godot::Variant,
@@ -45,6 +45,8 @@ pub enum News {
     Flew(i64, String, Departure),
     /// Котик прилетел: ник и как зовут мир, откуда он.
     Landed(String, String),
+    /// Груз с рейса лёг в трюм: мир пора записать, а запись о грузе — стереть.
+    Stowed(Load),
 }
 
 /// Сессия одного котика, от входа до выхода.
@@ -96,8 +98,8 @@ struct Visitor {
     since: i64,
     /// Что он делает. `None` — дневников не ведут или его первого хода ещё не было.
     record: Option<Record>,
-    /// Куда он улетел, пока связь с ним ещё не закрыта.
-    flown: Option<Departure>,
+    /// Он улетел к соседям, а связь с ним ещё не закрыта.
+    flies: bool,
 }
 
 impl Visitor {
@@ -131,6 +133,9 @@ pub struct Hall {
     said: VecDeque<Said>,
     /// Счёт жалоб по номерам профилей. Перезаход его не обнуляет.
     quotas: VecDeque<(i64, Quota)>,
+    /// Груз с рейсов: тот, что ждёт своего хода, и тот, что лёг в трюм без гостей.
+    loads: VecDeque<Load>,
+    stowed: Vec<Load>,
 }
 
 impl Hall {
@@ -148,6 +153,8 @@ impl Hall {
             unsaved: 0,
             said: VecDeque::new(),
             quotas: VecDeque::new(),
+            loads: VecDeque::new(),
+            stowed: Vec::new(),
         }
     }
 
@@ -164,7 +171,8 @@ impl Hall {
 
     /// Прошёл шаг, `unix` — который сейчас час.
     pub fn step(&mut self, unix: i64) -> Vec<News> {
-        let mut news = Vec::new();
+        let stowed = std::mem::take(&mut self.stowed).into_iter();
+        let mut news: Vec<News> = stowed.map(News::Stowed).collect();
         self.host.step(Input::default(), Vec::new(), unix);
         while let Some(Next::Turn(turn)) = self.host.due() {
             if let Some(since) = self.slept.take() {
@@ -241,10 +249,11 @@ impl Hall {
         for guest in &mut self.guests {
             let seat = self.world.seat_of(guest.uid);
             let flown = seat.and_then(|seat| self.world.departure_of(seat));
-            if let Some(to) = flown.filter(|_| guest.flown != flown) {
-                news.push(News::Flew(guest.uid, guest.nick.clone(), to));
+            if let Some(flown) = flown.filter(|_| !guest.flies) {
+                let (uid, nick) = (guest.uid, guest.nick.clone());
+                news.push(News::Flew(uid, nick, flown.clone()));
             }
-            guest.flown = flown;
+            guest.flies = flown.is_some();
         }
     }
 
@@ -257,6 +266,24 @@ impl Hall {
             self.world.sisters = sisters;
         } else {
             self.host.cross(Crossing::Worlds(sisters));
+        }
+    }
+
+    /// Кто сейчас играет здесь и никуда не летит.
+    pub fn at_home(&self) -> Vec<i64> {
+        let guests = self.guests.iter().filter(|guest| !guest.flies);
+        guests.map(|guest| guest.uid).collect()
+    }
+
+    /// Положить груз с рейса в трюм его хозяину. При гостях он ложится ходом, а без них — сразу.
+    pub fn stow(&mut self, load: Load) {
+        if self.host.is_asleep() {
+            self.world.stow_cargo(load.uid, &load.cargo);
+            self.stowed.push(load);
+        } else {
+            let cargo = load.cargo.clone();
+            self.host.cross(Crossing::Cargo(load.uid, cargo));
+            self.loads.push_back(load);
         }
     }
 
@@ -390,7 +417,7 @@ impl Hall {
                         nick: nick.clone(),
                         since: unix,
                         record: None,
-                        flown: None,
+                        flies: false,
                     });
                     news.push(News::Joined(
                         nick.clone(),
@@ -434,6 +461,7 @@ impl Hall {
                     let from = arrival.name.clone();
                     news.extend(nick.map(|nick| News::Landed(nick, from)));
                 }
+                Crossing::Cargo(..) => news.extend(self.loads.pop_front().map(News::Stowed)),
                 Crossing::Notice(_) | Crossing::Tell(..) => (),
                 Crossing::Rest(_) | Crossing::Worlds(_) => (),
             }

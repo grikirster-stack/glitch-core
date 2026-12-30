@@ -100,6 +100,7 @@ impl GameWorld {
             target: self.destination(),
             open: Biome::ALL.map(|land| self.can_fly(land)),
             worlds: self.world_dots(),
+            hold: Vec::new(),
         }
     }
 
@@ -221,7 +222,7 @@ impl GameWorld {
 
     fn enter_rocket(&mut self) {
         if let Some(rocket) = &self.voyage.rocket {
-            let room = Room::cabin(rocket.cell);
+            let room = Room::cabin(rocket.cell, self.flies_out());
             self.enter(Visit::new(room, None, Rng::new(0)));
         }
     }
@@ -332,6 +333,7 @@ impl GameWorld {
         let words = match thing.kind {
             Fixture::Seat => "Ремни пристёгнуты! Все на борту — жми красную кнопку!".into(),
             Fixture::Gauge => self.gauge_words(),
+            Fixture::Hold => self.use_hold(),
             Fixture::Button => {
                 let hitch = self.press_button();
                 hitch.map_or_else(String::new, |hitch| hitch.words(self))

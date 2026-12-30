@@ -19,7 +19,7 @@ use mur_glitch_net::{
     End, Host, Next, Reason, Report, Status, Visit,
 };
 use mur_server::{
-    links::{Links, Own},
+    links::{Beat, Links, Own},
     moderation::{Mode, NOTE_LINE},
     trial::Trial,
     Complaint, Diary, Hall, Moderation, News, Played, Vault,
@@ -716,12 +716,19 @@ impl Port {
     fn step(&mut self, clock: f64) -> Vec<News> {
         let news = self.hall.step(now());
         for item in &news {
-            if let News::Flew(uid, _, to) = item {
-                self.links.send(*uid, to, now()).unwrap();
+            match item {
+                News::Flew(uid, _, to) => {
+                    self.links.send(*uid, to, now()).unwrap();
+                    self.links.ship(*uid, to, now()).unwrap();
+                }
+                News::Stowed(load) => self.links.done(load),
+                _ => {}
             }
         }
-        if let Some(sisters) = self.links.step(self.hall.players(), now(), clock) {
+        let home = self.hall.at_home();
+        if let Some(Beat { sisters, loads }) = self.links.step(&home, now(), clock) {
             self.hall.show_worlds(sisters);
+            loads.into_iter().for_each(|load| self.hall.stow(load));
         }
         news
     }
@@ -774,27 +781,36 @@ fn a_cat_flies_from_one_server_to_another() {
     };
     live(&mut cat, touch, &[], 6);
     live(&mut cat, still, &[], 30);
-    let right = Input {
+    let [left, right] = [true, false].map(|left| Input {
         keys: Keys {
-            right: true,
+            left,
+            right: !left,
             ..Keys::default()
         },
         ..still
+    });
+    let is_at = |world: &GameWorld, kind: Fixture| {
+        let (room, at) = (world.room().unwrap(), world.hero.position);
+        let thing = room.thing_near(at).filter(|_| !room.leads_out(at));
+        thing.is_some_and(|(thing, _)| thing.kind == kind)
     };
-    let is_there = |world: &GameWorld| {
-        let thing = world
-            .room()
-            .and_then(|room| room.thing_near(world.hero.position));
-        thing.is_some_and(|(thing, _)| thing.kind == Fixture::Button)
-    };
-    for _ in 0..400 {
-        if is_there(cat.world()) {
-            break;
+    // Уголь из рюкзака новичка — в трюм, он полетит следом.
+    let coal = |slot: &Stack| slot.item == Item::COAL;
+    let coal = cat.world().bag.slots.iter().position(coal);
+    let coal = coal.expect("в наборе новичка есть уголь");
+    let stack = cat.world().bag.slots[coal];
+    live(&mut cat, still, &[Command::Select(coal)], 10);
+    for (way, kind) in [(left, Fixture::Hold), (right, Fixture::Button)] {
+        for _ in 0..400 {
+            if is_at(cat.world(), kind) {
+                break;
+            }
+            live(&mut cat, way, &[], 1);
         }
-        live(&mut cat, right, &[], 1);
+        live(&mut cat, still, &[], 20);
+        live(&mut cat, touch, &[], 6);
     }
-    live(&mut cat, still, &[], 20);
-    live(&mut cat, touch, &[], 6);
+    assert_eq!(cat.world().voyage.hold_of(77), [stack]);
     let news = live(&mut cat, still, &[], 14 * 60);
     let flew = news.iter().find_map(|item| match item {
         News::Flew(uid, nick, to) => Some((*uid, nick.as_str(), to.to.as_str())),
@@ -803,11 +819,13 @@ fn a_cat_flies_from_one_server_to_another() {
     assert_eq!(flew, Some((77, "Мура", "kosmosklon")));
     let flight = folder.join("rust").join("flights").join("77.json");
     assert!(flight.exists());
+    let has_cargo = news.iter().any(|item| matches!(item, News::Stowed(_)));
+    assert!(has_cargo, "груз прилетел раньше котика и ждёт его в трюме");
 
     // Игра уходит с прежнего сервера и стучится в соседний.
     cat.visit.leave();
     let mut there = Cat::at(&ether, 3, 9, 77, "Мура");
-    let news = live(&mut there, still, &[], 120);
+    let news = live(&mut there, still, &[], 300);
     let landed = news.iter().find_map(|item| match item {
         News::Landed(nick, from) => Some((nick.as_str(), from.as_str())),
         _ => None,
@@ -816,5 +834,13 @@ fn a_cat_flies_from_one_server_to_another() {
     assert!(!flight.exists(), "рейс использован");
     let story = there.world().chronicle.pages("", true).next().unwrap().1;
     assert_eq!(story, ["Рейс из мира «Мурград»: Мура"]);
+    assert_eq!(there.world().voyage.hold_of(77), [stack]);
+    let mut said = there.said.iter();
+    assert!(said.any(|line| line.contains("твой груз: 1 стопка")));
+    let mut left = std::fs::read_dir(folder.join("rust/cargo/kosmosklon")).unwrap();
+    assert!(
+        left.next().is_none(),
+        "груз забрали, и записи о нём больше нет"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
