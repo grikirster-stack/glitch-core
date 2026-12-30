@@ -10,7 +10,7 @@ use mur_server::{
     farms,
     links::{Links, Own},
     locks, moderation, refusal, signals, trial, window, worlds, Bans, Desk, Diary, Flags, Hall,
-    Heads, Moderation, News, Office, Papers, Pulse, Sight, Vault, HELP, WARDEN,
+    Heads, Journal, Moderation, News, Office, Papers, Pulse, Sight, Vault, HELP, WARDEN,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -31,8 +31,8 @@ const NOTICE: Duration = Duration::from_secs(3);
 /// Свежий файл с таким именем просит сервер остановиться.
 const STOP: &str = "server_stop";
 
-/// Строка журнала. Писать некуда — на диске кончилось место, программу с журналом закрыли, — а мир живёт дальше: `println`
-/// уронил бы его.
+/// Строка журнала, пока никто ещё не играет или уже никто: дальше его ведёт [`Journal`]. `println` уронил бы сервер, которому
+/// некуда писать.
 macro_rules! say {
     ($($words:tt)*) => {{
         let _ = writeln!(io::stdout(), $($words)*);
@@ -193,7 +193,6 @@ fn main() -> ExitCode {
     if let Some(code) = check(&args) {
         return code;
     }
-    window::keep_going();
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
@@ -485,6 +484,7 @@ fn live(
     papers: Papers,
     room: usize,
 ) -> io::Result<()> {
+    let journal = Journal::new(io::stdout());
     let mut office = Office::new(papers.links.is_some());
     let mut desk = Desk::new(papers, Papers::work);
     let mut pulse = Pulse::default();
@@ -500,9 +500,9 @@ fn live(
         let clock = uptime.elapsed().as_secs_f64();
         let was_asleep = hall.is_asleep();
         let news = hall.step(now);
-        say_all(news.iter().filter_map(|news| tell(news, hall, flags)));
+        journal.say(news.iter().filter_map(|news| tell(news, hall, flags)));
         office.step(hall, vault, &mut desk, news, now, clock);
-        say_all(office.journal.drain(..));
+        journal.say(office.journal.drain(..));
         if hall.is_asleep() {
             pulse.rest(hall.traffic().sent);
             line = Instant::now();
@@ -520,15 +520,12 @@ fn live(
                 machines: count(|world| world.buildings.len()),
                 day: hall.world().clock.day,
             };
-            say!(
-                "{}",
-                pulse.line(line.elapsed(), hall.traffic().sent, &sight)
-            );
+            journal.say([pulse.line(line.elapsed(), hall.traffic().sent, &sight)]);
             line = Instant::now();
         }
 
         if leaves.is_none() && (signals::asked() || office.must_stop) {
-            say!("СЕРВЕР: просят остановиться");
+            journal.say(["СЕРВЕР: просят остановиться".into()]);
             hall.warn("Сервер перезапускается. Заходи снова через минутку!");
             let wait = if hall.players() > 0 {
                 NOTICE
@@ -549,11 +546,7 @@ fn live(
             due = now;
         }
     };
-    let (journal, saved) = office.close(hall, vault, desk, now, clock);
-    say_all(journal);
+    let (lines, saved) = office.close(hall, vault, desk, now, clock);
+    journal.say(lines);
     saved
-}
-
-fn say_all(lines: impl IntoIterator<Item = String>) {
-    lines.into_iter().for_each(|line| say!("{line}"));
 }
