@@ -436,6 +436,7 @@ impl App {
     /// Не менять чужую карту двумя пальцами или одновременным
     /// подтверждением с клавиатуры и геймпада.
     fn save_named(&mut self, mut name: Name) {
+        self.settle();
         let overlap = self.overlapping_confirmations();
         let Some(scene) = &mut self.scene else { return };
         let Some(pause) = &mut scene.pause else {

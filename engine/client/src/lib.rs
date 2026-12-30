@@ -6,6 +6,7 @@ mod atlas;
 pub mod audio;
 mod calls;
 mod gamepad;
+mod keep;
 mod keys;
 mod meter;
 mod pad;
@@ -198,6 +199,10 @@ pub struct App {
     purse_ahead: bool,
     /// Последняя прочитанная или записанная версия общего кошелька.
     wallet: worlds::Wallet,
+    /// Кто пишет мир и кошелёк на диск, что ему отдали и что ещё ждёт записи.
+    clerk: worlds::Clerk,
+    slip: Option<keep::Slip>,
+    due: keep::Due,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     pending_show: mur_glitch_core::atelier::show::Score,
@@ -327,6 +332,9 @@ impl App {
             purse_pending: false,
             purse_ahead: false,
             wallet: worlds::Wallet::default(),
+            clerk: worlds::Clerk::default(),
+            slip: None,
+            due: keep::Due::default(),
             pending_colors: None,
             pending_show: Default::default(),
             scene: None,
@@ -744,6 +752,8 @@ impl App {
     }
 
     fn suspend(&mut self, changed_window: bool) -> io::Result<()> {
+        // Свёрнутую игру телефон может закрыть в любой миг.
+        self.settle();
         self.reload = Default::default();
         self.release_keys();
         self.touches.clear();
@@ -779,6 +789,12 @@ impl App {
 
     /// Обычная и именованная запись проходят одни и те же проверки кошелька.
     fn write_world(&mut self, named: Option<&worlds::history::Named>) -> io::Result<()> {
+        self.settle();
+        // Именованная копия — просьба отдельная, а обычная запись закрывает всё, что ждало.
+        let day = match named {
+            Some(_) => None,
+            None => std::mem::take(&mut self.due).day,
+        };
         if self.pending_pass {
             self.pass_chapter()?;
         }
@@ -807,7 +823,8 @@ impl App {
                     || !self.first_write && self.file.exists() =>
             {
                 scene.store_view();
-                let shared = scene.copy_to_save();
+                let shot = scene.shot_to_save();
+                let shared = shot.and_then(|shot| worlds::clerk::copy(&shot));
                 if shared.is_none() {
                     scene.empty_hand();
                     scene.wake_home();
@@ -884,6 +901,9 @@ impl App {
                     scene.say("Мир изменился. Игра записана отдельно.");
                     file
                 };
+                if let (Some(day), Ok(())) = (day, &wallet) {
+                    let _ = worlds::history::dawn(&self.worlds, file.path(), day, file.bytes());
+                }
                 self.purse_ahead = false;
                 self.file = file.path().to_owned();
                 self.version = Some(file);
@@ -910,12 +930,12 @@ impl App {
         }
         self.flight = mark;
         scene.touched = true;
-        let is_kept = if scene.is_story_over() {
-            self.pending_pass = true;
-            self.pass_chapter().is_ok()
-        } else {
-            self.store().is_ok()
-        };
+        if !scene.is_story_over() {
+            self.due.deed = true;
+            return;
+        }
+        self.pending_pass = true;
+        let is_kept = self.pass_chapter().is_ok();
         if let Some(scene) = self.scene.as_mut().filter(|_| !is_kept) {
             scene.say("Путевой журнал не записался");
         }
@@ -924,10 +944,15 @@ impl App {
     /// Котик с одной жизнью выбился из сил. Рекорд остаётся в профиле, а файл мира уходит из списка.
     fn end_life(&mut self) {
         let scene = self.scene.as_ref();
-        let Some(scene) = scene.filter(|scene| scene.world().is_over()) else {
+        let Some(day) = scene
+            .map(|scene| scene.world())
+            .filter(|world| world.is_over())
+            .map(|world| world.clock.day)
+        else {
             return;
         };
-        let day = scene.world().clock.day;
+        // Писарь мог ещё писать этот мир: файл уберём уже после него.
+        self.settle();
         if day > self.profile.one_life_best {
             self.profile.one_life_best = day;
             // Не записался — побьём его в следующий раз.
@@ -941,6 +966,7 @@ impl App {
     }
 
     fn pass_chapter(&mut self) -> io::Result<()> {
+        self.settle();
         let Some(scene) = &self.scene else {
             return Ok(());
         };
@@ -975,12 +1001,9 @@ impl App {
         }
     }
 
-    /// Приход и траты на любой из двух счетов записываются сразу.
-    fn keep_purse(&mut self) {
-        self.record_purse(false);
-    }
-
+    /// Записать кошелёк самим.
     fn record_purse(&mut self, retry: bool) {
+        self.settle();
         let Some(scene) = &mut self.scene else { return };
         let owner = !scene.is_visiting();
         let online = scene.is_shared();
@@ -1134,6 +1157,7 @@ impl App {
 
     /// Начать новый мир.
     fn begin(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
+        self.settle();
         world.give_kit();
         world.set_fair_rule(if self.fair {
             FairRule::Fair
@@ -1182,6 +1206,7 @@ impl App {
 
     /// Открыть главу кампании: с того места, которое помнит путевой журнал, или с начала.
     fn begin_flight(&mut self, chapter: Chapter) {
+        self.settle();
         let player = worlds::player(&self.profile, self.home);
         let (kept, version) = flights::resume(&self.worlds, chapter, player);
         let mut world = kept.unwrap_or_else(|| {
@@ -1200,6 +1225,7 @@ impl App {
 
     /// Открыть мир игрока под этим номером. `false` — не открылся.
     fn reopen(&mut self, number: usize) -> bool {
+        self.settle();
         let path = &self.own[number];
         let player = worlds::player(&self.profile, self.home);
         let Ok((mut world, file)) = worlds::open_file(path, player, None) else {
@@ -1301,9 +1327,7 @@ impl App {
 
     /// Котик улетел к соседям, и игра летит за ним. Рыбки и навыки она везёт из профиля, поэтому сначала их запись.
     fn depart(&mut self, to: &Sister) {
-        if self.purse_pending {
-            self.record_purse(true);
-        }
+        self.record_purse(self.purse_pending);
         let is_ready = !self.purse_pending && !self.pending_pass;
         let (me, secret) = (self.me(), self.profile.secret as u64);
         let Some(scene) = &mut self.scene else { return };
@@ -1344,6 +1368,8 @@ impl App {
     }
 
     fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>, overview: bool) {
+        self.settle();
+        self.due = Default::default();
         self.close_diary("вышел из мира");
         self.flight = flights::mark(&world);
         self.pending_pass = false;
@@ -1398,6 +1424,8 @@ impl App {
 
     /// Вернуться к карте, когда запись прошла или игрок подтвердил отказ от неё.
     fn exit_scene(&mut self) {
+        self.settle();
+        self.due = Default::default();
         self.leave_deeds();
         self.close_diary("вышел из мира");
         let scene = self.scene.take();
@@ -1446,13 +1474,8 @@ impl App {
             return;
         }
         scene.touched = true;
-        let written = self.store();
-        if let Some(scene) = &mut self.scene {
-            match written {
-                Ok(_) => scene.saved(),
-                Err(_) => scene.warn("Ошибка записи. Попробуй ещё раз"),
-            }
-        }
+        self.due.button = true;
+        self.keep_world();
     }
 
     /// Обычная игра на копии карты. При ошибке остаёмся в мастерской.
@@ -1517,6 +1540,7 @@ impl App {
 
     /// Как Creative.back_to_editor. До успешного открытия мастерской проба на месте.
     fn return_to_workshop(&mut self) -> Result<(), &'static str> {
+        self.settle();
         let scene = self.scene.as_ref().ok_or("Нет игры")?;
         let start = scene
             .map_start
@@ -1572,6 +1596,13 @@ impl App {
     }
 
     fn grant(&mut self, wish: Option<Wish>) {
+        // Уходит из мира: сперва узнаём, что от него уже на диске.
+        if let Some(
+            Wish::Leave | Wish::ConfirmExit | Wish::Fly(_) | Wish::Restart(_) | Wish::Again,
+        ) = wish
+        {
+            self.settle();
+        }
         if (self.pending_pass || self.purse_pending)
             && matches!(wish, Some(Wish::Fly(_) | Wish::Restart(_)))
             && self
@@ -2827,6 +2858,7 @@ impl App {
         }
         let frame_ms = elapsed_ms.min(250);
         self.remainder += frame_ms * 60;
+        self.hear_clerk();
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
@@ -2898,7 +2930,11 @@ impl App {
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let colors = scene.discovery.seen;
             let day = scene.history_day();
-            let dawned = scene.dawned();
+            if scene.dawned() && !scene.is_visiting() {
+                self.due.dawn = true;
+                self.due.day = day;
+            }
+            self.due.editor |= autosave;
             let (learnt, end) = (scene.learnt.take(), scene.farewell());
             self.scene = Some(scene);
             // Навык по сети выучен не в тот миг, когда нажали кнопку.
@@ -2914,7 +2950,8 @@ impl App {
             self.end_life();
             // За новые звёзды платят один раз. Пока профиль не принял итог,
             // при перезапуске та же глава может завершиться повторно.
-            if !self.pending_pass {
+            // А где пишут мир, там сперва пишут и кошелёк.
+            if !self.pending_pass && !self.due.is_any() {
                 self.keep_purse();
             }
             self.keep_albums();
@@ -2928,18 +2965,7 @@ impl App {
                 let (world, visit, came) = *landing;
                 return self.land(world, visit, came);
             }
-            if dawned || autosave {
-                let written = self.store();
-                if let (Some(day), Ok(()), Some(file)) = (day, &written, &self.version) {
-                    let _ = worlds::history::dawn(&self.worlds, &self.file, day, file.bytes());
-                }
-                let saved = written.is_ok();
-                if saved && autosave {
-                    self.scene.as_mut().unwrap().say("Запись легла.");
-                } else if !saved && dawned {
-                    self.scene.as_mut().unwrap().say("Мир не записался");
-                }
-            }
+            self.keep_world();
             self.meter.get_mut().stepped(elapsed_ms, start.elapsed());
             return;
         }

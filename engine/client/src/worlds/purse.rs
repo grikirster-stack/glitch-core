@@ -72,6 +72,33 @@ pub(crate) struct Wallet {
     last: String,
 }
 
+/// Новая запись кошелька и та, которую она меняет. Положить её на диск можно и без самого кошелька.
+pub(crate) struct Bill {
+    before: String,
+    after: String,
+}
+
+impl Bill {
+    /// Чужую запись не трогаем: сверяемся с диском под замком.
+    pub(super) fn pay(&self, own: &Path) -> io::Result<()> {
+        fs::create_dir_all(own)?;
+        let guard = File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(own.join("purse.lock"))?;
+        guard.try_lock()?;
+        if snapshot(own)? != self.before {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Кошелёк изменился в другом окне",
+            ));
+        }
+        super::write_local(own, PURSE, &self.after)
+    }
+}
+
 /// Только независимые рассветы в одиночных мирах. Перенос расписки за
 /// переплавку потребовал бы также пересчитать сумму в самом памятнике.
 fn dawns(before: &Purse, after: &Purse, local: &Purse) -> Option<Purse> {
@@ -114,11 +141,29 @@ impl Wallet {
 
     /// Записать кошелёк. В мастерской рыбок не считают, и писать там нечего.
     pub(crate) fn save(&mut self, own: &Path, profile: &Profile, purse: &Purse) -> io::Result<()> {
+        let bill = self.bill(profile, purse)?;
+        self.pay(own, bill)
+    }
+
+    /// Что записать. `None` — всё уже на диске. Покупки ателье остаются, какими были.
+    pub(crate) fn bill(&self, profile: &Profile, purse: &Purse) -> io::Result<Option<Bill>> {
         if purse.fish.is_none() {
-            return Ok(());
+            return Ok(None);
         }
-        let orders = Orders::parse(&self.last)?;
-        self.write(own, profile, purse, orders)
+        self.draw(profile, purse, Orders::parse(&self.last)?)
+    }
+
+    /// Запись легла на диск: дальше сверяемся с ней.
+    pub(crate) fn keep(&mut self, bill: Bill) {
+        self.last = bill.after;
+    }
+
+    fn pay(&mut self, own: &Path, bill: Option<Bill>) -> io::Result<()> {
+        if let Some(bill) = bill {
+            bill.pay(own)?;
+            self.keep(bill);
+        }
+        Ok(())
     }
 
     /// Во время сетевой партии кошелёк входит в общий снимок. Локальная
@@ -189,8 +234,18 @@ impl Wallet {
         purse: &Purse,
         orders: Orders,
     ) -> io::Result<()> {
+        let bill = self.draw(profile, purse, orders)?;
+        self.pay(own, bill)
+    }
+
+    fn draw(
+        &self,
+        profile: &Profile,
+        purse: &Purse,
+        orders: Orders,
+    ) -> io::Result<Option<Bill>> {
         let Some(fish) = purse.fish else {
-            return Ok(());
+            return Ok(None);
         };
         let mut maps = purse.maps.clone();
         let shared = if let Some((account, shared)) = &purse.map {
@@ -230,26 +285,11 @@ impl Wallet {
                 file += &format!("{SHOP}{item} {n}\n");
             }
         }
-        if file == self.last {
-            return Ok(());
-        }
-        fs::create_dir_all(own)?;
-        let guard = File::options()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(own.join("purse.lock"))?;
-        guard.try_lock()?;
-        if snapshot(own)? != self.last {
-            return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
-                "Кошелёк изменился в другом окне",
-            ));
-        }
-        super::write_local(own, PURSE, &file)?;
-        self.last = file;
-        Ok(())
+        let before = &self.last;
+        Ok((file != *before).then(|| Bill {
+            before: before.clone(),
+            after: file,
+        }))
     }
 }
 

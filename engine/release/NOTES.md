@@ -6,7 +6,9 @@
 | Linux | `mur-glitch-v{version}-linux.zip`. Распакуйте архив и в новой папке откройте `mur-glitch` |
 | Android | `mur-glitch-v{version}-android.apk`. Откройте файл на телефоне и нажмите «Обновить» или «Установить». Прежняя игра на Godot станет этой, миры и котик останутся |
 | Android, рядом с прежней игрой | `mur-glitch-v{version}-android-beside.apk`. Отдельная игра со своими мирами |
-| Свой сервер, Linux | `mur-glitch-v{version}-server-linux-x86_64.tar.gz`. Запустите `./mur-server --name=Мурград --max=8 --mp-bind=0.0.0.0` |
+| Свой сервер, Windows | `mur-glitch-v{version}-server-windows.zip`. Распакуйте и откройте `mur-server.exe`: в мир войдут все, кто дома |
+| Свой сервер, Linux | `mur-glitch-v{version}-server-linux-x86_64.tar.gz`. Запустите `./mur-server --name=Мурград` |
+| Свой сервер, Raspberry Pi | `mur-glitch-v{version}-server-linux-aarch64.tar.gz`. То же самое. Нужна 64-битная система |
 
 Файл `mur-glitch-v{version}-windows-update.zip` качать не нужно: его берёт сама игра, когда обновляется.
 
