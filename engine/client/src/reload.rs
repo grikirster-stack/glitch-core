@@ -89,6 +89,8 @@ impl App {
             Some("В главе кампании загрузка недоступна.")
         } else if scene.is_shared() {
             Some("В сети загрузка — из меню при создании игры.")
+        } else if scene.world().one_life().is_some() {
+            Some("Одна жизнь: вернуться назад нельзя.")
         } else if self.first_write || self.version.is_none() || !self.file.is_file() {
             Some("Загрузить нельзя. Сохранения нет.")
         } else if self.purse_pending {

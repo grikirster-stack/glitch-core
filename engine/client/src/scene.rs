@@ -317,6 +317,8 @@ pub(crate) struct Scene {
     /// Места, записки и подсказки писем семёрки на языке игрока: ими заменяют русские в строках ядра.
     lore_words: lore_words::LoreWords,
     respite: Option<Respite>,
+    /// До какого дня котик дожил в лучшей из прежних игр с одной жизнью.
+    lived_best: i64,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
     /// О чём телескоп уже рассказал.
@@ -537,6 +539,7 @@ impl Scene {
             comfort,
             lore_words: Default::default(),
             respite: None,
+            lived_best: 0,
             told_night: false,
             heard: Heard::default(),
             has_ridden: false,
@@ -857,13 +860,14 @@ impl Scene {
         }
     }
 
-    /// У перелёта, сетевой игры и пробуждения после гибели нет местной копии рассвета.
+    /// У перелёта, сетевой игры, одной жизни и пробуждения после гибели нет местной копии рассвета.
     pub(crate) fn history_day(&self) -> Option<i64> {
         let world = self.world();
         (world.clock.day > self.day.1
             && world.land.seed == self.day.0
             && !world.is_story()
             && !self.is_shared()
+            && world.one_life().is_none()
             && !world.hero.is_dead())
         .then_some(world.clock.day)
     }
@@ -1027,6 +1031,9 @@ impl Scene {
 
     /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре.
     pub fn introduce(&mut self, about: Vec<String>) {
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
+        }
         about.iter().for_each(|line| self.say(line));
         self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
         self.say(
@@ -1044,6 +1051,9 @@ impl Scene {
         }
         let day = self.world.clock.day;
         self.say(&format!("Забег загружен: день {day}."));
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь. Береги котика!");
+        }
         if let Some(line) = self.world.daily_line() {
             self.say(&line);
         }

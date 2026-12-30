@@ -1454,6 +1454,7 @@ mod tests {
             include_str!("../i18n/things.tsv"),
             include_str!("../i18n/windows.tsv"),
             include_str!("../i18n/yard.tsv"),
+            include_str!("../i18n/one_life.tsv"),
         ];
         for line in tables.into_iter().flat_map(rows) {
             let cells: Vec<_> = line.split('\t').collect();

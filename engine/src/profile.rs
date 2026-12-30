@@ -105,6 +105,8 @@ pub struct Profile {
     /// Третий ящик котолёта: с ним котик прилетит в «Снег».
     pub cargo: Cargo,
     pub jump_best: u16,
+    /// До какого дня котик дожил в лучшей игре с одной жизнью. Ноль — ещё не играл.
+    pub one_life_best: i64,
     /// Найденные цвета луча, бит `1 << маска`.
     pub colors_seen: i64,
     /// Книга рецептов: края, где котик сварил зелье по секретному рецепту.
@@ -330,6 +332,7 @@ impl Profile {
             }),
             cargo: Cargo::from_id(text("post_route", "cargo").unwrap_or("")),
             jump_best: int("play", "trampoline_best").unwrap_or(0).clamp(0, 999) as u16,
+            one_life_best: int("play", "one_life_best").unwrap_or(0).max(0),
             colors_seen: int("play", "colors_seen").unwrap_or(0),
             book: lands("brews"),
             album: lands("birds"),

@@ -157,7 +157,7 @@ fn a_new_world_has_the_fair_only_if_the_player_wants_it() {
     app.gallery = Some(Rc::new(Gallery::new()));
     for wanted in [true, false] {
         app.page = Some(Page::new(4242, Biome::Meadow));
-        assert!(app.offers_fair());
+        assert!(app.offers_rules());
         if app.fair != wanted {
             app.key(Action::Journal, true);
             app.key(Action::Journal, false);

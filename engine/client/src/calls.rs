@@ -141,10 +141,10 @@ impl App {
     }
 
     /// Дела открытого мира. `None` — мир не открыт. В гостях звать не о чем: у чужого мира есть хозяин. И мир, где только
-    /// погуляли, не записан: без игрока он не живёт.
+    /// погуляли, не записан: без игрока он не живёт. А где кончилась единственная жизнь, дел больше нет.
     fn deeds_ahead(&self) -> Option<Vec<Deed>> {
         let scene = self.scene.as_ref()?;
-        let lives = !scene.is_visiting() && !self.first_write;
+        let lives = !scene.is_visiting() && !self.first_write && !scene.world().is_over();
         Some(if lives {
             scene.world().deeds_ahead()
         } else {
