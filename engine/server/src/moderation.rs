@@ -845,7 +845,7 @@ fn number(value: Option<&Variant>) -> i64 {
     }
 }
 
-fn read_json(path: &Path) -> Option<Variant> {
+pub(crate) fn read_json(path: &Path) -> Option<Variant> {
     let mut text = String::new();
     File::open(path)
         .ok()?
@@ -876,7 +876,7 @@ fn read_sanctions(path: &Path, now: i64) -> Option<BTreeMap<String, i64>> {
 }
 
 /// Записать целиком или не записать вовсе: служба читает файл в любой миг.
-fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
     let draft = path.with_extension("tmp");
     fs::write(&draft, text)?;
     fs::rename(&draft, path)
@@ -884,20 +884,7 @@ fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
 
 /// Строка JSON.
 fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+    Variant::from(text).to_json()
 }
 
 /// Тайна для меток: шестнадцать случайных байт, один раз на папку. Папка бывает общей, и два сервера придумывают

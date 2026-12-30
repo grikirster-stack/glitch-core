@@ -52,13 +52,29 @@ const STORY_TIMES: u8 = 5;
 const EVENINGS: u32 = 3;
 const NEAR: f64 = 60.0 * TILE;
 
-/// Дело, рядом с которым карточка ведёт хозяйство.
+/// Дело, рядом с которым карточка ведёт хозяйство. Рейс делится на ступени: на каждой следующей она снова сперва
+/// ведёт к котолёту.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Main {
     /// Поручения: за ними откроется этот край.
     Errands(Biome),
     /// Груз на рейс туда.
     Cargo(Port),
+    /// Груз собран: построить котолёт у доски.
+    Build(Port),
+    /// Котолёт стоит: загрузить его.
+    Load(Port),
+    /// Груз в трюме: ядро и дуги.
+    Fuel(Port),
+    /// Котолёт заправлен и ждёт котика.
+    Ready(Port),
+}
+
+impl Main {
+    /// Груз и поручения собирают понемногу, и только что нанятый работник ждать не будет.
+    fn is_gathering(self) -> bool {
+        matches!(self, Self::Errands(_) | Self::Cargo(_))
+    }
 }
 
 /// К чему зовут вне очереди.
@@ -125,6 +141,8 @@ pub(super) struct Memory {
     stuck: Wait,
     is_yard: bool,
     lack: Option<Key>,
+    /// Доходила ли до двора очередь хоть раз за это дело.
+    has_waited: bool,
     /// Зов вне очереди, с какого времени он ждёт или стоит и сколько в нём сделано.
     call: Option<Call>,
     since: Option<f64>,
@@ -277,23 +295,26 @@ impl Memory {
         card
     }
 
-    /// Груз или поручения `main` идут, а рядом карточка ведёт двор. Нанятый работник стоит без сундука или
-    /// копилки — сразу: его только что позвали. Остальное — когда дело встало: чего не хватает двору или
-    /// следующая постройка, и снова дело. `done` — сколько в нём сделано.
+    /// Дело `main` идёт, а рядом карточка ведёт двор. Нанятый работник стоит без сундука или копилки — сразу: его
+    /// только что позвали. Остальное — когда дело встало: чего не хватает двору или следующая постройка, и снова
+    /// дело. А собран груз — сперва котолёт. `done` — сколько в деле сделано.
     fn beside(&mut self, world: &GameWorld, main: Main, done: i32) -> Option<Card> {
         let now = world.clock.seconds;
         if self.main != Some(main) {
-            self.main = Some(main);
+            (self.main, self.has_waited) = (Some(main), false);
             self.leave_yard();
         }
-        if let Some((_, card)) = self.yard_step(world, None, true) {
-            return Some(card);
+        if self.is_yard || main.is_gathering() {
+            if let Some((_, card)) = self.yard_step(world, None, true) {
+                return Some(card);
+            }
         }
         if !self.is_yard {
             if !self.stuck.is_over(now, done) {
                 return None;
             }
             (self.is_yard, self.lack, self.offer) = (true, None, None);
+            self.has_waited = true;
         }
         let mut card = None;
         if self.offer.is_none() {
@@ -318,12 +339,29 @@ impl Memory {
         (self.stuck, self.is_yard, self.lack) = (Wait::default(), false, None);
     }
 
+    /// Котолёт на рейс `to` заправлен и ждёт. Сперва карточка зовёт в него, а не сел котик за [`KEEP`] секунд —
+    /// значит, остаётся дома: дальше двор и котолёт идут по очереди. В записи прогона 19.12.2026 «Загрузи котолёт у
+    /// доски» висело два с лишним часа: про котолёт котик и так знал, а строил дом.
+    fn waits(&mut self, world: &GameWorld, to: Port) -> Option<Card> {
+        let main = Main::Ready(to);
+        let stays = self.main == Some(main) && self.has_waited;
+        let card = if stays {
+            let hire = self.hire(world);
+            hire.or_else(|| self.scheme.ghost_card(world))
+        } else {
+            None
+        };
+        card.or_else(|| self.early(world, !stays))
+            .or_else(|| self.beside(world, main, 0))
+    }
+
     // ------------------------------------------------------------------ ВНЕ ОЧЕРЕДИ
 
     /// Позвать к письму, к шагу истории, чинить помятое, на учёбу или к прилавку, который не видит урожая, не
     /// дожидаясь, пока дело встанет: у занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и
-    /// не под землёй. Дело сдвинулось или котик идёт, куда позвали, — минута заново. `bound` — котолёт готов и ждёт:
-    /// дома дел больше нет. Но зовём и тогда, пока снизу стучат или письмо не сложено: вернуться за ним — целый рейс.
+    /// не под землёй. Дело сдвинулось или котик идёт, куда позвали, — минута заново. `bound` — котолёт только что готов
+    /// и ждёт. Двор тогда молчит, но письмо, новый голос и историю котик увезёт с собой недосказанными: к ним зовут
+    /// и тут.
     fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
         let knock = world.knock_card();
         if knock.is_some() {
@@ -336,7 +374,8 @@ impl Memory {
             // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены или в ярмарку вступили.
             let is_moot =
                 matches!(call, Call::Fair | Call::Statue) && self.call_step(world, call).is_none();
-            if is_shown && bound && !is_moot && !matches!(call, Call::Signal | Call::Letter) {
+            let is_tale = matches!(call, Call::Signal | Call::Letter | Call::Story);
+            if is_shown && bound && !is_moot && !is_tale {
                 return None;
             }
             let step = is_shown.then(|| self.call_step(world, call)).flatten();
@@ -437,6 +476,10 @@ impl Memory {
         // Ради письма и летели: оно первое.
         if found.is_some_and(|found| is_due(self.letter_calls[found], self.letter)) {
             return Some(Call::Letter);
+        }
+        let story = world.story_step(&mut self.tale).map(|(part, _)| part);
+        if story.is_some_and(|part| self.tale.is_new(part) || self.story != day) {
+            return Some(Call::Story);
         } else if bound {
             return None;
         }
@@ -444,10 +487,7 @@ impl Memory {
         if is_whole {
             self.mend_calls = 0;
         }
-        let story = world.story_step(&mut self.tale).map(|(part, _)| part);
-        if story.is_some_and(|part| self.tale.is_new(part) || self.story != day) {
-            Some(Call::Story)
-        } else if !is_whole && self.mend != day && self.mend_calls < MEND_TIMES {
+        if !is_whole && self.mend != day && self.mend_calls < MEND_TIMES {
             Some(Call::Mend)
         } else if self.shop != day && self.shop_step(world).is_some() {
             Some(Call::Shop)
@@ -634,9 +674,14 @@ impl GameWorld {
         self.focus.farm.scheme.has_offered(page)
     }
 
-    /// Зов на минуту раз в день, чем бы котик ни был занят. `bound` — котолёт готов и ждёт его.
-    pub(super) fn early_card(&mut self, bound: bool) -> Option<Card> {
-        self.ask_farm(|memory, world| memory.early(world, bound))
+    /// Зов на минуту раз в день, чем бы котик ни был занят.
+    pub(super) fn early_card(&mut self) -> Option<Card> {
+        self.ask_farm(|memory, world| memory.early(world, false))
+    }
+
+    /// Зов или двор, пока заправленный котолёт ждёт. `None` — пора садиться.
+    pub(super) fn waiting_card(&mut self, to: Port) -> Option<Card> {
+        self.ask_farm(|memory, world| memory.waits(world, to))
     }
 
     /// Двор рядом с делом `main`, в котором уже сделано `done`.

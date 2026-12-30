@@ -8,7 +8,7 @@ extends "res://tools/terrain_reference.gd"
 
 const OUTPUT := "res://engine/target/world.bin"
 ## Миры серверов (worlds/*.json): своя земля, постройки, пост соседа и порт котолётов.
-const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade"]
+const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade", "kosmosklon", "star_garden"]
 ## Мир, где всё с краю: горы круче некуда, пещер нет, озёр вдвое больше, а растёт что угодно.
 const WILD := {
 	"format": "glitch-world/1",
@@ -17,6 +17,21 @@ const WILD := {
 		"biome": "meadow", "seed": 5, "hills": 3.0, "caves": 0.0, "lakes": 2.2, "weather": "spores",
 		"plants": {"density": 2.5, "kinds": ["spruce", "wheat", "nest", "cow", "boletus", "rubber", "bush", "bush"]},
 	},
+}
+## И мир, где всё глубоко: земля низко, ходы, лава и руды сверх меры, а свои блоки рассыпаны везде, где можно.
+const DEEP := {
+	"format": "glitch-world/1",
+	"title": "Глубокий край",
+	"world": {
+		"biome": "meadow", "seed": 6, "height": 70, "caves": 2.0, "tunnels": 8, "lava": 2.0, "trees": 3.0,
+		"ores": {"coal": 0.0, "scrap": 3.0, "copper": 2.0, "iron": 0.3, "crystal": 3.0, "sulfur": 3.0},
+	},
+	"blocks": [
+		{"key": "moss", "colors": ["#5FC8E8"], "gen": {"where": "surface", "chance": 0.3}},
+		{"key": "clay", "colors": ["#5FC8E8"], "gen": {"where": "ground", "chance": 0.3}},
+		{"key": "vein", "colors": ["#5FC8E8"], "gen": {"where": "cave", "chance": 0.3}},
+		{"key": "core", "colors": ["#5FC8E8"], "gen": {"where": "deep"}},
+	],
 }
 
 ## Миллисекунды без отрисовки, света и поиска пути: их Rust в этой сверке не считает.
@@ -50,7 +65,7 @@ func _write_maps() -> bool:
 					return false
 				_write_map(file, world, lore, canvas, home, seed_value)
 				count += 1
-	for pack: Dictionary in PACKS.map(_read_pack) + [WILD]:
+	for pack: Dictionary in PACKS.map(_read_pack) + [WILD, DEEP]:
 		# Мурград сида не назвал: возьмём тот, на котором ему становится тесно от деревни.
 		var seed_value := int(pack.get("world", {}).get("seed", 550352164))
 		for biome in _biomes.ORDER:

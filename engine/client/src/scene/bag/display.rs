@@ -5,7 +5,7 @@ mod layout;
 #[cfg(test)]
 mod tests;
 
-use super::{steer::nearest, Area, Scene};
+use super::{press, steer::nearest, Area, Scene};
 pub(super) use draw::matrix;
 use layout::{Button, Layout};
 use mur_glitch_core::{
@@ -119,6 +119,10 @@ impl Scene {
             self.display_dots,
             self.world.display(panel.origin)?.abc,
         )
+    }
+
+    pub(super) fn display_under(&self) -> Option<press::Button> {
+        press::button_at(self.pointer, self.display_layout()?.buttons())
     }
 
     pub(super) fn press_display(&mut self) {

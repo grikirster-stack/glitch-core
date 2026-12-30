@@ -193,10 +193,16 @@ func _fly() -> void:
 		var land := rng.randi_range(0, lands.size() - 1)
 		var offer: Array = [PARCELS[rng.randi_range(0, PARCELS.size() - 1)], rng.randi_range(1, 57), rng.randi_range(1, 9),
 				[0, 1, 8][rng.randi_range(0, 2)] | [0, 2, 4][rng.randi_range(0, 2)]]
-		node.orders.append([lands[land]] + offer + [lands[land]])
+		# Заказ другого мира. Его сосед иногда доплачивает вещами.
+		var far := rng.randi_range(0, 2) == 0
+		var barter: Array = [PARCELS[rng.randi_range(0, PARCELS.size() - 1)], rng.randi_range(1, 40)] \
+				if far and rng.randi_range(0, 1) == 0 else []
+		node.orders.append(["@glade" if far else lands[land]] + offer + [lands[land]] + barter)
 		_put(land)
 		for value: int in offer:
 			_put(value)
+		_put(int(far))
+		_put(barter[0] if not barter.is_empty() else 0)
 	node._draw()
 	canvas.end_list()
 	node.free()

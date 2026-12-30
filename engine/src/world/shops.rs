@@ -208,7 +208,7 @@ impl GameWorld {
     /// Новость рассвета: в Городе — о сегодняшней редкости, дома — о товаре в лавке разведчика, если
     /// рыбок на него хватает. Мир сервера о лавках молчит.
     pub(super) fn shop_news(&self) -> Option<String> {
-        if self.has_pack() {
+        if self.is_hosted() {
             return None;
         }
         let day = self.clock.day;

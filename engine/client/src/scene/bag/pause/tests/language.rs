@@ -82,6 +82,10 @@ fn every_page_speaks_the_players_language_and_still_fits() {
             scene.world.gifts.waits = false;
             scene.turn_pause(Page::Gift);
             speaks(&mut scene, code);
+            // Мир записан, и это сказано на самой кнопке.
+            scene.turn_pause(Page::Menu);
+            scene.saved();
+            speaks(&mut scene, code);
             // Котик вернулся: что выросло без него.
             scene.resume();
             let back = scene.world.come_back(2880., false).unwrap();
@@ -119,7 +123,7 @@ fn friends_far_away_read_the_way_in_their_language() {
                 Passage::Shut(Trouble::Shared),
             ] {
                 scene.open_door(|_| Door::known(passage));
-                for page in [Page::Friends, Page::Far, Page::Manual] {
+                for page in [Page::Friends, Page::Far, Page::Manual, Page::Settings] {
                     scene.turn_pause(page);
                     speaks(&mut scene, code);
                 }

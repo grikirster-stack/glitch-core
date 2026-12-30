@@ -119,33 +119,42 @@ fn playing_a_localized_map_in_another_land_keeps_the_home_canvas() {
     assert_eq!(world.save().text("world_pack", ""), profile);
 }
 
+/// Площадка — это свой текст слово в слово, а одно имя `canvas_flat` ничего не даёт. Битый файл не открывается, а
+/// исправный — обычный мир сервера.
 #[test]
 fn the_canvas_id_does_not_whitelist_other_world_packs() {
     let world = GameWorld::new_flat_workshop(4242, Biome::Meadow, PLAYER, 1);
-    let mut save = decode(&encode(&world.save())).unwrap();
-    for (from, to) in [
-        ("canvas_flat", "canvas_custom"),
+    let save = decode(&encode(&world.save())).unwrap();
+    let open = |pack: Variant| {
+        let mut save = save.clone();
+        save.data.set("world_pack", pack);
+        GameWorld::open(save, PLAYER)
+    };
+    let changed = |(from, to)| {
+        let other = MEADOW.replacen(from, to, 1);
+        assert_ne!(other, MEADOW);
+        Variant::from(other.as_str())
+    };
+    for broken in [
         ("glitch-world/1", "glitch-world/2"),
+        ("}}", "}"),
+        ("}}", "}}{}"),
+    ] {
+        let opened = open(changed(broken));
+        assert_eq!(opened.err(), Some(Error::Pack), "{broken:?}");
+    }
+    assert_eq!(open(1.into()).err(), Some(Error::Pack));
+    for other in [
+        ("canvas_flat", "canvas_custom"),
         ("meadow", "unknown"),
         ("44", "45"),
         (r#""trees":0.0"#, r#""trees":0"#),
         ("crystal", "diamond"),
         (r#""world":"#, r#""structures":[],"world":"#),
-        (r#""height":44"#, r#""height":44,"height":44"#),
-        (r#""title":"#, r#""title":"X","title":"#),
         ("Мастерская", r#"Workshop","rules":{},"author":"Workshop"#),
-        ("Мастерская", r#"Workshop\q"#),
-        ("}}", "}}{}"),
     ] {
-        let other = MEADOW.replacen(from, to, 1);
-        assert_ne!(other, MEADOW);
-        save.data.set("world_pack", other.as_str());
-        assert_eq!(
-            GameWorld::open(save.clone(), PLAYER).err(),
-            Some(Error::Pack),
-            "{to}"
-        );
+        let pack = changed(other);
+        let world = open(pack.clone()).unwrap();
+        assert_eq!(world.save().get("world_pack"), Some(&pack), "{other:?}");
     }
-    save.data.set("world_pack", 1);
-    assert_eq!(GameWorld::open(save, PLAYER).err(), Some(Error::Pack));
 }

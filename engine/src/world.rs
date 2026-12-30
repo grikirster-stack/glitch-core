@@ -46,6 +46,7 @@ mod guests;
 mod harvest;
 mod hear;
 mod indoors;
+mod keeper;
 mod kitchen;
 mod kitten;
 mod knock;
@@ -98,6 +99,7 @@ mod turn;
 mod voice;
 mod volcano;
 mod voyage;
+mod way;
 pub mod wild;
 mod wings;
 pub mod work;
@@ -141,8 +143,14 @@ pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
-pub use guests::story::{GuestStory, MissedStory};
+pub use guests::{
+    home::Welcome,
+    story::{GuestStory, MissedStory},
+};
 pub use hear::Ear;
+pub use keeper::{
+    Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
+};
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
@@ -156,14 +164,14 @@ pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Ta
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk, Help};
-pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
+pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
-pub use playtest::{Record, Sight};
-pub use plight::Plight;
+pub use playtest::{Chart, Record, Sight};
+pub use plight::{Plight, Results};
 pub use potion::{
-    words::{blend_name, cure_name},
+    words::{blend_halves, blend_name, cure_name},
     Potion,
 };
 pub use power::{Burner, Ember, Pharos, Sky, Work};
@@ -188,9 +196,11 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Guide, Hitch, Line, Port, Rocket, Siege, SightOffer, Sighting, Spot as SightSpot,
-    Voyage, VoyageEvent, Watch, FLIGHT,
+    lot, Answer, Arrival, Barter, Departure, Guide, Hitch, Letter, Line, Load, Pay, Port, Rocket,
+    Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Voyage, VoyageEvent,
+    Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
+pub use way::Warmth;
 pub use wild::Wild;
 pub use wings::Firework;
 pub use work::{Pail, Workplace, Yield};
@@ -204,9 +214,9 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
-pub use pack::Rules;
+pub use pack::{Rules, WorldFile};
 
-use pack::Pack;
+use pack::{Pack, Tale};
 use phantom::Glimpse;
 use plight::Doze;
 use potion::Nose;
@@ -227,6 +237,7 @@ use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
     campaign::Chapter,
+    cat::patch::Sewn,
     catalog::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP,
@@ -255,7 +266,7 @@ use crate::{
     terrain::{Biome, Lands, HEIGHT, WIDTH},
     worldgen::{Cell, Place, Plan, PlantKind, Terminal, World},
 };
-use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeSet, format, string::String, sync::Arc, vec, vec::Vec};
 
 /// Руда, в которой «Котячья удача» находит вторую (`Player._ore_drop`).
 const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
@@ -463,14 +474,18 @@ pub struct GameWorld {
     /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
     pub cards: Vec<cards::Card>,
     pub schemes: Vec<Scheme>,
-    /// Карты хозяина и правила из файла мира.
+    /// Карты хозяина, правила и рассказ о мире из его файла.
     pub host_cards: Vec<cards::Card>,
     rules: Rules,
+    tale: Tale,
     /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
     pub solved: Solved,
     /// Поручения города.
     city: CityHall,
     pub chronicle: Chronicle,
+    /// Каким сосед держит этот мир. Складывается заново, когда понадобится.
+    #[state(skip)]
+    print: Option<Arc<keeper::Print>>,
     /// Фейерверки последнего шага и когда котик пустит следующий.
     pub fireworks: Vec<Firework>,
     fuse: Fuse,
@@ -478,6 +493,17 @@ pub struct GameWorld {
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Соседние миры созвездия, по алфавиту их имён. Список приносит сервер, в файл он не идёт.
+    pub sisters: Vec<Sister>,
+    /// Что за последний ход отправили в другие миры. Развозит это сервер, остальным оно ни к чему.
+    #[state(skip)]
+    pub outbox: Vec<(WorldId, Load)>,
+    /// Котик улетел к соседям, а связь с ним ещё не закрыта.
+    pub flown: Option<Departure>,
+    /// Что рассказать котику, который вернулся.
+    welcome: Welcome,
+    /// Что выросло, пока мир сервера спал, и когда он проснулся, секунды Unix.
+    woke: (i64, Vec<News>),
     /// Глава кампании. `None` — обычная игра.
     pub mission: Option<Mission>,
     /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
@@ -527,9 +553,8 @@ pub struct GameWorld {
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
-    /// Снизу слышат один колокольчик, а земля рядом с котиком не светится: так в игре на Godot, и сверки с ней
-    /// это включают.
-    #[state(skip)]
+    /// Снизу слышат один колокольчик, а не взрывы, и земля рядом с котиком не светится, а из чужого края в Мурград
+    /// дороги нет: так в игре на Godot, и сверки с ней это включают.
     pub bell_only: bool,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
@@ -597,6 +622,8 @@ pub struct GameWorld {
     pub sower: Sower,
     /// Окрас котика для его памятника. Пока профиль не подключён, памятник остаётся каким был в файле.
     pub statue_look: Option<u16>,
+    /// Что вышил котик. Мир этого не считает, только показывает друзьям.
+    pub sewn: Sewn,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -690,19 +717,16 @@ impl GameWorld {
         if !self.has_pack() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        // Земля и правила у всех краёв мира те, что назвал его файл.
-        let land = match pack::profile(&self.rest) {
-            Ok(Some(Pack::Town(town))) => World::visit_town(town.shape, seed, biome),
+        let mut next = match pack::profile(&self.rest) {
+            Ok(Some(Pack::Town(town))) => self.discover_from(&town, biome, player),
             _ => {
                 let refuge = Some(Place::Surface);
-                World::planned(Plan::Flat, self.home, seed, biome, refuge)
+                let land = World::planned(Plan::Flat, self.home, seed, biome, refuge);
+                Self::start(land, player)
             }
         };
-        let mut next = Self::start(land, player);
         next.rest
             .set("world_pack", self.rest.text("world_pack", ""));
-        next.set_rules(self.rules);
-        next.host_cards.clone_from(&self.host_cards);
         next
     }
 
@@ -719,7 +743,8 @@ impl GameWorld {
 
     fn start(mut land: World, player: Player) -> Self {
         let ores = Ores::count(&land.tiles);
-        let cells = Cells::new(&Catalog::new(land.biome), core::mem::take(&mut land.tiles));
+        let tiles = core::mem::take(&mut land.tiles);
+        let cells = Cells::new(&land.catalog(), tiles);
         let machines = core::mem::take(&mut land.machines);
         let clock = Clock {
             time: START_TIME,
@@ -776,18 +801,26 @@ impl GameWorld {
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
-        let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
+        let is_beyond = pack::is_beyond(&rest);
+        let mut host = None;
+        let mut catalog = Catalog::new(biome);
         let plan = match (&story, pack, &pal) {
             (Some(_), ..) => Plan::Story,
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
             (None, Some(Pack::Town(town)), _) => {
-                (rules, host_cards) = (town.rules, town.cards);
-                Plan::Town(town.shape.into())
+                catalog = Catalog::with_pack(biome, &town.shape.blocks, &[]);
+                let shape = town.shape.clone();
+                host = Some(town);
+                if is_beyond {
+                    Plan::Full
+                } else {
+                    Plan::Town(shape.into())
+                }
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
         };
-        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
             Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
@@ -795,6 +828,9 @@ impl GameWorld {
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
+        if let Some(host) = &host {
+            land.blocks.clone_from(&host.shape.blocks);
+        }
         let pal = pal.map(|(pal, den)| {
             // Котёнок живёт там же, где жил, даже если новый генератор выбрал бы другое место.
             land.den = Some(den);
@@ -807,7 +843,7 @@ impl GameWorld {
             day: summary.day,
             seconds: game.float("game_time", 0.0),
             pace: Pace::from_file(summary.creative, game.int("clock_mode", 0)),
-            held: None,
+            ..Clock::default()
         };
         let mut records = match rest.take("machines") {
             Variant::Array(records) => records,
@@ -815,11 +851,14 @@ impl GameWorld {
         };
         let refund = factory::refund(&records);
         records.extend(refit::core_records(&cells));
+        let late = pack::settle_late(&mut land, &mut cells, &records);
+        records.extend(late);
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
-        world.set_rules(rules);
-        world.host_cards = host_cards;
+        if let Some(host) = &host {
+            world.adopt(host, is_beyond);
+        }
         world.home = summary.home_seed;
         world.title = summary.title;
         world.ores = ores;
@@ -877,6 +916,9 @@ impl GameWorld {
         world.schemes = schemes::read(game.list("world_schemes"));
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
+        if game.get("chronicle").is_none() {
+            world.start_keeper_work();
+        }
         world.settle_core();
         world.pal = pal;
         // К звёздам летают из дома, и краем Мурры они не считаются.
@@ -886,7 +928,7 @@ impl GameWorld {
             biome
         };
         world.voyage = Voyage::read(rest.get("voyage"), here);
-        world.owners.read_friends(rest.get("lapse"));
+        world.owners = owners::Owners::read(rest.get("lapse"));
         world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
@@ -926,10 +968,10 @@ impl GameWorld {
     fn read_cat(&mut self, saved: &Variant, player: Player) {
         self.gifts = Gifts::read(saved);
         self.rentals = rental::Rentals::read(saved);
+        let traits = Traits::of(player.skills, self.gifts.worn);
         self.traits = Traits {
             auto_step: player.auto_step,
-            world_fall_damage: self.rules.fall,
-            ..Traits::of(player.skills, self.gifts.worn)
+            ..self.rules.change(traits)
         };
         self.hero = read_hero(saved, self.spawn, &self.traits);
         self.doze.life_day = saved.int("life_day", -1);
@@ -949,10 +991,10 @@ impl GameWorld {
         records: Vec<Variant>,
         player: Player,
     ) -> Self {
-        let catalog = Catalog::new(land.biome);
+        let catalog = land.catalog();
         let terminals = land.terminals.iter().map(|terminal| terminal.cell);
         let lights = Lights::new(&catalog, cells.tiles(), &land.vents, terminals);
-        let (buildings, mut beams) = restore_buildings(records, &cells, &clock);
+        let (buildings, mut beams) = restore_buildings(records, &catalog, &cells, &clock);
         // Открытые двери на луче ищут заново, даже если светить нечему.
         beams.mark_dirty();
         let mut backs = vec![0; WIDTH * HEIGHT].into_boxed_slice();
@@ -965,6 +1007,7 @@ impl GameWorld {
         // Яблоню двора генератор сажает последней.
         let yard_apple = land.has_yard.then(|| wild.len() - 1);
         land.tiles = Box::default();
+        land.blocks.clear();
         land.machines.clear();
         let traits = Traits {
             auto_step: player.auto_step,
@@ -990,6 +1033,7 @@ impl GameWorld {
             chopped: 0,
             sower: Sower::default(),
             statue_look: None,
+            sewn: Sewn::default(),
             tended: None,
             ores: Ores::default(),
             regrowth: None,
@@ -1070,6 +1114,11 @@ impl GameWorld {
             rentals: rental::Rentals::default(),
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
+            sisters: Vec::new(),
+            outbox: Vec::new(),
+            flown: None,
+            welcome: Welcome::default(),
+            woke: Default::default(),
             mission: None,
             laurels: Default::default(),
             diary: Diary::default(),
@@ -1110,10 +1159,12 @@ impl GameWorld {
             cards: Vec::new(),
             schemes: Vec::new(),
             host_cards: Vec::new(),
+            tale: Tale::default(),
             rules: Rules::default(),
             solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),
+            print: None,
             fireworks: Vec::new(),
             fuse: Fuse::default(),
             roof: Roof::default(),
@@ -1366,6 +1417,7 @@ impl GameWorld {
             });
             self.scatter();
             self.note_paws();
+            self.note_blocks();
             self.hear_paws();
             self.denied = self.use_held(input).err();
         }
@@ -1780,6 +1832,7 @@ fn restore_backs(file: &Variant, is_wide: bool) -> Box<[u8]> {
 /// Поставить постройки (`Save._place_machines`). Снятых с производства видов здесь нет.
 fn restore_buildings(
     records: Vec<Variant>,
+    catalog: &Catalog,
     cells: &Cells,
     clock: &Clock,
 ) -> (Vec<Building>, Beams) {
@@ -1788,7 +1841,7 @@ fn restore_buildings(
     let mut buildings = Vec::new();
     let mut beams = Beams::default();
     for record in records {
-        let building = Building::read(record, open);
+        let building = Building::read(record, catalog, open);
         let Some(building) = building.filter(|b| taken.insert(b.cell)) else {
             continue;
         };

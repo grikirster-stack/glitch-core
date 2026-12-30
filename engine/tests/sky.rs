@@ -13,7 +13,7 @@ fn sky(biome: Biome, size: (i32, i32), time: f64) -> Sky {
         time,
         ..Clock::default()
     };
-    Sky::new(biome, size, &clock)
+    Sky::new(biome, None, size, &clock)
 }
 
 fn picture(sky: &Sky, (width, height): (i32, i32), corner: (i32, i32)) -> Vec<u32> {

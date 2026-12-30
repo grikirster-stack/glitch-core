@@ -20,7 +20,7 @@ use crate::{
     state::State,
     worldgen::{Cell, PlantKind},
 };
-use alloc::{vec, vec::Vec};
+use alloc::{string::String, vec, vec::Vec};
 
 /// С таким шансом от сломанной постройки остаётся её предмет (`DESTROY_DROP_CHANCE`).
 const SPARED: f64 = 0.5;
@@ -62,8 +62,8 @@ pub enum Denial {
     Settings(i64),
     /// В норе живёт червь с кличкой под этим номером ([`Worm::name_of`]).
     Inhabited(u8),
-    /// За этой постройкой стоит система, которой в ядре ещё нет.
-    Unready,
+    /// Табличка соседа: её ставит только файл мира, и забрать её нельзя.
+    Post,
     /// На лампе клякса. Сначала её отмывают.
     Soiled,
     /// Здесь взрывать нельзя, поэтому заряд и не ставят.
@@ -178,6 +178,50 @@ impl GameWorld {
         self.erect(kind, cell, Vec::new())
     }
 
+    /// Сосед ставит машину своей постройки: крутить и настраивать её можно, забрать нельзя (`World.pack_machine_put`).
+    /// `false` — клетка занята.
+    pub(super) fn build_kept(
+        &mut self,
+        kind: Kind,
+        cell: Cell,
+        settings: &[(String, Variant)],
+    ) -> bool {
+        let flags = ["permanent", "turn_free", "kept"].map(|flag| (flag, true.into()));
+        let settings = settings
+            .iter()
+            .map(|(key, value)| (&key[..], value.clone()));
+        let own = flags.into_iter().chain(settings).collect();
+        self.is_free(cell, (0, 0)) && self.erect(kind, cell, own).is_ok()
+    }
+
+    /// Вернуть машине соседа поворот и настройки. Заводной котик после этого стоит у пульта, и лента начнётся с первой клетки
+    /// (`World.pack_machine_apply`).
+    pub(super) fn retune(&mut self, cell: Cell, settings: &[(String, Variant)]) {
+        let Some(i) = self.building_at(cell) else {
+            return;
+        };
+        let old = &self.buildings[i];
+        let mut record = old.save(&self.beams.placed()[i], self.clock.day);
+        for (key, value) in settings {
+            record.set(key, value.clone());
+        }
+        let building = Building::read(record, &self.catalog, |cell| self.is_open(cell));
+        let Some(mut building) = building else {
+            return;
+        };
+        building.placement = old.placement;
+        let sunny = self.clock.is_sunny() && self.is_open(cell);
+        let (dir, device) = (building.dir(), building.device(sunny));
+        if let Some(placed) = self.beams.at_mut(index(cell)) {
+            (placed.dir, placed.device) = (dir, device);
+        }
+        let mut old = core::mem::replace(&mut self.buildings[i], building);
+        if let Some(light) = old.work.take_light() {
+            self.lights.remove(light);
+        }
+        self.turn_console(i);
+    }
+
     fn erect(
         &mut self,
         kind: Kind,
@@ -191,7 +235,8 @@ impl GameWorld {
         for (key, value) in own {
             record.set(key, value);
         }
-        let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        let building = Building::read(record, &self.catalog, |cell| self.is_open(cell));
+        let mut building = building.ok_or(Denial::Busy)?;
         if self.is_workshop() {
             self.placement += 1;
             building.placement = self.placement;
@@ -231,8 +276,8 @@ impl GameWorld {
         };
         let fits = fits && (kind != Kind::Hoop || self.ring_fits(at, 1));
         let wet = tile(0).is_liquid();
-        if is_waiting(kind) {
-            Err(Denial::Unready)
+        if kind == Kind::KeeperPost {
+            Err(Denial::Post)
         } else if self.building_at(at).is_some() || !wet && !self.is_free(at, (0, 0)) {
             Err(Denial::Busy)
         } else if kind == Kind::LightBud && !rooted {
@@ -287,8 +332,6 @@ impl GameWorld {
         let building = &self.buildings[i];
         if building.permanent && !building.turn_free {
             Err(Denial::Permanent)
-        } else if is_waiting(building.kind) {
-            Err(Denial::Unready)
         } else if let Some(owner) = self.box_master(i) {
             Err(Denial::Settings(owner))
         } else {
@@ -339,14 +382,14 @@ impl GameWorld {
     /// Можно ли забрать постройку и какой вещью она вернётся.
     pub(super) fn check_pickup(&self, i: usize) -> Result<Item, Denial> {
         let building = &self.buildings[i];
-        if building.permanent && building.kept {
+        if building.kind == Kind::KeeperPost {
+            return Err(Denial::Post);
+        } else if building.permanent && building.kept {
             return Err(Denial::Kept);
         } else if building.permanent {
             return Err(Denial::Permanent);
         }
-        let item = building.kind.item();
-        let item = item.filter(|_| !is_waiting(building.kind));
-        let item = item.ok_or(Denial::Unready)?;
+        let item = building.kind.item().ok_or(Denial::Permanent)?;
         let chest = building.chest.as_ref();
         if chest.is_some_and(|chest| !chest.slots.iter().all(Stack::is_empty)) {
             return Err(Denial::NotEmpty);
@@ -455,7 +498,7 @@ impl GameWorld {
         let green = matches!(&building.work, Work::Pharos(pharos) if pharos.color == GREEN);
         if amount <= 0.0
             || green
-            || is_waiting(kind)
+            || kind == Kind::KeeperPost
             || building.is_shared()
             || self.lodger(i).is_some()
             || self.statue(i).is_some_and(|s| s.level > 0)
@@ -545,12 +588,6 @@ fn blast_radius(kind: Kind) -> Option<i32> {
         Kind::AtomBomb => Some(BOMB_WIDE_RADIUS),
         _ => None,
     }
-}
-
-/// Сосед по миру придёт со своей системой. До тех пор его постройку не ставят и не трогают: иначе пропало
-/// бы то, что в ней лежит.
-pub(super) fn is_waiting(kind: Kind) -> bool {
-    kind == Kind::KeeperPost
 }
 
 impl Building {

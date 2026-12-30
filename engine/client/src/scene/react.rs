@@ -74,7 +74,8 @@ impl Scene {
             held: net.or_else(|| light().map(Held::Flashlight)),
             floats: hero.floats,
             dives: self.indoors.is_none() && hero.head_in_water(&self.space()),
-            reactions: (!self.less_glitch).then_some(*cat.reactions),
+            // Кто просил поменьше глитча, увидит только звёздочки от ушиба, и они стоят.
+            reactions: (!self.less_glitch || cat.reactions.is_dizzy()).then_some(*cat.reactions),
             digs: gear.digs.is_some(),
         }
     }
@@ -189,5 +190,42 @@ mod tests {
         }
         // Кольцо импульса видно и так, а прядки, искры и глаза — только без «поменьше глитча».
         assert!(faces[0] > faces[1] + 40, "{faces:?}");
+    }
+
+    /// Упал и ушибся — над головой звёздочки. Кто просил поменьше глитча, видит их тоже, но они стоят на месте.
+    #[test]
+    fn stars_after_a_fall_are_there_even_with_less_glitch() {
+        for calm in [false, true] {
+            let mut scene = terrace();
+            scene.less_glitch = calm;
+            let at = scene.world.hero.position;
+            scene.world.hero.teleport(at.offset(0., -11. * 16.));
+            let mut steps = 0;
+            while !scene.reactions.is_dizzy() {
+                scene.step(|_| false, Press::default());
+                steps += 1;
+                assert!(steps < 200, "не упал");
+            }
+            let gold = |scene: &mut Scene| {
+                scene.settle();
+                let hero = scene.world.hero.position;
+                let stars = scene.sketch.list.iter().filter_map(|draw| match draw {
+                    Draw::Rect(rect, color) if color.alpha(1.) == Rgba::opaque(0xFFE45C) => {
+                        Some((f64::from(rect.x) - hero.x(), f64::from(rect.w)))
+                    }
+                    _ => None,
+                });
+                stars.collect::<Vec<_>>()
+            };
+            for _ in 0..30 {
+                scene.step(|_| false, Press::default());
+            }
+            let before = gold(&mut scene);
+            for _ in 0..12 {
+                scene.step(|_| false, Press::default());
+            }
+            assert!(before.len() >= 15, "{before:?}");
+            assert_eq!(before == gold(&mut scene), calm);
+        }
     }
 }

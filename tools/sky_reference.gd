@@ -1,6 +1,7 @@
 extends SceneTree
 ## Эталон неба для ядра на Rust (ADR-037): силуэты далей, задняя стена, цвета и солнце
-## SkyBackdrop во всех краях и в случайные часы, цвета, которые светятся ночью (Emission).
+## SkyBackdrop во всех краях, под своим небом Космосклона и в случайные часы, цвета, которые светятся
+## ночью (Emission).
 ## Сверяет engine/examples/verify_sky.rs.
 ##
 ##   python3 -B tools/engine_check.py sky
@@ -27,7 +28,12 @@ func _run() -> void:
 	world.blind = true
 	world.generate(31337)
 	var lands: Array = []
-	for biome: String in load("res://scripts/world/biomes.gd").ORDER:
+	var pack: GDScript = load("res://scripts/world/world_pack.gd")
+	var resort := FileAccess.get_file_as_string("res://worlds/kosmosklon.json")
+	var skies: Array = load("res://scripts/world/biomes.gd").ORDER.map(func(biome: String) -> Array: return [biome, ""])
+	for case: Array in skies + [["snow", resort]]:
+		var biome: String = case[0]
+		pack.apply_text(case[1])
 		_rng.seed = hash(biome)
 		world.biome = biome
 		var sky = backdrop.new()
@@ -39,7 +45,7 @@ func _run() -> void:
 		for i in HOURS:
 			hours.append(_hour(sky, game))
 		lands.append({"far": sky._bake_far(biome).get_data(), "middle": sky._bake_mid(biome).get_data(),
-				"walls": walls, "hours": hours})
+				"walls": walls, "hours": hours, "biome": biome, "pack": pack.text})
 		sky.free()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
@@ -53,7 +59,7 @@ func _run() -> void:
 	file.store_buffer(var_to_bytes({"glow": glow, "lands": lands}))
 	var ok := file.get_error() == OK
 	file.close()
-	print("Небо — %d краёв по %d часов" % [lands.size(), HOURS])
+	print("Небо — %d видов по %d часов" % [lands.size(), HOURS])
 	quit(0 if ok else 1)
 
 

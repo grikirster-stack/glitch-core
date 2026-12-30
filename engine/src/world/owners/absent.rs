@@ -11,7 +11,7 @@ const TOLD: usize = 256;
 
 impl GameWorld {
     /// Играет ли сейчас котик с этим номером. В счёте на бумаге мир спал, и в нём не было никого.
-    fn is_here(&self, uid: i64) -> bool {
+    pub(super) fn is_here(&self, uid: i64) -> bool {
         !self.on_paper && self.seat_of(uid).is_some()
     }
 

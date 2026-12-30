@@ -34,6 +34,7 @@ fn play(run: &Variant, seed: i64) -> usize {
         auto_step: false,
     };
     let mut world = GameWorld::new(seed, Biome::Snow, player);
+    world.bell_only = true;
     let minutes = i32::try_from(run.int("minutes", 0)).unwrap();
     world.set_rental_rules(1, minutes);
     world.sower.nick = run.text("nick", "").into();

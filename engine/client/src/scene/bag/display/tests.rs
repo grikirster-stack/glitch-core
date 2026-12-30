@@ -281,3 +281,27 @@ fn rotating_cancels_the_old_button_and_stroke_but_remembers_the_tool() {
     scene.open_display(FIRST);
     assert!(scene.display_layout().unwrap().drawing);
 }
+
+/// Кнопки табло и его ответы — на языке игрока, а буквы на клавишах остаются буквами.
+#[test]
+fn the_panel_speaks_every_language() {
+    use crate::scene::tests::proof::{proofread, Proof};
+    let buttons = [
+        Button::Color(2),
+        Button::Paint,
+        Button::Alphabet,
+        Button::Draw(true),
+        Button::Clear,
+        Button::Draw(false),
+        Button::Erase,
+    ];
+    proofread(Proof::new("display"), lab, |scene, look| {
+        look(scene, "open");
+        for (number, button) in buttons.into_iter().enumerate() {
+            press(scene, button);
+            look(scene, &format!("button{number}"));
+        }
+        scene.type_sign('§');
+        look(scene, "unknown");
+    });
+}

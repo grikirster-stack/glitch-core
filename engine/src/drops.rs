@@ -21,7 +21,7 @@ const WARNING: f64 = 30.;
 /// На столько клеток вокруг одинаковые кучки складываются.
 const MERGE: i32 = 2;
 /// Ближе этого вещь летит к герою, а вплотную попадает в рюкзак.
-const MAGNET: f64 = 70.;
+pub(crate) const MAGNET: f64 = 70.;
 const PICKUP: f64 = 14.;
 /// Вещь трогается с места плавно и разгоняется за PULL_RAMP секунд.
 const PULL_FROM: f64 = 150.;
@@ -263,14 +263,14 @@ impl Drops {
     }
 
     /// Шаг мешка погибшего. Он падает и летит к котику, как вещь, но в кучки не ложится. Из него
-    /// берут всё, что влезет, остальное ждёт внутри. `owner` — номер того, кому он отдаст вещи, без него
+    /// берут всё, что влезет, остальное ждёт внутри. `owners` — номера тех, кому он отдаст вещи, без них
     /// берёт любой.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn step_sack(
         &mut self,
         drop: &mut Drop,
         sack: &mut Vec<Stack>,
-        owner: Option<i64>,
+        owners: Option<&[i64]>,
         catalog: &Catalog,
         cells: &Cells,
         takers: &mut [Taker],
@@ -278,7 +278,7 @@ impl Drops {
     ) {
         let tiles = cells.tiles();
         let space = &Space { catalog, tiles };
-        let Fate::Reached(who) = drop.live(space, cells.revision(), takers, owner, dt) else {
+        let Fate::Reached(who) = drop.live(space, cells.revision(), takers, owners, dt) else {
             return;
         };
         for stack in sack.iter_mut() {
@@ -379,13 +379,13 @@ enum Fate {
 }
 
 impl Drop {
-    /// Один шаг: вещь стареет, тянется к герою или падает. `owner` — единственный, кому она достанется.
+    /// Один шаг: вещь стареет, тянется к герою или падает. `owners` — единственные, кому она достанется.
     fn live(
         &mut self,
         space: &Space,
         revision: u32,
         takers: &[Taker],
-        owner: Option<i64>,
+        owners: Option<&[i64]>,
         dt: f64,
     ) -> Fate {
         self.age += dt;
@@ -401,7 +401,7 @@ impl Drop {
         self.thrown &= still_near;
         self.check_floor(space, revision);
 
-        let near = self.wanted_by(takers, owner);
+        let near = self.wanted_by(takers, owners);
         if self.pull.is_some() && near.is_none() {
             self.pull = None;
             self.grounded = false;
@@ -445,10 +445,10 @@ impl Drop {
     }
 
     /// К кому она тянется: к ближайшему из тех, кто её возьмёт. В дом и к погибшему вещи не летят.
-    fn wanted_by(&self, takers: &[Taker], owner: Option<i64>) -> Option<usize> {
+    fn wanted_by(&self, takers: &[Taker], owners: Option<&[i64]>) -> Option<usize> {
         let mut best: Option<(f64, usize)> = None;
         for (who, Taker { uid, hero, .. }) in takers.iter().enumerate() {
-            let is_his = owner.is_none_or(|owner| owner == *uid);
+            let is_his = owners.is_none_or(|owners| owners.contains(uid));
             if !is_his || !hero.is_outside() || self.shuns(*uid) {
                 continue;
             }

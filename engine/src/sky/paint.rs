@@ -2,7 +2,7 @@
 
 use super::{
     far::{DARK, HILL, LIGHT, ON_DARK, OWL, SLEEPY, SPARK},
-    hash, Hour, Sky,
+    hash, Hour, Sky, FARTHEST,
 };
 use crate::{
     art::pal,
@@ -10,7 +10,7 @@ use crate::{
     math::{floor, pow, sin, smooth},
     pixels::Image,
 };
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 use core::array::from_fn;
 
 /// Сторона клетки мира в пикселях.
@@ -29,6 +29,12 @@ const BAYER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 
 const SPORE: i32 = 22;
 /// Свет в окне далёкого дома.
 const LAMP: Rgba = Rgba::rgb(1., 0.82, 0.44);
+/// Полосы луны: чётные, нечётные и одна тёплая.
+const STRIPES: [Rgba; 3] = [
+    Rgba::rgb(0.851, 0.765, 0.863),
+    Rgba::rgb(0.765, 0.651, 0.788),
+    Rgba::rgb(0.91, 0.725, 0.659),
+];
 
 fn chance(x: i32, y: i32, salt: u32) -> f32 {
     hash(x, y, salt) as f32 / 65535.
@@ -46,12 +52,49 @@ pub(super) fn over(dot_below: &mut u32, color: Rgba, share: f32) {
     *dot_below = dot(below.lerp(color, share.into()));
 }
 
-pub(super) fn stars((width, height): (i32, i32)) -> Vec<(i32, i32, f32)> {
-    let places = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
-    places
-        .filter(|&(x, y)| chance(x, y, 5) < 0.0009)
-        .map(|(x, y)| (x, y, 0.35 + chance(x, y, 6) * 0.65))
-        .collect()
+/// Звёзды неба. Место каждой от размера кадра не зависит, поэтому ищем их раз и с запасом: пока камера едет, кадр
+/// меняется каждый миг.
+#[derive(Default)]
+pub(super) struct Stars {
+    /// Место звезды и её яркость, ряд за рядом.
+    all: Vec<(i32, i32, f32)>,
+    /// В каком кадре их искали.
+    size: (i32, i32),
+}
+
+/// У звезды число места меньше: 0,09 % точек.
+const RARE: u32 = 59;
+const BLOCK: usize = 16;
+
+impl Stars {
+    /// Найти звёзды кадра такого размера, если их ещё не искали.
+    pub fn cover(&mut self, (width, height): (i32, i32)) {
+        if width <= self.size.0 && height <= self.size.1 {
+            return;
+        }
+        // Кадр вырос — вырастет и ещё.
+        let spare = |side: i32, limit: i32| side.max((side * 2).min(limit));
+        self.size = (spare(width, FARTHEST.0), spare(height, FARTHEST.1));
+        self.all.clear();
+        for y in 0..self.size.1 {
+            for first in (0..self.size.0).step_by(BLOCK) {
+                // Звезда — одна точка из тысячи. Шестнадцать соседних процессор проверяет разом.
+                let near: [u32; BLOCK] = from_fn(|i| hash(first + i as i32, y, 5));
+                if near.iter().fold(u32::MAX, |low, &n| low.min(n)) >= RARE {
+                    continue;
+                }
+                let block = first..(first + BLOCK as i32).min(self.size.0);
+                let stars = block.filter(|&x| hash(x, y, 5) < RARE);
+                self.all
+                    .extend(stars.map(|x| (x, y, 0.35 + chance(x, y, 6) * 0.65)));
+            }
+        }
+    }
+
+    /// Звёзды кадра такой ширины, ряд за рядом.
+    fn of(&self, width: i32) -> impl Iterator<Item = &(i32, i32, f32)> {
+        self.all.iter().filter(move |star| star.0 < width)
+    }
 }
 
 impl Sky {
@@ -67,7 +110,7 @@ impl Sky {
         let (far, trees) = (self.far_tones(), self.tree_tones());
         let drift = |share: f32| floor((left * share).into());
         let rows = rows.clamp(0, height);
-        let mut stars = self.stars.iter().peekable();
+        let mut stars = self.stars.of(width).peekable();
         let mut round = self.round.iter().peekable();
         for y in 0..rows {
             let line = &mut pixels[(y * width) as usize..][..width as usize];
@@ -148,33 +191,45 @@ impl Sky {
         let ([day, dusk, night], sky) = (self.hour.phase, self.hour.colors[0]);
         let light = day + dusk * 0.75 + night * 0.35;
         let place = |cell: i32, middle: f32| ((cell * 2 + 1) as f32 - middle) / radius;
-        let color = |u: f32, v: f32| {
-            let wave = sin(f64::from(u * 3.)) as f32 * 0.6;
-            let band = floor(((v + 1.) * 5. + wave).into());
-            let mut color = match band {
-                6 => Rgba::rgb(0.91, 0.725, 0.659),
-                _ if band % 2 == 0 => Rgba::rgb(0.851, 0.765, 0.863),
-                _ => Rgba::rgb(0.765, 0.651, 0.788),
-            };
-            color = color.lerp(sky, ((-u - 0.15) * 1.4).clamp(0., 0.8).into());
+        let shaded = |stripe: Rgba, u: f32| {
+            let mut color = stripe.lerp(sky, ((-u - 0.15) * 1.4).clamp(0., 0.8).into());
             if u > 0.55 {
                 color = color.lerp(Rgba::rgb(1., 0.69, 0.478), (0.5 * dusk).into());
             }
             dot(color.lerp(sky, (1. - light).into()))
         };
+        // Утром и вечером луну перерисовывают по нескольку раз в секунду, а цвет у неё зависит только от столбца
+        // и полосы. Поэтому его считаем по столбцам, а не по точкам.
+        let columns = (0..(self.size.0 + 1) / 2).map(|cell| (cell, place(cell, middle[0])));
+        let columns = columns.filter(|(_, u)| u * u <= 1.).map(|(cell, u)| {
+            let wave = sin(f64::from(u * 3.)) as f32 * 0.6;
+            (cell, u * u, wave, STRIPES.map(|stripe| shaded(stripe, u)))
+        });
+        let columns: Vec<_> = columns.collect();
         let row = |row| {
             let v = place(row, middle[1]);
-            let inside = |&cell: &i32| {
-                let u = place(cell, middle[0]);
-                u * u + v * v <= 1.
+            // Круг выпуклый: его клетки в ряду идут подряд.
+            let inside = |(_, square, ..): &(i32, f32, f32, [u32; 3])| square + v * v <= 1.;
+            let Some(from) = columns.iter().position(inside) else {
+                return (0, Vec::new());
             };
-            let mut cells = (0..(self.size.0 + 1) / 2).filter(inside).peekable();
-            let first = cells.peek().map_or(0, |cell| cell * 2);
-            let dots = cells.flat_map(|cell| [color(place(cell, middle[0]), v); 2]);
-            (
-                first as usize,
-                dots.take((self.size.0 - first) as usize).collect(),
-            )
+            let to = columns
+                .iter()
+                .rposition(inside)
+                .map_or(from, |last| last + 1);
+            let mut dots = vec![0; (to - from) * 2];
+            let (pairs, _) = dots.as_chunks_mut::<2>();
+            for (pair, (_, _, wave, colors)) in pairs.iter_mut().zip(&columns[from..to]) {
+                let band = floor(((v + 1.) * 5. + wave).into());
+                let stripe = match band {
+                    6 => 2,
+                    _ => (band % 2 != 0) as usize,
+                };
+                *pair = [colors[stripe]; 2];
+            }
+            let first = columns[from].0 * 2;
+            dots.truncate((self.size.0 - first) as usize);
+            (first as usize, dots)
         };
         (0..(self.size.1 + 1) / 2).map(row).collect()
     }

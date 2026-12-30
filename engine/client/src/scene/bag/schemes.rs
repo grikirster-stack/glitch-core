@@ -8,7 +8,7 @@ mod own;
 #[cfg(test)]
 mod tests;
 
-use super::{steer::nearest, Area, Scene, Wish, SWIPE, TOLD};
+use super::{press, steer::nearest, Area, Scene, Wish, SWIPE, TOLD};
 use crate::{scene::name::Name, screen::Device};
 pub(in crate::scene) use advisor::Advisor;
 use layout::{Deed, Key, Leaf, List, Row, Sheet};
@@ -353,6 +353,10 @@ impl Scene {
         let sheet = self.scheme_sheet(self.schemes.as_ref()?);
         let mut keys = sheet.keys.into_iter();
         keys.find(|(_, area)| area.holds(self.pointer))
+    }
+
+    pub(super) fn scheme_under(&self) -> Option<press::Button> {
+        press::button_at(self.pointer, self.scheme_key())
     }
 
     pub(super) fn press_schemes(&mut self) -> Option<Wish> {

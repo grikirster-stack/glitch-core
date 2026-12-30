@@ -9,9 +9,9 @@ use mur_glitch_core::{
     worldgen::PlantKind,
 };
 
-const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
+pub(in crate::scene) const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
 
-fn is_russian(words: &str) -> bool {
+pub(in crate::scene) fn is_russian(words: &str) -> bool {
     words
         .chars()
         .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
@@ -84,6 +84,34 @@ fn the_first_plates_of_free_play_speak_the_players_language() {
             }
         }
     }
+}
+
+/// Плашка каждой постройки, которую ставит игрок, — на его языке.
+#[test]
+fn the_plate_of_every_building_speaks_every_language() {
+    let (mut left, mut read) = (Vec::new(), 0);
+    for kind in Item::collection().iter().filter_map(|item| item.machine()) {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = terrace_in("ru", device);
+            let (x, y) = cell_of(scene.world.hero.position);
+            // Росток света сажают только на траву, а его слова — в проверке фермы.
+            if scene.world.build(kind, Cell { x: x + 2, y }).is_err() {
+                continue;
+            }
+            live(&mut scene, 0.1);
+            let said = plate(&scene);
+            read += usize::from(is_russian(&said));
+            for code in LANGUAGES {
+                scene.lang = Lang::from_code(code);
+                let shown = plate(&scene);
+                if is_russian(&shown) {
+                    left.push(format!("{code}: {said} → {shown}"));
+                }
+            }
+        }
+    }
+    assert!(read > 100, "прочитано плашек: {read}");
+    assert!(left.is_empty(), "{}", left.join("\n"));
 }
 
 /// Старый мир достроился, когда его открыли. Игра говорит об этом один раз.
@@ -178,7 +206,7 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
         Denial::NotEmpty,
         Denial::Shared,
         Denial::Foreign,
-        Denial::Unready,
+        Denial::Post,
         Denial::Anchor,
         Denial::Orchard,
         Denial::Fixed(PlantKind::Cow),
@@ -194,12 +222,6 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
     };
     let denials = denials.chain(farm(0)).chain(farm(5));
     said.extend(denials.map(|why| words::denial(&world, why, Item::APPLE)));
-    // У таблички соседа, который держит мир нашего сервера.
-    said.push("Тут живёт сосед. Сейчас он в отъезде — загляни позже".into());
-    let keepers = ["Пончик", "Иней", "Попрыгун", "Винтик"].into_iter();
-    said.extend(
-        keepers.map(|name| format!("Тут живёт сосед {name}. Сейчас он в отъезде — загляни позже")),
-    );
     // Там, где нет ниндзя, котики приходят работать сами.
     said.push(
         "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: поставь — и завтра он \

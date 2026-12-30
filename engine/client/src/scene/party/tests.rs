@@ -1,5 +1,7 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
+pub(in crate::scene) mod hop;
 mod monkey;
+mod welcome;
 
 use super::*;
 use crate::{
@@ -10,6 +12,8 @@ use mur_glitch_core::{
     art::SIZE,
     canvas::{Draw, Rect},
     catalog::{Item, Machine, Rgba, Tile},
+    dna::PALETTE,
+    godot::Variant,
     inventory::Stack,
     terrain::Biome,
     world::Slot,
@@ -249,7 +253,10 @@ fn friends_meet_walk_and_part() {
 fn everyone_keeps_a_record_without_the_nick_of_a_friend() {
     let read = |player: &Player| {
         let folder = fs::read_dir(player.folder.join("playtest")).expect("записи есть");
-        let files: Vec<_> = folder.map(|file| file.unwrap().path()).collect();
+        let files = folder.map(|file| file.unwrap().path());
+        // Рядом с записью лежит и карта пути.
+        let is_page = |file: &std::path::PathBuf| file.extension().is_some_and(|kind| kind == "md");
+        let files: Vec<_> = files.filter(is_page).collect();
         assert_eq!(files.len(), 1, "{files:?}");
         let page = fs::read_to_string(&files[0]).unwrap();
         for nick in ["Мура", "Пушок"] {
@@ -539,6 +546,26 @@ fn a_roll_call_is_answered_from_any_device() {
     assert!(!duo.host.scene().has_key(Key::Call) && duo.host.scene().team_area().is_none());
 }
 
+/// Могилку друга читают, а унести не предлагают: переносит её только он.
+#[test]
+fn a_grave_of_a_friend_is_read_and_left_where_it_is() {
+    let mut duo = Duo::in_yard("grave", |world| world.bury());
+    let plate = |player: &mut Player| {
+        player
+            .scene()
+            .plate_words()
+            .map(|(lines, _)| lines.join(" "))
+    };
+    let grave = "Могилка Мура. E - прочитать";
+    let own = format!("{grave}, X - перенести");
+    assert_eq!(plate(&mut duo.host), Some(own));
+    assert_eq!(plate(&mut duo.guest).as_deref(), Some(grave));
+    for (player, can) in [(&mut duo.host, true), (&mut duo.guest, false)] {
+        player.scene().play_with(Device::Touch);
+        assert_eq!(player.scene().has_key(Key::Take), can);
+    }
+}
+
 #[test]
 fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
     let mut duo = Duo::new("draw");
@@ -568,6 +595,85 @@ fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
     duo.guest.app.pointer(0, 330, 200, true);
     duo.live(24);
     assert_eq!((digs(&mut duo.host), digs(&mut duo.guest)), (1, 1));
+}
+
+/// Вышить котику всю грудку одной ниткой. Номер цвета — как в профиле, шестнадцатеричной цифрой.
+fn sew(player: &mut Player, thread: &str) {
+    let app = &mut player.app;
+    crate::worlds::set(
+        &app.worlds,
+        "atelier",
+        "chest",
+        thread.repeat(56).as_str().into(),
+    )
+    .unwrap();
+    let nick = app.profile.nick.take();
+    app.profile = crate::worlds::profile(&app.worlds, None);
+    app.profile.nick = nick;
+}
+
+/// Видны ли на экране красные нитки Муры и синие Пушка.
+fn stitches(player: &mut Player) -> [bool; 2] {
+    let scene = player.scene();
+    scene.settle();
+    [4, 11].map(|thread| {
+        let is_it = |draw: &Draw| matches!(draw, Draw::Rect(_, ink) if *ink == PALETTE[thread]);
+        scene.sketch.list.iter().any(is_it)
+    })
+}
+
+/// Мура и Пушок с рисунками из Ателье.
+fn dressed(name: &str, open: impl FnOnce(&mut Player, &mut Player)) -> Duo {
+    Duo::with_guest(name, |host, guest| {
+        sew(host, "4");
+        sew(guest, "b");
+        open(host, guest);
+        host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+        host.app.enter(None);
+    })
+}
+
+#[test]
+fn friends_see_what_a_kitty_has_sewn() {
+    let mut duo = dressed("sewn", |_, guest| {
+        guest.app.profile.crew_patch = Some([8; 56]);
+    });
+    assert_eq!(stitches(&mut duo.host), [true; 2]);
+    assert_eq!(stitches(&mut duo.guest), [true; 2]);
+    // И на фартуках работников друга — его рисунок, а не свой.
+    let uid = duo.guest.app.profile.uid;
+    let cloth = duo
+        .host
+        .scene()
+        .uniform(Some(uid))
+        .map(|cloth| *cloth.cells);
+    assert_eq!(cloth, Some([8; 56]));
+    assert!(duo.host.scene().uniform(Some(0)).is_none());
+
+    // Чужие рисунки можно скрыть у себя: свой остаётся, а друг видит всё как видел.
+    let hide = |player: &mut Player, on: bool| {
+        assert!(player
+            .app
+            .set_setting("access", "patterns", Variant::Bool(!on)));
+    };
+    hide(&mut duo.guest, true);
+    assert_eq!(stitches(&mut duo.guest), [false, true]);
+    assert_eq!(stitches(&mut duo.host), [true; 2]);
+    hide(&mut duo.guest, false);
+    assert_eq!(stitches(&mut duo.guest), [true; 2]);
+    // Друзья ушли — своя вышивка на месте.
+    duo.host.scene().part();
+    assert_eq!(stitches(&mut duo.host), [true, false]);
+}
+
+#[test]
+fn a_host_may_open_a_world_without_drawings() {
+    let mut duo = dressed("unsewn", |host, _| host.app.profile.drawings = false);
+    let words = "В этой игре рисунки на котиках выключены";
+    assert!(said(&mut duo.guest, words));
+    for player in [&mut duo.host, &mut duo.guest] {
+        assert_eq!(stitches(player), [false; 2]);
+    }
 }
 
 #[test]

@@ -6,7 +6,7 @@ use super::{Journal, Leaf, Line, CELL, DIM, FRAME, GOLD, HEAD, TEXT, TOLD};
 use crate::{
     render::{blend, Canvas},
     scene::{bag::Area, Scene},
-    text::{self, wrap},
+    text::{self, wrap, PITCH},
     title,
 };
 use mur_glitch_core::{
@@ -152,7 +152,7 @@ impl Scene {
                 Tone::Stars => {
                     let stars = "★".repeat(STARS);
                     leaf.lines.push(Line {
-                        words: format!("{stars} {words}"),
+                        words: format!("{stars} {}", leaf.shown(words)),
                         ink: ink(Tone::Stars),
                         part: Some(Part::Stars(board.stars)),
                         ..Line::default()
@@ -189,10 +189,12 @@ impl Scene {
         }
         for section in &board.sections {
             leaf.gap();
+            let title = leaf.shown(section.title);
+            let note = leaf.shown(&section.note);
             leaf.lines.push(Line {
-                words: format!("{}  {}", section.title, section.note),
+                words: text::cut(&format!("{title}  {note}"), leaf.letters),
                 ink: DIM,
-                part: Some(Part::Head(section.title.chars().count())),
+                part: Some(Part::Head(title.chars().count())),
                 ..Line::default()
             });
             for row in &section.rows {
@@ -212,9 +214,9 @@ impl Scene {
             Some(way) => format!("{} · {way}", row.text),
             None => row.text.clone(),
         };
-        let name = letters.saturating_sub(row.count.chars().count() + 1);
-        let mut lines = vec![(text::cut(&row.name, name), TEXT, None)];
-        let words = wrap(&leaf.labels.line(&words), letters).into_iter();
+        let name = letters.saturating_sub(self.lang.shown(&row.count).chars().count() + 1);
+        let mut lines = vec![(text::cut(&leaf.shown(&row.name), name), TEXT, None)];
+        let words = wrap(&leaf.shown(&words), letters).into_iter();
         lines.extend(words.map(|words| (words, tint(row.mark), None)));
         for from in (0..row.strip.len()).step_by(self.strip_room(letters)) {
             // Значки выше строки: под ними ещё одна.
@@ -324,8 +326,11 @@ impl Scene {
         let board = &self.world.calls.board;
         match board.calls().count() {
             _ if board.is_empty => (String::new(), DIM),
-            0 => ("Заторов нет".into(), DIM),
-            calls => (format!("Нужна лапа: {calls}"), ASKS),
+            0 => (self.lang.shown("Заторов нет").into(), DIM),
+            calls => {
+                let words = format!("Нужна лапа: {calls}");
+                (self.lang.shown(&words).into_owned(), ASKS)
+            }
         }
     }
 
@@ -352,8 +357,9 @@ impl Scene {
                 let [_, r, g, b] = ink.to_be_bytes();
                 canvas.fill(area.rect(), [r, g, b, alpha], (0, 0));
             }
-            let right = x + wide - 4 - text::width(&row.count, big) + big;
-            canvas.label(right, y + 2, big, &row.count, COUNT);
+            let count = self.lang.shown(&row.count);
+            let right = x + wide - 4 - text::width(&count, big) + big;
+            canvas.label(right, y + 2, big, &count, COUNT);
             let middle = y + plan.line();
             draw_mark(canvas, row.mark, (x + 4, middle), big);
             if let Some(item) = row.icon {
@@ -371,7 +377,7 @@ impl Scene {
         };
         let plan = self.shelves();
         let Area(x, y, wide, tall) = plan.page(false);
-        let lines = wrap(words, text::fit(wide / plan.big));
+        let lines = wrap(&self.tell(words), text::fit(wide / plan.big));
         let high = lines.len() as i32 * plan.line() + 4;
         let top = y + tall - plan.turn.1 - 4 - high;
         title::panel(canvas, (x - 4, top, wide + 8, high), GOLD, title::INK);
@@ -409,10 +415,22 @@ impl Scene {
             Part::Ranks => self.draw_ranks(canvas, Area(x, y, wide, tall)),
             Part::Legend(from, count) => {
                 let mut left = x;
-                for &(mark, words) in LEGEND[from..].iter().take(count) {
+                let words = |words: &'static str| self.lang.text(words);
+                let legend = || LEGEND[from..].iter().take(count);
+                let whole: i32 = legend()
+                    .map(|&(_, name)| text::width(words(name), 1) + 4 * PITCH)
+                    .sum();
+                // Перевод длиннее русских слов: не влез в строку — пишем мельче.
+                let big = if whole * big <= wide + 2 * letter {
+                    big
+                } else {
+                    1
+                };
+                let letter = text::width(" ", big);
+                for &(mark, name) in legend() {
                     draw_mark(canvas, mark, (left, y + 7 * big / 2), big);
-                    canvas.label(left + 2 * letter, y, big, words, DIM);
-                    left += text::width(words, big) + 4 * letter;
+                    canvas.label(left + 2 * letter, y, big, words(name), DIM);
+                    left += text::width(words(name), big) + 4 * letter;
                 }
             }
             Part::Row { number, strip, .. } => {
@@ -472,7 +490,8 @@ impl Scene {
         let room = text::width(&score, big);
         canvas.label(right - room, y + 3, big, &score, ink);
         let letters = (right - room - left) / letter - 1;
-        let name = text::cut(&rank.name, letters.max(1) as usize);
+        let name = self.lang.shown(&rank.name);
+        let name = text::cut(&name, letters.max(1) as usize);
         canvas.label(left, y + 3, big, &name, ink);
         let bar = y + 3 + 9 * big;
         canvas.rect(left, bar, right - left, 2 * big, title::BORDER);

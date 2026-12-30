@@ -22,10 +22,11 @@ const CROWN: f64 = -92.;
 const AREA: Rect = Rect::new(-52., -136., 104., 142.);
 
 pub(super) struct Palm {
-    trunk: Rc<Image>,
+    /// Ствол с наклоном вправо и влево.
+    trunks: [Rc<Image>; 2],
     leaves: Image,
     // У пальмы от ДНК зависит только главный цвет нашивки. Ноль — обычная крона.
-    crowns: [OnceCell<Rc<Image>>; 16],
+    crowns: [[OnceCell<Rc<Image>>; 16]; 2],
 }
 
 /// Точка ствола на доле высоты `t`, он чуть изогнут вправо.
@@ -39,35 +40,40 @@ impl Palm {
             let slot = atlas.slot(tile, variant(0, 1, 0));
             Image::from(&atlas.tiles[usize::from(slot)])
         };
+        let trunk = trunk(material(&tile(id::TREE), TRUNK));
+        let left = trunk.mirrored();
         Self {
-            trunk: Rc::new(trunk(material(&tile(id::TREE), TRUNK))),
+            trunks: [trunk, left].map(Rc::new),
             leaves: tile(id::LEAVES),
             crowns: Default::default(),
         }
     }
 
-    /// Угол картинок от корня, ствол и крона.
-    pub fn parts(&self, dna: i64) -> (Vec2, &Rc<Image>, &Rc<Image>) {
+    /// Угол картинок от корня, ствол и крона. `is_left` — пальма наклонилась влево.
+    pub fn parts(&self, dna: i64, is_left: bool) -> (Vec2, &Rc<Image>, &Rc<Image>) {
         let corner = Vec2::new(AREA.x.into(), AREA.y.into());
         let color = (dna & 15) as usize;
-        let image = self.crowns[color].get_or_init(|| {
+        let side = usize::from(is_left);
+        let image = self.crowns[side][color].get_or_init(|| {
             let (leaf, vein) = if color == 0 {
                 (LEAF, VEIN)
             } else {
                 let tones = dna::leaf(dna);
                 (tones[2], tones[4])
             };
-            Rc::new(crown(material(&self.leaves, leaf), leaf, vein))
+            let crown = crown(material(&self.leaves, leaf), leaf, vein);
+            Rc::new(if is_left { crown.mirrored() } else { crown })
         });
-        (corner, &self.trunk, image)
+        (corner, &self.trunks[side], image)
     }
 
-    pub fn draw(&self, canvas: &mut Canvas, plant: &Plant) {
+    pub fn draw(&self, canvas: &mut Canvas, plant: &Plant, is_left: bool) {
         shadow(canvas, plant, 40.);
-        let (corner, trunk, crown) = self.parts(plant.dna);
+        let (corner, trunk, crown) = self.parts(plant.dna, is_left);
         canvas.picture(trunk, corner, Rgba::WHITE);
         canvas.picture(crown, corner.offset(plant.sway, 0.), Rgba::WHITE);
-        let top = Vec2::new(plant.sway, CROWN).offset(bend(1.).x(), 6.);
+        let lean = if is_left { -bend(1.).x() } else { bend(1.).x() };
+        let top = Vec2::new(plant.sway, CROWN).offset(lean, 6.);
         for k in 0..plant.fruit {
             let nut = top.offset(-5. + k as f64 * 5., (k % 2) as f64 * 2.);
             canvas.circle(nut, 3.5, edge(NUT));

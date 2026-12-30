@@ -49,8 +49,8 @@ JOBS = max(1, (os.cpu_count() or 1) // (1 if IN_CI else 2))
 # времени, а по списку, долгие попадают в одну часть.
 SECONDS = {
     130: "phantom raid fair load",
-    105: "mates rooms mail fish farm_board flask rest",
-    80: "potion blast kitten toy worm clockwork farm_goal splash cabin paw",
+    105: "mates rooms mail fish farm_board flask rest keeper",
+    80: "potion blast kitten toy worm clockwork farm_goal splash cabin paw pack",
     68: "folk birds paws siege crater mur graves rainbow stall ninja play wild",
     50: "wings scheme ski terminal work cable now hero knock voyage registry climb strange away",
 }

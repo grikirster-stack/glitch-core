@@ -4,7 +4,7 @@
 use crate::{problem, scene::Scene, screen::Device, worlds, App};
 use mur_glitch_core::{
     daily::Date,
-    world::{GameWorld, Record},
+    world::{Chart, GameWorld, Record},
 };
 use std::{
     fs::{self, File},
@@ -21,6 +21,10 @@ const LATER: u32 = 60 * SOON;
 const RULE: &str = "|---|---|\n";
 /// Столько знаков записи уходит в письмо: длиннее телефон не передаст.
 const LETTER: usize = 60_000;
+/// Как читать карты пути: они лежат рядом с записью, а под сводкой — ссылки на них.
+const PATH: &str = "\n## Путь\n\n\
+    От синего в начале к красному в конце. Зелёный квадрат — откуда вышел, жёлтый — где строил, \
+    красный крестик — где погиб. В тёмных местах ещё не был.\n";
 
 /// Прогон, который сейчас пишется.
 pub(crate) struct Diary {
@@ -39,10 +43,16 @@ pub(crate) struct Diary {
     left: Option<i64>,
     /// Сколько секунд игру не трогали на прошлом шаге.
     still: f64,
+    /// Рисовать ли карты пути. С телефона уходит один текст, там они ни к чему.
+    has_maps: bool,
+    /// Как быстро рисовались кадры. Считают их с запуска игры.
+    speed: String,
+    /// Ссылки на карты, которые уже нарисованы.
+    path: String,
 }
 
 impl Diary {
-    fn new(record: Record, folder: PathBuf, stamp: &str, head: String) -> Self {
+    fn new(record: Record, folder: PathBuf, stamp: &str, head: String, has_maps: bool) -> Self {
         Self {
             record,
             folder,
@@ -53,6 +63,9 @@ impl Diary {
             stale: 0,
             left: None,
             still: 0.,
+            has_maps,
+            speed: String::new(),
+            path: String::new(),
         }
     }
 
@@ -73,7 +86,7 @@ impl Diary {
         self.stale += 1;
         let due = if self.rows.is_empty() { LATER } else { SOON };
         if self.stale >= due {
-            self.store(scene.world());
+            self.store(scene.world(), false);
         }
     }
 
@@ -109,25 +122,29 @@ impl Diary {
         self.record.finish(words);
         self.take_lines();
         if self.file.is_some() {
-            self.store(world);
+            self.store(world, true);
         }
     }
 
     /// Не вышло — строки подождут следующего раза, а игре диск не помеха.
-    fn store(&mut self, world: &GameWorld) {
+    fn store(&mut self, world: &GameWorld, draws: bool) {
         self.stale = 0;
-        let _ = self.write(world);
+        let _ = self.write(world, draws && self.has_maps);
     }
 
-    /// Дописать новые строки, а под ними — сводку.
-    fn write(&mut self, world: &GameWorld) -> io::Result<()> {
+    /// Дописать новые строки, а под ними — сводку, скорость и ссылки на карты.
+    fn write(&mut self, world: &GameWorld, draws: bool) -> io::Result<()> {
         let file = match &mut self.file {
             Some(file) => file,
-            None => self.file.insert(create(&self.folder, &self.name)?),
+            None => self.file.insert(create(&self.folder, &mut self.name)?),
         };
+        if draws {
+            self.path = draw(&self.record.charts(world), &self.folder, &self.name);
+        }
         let summary = self.record.summary(world);
         file.seek(SeekFrom::Start(self.end))?;
-        file.write_all(format!("{}\n{summary}\n", self.rows).as_bytes())?;
+        let tail = [self.speed.as_str(), &self.path].concat();
+        file.write_all(format!("{}\n{summary}\n{tail}", self.rows).as_bytes())?;
         // Прежняя сводка могла быть длиннее.
         let end = file.stream_position()?;
         file.set_len(end)?;
@@ -138,20 +155,38 @@ impl Diary {
 }
 
 /// Файл нового прогона. Два начались в одну секунду — у второго в имени ещё и номер.
-fn create(folder: &Path, name: &str) -> io::Result<File> {
+fn create(folder: &Path, name: &mut String) -> io::Result<File> {
     fs::create_dir_all(folder)?;
+    let stamp = name.clone();
     let mut number = 1;
     loop {
-        let file = match number {
-            1 => format!("{name}.md"),
-            _ => format!("{name}_{number}.md"),
-        };
-        let file = folder.join(file);
+        let file = folder.join(format!("{name}.md"));
         match File::options().write(true).create_new(true).open(file) {
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                number += 1;
+                *name = format!("{stamp}_{number}");
+            }
             other => return other,
         }
     }
+}
+
+/// Положить карты рядом с записью `name` и вернуть её раздел о них. Не записалась — нет и ссылки.
+fn draw(charts: &[Chart], folder: &Path, name: &str) -> String {
+    let mut words = String::new();
+    for (Chart { place, file }, number) in charts.iter().zip(1..) {
+        let map = match number {
+            1 => format!("{name}_map.png"),
+            _ => format!("{name}_map_{number}.png"),
+        };
+        if fs::write(folder.join(&map), file).is_ok() {
+            words += &format!("\n**{place}**\n\n![{place}]({map})\n");
+        }
+    }
+    if !words.is_empty() {
+        words.insert_str(0, PATH);
+    }
+    words
 }
 
 /// Имя последней записи: оно начинается со времени, и последняя по алфавиту — самая новая.
@@ -246,40 +281,56 @@ impl App {
             (false, false) => "",
         };
         let tale = Record::tale(world).map(|tale| format!("- история: {tale}\n"));
-        let hands = match self.device {
-            Device::Keys => "клавиатурой и мышью",
-            Device::Touch => "пальцами",
-            Device::Gamepad => "геймпадом",
-        };
+        let hands = self.hands();
         let (stamp, (wide, tall)) = (stamp(worlds::unix_now() + self.zone), self.frame.size);
         let head = [
             format!("# Прогон {stamp}\n\n"),
             format!("- игра: {}; {place}\n", problem::version()),
             format!("- режим: {mode}{net}\n"),
+            format!("- на чём играют: {}\n", problem::machine()),
             format!("- экран: кадр {wide}×{tall}; играет {hands}\n"),
             tale.unwrap_or_default(),
             "- ниже — что происходило по минутам, в конце — сводка\n\n".into(),
             format!("| время | событие |\n{RULE}"),
         ];
         let record = Record::new(scene.map_to_save());
-        Diary::new(record, self.records_folder(), &stamp, head.concat())
+        let has_maps = self.home != Device::Touch;
+        Diary::new(
+            record,
+            self.records_folder(),
+            &stamp,
+            head.concat(),
+            has_maps,
+        )
     }
 
     /// Окно ушло из-под рук или игру закрывают. `is_hidden` — игрок её больше не видит. Дальше систему могут
     /// и выключить, так что пишем сразу.
     pub(crate) fn rest_diary(&mut self, is_hidden: bool) {
+        let speed = self.speed();
         if let (Some(diary), Some(scene)) = (&mut self.diary, &self.scene) {
+            diary.speed = speed;
             if is_hidden {
                 diary.leave();
             }
-            diary.store(scene.world());
+            diary.store(scene.world(), is_hidden);
         }
     }
 
     /// Мир закрывается: последняя строка и сводка.
     pub(crate) fn close_diary(&mut self, words: &str) {
-        if let (Some(diary), Some(scene)) = (self.diary.take(), &self.scene) {
+        let speed = self.speed();
+        if let (Some(mut diary), Some(scene)) = (self.diary.take(), &self.scene) {
+            diary.speed = speed;
             diary.finish(words, scene.world());
+        }
+    }
+
+    /// Раздел записи о том, как быстро рисовались кадры.
+    fn speed(&self) -> String {
+        match &self.meter.borrow().summary()[..] {
+            [] => String::new(),
+            [head, rows @ ..] => format!("\n{head}\n\n- {}\n", rows.join("\n- ")),
         }
     }
 }

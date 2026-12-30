@@ -170,7 +170,7 @@ impl App {
         let Some(page) = &self.page else { return };
         let (seed, biome) = page
             .map()
-            .map(|map| (map.seed, map.biome))
+            .map(|map| (map.land.seed, map.land.biome))
             .unwrap_or((SEEDS[0], Biome::Meadow));
         // Сняли палец с карты, но ждём отпускания клавиши, открывшей окно.
         self.controller.mute_all();
@@ -231,7 +231,8 @@ impl App {
             }
             Action::Save | Action::Down if card.can_create() => {
                 card.error = None;
-                card.entry = Some(Editor::workshop(&card.text));
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                card.entry = Some(Editor::workshop(&card.text, lang));
             }
             Action::Bag if card.can_create() => card.roll(),
             Action::Close | Action::Atlas | Action::Jump | Action::WorkshopClock => {
@@ -329,6 +330,12 @@ impl App {
         scene.say(&format!("Край: {biome} · мир № {}", land.seed));
     }
 
+    /// Есть ли здесь клавиша с буквой: место у них своё, и среди кнопок страницы их нет.
+    pub(crate) fn on_workshop_key(&self, x: i32, y: i32) -> bool {
+        let entry = self.workshop.as_ref().and_then(|card| card.entry.as_ref());
+        entry.is_some_and(|entry| entry.hit(x, y).is_some())
+    }
+
     pub(crate) fn tap_workshop(&mut self, x: i32, y: i32, fresh: bool) -> bool {
         let hit = |[u, v, w, h]: [i32; 4]| (u..u + w).contains(&x) && (v..v + h).contains(&y);
         if let Some(card) = &mut self.workshop {
@@ -396,9 +403,13 @@ impl App {
             return;
         };
         let pointer = self.atlas_pointer();
+        pointer.cover();
         if let Some(entry) = &card.entry {
-            let at = pointer.0.and_then(|(x, y)| entry.hit(x, y));
-            entry.draw(c, at.is_none() && self.device != Device::Touch, at, false);
+            let pressed = self.lights.at();
+            let at = pressed.or(pointer.at);
+            let at = at.and_then(|(x, y)| entry.hit(x, y));
+            let is_framed = at.is_none() && self.device != Device::Touch;
+            entry.draw(c, is_framed, at, pressed.is_some());
             return;
         }
         let over = |[x, y, w, h]: [i32; 4]| pointer.over((x, y, w, h));

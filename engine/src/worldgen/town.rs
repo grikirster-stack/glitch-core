@@ -4,37 +4,61 @@
 
 use super::{hidden::HALF, Area, Cell, Machine, World, CAMP, H, W};
 use crate::{
-    catalog::{Catalog, Item, Machine as Kind, Place, Tile},
+    catalog::{Item, Machine as Kind, Names, Place, Tile},
     clockwork::Tape,
     godot::Variant,
     inventory::{stow, Stack},
+    keeper::{Charter, Port},
+    state::State,
     terrain::tile::{AIR, DIRT, GRASS, STEEL},
 };
-use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, string::String, sync::Arc, vec::Vec};
+use core::mem::replace;
 
-/// Что файл мира велит построить.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// Что файл мира велит построить и кто за этим смотрит.
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub(crate) struct Builds {
-    list: Vec<Build>,
-    keeper: Option<Keeper>,
+    pub list: Vec<Build>,
+    pub charter: Option<Charter>,
+}
+
+/// Что из этого встало и где: по порядку построек файла. `None` — такой не нашлось места.
+#[derive(Clone, Debug, Default, PartialEq, State)]
+pub(crate) struct Town {
+    pub builds: Builds,
+    pub stood: Vec<Option<Area>>,
+    /// Где стоит котолёт порта. Доска его склада помнит это и сама, но ей бывает негде встать.
+    pub port: Option<Cell>,
+}
+
+/// Что встало в мире, где уже живут.
+#[derive(Default)]
+pub(crate) struct Late {
+    pub machines: Vec<(Cell, Machine)>,
+    /// Клетки, которые ради этого сменились.
+    pub cells: Vec<(Cell, u8)>,
 }
 
 /// Постройка-рисунок.
-#[derive(Clone, Debug, PartialEq)]
-struct Build {
-    name: String,
+#[derive(Clone, Debug, PartialEq, State)]
+pub(crate) struct Build {
+    pub name: String,
     /// На сколько клеток её середина правее лагеря.
     x: i32,
     stand: Stand,
     /// Высота земли, на которую рассчитывал автор.
     ground: i32,
     wide: i32,
-    rows: Vec<Vec<Dot>>,
+    pub rows: Vec<Vec<Dot>>,
+    /// Из чего она: все блоки её легенды.
+    pub blocks: Vec<Tile>,
     chest: Vec<Stack>,
+    /// Мячик её площадки: его выкатывает сосед.
+    pub ball: Option<Item>,
 }
 
 /// Стоит на земле, висит над ней или лежит под ней — на столько клеток.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 enum Stand {
     Ground,
     Sky(i32),
@@ -42,34 +66,13 @@ enum Stand {
 }
 
 /// Клетка рисунка.
-#[derive(Clone, Debug, PartialEq)]
-enum Dot {
+#[derive(Clone, Debug, PartialEq, State)]
+pub(crate) enum Dot {
     /// Остаётся какой была.
     Keep,
     Tile(u8),
     Chest,
     Machine(Kind, Vec<(String, Variant)>),
-}
-
-/// Сосед: где его пост и порт.
-#[derive(Clone, Debug, PartialEq)]
-struct Keeper {
-    at: Option<Cell>,
-    x: Option<i32>,
-    /// Какие постройки он держит. Пусто — все.
-    keeps: Vec<String>,
-    /// А эти соберёт сам, когда придёт их время: в новом мире на их месте только ровная площадка.
-    library: Vec<String>,
-    stock: Vec<Stack>,
-    kit: i64,
-    port: Option<Port>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-struct Port {
-    at: Option<Cell>,
-    x: Option<i32>,
-    board: Option<Cell>,
 }
 
 /// Пределы файла мира (`WorldPack.MAX_*`).
@@ -78,7 +81,6 @@ const WIDE: usize = 48;
 const BUILDS: usize = 12;
 const MACHINES: usize = 48;
 const SETTINGS: usize = 8;
-const STOCK: usize = 22;
 const SLOTS: usize = 24;
 /// Что можно нарисовать в постройке (`WorldPack.MACHINES_OK`).
 const DRAWN: [Kind; 27] = [
@@ -119,17 +121,17 @@ const SKY: i32 = 14;
 /// Глубже стольких клеток под площадкой не подсыпают.
 const FILL: i32 = 12;
 
-fn cut(text: &str, most: usize) -> String {
+pub(crate) fn cut(text: &str, most: usize) -> String {
     text.trim().chars().take(most).collect()
 }
 
-fn whole(part: &Variant, key: &str, usual: i64, range: (i32, i32)) -> i32 {
+pub(crate) fn whole(part: &Variant, key: &str, usual: i64, range: (i32, i32)) -> i32 {
     let number = part.int(key, usual);
     number.clamp(range.0.into(), range.1.into()) as i32
 }
 
 /// Точная клетка `[x, y]`.
-fn exact(part: &Variant, key: &str) -> Option<Cell> {
+pub(crate) fn exact(part: &Variant, key: &str) -> Option<Cell> {
     let [x, y] = part.get(key)?.as_array()? else {
         return None;
     };
@@ -141,25 +143,26 @@ fn exact(part: &Variant, key: &str) -> Option<Cell> {
 }
 
 /// Сколько клеток от лагеря. Не названо — `None`.
-fn aside(part: &Variant) -> Option<i32> {
+pub(crate) fn aside(part: &Variant) -> Option<i32> {
     let x = part.get("x")?.as_float()?;
     Some(x.clamp(-300., 300.) as i32)
 }
 
 /// `[["ПРЕДМЕТ", сколько], …]`, не больше `most` строк. `None` — такого предмета нет.
-pub(crate) fn stacks(list: &[Variant], most: usize) -> Option<Vec<Stack>> {
+pub(crate) fn stacks(list: &[Variant], most: usize, names: Names) -> Option<Vec<Stack>> {
     let line = |line: &Variant| {
         let [item, count] = line.as_array()? else {
             return None;
         };
-        let item = Item::from_key(item.as_str()?).or_else(|| Item::dropped(item.as_str()?))?;
+        let item = item.as_str()?;
+        let item = names.item(item).or_else(|| Item::dropped(item))?;
         Some(Stack::new(item, count.as_int()?.clamp(1, 999) as u32))
     };
     list.iter().take(most).map(line).collect()
 }
 
 /// Машина рисунка: её вид и поля записи — поворот и настройки (`WorldPack._machine_spec`).
-fn machine(spec: &Variant) -> Option<Dot> {
+fn machine(spec: &Variant, names: Names) -> Option<Dot> {
     let item = Item::from_key(spec.text("item", ""))?;
     let Place::Machine(kind) = item.place() else {
         return None;
@@ -175,7 +178,7 @@ fn machine(spec: &Variant) -> Option<Dot> {
         let value = match (key, &value) {
             // Лента и образец груза записаны словами.
             ("tape", Variant::String(words)) => Tape::from_words(words)?.numbers().collect(),
-            ("want", Variant::String(item)) => i64::from(Item::from_key(item)?.0).into(),
+            ("want", Variant::String(item)) => i64::from(names.item(item)?.0).into(),
             (_, Variant::Float(n)) if *n == f64::from(*n as i32) => i64::from(*n as i32).into(),
             (_, Variant::Array(list)) => {
                 let numbers = list.iter().map(Variant::as_int);
@@ -189,7 +192,7 @@ fn machine(spec: &Variant) -> Option<Dot> {
 }
 
 impl Build {
-    fn read(saved: &Variant, number: usize) -> Option<Self> {
+    fn read(saved: &Variant, number: usize, names: Names) -> Option<Self> {
         let unnamed = alloc::format!("постройка {}", number + 1);
         let rows: Vec<&str> = saved
             .list("rows")
@@ -208,11 +211,11 @@ impl Build {
                 key.chars().eq([sign])
             });
             match known {
-                Some((_, spec @ Variant::Dictionary(_))) => machine(spec),
+                Some((_, spec @ Variant::Dictionary(_))) => machine(spec, names),
                 Some((_, value)) => match value.as_str()? {
                     "keep" => Some(Dot::Keep),
                     "chest" => Some(Dot::Chest),
-                    tile => Tile::from_key(tile).map(|tile| Dot::Tile(tile.0)),
+                    tile => names.tile(tile).map(|tile| Dot::Tile(tile.0)),
                 },
                 None if sign == ' ' => Some(Dot::Keep),
                 None if sign == '.' => Some(Dot::Tile(AIR)),
@@ -226,6 +229,8 @@ impl Build {
             return None;
         }
         let depth = whole(saved, "depth", 12, (0, 60));
+        let block = |(_, value): &(Variant, Variant)| names.tile(value.as_str()?);
+        let ball = names.item(saved.text("ball", ""));
         Some(Self {
             name: cut(saved.text("name", &unnamed), 40),
             x: whole(saved, "x", 40, (-300, 300)),
@@ -237,62 +242,26 @@ impl Build {
             ground: whole(saved, "ground", 0, (0, 160)),
             wide: wide as i32,
             rows,
-            chest: stacks(saved.list("chest"), 8)?,
+            blocks: legend.iter().filter_map(block).collect(),
+            chest: stacks(saved.list("chest"), 8, names)?,
+            ball: ball.filter(|&ball| matches!(ball, Item::BALL | Item::BASKETBALL)),
         })
-    }
-}
-
-impl Keeper {
-    /// `None` — имени нет, и соседа тоже.
-    fn read(saved: &Variant, builds: &[Build]) -> Option<Self> {
-        let names = |key| -> Option<Vec<String>> {
-            let names = saved.list(key).iter().map(|name| {
-                let name = cut(name.as_str()?, 40);
-                let is_known = builds.iter().any(|build| build.name == name);
-                is_known.then_some(name)
-            });
-            names.collect()
-        };
-        let port = saved
-            .get("port")
-            .filter(|port| port.as_dictionary().is_some());
-        let (mut keeps, library) = (names("keeps")?, names("library")?);
-        if !keeps.is_empty() {
-            keeps.extend(library.iter().cloned());
-        }
-        Some(Self {
-            at: exact(saved, "at"),
-            x: aside(saved),
-            keeps,
-            library,
-            stock: stacks(saved.list("stock"), STOCK)?,
-            kit: whole(saved, "kit", 0, (0, 99)).into(),
-            port: port.map(|port| Port {
-                at: exact(port, "at"),
-                x: aside(port),
-                board: exact(port, "board"),
-            }),
-        })
-    }
-
-    fn holds(&self, name: &str) -> bool {
-        self.keeps.is_empty() || self.keeps.iter().any(|kept| kept == name)
     }
 }
 
 impl Builds {
     /// Разделы `structures` и `keeper`. `None` — в них то, чего здесь не построить.
-    pub fn read(file: &Variant) -> Option<Self> {
+    pub fn read(file: &Variant, names: Names) -> Option<Self> {
         let builds = file.list("structures").iter().take(BUILDS).zip(0..);
-        let list = builds.map(|(saved, number)| Build::read(saved, number));
+        let list = builds.map(|(saved, number)| Build::read(saved, number, names));
         let list: Vec<Build> = list.collect::<Option<_>>()?;
         let keeper = file.get("keeper");
         let keeper = keeper.filter(|keeper| !keeper.text("name", "").trim().is_empty());
-        let keeper = match keeper {
-            Some(saved) => Some(Keeper::read(saved, &list)?),
+        let charter = match keeper {
+            Some(saved) => Some(Charter::read(saved, &list, names)?),
             None => None,
         };
-        Some(Self { list, keeper })
+        Some(Self { list, charter })
     }
 }
 
@@ -321,31 +290,96 @@ fn around(want: i32, side: i32) -> impl Iterator<Item = i32> {
 }
 
 impl World {
-    pub(super) fn place_town(&mut self, builds: &Builds) {
+    /// Отрезки столбцов, где чужое не строят и не копают: лагерь и деревня (`World._pack_keepout`).
+    pub(crate) fn closed(&self) -> Vec<(i32, i32)> {
         let mut closed = Vec::from([(CAMP - 20, CAMP + 20)]);
         if let Some(village) = &self.village {
             closed.push((village.cell.x - HALF - 3, village.cell.x + HALF + 4));
         }
+        closed
+    }
+
+    /// Построить всё, что назвал файл мира.
+    pub(super) fn place_town(&mut self, builds: Builds) -> Town {
         let mut site = Site {
             stood: Vec::new(),
-            closed,
+            closed: self.closed(),
             post: None,
         };
+        let (mut stood, mut port) = (Vec::new(), None);
         for build in &builds.list {
-            if let Some(area) = self.place_build(build, builds.keeper.as_ref(), &site) {
-                site.stood.push((&build.name, area));
-            }
+            let area = self.place_build(build, builds.charter.as_ref(), &site);
+            site.stood.extend(area.map(|area| (&build.name[..], area)));
+            stood.push(area);
         }
-        if let Some(keeper) = &builds.keeper {
+        if let Some(keeper) = &builds.charter {
             site.post = self.place_post(keeper, &site);
-            if let Some(port) = &keeper.port {
-                self.place_port(port, &site);
-            }
+            let wanted = keeper.port.as_ref();
+            port = wanted.and_then(|port| self.place_port(port, &site, true));
+        }
+        Town {
+            stood,
+            port,
+            builds,
         }
     }
 
+    /// Соседа или порт дописали в файл мира, когда в нём уже жили (`World.ensure_keeper`, `ensure_port`): ставим их сейчас
+    /// и ничего не ровняем. `tiles` и `taken` — клетки и постройки этого мира, у порта его доска помнит, где котолёт.
+    pub(crate) fn place_late(&mut self, tiles: &[u8], taken: Vec<(Cell, Machine)>) -> Late {
+        let Some(town) = self.town.clone() else {
+            return Late::default();
+        };
+        let Some(keeper) = &town.builds.charter else {
+            return Late::default();
+        };
+        let post = taken.iter().find_map(|(cell, machine)| {
+            matches!(machine, Machine::Drawn(Kind::KeeperPost, _)).then_some(*cell)
+        });
+        let is_port = |(_, machine): &(Cell, Machine)| matches!(machine, Machine::Drawn(Kind::Storage, fields) if !fields.is_empty());
+        let port = keeper.port.as_ref();
+        let port = port.filter(|_| !taken.iter().any(is_port));
+        if post.is_some() && port.is_none() {
+            return Late::default();
+        }
+        let known = taken.len();
+        let fresh = (
+            replace(&mut self.tiles, tiles.into()),
+            replace(&mut self.machines, taken),
+        );
+        let stood = town.builds.list.iter().zip(&town.stood);
+        let stood = stood.filter_map(|(build, area)| Some((&build.name[..], (*area)?)));
+        let mut site = Site {
+            stood: stood.collect(),
+            closed: self.closed(),
+            post,
+        };
+        if post.is_none() {
+            site.post = self.place_post(keeper, &site);
+        }
+        if let Some(port) = port {
+            let port = self.place_port(port, &site, false);
+            self.town = Some(Arc::new(Town {
+                port,
+                ..Town::clone(&town)
+            }));
+        }
+        let changed = self.tiles.iter().zip(tiles).zip(0..);
+        let changed = changed.filter(|((now, was), _)| now != was);
+        let changed = changed.map(|((&now, _), i)| {
+            let cell = Cell { x: i % W, y: i / W };
+            (cell, now)
+        });
+        let late = Late {
+            cells: changed.collect(),
+            machines: self.machines.split_off(known),
+        };
+        (self.tiles, self.machines) = fresh;
+        late
+    }
+
     fn is_solid(&self, x: i32, y: i32) -> bool {
-        Tile(self.tile(x, y)).is_solid()
+        Tile(self.tile(x, y)).is_solid(&self.blocks)
     }
 
     fn is_empty(&self, cell: Cell) -> bool {
@@ -359,7 +393,12 @@ impl World {
     }
 
     /// Постройка отъезжает к ближнему свободному месту. `None` — не встала.
-    fn place_build(&mut self, build: &Build, keeper: Option<&Keeper>, site: &Site) -> Option<Area> {
+    fn place_build(
+        &mut self,
+        build: &Build,
+        keeper: Option<&Charter>,
+        site: &Site,
+    ) -> Option<Area> {
         let (wide, tall) = (build.wide, build.rows.len() as i32);
         let fits = |&x: &i32| x >= 3 && x + wide <= W - 3 && site.is_free(x, wide);
         let left = around(CAMP + build.x - wide / 2, 1).find(fits)?;
@@ -437,7 +476,7 @@ impl World {
     }
 
     /// Пост соседа и его сундук — рядом на одном полу.
-    fn place_post(&mut self, keeper: &Keeper, site: &Site) -> Option<Cell> {
+    fn place_post(&mut self, keeper: &Charter, site: &Site) -> Option<Cell> {
         let mine = site.stood.iter().find(|(name, _)| keeper.holds(name));
         let want = match (keeper.at, keeper.x) {
             (Some(at), _) => at.x,
@@ -458,7 +497,7 @@ impl World {
         let fields = fields.map(|(key, value)| (key.to_owned(), value));
         self.place_machine(post, Machine::Drawn(Kind::KeeperPost, fields.into()));
         // Запас раскладывают по ячейкам, как положил бы котик.
-        let (catalog, mut slots) = (Catalog::new(self.biome), [Stack::EMPTY; SLOTS]);
+        let (catalog, mut slots) = (self.catalog(), [Stack::EMPTY; SLOTS]);
         for &parcel in &keeper.stock {
             stow(&catalog, &mut slots, parcel);
         }
@@ -476,7 +515,15 @@ impl World {
         Some(post)
     }
 
-    fn port_spot(&self, port: &Port, site: &Site) -> Option<Cell> {
+    /// Обжитая земля под котолёт: твёрдый пол в три клетки, а над ним ни блока, ни постройки.
+    fn is_pad(&self, at: Cell) -> bool {
+        (at.x - 1..=at.x + 1).all(|x| {
+            let mut above = (at.y - ROCKET..=at.y).map(|y| Cell { x, y });
+            self.is_solid(x, at.y + 1) && above.all(|cell| self.is_empty(cell))
+        })
+    }
+
+    fn port_spot(&self, port: &Port, site: &Site, is_new: bool) -> Option<Cell> {
         if let Some(at) = port.at {
             return Some(Cell {
                 x: at.x.clamp(4, W - 5),
@@ -507,17 +554,32 @@ impl World {
                     .any(|&y| Tile(self.tile(x, y)).is_liquid())
             };
             let fits = (ROCKET + SKY..=H - 5).contains(&y) && !(from..from + span).any(is_wet);
-            fits.then_some(Cell { x, y })
+            let at = Cell { x, y };
+            (fits && (is_new || self.is_pad(at))).then_some(at)
         })
     }
 
-    /// Площадка из плит под котолётом, доска склада и сундук для билета.
-    fn place_port(&mut self, port: &Port, site: &Site) {
-        let Some(at) = self.port_spot(port, site) else {
-            return;
-        };
+    /// Площадка под котолётом, доска склада и сундук для билета. В новом мире площадка из плит, и небо над ней чистое, а в
+    /// обжитом — только пол под самим котолётом и место его корпуса.
+    fn place_port(&mut self, port: &Port, site: &Site, is_new: bool) -> Option<Cell> {
+        let at = self.port_spot(port, site, is_new)?;
         let ground = at.y + 1;
-        for x in at.x - PORT.0..=at.x + PORT.1 {
+        let pad = if is_new {
+            at.x - PORT.0..at.x + PORT.1 + 1
+        } else {
+            for x in at.x - 1..=at.x + 1 {
+                if !self.is_solid(x, ground) {
+                    self.set(x, ground, STEEL);
+                }
+                for y in (at.y - ROCKET).max(0)..ground {
+                    if self.machine(Cell { x, y }).is_none() {
+                        self.set(x, y, AIR);
+                    }
+                }
+            }
+            0..0
+        };
+        for x in pad {
             for y in (ground - ROCKET - SKY).max(2)..ground {
                 self.set(x, y, AIR);
             }
@@ -570,5 +632,6 @@ impl World {
                 chest,
             );
         }
+        Some(at)
     }
 }

@@ -2,6 +2,7 @@
 //! даже если следующий такт логики ещё не наступил (scripts/ui/neuron_panel.gd).
 use super::{
     draw::{CELL, DIM, GOOD, PAPER, TEXT},
+    press,
     steer::nearest,
     Area, Scene,
 };
@@ -29,6 +30,8 @@ const OFF: u32 = 0x545566;
 /// граней остаётся зазор, в том числе у углов.
 const WEIGHT: (i32, i32) = (82, 63);
 const MINUS: u32 = 0xff7760;
+/// Стороны, как в `Neuron::SIDE_NAME`, но одним словом и на других языках: у схемы мало места.
+const SIDES: [&str; 4] = ["Справа", "Снизу", "Слева", "Сверху"];
 const HELP: &str =
     "Ошибся нейрон? Нажми, как было надо. Веса горящих входов и порог сдвинутся на 1.";
 
@@ -124,6 +127,11 @@ impl Scene {
         Some((cell, self.world.neuron(cell)?, Layout::new(self.shape)))
     }
 
+    pub(super) fn neuron_under(&self) -> Option<press::Button> {
+        let (_, neuron, layout) = self.neuron_layout()?;
+        press::button_at(self.pointer, layout.buttons(&neuron))
+    }
+
     pub(super) fn press_neuron(&mut self) {
         let Some((cell, n, layout)) = self.neuron_layout() else {
             self.neuron = None;
@@ -182,10 +190,10 @@ impl Scene {
         let layout = Layout::new(self.shape);
         let Area(x, y, w, h) = layout.frame;
         title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
-        canvas.label(
-            x + 13,
-            y + 13,
+        canvas.say(
+            (x + 13, y + 13),
             2,
+            w - 80,
             "Нейрон — перцептрон Розенблатта",
             title::MINT,
         );
@@ -220,7 +228,7 @@ impl Scene {
         } else {
             (panel.note.as_str(), LIT)
         };
-        let lines = wrap(hint, text::fit(w - 24));
+        let lines = wrap(&self.tell(hint), text::fit(w - 24));
         for (i, line) in lines.iter().enumerate() {
             canvas.label(
                 x + 12,
@@ -230,24 +238,33 @@ impl Scene {
                 ink,
             );
         }
-        let way = match self.device {
-            Device::Keys => self.labels().line("ЛКМ по кнопкам    E / Esc — закрыть"),
-            Device::Gamepad => "Крестовина — выбрать    A — нажать    B — закрыть".into(),
-            Device::Touch => "Тап по кнопкам    × — закрыть".into(),
-        };
-        canvas.label(x + 12, y + h - 13, 1, &way, DIM);
+        let way = self.tell(match self.device {
+            Device::Keys => "ЛКМ по кнопкам    E / Esc — закрыть",
+            Device::Gamepad => "Крестовина — выбрать    A — нажать    B — закрыть",
+            Device::Touch => "Тап по кнопкам    × — закрыть",
+        });
+        canvas.say((x + 12, y + h - 13), 1, w - 24, &way, DIM);
     }
 }
 
-fn label(c: &mut Canvas, area: Area, size: i32, words: &str, ink: u32) {
+fn label(c: &mut Canvas, area: Area, big: i32, words: &str, ink: u32) {
     let (x, y) = area.middle();
+    let words = c.lang.shown(words);
+    let (size, words) = text::squeeze(&words, big, area.2 - 4);
     c.label(
-        x - text::width(words, size) / 2,
+        x - text::width(&words, size) / 2,
         y - 7 * size / 2,
         size,
-        words,
+        &words,
         ink,
     );
+}
+
+/// Слово у провода схемы, посередине этой точки и не левее `left`.
+fn tag(c: &mut Canvas, (x, y): (i32, i32), left: i32, words: &str, ink: u32) {
+    let words = c.lang.shown(words);
+    let start = (x - text::width(&words, 1) / 2).max(left);
+    c.label(start, y - 3, 1, &words, ink);
 }
 
 fn signed(v: i32) -> String {
@@ -286,26 +303,16 @@ fn diagram(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
                 );
             }
             let (u, v) = (x + dx * 68 + dy.abs() * 27, y + dy * 63 + dx.abs() * 13);
-            label(
-                c,
-                Area(u - 24, v - 6, 48, 12),
-                1,
-                "Выход",
-                if n.firing { FIRE } else { DIM },
-            );
+            let ink = if n.firing { FIRE } else { DIM };
+            tag(c, (u, v), x - 157, "выход", ink);
             continue;
         }
         for k in [9, 7, 5] {
             c.rect(a - k, b - (14 - k), k * 2 + 1, (14 - k) * 2 + 1, light);
         }
         let (u, v) = (a + dx * 21, b + if dy < 0 { -15 } else { 15 });
-        label(
-            c,
-            Area(u - 22, v - 6, 44, 12),
-            1,
-            Neuron::SIDE_NAME[side],
-            if n.input_lit(side) { LIT } else { DIM },
-        );
+        let ink = if n.input_lit(side) { LIT } else { DIM };
+        tag(c, (u, v), x - 157, SIDES[side], ink);
         let weight = n.weights[side];
         let ink = if weight > 0 {
             GOOD
@@ -342,17 +349,20 @@ fn report(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
         .input_sides()
         .into_iter()
         .filter(|&side| n.input_lit(side))
-        .map(|side| format!("{} {}", Neuron::SIDE_NAME[side], signed(n.weights[side])))
+        .map(|side| {
+            let name = c.lang.shown(SIDES[side]);
+            format!("{name} {}", signed(n.weights[side]))
+        })
         .collect();
-    c.label(x, y + 3, 1, "Сумма весов горящих входов", DIM);
+    c.say((x, y + 3), 1, 176, "Сумма весов горящих входов", DIM);
     if parts.is_empty() {
-        c.label(x, y + 20, 1, "Все входы тёмные", DIM);
+        c.say((x, y + 20), 1, 272, "Все входы тёмные", DIM);
     } else {
         c.label(x, y + 20, 1, &parts.join("  "), LIT);
     }
     let sum = signed(n.total);
     c.label(x + 182, y + 1, 2, &format!("Σ = {sum}"), TEXT);
-    c.label(x, y + 56, 2, "Порог", TEXT);
+    c.say((x, y + 56), 2, 96, "Порог", TEXT);
     let threshold = signed(n.threshold);
     c.border(x + 150, y + 45, 72, 36, title::BORDER);
     label(c, Area(x + 150, y + 45, 72, 36), 2, &threshold, TEXT);
@@ -362,7 +372,7 @@ fn report(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
     } else {
         ("Не горит", MINUS)
     };
-    let verdict = format!("{sum} {cmp} {threshold} → {answer}");
+    let verdict = format!("{sum} {cmp} {threshold} → {}", c.lang.text(answer));
     label(c, Area(x, y + 83, 272, 30), 2, &verdict, ink);
     for (dy, title, value, ink) in [
         (210, "Уроков", n.lessons, DIM),
@@ -373,7 +383,7 @@ fn report(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
             if n.mistakes > 0 { MINUS } else { DIM },
         ),
     ] {
-        let line = format!("{title}: {value}");
+        let line = format!("{}: {value}", c.lang.text(title));
         c.label(x, y + dy, 1, &text::cut(&line, 21), ink);
     }
 }

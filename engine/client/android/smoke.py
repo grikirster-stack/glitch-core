@@ -207,6 +207,10 @@ def test(adb):
             adb("shell", "input", "tap", *points[:2])
         return numbers(wait("RELEASE"))
 
+    def ticked():
+        """Ответил ли телефон толчком на последнее касание."""
+        return any(line.startswith("TICK ") for line in events()[offset:])
+
     def press(x, duration=0, y=325):
         """Меню, карта и окна стоят посередине кадра, какой бы ширины он ни был."""
         wide, tall = map(int, last("AREA")[4:])
@@ -287,6 +291,10 @@ def test(adb):
     offset = len(events())
     open_menu()
     wait("SOUND")
+    # Название игры мятное. Поменяйся красный с синим местами, оно пожелтело бы, а игра ничего бы не заметила.
+    screen = adb("exec-out", "screencap", binary=True)
+    mint, yellow = (screen.count(bytes([*dot, 255])) for dot in [(0x61, 0xf5, 0xd2), (0xd2, 0xf5, 0x61)])
+    check(mint > 2000 and not yellow, f"Цвета кадра не те: мятных точек {mint}, жёлтых {yellow}")
     check(press(62, y=343).get("menu") == 1, "«Нашёл ошибку?» не оставило игру в главном меню")
     # Ответ Java должен дойти до Rust. Содержимое буфера у Android не читаем.
     deadline = time.monotonic() + 8
@@ -301,8 +309,11 @@ def test(adb):
     game = press(430, y=146)
     check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в первую главу. {game}")
+    check(ticked(), "«Играть» не отозвалась толчком")
     pad("menu")
+    check(ticked(), "Пауза на пульте не отозвалась толчком")
     question = press(476, y=292)
+    check(ticked(), "Кнопка паузы не отозвалась толчком")
     check(question.get("chapter") == 1, "Вышли из главы без подтверждения")
     check(press(320, y=236).get("menu") == 1, "Не вышли из главы после подтверждения")
     # «Главы»: вторая ещё закрыта.
@@ -353,6 +364,7 @@ def test(adb):
         check(settings.get("access", "color_marks", fallback=None) == expected,
               f"В настройках не сохранилось color_marks={expected}")
     check(press(198, y=270) == atlas, "Закрытие карточки знаков цвета изменило атлас")
+    check(press(38)["biome"] == 8, "Не открылся Звёздный сад")
     check(press(38)["biome"] == 7, "Не открылся Костяной край")
     check(press(542) == {"seed": 4242, "biome": 7}, "Смена сида сбросила биом")
     saved = home()
@@ -365,8 +377,8 @@ def test(adb):
         check("own" not in page and page.get("seed") == 31337,
               f"Вместо нового края открылась другая карта. {page}")
         biome = page["biome"]
-        for _ in range((4 - biome) % 8):
-            biome = (biome + 1) % 8
+        for _ in range((4 - biome) % 9):
+            biome = (biome + 1) % 9
             check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
         world = press(300, y=120)
         check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
@@ -375,6 +387,7 @@ def test(adb):
     world = mountains()
     check(pad("stick", 600, pull=1)["x"] > world["x"] + 8, "Котик не идёт вправо")
     check(pad("jump", 260)["y"] < world["y"], "Котик не прыгнул")
+    check(not ticked(), "Телефон толкается на каждый прыжок")
     # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
     # земля, а не камень, который котик грыз бы семь секунд.
     pad("menu")

@@ -9,6 +9,7 @@
 
 mod absent;
 mod friends;
+mod lapse;
 
 use super::{building::is_fair_neighbor, GameWorld, Notice, Work};
 use crate::{
@@ -19,6 +20,8 @@ use crate::{
     worldgen::{Area, Cell},
 };
 use alloc::{format, string::String, vec::Vec};
+use lapse::Lapse;
+pub use lapse::FARM_TERM;
 
 /// Значок на замке. Порядок — как в файле мира.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
@@ -107,6 +110,7 @@ pub(super) struct Owners {
     told: Vec<Told>,
     /// Хозяева и друзья, с которыми они делят хозяйство.
     friends: Vec<(i64, Vec<i64>)>,
+    lapse: Lapse,
 }
 
 /// О чём говорят один раз.
@@ -267,29 +271,48 @@ impl GameWorld {
 
     /// Почему не менять настроек в ящике этого котика (`Chest.settings_pack`).
     pub fn settings_words(&self, owner: i64) -> String {
-        match (self.nick_by(owner), self.seat_of(owner)) {
+        let words = match (self.nick_by(owner), self.seat_of(owner)) {
             ("", Some(_)) => "Это чужой ящик: настройки меняет только хозяин.".into(),
             ("", None) => "Хозяина этого ящика сейчас нет в мире: настройки менять нельзя.".into(),
             (name, Some(_)) => format!("Это ящик котика {name}: настройки меняет только он."),
             (name, None) => {
                 format!("Это ящик котика {name}, а его сейчас нет в мире: настройки менять нельзя.")
             }
-        }
+        };
+        words + &self.soon_words(owner, "он станет общим")
     }
 
     /// Чем ответить лапе, которая берёт из запертого сундука.
     pub(super) fn locked_words(&self, i: usize) -> String {
-        let owner = self.buildings[i]
-            .chest
-            .as_ref()
-            .and_then(|chest| chest.owner);
-        match owner.map(|owner| self.nick_by(owner)) {
-            _ if !self.has_signs(i) => super::bag::words::LOCKED.into(),
-            Some("") | None => "На сундуке замок: угадай три значка — и он откроется.".into(),
-            Some(name) => {
+        let owner = self.owner(i).filter(|&uid| !is_fair_neighbor(uid));
+        let Some(owner) = owner.filter(|_| !self.is_neighbors(&self.buildings[i])) else {
+            return match self.is_neighbors(&self.buildings[i]) {
+                true => {
+                    "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
+                }
+                false => super::bag::words::LOCKED,
+            }
+            .into();
+        };
+        let words = match (self.nick_by(owner), self.seat_of(owner)) {
+            ("", _) if self.has_signs(i) => {
+                "На сундуке замок: угадай три значка — и он откроется.".into()
+            }
+            (name, _) if self.has_signs(i) => {
                 format!("На сундуке котика {name} замок: угадай три значка — и он откроется.")
             }
-        }
+            ("", Some(_)) => super::bag::words::LOCKED.into(),
+            ("", None) => {
+                "Хозяина этого сундука сейчас нет в мире: положить можно, взять — нет.".into()
+            }
+            (name, Some(_)) => {
+                format!("Это сундук котика {name}: положить можно, взять — нет.")
+            }
+            (name, None) => format!(
+                "Это сундук котика {name}, а его сейчас нет в мире: положить можно, взять — нет."
+            ),
+        };
+        words + &self.soon_words(owner, "он станет общим")
     }
 
     // ------------------------------------------------------------------ ЗАМОК СО ЗНАЧКАМИ
@@ -441,9 +464,9 @@ impl GameWorld {
         uid.filter(|&uid| uid > 0)
     }
 
-    /// Чья это постройка, если котику, чей ход, её не снять: снимает только тот, кто поставил.
+    /// Чья это постройка, если котику, чей ход, её не снять: снимает только тот, кто поставил, пока его срок не вышел.
     pub(super) fn barred_by(&self, i: usize) -> Option<i64> {
-        let keeper = self.builder_of(i).filter(|_| self.is_served());
+        let keeper = self.builder_of(i).filter(|&uid| self.keeps(uid));
         keeper.filter(|&uid| !self.may_take(uid, self.uid))
     }
 
@@ -455,15 +478,16 @@ impl GameWorld {
         let near = self.buildings.iter().enumerate();
         let near = near.filter(|(_, building)| area.contains(building.cell.x, building.cell.y));
         let mut owners = near.filter_map(|(i, _)| self.builder_of(i));
-        owners.find(|&uid| !self.may_take(uid, by))
+        owners.find(|&uid| self.keeps(uid) && !self.may_take(uid, by))
     }
 
     /// Почему не снять постройку этого котика.
     pub fn barred_words(&self, owner: i64) -> String {
-        match self.nick_by(owner) {
+        let words = match self.nick_by(owner) {
             "" => "Это чужая постройка: забрать её может только хозяин.".into(),
             name => format!("Это постройка котика {name}: забрать её может только он."),
-        }
+        };
+        words + &self.soon_words(owner, "она станет общей")
     }
 }
 

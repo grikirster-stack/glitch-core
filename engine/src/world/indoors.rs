@@ -5,7 +5,7 @@
 
 mod home;
 
-use super::{touch::BOX, Deed, GameWorld, Hitch, Input, Rocket, Tap, Target};
+use super::{touch::BOX, Deed, GameWorld, Input, Rocket, Sister, Tap, Target};
 use crate::{
     body::{cell_of, center, TILE},
     cabin::Dials,
@@ -20,7 +20,7 @@ use crate::{
     terrain::Biome,
     worldgen::{house::House, Cell},
 };
-use alloc::string::String;
+use alloc::{format, string::String, vec::Vec};
 
 /// До двери домика и до дверцы котолёта E достаёт с такого расстояния, а сам проём — вот такой.
 const DOOR_REACH: f64 = 20.0;
@@ -99,7 +99,22 @@ impl GameWorld {
             here: self.land.biome,
             target: self.destination(),
             open: Biome::ALL.map(|land| self.can_fly(land)),
+            worlds: self.world_dots(),
+            hold: Vec::new(),
         }
+    }
+
+    /// Соседние миры на карте кабины: край, пускают ли туда сейчас и туда ли летим.
+    fn world_dots(&self) -> Vec<(Biome, bool, bool)> {
+        if !self.flies_out() {
+            return Vec::new();
+        }
+        let course = self.course();
+        let dot = |sister: &Sister| {
+            let is_target = course == Some(sister.id.into());
+            (sister.biome, sister.shut(1).is_none(), is_target)
+        };
+        self.sisters.iter().map(dot).collect()
     }
 
     // ------------------------------------------------------------------ ДВЕРИ
@@ -207,7 +222,7 @@ impl GameWorld {
 
     fn enter_rocket(&mut self) {
         if let Some(rocket) = &self.voyage.rocket {
-            let room = Room::cabin(rocket.cell);
+            let room = Room::cabin(rocket.cell, self.flies_out());
             self.enter(Visit::new(room, None, Rng::new(0)));
         }
     }
@@ -293,6 +308,19 @@ impl GameWorld {
         }
     }
 
+    /// Курс на следующий соседний мир.
+    fn turn_map(&mut self) -> String {
+        let Some(next) = self.turn_course(1) else {
+            return String::new();
+        };
+        if self.sisters.len() < 2 {
+            let name = self.port_name(next);
+            return format!("Курс — мир «{name}». Других рейсов отсюда нет.");
+        }
+        let answer = self.set_course(next);
+        answer.words(self)
+    }
+
     /// Тронуть вещь. Что из этого вышло, говорит сама игра, а окна открывает клиент.
     fn handle(&mut self, thing: Thing) {
         let secrets = self.purse.paid.len();
@@ -305,7 +333,13 @@ impl GameWorld {
         let words = match thing.kind {
             Fixture::Seat => "Ремни пристёгнуты! Все на борту — жми красную кнопку!".into(),
             Fixture::Gauge => self.gauge_words(),
-            Fixture::Button => self.press_button().map_or_else(String::new, Hitch::words),
+            Fixture::Hold => self.use_hold(),
+            Fixture::Button => {
+                let hitch = self.press_button();
+                hitch.map_or_else(String::new, |hitch| hitch.words(self))
+            }
+            // У сервера с соседями карта листает их миры: в линзу видны только края Мурры.
+            Fixture::Map if self.flies_out() => self.turn_map(),
             // Карта Мурры и телескоп открывают линзу.
             Fixture::Map | Fixture::Telescope => String::new(),
             _ => self.handle_home(thing),

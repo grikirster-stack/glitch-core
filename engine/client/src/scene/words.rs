@@ -9,6 +9,8 @@ mod farm;
 pub(super) mod flasks;
 pub(super) mod fountain;
 mod kitchen;
+#[cfg(test)]
+mod languages;
 pub(super) mod potions;
 pub(super) mod rainbow;
 pub(super) mod rocket;
@@ -22,6 +24,7 @@ use mur_glitch_core::{
         balance::{BLINK_TICKS, DELAY_TICKS, LOGIC_HZ},
         Item, Machine,
     },
+    inventory::Inventory,
     paws::Refusal,
     scheme::PAGES,
     world::{
@@ -94,9 +97,13 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
         Refusal::Guarded => "Это фундамент Мурграда, копать нельзя",
         Refusal::Yard => "Здесь хозяйство соседа по ярмарке",
         Refusal::NoVent => "Решётку ставят на вентиляцию",
-        Refusal::NotSnow => "Шейпер лепит только снег",
+        Refusal::NotSnow => {
+            "Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в краю «Снег»)"
+        }
         Refusal::NotWater => "Наведи на воду",
-        Refusal::Lava => "Лаву не зачерпнуть: горячо!",
+        Refusal::Lava => {
+            "Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро"
+        }
         Refusal::Shallow => "Воды тут на донышке",
         Refusal::NoRoom => "Сюда воду не вылить: клетка занята",
         Refusal::Full => "Котик сыт, здоровье полное",
@@ -116,6 +123,9 @@ pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
         Denial::Cramped if held == Item::STATUE => {
             "Памятнику нужно место: клетка и ещё три над ней — пустые"
         }
+        Denial::Cramped if held == Item::PYLON => {
+            "Опоре нужно место: клетка и ещё две над ней — пустые"
+        }
         Denial::Cramped if held == Item::GOAL => {
             "Воротам нужно место: клетка и ещё две над ней — пустые"
         }
@@ -129,7 +139,7 @@ pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
         Denial::Soil => "Росток света сажают на траву или землю",
         Denial::Permanent => "Это постройка базы, её не трогают",
         Denial::Kept => "Это штука соседа, её можно только крутить",
-        Denial::NotEmpty => "Сундук не пуст",
+        Denial::NotEmpty => "Сундук не пуст: вынь из него всё — тогда заберёшь",
         Denial::Shared => "Доска порта общая, её не забрать",
         Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Inhabited(name) => {
@@ -138,7 +148,10 @@ pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
                 "В норе живёт {name}. Позови его в другую нору — тогда эту можно забрать"
             );
         }
-        Denial::Unready => "Эта постройка пока не работает",
+        Denial::Post => match world.charter() {
+            Some(charter) => return format!("Это табличка: тут живёт {}", charter.name),
+            None => "Эту табличку не забрать",
+        },
         Denial::Soiled => birds::SOILED,
         Denial::Fused => blast::BURNS,
         Denial::Barren(why) => barren(why),
@@ -257,6 +270,16 @@ fn sown(grows: PlantKind, seed: PlantKind, dna: i64, tip: bool) -> (String, bool
     (line, false)
 }
 
+/// Рюкзак полон, а вещь рядом лежит. Ей срока нет, а место добавит навык, если он ещё не выучен.
+pub(super) fn crammed(world: &GameWorld) -> String {
+    let more = if world.bag.open() < Inventory::SIZE {
+        " или выучи «Большой рюкзак» (пауза → «Навыки котика»)"
+    } else {
+        ""
+    };
+    format!("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук{more}.")
+}
+
 pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
     let mut name = world.catalog.item_name(taken.item).to_owned();
     if taken.count > 1 {
@@ -364,12 +387,16 @@ pub(super) fn neighbor_words(world: &GameWorld, target: Target) -> Option<String
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
     if world.is_foreign_chest(i) {
-        let words = if world.has_signs(i) {
-            "Замок: угадай три значка"
+        let (state, hint) = if world.has_signs(i) {
+            ("Замок", "угадай три значка")
         } else {
-            "Заперт: чужой сундук"
+            ("Заперт", "чужой сундук")
         };
-        return Some(words.into());
+        // Хозяина давно нет: скоро сундук станет общим, и это важнее.
+        return Some(match world.lapse_hint(i) {
+            Some(soon) => format!("{state}, {soon}"),
+            None => format!("{state}: {hint}"),
+        });
     }
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),
@@ -386,7 +413,12 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         Machine::RainbowCore => return Some(rainbow::status(world)),
         Machine::Storage => {
             let (done, all) = (world.cargo_done(), world.voyage.cargo.len());
-            return Some(format!("Склад: груз для котолёта {done}/{all}"));
+            // У порта билет на готовый рейс, а не стройка.
+            return Some(match world.is_port() && world.voyage.board == Some(cell) {
+                true if world.is_ticket_free() => "Порт: куда летит котолёт".into(),
+                true => format!("Порт: билет на котолёт {done}/{all}"),
+                false => format!("Склад: груз для котолёта {done}/{all}"),
+            });
         }
         _ => (),
     }
@@ -437,6 +469,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         }
         Reply::Lifted(i) => format!("Могилка {} в лапах: X у земли — поставить", nick(i)),
         Reply::Settled(i) => format!("Могилка {} встала на новое место", nick(i)),
+        Reply::Mourned => "Это могилка другого котика: в игре по сети переносят только свою".into(),
         Reply::Groundless => "Сюда могилку не поставить: нужна свободная клетка над землёй".into(),
         Reply::Distant => refusal(Refusal::Far).into(),
         Reply::Switched(cell) => switched(world, cell).unwrap_or_default(),
@@ -518,6 +551,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
 
 fn opens(world: &GameWorld, cell: Cell) -> bool {
     chest_at(world, cell)
+        || world.is_keeper_post(cell)
         || takes_sample(world, cell)
         || board_at(world, cell)
         || world.neuron(cell).is_some()

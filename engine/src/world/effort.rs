@@ -1,15 +1,8 @@
 //! Доля за задание, которое сдал друг (`note_team_play` и `take_team_share` из
 //! scripts/entities/player.gd). Её получает тот, кто сам играл: ходил, копал, строил, мастерил, гонял теней.
 
-use super::{GameWorld, Memo};
-use crate::{
-    body::center,
-    catalog::{balance::PLAY_CYCLE, Place},
-    hero::Keys,
-    paws::Event,
-    state::State,
-    worldgen::Cell,
-};
+use super::{Clock, GameWorld, Memo};
+use crate::{body::center, catalog::Place, hero::Keys, paws::Event, state::State, worldgen::Cell};
 use alloc::vec::Vec;
 use core::mem::replace;
 
@@ -27,8 +20,8 @@ pub(super) struct Effort {
 
 impl Effort {
     /// Взять свою долю. Второй раз за то же дело не выйдет, а через сутки оно уже не в счёт.
-    fn take_share(&mut self, now: f64) -> bool {
-        let is_fresh = |at: f64| (0.0..=PLAY_CYCLE).contains(&(now - at));
+    fn take_share(&mut self, clock: &Clock) -> bool {
+        let is_fresh = |at: f64| (0.0..=clock.cycle()).contains(&(clock.seconds - at));
         let earned = self.at.is_some_and(is_fresh);
         if earned {
             self.at = None;
@@ -88,10 +81,10 @@ impl GameWorld {
 
     /// Житель принял задание у котика, чей ход: друзьям, которые тоже играли, — их доля.
     pub(super) fn share_quest(&mut self, npc: usize, done: i64) {
-        let (own, now) = (self.seated(), self.clock.seconds);
+        let (own, clock) = (self.seated(), self.clock);
         self.each_cat(|world| {
             let is_friend = world.seated() != own && !world.hero.is_dead();
-            if is_friend && world.effort.take_share(now) {
+            if is_friend && world.effort.take_share(&clock) {
                 world.pay_quest(npc, done, QUEST_TEAM);
             }
         });

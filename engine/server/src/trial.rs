@@ -53,6 +53,7 @@ impl Trial {
                 ..Sower::default()
             },
             look: None,
+            sewn: Default::default(),
         };
         Self {
             visit: Visit::new(wire, server, me),

@@ -7,8 +7,9 @@ extends "res://tools/load_reference.gd"
 ## tools/farm_goal_reference.gd.
 ## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Перекличка тоже зовёт к ядру. Карточка о схемах
 ## автоматики — тоже как в игре, но призраков в этих мирах нет: их детали ядро ищет нарочно иначе
-## (engine/tests/scheme_card.rs). Ярмарки в этой сверке пока нет. А зовы к истории, минуту в дороге и ближний росток
-## инструмент считает как новый движок (STORY_CALLS, LONG_WAY, NEAR_BUD).
+## (engine/tests/scheme_card.rs). Ярмарки в этой сверке пока нет. А зовы к истории, минуту в дороге, ближний росток и
+## двор у готового котолёта инструмент считает как новый движок (STORY_CALLS, LONG_WAY, NEAR_BUD, READY_ROCKET,
+## ROCKET_YARD).
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -115,6 +116,68 @@ static func _ripe(p, masks: Array) -> LightBud:
 
 static func _bell() -> YardBell:""",
 }
+## В игре готовый рейс держит карточку, пока котик не улетит: «Загрузи котолёт у доски» висело у ребёнка два с лишним
+## часа. В новом движке котолёт и двор сменяют друг друга каждые пять минут, а к истории зовут и у заправленного
+## котолёта (ADR-039, проход 21).
+const READY_ROCKET := {
+	"static var _side_key: String = \"\"": "static var _side_key: String = \"\"\nstatic var _side_used: bool = false",
+	"_side_what = what": "_side_what = what\n\t\t_side_used = false",
+	"_side = true": "_side = true\n\t\t_side_used = true",
+	"var hired: Dictionary = card(p, \"\", true)": """var hired: Dictionary = {}
+	if _side or what.begins_with("village|") or what.begins_with("cargo|"):
+		hired = card(p, "", true)""",
+	"if bound and _early != SIGNAL and _early != LETTER:":
+			"if bound and _early != SIGNAL and _early != LETTER and _early != KNOCK:",
+	"if bound:": "if false:",
+	"if _mend_turn(p):": "if bound:\n\t\treturn IDs.I.NONE\n\tif _mend_turn(p):",
+}
+## И сам котолёт: груз собран, ждёт дуг или котика — рядом карточка ведёт двор.
+const ROCKET_YARD := {
+	"if cargo_ready:": """var ready_farm: Dictionary = _farm_beside(("load|" if has_rocket else "build|") + tb, 0) if cargo_ready else {}
+		if not ready_farm.is_empty():
+			return ready_farm
+		if cargo_ready:""",
+	"var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door":
+			"""var fuel_farm: Dictionary = {} if fueling or ArcGoal.at_work(Game.player, step) else _farm_fuel(tb)
+			if not fuel_farm.is_empty():
+				return fuel_farm
+			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door""",
+	"var before: Dictionary = FarmGoal.early(Game.player, true)": "var before: Dictionary = _farm_waits(tb)",
+	"func _farm_beside(what: String, done: int) -> Dictionary:": """## Из глубины не отзываем: там копают кристалл для дуг.
+func _farm_fuel(tb: String) -> Dictionary:
+	var p = Game.player
+	if FarmGoal._depth(World.world_to_cell(p.global_position)) > FarmGoal.EARLY_DEEP:
+		return {}
+	if not core_near or not Game.core_placed():
+		return _farm_beside("fuel|" + tb, FarmGoal._gathered(p, IDs.I.RAINBOW_CORE))
+	var done: int = 2000 + 100 * arcs_have + 30 * mini(ArcGoal._burners().size(), 2)
+	done += mini(FarmGoal._gathered(p, IDs.I.BURNER), 8)
+	for id: int in [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]:
+		done += mini(p.inv.count_of(id), 9)
+	return _farm_beside("fuel|" + tb, done)
+
+
+## Пять минут зовём в котолёт. Не сел — остался дома: дальше двор и котолёт по очереди. Память двора — в поправленном
+## скрипте, а имя FarmGoal знает только прежний.
+func _farm_waits(tb: String) -> Dictionary:
+	var goal: GDScript = load("res://scripts/world/farm_goal.gd")
+	var what: String = "ready|" + tb
+	var stays: bool = goal._side_used and goal._side_what == what
+	var step: Dictionary = FarmGoal.hire(Game.player) if stays else {}
+	if not step.is_empty():
+		return step
+	if stays:
+		step = SchemeGoal.build(Game.player)
+	if step.is_empty():
+		step = FarmGoal.early(Game.player, not stays)
+	if step.is_empty():
+		return _farm_beside(what, 0)
+	store_step = int(step["item"])
+	return step
+
+
+func _farm_beside(what: String, done: int) -> Dictionary:""",
+}
 
 var _voyage: Node
 var _hud: Control
@@ -150,7 +213,8 @@ func _prepare_card() -> void:
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
 			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"}
-			.merged(STORY_CALLS).merged(LONG_WAY))
+			.merged(STORY_CALLS).merged(LONG_WAY).merged(READY_ROCKET))
+	_reword("res://scripts/world/voyage.gd", ROCKET_YARD)
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})
 	# Кошелёк — свой, а не того, кто снимает эталон.

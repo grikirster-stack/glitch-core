@@ -1,5 +1,6 @@
 //! Каталог глазами игрока. Полную сверку с Godot делает examples/verify_catalog.rs.
 use mur_glitch_core::{
+    art::{Pattern, Style},
     catalog::{
         balance, pick_speed, Catalog, Item, Known, Machine, PackBlock, Place, Recipe, Reveal, Rgba,
         Slope, Tile,
@@ -139,14 +140,20 @@ fn picks_and_rented_gear() {
 
 #[test]
 fn server_pack_adds_blocks_and_recipes_to_its_own_world() {
+    let style = Style {
+        pattern: Pattern::Dots,
+        colors: [0xC8_80_40, 0x80_50_20, 0xFF_F0_D0].map(Rgba::opaque),
+    };
     let gingerbread = PackBlock {
+        key: "gingerbread".to_string(),
         name: "Пряник".to_string(),
         solid: true,
         hard: 2.5,
         light: 0.3,
         bouncy: true,
         slippery: false,
-        color: Rgba::hex(0xC8_80_40_FF),
+        style,
+        spread: None,
     };
     let bake = Recipe::new(Item::CUSTOM_0, 2, &[(Item::WHEAT, 1)], Reveal::Always);
     let world = Catalog::with_pack(Biome::Snow, &[gingerbread], &[bake]);
@@ -159,6 +166,9 @@ fn server_pack_adds_blocks_and_recipes_to_its_own_world() {
     assert_eq!(world.item_name(Item::CUSTOM_0), "Пряник");
     assert_eq!(world.tile_name(Tile::GRASS), "Снег");
     assert_eq!(world.item_name(Item::COAL), "Уголь");
+    assert_eq!(world.item(Item::CUSTOM_0).color, style.colors[0]);
+    assert_eq!(world.styles()[..2], [style, Style::default()]);
+    assert_eq!(plain.styles(), [Style::default(); 8]);
     // Незанятый слот и обычный мир своих блоков не показывают.
     assert!(!world.item(Item::CUSTOM_0).legacy && world.item(Item::CUSTOM_1).legacy);
     assert!(plain.item(Item::CUSTOM_0).legacy);

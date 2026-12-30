@@ -28,7 +28,8 @@ impl Scene {
         let (world, gallery) = (&self.world, &self.gallery);
         self.view = look_over(world);
         self.minimap = Minimap::new(world);
-        self.sky = Sky::new(world.land.biome, self.field(), &world.clock);
+        let land = &world.land;
+        self.sky = Sky::new(land.biome, land.dome, self.field(), &world.clock);
         self.sights = super::Sights::new(gallery, &world.land);
         self.stones = Default::default();
         self.beads = Default::default();
@@ -36,6 +37,8 @@ impl Scene {
         self.skis = Default::default();
         self.zones = Default::default();
         self.bonds = Default::default();
+        self.way = Default::default();
+        self.cuts = Default::default();
         self.now = Default::default();
         self.paper = None;
         self.sparks = Sparks::new(0);
@@ -56,16 +59,23 @@ impl Scene {
         let voyage = &self.world.voyage;
         let (wide, tall) = canvas.size;
         let base = tall * 28 / 100;
-        if let Some(time) = voyage.flight.filter(|_| self.world.is_in_flight()) {
+        let flight = voyage.flight.filter(|_| self.world.is_in_flight());
+        if let Some(time) = flight.or(self.descent) {
             let mut sketch = canvas::Canvas::default();
             let size = Vec2::new(wide.into(), tall.into());
             self.space.draw(&mut sketch, size, time);
             canvas.play(&sketch.list, (0, 0), light, Material::Lit);
-            let shade = space::shade(time);
-            // Прозрачных букв нет: подпись гаснет, пока за ней ещё темно.
-            if shade > 0.5 {
-                let ink = blend(VOID, LINE, (shade * 256.) as i32);
-                canvas.headline(tall * 85 / 100 - 14, 2, &self.world.flight_words(), ink);
+            // Прозрачных букв нет: подпись гаснет, пока за звёздами ещё не видно слов нового мира.
+            let ink = 4. * space::shade(time) - 3.;
+            if ink > 0. {
+                let ink = blend(VOID, LINE, (ink * 256.) as i32);
+                let words = match flight {
+                    Some(_) => self
+                        .hop_words()
+                        .unwrap_or_else(|| self.world.flight_words()),
+                    None => "Садимся…".into(),
+                };
+                canvas.headline(tall * 85 / 100 - 14, 2, &words, ink);
             }
             if time < CHEER {
                 canvas.headline(base - 28, 4, "Поехали!", SUNNY);
@@ -74,18 +84,18 @@ impl Scene {
         let Some(left) = voyage.countdown else {
             return;
         };
-        // В широкой кабине полоса и окна над головой. Секунды и курс ставим под полом.
+        // В широкой кабине полоса и окна над головой. Секунды и курс ставим под полом, над словами мира.
         let below = wide >= tall && self.indoors.is_some();
-        let (base, scale) = if below {
-            (tall * 76 / 100, 4)
+        let (base, scale, gap) = if below {
+            (tall * 66 / 100, 4, 6)
         } else {
-            (base, 6)
+            (base, 6, 10)
         };
         // Каждая секунда разгорается заново.
         let glow = 0.6 + 0.4 * (1. - left % 1.);
         let ink = blend(DARK, GOLD, (glow * 256.) as i32);
         canvas.headline(base - 7 * scale, scale, &left.ceil().to_string(), ink);
         let [course, _] = self.world.course_words();
-        canvas.headline(base + 10, 2, &format!("{course}!"), LINE);
+        canvas.headline(base + gap, 2, &format!("{course}!"), LINE);
     }
 }

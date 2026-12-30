@@ -3,15 +3,19 @@ use super::*;
 use crate::{scene::Trip, screen::Device, worlds, Action};
 use mur_glitch_core::{
     afar::Name,
-    body::center,
+    body::{cell_of, center},
     canvas::{Draw, Rect},
-    catalog::{balance::NIGHT_END, Item},
+    catalog::{
+        balance::{DYNAMITE_RADIUS, NIGHT_END},
+        Item,
+    },
     echo::song::{Shape, Song, SCALE},
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
     terrain::Biome,
     world::{GameWorld, KnockStage},
+    worldgen::Cell,
 };
 
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
@@ -144,6 +148,25 @@ fn far_from_the_yard_a_paw_knocks_where_the_ground_glows() {
         let scene = trip.scene();
         assert_eq!((light(scene), scene.knock_words()), (0, None));
     }
+}
+
+/// Динамит — тоже ответ на стук: отгремело — и под лапами толкается свет, а в ленте написано, кто повторил «бум».
+#[test]
+fn a_boom_is_answered_under_the_paws() {
+    let mut trip = yard_at(DUSK, "knock-boom", Device::Keys);
+    trip.live(4.);
+    let scene = trip.scene();
+    let (x, y) = cell_of(scene.world.hero.position);
+    assert_eq!(light(scene), 0);
+    let below = Cell { x, y: y + 9 };
+    scene.world.detonate(below, DYNAMITE_RADIUS, 0);
+    trip.live(1.);
+    assert_eq!(light(trip.scene()), 0, "ждут, пока отгремит");
+    trip.live(1.2);
+    assert!(light(trip.scene()) > 0);
+    trip.live(5.);
+    assert!(trip.said("Снизу повторили твой «бум»"));
+    assert_eq!(trip.scene().world.knock.stage, KnockStage::Answered);
 }
 
 #[test]

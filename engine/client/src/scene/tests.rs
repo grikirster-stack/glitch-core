@@ -3,11 +3,15 @@
 mod blast;
 mod fair;
 mod gamepad;
-mod language;
+mod garden;
+pub(super) mod language;
+pub(super) mod proof;
 mod recap;
 mod show;
+mod speed;
 mod statue;
 mod thread;
+mod vine;
 
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
@@ -73,12 +77,12 @@ fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
     let mut patch = [0; 56];
     patch[0..4].fill(4);
     patch[4..8].fill(2);
-    scene.chest_patch = Some(patch);
+    scene.sewn.chest = Some(patch);
     let mut hat = [0; 32];
     hat[4..8].fill(4);
     hat[8..12].fill(2);
-    scene.hat_patch = Some(hat);
-    scene.light_threads = 1;
+    scene.sewn.hat = Some(hat);
+    scene.sewn.light = 1;
     for side in [1, -1] {
         scene.world.hero.facing = side;
         for lie in [0., 0.5, 1.] {
@@ -104,7 +108,7 @@ fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
             }
         }
     }
-    scene.light_threads = 0;
+    scene.sewn.light = 0;
     scene.draw_hero(&mut Canvas::default(), |_, _| {
         panic!("Обычная нить не светится")
     });
@@ -595,7 +599,11 @@ fn a_win_and_a_full_bag_on_the_same_step_both_reach_the_feed() {
         .push(drops::Event::Full(0, Stack::new(Item::STONE, 2)));
     assert_eq!(
         scene.news(),
-        ["Тень рассеяна! Хорошая работа", "Рюкзак полон"]
+        [
+            "Тень рассеяна! Хорошая работа",
+            "Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук или выучи «Большой рюкзак» \
+             (пауза → «Навыки котика»)."
+        ]
     );
 }
 
@@ -656,7 +664,7 @@ fn picking_a_flower_announces_both_the_collection_and_the_thread_at_harvest_time
     // Пополнения после нажатия E уже не меняют слова об этом сборе.
     scene.world.bag.slots[0] = Stack::new(Item::PETAL_R, 9);
     assert!(scene.news().iter().any(|s| s == progress));
-    scene.light_threads = 1;
+    scene.sewn.light = 1;
     assert!(!scene.news().iter().any(|s| s.contains("нитку света")));
     let first = scene.world.catalog.first_line(Item::PETAL_R);
     let mut lines = scene.notes.notes().iter().map(|n| n.original());
@@ -814,6 +822,9 @@ fn a_tap_on_the_clock_shows_how_long_a_frame_takes() {
     app.toggle_atlas();
     app.enter(None);
     let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+    // Первый кадр ещё не измерен, цифры есть со второго.
+    app.advance(17);
+    app.render(&mut pixels);
     let mut tap = || {
         let (x, y) = (crate::WIDTH as i32 / 2, 12);
         app.pointer(0, x, y, true);

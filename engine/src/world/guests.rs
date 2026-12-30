@@ -2,6 +2,7 @@
 //! вышедшего ждут его по номеру профиля в том же разделе `players`, что и у игры на Godot, а навыки, рыбки и
 //! книги он приносит с собой.
 
+pub(super) mod home;
 pub(super) mod story;
 
 use super::{
@@ -50,6 +51,7 @@ impl GameWorld {
         self.open_to_friends(chat);
         self.warden = Warden::Alone;
         self.adopt_chests();
+        self.adopt_owners();
     }
 
     /// Больше никого не ждём: кто ещё играл, уходит.
@@ -75,9 +77,10 @@ impl GameWorld {
         }
         self.share_turn();
         self.open_to_friends(Mode::default());
+        self.expect_owner(uid);
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
-        mate.traits.world_fall_damage = self.rules.fall;
+        mate.traits = self.rules.change(mate.traits);
         mate.ear = self.ear.of_guest();
         self.mates.push(mate);
         if matches!(self.warden, Warden::Alone) {
@@ -85,6 +88,8 @@ impl GameWorld {
         }
         let who = self.mates.len() - 1;
         self.as_cat(who, |world| world.step_in(known));
+        // Пока мир спал, проверить сроки было некому.
+        self.sweep_farms();
         who
     }
 
@@ -99,6 +104,7 @@ impl GameWorld {
             laurels: self.laurels,
             sower: self.sower.clone(),
             look: self.statue_look,
+            sewn: self.sewn,
         }
     }
 
@@ -119,6 +125,7 @@ impl GameWorld {
                     self.close_bag();
                 }
                 self.entry = entry;
+                self.welcome = self.welcome_back();
             }
             None => self.give_starter_items(),
         }
@@ -147,6 +154,7 @@ impl GameWorld {
             (is_kept || !world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
+        self.see_owner(uid);
         // Новости этого шага называют котиков по местам, а места сдвинутся.
         self.forget_news();
         self.drops.events.clear();
@@ -188,18 +196,31 @@ impl GameWorld {
         Some(entry)
     }
 
-    /// Как зовут котика, который ждёт своего игрока. Пусто — такого нет.
-    pub(super) fn parked_nick(&self, uid: i64) -> &str {
-        let players = rows(self.rest.get(PLAYERS)).iter();
-        let entry = players
-            .into_iter()
-            .find(|(key, _)| key.as_int() == Some(uid));
-        entry.map_or("", |(_, entry)| entry.text("nick", ""))
+    /// Запись котика, который ждёт своего игрока.
+    fn parked(&self, uid: i64) -> Option<&Variant> {
+        let mut players = rows(self.rest.get(PLAYERS)).iter();
+        let found = players.find(|(key, _)| key.as_int() == Some(uid));
+        found.map(|(_, entry)| entry)
     }
 
-    /// Кто ждёт своего игрока, летит в новый край вместе со всеми.
+    /// Как его зовут. Пусто — такого нет.
+    pub(super) fn parked_nick(&self, uid: i64) -> &str {
+        self.parked(uid).map_or("", |entry| entry.text("nick", ""))
+    }
+
+    /// Когда он ушёл, секунды Unix. `None` — такого нет, или отметки ещё не ставили.
+    pub(super) fn left_at(&self, uid: i64) -> Option<i64> {
+        self.parked(uid).map(home::left).filter(|&at| at > 0)
+    }
+
+    /// Кто ждёт своего игрока, летит в новый край вместе со всеми. Его двор остаётся в прежнем.
     pub(super) fn carry_parked(&mut self, old: &Self) {
-        let players = old.rest.get(PLAYERS).cloned();
+        let mut players = old.rest.get(PLAYERS).cloned();
+        if let Some(Variant::Dictionary(rows)) = &mut players {
+            rows.0
+                .iter_mut()
+                .for_each(|(_, entry)| home::forget_farm(entry));
+        }
         self.rest.set_or_drop(PLAYERS, players);
     }
 

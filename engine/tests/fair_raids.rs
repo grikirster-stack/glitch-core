@@ -47,6 +47,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     }
 }
 

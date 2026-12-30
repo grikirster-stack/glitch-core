@@ -71,6 +71,7 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::Answer => "ответил на стук",
         StoryStep::Gift => "взял росток из-под колокольчика",
         StoryStep::Lamp => "мигнул лампой — и снизу ответили",
+        StoryStep::Boom => "бабахнул — и снизу повторили",
         StoryStep::Glint => "посветил на озеро — лапа ловила зайчика",
         StoryStep::Grove => "дал роще первое имя",
         StoryStep::PawReturn => "вернулся к лапе и позвал рощу",

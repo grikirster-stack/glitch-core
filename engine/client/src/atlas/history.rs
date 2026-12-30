@@ -223,6 +223,7 @@ impl App {
             return false;
         };
         title::page(c, lang.text("Автосохранения"), 3);
+        pointer.cover();
         let rows = card.list.rows();
         if let Some(Page::Own(own)) = &self.page {
             let (now, all) = ((card.selected + 1).to_string(), rows.len().to_string());

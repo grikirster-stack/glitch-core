@@ -9,7 +9,7 @@ use super::{
     words::{CELLS, TIMES},
     Busy, Chore, Day, Record, Run, Sum, SECOND, WALKED,
 };
-use crate::{afar::Name, echo::song::EXTRA, lore::LETTER_COUNT};
+use crate::{afar::Name, echo::song::EXTRA, lore::LETTER_COUNT, words::capital};
 use alloc::{format, string::String, vec::Vec};
 use core::cmp::Reverse;
 
@@ -66,7 +66,7 @@ impl Record {
 
     /// Докуда он дошёл в истории «Отзовись!»: «росток взят, цветок раскрылся, имён за озером 2 из 7».
     /// `None` — здесь никто не стучит: это мастерская, глава или «Мир дня». Так же и в дальнем краю, если
-    /// котик ничего с собой не принёс.
+    /// котик дома уже бывал, но ничего оттуда не принёс.
     pub fn tale(world: &GameWorld) -> Option<String> {
         if !world.has_saga() && !world.is_star() {
             return None;
@@ -87,6 +87,9 @@ impl Record {
         let parts = [
             // Стучат снизу только дома, и помнят об этом там же.
             world.has_prologue().then(|| knock.into()),
+            world
+                .longs_home()
+                .then(|| "ждёт в Мурграде, а котик там ещё не был".into()),
             world.has_bloomed().then(|| "цветок раскрылся".into()),
             names.map(|count| format!("имён за озером {count} из {}", EXTRA + 1)),
             letters.map(|count| format!("писем семёрки {count} из {LETTER_COUNT}")),
@@ -104,13 +107,18 @@ impl Record {
 
     /// Всё, что было до сих пор.
     pub fn summary(&self, world: &GameWorld) -> String {
-        let finds = (!self.finds.is_empty()).then(|| self.finds.join(" · "));
-        let deaths = self.deaths.iter().map(|death| format!("- {death}"));
+        let finds = self.finds.iter();
+        let finds = finds.map(|(at, name)| format!("{} {name}", clock(*at)));
+        let finds = Some(finds.collect::<Vec<_>>().join(" · "));
+        let finds = finds.filter(|finds| !finds.is_empty());
+        let deaths = self.deaths.iter();
+        let deaths = deaths.map(|(_, words)| format!("- {words}"));
+        let gist = self.gist().map(|words| capital(&words) + ".");
         let parts = [
             Some(self.outcome()),
             Self::tale(world).map(|words| format!("История: {words}.")),
             section("## Сколько висела каждая цель", self.goal_rows()),
-            section("## Что ребёнок делал", self.gist().into_iter().collect()),
+            section("## Что ребёнок делал", gist.into_iter().collect()),
             section("### На что ушло время", self.time_rows()),
             section("### Что делал", self.deed_rows()),
             section("### Рыбки", self.fish_rows(world)),
@@ -154,7 +162,7 @@ impl Record {
     }
 
     /// На что ушло время, самое долгое первым: занятие и его секунды.
-    fn busy(&self) -> Vec<(Busy, i64)> {
+    pub(super) fn busy(&self) -> Vec<(Busy, i64)> {
         let busy = Busy::ALL.map(|busy| (busy, self.spent[busy as usize]));
         let mut busy = Vec::from(busy);
         busy.retain(|&(_, seconds)| seconds > 0);
@@ -162,8 +170,9 @@ impl Record {
         busy
     }
 
-    /// «Больше всего — копал (45 %) и ходил (30 %); дольше всего подряд — копал 1:20 (с 3:05).»
-    fn gist(&self) -> Option<String> {
+    /// «больше всего — копал (45 %) и ходил (30 %); дольше всего подряд — копал 1:20 (с 3:05)».
+    /// `None` — он только стоял.
+    pub(super) fn gist(&self) -> Option<String> {
         let all = self.spent.iter().sum();
         let busy = self.busy().into_iter();
         let busy = busy.filter(|&(busy, _)| busy != Busy::Stood).take(2);
@@ -177,7 +186,7 @@ impl Record {
         } = self.longest;
         let (word, held, since) = (busy.word(), clock(seconds * SECOND), clock(since));
         (!most.is_empty()).then(|| {
-            format!("Больше всего — {most}; дольше всего подряд — {word} {held} (с {since}).")
+            format!("больше всего — {most}; дольше всего подряд — {word} {held} (с {since})")
         })
     }
 

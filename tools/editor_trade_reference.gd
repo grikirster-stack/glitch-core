@@ -51,9 +51,9 @@ func _run() -> void:
 		return
 	var save: GDScript = load("res://scripts/core/save.gd")
 	var data := {"seed": world.world_seed, "save": save.encode(save.gather())}
-	# Обновляем очередь и витрину перед нажатием. Табличка хранителя в Rust
-	# пока только загружается из карты, её собственные часы стоят.
-	for c: Vector2i in [STALL, MAIL]:
+	# Обновляем очередь и витрину перед нажатием. Табличка соседа ждёт тот же шаг: устава у мира нет,
+	# и у неё идут только часы.
+	for c: Vector2i in [STALL, MAIL, POST]:
 		world.machines[c]._process(1.0 / 60.0)
 	game.editing = true
 	_hero.set_editing(true)

@@ -38,6 +38,8 @@ fn profile_written_by_godot_opens_completely() {
         knows_rules: false,
         chat: Mode::Text,
         muted: Default::default(),
+        drawings: true,
+        hidden: Default::default(),
         less_glitch: true,
         ui_scale: 1.1,
         hotbar: 6,
@@ -60,6 +62,7 @@ fn profile_written_by_godot_opens_completely() {
         stars: vec![("city".into(), 3), ("shaft".into(), 2)],
         cargo: Default::default(),
         jump_best: 77,
+        one_life_best: 0,
         colors_seen: 0b1011010,
         book: Lands(0b100010),
         album: Lands(0b1000001),
@@ -72,6 +75,19 @@ fn profile_written_by_godot_opens_completely() {
         grove_home: false,
     };
     assert_eq!(Profile::read(&config), expected);
+}
+
+/// Чужие рисунки: все сразу и по одному. Игра на Godot помнит котика по метке сервера, а не по номеру.
+#[test]
+fn hidden_drawings_come_from_the_profile() {
+    let file = "[access]\n\npatterns=false\nhidden={\n\"5f2a\": \"Снежок\",\n77: \"Пушок\"\n}\n\n\
+                [atelier]\n\nlight=1\nshine=2\n";
+    let profile = Profile::read(&ConfigFile::parse(file.as_bytes()).unwrap());
+    assert!(!profile.drawings);
+    assert_eq!(profile.hidden, [(77, "Пушок".into())].into());
+    let sewn = profile.sewn();
+    assert_eq!((sewn.light, sewn.shine), (1, 2));
+    assert!(!sewn.is_any(), "ниток мало, нужен рисунок");
 }
 
 /// Свои схемы, как их пишет тетрадь. Вторая — копия для игры в одиночку, и её здесь не показать, а в третьей пусто.

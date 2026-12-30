@@ -212,6 +212,10 @@ impl GameWorld {
             }
             Command::Click { slot, second } => Outcome::Notice(self.click(slot, second)),
             Command::Quick(slot) => Outcome::Notice(self.quick(slot)),
+            // Из сундука соседа отдают только своё, и говорит об этом сосед.
+            Command::EmptyChest if self.opens_keeper_chest() => {
+                Outcome::Words(self.take_own().unwrap_or_default())
+            }
             Command::EmptyChest => Outcome::Notice(self.empty_chest()),
             Command::FillChest => Outcome::Notice(self.fill_chest()),
             Command::SwitchLock => Outcome::Notice(self.switch_lock()),

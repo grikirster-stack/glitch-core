@@ -159,6 +159,12 @@ impl Scene {
         }
     }
 
+    /// Стоит ли здесь клавиша пульта, которая открывает окно или переключает.
+    pub(super) fn switch_at(&self, at: (i32, i32)) -> bool {
+        let spot = self.pad.spot(at, |key| self.has_key(key));
+        matches!(spot, Some(Spot::Key(key)) if key.is_switch())
+    }
+
     fn grasp(&mut self, at: (i32, i32)) -> Hold {
         if self.world.hero.is_dead() {
             return Hold::Nothing;
@@ -404,6 +410,7 @@ impl Scene {
     /// Игру свернули или закрыли окном: пальцы больше ничего не держат.
     pub fn drop_fingers(&mut self) {
         self.fingers.drop_all();
+        self.let_go();
         if let Some(editor) = &mut self.editor {
             editor.release_all(&self.world);
         }
@@ -580,13 +587,14 @@ impl Scene {
         let charge = self.world.charge();
         let held = self.world.bag.selected_stack().item;
         let done = self.world.key.progress();
-        let holds = self
-            .target()
-            .is_some_and(|target| words::is_held(target.deed));
+        let holds = || {
+            let target = self.target();
+            target.is_some_and(|target| words::is_held(target.deed))
+        };
         let words = match key {
             Key::Jump => "прыжок",
             Key::Run => "бег",
-            Key::Use if holds || done > 0. => "держи",
+            Key::Use if done > 0. || holds() => "держи",
             Key::Use => "действие",
             Key::Build if !builds => "копать",
             Key::Build => match self.world.catalog.item(held).place {

@@ -1,5 +1,6 @@
 //! Свет мира без выгрузки. Полная сверка с Godot — verify_light.
-use mur_glitch_core::catalog::{Catalog, PackBlock, Rgba, Tile};
+use mur_glitch_core::art::Style;
+use mur_glitch_core::catalog::{Catalog, PackBlock, Tile};
 use mur_glitch_core::light::{Light, Lights};
 use mur_glitch_core::terrain::{tile::*, Biome, HEIGHT, WIDTH};
 use mur_glitch_core::worldgen::Cell;
@@ -36,13 +37,15 @@ fn worm_does_not_count_its_own_lava() {
 fn own_block_as_bright_as_lava_is_not_lava() {
     // Источник остаётся прежним, меняется только вид клетки.
     let block = PackBlock {
+        key: "warm".into(),
         name: "Тёплый камень".into(),
         solid: true,
         hard: 1.,
         light: 0.4,
         bouncy: false,
         slippery: false,
-        color: Rgba::hex(0xff8040ff),
+        style: Style::default(),
+        spread: None,
     };
     let catalog = Catalog::with_pack(Biome::Hell, &[block], &[]);
     let mut lights = Lights::new(&catalog, &vec![AIR; WIDTH * HEIGHT], &[], []);

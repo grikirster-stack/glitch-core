@@ -20,7 +20,7 @@ const OWNERS: usize = 512;
 
 impl Owners {
     /// С кем делит хозяйство котик `owner`.
-    fn friends_of(&self, owner: i64) -> &[i64] {
+    pub(super) fn friends_of(&self, owner: i64) -> &[i64] {
         let known = self.friends.iter().find(|(uid, _)| *uid == owner);
         known.map_or(&[], |(_, friends)| friends)
     }
@@ -41,9 +41,8 @@ impl Owners {
     }
 
     /// Друзья из раздела `lapse` файла мира: `{хозяин: [друг, …]}`.
-    pub(in crate::world) fn read_friends(&mut self, lapse: Option<&Variant>) {
-        let saved = lapse.and_then(|lapse| lapse.get("friends"));
-        let saved = saved.and_then(Variant::as_dictionary);
+    pub(super) fn read_friends(&mut self, lapse: &Variant) {
+        let saved = lapse.get("friends").and_then(Variant::as_dictionary);
         for (owner, friends) in saved.iter().flat_map(|saved| &saved.0).take(OWNERS) {
             let Some(owner) = owner.as_int().filter(|&uid| uid > 0) else {
                 continue;
@@ -58,7 +57,7 @@ impl Owners {
         }
     }
 
-    pub(in crate::world) fn save_friends(&self) -> Option<Variant> {
+    pub(super) fn save_friends(&self) -> Option<Variant> {
         let rows = self.friends.iter().map(|(owner, friends)| {
             let friends = friends.iter().map(|&uid| Variant::Int(uid));
             (Variant::Int(*owner), friends.collect())

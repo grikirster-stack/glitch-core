@@ -3,7 +3,10 @@
 use mur_glitch_core::{
     body::center,
     canvas::Canvas,
-    catalog::{balance::DUSK_START, Machine, Tile},
+    catalog::{
+        balance::{BOMB_WIDE_RADIUS, DUSK_START},
+        Machine, Tile,
+    },
     echo::{song::Shape, Art},
     inventory::Stack,
     legacy_save::LegacySave,
@@ -233,7 +236,7 @@ fn a_petal_names_the_grove_and_stays_with_the_cat() {
     lake.live(4.);
     assert_eq!((lake.meows(-5.), lake.meows(-11.)), (7, 2), "роща отвечает");
     assert_eq!(lake.hint(), "[E] — позвать рощу «На-на»");
-    let mut pages = lake.world.chronicle.pages();
+    let mut pages = lake.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["За озером выросла роща «На-на»"]));
     drop(pages);
 
@@ -365,6 +368,68 @@ fn the_paw_leaves_the_bank_to_a_rod_and_hides_from_trouble() {
 }
 
 #[test]
+fn the_paw_stays_in_a_lake_that_got_shallow() {
+    let mut lake = Lake::singing(&[]);
+    let shore = lake.world.echo.shore.unwrap();
+    let is_wet = |lake: &Lake, x, y| lake.world.cells.tile(x, y) == Tile::WATER.0;
+    // Под озером копали, и два верхних ряда утекли.
+    for y in shore.palm.y..shore.palm.y + 2 {
+        for x in shore.palm.x - 40..shore.palm.x + 40 {
+            if is_wet(&lake, x, y) {
+                lake.world.set_tile(x, y, Tile::AIR.0);
+            }
+        }
+    }
+    lake.live(1.1);
+    let lower = lake.world.echo.shore.unwrap();
+    assert_eq!(lower.palm.y, shore.palm.y + 2, "{lower:?}");
+    assert_eq!(lower.is_right(), shore.is_right());
+    assert!((lower.palm.x - shore.palm.x).abs() < 12, "озеро то же");
+    assert!(is_wet(&lake, lower.palm.x, lower.palm.y));
+    lake.come(32.);
+    lake.live(0.1);
+    assert!(lake.world.reaches_paw());
+
+    // А вытекла вся вода — лапа уходит к другому озеру.
+    for y in shore.palm.y..shore.palm.y + 12 {
+        for x in shore.palm.x - 40..shore.palm.x + 40 {
+            if is_wet(&lake, x, y) {
+                lake.world.set_tile(x, y, Tile::AIR.0);
+            }
+        }
+    }
+    lake.live(1.1);
+    let other = lake.world.echo.shore.unwrap();
+    assert!((other.palm.x - shore.palm.x).abs() > 40, "{other:?}");
+}
+
+/// Вода из озера ложится на дно воронки, ещё оседает — и лапа живёт там.
+#[test]
+fn bombs_do_not_drive_the_paw_away() {
+    let mut lake = Lake::asleep();
+    lake.world.is_idle = true;
+    lake.world.echo.song.awake = true;
+    lake.live(1.2);
+    for blast in 1..=8 {
+        let palm = lake.world.echo.shore.unwrap().palm;
+        lake.world.detonate(palm, BOMB_WIDE_RADIUS, 0);
+        lake.live(6.);
+        lake.world.clock.time = NOON;
+        lake.live(1.2);
+        assert!(lake.world.echo.shore.is_some(), "взрыв {blast}: лапы нет");
+    }
+    lake.come(32.);
+    lake.hold(2);
+    assert!(lake.world.reaches_paw());
+    lake.press(PALM);
+    lake.press(PALM);
+    assert!(
+        lake.world.far_grove().is_some(),
+        "имя роще дают и у воронки"
+    );
+}
+
+#[test]
 fn the_paw_hunts_a_sunbeam_and_says_so_once() {
     let mut lake = Lake::singing(&[]);
     let palm = lake.world.echo.shore.unwrap().palm;
@@ -444,6 +509,7 @@ fn friends_share_the_grove_and_everyone_tries_a_name_alone() {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     });
     lake.hold(1);
     lake.press(PALM);
@@ -490,7 +556,7 @@ fn the_stick_reaches_every_head_while_a_name_is_tried() {
 fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let size = (640, 360);
     let mut lake = Lake::singing(&[Shape::Lake]);
-    let mut sky = Sky::new(Biome::Meadow, size, &lake.world.clock);
+    let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
     let paint = |sky: &Sky| {
         let mut pixels = vec![0; (size.0 * size.1) as usize];
         sky.draw(&mut pixels, size.1, (4000, 600), 77.5);
@@ -546,7 +612,7 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     // Мир на сервере, у которого своей рощи нет.
     let bare = GameWorld::new(31337, Biome::Meadow, PLAYER);
     assert!(bare.far_grove().is_none());
-    let mut sky = Sky::new(Biome::Meadow, size, &bare.clock);
+    let mut sky = Sky::new(Biome::Meadow, None, size, &bare.clock);
     let empty = paint(&sky);
     sky.grow(&bare, None);
     assert!(paint(&sky) == empty);
@@ -556,7 +622,7 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     // Своя роща мира главнее: гость видит её, а не свою.
     let mut other = own.clone();
     other.color = if own.color == 1 { 2 } else { 1 };
-    let mut sky = Sky::new(Biome::Meadow, size, &lake.world.clock);
+    let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
     sky.grow(&lake.world, None);
     let world_grove = paint(&sky);
     sky.grow(&lake.world, Some(&other));

@@ -1,6 +1,6 @@
 //! Инструменты под миникартой. Между кнопками остаётся видимый зазор,
 //! но касание в нём тоже забирает панель, чтобы не оставить мазок в мире.
-use super::{inside, text, tool_control, Area, Canvas, Device, Scene};
+use super::{has_key, inside, legend, text, tool_control, Area, Canvas, Device, Scene};
 use mur_glitch_core::editor::palette::Tool;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,6 +63,21 @@ impl Scene {
             .find_map(|(cmd, area)| inside(area, point).then_some(cmd))
     }
 
+    /// Делать этой кнопке сейчас нечего.
+    pub(super) fn is_off(&self, command: Command) -> bool {
+        use Command::*;
+        let Some(editor) = &self.editor else {
+            return true;
+        };
+        match command {
+            Smaller => editor.panel.tools.size() == 1,
+            Larger => editor.panel.tools.size() == 9,
+            Undo => editor.history.undo_len() == 0,
+            Redo => editor.history.redo_len() == 0,
+            _ => false,
+        }
+    }
+
     pub(super) fn draw_toolbar(&self, canvas: &mut Canvas) {
         use Command::*;
         let Some(buttons) = self.toolbar() else {
@@ -80,13 +95,7 @@ impl Scene {
                     | (Frame, Tool::Area)
                     | (Seed, Tool::Seed)
             ) || command == Flip && editor.panel.sketch.flipped;
-            let off = match command {
-                Smaller => tools.size() == 1,
-                Larger => tools.size() == 9,
-                Undo => editor.history.undo_len() == 0,
-                Redo => editor.history.redo_len() == 0,
-                _ => false,
-            };
+            let off = self.is_off(command);
             let hot = keys && !off && inside(area, self.pointer);
             let [x, y, w, h] = area;
             let ink = tool_control(canvas, [x + 1, y + 1, w - 2, h - 2], active, hot, off);
@@ -172,10 +181,10 @@ impl Command {
             Undo => ("Отмена", arrow),
             Redo => ("Повтор", arrow.map(u8::reverse_bits)),
         };
-        let name = if keys && text::width(name, 1) > w - 6 {
-            name.split_once(' ').map_or(name, |(key, _)| key)
-        } else {
-            name
+        let shown = legend(canvas.lang, name);
+        let name = match shown.split_once(' ') {
+            Some((key, _)) if has_key(name) && text::width(&shown, 1) > w - 6 => key,
+            _ => &shown,
         };
         let label = text::width(name, 1);
         let caption = h >= 30 && label <= w - 6;

@@ -30,10 +30,12 @@ mod ghost;
 mod giant;
 mod grove;
 mod guest;
+mod hints;
 mod hud;
 mod hurts;
 mod indoors;
 mod interference;
+mod keeper;
 mod kitten;
 mod knock;
 mod letters;
@@ -79,7 +81,6 @@ mod zoom;
 pub(crate) use words::color;
 
 use crate::{
-    atlas,
     keys::Labels,
     pad::Pad,
     screen::{Device, Frame, STAGE},
@@ -88,8 +89,8 @@ use crate::{
 pub(crate) use bag::Wish;
 use bag::{
     Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
-    NeuronPanel, Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise,
-    Whom, Window,
+    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
+    Surprise, Whom, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -101,7 +102,7 @@ use mur_glitch_core::{
     art::{pal::BEAM, SIZE},
     body::{center, Space},
     canvas::{Canvas, Rect},
-    cat::{Gait, Look},
+    cat::{patch::Sewn, Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
     clockwork::{cards::Card, tasks::Solved},
     discovery::{Discovery, Mode},
@@ -266,6 +267,8 @@ pub(crate) struct Scene {
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
+    /// Кнопка окна, которая ещё светится после нажатия.
+    pressed: Option<Pressed>,
     surprise: Surprise,
     /// Какие зоны копилок сейчас видны и чьи стрелки к сундукам.
     zones: Zones,
@@ -293,11 +296,11 @@ pub(crate) struct Scene {
     /// Через сколько секунд в гостях сказать о своей роще. `None` — уже сказали или не в гостях.
     grove_hello: Option<f64>,
     interference: interference::Signals,
-    chest_patch: Option<mur_glitch_core::dna::Patch>,
-    crew_patch: Option<mur_glitch_core::dna::Patch>,
-    hat_patch: Option<mur_glitch_core::dna::HatPatch>,
-    shiny_threads: u8,
-    pub(crate) light_threads: u8,
+    /// Своё из Ателье. В общем мире на котике то, что пустил туда хозяин: [`Scene::own_sewn`].
+    pub(crate) sewn: Sewn,
+    /// Видна ли на этом экране чужая вышивка и чью игрок скрыл по одному.
+    shows_drawings: bool,
+    hidden: BTreeMap<i64, String>,
     sewing: mur_glitch_core::world::Sewing,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -314,6 +317,8 @@ pub(crate) struct Scene {
     /// Места, записки и подсказки писем семёрки на языке игрока: ими заменяют русские в строках ядра.
     lore_words: lore_words::LoreWords,
     respite: Option<Respite>,
+    /// До какого дня котик дожил в лучшей из прежних игр с одной жизнью.
+    lived_best: i64,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
     /// О чём телескоп уже рассказал.
@@ -323,6 +328,12 @@ pub(crate) struct Scene {
     /// И уже черпал воду ведром и склянкой.
     has_scooped: bool,
     has_filled: bool,
+    /// Сколько секунд ещё ждём, не зашипит ли лава от вылитого ведра, и говорили ли уже, что это было.
+    pours: f64,
+    has_quenched: bool,
+    /// Что котику уже сказали о дороге в Мурград и об оборванных лучах.
+    way: hints::Way,
+    cuts: hints::Cuts,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -360,6 +371,8 @@ pub(crate) struct Scene {
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
+    /// Котолёт прилетел от соседей, и звёзды ещё гаснут: которая это секунда полёта.
+    descent: Option<f64>,
     /// Пар вокруг котолёта.
     steam: Steam,
     /// Карточка «Сейчас» и что по ней показывает камера.
@@ -429,7 +442,7 @@ impl Scene {
         world.statue_look = Some(look.0);
         let land = &world.land;
         let view = look_over(&world);
-        let sky = Sky::new(land.biome, STAGE.size, &world.clock);
+        let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -494,6 +507,7 @@ impl Scene {
             own_schemes: Vec::new(),
             paper: None,
             pause: None,
+            pressed: None,
             surprise: Surprise::default(),
             zones: Zones::default(),
             bonds: Bonds::default(),
@@ -511,11 +525,9 @@ impl Scene {
             grove_news: None,
             grove_hello: None,
             interference: interference::Signals::default(),
-            chest_patch: None,
-            crew_patch: None,
-            hat_patch: None,
-            shiny_threads: 0,
-            light_threads: 0,
+            sewn: Sewn::default(),
+            shows_drawings: true,
+            hidden: BTreeMap::new(),
             sewing: Default::default(),
             beads: paint::Beads::default(),
             lines: Layout::default(),
@@ -527,11 +539,16 @@ impl Scene {
             comfort,
             lore_words: Default::default(),
             respite: None,
+            lived_best: 0,
             told_night: false,
             heard: Heard::default(),
             has_ridden: false,
             has_scooped: false,
             has_filled: false,
+            pours: 0.,
+            has_quenched: false,
+            way: Default::default(),
+            cuts: Default::default(),
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -550,6 +567,7 @@ impl Scene {
             squirrels: BTreeMap::new(),
             indoors: None,
             space: Stars::default(),
+            descent: None,
             steam: Steam::new(0),
             now: Now::default(),
             stones: Stones::default(),
@@ -842,13 +860,14 @@ impl Scene {
         }
     }
 
-    /// У перелёта, сетевой игры и пробуждения после гибели нет местной копии рассвета.
+    /// У перелёта, сетевой игры, одной жизни и пробуждения после гибели нет местной копии рассвета.
     pub(crate) fn history_day(&self) -> Option<i64> {
         let world = self.world();
         (world.clock.day > self.day.1
             && world.land.seed == self.day.0
             && !world.is_story()
             && !self.is_shared()
+            && world.one_life().is_none()
             && !world.hero.is_dead())
         .then_some(world.clock.day)
     }
@@ -956,7 +975,7 @@ impl Scene {
         self.fire();
         let (book, album) = (self.world.book, self.world.album);
         if noted {
-            let land = atlas::name(self.world.land.biome);
+            let land = crate::title::land_key(self.world.land.biome);
             let (known, all) = (book.count(), Biome::ALL.len());
             self.announce(format!(
                 "В книге рецептов новый край: {land}, {known} из {all}"
@@ -1010,8 +1029,17 @@ impl Scene {
         self.arrange_notes();
     }
 
-    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре.
+    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
+    /// автор, а о Мурре тогда ни слова.
     pub fn introduce(&mut self, about: Vec<String>) {
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
+        }
+        if let Some((title, told)) = self.world.host_intro() {
+            let (title, told) = (format!("Мир «{title}»"), told.to_vec());
+            self.say_with_ink(&title, Some(0xffe68c));
+            return told.iter().for_each(|line| self.say(line));
+        }
         about.iter().for_each(|line| self.say(line));
         self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
         self.say(
@@ -1029,6 +1057,9 @@ impl Scene {
         }
         let day = self.world.clock.day;
         self.say(&format!("Забег загружен: день {day}."));
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь. Береги котика!");
+        }
         if let Some(line) = self.world.daily_line() {
             self.say(&line);
         }
@@ -1038,8 +1069,14 @@ impl Scene {
     }
 
     fn arrange_notes(&mut self) {
-        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше.
-        let rows = if self.by_touch() { 4 } else { 6 };
+        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше. А перед стартом под полом
+        // кабины стоят ещё и крупные секунды.
+        let is_leaving = self.indoors.is_some() && self.world.voyage.countdown.is_some();
+        let rows = match self.by_touch() {
+            _ if is_leaving => 3,
+            true => 4,
+            false => 6,
+        };
         self.lines = self.notes.layout(self.letters(), rows, FULL_ROWS);
     }
 
@@ -1157,6 +1194,7 @@ impl Scene {
         self.muted &= pressed;
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
+        self.step_pressed(STEP);
         self.wait_pause();
         self.step_story();
         self.step_finale();
@@ -1295,6 +1333,8 @@ impl Scene {
         for words in self.news() {
             self.say(&words);
         }
+        self.hear_way();
+        self.hear_cuts();
         self.hear_lift();
         self.hear_bucket();
         self.hear_flask();
@@ -1304,6 +1344,7 @@ impl Scene {
             self.begin_recap();
         }
         self.hear_crew();
+        self.hear_resident();
         self.hear_show();
         self.hear_clockwork(self.world.solved);
         self.hear_gifts();
@@ -1339,6 +1380,11 @@ impl Scene {
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);
+            }
+            // У таблички соседа мира — хроника: в ней видно, что он сделал и кто ему помог.
+            Some(Reply::Foreign(cell)) if self.world.is_keeper_post(cell) => {
+                self.shelf = Shelf::World;
+                self.open_journal();
             }
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));

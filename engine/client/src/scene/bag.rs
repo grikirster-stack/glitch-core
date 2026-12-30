@@ -11,6 +11,7 @@ mod logbook;
 mod neuron;
 mod orders;
 mod pause;
+mod press;
 mod progress;
 mod request;
 mod sample;
@@ -43,6 +44,7 @@ pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
+pub(super) use press::Pressed;
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
 pub(super) use station::Station;
@@ -69,6 +71,12 @@ impl Area {
     fn rect(self) -> Rect {
         let [x, y, wide, tall] = [self.0, self.1, self.2, self.3].map(|n| n as f32);
         Rect::new(x, y, wide, tall)
+    }
+}
+
+impl From<Area> for (i32, i32, i32, i32) {
+    fn from(Area(x, y, wide, tall): Area) -> Self {
+        (x, y, wide, tall)
     }
 }
 
@@ -528,6 +536,10 @@ impl Scene {
     /// Нажали мышью или пальцем. `quick` — с Shift. Ответ — просьба меню паузы.
     pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) -> Option<Wish> {
         self.pointer = at;
+        self.light(|scene| scene.push(second, quick))
+    }
+
+    fn push(&mut self, second: bool, quick: bool) -> Option<Wish> {
         if self.is_paused() {
             return self.press_pause();
         }
@@ -568,7 +580,7 @@ impl Scene {
         } else if self.schemes.is_some() {
             return self.press_schemes();
         } else {
-            self.press_bag(at, second, quick);
+            self.press_bag(self.pointer, second, quick);
         }
         None
     }
@@ -732,6 +744,7 @@ impl Scene {
     /// Мышь или палец едут, не отрываясь.
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
+        self.slip();
         self.slide_display();
         self.slide_sample();
         self.slide_journal();
@@ -747,6 +760,10 @@ impl Scene {
 
     /// Палец отпустили. Если он не листал список, это нажатие на строку. Ответ — просьба окна.
     pub fn release_window(&mut self) -> Option<Wish> {
+        self.dim(Self::release)
+    }
+
+    fn release(&mut self) -> Option<Wish> {
         self.release_display();
         self.release_sample();
         self.release_journal();
@@ -831,7 +848,7 @@ impl Scene {
 mod tests {
     use super::*;
     use crate::scene::tests::terrace;
-    use mur_glitch_core::{body::cell_of, catalog::Machine};
+    use mur_glitch_core::{body::cell_of, catalog::Machine, inventory::Stack};
 
     #[test]
     fn a_button_makes_the_chest_the_base_mark() {
@@ -853,6 +870,43 @@ mod tests {
             // Теперь кнопка только объясняет, почему не нажимается.
             scene.press_window(at, false, false);
             assert_eq!(scene.window.told.0, "Это метка базы");
+        }
+    }
+
+    #[test]
+    fn the_chest_of_the_neighbour_gives_back_only_your_own() {
+        use crate::scene::keeper::tests as resident;
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = resident::scene();
+            scene.fit(STAGE, device);
+            scene.open_window(Some(resident::chest(&scene.world)));
+            let tap = |scene: &mut Scene, spot: Spot, quick: bool| {
+                let mut spots = scene.spots().into_iter();
+                let (_, area) = spots.find(|(known, _)| *known == spot).unwrap();
+                let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
+                scene.press_window((left + x, top + y), false, quick);
+            };
+            tap(&mut scene, Spot::Take, false);
+            assert!(scene.window.told.0.starts_with("Твоего тут нет"));
+            assert_eq!(scene.window.told.1, draw::WARN);
+
+            let slot = scene.world.bag.hotbar();
+            scene.world.bag.slots[slot] = Stack::new(Item::APPLE, 5);
+            tap(&mut scene, Spot::Cell(Slot::Bag(slot)), true);
+            let words = |scene: &Scene, i: usize| -> Vec<String> {
+                let lines = scene.tip(Spot::Cell(Slot::Chest(i))).into_iter();
+                lines.map(|(words, _)| words).collect()
+            };
+            let own = "Твоё: 5 шт. Вернёт кнопка «Забрать своё».".to_owned();
+            assert!(words(&scene, 2).contains(&own));
+            assert!(!words(&scene, 0).contains(&own), "запас соседа");
+
+            scene.touched = false;
+            tap(&mut scene, Spot::Take, false);
+            let (told, tone, _) = &scene.window.told;
+            assert!(told.starts_with("Твоё из сундука соседа"), "{told}");
+            assert_eq!((*tone, scene.touched), (draw::GOOD, true));
+            assert_eq!(scene.world.bag.count_of(Item::APPLE), 5);
         }
     }
 }

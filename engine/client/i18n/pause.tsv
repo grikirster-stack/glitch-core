@@ -16,6 +16,7 @@ ru	en	es	pt	id	tr
 Путевой журнал запомнит это место	The travel log will keep this spot	El diario de viaje guarda este lugar	O diário de viagem guarda este lugar	Jurnal perjalanan mencatat tempat ini	Seyir defteri burayı hatırlayacak
 Мир ждёт тебя	The world is waiting for you	El mundo te espera	O mundo espera por você	Dunia menunggumu	Dünya seni bekliyor
 Всё начнётся сначала. Точно? Нажми ещё раз	Everything starts over. Sure? Press again	Todo empezará de nuevo. ¿Seguro? Pulsa otra vez	Tudo vai recomeçar. Certeza? Toque de novo	Semua mulai dari awal. Yakin? Tekan lagi	Her şey baştan başlar. Emin misin? Tekrar bas
+Сохранено ✓	Saved ✓	Guardado ✓	Salvo ✓	Tersimpan ✓	Kaydedildi ✓
 Игра сохранена	Game saved	Partida guardada	Partida salva	Permainan disimpan	Oyun kaydedildi
 Игра сохранена (F9 — загрузить)	Game saved (F9 — load)	Partida guardada (F9 — cargar)	Partida salva (F9 — carregar)	Permainan disimpan (F9 — muat)	Oyun kaydedildi (F9 — yükle)
 Котик отдыхает	Kitty is resting	El gatito descansa	O gatinho descansa	Kucing sedang istirahat	Kedi dinleniyor
@@ -80,6 +81,7 @@ ru	en	es	pt	id	tr
 Запоминается сразу	Saved right away	Se guarda al instante	Salvo na hora	Langsung tersimpan	Hemen kaydedilir
 Меньше глитча и мерцания: %s				Kurangi kedip glitch: %s	Az glitch ve titreme: %s
 Знаки цвета на лучах: %s		Señales de color en rayos: %s			Işınlarda renk izi: %s
+Рисунки других котиков: %s	Others' designs: %s	Dibujos de otros: %s	Desenhos dos outros: %s	Gambar teman: %s	Diğer desenler: %s
 Чат с друзьями	Chat with friends	Chat con amigos	Chat com amigos	Obrolan teman	Arkadaş sohbeti
 Часы мастерской	Workshop clock	Reloj del taller	Relógio da oficina	Jam bengkel	Atölye saati
 «{name}» — {key}.	“{name}” — {key}.	«{name}»: {key}.	“{name}” — {key}.	“{name}” — {key}.	“{name}” — {key}.

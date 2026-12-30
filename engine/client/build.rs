@@ -122,8 +122,10 @@ fn po(source: &str) -> impl Iterator<Item = (String, String)> + '_ {
 
 /// Одна таблица ключей, по столбцу на язык, без комментариев и путей из PO. В игру не нужно
 /// устанавливать ни gettext, ни Python. Строки клиента, которых нет в PO: `menu.tsv` — меню,
-/// `pause.tsv` — пауза, `world.tsv` — плашки и подсказки мира, `story.tsv` — главы истории, которых нет в
-/// Godot. Первая строка у каждого файла — те же языки.
+/// `pause.tsv` — пауза, `world.tsv` — плашки и подсказки мира, `things.tsv` — слова о вещах и постройках,
+/// `windows.tsv` — окна построек, журнал, имя и мастерская, `yard.tsv` — двор: удочка, копилка, прилавок,
+/// `one_life.tsv` — игра с одной жизнью, `story.tsv` — главы истории, которых нет в Godot. Первая строка у
+/// каждого файла — те же языки.
 fn lexicon() {
     use std::{collections::BTreeMap, env, fs, path::PathBuf};
     let mut codes: Vec<String> = Vec::new();
@@ -132,6 +134,10 @@ fn lexicon() {
         "i18n/menu.tsv",
         "i18n/pause.tsv",
         "i18n/world.tsv",
+        "i18n/things.tsv",
+        "i18n/windows.tsv",
+        "i18n/yard.tsv",
+        "i18n/one_life.tsv",
         "i18n/story.tsv",
     ];
     for file in files {

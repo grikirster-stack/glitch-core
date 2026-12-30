@@ -16,13 +16,15 @@ fn ink(color: u8) -> u32 {
     u32::from_be_bytes(bytes(BEAM[usize::from(color)])) >> 8
 }
 
-fn center(c: &mut Canvas, area: Area, words: &str, size: i32, color: u32) {
+fn center(c: &mut Canvas, area: Area, words: &str, big: i32, color: u32) {
     let (x, y) = area.middle();
+    let words = c.lang.shown(words);
+    let (size, words) = text::squeeze(&words, big, area.2 - 4);
     c.label(
-        x - text::width(words, size) / 2,
+        x - text::width(&words, size) / 2,
         y - 7 * size / 2,
         size,
-        words,
+        &words,
         color,
     );
 }
@@ -61,9 +63,17 @@ impl Scene {
         let panel = self.display.as_ref().unwrap();
         let Area(x, y, w, h) = layout.frame;
         title::panel(c, (x, y, w, h), title::BORDER, title::BACKGROUND);
-        c.label(x + 12, y + 13, 2, "Экран — пиши и рисуй", title::MINT);
         let count = format!("{} / {}", layout.place + 1, layout.group.len());
-        c.label(x + w - 67 - text::width(&count, 2), y + 13, 2, &count, HELD);
+        let right = x + w - 67 - text::width(&count, 2);
+        let room = right - x - 20;
+        c.say(
+            (x + 12, y + 13),
+            2,
+            room,
+            "Экран — пиши и рисуй",
+            title::MINT,
+        );
+        c.label(right, y + 13, 2, &count, HELD);
         let Area(u, v, wide, tall) = layout.view;
         c.rect(u, v, wide, tall, GLASS);
         for (i, s) in layout.group.iter().enumerate() {
@@ -119,7 +129,7 @@ impl Scene {
             let rect = (u + 1, v + 1, width - 2, height - 2);
             let focused = hot(area);
             if chosen {
-                title::panel(c, rect, title::MINT, title::shade(true, true));
+                title::panel(c, rect, title::MINT, title::CHOSEN);
             } else if !focused && matches!(button, Letter(_)) {
                 c.rect(u + 1, v + 1, width - 2, height - 2, title::INK);
             } else {
@@ -162,7 +172,6 @@ impl Scene {
                     continue;
                 }
             };
-            debug_assert!(text::width(title, 2) <= width - 10);
             center(c, area, title, 2, TEXT);
         }
         let hint = if panel.note > 0. {

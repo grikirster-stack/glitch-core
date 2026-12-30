@@ -12,13 +12,16 @@ use mur_glitch_core::{
 
 /// Полная склянка в лапе: с водой или с зельем.
 pub(in crate::scene) fn throw(has_potion: bool, touch: bool) -> String {
-    let press = if touch { "Тапни" } else { "ПКМ" };
     let aim = if has_potion {
         "облить друга или жителя"
     } else {
         "разобьётся, вода остудит лаву"
     };
-    format!("{press} — бросить склянку: {aim}")
+    if touch {
+        format!("Тапни — бросить склянку · {aim}")
+    } else {
+        format!("ПКМ — бросить склянку: {aim}")
+    }
 }
 
 /// Пустая.

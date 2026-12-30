@@ -3,7 +3,7 @@ use super::{
     draw::{CHEST, GOOD, HEAD, STORY, TEXT, WARN},
     Area, Finger, Scene, Spot, TOLD,
 };
-use crate::{render::Canvas, screen::Device, text, title};
+use crate::{render::Canvas, screen::Device, title};
 use mur_glitch_core::{
     sound::{Cue, Sound},
     world::{Command, RequestBox, RequestOp},
@@ -110,21 +110,12 @@ impl Scene {
         if self.phone {
             let plan = self.plan();
             let Area(x, y, w, _) = plan.note;
-            canvas.label(
-                x,
-                plan.order.1 - plan.tall() - 3,
-                plan.big,
-                "Что носить червю",
-                CHEST,
-            );
-            let big = if text::width(&caption, plan.big) <= w {
-                plan.big
-            } else {
-                1
-            };
-            canvas.label(x, y, big, &caption, TEXT);
+            let head = self.lang.text("Что носить червю");
+            let top = plan.order.1 - plan.tall() - 3;
+            canvas.label(x, top, plan.big, head, CHEST);
+            canvas.say((x, y), plan.big, w, &caption, TEXT);
         } else {
-            canvas.label(62, 129, 1, &caption, CHEST);
+            canvas.say((62, 129), 1, 218, &caption, CHEST);
         }
     }
 
@@ -337,5 +328,38 @@ mod tests {
             s.open_window(Some(cell));
             assert_eq!(s.cargo_focus(s.opened_request().unwrap()), 1);
         }
+    }
+
+    /// Ящик желаний на языке игрока: грузы, сколько держать, подсказки и ответы.
+    #[test]
+    fn the_request_box_speaks_every_language() {
+        use crate::scene::tests::proof::{proofread, Proof};
+        let begin = || opened(Device::Keys);
+        proofread(Proof::new("request"), begin, |scene, look| {
+            look(scene, "open");
+            for (step, spot) in [
+                Spot::More,
+                Spot::Cargo(1),
+                Spot::More,
+                Spot::Cargo(5),
+                Spot::Cargo(1),
+                Spot::Less,
+                Spot::Cargo(0),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                press(scene, spot);
+                look(scene, &format!("press{step}"));
+            }
+            for k in 0..RequestBox::CARGO.len() {
+                scene.window.shown = Some(Spot::Cargo(k));
+                look(scene, &format!("tip{k}"));
+            }
+            for (spot, step) in [(Spot::More, "tip-more"), (Spot::Less, "tip-less")] {
+                scene.window.shown = Some(spot);
+                look(scene, step);
+            }
+        });
     }
 }

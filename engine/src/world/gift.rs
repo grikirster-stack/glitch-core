@@ -151,9 +151,10 @@ fn dawns_until(wait: f64, dawn: f64, day: f64) -> i64 {
 }
 
 impl GameWorld {
-    /// Дарит ли этот мир подарки рассвета: в мастерской всё есть и так, а у главы свои правила.
+    /// Дарит ли этот мир подарки рассвета: в мастерской всё есть и так, у главы свои правила, а автор мира может их
+    /// выключить.
     pub fn has_gifts(&self) -> bool {
-        !self.is_workshop() && !self.is_story()
+        !self.is_workshop() && !self.is_story() && self.rules.gifts
     }
 
     /// Карточки подарка, по порядку. Их задают сид края и то, что уже на котике: перезагрузка
@@ -175,8 +176,8 @@ impl GameWorld {
 
     /// На каком по счёту рассвете придёт следующий подарок, если этот уже взят.
     pub fn next_gift(&self) -> i64 {
-        use crate::catalog::balance::PLAY_CYCLE;
-        dawns_until(self.gifts.wait(), self.clock.until_dawn(), PLAY_CYCLE)
+        let clock = &self.clock;
+        dawns_until(self.gifts.wait(), clock.until_dawn(), clock.cycle())
     }
 
     /// Живой котик встретил рассвет: подарки, чей срок вышел, уходят, а если с прошлого прошло

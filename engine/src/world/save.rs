@@ -138,9 +138,7 @@ impl GameWorld {
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);
         tree.set("tech", self.diary.save());
-        let mut lapse = section("lapse");
-        lapse.set_or_drop("friends", self.owners.save_friends());
-        tree.set_or_drop("lapse", Some(lapse).filter(|lapse| *lapse != Variant::Nil));
+        tree.set_or_drop("lapse", self.save_owners());
         if let Some(mission) = self.mission.as_ref().filter(|mission| mission.is_running()) {
             mission.save(&mut tree, self.clock.seconds, self.deaths);
         }
@@ -289,7 +287,7 @@ impl GameWorld {
         entry.set("state", state);
         entry.set("stats", stats);
         entry.set("dead", self.cat(who).is_dead());
-        self.mark_guest_story(&mut entry);
+        self.mark_leaving(self.uid_of(who), &mut entry);
         entry
     }
 }

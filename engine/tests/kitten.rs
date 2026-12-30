@@ -158,7 +158,11 @@ fn a_cat_takes_a_kitten_home_and_gets_a_thank_you() {
     let speech = world.villagers[owner].body.speech.as_ref();
     let thanks = speech.map(|speech| speech.text.to_lowercase());
     assert!(thanks.is_some_and(|words| words.contains("спасибо")));
-    let (_, today) = world.chronicle.pages().next().expect("смена записана");
+    let (_, today) = world
+        .chronicle
+        .pages("", true)
+        .next()
+        .expect("смена записана");
     assert!(
         heard(&today, &format!("{name} снят с крыши — герой дня: Кира")),
         "{today:?}"
@@ -249,6 +253,7 @@ fn a_kitten_rides_the_one_who_came_and_stays_when_he_leaves() {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     };
     world.join(guest);
     let (door, name) = home(&world);
@@ -264,7 +269,11 @@ fn a_kitten_rides_the_one_who_came_and_stays_when_he_leaves() {
 
     let said = stand(&mut world, 1, door);
     assert!(heard(&said, "Котят спасено: 1."), "{said:?}");
-    let (_, today) = world.chronicle.pages().next().expect("смена записана");
+    let (_, today) = world
+        .chronicle
+        .pages("", true)
+        .next()
+        .expect("смена записана");
     let words = format!("{name} снят с крыши — герой дня: Мура");
     assert!(heard(&today, &words), "{today:?}");
 }

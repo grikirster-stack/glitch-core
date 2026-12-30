@@ -3,13 +3,14 @@
 //! его окна (scripts/ui/sample_panel.gd).
 use super::{
     draw::{CELL, DIM, EDGE, GOOD, HELD, PAPER, TEXT, TITLE, WARN},
+    press,
     steer::nearest,
     Area, Scene, SWIPE,
 };
 use crate::{
     render::{blend, Canvas},
     screen::{Device, STAGE},
-    text::{self, wrap},
+    text,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -278,6 +279,11 @@ impl Scene {
         }
     }
 
+    pub(super) fn sample_under(&self) -> Option<press::Button> {
+        let seen = self.sample.as_ref()?.seen(self.sheet());
+        press::button_at(self.cursor(), seen)
+    }
+
     pub(super) fn press_sample(&mut self) {
         let (sheet, at) = (self.sheet(), self.cursor());
         let Some(sample) = &mut self.sample else {
@@ -390,20 +396,18 @@ impl Scene {
         let bench = world.bench(i);
         let Area(x, y, wide, tall) = sheet.frame;
         crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
-        canvas.label(x + 8, y + 10, big, title, TITLE);
+        canvas.say((x + 8, y + 10), big, sheet.close.0 - x - 16, title, TITLE);
         let Area(left, top, side, deep) = sheet.close;
         let hot = self.is_hot() && sheet.close.holds(self.cursor());
         crate::title::control(canvas, (left, top, side, deep), hot);
-        canvas.centred(sheet.close, big, if phone { "Закрыть" } else { "×" }, TEXT);
+        canvas.say_in(sheet.close, big, if phone { "Закрыть" } else { "×" }, TEXT);
         let line = |canvas: &mut Canvas, down: i32, words: &str, most: usize, color| {
-            let mut rows = wrap(words, sheet.letters);
-            if rows.len() > most {
-                rows.truncate(most);
-                rows[most - 1] += "…";
-            }
-            for (row, words) in (0..).zip(rows) {
-                canvas.label(x + 8, y + down + row * (7 * big + 4), big, &words, color);
-            }
+            let place = (
+                sheet.letters as i32 * text::PITCH * big,
+                most as i32 * (7 * big + 4),
+            );
+            let (size, rows) = text::settle(&self.tell(words), big, place);
+            canvas.rows((x + 8, y + down), size, &rows, color);
         };
         let status = if sample.is_over_box() {
             world.orders_line(i)
@@ -414,8 +418,11 @@ impl Scene {
         let now = sample.now(world, i);
         for (item, area) in sample.seen(sheet) {
             let name = match item {
-                Item::NONE => nothing.to_owned(),
-                item => world.catalog.item_name(item).to_lowercase(),
+                Item::NONE => self.lang.shown(nothing).into_owned(),
+                item => {
+                    let name = world.catalog.item_name(item).to_lowercase();
+                    self.lang.shown(&name).into_owned()
+                }
             };
             let place = Place {
                 name,
@@ -440,14 +447,11 @@ impl Scene {
                 Some(_) => "в очередь или из неё",
                 None => "выбрать",
             };
-            let words = match self.device {
+            let words = self.tell(&match self.device {
                 Device::Gamepad => format!("Крестовина - листать. A - {click}. B - закрыть"),
-                _ => {
-                    let keys = format!("ЛКМ - {click}. Колесо - листать. E - закрыть");
-                    self.labels().line(&keys)
-                }
-            };
-            canvas.label(x + 8, y + tall - 13, 1, &words, DIM);
+                _ => format!("ЛКМ - {click}. Колесо - листать. E - закрыть"),
+            });
+            canvas.say((x + 8, y + tall - 13), 1, wide - 16, &words, DIM);
         }
         let rows = sample.rows();
         if rows > sheet.rows {
@@ -500,7 +504,7 @@ impl Scene {
             big
         };
         let fits = (room / text::width("О", size)) as usize;
-        let name: String = place.name.chars().take(fits).collect();
+        let name = text::cut(&place.name, fits);
         let color = if place.is_now { GOOD } else { TEXT };
         canvas.label(left, y + (tall - 7 * size) / 2, size, &name, color);
         if hot && self.window.steered {
@@ -514,4 +518,64 @@ struct Place {
     name: String,
     is_now: bool,
     rank: Option<usize>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::tests::{
+        live,
+        proof::{proofread, Proof},
+        terrace,
+    };
+    use mur_glitch_core::inventory::Stack;
+
+    const PLACE: Cell = Cell { x: 102, y: 13 };
+
+    /// Котик у этой постройки. Он уже видел всё подряд, а в рюкзаке у него вещи с самыми длинными названиями.
+    fn worker(kind: Machine) -> Scene {
+        let mut scene = terrace();
+        scene.world.build(kind, PLACE).unwrap();
+        let mut things = Item::collection().to_vec();
+        for &thing in &things {
+            scene.world.bag.seen.insert(thing);
+        }
+        things.sort_by_key(|&thing| {
+            std::cmp::Reverse(scene.world.catalog.item_name(thing).chars().count())
+        });
+        for (slot, thing) in scene.world.bag.slots.iter_mut().zip(things) {
+            *slot = Stack::new(thing, 1);
+        }
+        live(&mut scene, 0.2);
+        scene
+    }
+
+    /// Списки образцов — на языке игрока, и самые длинные названия тоже.
+    #[test]
+    fn the_lists_of_samples_speak_every_language() {
+        for (window, kind) in [("cart", Machine::Cart), ("bench", Machine::Bench)] {
+            proofread(
+                Proof::new(window),
+                || worker(kind),
+                |scene, look| {
+                    scene.open_sample(PLACE);
+                    look(scene, "open");
+                    let last = scene.sample.as_ref().unwrap().choices.len() - 1;
+                    for (step, number) in [1, last, last / 2].into_iter().enumerate() {
+                        let item = scene.sample.as_ref().unwrap().choices[number];
+                        scene.pick_sample(item);
+                        look(scene, &format!("pick{step}"));
+                        scene.sample.as_mut().unwrap().told.1 = 0.;
+                        look(scene, &format!("told{step}"));
+                        scene.scroll_sample(99);
+                        look(scene, &format!("last{step}"));
+                        scene.scroll_sample(-5);
+                    }
+                    let nothing = scene.sample.as_ref().unwrap().choices[0];
+                    scene.pick_sample(nothing);
+                    look(scene, "nothing");
+                },
+            );
+        }
+    }
 }

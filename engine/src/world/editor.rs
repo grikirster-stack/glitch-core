@@ -2,8 +2,8 @@
 mod interact;
 
 use super::{
-    cell, index, inside, point, registry::is_waiting, Barren, Building, Cell, Denial, GameWorld,
-    Input, Plant, PlantKind, GROWN,
+    cell, index, inside, point, Barren, Building, Cell, Denial, GameWorld, Input, Plant, PlantKind,
+    GROWN,
 };
 use crate::{
     body::{cell_of, center, Walker, TILE},
@@ -21,7 +21,7 @@ const GHOST_Y: f64 = -480.;
 impl GameWorld {
     /// Вставлять можно лишь то, что получится снять при отмене.
     pub(crate) fn sketch_machine(kind: Machine) -> bool {
-        !is_waiting(kind) && kind.item().is_some()
+        kind.item().is_some()
     }
 
     pub(crate) fn paste_furniture(&mut self, saved: Variant) -> Option<u64> {
@@ -173,7 +173,7 @@ impl GameWorld {
     /// Восстанавливаем как запись из файла. Вода, натёкшая под сундук,
     /// не мешает отмене. Чужую постройку на том же месте не заменяем.
     pub(crate) fn restore_furniture(&mut self, saved: Variant, camp: bool, placement: u64) {
-        let Some(mut b) = Building::read(saved, |cell| self.is_open(cell)) else {
+        let Some(mut b) = Building::read(saved, &self.catalog, |cell| self.is_open(cell)) else {
             return;
         };
         if self.building_at(b.cell).is_some() {

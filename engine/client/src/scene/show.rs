@@ -53,7 +53,8 @@ impl Scene {
         if self.world.is_workshop() || !self.has_local_hero() {
             return;
         }
-        let Some(cells) = self.chest_patch else {
+        // Где рисунки скрыты у всех, хвалить нечего.
+        let Some(cells) = self.own_sewn().chest else {
             return;
         };
         let hero = self.world.hero.position;
@@ -82,7 +83,7 @@ impl Scene {
             self.show.gain.add(1);
             let count = self.show.shown.seen_on(day);
             self.say_with_ink(
-                &show::thanks_note(show::shown_name(npc as i64), count, all),
+                &show::thanks_note(self.world.npc_name(npc), count, all),
                 Some(0xffd9f2),
             );
             if count >= all {

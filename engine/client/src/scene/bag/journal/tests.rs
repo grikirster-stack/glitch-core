@@ -519,10 +519,7 @@ fn the_selected_letter_has_the_same_mint_marker_with_a_mouse_and_a_finger() {
         let size = scene.shelves().big;
         let mint = 0xff000000 | crate::title::MINT;
         assert_eq!(color(crew, 2 * size - 1), mint);
-        assert_eq!(
-            color(crew, 2 * size),
-            0xff000000 | crate::title::shade(true, true)
-        );
+        assert_eq!(color(crew, 2 * size), 0xff000000 | crate::title::CHOSEN);
         assert_ne!(color(scene.shelves().row(3), 0), mint);
     }
 }
@@ -611,4 +608,39 @@ fn journal_frames_for_proofreading() {
             }
         }
     }
+}
+
+/// Полка находок на языке игрока: названия, как вещь ставят и рассказ о каждой.
+#[test]
+fn the_finds_speak_every_language() {
+    use crate::{
+        scene::tests::{
+            language::LANGUAGES,
+            proof::{seats, Proof},
+        },
+        tr::Lang,
+    };
+    let mut proof = Proof::new("finds");
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        // Находок много: каждую читаем на одном экране, следующую — на соседнем.
+        let mut scenes = seats().map(|(screen, home, device)| {
+            let mut scene = reader(&[], 0, home);
+            for item in Item::collection() {
+                scene.world.bag.seen.insert(*item);
+            }
+            scene.fit(screen.frame(), home);
+            scene.play_with(device);
+            scene.lang = Lang::from_code(code);
+            scene.open_journal();
+            scene.open_shelf(Shelf::Finds);
+            proof.read(&mut scene, "open");
+            scene
+        });
+        for find in 0..Item::collection().len() {
+            let scene = &mut scenes[find % scenes.len()];
+            scene.journal.as_mut().unwrap().row = Some(find);
+            proof.read(scene, &format!("find{find:03}"));
+        }
+    }
+    proof.done();
 }

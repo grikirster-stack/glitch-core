@@ -22,6 +22,8 @@ use crate::{
 };
 use alloc::{format, string::String, vec, vec::Vec};
 
+/// Столько букв ника помещается на камне.
+const NICK: usize = 24;
 /// Больше могилок мир не хранит: первыми уходят старые.
 const MOST: usize = 32;
 pub const MOST_FLOWERS: u8 = 6;
@@ -145,7 +147,7 @@ const CAUSES: [(&str, &[&str]); 8] = [
 ];
 
 /// Как в записи могилки называется то, что добило котика.
-fn cause(hurt: Option<Hurt>) -> &'static str {
+pub(super) fn cause(hurt: Option<Hurt>) -> &'static str {
     match hurt {
         Some(Hurt::Fall) => "fall",
         Some(Hurt::Lava) => "lava",
@@ -338,16 +340,21 @@ impl GameWorld {
         self.stand_graves();
     }
 
+    /// Имя котика для могилки.
+    fn grave_nick(&self) -> &str {
+        match self.sower.nick.as_str() {
+            "" => DEFAULT_NICK,
+            nick => nick,
+        }
+    }
+
     fn raise_grave(&self, at: Vec2, cause: &str) -> Option<Grave> {
         let (x, top) = cell_of(at);
         let mut rows = (top..top + 60).take_while(|y| y + 1 < HEIGHT as i32 - 3);
         let y = rows.find(|&y| self.is_firm(x, y + 1) && !self.is_firm(x, y))?;
         let cell = self.beside(Cell { x, y });
         let wet = [Cell { x, y: top }, cell].map(|cell| self.is_water(cell));
-        let nick = match self.sower.nick.as_str() {
-            "" => DEFAULT_NICK,
-            nick => nick,
-        };
+        let nick = self.grave_nick();
         let known = self.graves.iter().filter(|grave| grave.nick == nick);
         let lives = known.count() as i64;
         let day = self.clock.day;
@@ -362,7 +369,7 @@ impl GameWorld {
         Some(Grave {
             cell,
             spot: self.grave_spot(cell, wet.contains(&true), cause),
-            nick: nick.chars().take(24).collect(),
+            nick: nick.chars().take(NICK).collect(),
             coat: self.sower.coat,
             day,
             cause: cause.into(),
@@ -643,7 +650,17 @@ impl GameWorld {
         self.lift(self.hinted_grave(aim)?)
     }
 
+    /// В своей игре котик переносит любую могилку, и ту, что осталась от гостя, а в общем мире — только свою.
+    pub fn may_move_grave(&self, i: usize) -> bool {
+        let is_shared = self.players() > 1 || self.is_served();
+        let own = self.grave_nick().chars().take(NICK);
+        !is_shared || own.eq(self.graves[i].nick.chars())
+    }
+
     fn lift(&mut self, i: usize) -> Option<Reply> {
+        if !self.may_move_grave(i) {
+            return Some(Reply::Mourned);
+        }
         let grave = &mut self.graves[i];
         (grave.carried, grave.bearer) = (true, self.uid);
         self.stand_graves();

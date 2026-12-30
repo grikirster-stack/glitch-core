@@ -1,7 +1,9 @@
 //! Свет часа на мире, как `CanvasModulate` и scripts/ui/emission.gd: цвета умножаются на цвет
 //! неба, а мицелий, лава, кристаллы, экраны и лучи светятся сами.
+use super::paint::lay;
 use mur_glitch_core::{
     art::{Atlas, Picture},
+    canvas::Rect,
     catalog::Rgba,
     glow::{fade, SIDE},
     pixels::Image,
@@ -43,14 +45,124 @@ pub(super) struct Light {
     pub backs: Vec<Tile>,
     pub tiles: Tiles,
     pictures: HashMap<(*const Image, Material), Painted>,
-    /// Плотность ореола по точкам его картинки, 0..=255.
-    pub fade: Box<[[u8; SIDE]; SIDE]>,
+    pub halos: Halos,
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман. Пусто — тумана нет.
     pub seen: Vec<Range<usize>>,
 }
 
-/// Освещённые картинки атласа: в кадре одни и те же стоят десятки раз.
-pub(super) type Tiles = HashMap<u16, Tile>;
+/// Освещённые картинки атласа по номерам: в кадре одни и те же стоят десятки раз.
+#[derive(Default)]
+pub(super) struct Tiles(Vec<Option<Box<Tile>>>);
+
+impl Tiles {
+    pub fn get(&self, slot: u16) -> Option<&Tile> {
+        self.0.get(usize::from(slot))?.as_deref()
+    }
+
+    fn keep(&mut self, slot: u16, tile: Tile) {
+        let slot = usize::from(slot);
+        if slot >= self.0.len() {
+            self.0.resize_with(slot + 1, || None);
+        }
+        self.0[slot] = Some(Box::new(tile));
+    }
+}
+
+/// Ореолы, растянутые на свои рамки. Ламп в кадре десятки, а рамок у них всего несколько, и лампы стоят на месте:
+/// готовый ореол служит много кадров.
+pub(super) struct Halos {
+    /// Плотность ореола по точкам его картинки, 0..=255.
+    fade: Box<[[u8; SIDE]; SIDE]>,
+    /// Последним стоит тот, что понадобился позже всех.
+    ready: Vec<Halo>,
+}
+
+/// Чем один ореол отличается от другого: размер рамки, где в ней середина первой точки, насколько он плотный и
+/// сколько точек занимает.
+type Key = ([f32; 5], (i32, i32));
+
+pub(super) struct Halo {
+    key: Key,
+    /// Сколько цвета ложится в точку, в долях `blend`, ряд за рядом.
+    shares: Vec<u16>,
+    /// Где в `shares` ряд ореола начинается и какие точки в нём видны. Соседние ряды кадра бывают одинаковы.
+    rows: Vec<(usize, Range<usize>)>,
+}
+
+impl Halos {
+    /// Больше разных рамок в кадре не бывает.
+    const KEPT: usize = 32;
+
+    fn new() -> Self {
+        Self {
+            fade: Box::new(from_fn(|row| from_fn(|column| fade(column, row)))),
+            ready: Vec::new(),
+        }
+    }
+
+    /// Ореол для такой рамки. `first` — первая точка мира внутри неё, `size` — сколько точек она занимает.
+    pub fn of(&mut self, rect: Rect, alpha: f32, first: (i32, i32), size: (i32, i32)) -> &Halo {
+        let gap = |place: i32, corner: f32| place as f32 + 0.5 - corner;
+        let (x, y) = (gap(first.0, rect.x), gap(first.1, rect.y));
+        let key = ([rect.w, rect.h, x, y, alpha], size);
+        let halo = match self.ready.iter().position(|halo| halo.key == key) {
+            Some(place) => self.ready.remove(place),
+            None => Halo::new(&self.fade, key),
+        };
+        if self.ready.len() == Self::KEPT {
+            self.ready.remove(0);
+        }
+        self.ready.push(halo);
+        &self.ready[self.ready.len() - 1]
+    }
+}
+
+impl Halo {
+    fn new(fade: &[[u8; SIDE]; SIDE], key: Key) -> Self {
+        let ([w, h, x, y, alpha], (wide, tall)) = key;
+        let shares: [u16; 256] =
+            from_fn(|dense| (dense as f32 * alpha * (256. / 255.)).round() as u16);
+        let texel = |place: i32, first: f32, side: f32| {
+            let texel = (place as f32 + first) * (SIDE as f32 / side);
+            (texel as usize).min(SIDE - 1)
+        };
+        let columns: Vec<_> = (0..wide).map(|place| texel(place, x, w)).collect();
+        let mut halo = Self {
+            key,
+            shares: Vec::new(),
+            rows: Vec::with_capacity(tall.max(0) as usize),
+        };
+        let mut ready = usize::MAX;
+        for place in 0..tall {
+            // Точка картинки ореола занимает несколько рядов кадра: доли у них общие.
+            let texel = texel(place, y, h);
+            if texel == ready {
+                halo.rows.extend(halo.rows.last().cloned());
+                continue;
+            }
+            ready = texel;
+            let from = halo.shares.len();
+            let row = columns.iter().map(|&column| fade[texel][column]);
+            halo.shares
+                .extend(row.map(|dense| shares[usize::from(dense)]));
+            let row = &halo.shares[from..];
+            let first = row.iter().position(|&share| share > 0).unwrap_or(0);
+            let last = row
+                .iter()
+                .rposition(|&share| share > 0)
+                .map_or(0, |last| last + 1);
+            halo.rows.push((from, first..last));
+        }
+        halo
+    }
+
+    /// Ряды сверху вниз: место первой видимой точки и доли всех видимых.
+    pub fn rows(&self) -> impl Iterator<Item = (usize, &[u16])> {
+        self.rows
+            .iter()
+            .map(|(from, seen)| (seen.start, &self.shares[from + seen.start..from + seen.end]))
+    }
+}
 
 /// Большая картинка, крона или дом, по номерам своих цветов. Сменился свет — перекрашиваем
 /// сотни цветов, а не десятки тысяч точек.
@@ -58,11 +170,37 @@ pub(super) struct Painted {
     /// Удерживаем адрес ключа, но даём освободить пиксели после вытеснения
     /// кроны из Flora. У одной картинки могут быть разные материалы.
     image: Weak<Image>,
-    pub size: (i32, i32),
-    pub places: Vec<u16>,
+    size: (i32, i32),
+    places: Vec<u16>,
+    /// Видимые куски каждого ряда. Пустых точек в кронах и вокруг домов половина, и до них дела нет.
+    runs: Vec<Vec<Run>>,
     colors: Vec<[u8; 4]>,
     /// Те же цвета под светом, 0xAARRGGBB.
-    pub lit: Vec<u32>,
+    lit: Vec<u32>,
+}
+
+/// Точки ряда подряд: от какой до какой и сплошные ли они все. Сплошная просто заменяет ту, что под ней.
+struct Run {
+    from: i32,
+    to: i32,
+    solid: bool,
+}
+
+/// Куски ряда, в которых что-то видно.
+fn runs(row: &[[u8; 4]]) -> Vec<Run> {
+    let mut runs: Vec<Run> = Vec::new();
+    for (at, dot) in (0..).zip(row).filter(|(_, dot)| dot[3] != 0) {
+        let solid = dot[3] == 255;
+        match runs.last_mut() {
+            Some(run) if run.to == at && run.solid == solid => run.to += 1,
+            _ => runs.push(Run {
+                from: at,
+                to: at + 1,
+                solid,
+            }),
+        }
+    }
+    runs
 }
 
 impl Painted {
@@ -87,9 +225,35 @@ impl Painted {
             image: Rc::downgrade(image),
             size: (image.width, image.height),
             places,
+            runs: image
+                .pixels
+                .chunks(image.width.max(1) as usize)
+                .map(runs)
+                .collect(),
             lit: vec![0; colors.len()],
             colors,
         })
+    }
+
+    /// Кладёт ряд картинки на точки кадра. Первая из них лежит под точкой `first` этого ряда.
+    pub fn lay(&self, row: i32, first: i32, line: &mut [u32]) {
+        let wide = self.size.0 as usize;
+        let places = &self.places[row as usize * wide..][..wide];
+        let last = first + line.len() as i32;
+        for run in &self.runs[row as usize] {
+            let (from, to) = (run.from.max(first), run.to.min(last));
+            if from >= to {
+                continue;
+            }
+            let dots = places[from as usize..to as usize].iter();
+            let dots = dots.map(|&place| self.lit[usize::from(place)]);
+            let line = line[(from - first) as usize..].iter_mut().zip(dots);
+            if run.solid {
+                line.for_each(|(below, dot)| *below = dot);
+            } else {
+                line.for_each(|(below, dot)| lay(below, dot));
+            }
+        }
     }
 }
 
@@ -119,9 +283,9 @@ impl Light {
             glow,
             near: (0..4096).map(mark).collect(),
             backs: Vec::new(),
-            tiles: HashMap::new(),
+            tiles: Tiles::default(),
             pictures: HashMap::new(),
-            fade: Box::new(from_fn(|row| from_fn(|column| fade(column, row)))),
+            halos: Halos::new(),
             seen: Vec::new(),
         }
     }
@@ -136,7 +300,7 @@ impl Light {
             .map(|light| from_fn(|part| (part as f32 * light).round() as u8));
         if parts != self.parts {
             self.parts = parts;
-            self.tiles.clear();
+            self.tiles.0.clear();
             let mut pictures = std::mem::take(&mut self.pictures);
             for ((_, material), painted) in &mut pictures {
                 self.relight(painted, *material);
@@ -220,9 +384,9 @@ impl Light {
     /// Освещает картинку атласа, если её ещё не показывали. Воздуха в атласе нет.
     pub fn light_up(&mut self, atlas: &Atlas, slot: u16) {
         if let Some(picture) = atlas.tiles.get(usize::from(slot)) {
-            if !self.tiles.contains_key(&slot) {
+            if self.tiles.get(slot).is_none() {
                 let tile = self.lit(picture, Material::Glowing);
-                self.tiles.insert(slot, tile);
+                self.tiles.keep(slot, tile);
             }
         }
     }
@@ -265,7 +429,7 @@ mod tests {
                 .list
                 .iter()
                 .find_map(|draw| match draw {
-                    Draw::Picture { image, .. } if draw.is_whole() => Some(image),
+                    Draw::Picture { image, .. } if draw.piece().is_some() => Some(image),
                     _ => None,
                 })
                 .unwrap();

@@ -1,10 +1,10 @@
 name: Мур-Глитч на Rust
 
 # Проверка и выпуск игры на Rust (docs/adr/0037-rust-engine.md).
-#  * PR — тесты и сборки для Windows, Android и сервера, файлы лежат в Artifacts.
+#  * PR — тесты и сборки для Windows, Linux, Android и сервера, файлы лежат в Artifacts.
 #  * Вручную (Run workflow) — то же с номером версии. С «Выпустить» и только с main — ещё и выпуск на GitHub:
-#    тег vX.Y.Z, архивы для Windows, подписанные APK, сервер и файл канала, по которому игра сама узнаёт о новой
-#    версии (docs/adr/0015-release-channels.md, § 4.4).
+#    тег vX.Y.Z, архивы для Windows и Linux, подписанные APK, сервер и файл канала, по которому игра сама узнаёт о
+#    новой версии (docs/adr/0015-release-channels.md, § 4.4).
 #  * С «Сделать главным» выпуск станет на GitHub последним (Latest), и его предложит всем игра на Godot. Отметить это
 #    нужно один раз: следующие выпуски встанут на место главного сами. Готовый выпуск делает главным и галочка «Set as the
 #    latest release» на его странице.
@@ -41,6 +41,10 @@ permissions:
 env:
   # Служебный релиз с одним файлом: какая версия Rust последняя. Его адрес зашит в игру (engine/client/src/update.rs).
   CHANNEL_TAG: rust-channel
+  # Игрокам уходит программа, собранная целиком: функции ядра встают прямо в цикл рисования, и кадр дешевле на десятую
+  # часть. Собирается она дольше, поэтому в Cargo.toml этого нет: сверка с Godot собирает десятки программ.
+  CARGO_PROFILE_RELEASE_LTO: fat
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
 
 concurrency:
   group: episode-${{ github.event.pull_request.number || github.ref }}
@@ -106,8 +110,9 @@ jobs:
     name: Клиент Windows
     needs: plan
     runs-on: windows-latest
-    # Тестов и кода стало больше: обычно это девять минут, а скачивание репозитория порой занимает ещё шесть.
-    timeout-minutes: 20
+    # Обычно это пятнадцать минут: десять идут тесты, пять собирается программа. Скачивание репозитория порой занимает
+    # ещё шесть.
+    timeout-minutes: 30
     env:
       # Как сборка назовёт себя в углу меню и в отчёте «Нашёл ошибку?». У PR номера нет, и в сеть за новой версией
       # такая сборка не ходит.
@@ -324,7 +329,12 @@ jobs:
       - name: Касание, сворачивание и перезапуск процесса
         run: |
           image="system-images;android-35;google_apis;x86_64"
-          sdkmanager "emulator" "$image"
+          # Google иногда отдаёт оборванный архив, со второго раза он приходит целым.
+          for attempt in 1 2 3; do
+            sdkmanager "emulator" "$image" && break
+            [ "$attempt" != 3 ] || exit 1
+            sleep 20
+          done
           # Новые версии avdmanager и emulator выбирают разные каталоги по умолчанию.
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
@@ -364,7 +374,7 @@ jobs:
           adb shell wm density 280
           check() {
             python3 -B "engine/client/android/$1" "${@:2}" \
-              || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
+              || { bash engine/client/android/last_words.sh; exit 1; }
           }
           check smoke.py
           check release_smoke.py com.glitchcore.game update/game-previous-test.apk update/game-unsigned-test.apk
@@ -403,6 +413,41 @@ jobs:
         with:
           name: mur-server-linux
           path: engine/target/x86_64-unknown-linux-musl/release/mur-server
+          if-no-files-found: error
+
+  linux:
+    name: Клиент Linux
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MUR_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # Один файл без библиотек системы, как и сервер. Тесты клиента на Linux идут в small и arm. Обычную сборку musl
+      # проводник принимает за библиотеку и по двойному щелчку не открывает: ей нужен постоянный адрес.
+      - name: Собрать клиент
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: -C relocation-model=static -C strip=symbols
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --manifest-path engine/Cargo.toml --release --locked --offline --package mur-episode \
+            --bin mur-episode --target x86_64-unknown-linux-musl
+      # Настоящий сервер X11, только без монитора: клавиша, кадр, буфер обмена и закрытие окна идут через него, как у
+      # игрока. Без экрана проверка окно пропустит и скажет об этом, поэтому слова сверяем.
+      - name: Окно на Linux
+        run: |
+          set -o pipefail
+          game=engine/target/x86_64-unknown-linux-musl/release/mur-episode
+          file -b "$game" | grep 'executable, x86-64.*statically linked'
+          command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb; }
+          xvfb-run -a "$game" --smoke | tee smoke.txt
+          grep '^smoke OK: ' smoke.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-episode-linux
+          path: engine/target/x86_64-unknown-linux-musl/release/mur-episode
           if-no-files-found: error
 
   # Ключ игры видит только этот job, и код из репозитория он не выполняет.
@@ -469,7 +514,7 @@ jobs:
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, tag, desktop, small, same, android, server, sign]
+    needs: [plan, tag, desktop, linux, small, same, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -488,6 +533,10 @@ jobs:
           path: windows
       - uses: actions/download-artifact@v4
         with:
+          name: mur-episode-linux
+          path: linux
+      - uses: actions/download-artifact@v4
+        with:
           name: mur-glitch-rust-signed
           path: android
       - uses: actions/download-artifact@v4
@@ -500,7 +549,7 @@ jobs:
           path: notes
       - name: Собрать файлы выпуска
         run: |
-          python3 -B engine/release/release.py pack --version "$VERSION" --windows windows \
+          python3 -B engine/release/release.py pack --version "$VERSION" --windows windows --linux linux/mur-episode \
             --game android/game.apk --beside android/beside.apk --server server/mur-server --out out --channel rust.json
       - name: Выпуск
         env:

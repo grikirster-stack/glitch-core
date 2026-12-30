@@ -11,7 +11,7 @@ use crate::{
     render::Canvas,
     text,
     tr::Lang,
-    update::{Load, Updates, PROGRAM},
+    update::{self, Load, Updates},
     Action, App,
 };
 
@@ -102,7 +102,8 @@ impl Page {
             steps.push("Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe.");
             steps.push("Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно.");
         }
-        let words = |step: &str| self.lang.text(step).replace(GODOT_PROGRAM, PROGRAM);
+        let program = update::program(self.system);
+        let words = |step: &str| self.lang.text(step).replace(GODOT_PROGRAM, program);
         steps.into_iter().map(words).collect()
     }
 
@@ -447,10 +448,16 @@ mod tests {
     #[test]
     fn a_press_asks_again_then_opens_the_file_and_tells_what_to_do() {
         let systems = [
-            ("windows", "windows-update.zip", 3),
-            ("android", "android-beside.apk", 2),
+            (
+                "windows",
+                "windows-update.zip",
+                3,
+                "запусти mur-glitch.exe.",
+            ),
+            ("linux", "linux.zip", 3, "запусти mur-glitch."),
+            ("android", "android-beside.apk", 2, "нажми «Обновить»"),
         ];
-        for (system, end, last) in systems {
+        for (system, end, last, deed) in systems {
             let mut trip = game(&format!("update-press-{system}"), system, Some("0.94.1"));
             let app = &mut trip.app;
             tap(app, PLACE);
@@ -470,9 +477,8 @@ mod tests {
             let steps = page(app).unwrap().steps().join(" ");
             assert!(steps.contains("Твои миры и котик останутся"), "{steps}");
             assert!(!steps.contains("glitch-core"), "{steps}");
-            let is_windows = system == "windows";
-            assert_eq!(steps.contains("запусти mur-glitch.exe"), is_windows);
-            assert_eq!(said.contains("Выход"), is_windows);
+            assert!(steps.contains(deed), "{steps}");
+            assert_eq!(said.contains("Выход"), system != "android");
             // «Скачать ещё раз»: сети уже нет, но ссылку игра помнит.
             tap(app, MIDDLE);
             assert!(app.asks_web().is_some());
@@ -657,7 +663,7 @@ mod tests {
     /// Выпуск без файла для этой системы: браузер откроет его страницу, а шагов о файле нет.
     #[test]
     fn without_a_file_the_page_of_the_release_opens() {
-        let mut trip = game("update-page", "linux", Some("0.94.1"));
+        let mut trip = game("update-page", "macos", Some("0.94.1"));
         let app = &mut trip.app;
         app.menu_pick(Pick::Update, 1);
         app.asks_web();
@@ -716,6 +722,7 @@ mod tests {
             for (system, failed) in [
                 ("windows", false),
                 ("windows", true),
+                ("linux", false),
                 ("android", false),
                 ("android", true),
             ] {

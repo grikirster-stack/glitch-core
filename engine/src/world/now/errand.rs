@@ -6,7 +6,7 @@ use crate::{
     catalog::Item,
     terrain::Biome,
     world::{
-        quests::{quest, NPCS},
+        quests::NPCS,
         voyage::{words::land, TASKS},
         Favor, GameWorld,
     },
@@ -35,7 +35,7 @@ impl GameWorld {
     pub(super) fn next_errand(&self) -> Option<Errand> {
         let errands = (0..NPCS.len()).map(|npc| {
             let Favor { level, brought } = self.favors[npc];
-            let (item, need) = quest(npc, level, self.land.biome);
+            let (item, need) = self.quest(npc, level);
             let errand = Errand {
                 npc,
                 item,
@@ -87,7 +87,7 @@ impl GameWorld {
             left,
             have,
         } = errand;
-        let (who, name) = (NPCS[npc].name, self.catalog.item_name(item));
+        let (who, name) = (self.npc_name(npc), self.catalog.item_name(item));
         if errand.is_ready() {
             let home = self.villagers.get(npc).map(|villager| villager.home);
             let text = format!("Отнеси жителям · {name} ×{left}");

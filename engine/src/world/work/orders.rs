@@ -9,7 +9,7 @@ use super::{super::power::tick, Cell, Duty, GameWorld, Job, Variant, Why, Work};
 use crate::{
     catalog::{
         balance::{CARRIER_BASE, CARRIER_LOAD, CARRIER_PER_CELL, WORK_CHEST_CELLS},
-        Item, Machine as Kind,
+        Catalog, Item, Machine as Kind,
     },
     inventory::Stack,
     sound::Sound,
@@ -67,11 +67,6 @@ pub struct Orders {
     pub(super) cargo: Stack,
 }
 
-/// Держат ли такое в ящике: вещь настоящая, не снятая и не прокатная.
-pub(in crate::world) fn can_order(item: Item) -> bool {
-    item != Item::NONE && !item.is_legacy() && !item.is_rented()
-}
-
 impl Orders {
     /// Сколько вещей помнит ящик.
     pub const ROWS: usize = 4;
@@ -79,7 +74,7 @@ impl Orders {
     pub const USUAL: u32 = 10;
     pub const MOST: u32 = 99;
 
-    pub(super) fn read(saved: &Variant) -> Self {
+    pub(super) fn read(saved: &Variant, catalog: &Catalog) -> Self {
         let mut orders = Self::default();
         for row in saved.list("orders") {
             let Some([row, item, count, ..]) = row.as_array() else {
@@ -88,7 +83,7 @@ impl Orders {
             let number = |value: &Variant| value.as_int().unwrap_or(-1);
             let item = super::super::item(number(item));
             let place = usize::try_from(number(row)).ok();
-            let is_new = can_order(item) && orders.row_of(item).is_none();
+            let is_new = catalog.can_order(item) && orders.row_of(item).is_none();
             let place = place.filter(|_| is_new);
             if let Some(slot) = place.and_then(|row| orders.rows.get_mut(row)) {
                 *slot = Some(Order {
@@ -365,7 +360,7 @@ impl GameWorld {
                     };
                     let times = left.div_ceil(u32::from(recipe.amount).max(1));
                     for &(part, each) in recipe.inputs() {
-                        if part == item || orders.is_own(part) || !can_order(part) {
+                        if part == item || orders.is_own(part) || !self.catalog.can_order(part) {
                             continue;
                         }
                         let near = self.supply_near(n, part);
@@ -513,7 +508,8 @@ impl GameWorld {
         // Нынешняя вещь остаётся в списке, даже если игрок её не знает.
         let now = now.map(|order| order.item);
         let known = self.bag.seen.iter().chain(made).chain(lying);
-        let mut items: Vec<Item> = known.filter(|&item| can_order(item)).chain(now).collect();
+        let known = known.filter(|&item| self.catalog.can_order(item));
+        let mut items: Vec<Item> = known.chain(now).collect();
         items.sort_unstable_by_key(|item| item.0);
         items.dedup();
         if now.is_some() {
@@ -531,7 +527,7 @@ impl GameWorld {
                 format!("Заказ снят: {name}.")
             });
         }
-        if !can_order(item) {
+        if !self.catalog.can_order(item) {
             return NO_ORDER.into();
         }
         let name = self.catalog.item_name(item).to_lowercase();

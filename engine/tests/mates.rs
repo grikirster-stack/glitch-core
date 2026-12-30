@@ -50,6 +50,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     }
 }
 
@@ -367,7 +368,13 @@ fn a_friend_pays_for_the_rental_and_its_owner_gets_the_fish() {
 #[test]
 fn the_chronicle_names_who_met_the_dawn() {
     let mut world = yard();
-    let page = |world: &GameWorld| world.chronicle.pages().next().map(|(title, _)| title);
+    let page = |world: &GameWorld| {
+        world
+            .chronicle
+            .pages("", true)
+            .next()
+            .map(|(title, _)| title)
+    };
     live(&mut world, &[], 20.0);
     assert_eq!(page(&world), None, "заглянул на минутку");
     live(&mut world, &[], 20.0);
@@ -466,6 +473,33 @@ fn everyone_meets_the_volcano_on_their_own() {
 
 // ------------------------------------------------------------------ ГИБЕЛЬ
 
+/// Могилку друга читают, украшают, но не уносят. Друг ушёл — мир снова свой, и убрать её с дороги можно.
+#[test]
+fn everyone_carries_only_their_own_grave() {
+    let mut world = yard();
+    world.sower.nick = "Мура".into();
+    both(&mut world, |world| world.bury());
+    let carry = |world: &mut GameWorld, who: usize, cell: Cell| {
+        let mut inputs = vec![Input::default(); world.players()];
+        world.play_turn(&inputs);
+        inputs[who].hands.at = center((cell.x, cell.y));
+        inputs[who].take = true;
+        world.play_turn(&inputs);
+        as_cat(world, who, |world| world.reply)
+    };
+    let friend = world.graves.iter().position(|grave| grave.nick == "Пушок");
+    let friend = friend.unwrap();
+    as_cat(&mut world, 0, |world| world.hero.teleport(spot(6)));
+    assert_eq!(press(&mut world, 0, at(5)), Some(Reply::Epitaph(friend)));
+    assert_eq!(carry(&mut world, 0, at(5)), Some(Reply::Mourned));
+    assert!(!world.graves[friend].carried);
+    assert_eq!(carry(&mut world, 1, at(5)), Some(Reply::Lifted(friend)));
+    assert_eq!(carry(&mut world, 1, at(4)), Some(Reply::Settled(friend)));
+
+    world.part(PUSHOK);
+    assert_eq!(carry(&mut world, 0, at(4)), Some(Reply::Lifted(friend)));
+}
+
 #[test]
 fn a_sack_waits_for_its_owner_two_minutes() {
     let mut world = yard();
@@ -509,6 +543,19 @@ fn one_lost_cat_waits_longer_and_all_the_lost_wake_after_the_night() {
         let away = world.hero.position.distance_to(world.spawn);
         world.hero.hp == world.traits.max_hp && away < 32.0
     });
+    assert_eq!(awake, [true, true]);
+}
+
+/// Одна жизнь бывает у котика, который играет сам: общий мир за всех закончить некому.
+#[test]
+fn a_shared_world_never_ends_with_one_cat() {
+    let mut world = yard();
+    world.set_one_life();
+    perish(&mut world, 0);
+    perish(&mut world, 1);
+    assert!(world.one_life().is_none() && !world.is_over());
+    live(&mut world, &[], RESPAWN_DELAY + 0.1);
+    let awake = both(&mut world, |world| !world.hero.is_dead());
     assert_eq!(awake, [true, true]);
 }
 
@@ -602,6 +649,25 @@ fn a_rocket_waits_for_everyone_and_brings_them_together() {
     assert_eq!(beside, [true, true]);
     let lamps = both(&mut world, |world| (world.uid, world.bag.slots[20].count));
     assert_eq!(lamps, [(0, 0), (PUSHOK, 7)]);
+}
+
+/// Дома дела найдутся всегда. Но если друг уже в кабине, ждут только второго, и карточка зовёт его к котолёту, пока
+/// он не сядет.
+#[test]
+fn a_friend_in_the_cabin_waits_for_the_last_one() {
+    let mut world = launchpad();
+    let later = |world: &mut GameWorld, seconds: f64| {
+        world.clock.seconds += seconds;
+        as_cat(world, 1, |world| world.now(false).unwrap().text)
+    };
+    let aboard = "Садись в котолёт";
+    assert_eq!(later(&mut world, 0.0), aboard);
+    assert_ne!(later(&mut world, 301.0), aboard);
+    press(&mut world, 0, at(0));
+    assert!(world.is_aboard(0));
+    for _ in 0..3 {
+        assert_eq!(later(&mut world, 301.0), aboard);
+    }
 }
 
 /// Оба садятся в котолёт и летят, пока край не сменится.

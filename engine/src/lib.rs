@@ -9,6 +9,7 @@
 extern crate alloc;
 
 // Числа, случайность, порядок и слова, как в Godot.
+mod base64;
 mod hash;
 pub mod math;
 mod rng;
@@ -83,6 +84,7 @@ pub mod goats;
 pub mod graves;
 pub mod houses;
 pub mod interior;
+pub mod keeper;
 pub mod kitten;
 pub mod knock;
 pub mod letters;
@@ -93,6 +95,7 @@ pub mod nap;
 pub mod ninja;
 pub mod notes;
 pub mod pixels;
+mod png;
 pub mod props;
 pub mod rainbow;
 pub mod reactions;

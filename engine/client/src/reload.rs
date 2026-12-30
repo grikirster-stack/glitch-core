@@ -1,6 +1,6 @@
 //! F9 в одиночной игре. Как UI._f9_pressed, ждём второго нажатия
 //! не дольше четырёх секунд. Повтор клавиатуры не подтверждает загрузку.
-use crate::{render::Canvas, title, worlds, App};
+use crate::{render::Canvas, text, title, worlds, App};
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
@@ -46,9 +46,16 @@ impl Key {
         };
         let area @ (x, y, _, _) = Self::rect(middle, editing);
         title::panel(c, area, title::BORDER, title::BACKGROUND);
-        title::centered(c, middle, y + 8, 2, QUESTION, title::MINT);
-        title::centered(c, middle, y + 29, 1, LOSS, title::TEXT);
-        title::centered(c, middle, y + 43, 1, AGAIN, title::GOLD);
+        for (down, big, words, color) in [
+            (8, 2, QUESTION, title::MINT),
+            (29, 1, LOSS, title::TEXT),
+            (43, 1, AGAIN, title::GOLD),
+        ] {
+            let words = c.lang.text(words);
+            let (size, words) = text::squeeze(words, big, WIDTH - 12);
+            let top = y + down + (big - size) * 7 / 2;
+            title::centered(c, middle, top, size, &words, color);
+        }
         let width = (WIDTH - 16) as u128 * left.as_millis() / CONFIRM.as_millis();
         c.rect(x + 8, y + 56, width as i32, 2, title::MINT);
     }
@@ -82,6 +89,8 @@ impl App {
             Some("В главе кампании загрузка недоступна.")
         } else if scene.is_shared() {
             Some("В сети загрузка — из меню при создании игры.")
+        } else if scene.world().one_life().is_some() {
+            Some("Одна жизнь: вернуться назад нельзя.")
         } else if self.first_write || self.version.is_none() || !self.file.is_file() {
             Some("Загрузить нельзя. Сохранения нет.")
         } else if self.purse_pending {

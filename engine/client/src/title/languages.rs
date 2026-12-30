@@ -47,8 +47,8 @@ fn the_menu_has_no_russian_left_in_any_language() {
         let mut trip = Trip::new(&format!("menu-{code}"), Device::Keys);
         trip.app.profile.language = code.into();
         assert_eq!(left_in_russian(&trip.app), Vec::<String>::new(), "{code}");
-        // Каждый край, окрас, ушки, одёжка и рюкзак.
-        let mut turns = vec![Land; Biome::ALL.len()];
+        // Каждый край и сад, окрас, ушки, одёжка и рюкзак.
+        let mut turns = vec![Land; Biome::ALL.len() + 1];
         for (i, names) in PARTS.iter().enumerate() {
             turns.extend(std::iter::repeat_n(Part(i), names.len()));
         }
@@ -174,6 +174,27 @@ fn every_menu_button_holds_its_words_in_every_language() {
     }
 }
 
+/// Между стрелками две строки: как зовётся место и ждёт ли там история.
+#[test]
+fn every_place_says_where_the_story_is() {
+    let (_, (_, _, wide, tall)) = ITEMS.into_iter().find(|item| item.0 == Land).unwrap();
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        let lang = Lang::from_code(code);
+        let mut start = Start::default();
+        for _ in 0..=Biome::ALL.len() {
+            // Длинное название кончается многоточием, а эти слова видно целиком.
+            let words = lang.text(start.tale()[0]);
+            assert!(text::width(words, 1) <= wide - 2 * tall, "{code}: {words}");
+            start = start.turn(1);
+        }
+    }
+    let tales = [0, 1, 8].map(|step| Start::default().turn(step).tale()[0]);
+    assert_eq!(
+        tales,
+        ["история здесь", "история в Мурграде", "своя история"]
+    );
+}
+
 /// Кадры меню и глав на каждом языке для вычитки: `MUR_FRAMES=папка cargo test frames_for_proofreading
 /// -- --ignored`. В папке появятся `<язык>-<экран>.bgra` по 640 × 360 точек.
 #[test]
@@ -196,6 +217,11 @@ fn frames_for_proofreading() {
             .unwrap();
         };
         save(&trip.app, "menu");
+        for (step, name) in [(1, "menu-snow"), (-2, "menu-garden")] {
+            trip.app.menu_pick(Land, step);
+            save(&trip.app, name);
+        }
+        trip.app.menu_pick(Land, 1);
         // Вышла новая версия: кнопка в углу и страница, что делать с файлом.
         let news = crate::update::channel("0.94.10");
         for system in ["windows", "android"] {
@@ -238,6 +264,11 @@ fn frames_for_proofreading() {
             trip.app.menu.as_mut().unwrap().settings = Some(page);
             save(&trip.app, name);
         }
+        trip.app.menu.as_mut().unwrap().clear();
+        trip.app.menu_pick(Sew, 1);
+        // Ателье перечитало профиль с диска.
+        trip.app.profile.language = code.into();
+        atelier::tests::visit(&mut trip.app, save);
         trip.app.menu.as_mut().unwrap().clear();
         trip.app.open_lobby(None);
         save(&trip.app, "rules");
@@ -568,20 +599,157 @@ fn russian_left_in_the_atlas() {
     }
 }
 
-/// Какие строки из файла `MUR_LINES` (по одной в строке) словарь не переводит на язык `MUR_LANG`:
-/// `MUR_LINES=lines.txt MUR_LANG=en cargo test lines_left_untranslated -- --ignored --nocapture`.
+/// Строки кода с номерами, без пояснений. `line` — номер первой строчки.
+fn literals(code: &str, mut line: usize) -> Vec<(usize, String)> {
+    let (mut found, mut last) = (Vec::new(), ' ');
+    let mut signs = code.chars().peekable();
+    while let Some(sign) = signs.next() {
+        match sign {
+            '\n' => line += 1,
+            '/' if last == '/' => while signs.next_if(|&next| next != '\n').is_some() {},
+            '"' if last != '\'' => {
+                let (start, mut words) = (line, String::new());
+                while let Some(sign) = signs.next().filter(|&sign| sign != '"') {
+                    match sign {
+                        '\\' => match signs.next() {
+                            Some('n') => words.push('\n'),
+                            // Строка продолжается на следующей, а отступ в неё не входит.
+                            Some('\n') => {
+                                line += 1;
+                                while signs.next_if(|next| *next == ' ').is_some() {}
+                            }
+                            other => words.extend(other),
+                        },
+                        _ => {
+                            line += usize::from(sign == '\n');
+                            words.push(sign);
+                        }
+                    }
+                }
+                found.push((start, words));
+            }
+            _ => {}
+        }
+        last = sign;
+    }
+    found
+}
+
+/// Строка с примерами вместо вставок «{…}»: число, слово, имя, пусто, два слова.
+fn examples(words: &str) -> Vec<String> {
+    const SAMPLES: [&str; 6] = ["3", "уголь", "Уголь", "Бабушка Мурлыка", "", "сундук полон"];
+    let (mut pieces, mut rest) = (Vec::new(), words);
+    while let Some((before, tail)) = rest.split_once('{') {
+        let Some((_, after)) = tail.split_once('}') else {
+            break;
+        };
+        pieces.push(before);
+        rest = after;
+    }
+    let slots = pieces.len() as u32;
+    let kinds = (2..=SAMPLES.len()).rev();
+    let many = { kinds }.find(|many| many.pow(slots) <= 216).unwrap_or(1);
+    let example = |mut number: usize| {
+        let mut line = String::new();
+        for before in &pieces {
+            line += before;
+            line += SAMPLES[number % many];
+            number /= many;
+        }
+        line + rest
+    };
+    (0..many.pow(slots)).map(example).collect()
+}
+
+#[test]
+fn the_report_reads_the_code_like_the_compiler() {
+    let code =
+        "let a = \"Мяу\"; // \"не в счёт\"\nlet b = '\"';\nsay(\"Держи \\\n        {item}!\");\n";
+    let found = literals(code, 1);
+    assert_eq!(found, [(1, "Мяу".into()), (3, "Держи {item}!".into())]);
+    let lines = examples(&found[1].1);
+    assert_eq!(lines.len(), 6);
+    assert_eq!(lines[1], "Держи уголь!");
+    assert_eq!(examples("Мяу"), ["Мяу"]);
+}
+
+/// Каких слов игры ещё нет в словаре: русские строки ядра и клиента, где они и на каких языках их не хватает. Среди
+/// них и куски строк, и то, чего игрок не видит. С `MUR_CHECKS=1` — строки из проверок: там фразы стоят целиком.
+/// `cargo test words_without_a_translation -- --ignored --nocapture`.
 #[test]
 #[ignore = "отчёт для перевода, а не проверка"]
-fn lines_left_untranslated() {
-    let Ok(path) = std::env::var("MUR_LINES") else {
-        return;
-    };
-    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
-    let lang = Lang::from_code(&code);
-    for line in std::fs::read_to_string(path).unwrap().lines() {
-        let shown = lang.say(line);
-        if shown.as_deref().map_or(true, russian) {
-            println!("НЕТ\t{line}\t{shown:?}");
+fn words_without_a_translation() {
+    // Записи игры и отчёты о поломках игрок не читает, а письма и чат говорят по своим словарям.
+    const APART: [&str; 8] = [
+        "languages.rs",
+        "record.rs",
+        "problem.rs",
+        "main.rs",
+        "meter.rs",
+        "playtest",
+        "lore",
+        "chat/",
+    ];
+    let checks = std::env::var_os("MUR_CHECKS").is_some();
+    let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut folders = Vec::from(["src", "client/src", "tests"].map(|name| engine.join(name)));
+    let mut files = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.to_string_lossy().replace('\\', "/");
+            let name = name.rsplit("../").next().unwrap().to_owned();
+            if path.is_dir() {
+                folders.push(path);
+            } else if !APART.iter().any(|apart| name.contains(apart)) {
+                let source = std::fs::read_to_string(path).unwrap();
+                let source = source.replace("\r\n", "\n");
+                let seam = if name.contains("tests") {
+                    0
+                } else {
+                    let tests = source.find("#[cfg(test)]\nmod ");
+                    tests.unwrap_or(source.len())
+                };
+                let (code, tests) = source.split_at(seam);
+                files.push((
+                    name,
+                    if checks {
+                        literals(tests, 1 + code.matches('\n').count())
+                    } else {
+                        literals(code, 1)
+                    },
+                ));
+            }
         }
     }
+    files.sort();
+    let silent = |code: &&str, line: &str| {
+        let said = Lang::from_code(code).say(line);
+        said.is_none_or(|said| russian(&said))
+    };
+    let report = |(name, found): &(String, Vec<(usize, String)>)| {
+        let mut lines = Vec::new();
+        for (number, words) in found.iter().filter(|(_, words)| russian(words)) {
+            // Хватает одного примера, который перевёлся.
+            let mut codes = Vec::from(LANGUAGES);
+            for line in examples(words) {
+                codes.retain(|code| silent(code, &line));
+            }
+            if !codes.is_empty() {
+                lines.push(format!("{name}:{number}\t{}\t{words:?}", codes.join(" ")));
+            }
+        }
+        lines
+    };
+    std::thread::scope(|scope| {
+        let chunks = files.chunks(files.len().div_ceil(8));
+        let work = |chunk| scope.spawn(move || Vec::from_iter(<[_]>::iter(chunk).flat_map(report)));
+        for lines in Vec::from_iter(chunks.map(work)) {
+            lines
+                .join()
+                .unwrap()
+                .iter()
+                .for_each(|line| println!("{line}"));
+        }
+    });
 }

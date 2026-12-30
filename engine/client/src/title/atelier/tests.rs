@@ -1,4 +1,5 @@
 use super::*;
+use mur_glitch_core::atelier::gifts;
 use std::{
     fs,
     hash::{BuildHasher, RandomState},
@@ -33,7 +34,7 @@ fn ed(app: &App) -> &Editor {
 }
 
 fn point(app: &mut App, id: i32, spot: Spot, down: bool) {
-    let (x, y, w, h) = draw::rect(spot);
+    let (x, y, w, h) = ed(app).rect(spot);
     app.pointer(id, x + w / 2, y + h / 2, down);
 }
 
@@ -47,6 +48,13 @@ fn key(app: &mut App, action: Action) {
     for down in [true, false] {
         app.key(action, down);
     }
+}
+
+/// Взять с листа узор с этим номером. Нулевой — «без точек».
+fn choose(app: &mut App, tile: usize) {
+    tap(app, Patterns);
+    tap(app, Tile(tile));
+    assert!(!ed(app).sheet);
 }
 
 #[test]
@@ -166,9 +174,20 @@ fn every_spot_is_reachable_with_the_d_pad() {
         WorldGuides::default(),
         0,
     );
-    for canvas in [Chest, Hat] {
+    // Сам холст, потом лист: девять плиток, пятнадцать и полный.
+    for (canvas, gifts) in [
+        (Chest, None),
+        (Hat, None),
+        (Hat, Some(0)),
+        (Chest, Some(0)),
+        (Chest, Some(5)),
+        (Chest, Some(gifts::MOST)),
+    ] {
         ed.canvas = canvas;
-        let mut found = vec![Cell(0)];
+        ed.sheet = gifts.is_some();
+        ed.gifts = (1..=gifts.unwrap_or(0)).map(gift).collect();
+        ed.focus = if ed.sheet { Tile(0) } else { Cell(0) };
+        let mut found = vec![ed.focus];
         let mut i = 0;
         while i < found.len() {
             for (dx, dy) in [(0, 1), (0, -1), (1, 0), (-1, 0)] {
@@ -180,8 +199,9 @@ fn every_spot_is_reachable_with_the_d_pad() {
             }
             i += 1;
         }
-        let missing: Vec<_> = ed.spots().filter(|s| !found.contains(s)).collect();
-        assert!(missing.is_empty(), "{canvas:?}: {missing:?}");
+        let mut missing = ed.spots();
+        missing.retain(|spot| !found.contains(spot));
+        assert!(missing.is_empty(), "{canvas:?} {gifts:?}: {missing:?}");
     }
 }
 
@@ -263,9 +283,11 @@ fn guides_are_hints_not_drawings() {
     let text = "[atelier]\nspools=1\nworld_guides=[\"bones\", \"meadow\", \"bones\"]\n";
     fs::write(own.join("settings.cfg"), text).unwrap();
     let mut app = run.enter();
-    let guide = |app: &App| ed(app).guide.as_ref().map(|(name, _)| *name);
+    let guide = |app: &App| ed(app).guide.as_ref().map(|hint| hint.name.unwrap());
     assert_eq!(guide(&app), None);
-    tap(&mut app, Guide);
+    tap(&mut app, Patterns);
+    assert_eq!((ed(&app).focus, ed(&app).patterns().len()), (Tile(0), 11));
+    tap(&mut app, Tile(1));
     assert_eq!(guide(&app), Some("сердечко"));
     assert_eq!(
         ed(&app).guide_note().as_deref(),
@@ -273,25 +295,35 @@ fn guides_are_hints_not_drawings() {
     );
     tap(&mut app, Tab(Chest));
     assert_eq!(guide(&app), Some("сердечко"));
-    for _ in 0..9 {
-        tap(&mut app, Guide);
+    for (tile, name) in [
+        (10, Some("домик")),
+        (11, Some("косточка")),
+        (0, None),
+        (3, Some("цветок")),
+    ] {
+        choose(&mut app, tile);
+        assert_eq!(guide(&app), name);
     }
-    assert_eq!(guide(&app), Some("домик"));
-    tap(&mut app, Guide);
-    assert_eq!(guide(&app), Some("косточка"));
-    tap(&mut app, Guide);
-    assert_eq!(guide(&app), None);
-    tap(&mut app, Guide);
+    // Лист открывается на том узоре, что уже на ткани, а «Назад» телефона закрывает только его.
+    tap(&mut app, Patterns);
+    assert_eq!(ed(&app).focus, Tile(3));
+    assert!(app.back() && !ed(&app).sheet);
+    assert_eq!(guide(&app), Some("цветок"));
+    tap(&mut app, Patterns);
     tap(&mut app, Tab(Hat));
-    assert_eq!(guide(&app), None);
-    for name in ["корона", "бантик", "колпак", "цветочек"] {
-        tap(&mut app, Guide);
-        assert_eq!(guide(&app), Some(name));
+    assert_eq!((guide(&app), ed(&app).sheet), (None, true));
+    tap(&mut app, Leave);
+    for (tile, name) in ["корона", "бантик", "колпак", "цветочек"]
+        .iter()
+        .enumerate()
+    {
+        choose(&mut app, tile + 1);
+        assert_eq!(guide(&app), Some(*name));
     }
     assert_eq!(ed(&app).state.free(), 16);
     assert!(!own.join("atelier.cfg").exists());
     assert!(!own.join("purse.txt").exists());
-    let cells = ed(&app).guide.as_ref().unwrap().1.clone();
+    let cells = ed(&app).guide.as_ref().unwrap().cells.clone();
     tap(&mut app, Cell(3));
     assert_eq!(
         ed(&app).guide_note().as_deref(),
@@ -305,9 +337,9 @@ fn guides_are_hints_not_drawings() {
         ed(&app).guide_note().as_deref(),
         Some("Схема «цветочек» вышита!")
     );
-    tap(&mut app, Guide);
+    choose(&mut app, 0);
     assert_eq!(guide(&app), None);
-    tap(&mut app, Guide);
+    choose(&mut app, 2);
     tap(&mut app, Back);
     let reopened = run.enter();
     assert_eq!(guide(&reopened), None);
@@ -363,13 +395,209 @@ fn the_atelier_reads_the_viewer_count_and_the_new_pattern_together() {
     crate::worlds::show::record(&own, None, gain).unwrap();
     let mut app = run.enter();
     assert_eq!(ed(&app).thanks, 8);
-    for _ in 0..10 {
-        tap(&mut app, Guide);
-    }
-    assert_eq!(ed(&app).guide.as_ref().unwrap().0, "ёлочка");
+    choose(&mut app, 10);
+    assert_eq!(ed(&app).guide.as_ref().unwrap().name, Some("ёлочка"));
 }
 
-/// Ателье на каждом языке: грудка и шапка, все цвета палитры, «распороть?» и выбор схемы.
+/// Узор друга, у каждого номера свой.
+fn gift(number: usize) -> Gift {
+    let mut cells = [0; 56];
+    (cells[number], cells[55]) = (7, 9);
+    Gift::Chest(cells)
+}
+
+/// То, что друг получит от этого котика.
+fn letter(app: &mut App) -> String {
+    tap(app, Share);
+    app.asks_share().expect("письмо другу")
+}
+
+#[test]
+fn a_pattern_goes_to_a_friend_and_becomes_dots_there() {
+    let (one, two) = (Run::new(), Run::new());
+    let (mut mine, mut friend) = (one.enter(), two.enter());
+    tap(&mut mine, Share);
+    assert_eq!(mine.asks_share(), None);
+    assert!(ed(&mine).note.contains("Сначала вышей"));
+    for cell in [9, 10, 18] {
+        tap(&mut mine, Cell(cell));
+    }
+    let words = letter(&mut mine);
+    let (_, code) = words.split_once('\n').expect("код на своей строке");
+    assert!(
+        code.starts_with(gifts::PREFIX) && !code.contains(' '),
+        "{code}"
+    );
+    mine.shared(true);
+    assert!(ed(&mine).note.contains("Принять от друга"));
+    mine.shared(false);
+    assert_eq!(ed(&mine).note, "Не скопировалось. Нажми ещё раз");
+
+    // У друга на ткани уже свой рисунок. Он остаётся, как был.
+    tap(&mut friend, Swatch(6));
+    tap(&mut friend, Cell(9));
+    tap(&mut friend, Patterns);
+    tap(&mut friend, Accept);
+    assert!(friend.asks_paste() && !friend.asks_paste());
+    friend.paste(&format!("Смотри!\n{words}"));
+    let state = |app: &App| {
+        let hint = ed(app).guide.as_ref().unwrap();
+        (hint.name, hint.cells.clone(), ed(app).focus, ed(app).sheet)
+    };
+    let sent = ed(&mine).state.chest().to_vec();
+    assert_eq!(state(&friend), (None, sent.clone(), Cell(9), false));
+    assert_eq!(ed(&friend).note, "Узор друга на ткани. Вышивай по точкам!");
+    assert_eq!(ed(&friend).state.free(), 7);
+    assert_eq!(ed(&friend).state.chest()[9], 6);
+    tap(&mut friend, Swatch(4));
+    for (cell, left) in [(9, 2), (10, 1)] {
+        tap(&mut friend, Cell(cell));
+        let note = format!("Вышивай по точкам: осталось {left}.");
+        assert_eq!(ed(&friend).guide_note(), Some(note));
+    }
+    tap(&mut friend, Cell(18));
+    assert_eq!(
+        ed(&friend).guide_note().as_deref(),
+        Some("Узор друга вышит!")
+    );
+    tap(&mut friend, Back);
+
+    // Узор ждёт на листе и завтра, а второй раз не ложится.
+    let mut later = two.enter();
+    choose(&mut later, 10);
+    assert_eq!(state(&later).1, sent);
+    later.paste(&words);
+    assert_eq!(ed(&later).note, "Такой узор уже есть. Вышивай по точкам!");
+    assert_eq!(ed(&later).gifts.len(), 1);
+}
+
+#[test]
+fn a_hat_goes_to_the_hat_and_a_strange_message_changes_nothing() {
+    let (one, two) = (Run::new(), Run::new());
+    let (mut mine, mut friend) = (one.enter(), two.enter());
+    tap(&mut mine, Tab(Hat));
+    tap(&mut mine, Cell(31));
+    let words = letter(&mut mine);
+    choose(&mut friend, 1);
+    let torn = &words[..words.len() - 30];
+    for (text, note) in [
+        ("", "Скопируй сообщение"),
+        ("murschema1:H4sI", "Скопируй сообщение"),
+        (torn, "Код узора оборван"),
+    ] {
+        friend.paste(text);
+        assert!(ed(&friend).note.starts_with(note), "{}", ed(&friend).note);
+        assert_eq!(ed(&friend).canvas, Chest);
+        assert_eq!(ed(&friend).guide.as_ref().unwrap().name, Some("сердечко"));
+    }
+    assert!(!friend.worlds.join("settings.cfg").exists());
+    friend.paste(&words);
+    assert_eq!(ed(&friend).canvas, Hat);
+    assert_eq!(ed(&friend).guide.as_ref().unwrap().cells[31], 4);
+    assert_eq!(ed(&friend).focus, Cell(31));
+    // Со страницы «Играть вместе» узор в ателье не попадает.
+    tap(&mut friend, Back);
+    friend.open_lobby(None);
+    friend.paste(&format!("{words}{}", gift(3).code()));
+    assert_eq!(ed(&two.enter()).gifts.len(), 1);
+}
+
+#[test]
+fn a_full_sheet_asks_to_remove_one_and_keeps_the_rest() {
+    let run = Run::new();
+    let mut app = run.enter();
+    let mut other = run.enter();
+    for number in 1..=gifts::MOST {
+        app.paste(&gift(number).code());
+    }
+    assert_eq!(ed(&app).gifts.len(), gifts::MOST);
+    // В другом окне лист старый, но чужого он не теряет.
+    other.paste(&gift(20).code());
+    assert!(ed(&other).note.contains(&gifts::MOST.to_string()));
+    assert_eq!(ed(&other).gifts, ed(&app).gifts);
+
+    tap(&mut app, Patterns);
+    assert_eq!(ed(&app).focus, Tile(9 + gifts::MOST));
+    tap(&mut app, Forget);
+    assert!(ed(&app).confirm);
+    // Узор из игры не убирается, а вопрос остаётся.
+    tap(&mut app, Tile(1));
+    assert!(ed(&app).confirm && ed(&app).sheet);
+    key(&mut app, Action::Close);
+    assert!(!ed(&app).confirm && ed(&app).sheet);
+    tap(&mut app, Forget);
+    tap(&mut app, Tile(12));
+    assert_eq!(ed(&app).gifts.len(), gifts::MOST - 1);
+    assert!(!ed(&app).gifts.contains(&gift(3)) && !ed(&app).confirm);
+    assert!(ed(&app).guide.is_some());
+    // Тот, что лежал на ткани, уходит вместе с точками.
+    tap(&mut app, Forget);
+    tap(&mut app, Tile(8 + gifts::MOST));
+    assert!(ed(&app).guide.is_none() && ed(&app).sheet);
+    let left: Vec<_> = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11].map(gift).into();
+    assert_eq!(ed(&run.enter()).gifts, left);
+}
+
+#[test]
+fn a_pattern_waits_when_it_cannot_be_written() {
+    let run = Run::new();
+    let mut app = run.enter();
+    fs::create_dir_all(app.worlds.join("settings.cfg")).unwrap();
+    app.paste(&gift(1).code());
+    assert!(ed(&app).note.starts_with("Узор не записался"));
+    assert!(ed(&app).gifts.is_empty() && ed(&app).guide.is_none());
+}
+
+/// Пройти по всему, что показывает ателье: холсты, палитра, «распороть?», лист «Узоры» и обмен с другом.
+/// На каждом виде зовём `see`. Отсюда же берёт кадры `languages::frames_for_proofreading`.
+pub(in crate::title) fn visit(app: &mut App, mut see: impl FnMut(&App, &str)) {
+    see(app, "atelier");
+    for i in 0..16 {
+        tap(app, Swatch(i));
+        see(app, "atelier-palette");
+    }
+    tap(app, Share);
+    see(app, "atelier-nothing-to-send");
+    tap(app, Cell(0));
+    see(app, "atelier-stitch");
+    tap(app, Tab(Hat));
+    see(app, "atelier-hat");
+    tap(app, Clear);
+    see(app, "atelier-clear");
+    tap(app, Patterns);
+    see(app, "atelier-hat-patterns");
+    tap(app, Tab(Chest));
+    see(app, "atelier-patterns");
+    tap(app, Tile(1));
+    see(app, "atelier-dots");
+    let words = letter(app);
+    assert!(app.profile.language == "ru" || !crate::title::languages::russian(&words));
+    see(app, "atelier-sent");
+    app.shared(false);
+    see(app, "atelier-not-sent");
+    app.paste("");
+    see(app, "atelier-no-message");
+    app.paste(gifts::PREFIX);
+    see(app, "atelier-torn");
+    for name in ["atelier-gift", "atelier-same-gift"] {
+        app.paste(&gift(1).code());
+        see(app, name);
+    }
+    tap(app, Patterns);
+    see(app, "atelier-friend-patterns");
+    tap(app, Leave);
+    for number in 2..=gifts::MOST + 1 {
+        app.paste(&gift(number).code());
+    }
+    see(app, "atelier-full");
+    tap(app, Patterns);
+    see(app, "atelier-full-patterns");
+    tap(app, Forget);
+    see(app, "atelier-remove");
+    tap(app, Tile(10));
+    see(app, "atelier-removed");
+}
+
 #[test]
 fn the_atelier_speaks_every_language() {
     use crate::title::languages::{drawn, russian, LANGUAGES};
@@ -378,25 +606,88 @@ fn the_atelier_speaks_every_language() {
         let mut app = run.enter();
         app.profile.language = code.into();
         let mut left = std::collections::BTreeSet::new();
-        let mut look = |app: &App, place: &str| {
+        visit(&mut app, |app, place| {
             for line in drawn(app).into_iter().filter(|line| russian(line)) {
                 left.insert(format!("{place}: {line}"));
             }
-        };
-        look(&app, "грудка");
-        for i in 0..16 {
-            tap(&mut app, Swatch(i));
-            look(&app, "палитра");
-        }
-        tap(&mut app, Cell(0));
-        look(&app, "стежок");
-        tap(&mut app, Tab(Hat));
-        look(&app, "шапка");
-        tap(&mut app, Clear);
-        look(&app, "распороть?");
-        tap(&mut app, Tab(Chest));
-        tap(&mut app, Guide);
-        look(&app, "схема");
+        });
         assert!(left.is_empty(), "{code}: {left:#?}");
     }
+}
+
+#[test]
+fn every_word_of_the_atelier_fits_in_every_language() {
+    use crate::{text, title::languages::LANGUAGES, tr::Lang};
+    let run = Run::new();
+    let app = run.enter();
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        let lang = Lang::from_code(code);
+        for (spot, words) in [
+            (Patterns, "Узоры"),
+            (Share, "Отправить"),
+            (Accept, "Принять от друга"),
+            (Forget, "Убрать"),
+            (Leave, "Назад"),
+            (Clear, "Распороть всё"),
+            (Clear, "Распороть шапку"),
+            (Clear, "Без сохранения"),
+            (Clear, "Точно?"),
+            (Crew, "Хозяйству: нет"),
+            (Crew, "Хозяйству: 1"),
+            (Back, "Готово"),
+            (Tab(Chest), "Грудка"),
+            (Tab(Hat), "Шапка"),
+            (Shine, "Блёстка  5/5"),
+        ] {
+            let (_, _, wide, _) = ed(&app).rect(spot);
+            let words = lang.shown(words);
+            assert!(text::width(&words, 1) <= wide - 4, "{code}: {words}");
+        }
+        use patterns::{COPIED, FULL, SENT, TIP};
+        for note in [TIP, SENT, COPIED, FULL] {
+            let lines = text::wrap(lang.text(note), 48);
+            assert!(lines.len() <= 3, "{code}: {lines:#?}");
+        }
+    }
+}
+
+/// Кадры для README: `MUR_FRAMES=папка cargo test atelier_shots -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn atelier_shots() {
+    // Котик, ракета и клубника.
+    const FROM_FRIENDS: [&str; 3] = [
+        "30000003330000333333333338333383333dd3330333333000333300",
+        "00044000004114000019910000199100001111000411114004066040",
+        "00088000048888404444444441444144444144440444444000044000",
+    ];
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    fs::create_dir_all(&folder).unwrap();
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    let text = "[wallet]\nfish=64\n[atelier]\nspools=4\noutfits=2\nshine=1\nworld_guides=[\"meadow\", \"forest\"]\n";
+    fs::write(own.join("settings.cfg"), text).unwrap();
+    let mut app = run.enter();
+    let save = |app: &App, name: &str| {
+        let mut pixels = vec![0u32; crate::WIDTH * crate::HEIGHT];
+        app.render(&mut pixels);
+        let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        let name = format!("{name}-{}x{}.bgra", crate::WIDTH, crate::HEIGHT);
+        fs::write(folder.join(name), bytes).unwrap();
+    };
+    choose(&mut app, 1);
+    let heart = ed(&app).guide.as_ref().unwrap().cells.clone();
+    let red = heart.iter().enumerate().filter(|(_, color)| **color != 0);
+    for (cell, _) in red.take(19) {
+        tap(&mut app, Cell(cell));
+    }
+    save(&app, "rust_atelier");
+    for cells in FROM_FRIENDS {
+        let cells = mur_glitch_core::dna::patch(cells).unwrap();
+        app.paste(&Gift::Chest(cells).code());
+    }
+    save(&app, "rust_atelier_gift");
+    tap(&mut app, Patterns);
+    save(&app, "rust_atelier_patterns");
 }

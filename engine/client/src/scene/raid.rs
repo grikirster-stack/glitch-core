@@ -46,7 +46,7 @@ fn turned(way: Vec2, angle: f64) -> Vec2 {
 impl Scene {
     /// Строка о налёте: место в кадре и слова.
     pub(super) fn raid_plate(&self) -> Option<(Area, Vec<String>)> {
-        Some(self.banner(&self.world.raid_words()?))
+        Some(self.banner(&self.tell(&self.world.raid_words()?)))
     }
 
     /// Плашка под часами. Ночью там свободно, а во время сигнала идёт его отсчёт, и она встаёт ниже.

@@ -85,7 +85,7 @@ fn live(story: &Variant) -> usize {
 
 /// Страница: дни и что в них было.
 fn lines(chronicle: &Chronicle) -> Vec<Vec<String>> {
-    let pages = chronicle.pages();
+    let pages = chronicle.pages("", true);
     let pages = pages.map(|(title, events)| [vec![title], events].concat());
     pages.collect()
 }

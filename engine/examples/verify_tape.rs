@@ -80,7 +80,7 @@ impl Check {
 
     /// Запись пульта: что в ней прочли, что записали обратно, блоки и слова.
     fn tape(&mut self, what: &str, asked: &Variant, catalog: &Catalog) {
-        let console = Console::read(asked.get("record").unwrap());
+        let console = Console::read(asked.get("record").unwrap(), catalog);
         let mut saved = Variant::Dictionary(Default::default());
         console.save(&mut saved);
         let godot = asked.get("saved").unwrap().clone();

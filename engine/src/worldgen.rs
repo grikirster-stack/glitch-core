@@ -13,6 +13,7 @@ mod road;
 mod ruins;
 mod ski;
 mod sky;
+mod spread;
 pub(crate) mod star;
 pub(crate) mod town;
 mod vents;
@@ -32,21 +33,22 @@ pub use ruins::Ruin;
 pub use ski::Resort;
 pub use sky::SkyCache;
 pub use star::Den;
-pub(crate) use village::{LANTERN, STREET};
 pub use village::{Lamp, Liana, Lot, Village};
+pub(crate) use village::{LANTERN, STREET};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
 
 use crate::afar::{Name, Temper};
-use crate::catalog::Machine as Kind;
+use crate::catalog::{Catalog, Machine as Kind, PackBlock};
 use crate::godot::Variant;
 use crate::inventory::Stack;
 use crate::lore::Lore;
 use crate::rng::Rng;
+use crate::sky::Dome;
 use crate::state::State;
 use crate::terrain::{tile::*, Biome, Relief, Terrain, HEIGHT, WIDTH};
 use crate::weather::Mode;
-use alloc::{boxed::Box, string::String, vec::Vec};
+use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
 
 /// Версия генератора. Поднимаем, когда тот же сид начинает давать другой мир: файл мира помнит,
 /// с каким генератором его строили.
@@ -122,7 +124,22 @@ pub(crate) struct Shape {
     pub wild: Vec<PlantKind>,
     /// `None` — погода края.
     pub weather: Option<Mode>,
+    /// `None` — небо края.
+    pub dome: Option<Dome>,
+    pub blocks: Vec<PackBlock>,
     pub builds: town::Builds,
+}
+
+impl Shape {
+    /// Та же ли это карта. Постройки не в счёт: в живом мире их ставит сосед, а не генератор. Блоки сверяют отдельно.
+    pub(crate) fn is_same_land(&self, other: &Self) -> bool {
+        let bare = |shape: &Self| Self {
+            blocks: Vec::new(),
+            builds: town::Builds::default(),
+            ..shape.clone()
+        };
+        bare(self) == bare(other)
+    }
 }
 
 impl Default for Shape {
@@ -139,6 +156,8 @@ impl Shape {
             density: 1.,
             wild: Vec::new(),
             weather: None,
+            dome: None,
+            blocks: Vec::new(),
             builds: town::Builds::default(),
         }
     }
@@ -234,6 +253,12 @@ pub struct World {
     /// Что в этом мире растёт само, если это решил файл мира. Пусто — как всегда в этом крае.
     pub wild: Vec<PlantKind>,
     pub weather: Mode,
+    /// Цвета неба, если их назвал файл мира.
+    pub dome: Option<Dome>,
+    /// Свои блоки этого мира. В игре они переезжают в его каталог.
+    pub(crate) blocks: Vec<PackBlock>,
+    /// Что построено по файлу мира и устав того, кто за этим смотрит.
+    pub(crate) town: Option<Arc<town::Town>>,
     pub sky_cache: Option<SkyCache>,
     pub has_city_cable: bool,
     /// Где на звезде живёт тот, кто стучит. В краях Мурры его дома нет.
@@ -241,6 +266,11 @@ pub struct World {
 }
 
 impl World {
+    /// Каталог этого мира: его край и свои блоки.
+    pub fn catalog(&self) -> Catalog {
+        Catalog::with_pack(self.biome, &self.blocks, &[])
+    }
+
     /// Мир, с которого началась игра. Он сам себе дом.
     pub fn generate(seed: i64, biome: Biome) -> Self {
         Self::visit(seed, seed, biome)
@@ -357,6 +387,9 @@ impl World {
             plants: Vec::new(),
             wild: shape.wild.clone(),
             weather: shape.weather.unwrap_or(Mode::of(biome, "")),
+            dome: shape.dome,
+            blocks: shape.blocks.clone(),
+            town: None,
             sky_cache: None,
             has_city_cable: false,
             den: None,
@@ -406,7 +439,9 @@ impl World {
             self.freeze_water();
         }
         if let Plan::Town(shape) = &plan {
-            self.place_town(&shape.builds);
+            self.spread_blocks();
+            let town = self.place_town(shape.builds.clone());
+            self.town = Some(Arc::new(town));
             self.place_way();
             return self.place_obsidian_flows();
         }

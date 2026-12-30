@@ -65,6 +65,9 @@ impl GameWorld {
         };
         let note = note.filter(|&note| talker.is_news(now, note));
         self.said.extend(note.map(|note| note.words().into()));
+        if let (Words::Phrase(number), Some(_)) = (words, &heard) {
+            self.keeper_hears((*number).into());
+        }
         heard
     }
 }

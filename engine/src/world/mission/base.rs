@@ -371,7 +371,8 @@ impl GameWorld {
             _ => building::record(kind, cell, own),
         };
         record.set("permanent", true);
-        let Some(building) = Building::read(record, |cell| self.is_open(cell)) else {
+        let Some(building) = Building::read(record, &self.catalog, |cell| self.is_open(cell))
+        else {
             return;
         };
         let sunny = self.clock.is_sunny() && self.is_open(cell);

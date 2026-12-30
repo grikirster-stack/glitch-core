@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import re
@@ -17,7 +19,8 @@ OURS = KIT / "constellation.toml"
 def write_config(folder, worlds, extra=""):
     """Файл настроек во временной папке: всё лежит внутри неё."""
     lines = [f'root = "{(folder / "opt").as_posix()}"', f'links = "{(folder / "links").as_posix()}"',
-             f'units = "{(folder / "units").as_posix()}"', "max = 40", 'bind = "127.0.0.1"', extra, ""]
+             f'units = "{(folder / "units").as_posix()}"', f'rust_root = "{(folder / "rust").as_posix()}"',
+             "max = 40", 'bind = "127.0.0.1"', extra, ""]
     for world in worlds:
         lines.append("[[worlds]]")
         for key, value in world.items():
@@ -386,9 +389,47 @@ class RustWorldTests(unittest.TestCase):
             self.assertIn(f'"{flag}"', flags)
         here = "%h/" + self.folder.name
         self.assertIn("/current/mur-server --server=24642 --mp-bind=127.0.0.1 --name=Мурград --max=40 "
-                      f"--folder={here}/data/home/rust --links={here}/links --link-id=home\n", text)
+                      f"--folder={here}/data/home/rust --world={config.worlds[0].world} "
+                      f"--links={here}/links --link-id=home --link-addr=a.example.org:51164\n", text)
         self.assertIn("Restart=always\n", text)
         self.assertNotIn("glitch-core.x86_64", text)
+
+    def test_an_older_server_is_not_told_about_newer_flags(self):
+        """С незнакомым флагом сервер не поднимется, а набор берут из main раньше, чем выйдет новый сервер."""
+        config = self.config()
+        self.put(config.rust_root / "current" / rust_worlds.BINARY)
+        for knows in (True, False):
+            with patch.object(rust_worlds, "knows", return_value=knows):
+                args = constellation.rust_args(config, config.worlds[0])
+                for flag in ("--world=", "--link-addr="):
+                    self.assertEqual(any(arg.startswith(flag) for arg in args), knows)
+                    self.assertEqual(constellation.knows(config, flag), knows)
+
+    def test_worlds_of_one_engine_have_their_own_cards(self):
+        config = self.config()
+        home, yard = config.worlds
+        # Папку карточек сервера на Rust называет он сам.
+        self.assertIn('common.join("rust")', (KIT.parent.parent / "engine/server/src/links.rs").read_text(encoding="utf-8"))
+        rust = self.put(constellation.card(config, home, True), age=5)
+        self.assertEqual(rust.relative_to(config.links).as_posix(), "rust/worlds/home.json")
+        godot = constellation.card(config, yard, False)
+        self.assertEqual(godot.relative_to(config.links).as_posix(), "worlds/yard.json")
+        status = {"active": True, "loaded": True, "invocation": "", "exec": ""}
+        shown = io.StringIO()
+        programs = {home.unit: rust_worlds.BINARY, yard.unit: "glitch-core.x86_64"}
+        with (
+            patch.object(constellation, "unit_status", side_effect=lambda unit: dict(status, exec=unit)),
+            patch.object(constellation, "running_program", side_effect=lambda status: programs[status["exec"]]),
+            patch.object(constellation, "running_tag", return_value="v1.0.0"),
+            patch.object(constellation, "players", return_value=0),
+            patch.object(constellation, "systemctl", return_value="active"),
+            patch.object(constellation.time, "time", return_value=1_800_000_000),
+            contextlib.redirect_stdout(shown),
+        ):
+            constellation.show_status(config)
+        lines = shown.getvalue().splitlines()
+        self.assertIn("сервер на Rust, карточка 5 с назад", lines[0])
+        self.assertIn("карточки нет", lines[1])
 
     def test_every_updater_gets_its_own_worlds(self):
         config = self.config()
@@ -400,14 +441,17 @@ class RustWorldTests(unittest.TestCase):
         root, worlds = rust_worlds.settings(rust)
         self.assertEqual(root, config.rust_root)
         home = config.worlds[0]
-        self.assertEqual(worlds, [rust_worlds.RustWorld("glitch-core.service", home.folder, "Мурград", 24642, 40, "127.0.0.1")])
+        self.assertEqual(worlds, [rust_worlds.RustWorld("glitch-core.service", home.folder, "Мурград", 24642, 40, "127.0.0.1",
+                                                        home.world)])
         self.assertEqual(worlds[0].save, home.save)
         # Сборка из магазина — на Godot, и мир на Rust она не откроет.
         self.assertEqual([entry["id"] for entry in constellation.channel_worlds(config)], ["yard"])
 
     def test_a_world_moves_from_godot_once(self):
         home = self.config().worlds[0]
-        self.assertIn("не строит миры из файла", constellation.move_plan(home)[0][2])
+        # Сохранения нет — новый мир строится по своему файлу, если сервер это уже умеет.
+        self.assertEqual(constellation.move_plan(home), [])
+        self.assertIn("не строит миры из файла", constellation.move_plan(home, knows=False)[0][2])
         old = self.put(home.godot_save, age=60)
         self.assertEqual(home.old_save, old)
         self.assertEqual([kind for _, kind, _ in constellation.move_plan(home)], ["переезд"])

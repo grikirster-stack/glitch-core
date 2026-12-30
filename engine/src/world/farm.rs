@@ -3,16 +3,16 @@
 
 pub(super) mod flower;
 
-use super::{power::tick, Brewed, Building, Chest, GameWorld, Omen, Pace, Reply, Work, STEP};
+use super::{power::tick, Brewed, Building, Chest, GameWorld, Omen, Reply, Work, STEP};
 use crate::{
     beams::{Device, STEPS},
     body::{center, TILE},
     catalog::{
         balance::{
             BARREL_CAP, BARREL_PER_SHIFT, BARREL_SKY_CELLS, DAY_LENGTH, DISPENSER_COOLDOWN,
-            DISPENSER_TOSS, LAUNCHER_COOLDOWN, PLAY_CYCLE, PRESS_BUFFER, PRESS_FIBER_IN,
-            PRESS_PANEL_OUT, PRESS_QUEUE, PRESS_SECONDS, SIREN_RADIUS_TILES, SIREN_RECHARGE,
-            SIREN_TIME, SPORE_BED_SECONDS, SPORE_BED_TRAY,
+            DISPENSER_TOSS, LAUNCHER_COOLDOWN, PRESS_BUFFER, PRESS_FIBER_IN, PRESS_PANEL_OUT,
+            PRESS_QUEUE, PRESS_SECONDS, SIREN_RADIUS_TILES, SIREN_RECHARGE, SIREN_TIME,
+            SPORE_BED_SECONDS, SPORE_BED_TRAY,
         },
         Item, Machine as Kind,
     },
@@ -527,11 +527,7 @@ impl GameWorld {
             barrel.open = self.sees_rain(cell);
         }
         if barrel.open {
-            let day = match self.clock.pace {
-                Pace::Game => PLAY_CYCLE,
-                _ => DAY_LENGTH,
-            };
-            barrel.fill(self.rain() * STEP / day);
+            barrel.fill(self.rain() * STEP / self.clock.cycle());
         }
     }
 

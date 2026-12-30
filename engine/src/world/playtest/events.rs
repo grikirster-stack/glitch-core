@@ -3,6 +3,7 @@
 use super::{
     super::{Bot, GameWorld, Port, RaidStage},
     clock,
+    path::Mark,
     words::hurt,
     Busy, Chore, Record, Sum, CRAMMED,
 };
@@ -118,6 +119,7 @@ impl Record {
         if world.clock.day != self.past.day {
             self.close_day(world);
         }
+        self.watch_flight(world);
         self.watch_cat(world);
         self.watch_raid(world);
         self.watch_chapter(world);
@@ -159,8 +161,9 @@ impl Record {
         if world.deaths > self.past.deaths {
             let (why, aim) = (hurt(world.hero.hurt), self.aim());
             self.say(&format!("**гибель**{aim} — {why}"));
-            self.deaths
-                .push(format!("{}{aim} — {why}", clock(self.now)));
+            let words = format!("{}{aim} — {why}", clock(self.now));
+            self.deaths.push((world.hero.hurt, words));
+            self.mark(world, Mark::Died);
         }
         self.past.deaths = world.deaths;
         let (seen, known) = (world.bag.seen, self.past.seen);
@@ -168,7 +171,7 @@ impl Record {
             for item in seen.iter().filter(|&item| !known.contains(item)) {
                 let name = world.catalog.item_name(item);
                 self.say(&format!("впервые в лапах: {name}"));
-                self.finds.push(format!("{} {name}", clock(self.now)));
+                self.finds.push((self.now, name.into()));
             }
         }
         self.past.seen = seen;

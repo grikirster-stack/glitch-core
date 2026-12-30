@@ -2,7 +2,8 @@
 //! делать нечего, и как нанимается расколдованный котик.
 
 use super::{
-    school::Tip, walk, words, Cell, Duty, GameWorld, Household, Variant, Worker, Workplace, NAMES,
+    school::Tip, walk, words, Cell, Duty, GameWorld, Household, Job, Variant, Worker, Workplace,
+    NAMES,
 };
 use crate::{
     body::{cell_of, center, TILE},
@@ -87,6 +88,11 @@ impl Crew {
             ((*uid).into(), rows.into())
         };
         Variant::Dictionary(Dictionary(self.waiting.iter().map(queue).collect()))
+    }
+
+    /// Сколько работников ждут этого хозяина.
+    pub(in crate::world) fn waiting_for(&self, owner: i64) -> usize {
+        self.queue(owner).len()
     }
 
     fn queue(&self, owner: i64) -> &[Worker] {
@@ -330,6 +336,26 @@ impl GameWorld {
         self.turn_to(i, Duty::Vacant, None);
     }
 
+    /// Хозяин не вернулся в срок (`Workplace.lapse`): ноша остаётся у места, а работник уходит его ждать.
+    pub(in crate::world) fn wait_for_owner(&mut self, i: usize) {
+        if let Job::Stall(stall) = &mut self.place_mut(i).job {
+            stall.queue.clear();
+        }
+        let Workplace { worker, owner, .. } = *self.place(i);
+        let (Some(worker), Some(uid)) = (worker, owner) else {
+            return;
+        };
+        self.bring_home(i);
+        self.crew.push(
+            uid,
+            Worker {
+                night: -1,
+                ..worker
+            },
+        );
+        self.release(i);
+    }
+
     /// Куда перейти, когда место снимают: туда, где есть дело, иначе — ближе.
     pub(super) fn spare_place(&mut self, from: usize) -> Option<usize> {
         if !self.joins_pool(from) {
@@ -554,7 +580,7 @@ impl GameWorld {
         self.hear_place(i, Sound::CatMeow, -8., 1.2);
     }
 
-    /// Имя, которого нет ни у одного работника хозяина. Имя жителя деревни достаётся последним:
+    /// Имя, которого нет ни у одного работника хозяина. Имя жителя деревни или соседа достаётся последним:
     /// по Мурграду ходили бы два Уголька, разведчик и грузчик.
     fn free_name(&self, seed: i64) -> i64 {
         let ours = self
@@ -570,7 +596,7 @@ impl GameWorld {
             .map(name)
             .filter(|&name| !taken.contains(&(name as u8)))
             .collect();
-        let stranger = free.iter().find(|&&name| !words::is_villager(name));
+        let stranger = free.iter().find(|&&name| !self.is_known_name(name));
         stranger.or(free.first()).copied().unwrap_or(name(0))
     }
 

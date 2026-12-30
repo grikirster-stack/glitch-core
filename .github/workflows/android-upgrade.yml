@@ -77,7 +77,12 @@ jobs:
       - name: Обновить без удаления, открыть и повторно сохранить мир
         run: |
           image="system-images;android-35;google_apis;x86_64"
-          sdkmanager "emulator" "$image"
+          # Google иногда отдаёт оборванный архив, со второго раза он приходит целым.
+          for attempt in 1 2 3; do
+            sdkmanager "emulator" "$image" && break
+            [ "$attempt" != 3 ] || exit 1
+            sleep 20
+          done
           # Новые версии avdmanager и emulator выбирают разные каталоги по умолчанию.
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
@@ -106,6 +111,8 @@ jobs:
           adb shell wm dismiss-keyguard
           # Не перекрывать кнопки игры системной подсказкой полноэкранного режима.
           adb shell settings put secure immersive_mode_confirmations confirmed
+          # Лаунчер нагруженного эмулятора «не отвечает» и закрывает игру окном с вопросом.
+          adb shell settings put global hide_error_dialogs 1
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -113,6 +120,6 @@ jobs:
           adb shell wm size 720x1600
           adb shell wm density 280
           python3 -B engine/client/android/upgrade_smoke.py old-test.apk new-test.apk || {
-            adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager
+            bash engine/client/android/last_words.sh
             exit 1
           }

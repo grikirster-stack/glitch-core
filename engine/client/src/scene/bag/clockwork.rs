@@ -6,7 +6,7 @@ mod layout;
 #[cfg(test)]
 mod tests;
 
-use super::{pause::Wish, steer::nearest, Area, Scene};
+use super::{pause::Wish, press, steer::nearest, Area, Scene};
 use layout::{Key, Layout};
 use mur_glitch_core::{
     body::center,
@@ -133,6 +133,10 @@ impl Scene {
     }
 
     /// Правая кнопка ставит курсор перед клеткой ленты: рамкой в её левую половину не попасть.
+    pub(super) fn clockwork_under(&self) -> Option<press::Button> {
+        press::button_at(self.pointer, self.clockwork_keys()?.0)
+    }
+
     pub(super) fn press_clockwork(&mut self, second: bool) -> Option<Wish> {
         let Some((keys, sheet)) = self.clockwork_keys() else {
             self.clockwork = None;

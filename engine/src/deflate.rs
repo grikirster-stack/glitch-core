@@ -1,8 +1,8 @@
-//! Сжатие DEFLATE (RFC 1951) в двух обёртках: zlib (RFC 1950) у слоёв наброска, которые пишет
-//! PackedByteArray.compress(COMPRESSION_DEFLATE), и gzip (RFC 1952) у кода схемы. Без обёртки он лежит
+//! Сжатие DEFLATE (RFC 1951) в двух обёртках: zlib (RFC 1950) у картинки PNG и у слоёв наброска, которые
+//! пишет PackedByteArray.compress(COMPRESSION_DEFLATE), и gzip (RFC 1952) у кода схемы. Без обёртки он лежит
 //! в архиве ZIP, которым выходит новая версия игры. Размер выхода известен заранее или ограничен, таблицы
 //! кодов имеют фиксированный размер.
-use alloc::{collections::BTreeMap, vec::Vec};
+use alloc::{collections::BTreeMap, vec, vec::Vec};
 
 /// Больше не распаковываем: чужой код мог бы раздуться на всю память (`SchemeCode.MAX_RAW`).
 const MOST: usize = 1 << 16;
@@ -34,10 +34,25 @@ pub(crate) fn gunzip(bytes: &[u8]) -> Option<Vec<u8>> {
     is_whole.then_some(out)
 }
 
-/// Сжать в gzip одним блоком: повторы — ссылками, остальное — готовыми кодами Хаффмана.
+/// Сжать в gzip.
 pub(crate) fn gzip(data: &[u8]) -> Vec<u8> {
+    let mut bytes = deflate(GZIP.to_vec(), data);
+    bytes.extend(trailer(data));
+    bytes
+}
+
+/// Сжать в zlib.
+pub(crate) fn zlib(data: &[u8]) -> Vec<u8> {
+    // Метод 8, окно 32 КиБ, без словаря.
+    let mut bytes = deflate(vec![0x78, 0x01], data);
+    bytes.extend(adler32(data).to_be_bytes());
+    bytes
+}
+
+/// Дописать к `bytes` сжатое одним блоком: повторы — ссылками, остальное — готовыми кодами Хаффмана.
+fn deflate(bytes: Vec<u8>, data: &[u8]) -> Vec<u8> {
     let mut out = Writer {
-        bytes: GZIP.to_vec(),
+        bytes,
         value: 0,
         left: 0,
     };
@@ -68,13 +83,17 @@ pub(crate) fn gzip(data: &[u8]) -> Vec<u8> {
     }
     out.symbol(256);
     out.bits(0, 7);
-    let mut bytes = out.bytes;
-    bytes.extend(trailer(data));
-    bytes
+    out.bytes
 }
 
 /// Конец gzip: контрольная сумма и размер.
 fn trailer(data: &[u8]) -> [u8; 8] {
+    let end = u64::from(crc32(data)) | (data.len() as u64) << 32;
+    end.to_le_bytes()
+}
+
+/// Контрольная сумма gzip и PNG.
+pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut sum = !0u32;
     for &byte in data {
         sum ^= u32::from(byte);
@@ -82,8 +101,7 @@ fn trailer(data: &[u8]) -> [u8; 8] {
             sum = sum >> 1 ^ if sum & 1 == 1 { 0xEDB8_8320 } else { 0 };
         }
     }
-    let end = u64::from(!sum) | (data.len() as u64) << 32;
-    end.to_le_bytes()
+    !sum
 }
 
 struct Writer {
@@ -479,6 +497,14 @@ mod tests {
         }
         assert!(gzip(&samples[5]).len() * 20 < samples[5].len());
         assert!(gunzip(&gzip(&vec![7; MOST + 1])).is_none(), "слишком много");
+    }
+
+    #[test]
+    fn zlib_reads_back_what_it_wrote() {
+        for data in [&b"a"[..], b"abcabcabcabc", &[7; 4000]] {
+            let same = decompress(&zlib(data), data.len());
+            assert_eq!(same.as_deref(), Some(data));
+        }
     }
 
     #[test]

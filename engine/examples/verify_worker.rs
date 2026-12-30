@@ -19,9 +19,10 @@ use mur_glitch_core::{
     terrain::{tile, Biome},
     world::{
         work::{
-            Cast, Duty, Guest, Job, Offer, Order, Parcel, Stall, Stand, Step, Ware, Why, Workplace,
+            Address, Cast, Duty, Guest, Job, Offer, Order, Parcel, Stall, Stand, Step, Ware, Why,
+            Workplace,
         },
-        Critter, GameWorld, Player, Work,
+        Barter, Critter, GameWorld, Player, Work, WorldId,
     },
     worldgen::Cell,
 };
@@ -78,6 +79,7 @@ fn workplace(work: &mut Work) -> &mut Workplace {
 /// Небо, в котором стоят все рабочие места, и у каждого один и тот же котик.
 fn yard(biome: Biome) -> (GameWorld, [Cell; 8]) {
     let mut world = GameWorld::new(31337, biome, PLAYER);
+    world.bell_only = true;
     let cells = [100, 130, 160, 190, 220, 250, 280, 310].map(|x| Cell { x, y: 30 });
     for (kind, cell) in PLACES.into_iter().zip(cells) {
         for y in cell.y - 6..cell.y + 6 {
@@ -314,17 +316,28 @@ fn main() {
         let away = if number() > 0. { 100. } else { 200. };
         let offers = number() as usize;
         let offer = |_| {
-            let to = Biome::ALL[number() as usize];
+            let land = Biome::ALL[number() as usize];
             let item = Item(number() as u16);
             let (count, price) = (number() as u32, number() as i32);
             let flags = number() as u8;
+            let is_far = number() > 0.;
+            let give = Some(Item(number() as u16)).filter(|&item| item != Item::NONE);
             Offer {
                 parcel: Parcel {
-                    to,
+                    to: match is_far {
+                        true => Address::World(WorldId::named("glade").unwrap()),
+                        false => Address::Land(land),
+                    },
                     item,
                     count,
                     price,
+                    barter: give.map(|item| Barter {
+                        item,
+                        count: 1,
+                        fish: 1,
+                    }),
                 },
+                land,
                 is_ready: flags & 1 != 0,
                 is_stored: flags & 8 != 0,
                 price: (flags & 2).cmp(&(flags >> 1 & 2)),

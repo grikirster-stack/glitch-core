@@ -138,13 +138,7 @@ pub fn draw_stitched(
     canvas.aside(middle, |canvas| {
         cat_stitched(canvas, &pose, worker.name, Some(clan), cloth, 0.0);
         if let Some(color) = worker.cargo {
-            let glove = cat::glove(&pose);
-            let ahead = worker.facing as f32 * 2.0 - 2.0;
-            let (x, y) = (glove.x + glove.w * 0.5 + ahead, glove.y - 1.0);
-            let (x, y) = (round(x.into()) as f32, round(y.into()) as f32);
-            canvas.rect(Rect::new(x - 1.0, y - 1.0, 6.0, 6.0), OUT);
-            canvas.rect(Rect::new(x, y, 4.0, 4.0), color);
-            canvas.rect(Rect::new(x, y, 4.0, 1.0), color.lightened(0.3));
+            carry(canvas, &pose, color);
         }
     });
     let mut brush = Brush { canvas };
@@ -163,6 +157,17 @@ pub fn draw_stitched(
     if worker.joy > 0.0 {
         brush.heart(at.x(), at.y() - 49.0 - (1.6 - worker.joy) * 5.0);
     }
+}
+
+/// Блок этого цвета в вытянутых лапках. Начало координат — середина тела.
+pub fn carry(canvas: &mut Canvas, pose: &Pose, color: Rgba) {
+    let glove = cat::glove(pose);
+    let ahead = pose.facing as f32 * 2.0 - 2.0;
+    let (x, y) = (glove.x + glove.w * 0.5 + ahead, glove.y - 1.0);
+    let (x, y) = (round(x.into()) as f32, round(y.into()) as f32);
+    canvas.rect(Rect::new(x - 1.0, y - 1.0, 6.0, 6.0), OUT);
+    canvas.rect(Rect::new(x, y, 4.0, 4.0), color);
+    canvas.rect(Rect::new(x, y, 4.0, 1.0), color.lightened(0.3));
 }
 
 /// Флажок от середины клетки копилки (FishPail.draw_flag). На полотне

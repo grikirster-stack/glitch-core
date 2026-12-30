@@ -14,7 +14,7 @@ use super::{
 };
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{
-    screen::{Device, FARTHEST, LONGEST},
+    screen::{Device, LONGEST},
     text,
 };
 use mur_glitch_core::{
@@ -22,7 +22,7 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, Gait, Look, Outfit, Pose},
+    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     echo,
@@ -44,7 +44,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     volcanic, weather,
     world::{Grave, Phantom, Spot, Work},
-    worldgen::World,
+    worldgen::{Liana, World},
 };
 use std::ops::Range;
 use std::rc::Rc;
@@ -125,6 +125,8 @@ impl Stones {
 
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
+    /// Как выглядят свои блоки мира, для которого всё это нарисовано.
+    styles: [Style; 8],
     pub(super) tiles: Atlas,
     /// С какого номера в атласе за тайлами лежат картинки декора.
     decor: u16,
@@ -139,8 +141,22 @@ pub(crate) struct Gallery {
 }
 
 impl Gallery {
+    #[cfg(test)]
     pub fn new() -> Self {
-        let mut tiles = Atlas::new(&[Style::default(); 8]);
+        Self::dressed([Style::default(); 8])
+    }
+
+    /// Картинки для мира с этим каталогом. Прежние годятся всем, пока свои блоки в мирах одинаковы.
+    pub fn of(catalog: &Catalog, known: &mut Option<Rc<Self>>) -> Rc<Self> {
+        let styles = catalog.styles();
+        match known {
+            Some(gallery) if gallery.styles == styles => gallery.clone(),
+            _ => known.insert(Rc::new(Self::dressed(styles))).clone(),
+        }
+    }
+
+    fn dressed(styles: [Style; 8]) -> Self {
+        let mut tiles = Atlas::new(&styles);
         let first = tiles.tiles.len() as u16;
         tiles.tiles.extend(decor());
         // Обшивка — панель комнаты сквозь полупрозрачный зелёный (`World._build_sheath_layer`).
@@ -152,6 +168,7 @@ impl Gallery {
         }
         let album = Album::new(&tiles, &Catalog::new(Biome::Meadow));
         Self {
+            styles,
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
             pins: Pins::new(album.icon(PINNED)),
@@ -201,6 +218,56 @@ impl Gallery {
             }
         }
     }
+}
+
+#[test]
+fn own_blocks_look_the_way_their_world_wants() {
+    use mur_glitch_core::{art::Pattern, catalog::PackBlock};
+
+    let mut known = None;
+    let plain = Gallery::of(&Catalog::new(Biome::Snow), &mut known);
+    let other = Gallery::of(&Catalog::new(Biome::Hell), &mut known);
+    assert!(
+        Rc::ptr_eq(&plain, &other),
+        "обычным мирам хватает одних картинок"
+    );
+
+    let style = Style {
+        pattern: Pattern::Tiles,
+        colors: [0x835dc6, 0x4a346e, 0xccabff].map(Rgba::opaque),
+    };
+    let violet = PackBlock {
+        key: "violet".into(),
+        name: "Аметистовое стекло".into(),
+        solid: true,
+        hard: 1.,
+        light: 0.,
+        bouncy: false,
+        slippery: false,
+        style,
+        spread: None,
+    };
+    let world = Catalog::with_pack(Biome::Snow, &[violet], &[]);
+    let own = Gallery::of(&world, &mut known);
+    let shines = |gallery: &Gallery, tile: Tile, item: Item| {
+        let slot = usize::from(gallery.tiles.slot(tile.0, 0));
+        let is_violet = |dot: &[u8; 4]| {
+            let base = [0x83_u8, 0x5d, 0xc6];
+            dot.iter()
+                .zip(base)
+                .all(|(&part, own)| part.abs_diff(own) < 2)
+        };
+        [
+            gallery.tiles.tiles[slot].0.iter().any(is_violet),
+            gallery.album.icon(item).pixels.iter().any(is_violet),
+        ]
+    };
+    assert_eq!(shines(&own, Tile::CUSTOM_0, Item::CUSTOM_0), [true; 2]);
+    assert_eq!(shines(&own, Tile::CUSTOM_1, Item::CUSTOM_1), [false; 2]);
+    assert_eq!(shines(&plain, Tile::CUSTOM_0, Item::CUSTOM_0), [false; 2]);
+    // Вышел в обычный мир — свои блоки прежнего туда не пришли.
+    let back = Gallery::of(&Catalog::new(Biome::Snow), &mut known);
+    assert_eq!(shines(&back, Tile::CUSTOM_0, Item::CUSTOM_0), [false; 2]);
 }
 
 #[test]
@@ -387,19 +454,13 @@ fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
 
 impl Scene {
     pub(super) fn uniform(&self, owner: Option<i64>) -> Option<cat::patch::Stitch<'_>> {
-        let local = self.crew_patch.as_ref().map(|cells| cat::patch::Stitch {
-            cells,
-            light: 0,
-            shine: self.shiny_threads,
-        });
-        // В сетевом профиле пока нет рисунка другого хозяина.
         mur_glitch_core::atelier::crew_for(
             owner,
             self.is_shared(),
             true,
             self.world.uid,
-            local,
-            |_| None,
+            self.own_sewn().uniform(),
+            |uid| self.drawing_of(uid)?.uniform(),
         )
     }
 
@@ -505,6 +566,8 @@ impl Scene {
             self.draw_lit_windows(&mut sketch, frame);
         }
         done(&sketch, Material::Lit);
+        // Деревья, с которых свисают лианы, и на сколько точек выше обычного те начинаются.
+        let mut rises: Vec<(usize, f64)> = Vec::new();
         for (number, plant) in world.plants.iter().enumerate() {
             let root = plant.root;
             let seen = across.contains(&(root.x as i32)) && down.contains(&(root.y as i32));
@@ -529,7 +592,15 @@ impl Scene {
                 time: petals.map_or(0., flora::Petals::time),
             };
             sketch.move_to(root);
-            self.gallery.flora.draw(&mut sketch, &look);
+            let flora = &self.gallery.flora;
+            let mut lianas = world.land.lianas.iter();
+            match lianas.find(|liana| plant.anchor && liana.anchor == Some(number)) {
+                Some(Liana { top, .. }) => {
+                    let hook = Vec2::new((top.x * SIZE + SIZE / 2).into(), (top.y * SIZE).into());
+                    rises.push((number, flora.hold(&mut sketch, &look, hook - root)));
+                }
+                None => flora.draw(&mut sketch, &look),
+            }
             if let Some(squirrel) = self
                 .squirrels
                 .get(&number)
@@ -555,10 +626,12 @@ impl Scene {
             if !across.contains(&x) || hangs.end < top || hangs.start > bottom {
                 continue;
             }
+            let rise = rises.iter().find(|(tree, _)| liana.anchor == Some(*tree));
             for (from, cells) in world.liana_runs(number) {
                 let hook = Vec2::new(x.into(), ((liana.top.y + from) * SIZE).into());
+                let rise = rise.filter(|_| from == 0).map_or(0., |(_, rise)| *rise);
                 let flora = &self.gallery.flora;
-                flora.vine(&mut sketch, hook, cells, number, time);
+                flora.vine(&mut sketch, hook, (rise, cells), number, time);
             }
         }
         self.draw_rocket(&mut sketch);
@@ -630,7 +703,7 @@ impl Scene {
             }
             fair::draw_words(&mut sketch, self.lang, world, i);
         }
-        sketch.move_to(Vec2::default());
+        self.draw_plaques(&mut sketch, frame);
         world.draw_piano_song(&mut sketch, &self.gallery.echo);
         done(&sketch, Material::Glowing);
         // Лапа, зайчик и Гость светятся сами: темнота их не гасит.
@@ -645,6 +718,7 @@ impl Scene {
         self.draw_pal(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_resident(&mut sketch, frame);
         self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
@@ -698,9 +772,10 @@ impl Scene {
                     called: world.roll_call > 0.,
                     ..shade.shade()
                 };
-                let look = mask.map_or(self.look, |(_, look)| look);
+                let own = (self.look, Some(self.own_sewn()));
+                let (look, sewn) = mask.map_or(own, |(_, look, sewn)| (look, sewn));
                 sketch.faded(shade.haze(), |sketch| {
-                    let hero = (look, &pose);
+                    let hero = (look, &pose, sewn.map(Sewn::embroidery));
                     shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
                 });
                 if mask.is_none() && shade.kind == Shadow::Doppel {
@@ -796,6 +871,7 @@ impl Scene {
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
+        self.draw_resident_speech(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
@@ -849,15 +925,7 @@ impl Scene {
         if self.editor_camera().is_some() {
             return own.gait.pose(own.hero, Default::default());
         }
-        // Пока участники не передают вышивку и согласие на её показ,
-        // в общей игре у всех остаётся обычный окрас.
-        let stitch = self.party.is_none().then_some(cat::patch::Embroidery {
-            chest: self.chest_patch.as_ref(),
-            hat: self.hat_patch.as_ref(),
-            light: self.light_threads,
-            shine: self.shiny_threads,
-        });
-        self.draw_player(sketch, &own, stitch, done)
+        self.draw_player(sketch, &own, Some(self.own_sewn().embroidery()), done)
     }
 
     pub(super) fn draw_player(
@@ -1110,7 +1178,7 @@ impl Scene {
         let slot = self.atoms.slot(x, y);
         let slot = slot.unwrap_or_else(|| self.view.slot(atlas, &world.cells, column, row));
         light.light_up(atlas, slot);
-        let front = light.tiles.get(&slot);
+        let front = light.tiles.get(slot);
         if has_back && !front.is_some_and(|tile| tile.solid) {
             if y > i32::from(world.walls[column]) {
                 let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
@@ -1130,7 +1198,9 @@ impl Scene {
         if let Some(picture) = decor.at(column, row) {
             let slot = self.gallery.decor + picture as u16;
             light.light_up(atlas, slot);
-            block(&light.tiles[&slot].dots, false);
+            if let Some(tile) = light.tiles.get(slot) {
+                block(&tile.dots, false);
+            }
         }
     }
 }
@@ -1146,7 +1216,7 @@ fn share(alpha: u8) -> i32 {
 }
 
 /// Кладёт готовую точку 0xAARRGGBB поверх кадра.
-fn lay(below: &mut u32, dot: u32) {
+pub(super) fn lay(below: &mut u32, dot: u32) {
     match (dot >> 24) as u8 {
         0 => (),
         255 => *below = dot,
@@ -1164,6 +1234,20 @@ fn dab(below: &mut u32, [r, g, b, a]: [u8; 4]) {
 fn mix(below: u32, ink: u32, share: u32) -> u32 {
     let pair = |mask| (((below & mask) * (256 - share) + (ink & mask) * share) >> 8) & mask;
     pair(0x00ff_00ff) | pair(0x0000_ff00)
+}
+
+/// Та же функция, но на вопрос, который только что задавали, она отвечает по памяти: у фигуры цвет один, а в
+/// картинке соседние точки чаще всего одинаковы.
+fn remembering<A: Copy + PartialEq, B: Copy>(answer: impl Fn(A) -> B) -> impl Fn(A) -> B {
+    let last = std::cell::Cell::new(None);
+    move |question| match last.get() {
+        Some((asked, known)) if asked == question => known,
+        _ => {
+            let new = answer(question);
+            last.set(Some((question, new)));
+            new
+        }
+    }
 }
 
 /// Точка картинки, умноженная на оттенок.
@@ -1184,7 +1268,11 @@ impl Canvas<'_> {
             let row = &row[(across.start - x) as usize..(across.end - x) as usize];
             let line = &mut self.row(v)[across.start as usize..across.end as usize];
             if solid {
-                line.copy_from_slice(row);
+                match (line.as_mut_array::<{ SIZE as usize }>(), row.as_array()) {
+                    // Клетка целиком в кадре: известное число точек процессор кладёт сразу.
+                    (Some(line), Some(row)) => *line = *row,
+                    _ => line.copy_from_slice(row),
+                }
                 continue;
             }
             for (below, &dot) in line.iter_mut().zip(row) {
@@ -1193,20 +1281,20 @@ impl Canvas<'_> {
         }
     }
 
-    /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
-    fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
-        let (width, height) = picture.size;
-        let across = x.max(0)..(x + width).min(self.size.0);
+    /// Кусок большой картинки точка в точку: угол куска и его размер. `(x, y)` — его место в кадре.
+    fn painted(
+        &mut self,
+        picture: &Painted,
+        (x, y): (i32, i32),
+        [left, top, wide, tall]: [i32; 4],
+    ) {
+        let across = x.max(0)..(x + wide).min(self.size.0);
         if across.is_empty() {
             return;
         }
-        for v in y.max(0)..(y + height).min(self.size.1) {
-            let row = &picture.places[((v - y) * width) as usize..][..width as usize];
-            let row = &row[(across.start - x) as usize..(across.end - x) as usize];
+        for v in y.max(0)..(y + tall).min(self.size.1) {
             let line = &mut self.row(v)[across.start as usize..across.end as usize];
-            for (below, &place) in line.iter_mut().zip(row) {
-                lay(below, picture.lit[usize::from(place)]);
-            }
+            picture.lay(top + v - y, left + across.start - x, line);
         }
     }
 
@@ -1229,17 +1317,16 @@ impl Canvas<'_> {
                     from,
                     tint,
                 } => {
-                    if *tint == Rgba::WHITE && draw.is_whole() {
+                    if let Some(piece) = draw.piece().filter(|_| *tint == Rgba::WHITE) {
                         if let Some(picture) = light.picture(image, material) {
                             let at = (edge(to.x, corner.0), edge(to.y, corner.1));
-                            self.painted(picture, at);
+                            self.painted(picture, at, piece);
                             continue;
                         }
                     }
                     let tint = bytes(*tint);
-                    self.stamp(image, *to, *from, corner, |dot| {
-                        light.on(tinted(dot, tint), material)
-                    });
+                    let ink = remembering(|dot| light.on(tinted(dot, tint), material));
+                    self.stamp(image, *to, *from, corner, ink);
                 }
                 Draw::Line {
                     from,
@@ -1265,64 +1352,45 @@ impl Canvas<'_> {
                 Draw::Blob(points, color) => {
                     self.blob(points, light.on(bytes(*color), material), corner);
                 }
-                _ => self.shape(draw, corner, |color| light.on(bytes(color), material)),
+                _ => {
+                    let lit = remembering(|color| light.on(bytes(color), material));
+                    self.shape(draw, corner, lit);
+                }
             }
         }
     }
 
     /// Ореол: круг одного цвета, к краю он гаснет. Ночь его не темнит. Там, где клетку закроет
     /// туман, не рисуем.
-    fn halo(&mut self, rect: Rect, color: Rgba, (left, top): (i32, i32), light: &Light) {
+    fn halo(&mut self, rect: Rect, color: Rgba, (left, top): (i32, i32), light: &mut Light) {
         let [r, g, b, _] = bytes(glow::warm(color));
         let ink = u32::from_be_bytes([0, r, g, b]);
-        // Сколько цвета ложится в точку при каждой плотности, в долях `blend`.
-        let shares: [u32; 256] =
-            std::array::from_fn(|dense| (dense as f32 * color.a * (256. / 255.)).round() as u32);
-        let texel = |place: i32, corner: f32, side: f32| {
-            let texel = (place as f32 + 0.5 - corner) * (glow::SIDE as f32 / side);
-            (texel as usize).min(glow::SIDE - 1)
-        };
-        let columns = edge(rect.x, left).max(0)..edge(rect.right(), left).min(self.size.0);
-        if columns.is_empty() {
+        let first = (edge(rect.x, 0), edge(rect.y, 0));
+        let size = (
+            edge(rect.right(), 0) - first.0,
+            edge(rect.bottom(), 0) - first.1,
+        );
+        let (x, y) = (first.0 - left, first.1 - top);
+        if x >= self.size.0 || y >= self.size.1 || x + size.0 <= 0 || y + size.1 <= 0 {
             return;
         }
-        // При отъезде камеры в кадре десятки ореолов. Обе таблицы ограничены
-        // шириной кадра, каждый раз просить под них память не нужно.
-        let mut places = [0u8; FARTHEST];
-        let mut row = [0; FARTHEST];
-        let row = &mut row[..columns.len()];
-        for (place, u) in places.iter_mut().zip(columns.clone()) {
-            *place = texel(u + left, rect.x, rect.w) as u8;
-        }
-        let mut ready = usize::MAX;
-        for v in edge(rect.y, top).max(0)..edge(rect.bottom(), top).min(self.size.1) {
-            // Точка картинки ореола занимает несколько рядов кадра: доли у них общие.
-            let texel = texel(v + top, rect.y, rect.h);
-            if texel != ready {
-                ready = texel;
-                for (share, &place) in row.iter_mut().zip(&places) {
-                    *share = shares[usize::from(light.fade[texel][usize::from(place)])];
-                }
-            }
-            let Some(first) = row.iter().position(|&share| share > 0) else {
+        let halo = light.halos.of(rect, color.a, first, size);
+        for (v, (first, shares)) in (y..self.size.1).zip(halo.rows()) {
+            if v < 0 {
                 continue;
-            };
-            let last = row.len() - row.iter().rev().take_while(|&&share| share == 0).count();
-            let (mut from, mut to) = (
-                columns.start as usize + first,
-                columns.start as usize + last,
-            );
+            }
+            let start = x + first as i32;
+            let (mut from, mut to) = (start.max(0), (start + shares.len() as i32).min(self.size.0));
             let row_of = (v + top) / SIZE - top / SIZE;
             if let Some(seen) = light.seen.get(row_of as usize) {
-                (from, to) = (from.max(seen.start), to.min(seen.end));
+                (from, to) = (from.max(seen.start as i32), to.min(seen.end as i32));
             }
             if from >= to {
                 continue;
             }
-            let line = &mut self.row(v)[from..to];
-            let row = &row[from - columns.start as usize..];
-            for (below, &share) in line.iter_mut().zip(row) {
-                *below = 0xff000000 | mix(*below, ink, share);
+            let line = &mut self.row(v)[from as usize..to as usize];
+            for (below, &share) in line.iter_mut().zip(&shares[(from - start) as usize..]) {
+                *below = 0xff000000 | mix(*below, ink, share.into());
             }
         }
     }
@@ -1379,13 +1447,18 @@ impl Canvas<'_> {
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.
     fn shape(&mut self, draw: &Draw, (left, top): (i32, i32), lit: impl Fn(Rgba) -> [u8; 4]) {
+        let middle = |place: i32| place as f32 + 0.5;
         let area = draw.bounds();
-        let across = edge(area.x, left).max(0)..edge(area.right(), left).min(self.size.0);
+        let (first, last) = (
+            edge(area.x, left).max(0),
+            edge(area.right(), left).min(self.size.0),
+        );
         for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(self.size.1) {
+            let y = middle(v + top);
+            let (from, to) = draw.reach(y);
             let line = self.row(v);
-            for u in across.clone() {
-                let middle = |place: i32| place as f32 + 0.5;
-                if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
+            for u in edge(from, left).max(first)..edge(to, left).min(last) {
+                if let Some(ink) = draw.ink(middle(u + left), y) {
                     dab(&mut line[u as usize], lit(ink));
                 }
             }
@@ -1463,15 +1536,19 @@ impl Canvas<'_> {
         };
         let (wide, tall) = (from.w / to.w, from.h / to.h);
         let across = edge(to.x, left).max(0)..edge(to.right(), left).min(self.size.0);
+        if across.is_empty() {
+            return;
+        }
+        // Дробный масштаб иногда округляет последнюю точку до самой границы картинки.
+        let column = |u: i32| texel(u + left, to.x, from.x, wide).min(image.width - 1);
+        let columns: Vec<_> = across.clone().map(column).collect();
         for v in edge(to.y, top).max(0)..edge(to.bottom(), top).min(self.size.1) {
-            // Дробный масштаб иногда округляет последнюю точку до самой границы картинки.
             let row = texel(v + top, to.y, from.y, tall).min(image.height - 1) * image.width;
-            let line = self.row(v);
-            for u in across.clone() {
-                let column = texel(u + left, to.x, from.x, wide).min(image.width - 1);
+            let line = &mut self.row(v)[across.start as usize..];
+            for (below, &column) in line.iter_mut().zip(&columns) {
                 let dot = image.pixels[(row + column) as usize];
                 if dot[3] != 0 {
-                    dab(&mut line[u as usize], ink(dot));
+                    dab(below, ink(dot));
                 }
             }
         }

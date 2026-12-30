@@ -9,6 +9,7 @@ mod store;
 
 use super::palette::Sketch;
 use crate::{
+    base64,
     catalog::Tile,
     deflate,
     godot::{ConfigFile, Variant},
@@ -129,7 +130,7 @@ fn unpack(raw: &Variant, id: i64) -> Option<Variant> {
         let Variant::String(encoded) = raw.get(key)? else {
             return None;
         };
-        let mut cells = deflate::decompress(&base64(encoded)?, size)?;
+        let mut cells = deflate::decompress(&unpack_layer(encoded)?, size)?;
         if key == "tiles" {
             for tile in &mut cells {
                 if usize::from(*tile) >= Tile::COUNT {
@@ -237,38 +238,9 @@ fn plant(row: &Variant) -> Option<Variant> {
     ]))
 }
 
-/// Marshalls.raw_to_base64 пишет одну строку без пробелов. Ограничим размер
-/// до выделения памяти. Даже несжимаемые 12 000 байт с обёрткой zlib
-/// занимают после кодирования чуть больше 16 000 знаков.
-fn base64(text: &str) -> Option<Vec<u8>> {
-    fn digit(c: u8) -> Option<u8> {
-        match c {
-            b'A'..=b'Z' => Some(c - b'A'),
-            b'a'..=b'z' => Some(c - b'a' + 26),
-            b'0'..=b'9' => Some(c - b'0' + 52),
-            b'+' => Some(62),
-            b'/' => Some(63),
-            _ => None,
-        }
-    }
-    if text.is_empty() || text.len() > MAX_CELLS * 2 || !text.len().is_multiple_of(4) {
-        return None;
-    }
-    let (groups, _) = text.as_bytes().as_chunks::<4>();
-    let mut bytes = Vec::with_capacity(groups.len() * 3);
-    for (i, &[a, b, c, d]) in groups.iter().enumerate() {
-        let (a, b) = (digit(a)?, digit(b)?);
-        bytes.push((a << 2) | (b >> 4));
-        let last = i + 1 == groups.len();
-        if last && c == b'=' && d == b'=' {
-            break;
-        }
-        let c = digit(c)?;
-        bytes.push((b << 4) | (c >> 2));
-        if last && d == b'=' {
-            break;
-        }
-        bytes.push((c << 6) | digit(d)?);
-    }
-    Some(bytes)
+/// Слой в Base64. Размер ограничиваем до выделения памяти: даже несжимаемые 12 000 байт с обёрткой zlib занимают после
+/// кодирования чуть больше 16 000 знаков.
+fn unpack_layer(text: &str) -> Option<Vec<u8>> {
+    let fits = text.len() <= MAX_CELLS * 2;
+    fits.then(|| base64::decode(text)).flatten()
 }

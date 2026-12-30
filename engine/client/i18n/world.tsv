@@ -26,7 +26,6 @@ ru	en	es	pt	id	tr
 Доска порта общая, её не забрать	The port board is shared, you can't take it	El tablón del puerto es de todos, no se puede recoger	O quadro do porto é de todos, não dá para pegar	Papan pelabuhan milik bersama, tak bisa diambil	Liman panosu herkesin, alınamaz
 Это хозяйство другого котика, его не забрать	This belongs to another kitty, you can't take it	Esto es de otro gatito, no se puede recoger	Isto é de outro gatinho, não dá para pegar	Ini milik kucing lain, tak bisa diambil	Bu başka bir kedinin, alınamaz
 В норе живёт {name}. Позови его в другую нору — тогда эту можно забрать	{name} lives in this burrow. Call him to another burrow — then you can pick this one up	En esta madriguera vive {name}. Llámalo a otra madriguera y podrás recoger esta	Nesta toca mora {name}. Chame-o para outra toca — e esta poderá ser recolhida	Di liang tinggal {name}. Panggil ia ke liang lain — baru liang ini bisa diambil	Yuvada {name} yaşıyor. Onu başka bir yuvaya çağır — o zaman bu alınabilir
-Эта постройка пока не работает	This building doesn't work yet	Esta construcción aún no funciona	Esta construção ainda não funciona	Bangunan ini belum berfungsi	Bu yapı henüz çalışmıyor
 Дерево держит лиану, его не рубят	This tree holds up a vine, don't chop it	Este árbol sostiene una liana, no se tala	Esta árvore segura um cipó, não se corta	Pohon ini menahan sulur, jangan ditebang	Bu ağaç bir sarmaşığı tutuyor, kesilmez
 Коровку не обижают: подои её	Don't hurt the cow: milk her	A la vaquita no se la molesta: ordéñala	Não machuque a vaquinha: ordenhe ela	Jangan sakiti sapinya: perah dia	İneğe dokunma: onu sağ
 Грибницу не рубят: собери боровики	Don't chop the mycelium: pick the porcini	El micelio no se corta: recoge los boletus	Não corte o micélio: colha os porcini	Miselium jangan ditebang: petik porcini	Miselyum kesilmez: çörek mantarlarını topla
@@ -65,8 +64,6 @@ ru	en	es	pt	id	tr
 Забрать кормушку	Pick up the feeder	Recoger el comedero	Pegar o comedouro	Ambil tempat makan	Yemliği al
 Заперт: чужой сундук	Locked: not your chest	Cerrado: no es tu cofre	Trancado: baú de outro	Terkunci: bukan petimu	Kilitli: başkasının sandığı
 Замок: угадай три значка	Lock: guess three symbols	Cerradura: adivina tres símbolos	Tranca: adivinhe três símbolos	Kunci: tebak tiga simbol	Kilit: üç simgeyi bil
-Тут живёт сосед {name}. Сейчас он в отъезде — загляни позже	{name}, our neighbor, lives here. Away right now — come by later	Aquí vive {name}, el vecino. Ahora está de viaje: vuelve más tarde	Aqui mora {name}, o vizinho. Agora está viajando: volte mais tarde	{name}, tetangga kita, tinggal di sini. Sekarang sedang pergi — mampir lagi nanti	Komşumuz {name} burada yaşıyor. Şu an yolda — sonra yine uğra
-Тут живёт сосед. Сейчас он в отъезде — загляни позже	A neighbor lives here. Away right now — come by later	Aquí vive un vecino. Ahora está de viaje: vuelve más tarde	Aqui mora um vizinho. Agora está viajando: volte mais tarde	Seorang tetangga tinggal di sini. Sekarang sedang pergi — mampir lagi nanti	Burada bir komşu yaşıyor. Şu an yolda — sonra yine uğra
 Нейрон {state}	Neuron {state}	Neurona {state}	Neurônio {state}	Neuron {state}	Nöron {state}
 Склад: груз для котолёта {done}/{all}	Storage: catcopter cargo {done}/{all}	Almacén: carga del gatocóptero {done}/{all}	Armazém: carga do gatocóptero {done}/{all}	Gudang: muatan kucingkopter {done}/{all}	Depo: kedikopter yükü {done}/{all}
 Это памятник котика {name}	This is a statue of {name}'s kitty	Es la estatua del gatito de {name}	É a estátua do gatinho de {name}	Ini patung kucing milik {name}	Bu, {name} adlı oyuncunun kedisinin heykeli
@@ -247,6 +244,9 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 {n} рыбку	{n} fish	{n} {#pez|peces}	{n} {#peixe|peixes}	{n} ikan	{n} balık
 {n} рыбки	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
 {n} рыбок	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
+стопка	stack	montón	pilha	tumpukan	yığın
+стопки	stacks	montones	pilhas	tumpukan	yığın
+стопок	stacks	montones	pilhas	tumpukan	yığın
 +{earned} — всего {fish}	+{earned} — {fish} in total	+{earned} — {fish} en total	+{earned} — {fish} no total	+{earned} — total {fish}	+{earned} — toplam {fish}
 +{earned} — на этой карте {fish}	+{earned} — {fish} on this map	+{earned} — {fish} en este mapa	+{earned} — {fish} neste mapa	+{earned} — {fish} di peta ini	+{earned} — bu haritada {fish}
 # Журнал: полки, пустые страницы, подсказки и счёт.
@@ -372,3 +372,31 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 # Помощь световой мастерской: подпись карточки «Шаг 3/7 · Световая мастерская».
 Световая мастерская	Light workshop	Taller de luz	Oficina de luz	Bengkel cahaya	Işık atölyesi
 Шаг	Step	Paso	Passo	Langkah	Adım
+# Советы котику: полный рюкзак, полный сундук и вода на лаве.
+Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук	Backpack full: what doesn't fit will wait on the ground. Put extra things in a chest	La mochila está llena: lo que no quepa esperará en el suelo. Guarda lo que sobre en un cofre	A mochila está cheia: o que não coube espera no chão. Guarde o que sobrar num baú	Ransel penuh: yang tak muat menunggu di tanah. Simpan kelebihannya di peti	Çanta dolu: sığmayan yerde bekler. Fazlasını sandığa koy
+Сундук не пуст: вынь из него всё — тогда заберёшь	The chest isn't empty: take everything out, then you can pick it up	El cofre no está vacío: saca todo y entonces podrás recogerlo	O baú não está vazio: tire tudo e aí você consegue pegá-lo	Peti belum kosong: keluarkan semua isinya, baru bisa diambil	Sandık boş değil: içindeki her şeyi çıkar, sonra onu alabilirsin
+Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на 4 клетки	Hiss! Water cools lava into stone and goes up as steam: one bucket is enough for 4 squares	¡Chsss! El agua enfría la lava hasta volverla piedra y sube en vapor: un cubo basta para 4 bloques	Tsss! A água esfria a lava até virar pedra e sobe em vapor: um balde basta para 4 quadrados	Sss! Air mendinginkan lava jadi batu dan menguap: satu ember cukup untuk 4 petak	Pışş! Su lavı taşa çevirir, kendisi buhar olur: bir kova 4 kareye yeter
+# Дорога на остров: на телефоне по-индонезийски фраза из Godot не помещалась в три строки.
+Котики Мурграда живут на острове в небе: иди %s по табличкам, у последней лезь вверх по лиане ↑				Kucing-kucing Murgrad tinggal di pulau langit: pergi %s mengikuti papan petunjuk, di papan terakhir panjat sulur ↑	
+# Плашка у таблички соседа мира.
+%s. E - хроника мира. Блоки — в сундук рядом	%s. E - world chronicle. Blocks — into the chest nearby	%s. E - crónica del mundo. Bloques: al cofre de al lado	%s. E - crônica do mundo. Blocos — no baú ao lado	%s. E - kronik dunia. Balok — ke peti di dekatnya	%s. E - dünya tarihçesi. Bloklar — yandaki sandığa
+# Рейсы в миры соседних серверов.
+Рейсы	Flights	Vuelos	Voos	Penerbangan	Seferler
+полон	full	lleno	lotado	penuh	dolu
+Порт: куда летит котолёт	Port: where the catcopter flies	Puerto: adónde vuela el gatocóptero	Porto: para onde voa o gatocóptero	Pelabuhan: ke mana kucingkopter terbang	Liman: kedikopter nereye uçuyor
+Порт: билет на котолёт {done}/{all}	Port: catcopter ticket {done}/{all}	Puerto: billete del gatocóptero {done}/{all}	Porto: passagem do gatocóptero {done}/{all}	Pelabuhan: tiket kucingkopter {done}/{all}	Liman: kedikopter bileti {done}/{all}
+Возвращаемся в мир «{world}»…	Heading back to world “{world}”…	Volviendo al mundo «{world}»…	Voltando ao mundo “{world}”…	Kembali ke dunia “{world}”…	“{world}” dünyasına dönüyoruz…
+Груз в трюме котолёта! Летим в мир «{world}».	The cargo is in the catcopter's hold! Flying to world “{world}”.	¡La carga está en la bodega del gatocóptero! Volamos al mundo «{world}».	A carga está no porão do gatocóptero! Voamos para o mundo “{world}”.	Muatan di palka kucingkopter! Terbang ke dunia “{world}”.	Yük kedikopterin ambarında! “{world}” dünyasına uçuyoruz.
+[E] — красная кнопка: летим в мир «{world}»!	[E] — red button: fly to world “{world}”!	[E] — botón rojo: ¡volamos al mundo «{world}»!	[E] — botão vermelho: voamos para o mundo “{world}”!	[E] — tombol merah: terbang ke dunia “{world}”!	[E] — kırmızı düğme: “{world}” dünyasına uçuyoruz!
+Летим в мир «{world}»! Билет не нужен.	Flying to world “{world}”! No ticket needed.	¡Volamos al mundo «{world}»! No hace falta billete.	Voamos para o mundo “{world}”! Não precisa de passagem.	Terbang ke dunia “{world}”! Tak perlu tiket.	“{world}” dünyasına uçuyoruz! Bilet gerekmez.
+Летим в мир «{world}»! Билет: {cargo}.	Flying to world “{world}”! Ticket: {cargo}.	¡Volamos al mundo «{world}»! Billete: {cargo}.	Voamos para o mundo “{world}”! Passagem: {cargo}.	Terbang ke dunia “{world}”! Tiket: {cargo}.	“{world}” dünyasına uçuyoruz! Bilet: {cargo}.
+Кошелёк не записался — котолёт улетел без тебя	Your purse wasn't saved — the catcopter left without you	El monedero no se guardó: el gatocóptero se fue sin ti	A carteira não foi salva — o gatocóptero partiu sem você	Dompet tak tersimpan — kucingkopter pergi tanpamu	Kesen kaydedilmedi — kedikopter sensiz gitti
+
+# Хозяин давно не заходил: через сколько дней его сундук станет общим.
+Замок, {soon}	Locked, {soon}	Cerradura, {soon}	Trancado, {soon}	Terkunci, {soon}	Kilitli, {soon}
+Заперт, {soon}	Locked, {soon}	Cerrado, {soon}	Trancado, {soon}	Terkunci, {soon}	Kilitli, {soon}
+дня	days	días	dias	hari	gün
+дней	days	días	dias	hari	gün
+через 1 день станет общим	shared in 1 day	será de todos dentro de 1 día	vira de todos em 1 dia	jadi milik bersama dalam 1 hari	1 gün sonra ortak olur
+Через 1 день он станет общим.	In 1 day it becomes shared.	Dentro de 1 día pasará a ser de todos.	Em 1 dia ele vira de todos.	Dalam 1 hari ia jadi milik bersama.	1 gün sonra ortak olacak.
+Через 1 день она станет общей.	In 1 day it becomes shared.	Dentro de 1 día pasará a ser de todos.	Em 1 dia ela vira de todos.	Dalam 1 hari ia jadi milik bersama.	1 gün sonra ortak olacak.

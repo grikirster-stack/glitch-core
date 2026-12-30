@@ -107,6 +107,13 @@ impl<'a> Canvas<'a> {
         self.dots
     }
 
+    /// Где первая точка холста лежит в памяти и через сколько точек следующий ряд: так проверки узнают, какая это
+    /// часть кадра.
+    #[cfg(test)]
+    pub fn start(&self) -> (usize, usize) {
+        (self.dots.as_ptr() as usize, self.pitch)
+    }
+
     /// Прямоугольник кадра со своим началом. Он целиком внутри.
     pub fn part(&mut self, (x, y): (i32, i32), size: (i32, i32)) -> Canvas<'_> {
         debug_assert!(x >= 0 && y >= 0 && x + size.0 <= self.size.0 && y + size.1 <= self.size.1);
@@ -122,6 +129,26 @@ impl<'a> Canvas<'a> {
     pub fn row(&mut self, y: i32) -> &mut [u32] {
         let from = y as usize * self.pitch;
         &mut self.dots[from..from + self.size.0 as usize]
+    }
+
+    /// Кнопка светится под пальцем, край ярче середины. `share` — насколько, от нуля до единицы.
+    pub fn shine(&mut self, (x, y, wide, tall): title::Rect, share: f32) {
+        const EDGE: u32 = 0xeafff8;
+        self.tint(
+            (x + 1, y + 1),
+            (wide - 2, tall - 2),
+            title::MINT,
+            0.34 * share,
+        );
+        // Углы у кнопок скруглены.
+        for (at, size) in [
+            ((x + 2, y), (wide - 4, 1)),
+            ((x + 2, y + tall - 1), (wide - 4, 1)),
+            ((x, y + 2), (1, tall - 4)),
+            ((x + wide - 1, y + 2), (1, tall - 4)),
+        ] {
+            self.tint(at, size, EDGE, 0.9 * share);
+        }
     }
 
     /// Растянуть картинку на весь кадр без сглаживания: её точка занимает `scale` точек кадра.
@@ -149,31 +176,35 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Нарисовать поверх подробного кадра слой обычных точек, каждая из них — квадрат `grain` на `grain`. `layer` —
-    /// место под слой.
-    pub fn draw_coarse(
-        &mut self,
-        grain: i32,
-        layer: &mut Vec<u32>,
-        draw: impl FnOnce(&mut Canvas<'_>),
-    ) {
-        let (wide, tall) = (self.size.0 / grain, self.size.1 / grain);
-        let step = grain as usize;
-        layer.clear();
+    /// Нарисовать поверх вдвое более подробного кадра слой обычных точек, каждая из них — квадрат два на два.
+    /// `layer` — место под слой.
+    pub fn draw_coarse(&mut self, layer: &mut Vec<u32>, draw: impl FnOnce(&mut Canvas<'_>)) {
+        const BLOCK: usize = 32;
+        let (wide, tall) = (self.size.0 / 2, self.size.1 / 2);
+        layer.resize((wide * tall) as usize, 0);
         // Сквозь полупрозрачную плашку виден мир: от каждого квадрата берём по точке. Рисунок ставит точки
         // непрозрачными, а у этих верхнего байта нет — по нему и видно, чего он не коснулся.
-        for y in 0..tall {
-            let row = self.row(y * grain);
-            layer.extend(row.iter().step_by(step).map(|dot| dot & 0xff_ffff));
+        for (y, line) in (0..).zip(layer.chunks_exact_mut(wide as usize)) {
+            let (squares, _) = self.row(2 * y).as_chunks::<2>();
+            for (dot, [corner, _]) in line.iter_mut().zip(squares) {
+                *dot = corner & 0xff_ffff;
+            }
         }
         let mut canvas = Canvas::new(layer, (wide, tall));
         canvas.lang = self.lang;
         draw(&mut canvas);
         for (y, line) in (0..).zip(layer.chunks_exact(wide as usize)) {
-            for v in y * grain..(y + 1) * grain {
-                for (square, &dot) in self.row(v).chunks_exact_mut(step).zip(line) {
-                    if dot >> 24 != 0 {
-                        square.fill(dot);
+            for (x, block) in (0..).step_by(2 * BLOCK).zip(line.chunks(BLOCK)) {
+                // Плашки и кнопки занимают малую часть кадра. Где их нет, мир уже на месте.
+                if block.iter().fold(0, |all, dot| all | dot) >> 24 == 0 {
+                    continue;
+                }
+                for v in [2 * y, 2 * y + 1] {
+                    let (squares, _) = self.row(v)[x..].as_chunks_mut::<2>();
+                    for (square, &dot) in squares.iter_mut().zip(block) {
+                        if dot >> 24 != 0 {
+                            *square = [dot; 2];
+                        }
                     }
                 }
             }
@@ -183,6 +214,8 @@ impl<'a> Canvas<'a> {
 
 impl Canvas<'_> {
     pub(super) fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        #[cfg(test)]
+        crate::text::Label::cover((self.start(), (x, y, w, h)));
         let left = x.max(0);
         let right = (x + w).min(self.size.0);
         if left >= right {

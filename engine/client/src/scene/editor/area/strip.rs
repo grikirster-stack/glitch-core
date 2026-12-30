@@ -12,19 +12,27 @@ const LABELS: [&str; 4] = ["Залить", "Очистить", "В наброс�
 struct Strip {
     buttons: [Area; 4],
     scale: i32,
+    /// Подписи на языке игрока: по ним и ширина кнопок.
+    labels: [&'static str; 4],
 }
 
 /// В узком проходе между палитрой и инструментами переносим целые кнопки.
 /// Каждый ряд центрируем у видимой части рамки, сначала пробуем над ней.
-fn fit(room: Area, selection: Area, side: i32, scale: i32) -> Option<Strip> {
+fn fit(
+    room: Area,
+    selection: Area,
+    side: i32,
+    scale: i32,
+    labels: [&'static str; 4],
+) -> Option<Strip> {
     let [left, top, width, height] = room;
     let [x, y, w, h] = selection;
     let middle = x + w / 2;
     let button_width = |label| text::width(label, scale) + side + PAD;
     let widths = [
-        button_width(LABELS[0]),
-        button_width(LABELS[1]),
-        text::width(LABELS[2], scale) + 2 * PAD,
+        button_width(labels[0]),
+        button_width(labels[1]),
+        text::width(labels[2], scale) + 2 * PAD,
         side,
     ];
     let mut buttons = [[0; 4]; 4];
@@ -58,7 +66,11 @@ fn fit(room: Area, selection: Area, side: i32, scale: i32) -> Option<Strip> {
     for b in &mut buttons {
         b[1] += v.clamp(top, top + height - tall);
     }
-    Some(Strip { buttons, scale })
+    Some(Strip {
+        buttons,
+        scale,
+        labels,
+    })
 }
 
 impl Scene {
@@ -103,13 +115,14 @@ impl Scene {
         } else {
             30
         };
+        let labels = LABELS.map(|label| self.lang.text(label));
         // Обычно оставляем место трём уведомлениям. На низком экране
         // обязательны только быстрый ряд и строка состояния.
         for bottom in [quick - 68, quick - 24] {
             for scale in (1..=if side >= 44 { 2 } else { 1 }).rev() {
                 let choices = rooms.into_iter().filter_map(|(end, start)| {
                     let room = [left, start, end - left, bottom - start];
-                    fit(room, selection, side, scale)
+                    fit(room, selection, side, scale, labels)
                 });
                 let best = choices.min_by_key(|s| {
                     let [u, v, _, _] = s.buttons[0];
@@ -156,15 +169,20 @@ impl Scene {
     }
 
     pub(in crate::scene::editor) fn draw_area_buttons(&self, canvas: &mut Canvas) {
-        let Some(Strip { buttons, scale }) = self.area_strip() else {
+        let Some(strip) = self.area_strip() else {
             return;
         };
+        let Strip {
+            buttons,
+            scale,
+            labels,
+        } = strip;
         let panel = &self.editor.as_ref().unwrap().panel;
         let brush = panel.tools.brush();
         let denied = !self.world.is_workshop() || fill_denial(brush, self.by_touch()).is_some();
         for (i, area @ [x, y, _, h]) in buttons.into_iter().enumerate() {
             if matches!(ACTIONS[i], Choice::Copy | Choice::Drop) {
-                self.editor_key(canvas, area, LABELS[i], false);
+                self.editor_key(canvas, area, labels[i], false);
                 continue;
             }
             let fill = matches!(ACTIONS[i], Choice::Fill);
@@ -182,7 +200,7 @@ impl Scene {
                 let pad = (h - n * 8) / 2;
                 canvas.symbol(x + pad, y + pad, n, &eraser, 8, ink);
             }
-            canvas.label(x + h, y + (h - 7 * scale) / 2, scale, LABELS[i], ink);
+            canvas.label(x + h, y + (h - 7 * scale) / 2, scale, labels[i], ink);
         }
     }
 }
@@ -194,8 +212,10 @@ mod tests {
     #[test]
     fn the_strip_prefers_the_top_and_skips_below_a_high_selection() {
         let room = [80, 46, 400, 208];
-        let above = fit(room, [259, 126, 42, 16], 30, 1).unwrap().buttons;
-        let below = fit(room, [259, 46, 42, 16], 30, 1).unwrap().buttons;
+        let above = fit(room, [259, 126, 42, 16], 30, 1, LABELS);
+        let above = above.unwrap().buttons;
+        let below = fit(room, [259, 46, 42, 16], 30, 1, LABELS);
+        let below = below.unwrap().buttons;
         assert_eq!(above[0][1] + 30 + PAD, 126);
         assert_eq!(below[0][1], 46 + 16 + 3 + 13 + PAD);
         assert_eq!(above[0][0] + above[3][0] + above[3][2], 2 * 280);
@@ -205,7 +225,7 @@ mod tests {
     fn narrow_rooms_wrap_whole_buttons_or_hide_the_strip() {
         let room = [210, 64, 160, 224];
         let selection = [0, 0, 640, 360];
-        let buttons = fit(room, selection, 48, 1).unwrap().buttons;
+        let buttons = fit(room, selection, 48, 1, LABELS).unwrap().buttons;
         assert!(buttons[0][1] < buttons[1][1]);
         for (i, [x, y, w, h]) in buttons.into_iter().enumerate() {
             assert!(inside(room, (x, y)) && inside(room, (x + w - 1, y + h - 1)));
@@ -213,6 +233,6 @@ mod tests {
                 assert!(x + w <= u || u + a <= x || y + h <= v || v + b <= y);
             }
         }
-        assert!(fit([210, 64, 160, 90], selection, 48, 1).is_none());
+        assert!(fit([210, 64, 160, 90], selection, 48, 1, LABELS).is_none());
     }
 }

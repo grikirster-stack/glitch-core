@@ -5,8 +5,17 @@ use mur_glitch_core::keymap::SHIFT;
 use std::io;
 use std::time::{Duration, Instant};
 
+#[cfg(any(windows, target_os = "linux"))]
+mod desktop;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(windows)]
 mod windows;
+
+#[cfg(target_os = "linux")]
+use linux as system;
+#[cfg(windows)]
+use windows as system;
 
 /// Размер кадра, который ответила игра.
 type Size = (usize, usize);
@@ -52,7 +61,7 @@ struct Client {
     app: App,
     last: Option<Instant>,
     /// На месте этой программы уже новая.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     renewed: bool,
 }
 
@@ -61,7 +70,7 @@ impl Client {
         Self {
             app,
             last: None,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             renewed: false,
         }
     }
@@ -243,15 +252,23 @@ fn smoke() -> io::Result<()> {
                 "Состояние изменилось на паузе или при загрузке",
             ));
         }
-        #[cfg(windows)]
-        {
-            windows::window(&mut client, true, None)?;
+        // На Linux экрана может и не быть: на сервере проверяем остальное и говорим об этом.
+        let has_screen =
+            cfg!(windows) || cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_some();
+        #[cfg(any(windows, target_os = "linux"))]
+        if has_screen {
+            system::window(&mut client, true, None)?;
             let saved = client.app.summary();
             if saved == paused || App::open(&dir)?.summary() != saved {
                 return Err(io::Error::other("Ошибка шага или записи при закрытии окна"));
             }
         }
-        println!("smoke OK: {}", client.app.summary());
+        let gap = if has_screen {
+            ""
+        } else {
+            ", но без окна"
+        };
+        println!("smoke OK{gap}: {}", client.app.summary());
         Ok(())
     })();
     let cleanup = std::fs::remove_dir_all(dir);
@@ -274,7 +291,7 @@ fn text_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<St
 }
 
 /// Неверный флаг игнорируем, последнее верное число побеждает.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 fn number_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<i32> {
     let mut result = None;
     arguments.retain(|argument| {
@@ -305,8 +322,8 @@ fn main() -> io::Result<()> {
             mur_episode::set_launch_channel(&address);
         }
     }
-    #[cfg(windows)]
-    if let Some(code) = windows::system_language() {
+    #[cfg(any(windows, target_os = "linux"))]
+    if let Some(code) = system::system_language() {
         mur_episode::set_system_language(&code);
     }
     let mut flag = |name: &str| {
@@ -323,18 +340,18 @@ fn main() -> io::Result<()> {
     } else {
         Device::Keys
     };
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         let less_glitch = flag("--less-glitch");
         let limit = number_flag(&mut arguments, "--rentals=");
         let minutes = number_flag(&mut arguments, "--rent-time=");
         let file = arguments.into_iter().next().map(Into::into);
-        windows::run(file, device, limit, minutes, less_glitch).inspect_err(windows::show_error)
+        system::run(file, device, limit, minutes, less_glitch).inspect_err(system::show_error)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = device;
-        eprintln!("Для запуска с окном нужна Windows. Проверка без окна доступна с --smoke.");
+        eprintln!("Окно у игры есть в Windows и на Linux. Проверка без окна доступна с --smoke.");
         Ok(())
     }
 }

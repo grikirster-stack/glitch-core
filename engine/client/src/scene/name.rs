@@ -8,6 +8,7 @@ use crate::{
     render::Canvas,
     text,
     title::{self, name::ROWS},
+    tr::Lang,
     worlds::{self, history::Named},
     App, Button,
 };
@@ -83,8 +84,9 @@ impl Layout {
 }
 
 impl Name {
-    pub fn new(title: &str, ask: [&'static str; 2]) -> Self {
+    pub fn new(title: &str, ask: [&'static str; 2], lang: Lang) -> Self {
         let text: String = title.chars().take(LIMIT).collect();
+        let latin = lang.is_latin();
         Self {
             cursor: text.len(),
             text,
@@ -92,16 +94,15 @@ impl Name {
             world: false,
             replace: None,
             selected: true,
-            latin: false,
-            focus: (2, 3), // А
+            latin,
+            // Рамка геймпада встаёт на первую букву азбуки: «А» или «A».
+            focus: (2, if latin { 0 } else { 3 }),
         }
     }
 
-    pub fn world(title: &str) -> Self {
-        let mut name = Self::new(
-            &clean_title(title),
-            ["Название мира (до 24 букв)", "Название мира"],
-        );
+    pub fn world(title: &str, lang: Lang) -> Self {
+        let ask = ["Название мира (до 24 букв)", "Название мира"];
+        let mut name = Self::new(&clean_title(title), ask, lang);
         name.world = true;
         name
     }
@@ -246,27 +247,25 @@ impl Name {
             ["В названии нужны буквы или цифры", "Введи название"]
         } else {
             self.ask
-        };
+        }
+        .map(|words| scene.lang.shown(words));
         let [u, v, wide, tall] = layout.field;
         if wide < 10 || tall < 6 {
             return;
         }
-        let heading = if text::width(heading, 1) <= wide {
-            heading
+        let heading = if text::width(&heading, 1) <= wide {
+            &heading
         } else {
-            short
+            &short
         };
-        let n = if text::width(heading, 2) <= wide && v - y >= 20 {
-            2
-        } else {
-            1
-        };
+        let big = if v - y >= 20 { 2 } else { 1 };
+        let (n, heading) = text::squeeze(heading, big, wide);
         let ink = if self.replace.is_some() {
             title::GOLD
         } else {
             title::MINT
         };
-        canvas.label(u, y + (v - y - 7 * n) / 2, n, heading, ink);
+        canvas.label(u, y + (v - y - 7 * n) / 2, n, &heading, ink);
         title::panel(canvas, (u, v, wide, tall), title::BORDER, title::INK);
         let (size, left, cursor) = self.line(layout.field);
         let mut line = canvas.part((u + 1, v + 1), (wide - 2, tall - 2));
@@ -283,7 +282,7 @@ impl Name {
             line.rect(cursor - 1, top - 2, 2, 7 * size + 4, title::MINT);
         }
         if self.text.is_empty() {
-            line.label(9, top, size, short, title::LIGHT);
+            line.label(9, top, size, &short, title::LIGHT);
         } else {
             line.label(left - 1, top, size, &self.text, title::TEXT);
         }
@@ -302,6 +301,11 @@ impl Name {
                 "Сохранить"
             };
         }
+        let labels = labels.map(|label| match label {
+            // Буквы на клавише — не слово.
+            "АБВ" => label,
+            _ => scene.lang.text(label),
+        });
         for (row, col, area @ [x, y, w, h]) in self.keys(layout) {
             let hot = match scene.device {
                 Device::Gamepad => self.focus == (row, col),
@@ -325,7 +329,7 @@ impl Name {
                     x + w / 2,
                     y + (h - 7 * size) / 2,
                     size,
-                    labels[col],
+                    &text::cut(labels[col], text::fit(w / size + 1)),
                     title::TEXT,
                 );
             } else {
@@ -374,7 +378,15 @@ impl Scene {
     pub(super) fn draw_name(&self, canvas: &mut Canvas) {
         if let Some(name) = self.name() {
             name.draw(self, canvas);
+            self.draw_pressed(canvas);
         }
+    }
+
+    /// Клавиша окошка под мышью или пальцем: где она в кадре и какая.
+    pub(super) fn name_under(&self) -> Option<(Area, String)> {
+        let mut keys = self.name()?.keys(Layout::new(self.shape, self.device));
+        let (row, col, area) = keys.find(|&(_, _, area)| inside(area, self.pointer))?;
+        Some((area, format!("{row} {col}")))
     }
 }
 
@@ -406,10 +418,10 @@ impl App {
     pub(crate) fn name_press(&mut self, at: (i32, i32)) {
         let Some(scene) = &mut self.scene else { return };
         let (shape, device) = (scene.shape, scene.device);
-        let done = scene
-            .name_mut()
-            .and_then(|name| name.press(shape, device, at));
+        scene.pointer = at;
+        let done = scene.light(|scene| scene.name_mut()?.press(shape, device, at));
         if let Some(save) = done {
+            scene.pressed = None;
             self.close_name_box(save);
         }
     }
@@ -481,7 +493,7 @@ mod tests {
 
     #[test]
     fn typing_replaces_the_selection_and_counts_letters() {
-        let mut name = Name::new("Набросок 7", ["Имя наброска"; 2]);
+        let mut name = Name::new("Набросок 7", ["Имя наброска"; 2], Lang::default());
         assert_eq!(name.pad(Button::A), None);
         assert_eq!(name.text, "А");
         for _ in 0..50 {
@@ -500,7 +512,7 @@ mod tests {
             insets: [24, 8, 12, 14],
             ..STAGE
         };
-        let mut name = Name::new("Дом", ["Имя наброска"; 2]);
+        let mut name = Name::new("Дом", ["Имя наброска"; 2], Lang::default());
         let layout = Layout::new(shape, Device::Touch);
         let mut tap = |row, col| {
             let [x, y, w, h] = layout.key(row, col, name.count(row)).unwrap();
@@ -510,5 +522,56 @@ mod tests {
         assert_eq!(tap(2, 3), None);
         assert_eq!(tap(FOOT, 4), Some(true));
         assert_eq!(name.text, "А");
+    }
+
+    /// Русские буквы на клавишах — русскому игроку, латинские — всем остальным, и рамка сразу стоит на «А».
+    #[test]
+    fn the_keys_start_with_the_letters_of_the_player() {
+        for (code, first) in [("ru", "А"), ("en", "A"), ("tr", "A"), ("id", "A")] {
+            let mut name = Name::world("Дом", Lang::from_code(code));
+            assert_eq!(name.pad(Button::A), None);
+            assert_eq!(name.text, first, "{code}");
+        }
+    }
+
+    /// Окошко имени на языке игрока: что спрашивают, чем имя не годится и какие кнопки. Само имя остаётся как есть.
+    #[test]
+    fn the_box_speaks_every_language() {
+        use crate::scene::tests::{
+            proof::{proofread, Proof},
+            terrace,
+        };
+        let asks = [
+            ["Название мира (до 24 букв)", "Название мира"],
+            ["Набросок в альбоме. Как его назвать?", "Имя наброска"],
+            ["Новое имя наброска", "Имя наброска"],
+            ["Как назвать схему?", "Имя схемы"],
+        ];
+        let typed = &["дом у речки", "мастерская 1"];
+        proofread(Proof::typed("name", typed), terrace, |scene, look| {
+            scene.open_pause();
+            let mut show = |scene: &mut Scene, name: Name, step: &str| {
+                scene.pause.as_mut().unwrap().save_as = Some(name);
+                look(scene, step);
+            };
+            for (i, ask) in asks.into_iter().enumerate() {
+                for title in ["", "Дом у речки"] {
+                    let mut name = Name::new(title, ask, scene.lang);
+                    name.world = i == 0;
+                    name.latin ^= title.is_empty();
+                    show(scene, name, &format!("ask{i}-{}", title.len()));
+                }
+            }
+            for (step, title) in [("letters", ".."), ("reserved", "Мастерская 1")] {
+                let mut name = Name::world("", scene.lang);
+                name.text = title.into();
+                show(scene, name, step);
+            }
+            let folder = std::env::temp_dir().join("mur-name-nowhere");
+            let mut name = Name::world("Дом у речки", scene.lang);
+            let target = Named::pick(&folder, "Дом у речки", None);
+            name.replace = Some(Box::new(target.ok().unwrap()));
+            show(scene, name, "replace");
+        });
     }
 }

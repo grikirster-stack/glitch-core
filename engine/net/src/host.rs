@@ -18,7 +18,7 @@ use crate::{
 use mur_glitch_core::{
     chat::{is_name, Line, Words},
     terrain::Biome,
-    world::{Command, Crossing, GameWorld, Guest, Input, Turn},
+    world::{Arrival, Command, Crossing, GameWorld, Guest, Input, Turn},
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -223,6 +223,8 @@ pub struct Host {
     repairs: u32,
     /// Следующий снимок мира — не раньше этого хода.
     fresh: u64,
+    /// Видно ли в этом мире, что котики вышили в Ателье.
+    shows_drawings: bool,
     /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
     reports: Vec<(i64, Report)>,
     /// Свой текст гостей идёт не в ход, а сюда: что из него услышат, решит сервер.
@@ -230,6 +232,8 @@ pub struct Host {
     lines: Vec<(i64, Line)>,
     /// Кого владелец сервера не пускает, по номеру профиля. Решает человек, а не игра.
     barred: Box<dyn Fn(i64) -> bool + Send>,
+    /// Кто из входящих прилетел от соседей, по номеру профиля.
+    arrivals: Box<dyn FnMut(i64) -> Option<Arrival> + Send>,
     /// Кому отказали и почему: пакет с отказом мог потеряться, и тогда на следующий отвечаем тем же.
     refused: VecDeque<(u32, Refusal)>,
     locks: Locks,
@@ -269,10 +273,12 @@ impl Host {
             astray: Vec::new(),
             repairs: 0,
             fresh: 0,
+            shows_drawings: true,
             reports: Vec::new(),
             keeps_text: false,
             lines: Vec::new(),
             barred: Box::new(|_| false),
+            arrivals: Box::new(|_| None),
             refused: VecDeque::new(),
             locks: Locks::default(),
             is_relocked: false,
@@ -296,6 +302,11 @@ impl Host {
     /// незнакомые (ADR-014).
     pub fn open_worldwide(&mut self) {
         self.is_worldwide = self.is_public;
+    }
+
+    /// Рисунков в этом мире не будет ни на ком: гости входят без вышивки.
+    pub fn hide_drawings(&mut self) {
+        self.shows_drawings = false;
     }
 
     /// На сервере никого, и никто не входит: мир стоит, а ходов нет.
@@ -357,6 +368,11 @@ impl Host {
             self.dismiss(i);
         }
         gone
+    }
+
+    /// Спрашивать у сервера о каждом, кто входит, не прилетел ли он котолётом. Сам гость сказать такого не может.
+    pub fn meet(&mut self, arrivals: impl FnMut(i64) -> Option<Arrival> + Send + 'static) {
+        self.arrivals = Box::new(arrivals);
     }
 
     /// Событие сервера в ближайший ход: реплика, прошедшая цензора, слова одному котику. Пока все спят, ходов
@@ -627,7 +643,13 @@ impl Host {
                 let friends = self.friends.iter().map(|friend| friend.nick.as_str());
                 let nick = polite(&guest.sower.nick, &own.chain(friends).collect::<Vec<_>>());
                 guest.sower.nick.clone_from(&nick);
+                if !self.shows_drawings {
+                    guest.sewn = Default::default();
+                }
                 self.crossings.push(Crossing::Join(guest.into()));
+                if let Some(arrival) = (self.arrivals)(uid) {
+                    self.crossings.push(Crossing::Arrive(uid, arrival));
+                }
                 self.seats.push(uid);
                 let friend = &mut self.friends[i];
                 (friend.uid, friend.nick, friend.stage) = (uid, nick, Stage::Entering);

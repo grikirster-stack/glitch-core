@@ -19,10 +19,10 @@ use desks::Desks;
 use fairground::Fairground;
 use links::compare_links;
 use look::{
-    beckon, bits, compare, compare_freight, compare_pets, compare_plates, compare_save,
-    compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas, meet_wilds,
-    meet_workers, numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace,
-    tree,
+    beckon, bits, compare, compare_freight, compare_parcels, compare_pets, compare_plates,
+    compare_save, compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas,
+    meet_wilds, meet_workers, numbers, player, relive, settle, share_luck, sower, sweep_wrecks,
+    things, trace, tree,
 };
 use mur_glitch_core::{
     catalog::{Form, Item},
@@ -75,7 +75,7 @@ pub fn check(system: &str) {
     let (mut speech, mut labor) = (BTreeMap::new(), BTreeMap::new());
     let mut guests = BTreeMap::new();
     let (mut fired, mut board, mut deals) = (0, BTreeMap::new(), BTreeMap::new());
-    let (mut rang, mut led, mut arrows) = (0, 0, 0);
+    let (mut rang, mut led, mut arrows, mut parcels) = (0, 0, 0, 0);
     let mut booms = [0.0; 4];
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     let mut brews = BTreeMap::new();
@@ -341,6 +341,8 @@ pub fn check(system: &str) {
                     failures += compare_freight(&when, expected, &world);
                     failures += compare_plates(&when, expected, &world);
                     failures += compare_board(&when, expected, &mut world);
+                    let (wrong, sent) = compare_parcels(&when, expected, &mut world);
+                    (failures, parcels) = (failures + wrong, parcels + sent);
                     let (wrong, seen) = compare_links(&when, expected, &world);
                     (failures, arrows) = (failures + wrong, arrows + seen);
                     failures += fairground.compare(&when, &world, expected);
@@ -430,6 +432,9 @@ pub fn check(system: &str) {
     }
     if !board.is_empty() {
         println!("Строк на досках хозяйства: {board:?}. Стрелок к сундукам {arrows}");
+        if parcels > 0 {
+            println!("Посылок в другие миры: {parcels}");
+        }
     }
     if fired > 0 {
         println!("Покупки на доске: {deals:?}, ракет праздника взлетело {fired}");

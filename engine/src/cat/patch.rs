@@ -4,11 +4,60 @@ use crate::{
     catalog::Rgba,
     dna::{self, Patch, PALETTE},
     math::{floor, sin},
+    state::State,
 };
 
 /// Номер нитки для каждого цвета палитры. Нуль означает «нет своей нитки».
 const LIGHT: [u8; 16] = [0, 7, 0, 7, 1, 1, 3, 2, 2, 6, 6, 4, 5, 5, 0, 3];
 const TINT: [u32; 6] = [0xffffff, 0xfff0b0, 0xffffff, 0xffd2de, 0xd2ffe0, 0xd6e6ff];
+
+/// Всё, что котик вышил в Ателье. В общем мире его рисунки видят и друзья.
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
+pub struct Sewn {
+    pub chest: Option<Patch>,
+    /// Если вышита, носит её вместо шапки края.
+    pub hat: Option<dna::HatPatch>,
+    /// Рисунок на фартуках его работников и на флагах над копилками.
+    pub crew: Option<Patch>,
+    /// Нитки света и блестящие, по биту на каждую.
+    pub light: u8,
+    pub shine: u8,
+}
+
+fn is_drawn<const N: usize>(cells: &Option<[u8; N]>) -> bool {
+    cells.iter().flatten().any(|&thread| thread != 0)
+}
+
+impl Sewn {
+    /// Есть ли рисунок на самом котике.
+    pub fn is_worn(&self) -> bool {
+        is_drawn(&self.chest) || is_drawn(&self.hat)
+    }
+
+    /// Вышито ли хоть что-то: и рисунок работников тоже.
+    pub fn is_any(&self) -> bool {
+        self.is_worn() || is_drawn(&self.crew)
+    }
+
+    pub fn embroidery(&self) -> Embroidery<'_> {
+        Embroidery {
+            chest: self.chest.as_ref(),
+            hat: self.hat.as_ref(),
+            light: self.light,
+            shine: self.shine,
+        }
+    }
+
+    /// Рисунок работников. Нитки света остаются на самом котике.
+    pub fn uniform(&self) -> Option<Stitch<'_>> {
+        let cells = self.crew.as_ref()?;
+        Some(Stitch {
+            cells,
+            light: 0,
+            shine: self.shine,
+        })
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct Embroidery<'a> {

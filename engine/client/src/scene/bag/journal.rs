@@ -10,6 +10,7 @@ mod world;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT},
+    press,
     steer::nearest,
     Area, Grid, Scene, SWIPE, TOLD,
 };
@@ -451,7 +452,7 @@ impl Scene {
                 let chapters = chapters.map(|(i, chapter)| {
                     let is_read = diary.has(Page::Chapter(i));
                     let title = if is_read {
-                        self.lang.text(chapter.title)
+                        self.lang.text(&chapter.title)
                     } else {
                         LOCKED
                     };
@@ -489,7 +490,7 @@ impl Scene {
             (Shelf::Diary, Some(row)) => {
                 let chapter = &tales.chapters[row];
                 let who = self.signature(tales, chapter.author);
-                leaf.head(lang.text(chapter.title), &who, &chapter.place);
+                leaf.head(lang.text(&chapter.title), &who, &chapter.place);
                 leaf.say(&chapter.text, TEXT);
             }
             (Shelf::Diary, None) => leaf.blank(
@@ -624,6 +625,10 @@ impl Scene {
         let at = self.cursor();
         let mut spots = self.journal_spots(journal).into_iter();
         spots.find(|(_, area)| area.holds(at)).map(|(spot, _)| spot)
+    }
+
+    pub(super) fn journal_under(&self) -> Option<press::Button> {
+        press::button_at(self.cursor(), self.journal_spots(self.journal.as_ref()?))
     }
 
     pub(super) fn press_journal(&mut self) {
@@ -881,12 +886,12 @@ impl Scene {
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {
-                let big = if matches!(spot, Spot::Schemes) {
-                    tab_big
-                } else {
-                    plan.big
+                let (big, words) = match spot {
+                    Spot::Schemes => (tab_big, words.into()),
+                    // «To the start» длиннее, чем «В начало».
+                    _ => text::squeeze(words, plan.big, wide - 4),
                 };
-                self.draw_push(canvas, (area, big), words, (CELL, EDGE), true);
+                self.draw_push(canvas, (area, big), &words, (CELL, EDGE), true);
             } else if self.window.steered && area.holds(mouse) {
                 canvas.steered(area);
             }

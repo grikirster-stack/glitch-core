@@ -1,7 +1,12 @@
 //! Как подняли сервер. Понятна часть флагов прежней службы; с незнакомыми условиями мир не поднимаем.
 
-use crate::moderation;
-use mur_glitch_core::{chat::Mode, terrain::Biome, world::FairRule};
+use crate::{links, moderation};
+use mur_glitch_core::{
+    catalog::balance::FARM_LAPSE_DAYS,
+    chat::Mode,
+    terrain::Biome,
+    world::{FairRule, FARM_TERM},
+};
 use mur_glitch_net::{SERVER, SERVER_SEATS};
 use std::{
     net::Ipv4Addr,
@@ -25,16 +30,23 @@ pub const HELP: &str = "\
   --max=N              сколько котиков помещается, от 1 до 40 (4)
   --seed=N             число, по которому построят новый мир (случайное)
   --biome=КРАЙ         край нового мира: meadow, snow, mushroom, city, mountains, hell, forest, bones
+  --world=МИР          мир по своему файлу: murgrad, kosmosklon, rubber_forest, clockwork_yard, keeper_glade,
+                       star_garden или путь к файлу. Мир уже живёт — он возьмёт из файла соседа, постройки и правила
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
   --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
+                       С --link-id котолёт летает из мира в мир
   --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
+  --link-addr=АДРЕСА   где этот мир в интернете: узел:порт, несколько — через «|». По ним сюда прилетают от соседей
   --chat=text          чем говорят: text — фразы и свой текст с фильтром, phrases — только фразы, off — ничем
   --fair, --no-fair    есть ли в новом мире ярмарка с соседями
   --rentals=N          сколько прокатов курорта можно поставить (1)
   --rent-time=МИН      на сколько минут выдают лыжи (10)
+  --farm-lapse=ДНЕЙ    сколько дней хозяйство ждёт хозяина, прежде чем станет общим: 0 — всегда, до 3650 (100)
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
+  --patterns=off       рисунков из Ателье на котиках нет ни у кого (on)
+  --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
   --mp-bind=АДРЕС      на каком адресе слушать: 0.0.0.0 — вся своя сеть (по умолчанию только этот компьютер, 127.0.0.1)
   --internet           пускать и тех, кто пришёл из интернета, а не только из своей сети. Придут незнакомые, поэтому
                        говорить будут готовыми фразами. С --chat=text нужен модератор
@@ -55,19 +67,30 @@ pub struct Flags {
     pub title: String,
     pub room: usize,
     pub seed: Option<i64>,
-    pub biome: Biome,
+    /// Край нового мира. `None` — не сказали.
+    pub biome: Option<Biome>,
+    /// Имя нашего мира или путь к файлу мира.
+    pub world: Option<String>,
     pub is_new: bool,
     pub load: Option<PathBuf>,
     pub folder: PathBuf,
     /// Папка, общая с соседними серверами, и имя этого мира в ней.
     pub links: Option<PathBuf>,
     pub link_id: Option<String>,
+    /// Внешние адреса этого мира, «узел:порт».
+    pub link_hosts: Vec<String>,
     pub chat: Mode,
     pub fair: Option<FairRule>,
     pub rentals: i32,
     pub rent_minutes: i32,
+    /// Через сколько дней без хозяина его хозяйство становится общим. Ноль — никогда.
+    pub farm_lapse: i64,
     /// Раз в столько секунд — строка здоровья. Ноль — никогда.
     pub report: u32,
+    /// Видно ли в мире, что котики вышили в Ателье.
+    pub drawings: bool,
+    /// Записывать ли, что котики делали в мире.
+    pub diary: bool,
     /// Что делать с решениями службы-модератора.
     pub moderator: moderation::Mode,
     /// Столько секунд реплика ждёт ответа цензора.
@@ -84,17 +107,22 @@ impl Flags {
             title: TITLE.into(),
             room: ROOM,
             seed: None,
-            biome: Biome::Meadow,
+            biome: None,
+            world: None,
             is_new: false,
             load: None,
             folder: home.into(),
             links: None,
             link_id: None,
+            link_hosts: Vec::new(),
             chat: Mode::Text,
             fair: None,
             rentals: 1,
             rent_minutes: 10,
+            farm_lapse: FARM_LAPSE_DAYS.into(),
             report: 60,
+            drawings: true,
+            diary: true,
             moderator: moderation::Mode::Act,
             hold: HOLD,
         };
@@ -123,13 +151,15 @@ impl Flags {
                 "--seed" => flags.seed = Some(value.parse().map_err(|_| wrong())?),
                 "--biome" => {
                     let mut lands = Biome::ALL.into_iter();
-                    flags.biome = lands.find(|land| land.id() == value).ok_or_else(wrong)?;
+                    let land = lands.find(|land| land.id() == value);
+                    flags.biome = Some(land.ok_or_else(wrong)?);
                 }
                 "--new-world" if !arg.contains('=') => flags.is_new = true,
                 "--load" if !value.is_empty() => flags.load = Some(value.into()),
                 "--folder" if !value.is_empty() => flags.folder = value.into(),
                 "--links" if !value.is_empty() => flags.links = Some(value.into()),
                 "--link-id" if is_link(value) => flags.link_id = Some(value.into()),
+                "--link-addr" => flags.link_hosts = links::hosts(value).ok_or_else(wrong)?,
                 "--chat" => {
                     chat = Some(match value {
                         "text" => Mode::Text,
@@ -142,6 +172,13 @@ impl Flags {
                 "--no-fair" => flags.fair = Some(FairRule::Off),
                 "--rentals" => flags.rentals = value.parse().map_err(|_| wrong())?,
                 "--rent-time" => flags.rent_minutes = value.parse().map_err(|_| wrong())?,
+                "--farm-lapse" => {
+                    flags.farm_lapse = value
+                        .parse()
+                        .ok()
+                        .filter(|days| FARM_TERM.contains(days))
+                        .ok_or_else(wrong)?
+                }
                 "--server-stats" => {
                     flags.report = value
                         .parse::<u32>()
@@ -149,6 +186,8 @@ impl Flags {
                         .filter(|n| *n <= 3600)
                         .ok_or_else(wrong)?
                 }
+                "--patterns" => flags.drawings = switch(value).ok_or_else(wrong)?,
+                "--diary" => flags.diary = switch(value).ok_or_else(wrong)?,
                 "--moderator" => {
                     flags.moderator = moderation::Mode::read(value).ok_or_else(wrong)?
                 }
@@ -162,8 +201,8 @@ impl Flags {
                 "--mp-bind" if value == "*" => bind = Some(Ipv4Addr::UNSPECIFIED),
                 "--mp-bind" => bind = Some(value.parse().map_err(|_| wrong())?),
                 "--internet" if !arg.contains('=') => flags.internet = true,
+                "--world" if !value.is_empty() => flags.world = Some(value.into()),
                 // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
-                "--world" => return Err("файлы миров этот сервер ещё не читает: --world".into()),
                 "--universe" => return Err("вселенную этот сервер не поднимает: --universe".into()),
                 // Окна у него нет, а порт на роутере открывают руками.
                 "--" | "--headless" | "--no-upnp" => {}
@@ -176,7 +215,18 @@ impl Flags {
         }
         flags.bind = bind.unwrap_or(flags.bind);
         flags.chat = chat.unwrap_or(flags.chat);
+        if flags.world.is_some() && flags.biome.is_some() {
+            return Err("край мира называет его файл: уберите --biome или --world".into());
+        }
         Ok(flags)
+    }
+}
+
+fn switch(value: &str) -> Option<bool> {
+    match value {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => None,
     }
 }
 
@@ -222,6 +272,9 @@ mod tests {
         );
         let own = read("--mp-bind=127.0.0.1 --chat=text --internet").unwrap();
         assert_eq!((own.bind, own.chat), (Ipv4Addr::LOCALHOST, Mode::Text));
+        let lapse = ["", "--farm-lapse=30", "--farm-lapse=0"];
+        let lapse = lapse.map(|line| read(line).unwrap().farm_lapse);
+        assert_eq!(lapse, [100, 30, 0]);
         assert_eq!(read("").unwrap().moderator, moderation::Mode::Act);
         assert_eq!(
             read("--moderator=advise").unwrap().moderator,
@@ -231,11 +284,15 @@ mod tests {
             read("--moderator=off").unwrap().moderator,
             moderation::Mode::Off
         );
+        assert!(read("").unwrap().diary && read("--diary=on").unwrap().diary);
+        assert!(!read("--diary=off").unwrap().diary);
+        assert!(read("").unwrap().drawings && !read("--patterns=off").unwrap().drawings);
         assert_eq!(read("").unwrap().hold, HOLD);
         assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
-            "--diary=on",
             "--internet=no",
+            "--diary=maybe",
+            "--patterns=",
             "--moderator=cat",
             "--moderator-hold=9",
             "--moderator-hold=NaN",
@@ -244,6 +301,9 @@ mod tests {
             "--max=0",
             "--max=41",
             "--server-stats=3601",
+            "--farm-lapse=месяц",
+            "--farm-lapse=-1",
+            "--farm-lapse=3651",
         ] {
             assert!(read(arg).is_err(), "{arg}");
         }
@@ -261,6 +321,9 @@ mod tests {
             assert!(read(&format!("--link-id={name}")).is_err(), "{name}");
         }
         assert!(read("--links=").is_err());
+        let flags = read("--link-addr=a.example.org:51164|10.0.0.5:24642").unwrap();
+        assert_eq!(flags.link_hosts, ["a.example.org:51164", "10.0.0.5:24642"]);
+        assert!(read("--link-addr=example.org").is_err());
     }
 
     #[test]
@@ -273,7 +336,11 @@ mod tests {
             read("--biome=луна").unwrap_err(),
             "--biome: не понимаю «луна»"
         );
-        assert!(read("--world=worlds/star.json").is_err());
-        assert_eq!(read("--biome=snow").unwrap().biome, Biome::Snow);
+        assert_eq!(read("--biome=snow").unwrap().biome, Some(Biome::Snow));
+        let world = "res://worlds/murgrad.json";
+        let flags = read(&format!("--world={world}")).unwrap();
+        assert_eq!(flags.world.as_deref(), Some(world));
+        assert!(read("--world=").is_err());
+        assert!(read("--world=murgrad --biome=snow").is_err());
     }
 }

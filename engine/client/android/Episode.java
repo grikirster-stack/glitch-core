@@ -30,6 +30,7 @@ import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -64,15 +65,16 @@ public final class Episode extends Activity {
     private static native String open(byte[] directory, boolean upgrade);
     private static native String prepare(byte[] directory);
     private static native void locale(byte[] language);
+    private static native void machine(byte[] name);
     private static native boolean moves(byte[] directory);
     private static native void notice(int[] pixels, byte[] directory, boolean failed);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void zone(int seconds);
     private static native int advance(int elapsedMs);
-    private static native void draw(int[] pixels);
+    private static native void draw(Bitmap image);
     private static native void sound(short[] samples);
-    private static native void pointer(int id, int x, int y, boolean down, boolean cancelled);
+    private static native boolean pointer(int id, int x, int y, boolean down, boolean cancelled);
     private static native boolean back();
     private static native void gamepad(float leftX, float leftY, float rightX, float rightY,
             float leftTrigger, float rightTrigger, int buttons);
@@ -128,6 +130,8 @@ public final class Episode extends Activity {
         super.onCreate(state);
         // Язык телефона нужен до того, как игра откроется: новому игроку — его перевод, если он готов.
         locale(Locale.getDefault().toLanguageTag().getBytes(StandardCharsets.UTF_8));
+        machine((Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE)
+                .getBytes(StandardCharsets.UTF_8));
         if (state == null) pending = getIntent();
         rehearse(getIntent());
         final byte[] dir = getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8);
@@ -597,7 +601,6 @@ public final class Episode extends Activity {
         private int wide, tall;
         // Рисунок этого кадра. Издалека он вдвое подробнее.
         private Bitmap image;
-        private int[] pixels;
         // Сколько закрыл вырез слева, сверху, справа и снизу.
         private int[] cutout = new int[4];
         private long last;
@@ -668,7 +671,8 @@ public final class Episode extends Activity {
             int w = size >> 16, h = size & 0xffff;
             if (image != null && image.getWidth() == w && image.getHeight() == h) return;
             image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            pixels = new int[w * h];
+            // Сквозь кадр ничего не видно, и смешивать его с фоном незачем.
+            image.setHasAlpha(false);
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -689,7 +693,7 @@ public final class Episode extends Activity {
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
             hold(advance((int) Math.min(elapsed, 250)));
-            Episode.draw(pixels);
+            Episode.draw(image);
             if (asksQuit()) {
                 finish();
                 return;
@@ -709,8 +713,6 @@ public final class Episode extends Activity {
             if (wanted != null) renew(wanted);
             if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
-            int w = image.getWidth(), h = image.getHeight();
-            image.setPixels(pixels, 0, w, 0, 0, w, h);
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());
             postInvalidateOnAnimation();
@@ -726,12 +728,18 @@ public final class Episode extends Activity {
             boolean all = action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL;
             int start = all ? 0 : event.getActionIndex();
             int end = all ? event.getPointerCount() : start + 1;
+            boolean onButton = false;
             for (int i = start; i < end; i++) {
                 float u = (event.getX(i) - area.left) / area.width();
                 float v = (event.getY(i) - area.top) / area.height();
                 int x = (int) Math.floor(u * wide);
                 int y = (int) Math.floor(v * tall);
-                pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
+                onButton |= pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
+            }
+            if (onButton) {
+                // Палец закрывает кнопку, зато чувствует её. Кто выключил отклик в настройках телефона, тому он молчит.
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                Log.i(TAG, "TICK " + event.getPointerId(start));
             }
             if (asksFile()) pickFile();
             if (action == MotionEvent.ACTION_UP) Log.i(TAG, "RELEASE " + summary());

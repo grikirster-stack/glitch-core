@@ -14,7 +14,7 @@ mod update;
 mod waiting;
 
 use crate::{
-    atlas,
+    atlas::{self, Start},
     calls::{Calls, DENIED},
     render::Canvas,
     screen::STAGE,
@@ -38,6 +38,8 @@ pub(crate) const BACKGROUND: u32 = 0x0b121e;
 pub(crate) const PLAY_HOVER: u32 = 0x208771;
 pub(crate) const CONFIRM: u32 = 0x713240;
 pub(crate) const PLAY_FILL: u32 = 0x176858;
+/// Заливка выбранной вкладки, строки списка и цвета.
+pub(crate) const CHOSEN: u32 = 0x0d393e;
 pub(crate) const MINT: u32 = 0x61f5d2;
 pub(crate) const INK: u32 = 0x172135;
 pub(crate) const BORDER: u32 = 0x405472;
@@ -220,7 +222,8 @@ fn hit(x: i32, y: i32) -> Option<Target> {
 pub(crate) struct Menu {
     focus: Pick,
     pub(super) steered: bool,
-    biome: Biome,
+    /// Где начнётся «Свободная игра».
+    start: Start,
     elapsed: u64,
     warning: Option<&'static str>,
     editor: Option<name::Editor>,
@@ -358,7 +361,7 @@ pub(crate) fn control(c: &mut Canvas<'_>, rect: Rect, hot: bool) {
 pub(crate) fn toggle(c: &mut Canvas<'_>, rect: Rect, selected: bool, hot: bool) {
     if selected {
         let (x, y, w, h) = rect;
-        panel(c, rect, if hot { TEXT } else { MINT }, shade(true, true));
+        panel(c, rect, if hot { TEXT } else { MINT }, CHOSEN);
         c.rect(x + 2, y + h - 2, w - 4, 1, MINT);
     } else {
         control(c, rect, hot);
@@ -403,6 +406,8 @@ fn about_opens_from_the_menu_and_copies_the_addresses() {
     assert_eq!(sheet(&app), Some(about::Sheet::About));
     app.menu_key(Action::Enter);
     assert_eq!(sheet(&app), Some(about::Sheet::Adults));
+    // Мимо «Записи прогона» и «Рисунков других котиков».
+    app.menu_key(Action::Down);
     app.menu_key(Action::Down);
     app.menu_key(Action::Enter);
     let addresses = app.asks_share().expect("адреса ждут буфера обмена");
@@ -582,16 +587,16 @@ pub(crate) fn wide_label(c: &mut Canvas<'_>, rect: Rect, label: &str) {
 /// Главная команда сохраняет зелёную заливку при наведении и нажатии.
 pub(crate) const fn primary(on: bool, held: bool) -> u32 {
     match (on, held) {
-        (true, true) => 0x0e504b,
+        (true, true) => 0x34b496,
         (true, false) => PLAY_HOVER,
         (false, _) => PLAY_FILL,
     }
 }
 
-/// Цвет кнопки под рамкой и под пальцем.
+/// Цвет кнопки под рамкой и под пальцем: нажатая загорается, а не темнеет — край светлой из-под пальца виден.
 pub(crate) const fn shade(on: bool, held: bool) -> u32 {
     match (on, held) {
-        (true, true) => 0x0d393e,
+        (true, true) => 0x30696a,
         (true, false) => 0x25445b,
         (false, _) => INK,
     }
@@ -612,7 +617,7 @@ impl App {
         self.menu = Some(Menu {
             focus: Play,
             steered: false,
-            biome: Biome::Meadow,
+            start: Start::default(),
             elapsed: 0,
             warning: self.has_crash().then_some(CRASHED),
             editor: None,
@@ -639,8 +644,8 @@ impl App {
             None => {}
             Some(about::Plea::Close) => menu.about = None,
             Some(about::Plea::Copy(addresses)) => self.letter = Some(addresses),
-            Some(about::Plea::Record(on)) => {
-                let written = self.set_setting("access", "playtest", on.into());
+            Some(about::Plea::Set(key, on)) => {
+                let written = self.set_setting("access", key, on.into());
                 self.tell_about(if written { "" } else { NOT_KEPT });
             }
             Some(about::Plea::Files) => {
@@ -650,12 +655,12 @@ impl App {
         }
     }
 
-    /// Ответить на открытой странице «Об игре».
+    /// Ответить на открытой странице «Об игре» и показать, что теперь выбрано.
     fn tell_about(&mut self, words: &'static str) {
-        let records = self.records();
+        let (records, drawings) = (self.records(), self.profile.drawings);
         let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
         if let Some(about) = about {
-            (about.told, about.records) = (words, records);
+            (about.told, about.records, about.drawings) = (words, records, drawings);
         }
     }
 
@@ -701,8 +706,11 @@ impl App {
         }
     }
 
-    /// Легли ли адреса со страницы «Взрослым» в буфер обмена.
+    /// Лёг ли в буфер обмена узор из ателье или адреса со страницы «Взрослым».
     pub(super) fn menu_shared(&mut self, done: bool) {
+        if self.pattern_shared(done) {
+            return;
+        }
         let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
         if let Some(about) = about {
             about.told = if done {
@@ -935,8 +943,8 @@ impl App {
             Some(Plea::Agree) => self.learn_rules(),
             Some(Plea::Adults) => {
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                let page = about::Page::adults(lang).with_records(self.records());
-                self.menu.as_mut().unwrap().about = Some(page);
+                self.menu.as_mut().unwrap().about = Some(about::Page::adults(lang));
+                self.tell_about("");
             }
             Some(Plea::Host) => {
                 menu.lobby = None;
@@ -1009,6 +1017,7 @@ impl App {
 
     /// Дать меню то, что игрок скопировал.
     pub(super) fn paste_code(&mut self, text: &str) {
+        self.accept_pattern(text);
         let menu = self.menu.as_mut();
         if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
             lobby.paste(text);
@@ -1049,26 +1058,22 @@ impl App {
                 None => self.menu_pick(Free, 1),
             },
             Free => {
-                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.page = Some(Page::new(SEEDS[0], menu.start));
                 self.enter(None);
             }
-            Land => {
-                let all = Biome::ALL;
-                let next = (menu.biome as i32 + delta).rem_euclid(all.len() as i32);
-                (menu.biome, menu.focus) = (all[next as usize], pick);
-            }
+            Land => (menu.start, menu.focus) = (menu.start.turn(delta), pick),
             Chapters => self.open_chapters(),
             Resume if self.own.is_empty() => {
                 menu.warning = Some("Своих миров пока нет");
             }
             Daily => self.enter_today(),
             Workshop => {
-                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.page = Some(Page::new(SEEDS[0], menu.start));
                 self.change_screen();
                 self.open_workshop(true);
             }
             Resume | Worlds => {
-                let biome = menu.biome;
+                let start = menu.start;
                 self.find_worlds();
                 let last = if pick == Resume {
                     self.first_playable()
@@ -1083,7 +1088,7 @@ impl App {
                 self.refusal = None;
                 self.page = Some(match last {
                     Some(i) => self.own_page(i),
-                    None => Page::new(SEEDS[0], biome),
+                    None => Page::new(SEEDS[0], start),
                 });
                 if pick == Resume && last.is_some() {
                     self.enter(None);
@@ -1117,8 +1122,8 @@ impl App {
             About => {
                 menu.focus = About;
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                let page = about::Page::about(lang).with_records(self.records());
-                self.menu.as_mut().unwrap().about = Some(page);
+                self.menu.as_mut().unwrap().about = Some(about::Page::about(lang));
+                self.tell_about("");
             }
             Settings => {
                 menu.focus = Settings;
@@ -1131,9 +1136,9 @@ impl App {
                 self.press_update();
             }
             Name => {
-                menu.editor = Some(name::Editor::new(
-                    self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
-                ));
+                let nick = self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK);
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                menu.editor = Some(name::Editor::new(nick, lang));
             }
             Random | Reset | Part(_) => {
                 let mut look = self.profile.look;
@@ -1401,9 +1406,22 @@ impl App {
                         let room = if i == 0 { 102 } else { w - 2 * h - 4 };
                         part_label(lang.text(choices[pos]), pos, choices.len(), room)
                     } else {
-                        land_name(lang, menu.biome)
+                        menu.start.name(lang)
                     };
-                    centered(c, x + w / 2, y + (h - 7) / 2, 1, &label, TEXT);
+                    let middle = x + w / 2;
+                    if pick == Land {
+                        // Под названием сказано, ждёт ли там история.
+                        let ink = if menu.start == Start::default() {
+                            GOLD
+                        } else {
+                            LIGHT
+                        };
+                        let label = text::cut(&label, text::fit(w - 2 * h));
+                        centered(c, middle, y + 6, 1, &label, TEXT);
+                        centered(c, middle, y + 16, 1, lang.text(menu.start.tale()[0]), ink);
+                    } else {
+                        centered(c, middle, y + (h - 7) / 2, 1, &label, TEXT);
+                    }
                     if pick == Part(0) {
                         let fur = look.fur();
                         let byte = |f: f32| (f * 255.).round() as u32;

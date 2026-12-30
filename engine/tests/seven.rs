@@ -191,6 +191,7 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     });
     signal(&mut world);
     assert!(world.heard_eighth());

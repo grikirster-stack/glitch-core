@@ -185,7 +185,7 @@ impl GameWorld {
 
     /// Горелки у ядра и те, что в него уже светят. Ближние первыми. Ту, что растит росток света,
     /// не зовём: без неё он останется в темноте.
-    fn arc_burners(&self, core: Cell) -> Vec<usize> {
+    pub(super) fn arc_burners(&self, core: Cell) -> Vec<usize> {
         let far = |i: usize| apart(self.buildings[i].cell, core);
         let serves = |&i: &usize| {
             self.burner(i).is_some() && self.hits_core(core, i)

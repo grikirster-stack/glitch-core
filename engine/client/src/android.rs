@@ -16,6 +16,8 @@ extern "C" {
     fn mur_copy_path(env: Java, path: Java, buf: *mut u8, capacity: i32) -> i32;
     fn mur_text(env: Java, text: *const u16, len: i32) -> Java;
     fn mur_pixels(env: Java, dst: Java, pixels: *const u32, len: i32);
+    fn mur_lock(env: Java, image: Java, wide: u32, tall: u32, pitch: *mut u32) -> *mut u32;
+    fn mur_unlock(env: Java, image: Java);
     fn mur_samples(env: Java, dst: Java, samples: *const i16, len: i32);
 }
 
@@ -71,6 +73,14 @@ extern "system" fn Java_com_glitchcore_episode_Episode_prepare(
 extern "system" fn Java_com_glitchcore_episode_Episode_locale(env: Java, _: Java, code: Java) {
     if let Some(code) = word(env, code) {
         crate::tr::set_system_language(&code);
+    }
+}
+
+/// Какой это телефон: «Xiaomi 2201117TY, Android 13». Слова идут только в отчёт и запись прогона.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_machine(env: Java, _: Java, name: Java) {
+    if let Some(name) = word(env, name) {
+        crate::problem::set_machine(&name);
     }
 }
 
@@ -222,18 +232,32 @@ extern "system" fn Java_com_glitchcore_episode_Episode_advance(
     })
 }
 
-/// Нарисовать кадр в массив такого размера.
+/// Нарисовать кадр и положить его в картинку такого размера.
 #[no_mangle]
-extern "system" fn Java_com_glitchcore_episode_Episode_draw(env: Java, _: Java, pixels: Java) {
+extern "system" fn Java_com_glitchcore_episode_Episode_draw(env: Java, _: Java, image: Java) {
     SESSION.with_borrow_mut(|current| {
-        if let Some(session) = current {
-            let (wide, tall) = session.app.canvas();
-            session.pixels.resize(wide * tall, 0);
-            session.app.render(&mut session.pixels);
-            let data = &session.pixels;
-            // JNI копирует весь кадр сразу и проверяет границы массива назначения.
-            unsafe { mur_pixels(env, pixels, data.as_ptr(), data.len() as i32) };
+        let Some(session) = current else { return };
+        let (wide, tall) = session.app.canvas();
+        session.pixels.resize(wide * tall, 0);
+        session.app.render(&mut session.pixels);
+        let mut pitch = 0;
+        let dots = unsafe { mur_lock(env, image, wide as u32, tall as u32, &mut pitch) };
+        if dots.is_null() {
+            return;
         }
+        let pitch = pitch as usize;
+        // C проверил размер картинки, и до `mur_unlock` её память никто не тронет.
+        let dots = unsafe { std::slice::from_raw_parts_mut(dots, pitch * tall) };
+        for (to, from) in dots
+            .chunks_exact_mut(pitch)
+            .zip(session.pixels.chunks_exact(wide))
+        {
+            for (to, from) in to.iter_mut().zip(from) {
+                // Красный и синий у Android стоят наоборот. Кадр непрозрачен.
+                *to = (from.swap_bytes() >> 8) | 0xff00_0000;
+            }
+        }
+        unsafe { mur_unlock(env, image) };
     });
 }
 
@@ -249,6 +273,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_sound(env: Java, _: Java,
     unsafe { mur_samples(env, samples, block.as_ptr(), block.len() as i32) };
 }
 
+/// Ответ: нажал ли палец сейчас кнопку.
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_pointer(
     _: Java,
@@ -258,16 +283,17 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pointer(
     y: i32,
     down: u8,
     cancelled: u8,
-) {
+) -> u8 {
     SESSION.with_borrow_mut(|current| {
-        if let Some(session) = current {
-            if cancelled != 0 {
-                session.app.cancel_pointer(id);
-            } else {
-                session.app.pointer(id, x, y, down != 0);
-            }
+        let Some(session) = current else {
+            return 0;
+        };
+        if cancelled != 0 {
+            session.app.cancel_pointer(id);
+            return 0;
         }
-    });
+        session.app.touch(id, x, y, down != 0).into()
+    })
 }
 
 /// Геймпад тронули: стики вбок и вниз, левый и правый курок, кнопки битами `Button`.

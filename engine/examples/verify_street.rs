@@ -148,6 +148,7 @@ fn ski_posts(recording: &mut Recording) -> usize {
         auto_step: false,
     };
     let mut world = GameWorld::new(seed, Biome::Snow, player);
+    world.bell_only = true;
     let resort = world.land.resort.expect("в Снежном краю есть курорт");
     let everywhere = Rect::new(0., 0., 1e5, 1e5);
     let edits = 0..recording.u8();

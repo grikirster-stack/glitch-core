@@ -540,6 +540,7 @@ fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
     assert!(frame(&app) == asking);
     tap(&mut app, 490, 290);
     app.hover(0, 0);
+    app.advance(400); // Нажатая кнопка ещё светится.
     assert!(frame(&app) == idle);
     assert!(app.back());
     press(&mut app, Action::WorkshopClock);

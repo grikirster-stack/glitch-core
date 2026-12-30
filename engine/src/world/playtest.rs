@@ -7,16 +7,21 @@
 mod deeds;
 mod events;
 mod goals;
+mod path;
 mod place;
+mod session;
 mod summary;
 mod words;
 
+pub use path::Chart;
+
 use super::{Card, GameWorld, Memo, StoryStep};
-use crate::{body::TILE, catalog::ItemSet, math::Vec2};
+use crate::{body::TILE, catalog::ItemSet, hero::Hurt, math::Vec2};
 use alloc::{format, string::String, vec::Vec};
 use deeds::{Chore, Deeds, Sum};
 use events::{Day, Past};
 use goals::Goals;
+use path::{Mark, Trail};
 use place::Stay;
 use words::{clock, many, WALKED};
 
@@ -150,6 +155,8 @@ struct Minute {
 pub struct Record {
     /// Сколько шагов в неё играли. Пока окно игры в фоне, счёт стоит.
     now: i64,
+    /// Ни строк, ни карты пути: нужен только итог ([`Record::session`]).
+    is_brief: bool,
     /// Строки, которых ещё нет в файле.
     lines: Vec<String>,
     past: Past,
@@ -171,13 +178,17 @@ pub struct Record {
     /// Секунды в каждом месте.
     places: Sum,
     deepest: i32,
+    /// Путь по каждому краю, где он побывал.
+    trails: Vec<Trail>,
     minute: Minute,
     total: Deeds,
     /// Сколько рыбок сегодня пришло и сколько ушло.
     today: [Sum; 2],
     days: Vec<Day>,
-    deaths: Vec<String>,
-    finds: Vec<String>,
+    /// Отчего он погибал и как об этом сказать.
+    deaths: Vec<(Option<Hurt>, String)>,
+    /// На каком шаге и что впервые попало к нему в лапы.
+    finds: Vec<(i64, String)>,
     /// Что он в этом прогоне уже мастерил.
     made: ItemSet,
     /// О каких шагах истории сегодня уже сказано.
@@ -194,6 +205,7 @@ impl Record {
         world.take_memos();
         Self {
             now: 0,
+            is_brief: false,
             lines: Vec::new(),
             past: Past::of(world),
             goals: Goals::default(),
@@ -210,6 +222,7 @@ impl Record {
             stay: Stay::default(),
             places: Sum::default(),
             deepest: 0,
+            trails: Vec::new(),
             minute: Minute::default(),
             total: Deeds::default(),
             today: Default::default(),
@@ -280,6 +293,9 @@ impl Record {
     }
 
     fn say(&mut self, words: &str) {
+        if self.is_brief {
+            return;
+        }
         let words = words.replace(['|', '\n'], "/");
         self.lines
             .push(format!("| {} | {words} |", clock(self.now)));
@@ -309,6 +325,9 @@ impl Record {
             Memo::Dispelled => Busy::Fought,
             _ => Busy::Stood,
         });
+        if matches!(memo, Memo::Built(_)) {
+            self.mark(world, Mark::Built);
+        }
         let (chore, name, count) = world.memo_words(memo);
         self.minute.deeds.add(chore, &name, count);
         let mut kind = chore;
@@ -421,6 +440,7 @@ impl Record {
             self.longest = self.run;
         }
         self.watch_place(world);
+        self.watch_path(world, walked < LEAP);
         self.watch_dent(world);
     }
 

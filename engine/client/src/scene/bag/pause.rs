@@ -10,6 +10,7 @@ mod tests;
 use super::{
     super::party::Far,
     draw::{DIM, EDGE, GOOD, PAPER, TEXT, TITLE, WARN},
+    press,
     steer::nearest,
     Area, Scene,
 };
@@ -19,7 +20,7 @@ use crate::{
     screen::{Device, STAGE},
     text::{self, wrap},
     title::{
-        settings::{wheel_words, CHATS, LOUDNESS},
+        settings::{drawings_words, wheel_words, CHATS, LOUDNESS},
         RULES,
     },
 };
@@ -52,6 +53,8 @@ pub(crate) enum Wish {
     /// Открыть главу кампании. Со вторым — с самого начала, даже если её уже ведёт путевой журнал.
     Fly(Chapter),
     Restart(Chapter),
+    /// Прожить ещё одну жизнь в таком же мире.
+    Again,
     /// Открыть мир друзьям и закрыть его.
     Invite,
     Part,
@@ -154,6 +157,8 @@ enum Button {
         with: i64,
         shares: bool,
     },
+    /// Скрыть рисунок котика этого номера или вернуть его.
+    Drawing(i64),
     /// Спросить роутер ещё раз, вставить внешний адрес дома и отправить код.
     Door,
     Paste,
@@ -163,6 +168,8 @@ enum Button {
     Fatigue,
     Marks,
     Calm,
+    /// Показывать ли, что вышили другие котики.
+    Drawings,
     /// Чат по сети: всё, только фразы или ничего.
     Chat,
     Steps,
@@ -196,6 +203,8 @@ pub(in crate::scene) struct Pause {
     sure: bool,
     /// Ответ на последнее нажатие и хорош ли он. Он встаёт на место строки под названием.
     told: (String, bool),
+    /// Ещё столько секунд сама кнопка «Сохранить» говорит, что всё записано.
+    kept: f64,
     /// Что вырастет, если уйти сейчас, и что выросло, пока котика не было.
     promise: String,
     news: Vec<News>,
@@ -237,6 +246,8 @@ static THUMBS: Sizes = Sizes {
     space: (8, 5),
 };
 
+/// Столько секунд на кнопке видно, что мир записан.
+const KEPT: f64 = 2.5;
 /// Что нажимать, в справке.
 const CAP: u32 = 0x8fd8ff;
 /// Поля окна: сбоку и снизу, а сверху ещё и название.
@@ -328,7 +339,7 @@ impl Scene {
     }
 
     pub(crate) fn ask_before_leaving(&mut self, paid: bool) -> bool {
-        if self.is_shared() || self.is_story_over() {
+        if self.is_shared() || self.is_story_over() || self.world.is_over() {
             return false;
         }
         let resting = self.world.hero.is_dead();
@@ -354,7 +365,7 @@ impl Scene {
             start.available = start.workshop.is_file();
         }
         // С друзьями мир без хозяина не растёт: он закрывается вместе с игрой.
-        let promise = if self.party.is_none() {
+        let promise = if self.party.is_none() && !self.world.is_over() {
             self.world.away_promise()
         } else {
             String::new()
@@ -449,6 +460,16 @@ impl Scene {
         button.expect("такая кнопка есть").1.middle()
     }
 
+    /// Живая кнопка под пальцем.
+    pub(super) fn pause_under(&self) -> Option<press::Button> {
+        let buttons = self.pause_sheet().buttons.into_iter();
+        let buttons = buttons.filter(|(button, ..)| *button != Button::Nothing);
+        press::button_at(
+            self.cursor(),
+            buttons.map(|(button, area, _)| (button, area)),
+        )
+    }
+
     /// Нажали мышью, пальцем или рамкой.
     pub(super) fn press_pause(&mut self) -> Option<Wish> {
         let at = self.cursor();
@@ -503,6 +524,7 @@ impl Scene {
                 self.call_friends();
             }
             Button::Farm { with, shares } => self.ask(Command::ShareFarm { with, shares }),
+            Button::Drawing(uid) => return Some(self.turn_eye(uid)),
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
@@ -510,7 +532,8 @@ impl Scene {
                 if self.world.hero.is_dead() {
                     self.warn("Котик отдыхает");
                 } else {
-                    pause.save_as = Some(crate::scene::name::Name::world(&self.world.title));
+                    let title = &self.world.title;
+                    pause.save_as = Some(crate::scene::name::Name::world(title, self.lang));
                 }
             }
             Button::Quit => return Some(Wish::Quit),
@@ -527,6 +550,7 @@ impl Scene {
                 return set("color_marks", Variant::Bool(marks));
             }
             Button::Calm => return set("less_glitch", Variant::Bool(!self.less_glitch)),
+            Button::Drawings => return set("patterns", Variant::Bool(!self.shows_drawings)),
             Button::Chat => {
                 // От полного к пустому и снова по кругу.
                 let less = (self.chat as usize).checked_sub(1);
@@ -564,7 +588,13 @@ impl Scene {
     pub(in crate::scene) fn wait_pause(&mut self) {
         if let Some(pause) = &mut self.pause {
             pause.guard -= STEP;
+            pause.kept -= STEP;
         }
+    }
+
+    /// Мир только что записан, и об этом говорит сама кнопка: палец закрывает её, а не строку под названием.
+    fn is_kept(&self) -> bool {
+        self.pause.as_ref().is_some_and(|pause| pause.kept > 0.)
     }
 
     /// Ждёт ли экран «Клавиши» новую клавишу.
@@ -686,7 +716,10 @@ impl Scene {
     /// Сказать то, что нельзя пропустить: ленту за меню не видно.
     pub fn warn(&mut self, words: &str) {
         match &mut self.pause {
-            Some(pause) => pause.told = (words.into(), false),
+            Some(pause) => {
+                pause.told = (words.into(), false);
+                pause.kept = 0.;
+            }
             None => self.say(words),
         }
     }
@@ -695,7 +728,10 @@ impl Scene {
         let hint = self.device == Device::Keys && !self.is_shared() && !self.world().is_story();
         let words = "Игра сохранена";
         match &mut self.pause {
-            Some(pause) => pause.told = (words.into(), true),
+            Some(pause) => {
+                pause.told = (words.into(), true);
+                pause.kept = KEPT;
+            }
             None if hint => self.say("Игра сохранена (F9 — загрузить)"),
             None => self.say(words),
         }
@@ -714,19 +750,18 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.obey_zoom(profile);
-        self.chest_patch = profile.chest;
-        self.crew_patch = profile.crew_patch;
-        self.hat_patch = profile.hat;
-        self.shiny_threads = profile.shiny_threads;
+        self.sewn = profile.sewn();
+        self.shows_drawings = profile.drawings;
+        self.hidden.clone_from(&profile.hidden);
         self.cards.clone_from(&profile.cards);
         self.solved = profile.solved;
         self.own_schemes.clone_from(&profile.schemes);
-        self.light_threads = profile.light_threads;
         (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
         self.unheard.clone_from(&profile.muted);
         self.own_grove.clone_from(&profile.grove);
         self.own_grove_home = profile.grove_home;
         self.hurts.best = profile.jump_best;
+        self.lived_best = profile.one_life_best;
         if self.party.is_none() {
             // Общий мир живёт по правилам хозяина, и менять его можно только ходами.
             self.world.tires = profile.fatigue;
@@ -737,7 +772,7 @@ impl Scene {
     // ---------------------------------------------------------------- РАСКЛАДКА
 
     /// Слова паузы на языке игрока. Чего нет в словаре — по-русски, как было.
-    fn in_lang(&self, words: &str) -> String {
+    pub(in crate::scene) fn in_lang(&self, words: &str) -> String {
         self.translated(words).unwrap_or_else(|| words.into())
     }
 
@@ -904,6 +939,7 @@ impl Scene {
             list.push((Button::Turn(Page::Gift), words.into()));
         }
         let is_story = self.world.is_story();
+        let is_last = self.world.one_life().is_some();
         let journal = if is_story {
             "Путевой журнал"
         } else {
@@ -934,7 +970,7 @@ impl Scene {
                 (Page::Friends, format!("Друзья: {friends}"))
             };
             list.push((Button::Turn(page), words));
-        } else if !self.world.is_workshop() && self.map_start.is_none() {
+        } else if !self.world.is_workshop() && self.map_start.is_none() && !is_last {
             list.push((Button::Invite, "Позвать друзей".into()));
         }
         if is_story && self.party.is_none() {
@@ -944,9 +980,14 @@ impl Scene {
                 "Начать главу заново"
             };
             list.push((Button::Restart, label.into()));
-        } else if !self.is_visiting() && !self.is_story_over() {
-            list.push((Button::Save, "Сохранить".into()));
-            if self.phone && !is_story && !self.is_shared() {
+        } else if !self.is_visiting() && !self.is_story_over() && !self.world.is_over() {
+            let words = if self.is_kept() {
+                "Сохранено ✓"
+            } else {
+                "Сохранить"
+            };
+            list.push((Button::Save, words.into()));
+            if self.phone && self.keeps_copies() {
                 list.push((Button::SaveAs, "Сохранить как...".into()));
             }
         }
@@ -969,13 +1010,17 @@ impl Scene {
             "Друзья играют, и мир не ждёт"
         } else if is_story && !self.is_story_over() {
             "Путевой журнал запомнит это место"
+        } else if self.world.is_over() {
+            "Этот мир закончился"
+        } else if is_last {
+            "Одна жизнь. Береги котика!"
         } else {
             "Мир ждёт тебя"
         };
         let mut sheet = self.stack("Пауза", lead, list, half);
         // Как в PauseMenu: обе записи в одной строке, чтобы «В меню»
         // не съезжало за нижний край. На телефоне сохраняем крупные кнопки.
-        if !self.phone && !is_story && !self.is_shared() {
+        if !self.phone && self.keeps_copies() {
             if let Some(i) = sheet.buttons.iter().position(|b| b.0 == Button::Save) {
                 let Area(x, y, w, h) = sheet.buttons[i].1;
                 let gap = self.sizes().gap;
@@ -989,6 +1034,11 @@ impl Scene {
         }
         self.pin_promise(&mut sheet);
         sheet
+    }
+
+    /// Записывают ли этот мир и под другим названием. Копия мира с одной жизнью стала бы второй жизнью.
+    fn keeps_copies(&self) -> bool {
+        !self.world.is_story() && !self.is_shared() && self.world.one_life().is_none()
     }
 
     /// Кто играет, как найти этот мир и как его закрыть.
@@ -1188,6 +1238,9 @@ impl Scene {
             ),
             (Button::Chat, format!("Чат: {}", CHATS[self.chat as usize])),
         ]);
+        if !alone {
+            list.push((Button::Drawings, drawings_words(self.shows_drawings).into()));
+        }
         if self.phone && alone {
             let steps = self.world.traits.auto_step;
             let how = if steps { "сам" } else { "кнопкой" };
@@ -1432,7 +1485,11 @@ impl Scene {
         } else {
             crate::title::control(canvas, (x, y, wide, tall), hot);
         }
-        let ink = if gift { cards::GIFT } else { TEXT };
+        let ink = match button {
+            _ if gift => cards::GIFT,
+            Button::Save if self.is_kept() => GOOD,
+            _ => TEXT,
+        };
         canvas.centred(area, size, words, ink);
         if hot && self.window.steered {
             canvas.steered(area);

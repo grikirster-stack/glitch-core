@@ -296,7 +296,7 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка под прицелом. Для проката, памятника и заряда ещё показываем, что сделает E рядом.
+    /// Постройка под прицелом. Для проката, памятника, заряда и таблички соседа ещё показываем, что сделает E рядом.
     fn subject(&self) -> Option<usize> {
         self.pointed().or_else(|| {
             let target = self.target()?;
@@ -306,6 +306,7 @@ impl Scene {
                 Deed::Rent | Deed::Statue | Deed::Heist | Deed::Scheme
             );
             let speaks = speaks || self.world.charge_at(i).is_some();
+            let speaks = speaks || self.world.is_keeper_post(target.cell);
             (self.by_touch() || speaks).then_some(i)
         })
     }
@@ -330,8 +331,13 @@ impl Scene {
             return self.is_takeable(i).then(|| center((x, y)));
         }
         let target = self.target().filter(|target| target.deed == Deed::Grave)?;
-        let at = center((target.cell.x, target.cell.y));
-        (!words::has_flower(world)).then_some(at)
+        let is_movable = self.is_movable(world.grave_near(world.hero.position)?);
+        is_movable.then(|| center((target.cell.x, target.cell.y)))
+    }
+
+    /// Предложить ли взять могилку в лапы. Когда в лапе цветок, предлагаем положить его.
+    fn is_movable(&self, grave: usize) -> bool {
+        !words::has_flower(&self.world) && self.world.may_move_grave(grave)
     }
 
     /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят, у прилавка ждёт покупатель,
@@ -353,6 +359,9 @@ impl Scene {
     /// На телефоне плашка сама — кнопка «забрать», и слово это стоит первым.
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
+        if self.world.is_keeper_post(building.cell) {
+            return Some(vec![self.world.keeper_plate()?]);
+        }
         let target = self.target().filter(|target| target.cell == building.cell);
         if let Some(line) = target.and_then(|target| words::neighbor_words(&self.world, target)) {
             return Some(vec![line]);
@@ -476,7 +485,7 @@ impl Scene {
         let nick = &self.world.graves[grave].nick;
         let deed = words::deed(&self.world, target)?;
         Some(match self.device {
-            _ if words::has_flower(&self.world) => format!("Могилка {nick}. E - {deed}"),
+            _ if !self.is_movable(grave) => format!("Могилка {nick}. E - {deed}"),
             Device::Touch => format!("Забрать: могилка {nick}. E - {deed}"),
             _ => format!("Могилка {nick}. E - {deed}, X - перенести"),
         })
@@ -603,7 +612,7 @@ impl Scene {
         }
         match world.reply {
             Some(Reply::Plucked(flower)) => {
-                let mut lines = flower.news(&world.catalog, self.light_threads);
+                let mut lines = flower.news(&world.catalog, self.sewn.light);
                 if flower.first_rocket {
                     self.rocket_lesson(&mut lines);
                 }
@@ -627,7 +636,7 @@ impl Scene {
             }
         }
         if world.is_crammed() {
-            add("Рюкзак полон".into());
+            add(words::crammed(world));
         }
         for words in world.events.iter().filter_map(|&e| words::event(world, e)) {
             add(words);

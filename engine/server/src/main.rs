@@ -1,13 +1,15 @@
 //! `mur-server`: поднять мир, играть его шестьдесят раз в секунду и вовремя записывать (docs/server.md).
 
 use mur_glitch_core::{
-    skills::Skills,
-    world::{GameWorld, Player, Purse},
+    terrain::Biome,
+    world::{GameWorld, Purse, WorldFile, WorldId},
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    locks, moderation, refusal, signals, trial, Bans, Flags, Hall, Moderation, News, Pulse, Sight,
-    Vault, HELP,
+    farms,
+    links::{Beat, Envelope, Links, Own},
+    locks, moderation, refusal, signals, trial, worlds, Bans, Diary, Flags, Hall, Moderation, News,
+    Pulse, Sight, Vault, HELP, WARDEN,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -16,12 +18,6 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-/// Котик из файла мира ничего не умеет: на сервере он только сторож.
-const WARDEN: Player = Player {
-    hotbar: 10,
-    skills: Skills(0),
-    auto_step: false,
-};
 const STEP: Duration = Duration::from_nanos(1_000_000_000 / 60);
 /// Пока никого нет, сеть слушаем реже.
 const NAP: Duration = Duration::from_millis(50);
@@ -46,8 +42,23 @@ fn home() -> PathBuf {
     root.or_else(share).unwrap_or_default().join("mur-server")
 }
 
-/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. С ним — с какого часа он ждёт.
-fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), String> {
+/// Мир, с которого сервер начинает.
+struct Raised {
+    world: GameWorld,
+    /// С какого часа он ждёт гостей.
+    since: i64,
+    /// Сроки хозяев сдвинулись, или чей-то вышел. Мир пишем сразу: после второй остановки подряд первой уже не узнать.
+    is_changed: bool,
+}
+
+/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. `file` — файл мира из `--world`: новый мир строится по
+/// нему, а живому он заменяет прежнюю копию.
+fn raise(
+    flags: &Flags,
+    file: Option<&WorldFile>,
+    vault: &Vault,
+    now: i64,
+) -> Result<Raised, String> {
     let show = |path: &Path, why: String| format!("{}: {why}", path.display());
     let own = if flags.is_new {
         None
@@ -64,8 +75,8 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
         (None, None) => None,
     };
     let is_new = saved.is_none();
-    let (mut world, since) = match saved {
-        Some(((save, since), path)) => {
+    let (mut world, since, alive) = match saved {
+        Some(((mut save, since), path)) => {
             println!("СЕРВЕР: продолжаю мир из {}", path.display());
             let info = save.summary();
             if info.creative || info.offline_friend_map || !info.daily_key.is_empty() {
@@ -73,6 +84,16 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
                     path,
                     "сервер пока открывает только обычный мир".into(),
                 ));
+            }
+            // Слова журнала — как у сервера на Godot: по ним в docs/constellation.md узнают, что правка дошла.
+            match file.map(|file| file.refresh(&mut save)) {
+                Some(Ok(true)) => {
+                    println!("МИР: файл мира новее копии в сохранении — мир идёт по файлу")
+                }
+                Some(Err(why)) => println!(
+                    "МИР: файл мира этому сохранению не подходит ({why}) — мир идёт по копии из сохранения"
+                ),
+                Some(Ok(false)) | None => (),
             }
             let world = GameWorld::open(save, WARDEN);
             let world = world.map_err(|error| show(path, refusal(error).into()))?;
@@ -82,19 +103,23 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
             }
-            if let Some(name) = world.keeper() {
-                println!(
-                    "СЕРВЕР: сосед {name} в этой версии ещё не живёт, стоят его табличка и сундук"
-                );
-            }
-            (world, since)
+            (world, since, vault.alive_at(path))
         }
         None => {
-            let seed = flags.seed.unwrap_or_else(|| (lot() >> 33) as i64);
+            // Сид, который назвал владелец, главнее того, что подобрал автор файла.
+            let seed = flags.seed.or(file.and_then(|file| file.seed));
+            let seed = seed.unwrap_or_else(|| (lot() >> 33) as i64);
             println!("СЕРВЕР: новый мир, сид {seed}");
-            (GameWorld::new(seed, flags.biome, WARDEN), now)
+            let world = match file {
+                Some(file) => file.found(seed, WARDEN),
+                None => GameWorld::new(seed, flags.biome.unwrap_or(Biome::Meadow), WARDEN),
+            };
+            (world, now, now)
         }
     };
+    if let Some(charter) = world.charter() {
+        println!("СЕРВЕР: мир держит сосед {}", charter.name);
+    }
     world.unix = now;
     world.title.clone_from(&flags.title);
     // Кошелька у сторожа нет, а номер игры нужен всем: по нему рыбок не платят дважды.
@@ -104,7 +129,31 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
     }
     world.set_rental_rules(flags.rentals, flags.rent_minutes);
     world.open_to_guests(flags.chat);
-    Ok((world, since))
+    let stood = if alive > 0 { now - alive } else { 0 };
+    let is_changed = settle_owners(&mut world, flags.farm_lapse, stood);
+    Ok(Raised {
+        world,
+        since,
+        is_changed,
+    })
+}
+
+/// Сроки хозяев после запуска. Пока сервер стоял, войти не мог никто, и эти секунды в срок не идут. `true` — мир от
+/// этого изменился.
+fn settle_owners(world: &mut GameWorld, days: i64, stood: i64) -> bool {
+    println!("СЕРВЕР: заброшенная ферма — {}", farms::term(days));
+    world.set_farm_lapse(days);
+    let is_shifted = world.excuse_absence(stood);
+    if is_shifted {
+        let stood = farms::stood(stood);
+        println!("СЕРВЕР: сервер стоял {stood} — это время в срок хозяев не идёт");
+    }
+    world.sweep_farms();
+    let freed = world.take_freed();
+    for (who, count) in &freed {
+        println!("СЕРВЕР: {}", farms::freed(who, *count, days));
+    }
+    is_shifted || !freed.is_empty()
 }
 
 fn lot() -> u64 {
@@ -156,7 +205,19 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let port = wire.port();
     let mut vault = Vault::new(&flags.folder, &flags.title)
         .map_err(|why| format!("не могу занять папку {}: {why}", flags.folder.display()))?;
-    let (world, since) = raise(&flags, &vault, unix(started))?;
+    let file = match &flags.world {
+        Some(name) => {
+            let file = worlds::read(name)?;
+            println!("МИР: «{}» ({name})", file.title);
+            Some(file)
+        }
+        None => None,
+    };
+    let Raised {
+        world,
+        since,
+        is_changed,
+    } = raise(&flags, file.as_ref(), &vault, unix(started))?;
     // Ни нехватка порта, ни неподходящий файл для импорта не отодвигают рабочий мир.
     if flags.is_new && vault.path().exists() {
         let aside = vault
@@ -168,6 +229,9 @@ fn run(args: Vec<String>) -> Result<(), String> {
     if flags.internet {
         host.open_worldwide();
     }
+    if !flags.drawings {
+        host.hide_drawings();
+    }
     let room = host.room();
     let mut hall = Hall::new(world, host, since);
     // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.
@@ -178,7 +242,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         hall.set_locks(known);
     }
     // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY.
-    if !vault.path().exists() {
+    if is_changed || !vault.path().exists() {
         let first = vault.save(hall.save(), unix(started));
         first.and_then(|()| vault.finish()).map_err(|error| {
             let path = vault.path().display();
@@ -213,6 +277,16 @@ fn run(args: Vec<String>) -> Result<(), String> {
         bans.path().display(),
         bans.len()
     );
+    let mut links = constellation(&flags, common, &hall, port, unix(started));
+    if let Some(links) = &links {
+        hall.meet(links.arrivals());
+    }
+    // Дневник — тоже для владельца: чем котики заняты в его мире.
+    let diary = Diary::new(&flags.folder, &flags.title);
+    if flags.diary {
+        hall.keep_diaries();
+        println!("СЕРВЕР: дневник сессий — {}", diary.path().display());
+    }
     signals::watch();
     let stop = flags.folder.join(STOP);
     println!("СЕРВЕР: мир — {}", vault.path().display());
@@ -230,11 +304,22 @@ fn run(args: Vec<String>) -> Result<(), String> {
         &mut hall,
         &mut vault,
         watch.as_mut(),
+        links.as_mut(),
         &mut bans,
+        &diary,
         room,
         &stop,
         started,
     );
+    if let Some(links) = links {
+        links.sleep();
+    }
+    for played in hall.end_sessions(unix(SystemTime::now())) {
+        diary
+            .write(&played)
+            .iter()
+            .for_each(|line| println!("{line}"));
+    }
     hall.close();
     vault
         .finish()
@@ -259,6 +344,54 @@ fn doorway(flags: &Flags) -> &'static str {
     }
 }
 
+/// Познакомить мир с соседними серверами. Без общей папки соседей у него нет.
+fn constellation(flags: &Flags, common: &Path, hall: &Hall, port: u16, now: i64) -> Option<Links> {
+    flags.links.as_ref()?;
+    let Some(id) = flags.link_id.as_deref().and_then(WorldId::named) else {
+        println!("СОЗВЕЗДИЕ: рейсов к соседям не будет — дайте миру имя: --link-id=имя латиницей");
+        return None;
+    };
+    let own = Own {
+        id,
+        name: flags.title.clone(),
+        biome: hall.world().land.biome,
+        port,
+        hosts: flags.link_hosts.clone(),
+        seats: flags.room,
+    };
+    let links = match Links::open(common, own, now) {
+        Ok(links) => links,
+        Err(why) => {
+            println!("СОЗВЕЗДИЕ: рейсов к соседям не будет — {why}");
+            return None;
+        }
+    };
+    let folder = links.folder().display();
+    println!(
+        "СОЗВЕЗДИЕ: «{}» зовут {}, папка {folder}",
+        flags.title,
+        id.as_str()
+    );
+    let hosts = match flags.link_hosts.join(", ") {
+        hosts if hosts.is_empty() => {
+            format!("тот же компьютер, порт {port} (внешний — --link-addr)")
+        }
+        hosts => hosts,
+    };
+    println!("СОЗВЕЗДИЕ: адреса для игроков — {hosts}");
+    let names = links.neighbours(now);
+    let names: Vec<_> = names
+        .iter()
+        .map(|sister| format!("«{}»", sister.name))
+        .collect();
+    let names = match names.is_empty() {
+        true => "пока никого".into(),
+        false => names.join(", "),
+    };
+    println!("СОЗВЕЗДИЕ: соседи — {names}");
+    Some(links)
+}
+
 /// Просят ли остановиться: система или файл, созданный после запуска. Старый файл новый сервер не гасит.
 fn must_stop(stop: &Path, started: SystemTime) -> bool {
     let touched = stop.metadata().and_then(|file| file.modified());
@@ -270,7 +403,9 @@ fn live(
     hall: &mut Hall,
     vault: &mut Vault,
     mut watch: Option<&mut Moderation>,
+    mut links: Option<&mut Links>,
     bans: &mut Bans,
+    diary: &Diary,
     room: usize,
     stop: &Path,
     started: SystemTime,
@@ -285,12 +420,16 @@ fn live(
     let mut checked = Instant::now();
     let locks_path = locks::path(vault.path());
     let mut ticks: u32 = 0;
+    // Письма из других миров уже розданы, но мир с ними ещё пишется.
+    let mut opened: Vec<Envelope> = Vec::new();
     loop {
         let began = Instant::now();
         let now = unix(SystemTime::now());
         let clock = uptime.elapsed().as_secs_f64();
         let was_asleep = hall.is_asleep();
         let news = hall.step(now);
+        // Зачем писать мир на этом шаге.
+        let mut why: Option<&str> = None;
         for news in &news {
             match news {
                 News::Joined(nick, peer, players) => {
@@ -305,7 +444,7 @@ fn live(
                     lived / 60.
                 ),
                 News::Slept => println!("СЕРВЕР: никого нет, мир стоит до первого котика"),
-                News::Save(why) => record(hall, vault, why, now),
+                News::Save(reason) => why = Some(reason),
                 News::Heard(..) | News::Asks(..) => (),
                 // Слов в журнале нет, как и у реплик: они в файле жалоб рядом с окном разговора.
                 News::Report(complaint) => println!(
@@ -314,7 +453,48 @@ fn live(
                     complaint.on_nick,
                     complaint.reason.words()
                 ),
+                News::Flew(uid, nick, to, is_paid) => {
+                    let there = hall.world().port_name((*to).into());
+                    println!("СОЗВЕЗДИЕ: {nick} летит в мир «{there}»");
+                    let flight = links.as_deref();
+                    let flight = flight.map(|links| links.send(*uid, *to, *is_paid, now));
+                    if let Some(Err(error)) = flight {
+                        println!("СОЗВЕЗДИЕ: рейс не записался: {error}");
+                    }
+                }
+                News::Posted(to, load) => {
+                    let Some(links) = links.as_deref_mut() else {
+                        continue;
+                    };
+                    // Это уже не в этом мире. Упади сервер до записи — было бы и здесь, и там.
+                    match links.dispatch(*to, load, now) {
+                        Ok(()) => why = Some("отправлено в другой мир"),
+                        Err(error) => {
+                            println!("СОЗВЕЗДИЕ: в другой мир не улетело: {error}");
+                            hall.take_back(*to, load.clone());
+                        }
+                    }
+                }
+                News::Landed(nick, from) => {
+                    println!("СОЗВЕЗДИЕ: рейс из мира «{from}» — прилетел {nick}")
+                }
+                News::Opened(envelope) => {
+                    let line = envelope.journal();
+                    line.iter().for_each(|line| println!("СОЗВЕЗДИЕ: {line}"));
+                    why = Some("пришло из другого мира");
+                    opened.push(envelope.clone());
+                }
+                News::Freed(who, count) => {
+                    println!("СЕРВЕР: {}", farms::freed(who, *count, flags.farm_lapse))
+                }
+                News::Played(played) => diary
+                    .write(played)
+                    .iter()
+                    .for_each(|line| println!("{line}")),
             }
+        }
+        if let Some(why) = why {
+            record(hall, vault, why, now);
         }
         if let Some(watch) = watch.as_deref_mut() {
             let journal = hall.consult(watch, &news, now, clock);
@@ -323,6 +503,30 @@ fn live(
         if let Some(locks) = hall.take_locks() {
             if let Err(error) = locks::write(&locks_path, &locks) {
                 println!("СЕРВЕР: замки котиков не записались: {error}");
+            }
+        }
+        if let Some(links) = links.as_deref_mut() {
+            if links.is_due(clock) {
+                let (home, trade) = (hall.at_home(), hall.trade());
+                let Beat { sisters, envelopes } = links.step(&home, trade, now, clock);
+                hall.show_worlds(sisters);
+                let envelopes = envelopes.into_iter();
+                envelopes.for_each(|envelope| hall.deliver(envelope));
+            }
+            // Мир с письмами записан — записи о них больше не нужны.
+            let written = if opened.is_empty() {
+                None
+            } else {
+                vault.written()
+            };
+            match written {
+                Some(Ok(())) => opened.drain(..).for_each(|envelope| links.done(&envelope)),
+                // Записи остаются: после перезапуска они найдутся.
+                Some(Err(error)) => {
+                    println!("СЕРВЕР: мир с письмами не записался: {error}");
+                    opened.clear();
+                }
+                None => {}
             }
         }
         if checked.elapsed() >= BANS {
@@ -359,6 +563,7 @@ fn live(
             line = Instant::now();
         }
 
+        vault.beat(now, false);
         ticks = ticks.wrapping_add(1);
         if leaves.is_none() && ticks.is_multiple_of(20) && must_stop(stop, started) {
             println!("СЕРВЕР: просят остановиться");
@@ -373,6 +578,10 @@ fn live(
         if leaves.is_some_and(|leaves| Instant::now() >= leaves) {
             if !hall.is_asleep() || hall.is_dirty() {
                 record(hall, vault, "остановка", now);
+            }
+            vault.beat(now, true);
+            if let Some(links) = links.filter(|_| !opened.is_empty() && vault.finish().is_ok()) {
+                opened.iter().for_each(|envelope| links.done(envelope));
             }
             return;
         }

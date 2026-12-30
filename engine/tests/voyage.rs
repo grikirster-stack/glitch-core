@@ -2,7 +2,7 @@
 //! Покадрово их сверяет examples/verify_voyage.rs, рисунок — examples/verify_rocket.rs.
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Machine, Tile},
+    catalog::{balance::DUSK_START, Item, Machine, Tile},
     chat::Mode,
     daily::{Date, Goal},
     godot::Variant,
@@ -13,9 +13,9 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Port, Purse,
-        Reply, Rocket, Tap, VoyageEvent, STEP,
+        Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
     },
-    worldgen::Cell,
+    worldgen::{Cell, World},
 };
 
 const PLAYER: Player = Player {
@@ -537,9 +537,12 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     let drank = Some(Reply::Fountain(FountainReply::Drank));
     assert_eq!(drink(&mut world), drank);
     beside_the_hatch(&mut world);
+    world.set_one_life();
     fly(&mut world);
     assert!(world.gifts.waits, "подарок рассвета ждёт котика, а не край");
     assert_eq!(world.land.biome, Biome::Snow);
+    // Одна жизнь летит с ним и помнит, откуда всё началось.
+    assert_eq!(world.one_life(), Some(Biome::Meadow));
     assert_ne!(world.land.seed, home);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert!(world.clock.seconds > seconds + 16.0);
@@ -765,6 +768,103 @@ fn flat_ground_and_the_home_canvas_travel_both_ways() {
     assert_eq!(world.land.biome, Biome::Meadow);
     assert_eq!(world.save().text("world_pack", ""), profile);
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
+}
+
+/// Файл мира рассказывает об одном крае. В остальных всё как обычно, а дома котика ждёт тот же мир.
+#[test]
+fn a_rocket_leaves_a_world_with_a_file_for_the_usual_lands() {
+    let file = WorldFile::read(include_str!("../../worlds/star_garden.json")).unwrap();
+    let mut world = pack(prepare_yard(file.found(4242, PLAYER)));
+    world.title.clone_from(&file.title);
+    let left = world.bag.add(&world.catalog, Stack::new(Item::CUSTOM_0, 5));
+    assert!(left.is_empty());
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    let own = |world: &GameWorld| {
+        let names = [0, 2, 4].map(|npc| world.npc_name(npc).to_owned());
+        let looks = [0, 2, 4].map(|npc| world.villagers[npc].body.look);
+        let rules = (world.rules(), world.clock.length, world.traits);
+        (names, looks, rules, world.land.surface)
+    };
+    let home = own(&world);
+    let recipes = world.catalog.recipes().to_vec();
+    fly(&mut world);
+
+    let is_usual = |world: &GameWorld| {
+        let snow = World::visit(4242, Biome::Snow.seed(4242), Biome::Snow);
+        assert_eq!(world.land.biome, Biome::Snow);
+        assert!(world.land.surface == snow.surface && world.land.resort.is_some());
+        assert_eq!((world.rules(), world.clock.length), (Rules::default(), 1.));
+        assert_eq!(world.traits.world_gravity, 1.);
+        assert_eq!(world.npc_name(0), NPCS[0].name);
+        // Свои блоки и рецепты котик привёз с собой.
+        let brick = world.catalog.item_name(Item::CUSTOM_0);
+        assert_eq!(
+            (brick, world.bag.count_of(Item::CUSTOM_0)),
+            ("Розовый кафель", 5)
+        );
+        assert_eq!(world.catalog.recipes(), recipes);
+        // И помнит, что дом у него в саду.
+        let place = |land: Biome| world.port_name(land.into());
+        let names = [Biome::Meadow, Biome::Snow].map(place);
+        assert_eq!(names, ["Звёздный сад", "Снег"]);
+        assert_eq!(world.sighting(Biome::Meadow).name, "Звёздный сад");
+    };
+    is_usual(&world);
+    world.set_tile(HOME, 8, Tile::CUSTOM_0.0);
+    let saved = encode(&world.save());
+    let mut world = GameWorld::open(decode(&saved).unwrap(), PLAYER).unwrap();
+    is_usual(&world);
+    assert_eq!(world.cells.tile(HOME, 8), Tile::CUSTOM_0.0);
+
+    world.set_course(Biome::Meadow);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert!(own(&world) == home);
+    world.title = "Мой сад".into();
+    assert_eq!(world.port_name(Biome::Meadow.into()), "Мурград");
+}
+
+/// История живёт в Мурграде, и дорога туда открыта из любого края, даже из последнего. Долетел — вечером стучат.
+#[test]
+fn a_game_from_another_land_finds_its_way_to_the_story() {
+    let home: Port = Biome::Meadow.into();
+    for land in [Biome::Snow, Biome::Bones] {
+        let mut world = GameWorld::new(4242, land, PLAYER);
+        assert_eq!((world.course(), world.can_fly(home)), (Some(home), true));
+        let seen = world.sighting(Biome::Meadow);
+        assert!(seen.is_known && seen.story.contains("кто-то стучит"));
+        world.bell_only = true;
+        assert!(!world.can_fly(home), "в Godot её нет");
+    }
+    let mut world = prepare_yard(GameWorld::new(4242, Biome::Bones, PLAYER));
+    assert_eq!(world.course_words()[0], "Летим в «Мурград»");
+    let store = chest(&mut world, 1);
+    let list = world.voyage.cargo.iter().map(|line| (line.item, line.need));
+    let list: Vec<_> = list.collect();
+    for (slot, (item, need)) in list.into_iter().enumerate() {
+        cells(&mut world, store)[slot] = Stack::new(item, need);
+    }
+    assert_eq!(live(&mut world, 0.5), [VoyageEvent::Ready(false)]);
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Meadow);
+    assert!(world.land.has_yard && world.voyage.visited.contains(&Biome::Bones));
+
+    world.clock.time = DUSK_START;
+    let mut told = Vec::new();
+    for _ in 0..180 {
+        live(&mut world, STEP);
+        told.append(&mut world.said);
+    }
+    let call = "Колокольчик у Большого дерева зазвонил сам";
+    assert!(told.iter().any(|line| line.starts_with(call)), "{told:?}");
+    // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
+    let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
+    assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
 }
 
 #[test]

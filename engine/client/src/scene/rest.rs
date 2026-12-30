@@ -47,6 +47,7 @@ impl Scene {
             return;
         };
         match plight {
+            Plight::Fell if self.world.is_over() => self.open_last(),
             Plight::Fell => {
                 self.close_window();
                 self.fingers.drop_all();

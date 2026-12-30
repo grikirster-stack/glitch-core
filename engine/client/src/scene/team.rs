@@ -68,12 +68,10 @@ impl Scene {
         canvas.border(left, top, wide, tall, blend(hud::PLATE, hud::LINE, 64));
         let (words, color) = match ceil(self.world.roll_call) {
             0 => ("Команда".into(), blend(hud::PLATE, hud::LINE, 154)),
-            left if self.is_called() => {
-                let words = format!("Перекличка: {left} с. G - я тут");
-                (self.labels().line(&words), BIO)
-            }
+            left if self.is_called() => (format!("Перекличка: {left} с. G - я тут"), BIO),
             left => (format!("Перекличка: {left} с"), BIO),
         };
+        let words = self.tell(&words);
         let (friends, more) = self.mates();
         let tail = if more > 0 {
             format!(" +{more}")
@@ -94,7 +92,9 @@ impl Scene {
             let nick = text::cut(&friend.nick, text::fit(bar - left - 18));
             canvas.label(left + 14, y + 1, 1, &nick, blend(coat, 0xffffff, 140));
             if friend.hero.is_dead() {
-                canvas.label(bar, y + 1, 1, "спит", hud::DANGER);
+                let asleep = self.lang.text("спит");
+                let bar = bar.min(left + wide - 4 - text::width(asleep, 1));
+                canvas.label(bar, y + 1, 1, asleep, hud::DANGER);
                 continue;
             }
             let share = friend.health.clamp(0., 1.);

@@ -2,7 +2,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Area, Light, Material, Scene, STEP};
+use super::{press, Area, Light, Material, Scene, STEP};
 use crate::{
     render::Canvas,
     screen::{Device, Frame},
@@ -10,7 +10,6 @@ use crate::{
 };
 use mur_glitch_core::{
     canvas::Rect,
-    cat::patch::Embroidery,
     echo::song::{step_of, SYLLABLES},
     knock::CALL,
     math::Vec2,
@@ -124,15 +123,10 @@ impl Scene {
     }
 
     pub(super) fn settle_meeting(&mut self) {
+        let sewn = *self.own_sewn();
         let lookout = self.lookout.as_mut().unwrap();
         let visit = lookout.meeting.as_ref().unwrap();
         let page = Page::new(self.shape, visit.state.x);
-        let stitch = self.party.is_none().then_some(Embroidery {
-            chest: self.chest_patch.as_ref(),
-            hat: self.hat_patch.as_ref(),
-            light: self.light_threads,
-            shine: self.shiny_threads,
-        });
         lookout.sketch.clear();
         visit.art.draw(
             &mut lookout.sketch,
@@ -140,7 +134,7 @@ impl Scene {
             &visit.state,
             &self.world.echo.song,
             self.look,
-            stitch,
+            Some(sewn.embroidery()),
             self.less_glitch,
         );
     }
@@ -170,6 +164,17 @@ impl Scene {
             v.state.sown(&self.world.echo.song);
         }
     }
+    pub(in crate::scene::bag) fn meeting_under(&self) -> Option<press::Button> {
+        let state = &self.lookout.as_ref()?.meeting.as_ref()?.state;
+        let page = Page::new(self.shape, state.x);
+        let buttons = [
+            ("назад", page.prev),
+            ("дальше", page.next),
+            ("дело", page.action),
+        ];
+        press::button_at(self.pointer, buttons)
+    }
+
     pub(super) fn press_meeting(&mut self) {
         let state = &self
             .lookout

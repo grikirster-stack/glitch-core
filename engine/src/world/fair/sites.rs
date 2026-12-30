@@ -447,7 +447,7 @@ impl GameWorld {
             own.push(("owner_nick", bot.name().into()));
         }
         let record = building::record(kind, cell, own);
-        let building = Building::read(record, |cell| self.is_open(cell))?;
+        let building = Building::read(record, &self.catalog, |cell| self.is_open(cell))?;
         self.install(building);
         Some(self.buildings.len() - 1)
     }

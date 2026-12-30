@@ -41,7 +41,7 @@ func head_of(who: String) -> Vector2:
 	var a: Actor = find(who)
 	if a == null:
 		return super(who)
-	var tall: float = {"brindle": 32.0, "first": 34.0, "second": 32.0, "head": 34.0, "seacat": 24.0, "mouths": 90.0,
+	var tall: float = {"brindle": 32.0, "first": 34.0, "second": 32.0, "head": 45.0, "seacat": 24.0, "mouths": 90.0,
 			"dweller": 32.0, "ward": 32.0, "lady": 52.0, "horn": 40.0}.get(a.kind, 0.0)
 	if tall <= 0.0:
 		return super(who)
@@ -678,6 +678,7 @@ func _paint_ward(cv: CanvasItem, a: Actor) -> void:
 # ------------------------------------------------------------------ КОТИК СО ЗВЁЗДНЫМ НИМБОМ
 
 const HALO: Rect2 = Rect2(-26.0, -66.0, 52.0, 58.0)
+const STAR: Vector2 = Vector2(0.0, -45.0)                      ## большая звезда нимба: число star 0…1 — разгорается
 
 ## Серый котик в розовом платке и накидке; за головой — заострённое окно, полное звёзд. Кто это — неизвестно.
 func _paint_lady(cv: CanvasItem, a: Actor) -> void:
@@ -697,15 +698,23 @@ func _shawl(lay: Dictionary, cv: CanvasItem, a: Actor) -> void:
 
 func _glow_lady(cv: CanvasItem, a: Actor) -> void:
 	_place(cv, a.at, a.face, a.v("zoom", 1.0))
-	for i in 16:
-		var spot: Vector2 = Vector2(roundf((_rnd(i, 1.7) - 0.5) * 34.0), roundf(-58.0 + _rnd(i, 5.3) * 40.0))
-		if absf(spot.x) > 17.0 - maxf(0.0, (-44.0 - spot.y)) * 1.1 or (absf(spot.x) < 10.0 and spot.y > -34.0):
+	for i in 54:
+		var spot: Vector2 = Vector2(roundf((_rnd(i, 1.7) - 0.5) * 32.0), roundf(-56.0 + _rnd(i, 5.3) * 40.0))
+		var room: float = 13.0 if spot.y > -38.0 else remap(spot.y, -58.0, -38.0, 0.0, 13.0)
+		if absf(spot.x) > room or (absf(spot.x) < 10.0 and spot.y > -35.0) or spot.distance_to(STAR) < 5.0:
 			continue
-		var beat: float = 0.55 + 0.45 * sin(a.age * (2.0 + _rnd(i, 3.0) * 3.0) + float(i))
-		cv.draw_rect(Rect2(spot, Vector2.ONE), Color(Color.WHITE, beat))
-		if i % 4 == 0:
-			cv.draw_rect(Rect2(spot - Vector2(1, 0), Vector2(3, 1)), Color(Color("#C8D4FF"), beat * 0.6))
-			cv.draw_rect(Rect2(spot - Vector2(0, 1), Vector2(1, 3)), Color(Color("#C8D4FF"), beat * 0.6))
+		_twinkle(cv, spot, 1.0 if i % 3 == 0 else 0.0, 0.6 + 0.4 * sin(a.age * (2.0 + _rnd(i, 3.0) * 3.0) + float(i)))
+	_twinkle(cv, STAR, roundf(2.0 + 5.0 * a.v("star") + 0.6 * sin(a.age * 4.0)), 0.85 + 0.15 * sin(a.age * 6.0))
+
+
+## Звёздочка: точка и лучи длиной arm.
+static func _twinkle(cv: CanvasItem, spot: Vector2, arm: float, lit: float) -> void:
+	if arm > 0.0:
+		cv.draw_rect(Rect2(spot - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), Color(Color("#C8D4FF"), lit * 0.6))
+		cv.draw_rect(Rect2(spot - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), Color(Color("#C8D4FF"), lit * 0.6))
+	if arm > 2.0:
+		cv.draw_rect(Rect2(spot - Vector2(1.0, 1.0), Vector2(3.0, 3.0)), Color(Color("#E8EEFF"), lit * 0.8))
+	cv.draw_rect(Rect2(spot, Vector2.ONE), Color(Color.WHITE, lit))
 
 
 func _halo_art(s: Sketch) -> void:

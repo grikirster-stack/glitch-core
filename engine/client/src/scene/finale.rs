@@ -1,5 +1,7 @@
 //! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
 //! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
+//! Таким же экраном кончается и игра с одной жизнью — [`life`].
+mod life;
 #[cfg(test)]
 mod tests;
 
@@ -15,6 +17,7 @@ use crate::{
     text::{self, wrap},
     title::{shade, wide_button, BACKGROUND, GOLD, LIGHT, MINT, PLAY_FILL, PLAY_HOVER, TEXT},
 };
+use life::Life;
 use mur_glitch_core::{
     campaign::Chapter,
     canvas,
@@ -42,7 +45,7 @@ const DIM: u32 = 0x99a3b8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Choice {
-    /// Следующая глава, эта же с начала, остаться в мире и уйти в меню.
+    /// Следующая глава, эта же или такая же жизнь с начала, остаться в мире и уйти в меню.
     Next(Chapter),
     Again,
     Stay,
@@ -51,6 +54,19 @@ enum Choice {
 
 /// Экран итога, пока его не закрыли.
 pub(super) struct Finale {
+    about: About,
+    shown: f64,
+}
+
+/// Что закончилось.
+enum About {
+    Chapter(Passed),
+    /// Единственная жизнь котика, а с ней и мир.
+    Life(Life),
+}
+
+/// Пройденная глава.
+struct Passed {
     chapter: Chapter,
     marks: StarMarks,
     /// За сколько секунд прошли, быстрее скольких — третья звезда, и сколько раз котик отдыхал.
@@ -60,9 +76,21 @@ pub(super) struct Finale {
     /// Сколько звёзд прибавилось к лучшему результату.
     fresh: u8,
     outro: String,
-    shown: f64,
     rung: usize,
     stars: canvas::Canvas,
+}
+
+impl Finale {
+    fn new(about: About) -> Self {
+        Self { about, shown: 0. }
+    }
+
+    fn chapter(&self) -> Option<Chapter> {
+        match &self.about {
+            About::Chapter(passed) => Some(passed.chapter),
+            About::Life(_) => None,
+        }
+    }
 }
 
 fn clock(seconds: f64) -> String {
@@ -78,6 +106,12 @@ fn star(middle: Vec2, radius: f64) -> Vec<Vec2> {
         middle + Vec2::new(turn.cos(), turn.sin()) * far
     };
     (0..10).map(corner).collect()
+}
+
+/// Строка с серединой в этой точке.
+fn center(canvas: &mut Canvas, x: i32, y: i32, size: i32, words: &str, ink: u32) {
+    let left = x - (text::width(words, size) - size) / 2;
+    canvas.label(left, y, size, words, ink);
 }
 
 impl Scene {
@@ -105,7 +139,7 @@ impl Scene {
         let Some(took) = mission.took else { return };
         let marks = self.world.star_marks();
         let earned = marks.into_iter().filter(|&mark| mark).count() as u8;
-        let finale = Finale {
+        let passed = Passed {
             chapter: mission.chapter,
             marks,
             took,
@@ -113,17 +147,20 @@ impl Scene {
             deaths: self.world.deaths,
             fresh: earned.saturating_sub(best),
             outro: mission.outro(),
-            shown: 0.,
             rung: 0,
             stars: canvas::Canvas::default(),
         };
         // Последний сигнал ушёл с маяка, и на него отвечают снизу.
-        if finale.chapter == Chapter::Snow {
+        if passed.chapter == Chapter::Snow {
             self.await_answer();
         }
+        self.conclude(About::Chapter(passed));
+    }
+
+    fn conclude(&mut self, about: About) {
         self.close_window();
         self.end_touch();
-        self.story.finale = Some(finale);
+        self.story.finale = Some(Finale::new(about));
     }
 
     /// Звёзды растут и звенят. Мир под этим экраном стоит.
@@ -132,17 +169,21 @@ impl Scene {
             return;
         };
         finale.shown += STEP;
+        let passed = match &mut finale.about {
+            About::Chapter(passed) => passed,
+            About::Life(life) => return life.breathe(self.less_glitch),
+        };
         let peak = |i: usize| FIRST + NEXT * i as f64 + GROWS * 0.5;
-        while finale.rung < 3 && finale.shown >= peak(finale.rung) {
-            if finale.marks[finale.rung] {
+        while passed.rung < 3 && finale.shown >= peak(passed.rung) {
+            if passed.marks[passed.rung] {
                 self.cues.push(Cue {
                     sound: Sound::Pickup,
                     at: None,
                     volume: -6.,
-                    pitch: PITCH[finale.rung].into(),
+                    pitch: PITCH[passed.rung].into(),
                 });
             }
-            finale.rung += 1;
+            passed.rung += 1;
         }
     }
 
@@ -151,18 +192,18 @@ impl Scene {
     }
 
     fn choices(&self, finale: &Finale) -> Vec<(Choice, Area)> {
-        let mut choices = match finale.chapter.next() {
+        let next = finale.chapter().map(Chapter::next);
+        let mut choices = match next {
+            None => vec![Choice::Again],
             // С друзьями главу меняет хозяин мира, а здесь её уже прошли.
-            _ if self.is_shared() => vec![Choice::Stay],
-            Some(next) => vec![Choice::Next(next), Choice::Again],
-            None => vec![Choice::Stay, Choice::Again],
+            Some(_) if self.is_shared() => vec![Choice::Stay],
+            Some(Some(next)) => vec![Choice::Next(next), Choice::Again],
+            Some(None) => vec![Choice::Stay, Choice::Again],
         };
         choices.push(Choice::Leave);
         let (tall, low) = if self.phone { (48, 306) } else { (30, 322) };
-        let wide = |choice: Choice| match choice {
-            Choice::Next(_) | Choice::Stay => 260,
-            Choice::Again | Choice::Leave => 140,
-        };
+        let main = choices[0];
+        let wide = |choice: Choice| if choice == main { 260 } else { 140 };
         let full: i32 = choices.iter().map(|&choice| wide(choice) + 10).sum();
         let mut left = (STAGE.size.0 - full + 10) / 2;
         let places = choices.into_iter().map(|choice| {
@@ -179,6 +220,13 @@ impl Scene {
         (x - left, y - top)
     }
 
+    /// Кнопка под мышью или пальцем: где она на обычном кадре и какая.
+    pub(super) fn finale_under(&self) -> Option<(Area, String)> {
+        let mut choices = self.choices(self.story.finale.as_ref()?).into_iter();
+        let (choice, area) = choices.find(|&(_, area)| holds(area, self.finale_cursor()))?;
+        Some((area, format!("{choice:?}")))
+    }
+
     /// Нажали на кнопку итога.
     pub(super) fn press_finale(&mut self) -> Option<Wish> {
         let at = self.finale_cursor();
@@ -186,13 +234,14 @@ impl Scene {
         if finale.shown < GUARD {
             return None;
         }
-        let chapter = finale.chapter;
+        let chapter = finale.chapter();
         let mut choices = self.choices(finale).into_iter();
         let (choice, _) = choices.find(|&(_, area)| holds(area, at))?;
         self.choose_finale(choice, chapter)
     }
 
-    fn choose_finale(&mut self, choice: Choice, chapter: Chapter) -> Option<Wish> {
+    /// `chapter` — итог какой это главы. `None` — итог одной жизни.
+    fn choose_finale(&mut self, choice: Choice, chapter: Option<Chapter>) -> Option<Wish> {
         self.cues.push(Cue {
             sound: Sound::Pickup,
             at: None,
@@ -201,11 +250,11 @@ impl Scene {
         });
         match choice {
             Choice::Next(next) => Some(Wish::Fly(next)),
-            Choice::Again => Some(Wish::Fly(chapter)),
+            Choice::Again => Some(chapter.map_or(Wish::Again, Wish::Fly)),
             Choice::Leave => Some(Wish::Leave),
             Choice::Stay => {
                 self.story.finale = None;
-                self.say(match chapter.next() {
+                self.say(match chapter.and_then(Chapter::next) {
                     None => "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!",
                     Some(_) => "Глава пройдена! Следующую начинает тот, чей это мир",
                 });
@@ -223,7 +272,7 @@ impl Scene {
         if finale.shown < GUARD {
             return None;
         }
-        let chapter = finale.chapter;
+        let chapter = finale.chapter();
         let (choice, _) = *self.choices(finale).first()?;
         self.choose_finale(choice, chapter)
     }
@@ -249,15 +298,13 @@ impl Scene {
 
     /// Готовит звёзды к кадру.
     pub(super) fn settle_finale(&mut self) {
-        let Some(finale) = &mut self.story.finale else {
+        let Some(Finale {
+            about: About::Chapter(Passed { marks, stars, .. }),
+            shown,
+        }) = &mut self.story.finale
+        else {
             return;
         };
-        let Finale {
-            marks,
-            shown,
-            stars,
-            ..
-        } = finale;
         stars.clear();
         let high = if self.phone { 74. } else { 78. };
         for (i, &got) in marks.iter().enumerate() {
@@ -278,7 +325,25 @@ impl Scene {
     }
 
     pub(super) fn draw_finale(&self, canvas: &mut Canvas, light: &mut Light, finale: &Finale) {
-        let Finale {
+        let share = (finale.shown * 1.6).min(1.);
+        // После последней главы видно маяк и почту: это не конец.
+        let is_last = finale.chapter().is_some_and(|last| last.next().is_none());
+        let veil = if is_last { 0.72 } else { 0.94 };
+        canvas.veil([5, 5, 13, (share * veil * 255.) as u8]);
+        if share < 0.3 {
+            return;
+        }
+        let mut stage = canvas.part(self.shape.stage(), STAGE.size);
+        let canvas = &mut stage;
+        match &finale.about {
+            About::Chapter(passed) => self.draw_passed(canvas, light, passed, finale.shown),
+            About::Life(life) => self.draw_lived(canvas, life),
+        }
+        self.draw_choices(canvas, finale);
+    }
+
+    fn draw_passed(&self, canvas: &mut Canvas, light: &mut Light, passed: &Passed, shown: f64) {
+        let Passed {
             chapter,
             marks,
             took,
@@ -286,30 +351,12 @@ impl Scene {
             deaths,
             fresh,
             outro,
-            shown,
+            stars,
             ..
-        } = finale;
-        let share = (shown * 1.6).min(1.);
-        // После последней главы видно маяк и почту: это не конец.
-        let veil = if chapter.next().is_none() { 0.72 } else { 0.94 };
-        canvas.veil([5, 5, 13, (share * veil * 255.) as u8]);
-        if share < 0.3 {
-            return;
-        }
+        } = passed;
         let big = if self.phone { 2 } else { 1 };
         let line = 7 * big + 4;
-        let mut stage = canvas.part(self.shape.stage(), STAGE.size);
-        let canvas = &mut stage;
         let middle = STAGE.size.0 / 2;
-        let center = |canvas: &mut Canvas, x: i32, y: i32, size: i32, words: &str, ink: u32| {
-            canvas.label(
-                x - (text::width(words, size) - size) / 2,
-                y,
-                size,
-                words,
-                ink,
-            );
-        };
         let number = chapter.number();
         let lang = self.lang;
         let is_russian = lang == Default::default();
@@ -325,7 +372,7 @@ impl Scene {
         let name = lang.text(chapter.book().title);
         let name = lang.fill("«{title}»", &[("title", name)]);
         center(canvas, middle, 36, 2, &name, LIGHT);
-        canvas.play(&finale.stars.list, (0, 0), light, Material::Lit);
+        canvas.play(&stars.list, (0, 0), light, Material::Lit);
         let labels = [
             lang.text("пройдена").to_owned(),
             lang.text("без передышек").to_owned(),
@@ -340,7 +387,7 @@ impl Scene {
             center(canvas, middle + (i - 1) * STEP_X, 104, 1, label, ink);
         }
         let mut y = 118;
-        if *fresh > 0 && *shown > 1.6 {
+        if *fresh > 0 && shown > 1.6 {
             let fish = i32::from(*fresh) * 5;
             let words = if is_russian {
                 format!("Новый рекорд звёзд! Рыбок: +{fish}")
@@ -369,8 +416,13 @@ impl Scene {
             format!("{}   {rests}", timed("Время главы: %d:%02d", *took))
         };
         center(canvas, middle, y + 5, big, &stats, LIGHT);
+    }
+
+    /// Кнопки под итогом: первая — главная.
+    fn draw_choices(&self, canvas: &mut Canvas, finale: &Finale) {
+        let lang = self.lang;
         let at = self.finale_cursor();
-        for (choice, area) in self.choices(finale) {
+        for (i, (choice, area)) in self.choices(finale).into_iter().enumerate() {
             let words = match choice {
                 Choice::Next(next) => {
                     let n = next.number().to_string();
@@ -380,14 +432,14 @@ impl Scene {
                 Choice::Stay => lang.text("Остаться на планете").into(),
                 Choice::Leave => lang.text("В меню").into(),
             };
-            let is_main = matches!(choice, Choice::Next(_) | Choice::Stay);
+            let is_main = i == 0;
             let is_hot = holds(area, at) && (!self.by_touch() || self.is_steered());
             let fill = match (is_main, is_hot) {
                 (true, true) => PLAY_HOVER,
                 (true, false) => PLAY_FILL,
                 (false, _) => shade(is_hot, false),
             };
-            let fill = if *shown < GUARD {
+            let fill = if finale.shown < GUARD {
                 blend(BACKGROUND, fill, 128)
             } else {
                 fill

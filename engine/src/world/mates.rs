@@ -18,14 +18,15 @@ use super::{
     potion::Nose,
     rental::Rentals,
     roof::Roof,
-    voyage::Covered,
+    voyage::{Covered, Departure},
     wings::Fuse,
     work::{owner_of, Taught},
     Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Memo, Player, Plight,
-    Potion, Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
+    Potion, Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Welcome, Work, NPCS,
 };
 use crate::{
     campaign::Chapter,
+    cat::patch::Sewn,
     clockwork::tasks::Solved,
     drops::{Event, Taker},
     godot::Variant,
@@ -90,10 +91,15 @@ macro_rules! own {
             schemes: _,
             host_cards: _,
             rules: _,
+            tale: _,
             city: _,
             chronicle: _,
+            print: _,
             fireworks: _,
             voyage: _,
+            sisters: _,
+            outbox: _,
+            woke: _,
             mission: _,
             diary: _,
             home: _,
@@ -201,6 +207,7 @@ own! {
     laurels: [u8; Chapter::ALL.len()],
     sower: Sower,
     statue_look: Option<u16>,
+    sewn: Sewn,
     chopping: Option<(usize, f64)>,
     chopped: i64,
     tended: Option<Tended>,
@@ -222,6 +229,8 @@ own! {
     guessed: f64,
     ghost: Option<Ghost>,
     lead: Lead,
+    flown: Option<Departure>,
+    welcome: Welcome,
     since: Option<f64>,
     entry: Variant,
     deaths: i64,
@@ -260,6 +269,8 @@ pub struct Guest {
     pub sower: Sower,
     /// Окрас для памятника.
     pub look: Option<u16>,
+    /// Что он вышил в Ателье.
+    pub sewn: Sewn,
 }
 
 impl Guest {
@@ -274,6 +285,7 @@ impl Guest {
             laurels: Default::default(),
             sower: Sower::default(),
             look: None,
+            sewn: Sewn::default(),
         }
     }
 }
@@ -289,6 +301,7 @@ impl Mate {
             laurels,
             sower,
             look,
+            sewn,
         } = guest;
         let traits = Traits {
             auto_step: player.auto_step,
@@ -331,6 +344,7 @@ impl Mate {
             laurels,
             sower,
             statue_look: look,
+            sewn,
             chopping: None,
             chopped: 0,
             tended: None,
@@ -352,6 +366,8 @@ impl Mate {
             guessed: f64::NEG_INFINITY,
             ghost: None,
             lead: Lead::default(),
+            flown: None,
+            welcome: Welcome::default(),
             since: None,
             entry: Variant::Nil,
             deaths: 0,
@@ -598,6 +614,14 @@ impl GameWorld {
         }
     }
 
+    pub(super) fn traits_of(&self, who: usize) -> &Traits {
+        if who == self.seated() {
+            &self.traits
+        } else {
+            &self.mates[who].traits
+        }
+    }
+
     /// В какой он комнате. `None` — на улице.
     pub(super) fn visit_of(&self, who: usize) -> Option<&Visit> {
         if who == self.seated() {
@@ -631,6 +655,15 @@ impl GameWorld {
             self.mates[who].statue_look
         };
         look.unwrap_or(0)
+    }
+
+    /// Что вышил котик на этом месте.
+    pub fn sewn_of(&self, who: usize) -> &Sewn {
+        if who == self.seated() {
+            &self.sewn
+        } else {
+            &self.mates[who].sewn
+        }
     }
 
     /// Как котика, чей ход, назвать друзьям.

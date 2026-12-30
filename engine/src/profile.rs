@@ -6,6 +6,7 @@
 use crate::world::Purse;
 use crate::{
     campaign::{Cargo, Chapter},
+    cat::patch::Sewn,
     catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
     chat::Mode,
     clockwork::{
@@ -59,6 +60,11 @@ pub struct Profile {
     /// Кого не слушаем: номер профиля и ник, под которым перестали. Игра на Godot помнит вместо номера
     /// метку от сервера, такие записи остаются ей.
     pub muted: BTreeMap<i64, String>,
+    /// «Рисунки других котиков»: видно ли на этом экране, что вышили друзья. Мир, который игрок откроет сам, без
+    /// этого не показывает рисунков никому.
+    pub drawings: bool,
+    /// Чьи рисунки игрок скрыл по одному: номер профиля и ник, под которым скрыл.
+    pub hidden: BTreeMap<i64, String>,
 
     /// «Меньше глитча и мерцания».
     pub less_glitch: bool,
@@ -99,6 +105,8 @@ pub struct Profile {
     /// Третий ящик котолёта: с ним котик прилетит в «Снег».
     pub cargo: Cargo,
     pub jump_best: u16,
+    /// До какого дня котик дожил в лучшей игре с одной жизнью. Ноль — ещё не играл.
+    pub one_life_best: i64,
     /// Найденные цвета луча, бит `1 << маска`.
     pub colors_seen: i64,
     /// Книга рецептов: края, где котик сварил зелье по секретному рецепту.
@@ -119,6 +127,17 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// Что вышито в Ателье.
+    pub fn sewn(&self) -> Sewn {
+        Sewn {
+            chest: self.chest,
+            hat: self.hat,
+            crew: self.crew_patch,
+            light: self.light_threads,
+            shine: self.shiny_threads,
+        }
+    }
+
     /// Адрес друга — первым в списке последних.
     pub fn remember_ip(&mut self, address: String) {
         self.recent_ips.retain(|old| *old != address);
@@ -208,7 +227,15 @@ impl Profile {
         let stars = config
             .get("campaign", "stars")
             .and_then(Variant::as_dictionary);
-        let muted = config.get("chat", "muted").and_then(Variant::as_dictionary);
+        let players = |section, key| {
+            let list = config.get(section, key).and_then(Variant::as_dictionary);
+            let list = list.map_or(&[][..], |list| &list.0).iter();
+            let known = list.filter_map(|(uid, nick)| match (uid, nick) {
+                (Variant::Int(uid), Variant::String(nick)) => Some((*uid, nick.clone())),
+                _ => None,
+            });
+            known.collect::<BTreeMap<_, _>>()
+        };
         let lands = |section| {
             let known = |land: &Biome| config.get(section, land.id()).is_some_and(is_true);
             Biome::ALL.into_iter().filter(known).collect::<Lands>()
@@ -239,13 +266,9 @@ impl Profile {
             chat: text("access", "chat")
                 .and_then(Mode::from_key)
                 .unwrap_or(Mode::Text),
-            muted: muted.map_or_else(BTreeMap::new, |muted| {
-                let known = muted.0.iter().filter_map(|(uid, nick)| match (uid, nick) {
-                    (Variant::Int(uid), Variant::String(nick)) => Some((*uid, nick.clone())),
-                    _ => None,
-                });
-                known.collect()
-            }),
+            muted: players("chat", "muted"),
+            drawings: flag("access", "patterns", true),
+            hidden: players("access", "hidden"),
 
             less_glitch: flag("access", "less_glitch", false),
             ui_scale: number("access", "ui_scale").unwrap_or(0.0).max(0.0),
@@ -309,6 +332,7 @@ impl Profile {
             }),
             cargo: Cargo::from_id(text("post_route", "cargo").unwrap_or("")),
             jump_best: int("play", "trampoline_best").unwrap_or(0).clamp(0, 999) as u16,
+            one_life_best: int("play", "one_life_best").unwrap_or(0).max(0),
             colors_seen: int("play", "colors_seen").unwrap_or(0),
             book: lands("brews"),
             album: lands("birds"),

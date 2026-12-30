@@ -9,7 +9,7 @@ pub(in crate::scene) use naming::{Chant, Whom};
 
 use super::{
     draw::{DIM, TEXT},
-    Area, Scene,
+    press, Area, Scene,
 };
 use crate::{
     atlas::ink,
@@ -33,9 +33,7 @@ use mur_glitch_core::{
     room::Fixture,
     sound::{Cue, Sound},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
-    world::{
-        Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP,
-    },
+    world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
@@ -355,10 +353,10 @@ impl Scene {
         // Звезда ждёт имени — линза смотрит на неё.
         let nameless = SightSpot::Star(None);
         let is_waiting = world.sighting(nameless).offer.is_some() && world.can_name_star();
-        let course = world.course().unwrap_or(world.harbour());
+        let course = world.course_sight();
         let mut lookout = Lookout {
             guide,
-            chosen: if is_waiting { nameless } else { course.into() },
+            chosen: if is_waiting { nameless } else { course },
             knock: None,
             rest: 0.8,
             answers: None,
@@ -381,6 +379,8 @@ impl Scene {
     /// Прошёл шаг мира. Ночью падают звёзды, и на первую загадывают желание.
     pub(in crate::scene) fn step_telescope(&mut self) {
         match self.world.handled.map(|(thing, _)| thing.kind) {
+            // У сервера с соседями карта уже сменила курс сама: их миров в линзу не видно.
+            Some(Fixture::Map) if self.world.flies_out() => {}
             Some(Fixture::Map) => self.open_telescope(Guide::Computer),
             Some(Fixture::Telescope) => self.open_telescope(Guide::Stargazer),
             _ => {}
@@ -488,6 +488,13 @@ impl Scene {
         self.touched = true;
         self.chirp_at(-8., 1.1);
         self.hear_store();
+    }
+
+    pub(super) fn telescope_under(&self) -> Option<press::Button> {
+        let (sheet, lookout) = (self.tube(), self.lookout.as_ref()?);
+        let call = self.page(lookout).call.map(|area| ("летим", area));
+        let turns = [("назад", sheet.back), ("дальше", sheet.next)];
+        press::button_at(self.cursor(), turns.into_iter().chain(call))
     }
 
     pub(super) fn press_telescope(&mut self) {
@@ -691,7 +698,7 @@ mod tests {
     pub(super) fn by_the_map(time: f64) -> Scene {
         let mut scene = launchpad();
         let rocket = scene.world.voyage.rocket.as_ref().unwrap();
-        scene.world.hero.position = Room::cabin(rocket.cell).threshold();
+        scene.world.hero.position = Room::cabin(rocket.cell, false).threshold();
         press(&mut scene, Action::Use);
         // Карта — в девятом столбце комнаты.
         let corner = scene.world.room().unwrap().corner;
@@ -920,7 +927,7 @@ mod tests {
             Hitch::Dry(0, 6),
             Hitch::Empty(Biome::City.into()),
         ];
-        let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
+        let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words(&world)));
         for (here, visited) in Biome::ALL
             .into_iter()
             .flat_map(|here| [(here, 1), (here, 8)])

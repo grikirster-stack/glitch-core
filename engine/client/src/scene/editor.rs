@@ -1,6 +1,6 @@
 //! Свободный обзор мастерской. Экран Godot вдвое больше кадра клиента.
 use super::{hud, words, Action, Device, Frame, Scene, Vec2, STEP};
-use crate::{pad::Key, render::Canvas, text, title, MIDDLE, SECOND};
+use crate::{pad::Key, render::Canvas, text, title, tr::Lang, MIDDLE, SECOND};
 use mur_glitch_core::{
     body::TILE,
     editor::{stroke::History, Camera, Drag},
@@ -283,6 +283,14 @@ impl Scene {
     /// Панель и миникарта забирают нажатие до отпускания. Середина карты
     /// в экранных координатах соответствует середине мира.
     pub fn press_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
+        if id == MIDDLE || id == SECOND {
+            return self.push_editor(id, point);
+        }
+        self.pointer = point;
+        self.light(|scene| scene.push_editor(id, point))
+    }
+
+    fn push_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
         if self.editor.as_ref()?.panel.map_finger.is_some() {
             return None;
         }
@@ -350,13 +358,9 @@ impl Scene {
                 canvas.rect(b.x + i - 1, b.y - i - 6, 4, 4, MINT);
             }
             canvas.rect(b.x - 9, b.y + 5, 3, 3, hud::LINE);
-            canvas.label(
-                b.x - text::width("обзор", 1) / 2,
-                b.y + 10,
-                1,
-                "обзор",
-                hud::LINE,
-            );
+            let word = self.lang.text("обзор");
+            let left = b.x - text::width(word, 1) / 2;
+            canvas.label(left, b.y + 10, 1, word, hud::LINE);
         } else {
             self.editor_key(
                 canvas,
@@ -433,6 +437,22 @@ impl Scene {
         self.draw_toolbar(canvas);
         self.draw_area_buttons(canvas);
         self.draw_editor_tip(canvas);
+        if !self.is_naming() {
+            self.draw_pressed(canvas);
+        }
+    }
+
+    /// Кнопка панели под мышью или пальцем: где она в кадре и какая. Недоступные не отзываются.
+    pub(super) fn editor_under(&self) -> Option<(Area, String)> {
+        self.editor.as_ref()?;
+        let tools = self.toolbar().into_iter().flatten();
+        let tools = tools.filter(|&(tool, _)| !self.is_off(tool));
+        let tools = tools.map(|(tool, area)| (area, format!("{tool:?}")));
+        let keys = self.editor_bar().into_iter();
+        let keys = keys.map(|(area, action)| (area, format!("{action:?}")));
+        tools
+            .chain(keys)
+            .find(|&(area, _)| inside(area, self.pointer))
     }
 }
 
@@ -454,6 +474,12 @@ impl Scene {
     ) {
         let hot = self.device == Device::Keys && inside(area, self.pointer);
         title::toggle(canvas, (x, y, w, h), active, hot);
+        let shown = legend(self.lang, label);
+        // Перевод не влез — пишем без клавиши: её назовёт подсказка.
+        let label = match shown.split_once(' ') {
+            Some((_, deed)) if has_key(label) && text::width(&shown, 1) > w => deed.trim_start(),
+            _ => &shown,
+        };
         let scale = if label == "+" || label == "-" {
             (h / 15).clamp(2, 4)
         } else if h >= 44 && text::width(label, 2) <= w - 6 {
@@ -461,14 +487,33 @@ impl Scene {
         } else {
             1
         };
+        let label = text::cut(label, text::fit(w / scale + 1));
         canvas.label(
-            x + (w - text::width(label, scale)) / 2,
+            x + (w - text::width(&label, scale)) / 2,
             y + (h - 7 * scale) / 2,
             scale,
-            label,
+            &label,
             title::TEXT,
         );
     }
+}
+
+/// Начинается ли надпись с клавиши: «P Палитра», «Back  Обзор».
+fn has_key(words: &str) -> bool {
+    words
+        .split_once(' ')
+        .is_some_and(|(key, _)| !key.is_empty() && key.is_ascii())
+}
+
+/// Клавиши и дела на языке игрока: «ЛКМ  Сеять   V  Густота». Между клавишей и её делом два пробела, между парами
+/// три, а на самой кнопке — один: «P Палитра».
+fn legend(lang: Lang, words: &str) -> String {
+    let pair = |pair: &str| match (pair.split_once("  "), pair.split_once(' ')) {
+        (Some((key, deed)), _) => format!("{}  {}", lang.shown(key), lang.shown(deed)),
+        (_, Some((key, deed))) if has_key(pair) => format!("{key} {}", lang.shown(deed)),
+        _ => lang.shown(pair).into_owned(),
+    };
+    words.split("   ").map(pair).collect::<Vec<_>>().join("   ")
 }
 
 /// Недоступные действия видны, но не реагируют на наведение.

@@ -10,15 +10,17 @@ mod guide;
 mod ids;
 #[rustfmt::skip]
 mod notes;
+mod pack;
 #[allow(clippy::excessive_precision)]
 #[rustfmt::skip]
 mod tables;
 
 pub use ids::Machine;
+pub(crate) use pack::Names;
+pub use pack::{PackBlock, Spot};
 
-use crate::state::State;
-use crate::terrain::Biome;
-use alloc::{string::String, vec::Vec};
+use crate::{art::Style, state::State, terrain::Biome};
+use alloc::vec::Vec;
 
 /// Клетка мира. Номер из IDs.T лежит в массиве мира и в сохранении.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, State)]
@@ -41,7 +43,7 @@ impl State for Item {
 }
 
 /// Цвет с точностью Color из Godot.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Rgba {
     pub r: f32,
     pub g: f32,
@@ -57,6 +59,20 @@ impl Rgba {
             g: g as f32 / 255.,
             b: b as f32 / 255.,
             a: a as f32 / 255.,
+        }
+    }
+
+    /// `#RRGGBB` или `#RRGGBBAA`: так цвет пишут в файле мира.
+    pub(crate) fn named(text: &str) -> Option<Self> {
+        let digits = text.strip_prefix('#')?;
+        if !digits.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+            return None;
+        }
+        let color = u32::from_str_radix(digits, 16).ok()?;
+        match digits.len() {
+            6 => Some(Self::hex(color << 8 | 0xff)),
+            8 => Some(Self::hex(color)),
+            _ => None,
         }
     }
 }
@@ -237,6 +253,22 @@ impl Recipe {
     }
 }
 
+/// Пишем только рецепты из файла мира, а они открыты сразу. Обычные есть в каждом каталоге.
+impl State for Recipe {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.out.write(out);
+        self.amount.write(out);
+        self.inputs().to_vec().write(out);
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        let (out, amount) = (Item::read(input)?, u16::read(input)?);
+        let inputs = Vec::<(Item, u16)>::read(input)?;
+        let fits = inputs.len() <= Self::MAX_INPUTS;
+        fits.then(|| Self::new(out, amount, &inputs, Reveal::Always))
+    }
+}
+
 /// Раздел списка рецептов: для чего вещь, а не из чего она сделана.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Section {
@@ -364,18 +396,6 @@ pub struct Known {
     pub cure: Option<Item>,
 }
 
-/// Свой блок мира сервера (docs/world-packs.md). Порядок в файле — номер слота.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PackBlock {
-    pub name: String,
-    pub solid: bool,
-    pub hard: f64,
-    pub light: f64,
-    pub bouncy: bool,
-    pub slippery: bool,
-    pub color: Rgba,
-}
-
 /// Каталог одного мира. Край меняет имена и добычу, файл мира добавляет блоки и рецепты.
 #[derive(Clone, Debug)]
 pub struct Catalog {
@@ -383,22 +403,28 @@ pub struct Catalog {
     tiles: [TileDef; Tile::COUNT],
     items: [ItemDef; Item::COUNT],
     recipes: Vec<Recipe>,
-    pack_names: Vec<String>,
+    /// Свои блоки мира сервера по слотам.
+    blocks: Vec<PackBlock>,
     /// Ниндзя здесь нет, работники приходят сами: заметки говорят об этом ([`Catalog::said`]).
     pub has_guests: bool,
 }
 
-/// Каталог по краю собирается тот же. Миров со своими блоками (`WorldPack`) в игре ещё нет.
+/// Каталог по краю собирается тот же, поэтому из него пишем только то, что назвал файл мира.
 impl State for Catalog {
     fn write(&self, out: &mut Vec<u8>) {
         self.biome.write(out);
+        self.blocks.write(out);
+        self.recipes[tables::RECIPES.len()..].to_vec().write(out);
         self.has_guests.write(out);
     }
 
     fn read(input: &mut &[u8]) -> Option<Self> {
-        let mut catalog = Biome::read(input).map(Self::new)?;
+        let biome = Biome::read(input)?;
+        let blocks = Vec::<PackBlock>::read(input)?;
+        let recipes = Vec::<Recipe>::read(input)?;
+        let mut catalog = Self::with_pack(biome, &blocks, &recipes);
         catalog.has_guests = bool::read(input)?;
-        Some(catalog)
+        (catalog.blocks.len() == blocks.len()).then_some(catalog)
     }
 }
 
@@ -409,7 +435,7 @@ impl Catalog {
             tiles: tables::TILES,
             items: tables::ITEMS,
             recipes: tables::RECIPES.to_vec(),
-            pack_names: Vec::new(),
+            blocks: Vec::new(),
             has_guests: false,
         }
     }
@@ -424,16 +450,29 @@ impl Catalog {
                 light: block.light,
                 bouncy: block.bouncy,
                 slippery: block.slippery,
-                color: block.color,
+                color: block.style.colors[0],
                 ..tables::TILES[usize::from(tile.0)]
             };
             let item = &mut catalog.items[usize::from(tile.def().drop.0)];
-            item.color = block.color;
+            item.color = block.style.colors[0];
             item.legacy = false;
-            catalog.pack_names.push(block.name.clone());
+            catalog.blocks.push(block.clone());
         }
-        catalog.recipes.extend_from_slice(recipes);
+        catalog.add_recipes(recipes);
         catalog
+    }
+
+    /// Рецепты хозяина мира: они идут за обычными.
+    pub(crate) fn add_recipes(&mut self, recipes: &[Recipe]) {
+        self.recipes.extend_from_slice(recipes);
+    }
+
+    /// Как рисовать свои блоки этого мира, по слотам.
+    pub fn styles(&self) -> [Style; Tile::CUSTOM_SLOTS as usize] {
+        core::array::from_fn(|slot| {
+            let block = self.blocks.get(slot);
+            block.map(|block| block.style).unwrap_or_default()
+        })
     }
 
     /// Незнакомый номер ведёт себя как воздух.
@@ -449,8 +488,19 @@ impl Catalog {
             .unwrap_or(&self.items[0])
     }
 
+    /// Держат ли такое в ящике заказа: вещь настоящая, не снятая из игры и не прокатная. Свой блок мира сервера
+    /// настоящий только в своём мире.
+    pub(crate) fn can_order(&self, item: Item) -> bool {
+        item != Item::NONE && !self.item(item).legacy && !item.is_rented()
+    }
+
+    /// Как вещи и блоки зовутся в файле этого мира.
+    pub(crate) fn names(&self) -> Names<'_> {
+        Names(&self.blocks)
+    }
+
     fn pack_name(&self, slot: Option<usize>) -> Option<&str> {
-        self.pack_names.get(slot?).map(String::as_str)
+        self.blocks.get(slot?).map(|block| &block.name[..])
     }
 
     pub fn tile_name(&self, tile: Tile) -> &str {
@@ -608,8 +658,11 @@ impl Tile {
         (!is_custom && !is_own).then_some(tile)
     }
 
-    pub(crate) fn is_solid(self) -> bool {
-        self.def().solid
+    /// `blocks` — свои блоки этого мира.
+    pub(crate) fn is_solid(self, blocks: &[PackBlock]) -> bool {
+        let slot = self.0.checked_sub(Self::CUSTOM_0.0);
+        let own = slot.and_then(|slot| blocks.get(usize::from(slot)));
+        own.map_or(self.def().solid, |block| block.solid)
     }
 
     pub fn is_liquid(self) -> bool {
@@ -624,11 +677,23 @@ impl Tile {
 
 impl Item {
     /// Вещь по имени из файла мира. Снятых из игры и своих блоков мира среди них нет (`WorldPack.item_id`).
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
+    pub fn from_key(key: &str) -> Option<Self> {
         let key = key.trim().to_uppercase();
         let number = (1..).zip(&ids::ITEMS[1..]).find(|(_, name)| **name == key);
         let item = number.map(|(number, _)| Self(number))?;
-        (!item.is_legacy()).then_some(item)
+        (!item.is_legacy() && !item.is_own()).then_some(item)
+    }
+
+    /// Как вещь зовут в файлах: номер у неё в каждой сборке мог быть свой, а имя одно.
+    pub fn key(self) -> &'static str {
+        ids::ITEMS
+            .get(usize::from(self.0))
+            .unwrap_or(&ids::ITEMS[0])
+    }
+
+    /// Свой блок мира сервера.
+    pub(crate) fn is_own(self) -> bool {
+        (Self::CUSTOM_0.0..=Self::CUSTOM_7.0).contains(&self.0)
     }
 
     /// Железный и медный блоки: своего предмета в игре у них больше нет, но они выпадают из таких же клеток. Сосед чинит
@@ -659,10 +724,10 @@ impl Item {
         self.ski_gear().is_some_and(|own| own != self)
     }
 
-    /// Снята из игры: осталась только в старых сохранениях.
+    /// Снята из игры: осталась только в старых сохранениях. Свой блок мира сервера — вещь настоящая.
     pub fn is_legacy(self) -> bool {
         let def = tables::ITEMS.get(usize::from(self.0));
-        def.is_some_and(|def| def.legacy)
+        !self.is_own() && def.is_some_and(|def| def.legacy)
     }
 
     /// Делают ли её лапками.

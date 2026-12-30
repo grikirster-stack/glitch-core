@@ -53,6 +53,7 @@ pub fn check(system: &str, extra: Extra) {
         let file = night.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(night)).expect("мир открывается");
+        world.bell_only = true;
         world.sower = sower(night);
         for pal in night.list("pals") {
             world.join(guest(pal));

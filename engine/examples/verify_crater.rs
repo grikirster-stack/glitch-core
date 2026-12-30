@@ -36,6 +36,7 @@ fn main() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+        world.bell_only = true;
         let mut wrong = 0;
         for (i, blast) in case.list("blasts").iter().enumerate() {
             let &Variant::Vector2i([x, y]) = blast.get("cell").unwrap() else {
