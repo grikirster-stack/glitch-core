@@ -382,8 +382,13 @@ impl Burner {
         }
     }
 
+    /// Горелка включена, но гореть в ней нечему.
+    pub fn is_out(&self) -> bool {
+        self.enabled && self.left <= 0.0 && self.fuel.is_empty()
+    }
+
     /// Годится ли вещь в топку.
-    pub(super) fn burns(&self, item: Item) -> bool {
+    pub fn burns(&self, item: Item) -> bool {
         flame(item) != 0
     }
 

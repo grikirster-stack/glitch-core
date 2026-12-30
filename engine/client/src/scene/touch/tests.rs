@@ -365,6 +365,55 @@ fn slot_picks_the_tool_and_a_lifted_finger_builds_once() {
     assert_eq!(scene.world.cells.tile(cell.x, cell.y), Tile::AIR.0);
 }
 
+/// Горелку только что поставили, и палец ещё строит. Угля с собой нет — тап её поворачивает, как любую постройку. А
+/// есть — растапливает: иначе луч уйдёт от того, во что смотрел. Второй тап вдогонку её тоже не повернёт.
+#[test]
+fn a_finger_kindles_an_empty_burner_before_it_turns_it() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::Burner, cell).unwrap();
+    scene.tool = Tool::Build;
+    let at = over(&scene, cell);
+    let burner = |scene: &Scene| {
+        let i = scene.world.building_at(cell).unwrap();
+        let Work::Burner(burner) = &scene.world.buildings[i].work else {
+            panic!("это горелка");
+        };
+        (burner.is_out(), scene.world.beams.placed()[i].dir)
+    };
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    let turned = burner(&scene);
+    assert!(turned.0 && turned.1 != 0, "{turned:?}");
+
+    scene.world.bag.slots[5] = Stack::new(Item::COAL, 3);
+    live(&mut scene, 0.1);
+    let words = "Горелка ждёт топлива; Забрать: Горелка. E - растопить";
+    assert_eq!(plate(&scene), words);
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    assert_eq!(burner(&scene), (false, turned.1));
+    assert!(scene.tool == Tool::Dig);
+}
+
+/// Пустую горелку издали не растопить. Но и повернуть её невзначай не дадим: котика зовут подойти.
+#[test]
+fn a_finger_never_turns_an_empty_burner_from_afar() {
+    let mut scene = phone();
+    let cell = beside(&scene, 5, 0);
+    scene.world.build(Machine::Burner, cell).unwrap();
+    scene.world.bag.slots[5] = Stack::new(Item::COAL, 3);
+    scene.tool = Tool::Build;
+    let at = over(&scene, cell);
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    let i = scene.world.building_at(cell).unwrap();
+    assert_eq!(scene.world.beams.placed()[i].dir, 0);
+    assert_eq!(scene.world.bag.count_of(Item::COAL), 3);
+    let mut notes = scene.notes.notes().iter();
+    assert!(notes.any(|note| note.original().contains("Подойди ближе")));
+}
+
 #[test]
 fn a_chest_opens_under_the_finger_and_goes_back_into_the_bag() {
     let mut scene = phone();

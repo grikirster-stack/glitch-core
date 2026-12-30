@@ -706,7 +706,7 @@ fn wooden(tile: Tile) -> bool {
 }
 
 /// Налезает ли клетка на героя. Касание не в счёт.
-fn covers((x, y): Cell, hero: &Hero) -> bool {
+pub(crate) fn covers((x, y): Cell, hero: &Hero) -> bool {
     let corner = Vec2::new(f64::from(x) * TILE, f64::from(y) * TILE);
     hero.touches(corner, TILE as f32)
 }

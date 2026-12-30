@@ -1065,6 +1065,9 @@ impl GameWorld {
         let Building { kind, cell, .. } = self.buildings[i];
         let held = self.bag.selected_stack().item;
         match kind {
+            Kind::Burner if self.is_cold(i) && !self.bell_only => {
+                return Some(self.feed_from_bag(i))
+            }
             Kind::Burner => return Some(self.stoke(i, self.bag.selected_stack())),
             Kind::Ember if held == Item::COAL => {
                 let reply = self.add_coal(i);
@@ -1171,6 +1174,29 @@ impl GameWorld {
             true
         });
         known
+    }
+
+    /// Горелка включена, а топка у неё пуста, и в лапе не топливо.
+    fn is_cold(&self, i: usize) -> bool {
+        let held = self.bag.selected_stack().item;
+        matches!(
+            &self.buildings[i].work,
+            Work::Burner(burner) if burner.is_out() && !burner.burns(held)
+        )
+    }
+
+    /// В пустую топку котик сам достаёт уголь из рюкзака, что бы ни держал в лапе. Нет угля — говорит, что топливо
+    /// кончилось: выключать там нечего. В Godot и в пустой топке щёлкает рубильник.
+    fn feed_from_bag(&mut self, i: usize) -> Reply {
+        let cell = self.buildings[i].cell;
+        let coal = Stack::new(Item::COAL, self.bag.count_of(Item::COAL));
+        let taken = self.feed(i, coal);
+        if taken == 0 {
+            return Reply::Status(cell);
+        }
+        self.bag.remove(Item::COAL, taken);
+        self.hear_at(cell, Sound::Craft, -12.0, 1.0);
+        Reply::Loaded(cell)
     }
 
     /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
