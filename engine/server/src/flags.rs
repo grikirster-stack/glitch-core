@@ -14,20 +14,20 @@ use std::{
 };
 
 /// Сколько котиков пустит сервер, если не сказать.
-const ROOM: usize = 4;
+const ROOM: usize = 8;
 /// Сколько секунд реплика ждёт цензора и сколько ждать можно.
 const HOLD: f64 = 3.0;
 const LONGEST_HOLD: f64 = 8.0;
 const TITLE: &str = "Мур-Глитч";
 
 pub const HELP: &str = "\
-Сервер «Мур-Глитч»: мир, в который котики приходят играть.
+Сервер «Мур-Глитч»: мир, в который котики приходят играть. Без флагов — новый мир для всех, кто дома.
 
   mur-server --name=Мурград --max=8
 
   --server=ПОРТ        на каком порту ждать игроков, UDP (24642)
   --name=ИМЯ           как зовут мир. По имени сервер находит и его файл
-  --max=N              сколько котиков помещается, от 1 до 40 (4)
+  --max=N              сколько котиков помещается, от 1 до 40 (8)
   --seed=N             число, по которому построят новый мир (случайное)
   --biome=КРАЙ         край нового мира: meadow, snow, mushroom, city, mountains, hell, forest, bones
   --world=МИР          мир по своему файлу: murgrad, kosmosklon, rubber_forest, clockwork_yard, keeper_glade,
@@ -49,7 +49,8 @@ pub const HELP: &str = "\
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
   --patterns=off       рисунков из Ателье на котиках нет ни у кого (on)
   --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
-  --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
+  --mp-bind=АДРЕС      на каком адресе ждать: 127.0.0.1 — только с этого компьютера (на всех). Чужих из интернета
+                       сервер не пускает и так
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
   --moderator-hold=СЕК сколько свой текст ждёт цензора, прежде чем прозвучать, от 0 до 8 (3)
@@ -104,7 +105,7 @@ impl Flags {
     pub fn read(args: impl Iterator<Item = String>, home: &Path) -> Result<Self, String> {
         let mut flags = Self {
             port: SERVER,
-            bind: Ipv4Addr::LOCALHOST,
+            bind: Ipv4Addr::UNSPECIFIED,
             title: TITLE.into(),
             room: ROOM,
             seed: None,
@@ -258,7 +259,9 @@ mod tests {
             (flags.rentals, flags.rent_minutes, flags.report),
             (3, 20, 0)
         );
-        assert_eq!(read("").unwrap().bind, Ipv4Addr::LOCALHOST);
+        // Открыли двойным щелчком — войдут все, кто дома.
+        let plain = read("").unwrap();
+        assert_eq!((plain.bind, plain.room), (Ipv4Addr::UNSPECIFIED, 8));
         let lapse = ["", "--farm-lapse=30", "--farm-lapse=0"];
         let lapse = lapse.map(|line| read(line).unwrap().farm_lapse);
         assert_eq!(lapse, [100, 30, 0]);

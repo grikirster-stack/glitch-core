@@ -229,6 +229,8 @@ pub(crate) struct Scene {
     pulse: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой.
     tapped: tap::Tapped,
+    /// Чем игрок показывает на вещи комнаты: мышью или лапами.
+    mouse: indoors::Mouse,
     /// Клавишу E держали на прошлом шаге.
     using: bool,
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
@@ -486,6 +488,7 @@ impl Scene {
             taking: None,
             pulse: false,
             tapped: tap::Tapped::default(),
+            mouse: indoors::Mouse::default(),
             using: false,
             muted: false,
             window: Window::default(),
@@ -731,7 +734,10 @@ impl Scene {
         if self.world.hero.is_shaped() {
             return None;
         }
-        self.world.target(self.world.aim_cell(self.aimed()))
+        match self.shown_indoors() {
+            Some(at) => self.world.target_under(at),
+            None => self.world.target(self.world.aim_cell(self.aimed())),
+        }
     }
 
     /// Растение рядом с котиком, которому достанется клавиша E.
@@ -833,13 +839,13 @@ impl Scene {
     }
 
     /// Щёлкнули мышью по быстрому ряду, а правой кнопкой (`second`) — и по вещи, у которой есть
-    /// дело для E. `false` — мимо них, место достанется лапам.
+    /// дело для E. В комнате копать нечего, и вещь трогает любая кнопка. `false` — мимо них, место достанется лапам.
     pub fn click(&mut self, at: (i32, i32), second: bool) -> bool {
         if let Some(slot) = self.slot_at(at) {
             self.select(slot);
             return true;
         }
-        second && self.press_at(self.under(at))
+        (second || self.indoors.is_some()) && self.press_at(self.under(at))
     }
 
     /// Левый курок геймпада на вещи с делом для E.
@@ -1125,6 +1131,8 @@ impl Scene {
         };
         let touch = self.by_touch();
         let keys = self.read_sticks(keys, press.lean);
+        self.mouse
+            .walk(keys.left || keys.right || keys.up || keys.down || keys.jump);
         let mut hands = if touch {
             self.step_fingers()
         } else {
@@ -1151,7 +1159,7 @@ impl Scene {
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped.is_some() || self.using,
-            points: tapped.is_some(),
+            points: tapped.is_some() || self.shown_indoors().is_some(),
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
@@ -1212,7 +1220,9 @@ impl Scene {
         press: Press,
         save_thread: impl FnOnce(u8) -> std::io::Result<u8>,
     ) {
-        self.pointer = press.at;
+        if std::mem::replace(&mut self.pointer, press.at) != press.at {
+            self.mouse.point();
+        }
         (self.gaze, self.strikes) = (press.gaze, press.main);
         let pressed = held(Action::Use);
         self.muted &= pressed;

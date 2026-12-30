@@ -148,13 +148,15 @@ impl GameWorld {
         let rocket = self.voyage.rocket.as_ref()?;
         let ready = rocket.build >= 1.0 && self.voyage.flight.is_none();
         let hatch = rocket.hatch();
-        let reach = if self.boards_now() {
-            CALLED_REACH
-        } else {
-            HATCH_REACH
-        };
-        let near = hatch.distance_to(self.hero.position) < reach;
+        let away = hatch.distance_to(self.hero.position);
+        let near = away < HATCH_REACH || away < CALLED_REACH && self.calls_inside();
         (ready && near).then_some(hatch)
+    }
+
+    /// Карточка ведёт в кабину: на борт, к карте или к красной кнопке.
+    fn calls_inside(&self) -> bool {
+        let is_ready = || !self.is_star() && self.launch_hitch().is_none();
+        self.boards_now() || !self.bell_only && (self.calls_to_lens() || is_ready())
     }
 
     /// Карточка зовёт в котолёт: в главе — к старту, а на звезде — домой с колокольчиком.
@@ -166,16 +168,19 @@ impl GameWorld {
     /// на что показали, а иначе — у того, кто ближе. `thing` — кому E досталась бы без дверцы.
     fn hatch(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
         let hatch = self.hatch_near()?;
+        let is_far = hatch.distance_to(self.hero.position) >= HATCH_REACH && !self.boards_now();
         let is_rival = |target: &Target| match target.deed {
             Deed::Repair => true,
+            // У самого котолёта растёт яблоня, и издали E досталась бы ей. А остальному он издали уступает.
+            Deed::Pick => is_far && aim == target.cell,
             // Котолёт главы встаёт на лагерь, и сундук лагеря оказывается у самой дверцы. На звезде там же сундук с
             // гостинцами.
             Deed::Open if self.boards_now() => false,
             Deed::Open => {
                 let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
-                building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some())
+                building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some()) || is_far
             }
-            _ => false,
+            _ => is_far,
         };
         let Some(Target { cell, .. }) = thing.filter(is_rival) else {
             return Some(hatch);
@@ -221,11 +226,8 @@ impl GameWorld {
     pub(super) fn visit_room(&mut self, input: Input) -> bool {
         if self.key.is_fresh(input.touch) {
             let at = input.hands.at;
-            let shown = self.room().filter(|_| input.points);
-            let shown = shown.and_then(|room| self.shown_in_room(room, at));
-            let shown = shown.filter(|(_, is_near)| *is_near);
-            let target = shown.map(|(target, _)| target);
-            let target = target.or_else(|| self.find_target(self.aim_cell(at), input.points));
+            let shown = self.shown_at_hand(at).filter(|_| input.points);
+            let target = shown.or_else(|| self.find_target(self.aim_cell(at), input.points));
             match target.map(|target| target.deed) {
                 Some(Deed::Enter) => match self.house_near() {
                     Some(house) => self.enter_house(house),
@@ -368,7 +370,19 @@ impl GameWorld {
         nearest.map(|(_, deed, place, is_near)| (target(deed, place), is_near))
     }
 
-    /// Правая кнопка или палец в комнате: блоков тут не ставят, это всегда E — для того, на что показали, хоть рядом
+    /// Кому в комнате достанется E от того, кто показал в эту точку: вещи под ней, если лапа достаёт.
+    fn shown_at_hand(&self, at: Vec2) -> Option<Target> {
+        let (target, is_near) = self.shown_in_room(self.room()?, at)?;
+        is_near.then_some(target)
+    }
+
+    /// Кому достанется E, пока мышь показывает сюда: в комнате — вещи под ней, а если лапа до неё не достаёт, ближней.
+    pub fn target_under(&self, at: Vec2) -> Option<Target> {
+        let shown = self.shown_at_hand(at);
+        shown.or_else(|| self.target(self.aim_cell(at)))
+    }
+
+    /// Кнопка мыши или палец в комнате: блоков тут не ставят, это всегда E — для того, на что показали, хоть рядом
     /// есть вещь и поближе. Лапа не достаёт — котика зовут подойти.
     pub(super) fn tap_in_room(&self, room: &Room, at: Vec2) -> Option<Tap> {
         if !self.bell_only {
@@ -391,9 +405,18 @@ impl GameWorld {
     /// Что сделает E или лесенка в комнате. Хозяин и пустое место молчат: о разговоре скажет сам
     /// клиент.
     pub fn room_words(&self) -> Option<String> {
+        self.words_of(None)
+    }
+
+    /// То же, пока мышь показывает сюда: слова о том, чему и правда достанется E.
+    pub fn room_words_under(&self, at: Vec2) -> Option<String> {
+        self.words_of(self.shown_at_hand(at).map(|target| target.deed))
+    }
+
+    fn words_of(&self, shown: Option<Deed>) -> Option<String> {
         match self.visit.as_ref()?.house {
-            Some(_) => self.home_words(),
-            None => self.cabin_words(),
+            Some(_) => self.home_words(shown),
+            None => self.cabin_words(shown),
         }
     }
 

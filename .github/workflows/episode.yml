@@ -1,9 +1,9 @@
 name: Мур-Глитч на Rust
 
 # Проверка и выпуск игры на Rust (docs/adr/0037-rust-engine.md).
-#  * PR — тесты и сборки для Windows, Linux, Android и сервера, файлы лежат в Artifacts.
+#  * PR — тесты и сборки для Windows, Linux, Android и трёх серверов, файлы лежат в Artifacts.
 #  * Вручную (Run workflow) — то же с номером версии. С «Выпустить» и только с main — ещё и выпуск на GitHub:
-#    тег vX.Y.Z, архивы для Windows и Linux, подписанные APK, сервер и файл канала, по которому игра сама узнаёт о
+#    тег vX.Y.Z, архивы для Windows и Linux, подписанные APK, серверы и файл канала, по которому игра сама узнаёт о
 #    новой версии (docs/adr/0015-release-channels.md, § 4.4).
 #  * С «Сделать главным» выпуск станет на GitHub последним (Latest), и его предложит всем игра на Godot. Отметить это
 #    нужно один раз: следующие выпуски встанут на место главного сами. Готовый выпуск делает главным и галочка «Set as the
@@ -390,29 +390,44 @@ jobs:
           path: engine/target/android/episode.png
           if-no-files-found: warn
 
+  # Каждый сервер проверяем на его машине. Дома его чаще всего ставят на компьютер с Windows или на Raspberry Pi.
   server:
-    name: Сервер Linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    name: Сервер ${{ matrix.name }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Linux, system: linux-x86_64, runner: ubuntu-24.04, target: x86_64-unknown-linux-musl, python: python3}
+          - {name: Raspberry Pi, system: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, python: python3}
+          - {name: Windows, system: windows, runner: windows-latest, target: x86_64-pc-windows-msvc, python: python, exe: .exe}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      MUR_VERSION: ${{ needs.plan.outputs.version }}
+      # Для Linux — один файл без библиотек системы: musl и линкер из самого Rust. Запустится на любом.
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
     steps:
       - uses: actions/checkout@v4
-      # Один файл без библиотек системы: musl и линкер из самого Rust. Запустится на любом Linux x86_64.
       - name: Собрать сервер и гостей без окна
-        env:
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
         run: |
-          rustup target add x86_64-unknown-linux-musl
+          rustup target add ${{ matrix.target }}
           cargo build --manifest-path engine/Cargo.toml --release --locked --offline --package mur-server \
-            --bin mur-server --example visitors --target x86_64-unknown-linux-musl
+            --bin mur-server --example visitors --target ${{ matrix.target }}
       # Четверо входят и выходят, мир засыпает, сигнал гасит сервер с игроком внутри, перезапуск не переписывает мир.
-      - name: Сервер на Linux
+      - name: Сервер за работой
         run: |
-          out=engine/target/x86_64-unknown-linux-musl/release
-          python3 -B engine/server/smoke.py "$out/mur-server" "$out/examples/visitors"
+          out=engine/target/${{ matrix.target }}/release
+          ${{ matrix.python }} -B engine/server/smoke.py \
+            "$out/mur-server${{ matrix.exe }}" "$out/examples/visitors${{ matrix.exe }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: mur-server-linux
-          path: engine/target/x86_64-unknown-linux-musl/release/mur-server
+          name: mur-server-${{ matrix.system }}
+          path: engine/target/${{ matrix.target }}/release/mur-server${{ matrix.exe }}
           if-no-files-found: error
 
   linux:
@@ -541,8 +556,8 @@ jobs:
           path: android
       - uses: actions/download-artifact@v4
         with:
-          name: mur-server-linux
-          path: server
+          pattern: mur-server-*
+          path: servers
       - uses: actions/download-artifact@v4
         with:
           name: rust-notes
@@ -550,7 +565,7 @@ jobs:
       - name: Собрать файлы выпуска
         run: |
           python3 -B engine/release/release.py pack --version "$VERSION" --windows windows --linux linux/mur-episode \
-            --game android/game.apk --beside android/beside.apk --server server/mur-server --out out --channel rust.json
+            --game android/game.apk --beside android/beside.apk --servers servers --out out --channel rust.json
       - name: Выпуск
         env:
           LATEST: ${{ inputs.latest }}

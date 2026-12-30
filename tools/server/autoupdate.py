@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import socket
@@ -33,8 +34,9 @@ from pathlib import Path
 
 REPOSITORY = "grikirster-stack/glitch-core"
 BINARY = "glitch-core.x86_64"
-# Так кончается имя архива с сервером на Rust: он есть только в выпусках игры на Rust.
-RUST_SERVER = "-server-linux-x86_64.tar.gz"
+# Так кончается имя архива с сервером на Rust под эту машину: x86_64 или aarch64 (Raspberry Pi).
+MACHINE = {"amd64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(), platform.machine())
+RUST_SERVER = f"-server-linux-{MACHINE}.tar.gz"
 # Каналы версий: «latest» — последний релиз, остальные — файл channels/<имя>.json в репозитории.
 CHANNELS = ("latest", "stable")
 CHANNEL_FORMAT = "glitch-channel/1"
@@ -159,7 +161,7 @@ def offline_reason(error):
 def latest_release():
     """Последний релиз. None — это уже игра на Rust: миру на Godot она не подходит."""
     release = fetch_json(f"https://api.github.com/repos/{REPOSITORY}/releases/latest")
-    is_rust = any(asset["name"].endswith(RUST_SERVER) for asset in release["assets"])
+    is_rust = any("-server-linux-" in asset["name"] for asset in release["assets"])
     return None if is_rust else release_of(release)
 
 
