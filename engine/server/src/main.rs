@@ -420,7 +420,11 @@ fn live(
                 }
                 News::Stowed(load) => {
                     if !load.from.is_empty() {
-                        let what = if load.is_back { "не забрали, он вернулся" } else { "в трюме" };
+                        let what = if load.is_back {
+                            "не забрали, он вернулся"
+                        } else {
+                            "в трюме"
+                        };
                         println!("СОЗВЕЗДИЕ: груз из мира «{}» — {what}", load.from);
                     }
                     record(hall, vault, "груз котолёта пришёл", now);
@@ -442,12 +446,16 @@ fn live(
             }
         }
         if let Some(links) = links.as_deref_mut() {
-            if let Some(Beat { sisters, loads }) = links.step(hall.players(), now, clock) {
+            if let Some(Beat { sisters, loads }) = links.step(&hall.at_home(), now, clock) {
                 hall.show_worlds(sisters);
                 loads.into_iter().for_each(|load| hall.stow(load));
             }
             // Мир с грузом записан — записи о грузе больше не нужны.
-            let written = if loads.is_empty() { None } else { vault.written() };
+            let written = if loads.is_empty() {
+                None
+            } else {
+                vault.written()
+            };
             match written {
                 Some(Ok(())) => loads.drain(..).for_each(|load| links.done(&load)),
                 // Записи остаются: после перезапуска груз найдётся.

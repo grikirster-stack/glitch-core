@@ -111,14 +111,15 @@ impl GameWorld {
     /// Что сделает E у ящика (`Voyage.hold_hint`).
     pub(super) fn hold_words(&self) -> String {
         let held = self.bag.selected_stack();
+        let row = self.voyage.hold_of(self.uid);
         let name = |stack: &Stack| self.catalog.item_name(stack.item);
-        if !held.is_empty() {
-            return match self.unshipped(held.item) {
-                Some(why) => why.into(),
-                None => format!("[E] — положить в трюм: {} ×{}", name(&held), held.count),
-            };
+        match self.unshipped(held.item) {
+            _ if held.is_empty() => {}
+            None => return format!("[E] — положить в трюм: {} ×{}", name(&held), held.count),
+            Some(why) if row.is_empty() => return why.into(),
+            Some(_) => {}
         }
-        match self.voyage.hold_of(self.uid) {
+        match row {
             [] => "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E".into(),
             [one] => format!("[E] — забрать из трюма: {} ×{}", name(one), one.count),
             many => {
@@ -129,20 +130,20 @@ impl GameWorld {
         }
     }
 
-    /// E у ящика: с вещью в лапе — положить её стопку, с пустой лапой — забрать всё.
+    /// E у ящика: с вещью в лапе — положить её стопку, с пустой лапой — забрать всё. В лапе то, чего к соседям не
+    /// возят, — груз отдадут и так: в «Космосклоне» подарками новичкам занят весь быстрый ряд, и пустой лапы там нет.
     pub(in crate::world) fn use_hold(&mut self) -> String {
-        if self.bag.selected_stack().is_empty() {
-            self.unload_hold()
-        } else {
-            self.load_hold()
+        let held = self.bag.selected_stack();
+        let has_cargo = !self.voyage.hold_of(self.uid).is_empty();
+        match self.unshipped(held.item) {
+            _ if held.is_empty() => self.unload_hold(),
+            None => self.load_hold(held),
+            Some(_) if has_cargo => self.unload_hold(),
+            Some(why) => why.into(),
         }
     }
 
-    fn load_hold(&mut self) -> String {
-        let held = self.bag.selected_stack();
-        if let Some(why) = self.unshipped(held.item) {
-            return why.into();
-        }
+    fn load_hold(&mut self, held: Stack) -> String {
         let mut row = self.voyage.hold_of(self.uid).to_vec();
         row.resize(row.len().max(SLOTS), Stack::EMPTY);
         let left = stow(&self.catalog, &mut row, held);
@@ -182,8 +183,12 @@ impl GameWorld {
     /// Груз этого котика прилетел или вернулся с дороги. Чего в этом мире нет, того не берут.
     pub fn stow_cargo(&mut self, uid: i64, cargo: &[Stack]) {
         let mut row = self.voyage.hold_of(uid).to_vec();
-        let known = cargo.iter().filter(|stack| self.catalog.can_order(stack.item));
-        for &stack in known.filter(|stack| !stack.item.is_own() && !stack.is_empty()) {
+        let known = cargo
+            .iter()
+            .filter(|stack| self.catalog.can_order(stack.item));
+        for stack in known.filter(|stack| !stack.item.is_own() && !stack.is_empty()) {
+            // Семечко помнит своё дерево и здесь, а у прочих вещей памяти нет, что бы ни написали в записи.
+            let stack = stack_of(stack.item.0.into(), stack.count.into(), stack.dna);
             let whole = u32::from(self.catalog.item(stack.item).stack).max(1);
             let more = stack.count.div_ceil(whole) as usize;
             row.resize(row.len() + more, Stack::EMPTY);

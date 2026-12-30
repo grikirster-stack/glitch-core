@@ -269,6 +269,12 @@ impl Hall {
         }
     }
 
+    /// Кто сейчас играет здесь и никуда не летит.
+    pub fn at_home(&self) -> Vec<i64> {
+        let guests = self.guests.iter().filter(|guest| !guest.flies);
+        guests.map(|guest| guest.uid).collect()
+    }
+
     /// Положить груз с рейса в трюм его хозяину. При гостях он ложится ходом, а без них — сразу.
     pub fn stow(&mut self, load: Load) {
         if self.host.is_asleep() {

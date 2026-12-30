@@ -725,8 +725,8 @@ impl Port {
                 _ => {}
             }
         }
-        let players = self.hall.players();
-        if let Some(Beat { sisters, loads }) = self.links.step(players, now(), clock) {
+        let home = self.hall.at_home();
+        if let Some(Beat { sisters, loads }) = self.links.step(&home, now(), clock) {
             self.hall.show_worlds(sisters);
             loads.into_iter().for_each(|load| self.hall.stow(load));
         }
@@ -838,6 +838,9 @@ fn a_cat_flies_from_one_server_to_another() {
     let mut said = there.said.iter();
     assert!(said.any(|line| line.contains("твой груз: 1 стопка")));
     let mut left = std::fs::read_dir(folder.join("rust/cargo/kosmosklon")).unwrap();
-    assert!(left.next().is_none(), "груз забрали, и записи о нём больше нет");
+    assert!(
+        left.next().is_none(),
+        "груз забрали, и записи о нём больше нет"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }

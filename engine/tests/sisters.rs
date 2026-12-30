@@ -352,9 +352,26 @@ fn a_hold_carries_what_the_backpack_cannot() {
         said
     };
     give(&mut world, Stack::EMPTY);
-    assert_eq!(words(&mut world), "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E");
+    assert_eq!(
+        words(&mut world),
+        "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E"
+    );
+    // Подарок новичкам отсюда не вывозят, и из рюкзака он не ушёл.
+    give(&mut world, Stack::new(Item::LAMP, 2));
+    assert_eq!(
+        words(&mut world),
+        "Это мир дарит новичкам — отсюда его не вывозят."
+    );
+    press(&mut world);
+    world.pass_turn(0);
+    assert_eq!(world.bag.count_of(Item::LAMP), 2);
+    world.share_turn();
+    assert!(world.voyage.hold_of(MURA).is_empty());
     give(&mut world, Stack::new(Item::RUBBER, 6));
-    assert_eq!(words(&mut world), "[E] — положить в трюм: Резиновый блок ×6");
+    assert_eq!(
+        words(&mut world),
+        "[E] — положить в трюм: Резиновый блок ×6"
+    );
     let said = press(&mut world);
     let packed = "В трюме: Резиновый блок ×6. Полетишь в другой мир — груз полетит с тобой.";
     assert!(has(&said, packed), "{said:?}");
@@ -364,25 +381,34 @@ fn a_hold_carries_what_the_backpack_cannot() {
     }
     give(&mut world, Stack::new(Item::LOG, 8));
     let said = press(&mut world);
-    assert!(has(&said, "Трюм полон: 4 стопки. Забери что-нибудь — E с пустой лапой."), "{said:?}");
+    assert!(
+        has(
+            &said,
+            "Трюм полон: 4 стопки. Забери что-нибудь — E с пустой лапой."
+        ),
+        "{said:?}"
+    );
     give(&mut world, Stack::new(Item::RUBBER, 3));
     press(&mut world);
-    assert_eq!(world.voyage.hold_of(MURA)[0], Stack::new(Item::RUBBER, 9), "та же вещь докладывается");
-    // Подарок новичкам отсюда не вывозят, и из рюкзака он не ушёл.
-    give(&mut world, Stack::new(Item::LAMP, 2));
-    assert_eq!(words(&mut world), "Это мир дарит новичкам — отсюда его не вывозят.");
-    press(&mut world);
-    world.pass_turn(0);
-    assert_eq!(world.bag.count_of(Item::LAMP), 2);
-    world.share_turn();
-    assert!(world.voyage.hold_of(PUSHOK).is_empty(), "у Пушка свой отсек");
+    assert_eq!(
+        world.voyage.hold_of(MURA)[0],
+        Stack::new(Item::RUBBER, 9),
+        "та же вещь докладывается"
+    );
+    assert!(
+        world.voyage.hold_of(PUSHOK).is_empty(),
+        "у Пушка свой отсек"
+    );
 
     // Отсек живёт в файле мира, а с пустой лапой всё возвращается в рюкзак.
     let saved = decode(&encode(&world.save())).unwrap();
     let back = GameWorld::open(saved, PLAYER).unwrap();
     assert_eq!(back.voyage.hold_of(MURA), world.voyage.hold_of(MURA));
-    give(&mut world, Stack::EMPTY);
-    assert_eq!(words(&mut world), "[E] — забрать из трюма всё: 4 стопки");
+    // С подарком в лапе тоже: им бывает занят весь быстрый ряд.
+    for held in [Stack::EMPTY, Stack::new(Item::LAMP, 2)] {
+        give(&mut world, held);
+        assert_eq!(words(&mut world), "[E] — забрать из трюма всё: 4 стопки");
+    }
     let said = press(&mut world);
     assert!(has(&said, "Из трюма — всё тебе: 4 стопки."), "{said:?}");
     assert!(world.voyage.hold_of(MURA).is_empty());
@@ -391,7 +417,10 @@ fn a_hold_carries_what_the_backpack_cannot() {
     give(&mut world, Stack::new(Item::RUBBER, 6));
     press(&mut world);
     give(&mut world, Stack::EMPTY);
-    assert_eq!(words(&mut world), "[E] — забрать из трюма: Резиновый блок ×6");
+    assert_eq!(
+        words(&mut world),
+        "[E] — забрать из трюма: Резиновый блок ×6"
+    );
     stand(&mut world, 0, 10);
     turn(&mut world, Vec::new(), &[0]);
     live(&mut world, 13.2);
@@ -410,12 +439,18 @@ fn a_hold_carries_what_the_backpack_cannot() {
     assert_eq!(world.voyage.hold_of(MURA), cargo, "чужие блоки не берут");
     let crossings = vec![join(&world, MURA, "Мура")];
     let said = turn(&mut world, crossings, &[]);
-    assert!(!said.iter().any(is_cargo), "мира у вошедшего ещё нет, и слова пропали бы");
+    assert!(
+        !said.iter().any(is_cargo),
+        "мира у вошедшего ещё нет, и слова пропали бы"
+    );
     let news = "В трюме котолёта твой груз: 1 стопка. Зайди в кабину — E у ящика «Трюм».";
     let said = live(&mut world, 2.1);
     let told = said.iter().filter(|line| *line == news).count();
     assert_eq!(told, 1, "{said:?}");
-    assert!(!live(&mut world, 3.).iter().any(is_cargo), "второй раз не говорят");
+    assert!(
+        !live(&mut world, 3.).iter().any(is_cargo),
+        "второй раз не говорят"
+    );
 }
 
 #[test]

@@ -259,7 +259,12 @@ fn hold(canvas: &mut Canvas, at: (i32, i32), stacks: &[Rc<Image>]) {
     canvas.bars(at, &chest);
     if stacks.is_empty() {
         // Пустая рамка: сюда что-то положат.
-        let frame = [(5, -46, 6, 1), (5, -41, 6, 1), (5, -45, 1, 4), (10, -45, 1, 4)];
+        let frame = [
+            (5, -46, 6, 1),
+            (5, -41, 6, 1),
+            (5, -45, 1, 4),
+            (10, -45, 1, 4),
+        ];
         canvas.bars(at, &frame.map(|(x, y, w, h)| (x, y, w, h, METAL)));
     }
     for (i, image) in (0..4).zip(stacks) {

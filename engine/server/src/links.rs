@@ -32,8 +32,10 @@ const STALE: i64 = 12;
 /// Рейс старше стольких секунд уже никто не ждёт. Чужие забытые стираем раз в минуту.
 const FLIGHT: i64 = 180;
 const SWEEP: f64 = 60.0;
-/// Груз ждёт столько секунд. Мир прилёта молчит столько же — груз возвращается.
+/// Груз ждёт столько секунд. Мир прилёта молчит столько же — груз возвращается. А если котик уже дома, хватит и этих:
+/// живой мир забирает груз за один `BEAT`.
 const WAITS: i64 = 12 * 3600;
+const HASTE: i64 = 20;
 /// Записей с грузом для одного мира и вещей в стопке — не больше.
 const LOADS: usize = 64;
 const COUNT: i64 = 999;
@@ -217,21 +219,22 @@ impl Links {
     }
 
     /// Прошёл шаг. Раз в три секунды — своя карточка и ответ: какие соседи есть, по алфавиту их имён, и какой груз сюда
-    /// прилетел. `clock` — секунды с запуска: часы системы переводят.
-    pub fn step(&mut self, players: usize, now: i64, clock: f64) -> Option<Beat> {
+    /// прилетел или вернулся. `home` — котики, которые играют здесь и никуда не летят. `clock` — секунды с запуска: часы
+    /// системы переводят.
+    pub fn step(&mut self, home: &[i64], now: i64, clock: f64) -> Option<Beat> {
         if clock < self.next {
             return None;
         }
         self.next = clock + BEAT;
         // Не записалось — попробуем в следующий раз, а соседи пока решат, что мир уснул.
-        let _ = self.write(players, now);
-        let own = self.own.id;
-        let mut loads = self.claim(own, false, |_| true);
+        let _ = self.write(home.len(), now);
         if clock >= self.sweep {
             self.sweep = clock + SWEEP;
             self.forget(now);
-            loads.extend(self.reclaim(now));
         }
+        let own = self.own.id;
+        let mut loads = self.claim(own, false, |_| true);
+        loads.extend(self.reclaim(home, now));
         let sisters = self.neighbours(now);
         Some(Beat { sisters, loads })
     }
@@ -312,7 +315,10 @@ impl Links {
         let mut load = Variant::Dictionary(Default::default());
         load.set("uid", uid);
         load.set("name", self.own.name.as_str());
-        load.set("items", departure.cargo.iter().map(line).collect::<Variant>());
+        load.set(
+            "items",
+            departure.cargo.iter().map(line).collect::<Variant>(),
+        );
         load.set("t", now);
         // «+» в имени мира не бывает: по нему возврат узнаёт свой груз.
         let name = format!("{uid}+{}+{now}.json", self.own.id.as_str());
@@ -345,32 +351,44 @@ impl Links {
             Some(claimed)
         });
         let paths: Vec<PathBuf> = paths.filter(|path| !self.taken.contains(path)).collect();
-        let loads = paths.into_iter().filter_map(|path| Load::read(path, is_back));
+        let loads = paths
+            .into_iter()
+            .filter_map(|path| Load::read(path, is_back));
         let loads: Vec<Load> = loads.collect();
         let paths = loads.iter().filter_map(|load| load.path.clone());
         self.taken.extend(paths);
         loads
     }
 
-    /// Груз отсюда, который не забрали: тот мир двенадцать часов не подаёт признаков жизни.
-    fn reclaim(&mut self, now: i64) -> Vec<Load> {
-        let ships = fs::read_dir(self.folder.join("cargo")).into_iter().flatten();
+    /// Груз отсюда, который не забрали: тот мир двенадцать часов не подаёт признаков жизни, или котик туда не долетел и
+    /// снова играет дома.
+    fn reclaim(&mut self, home: &[i64], now: i64) -> Vec<Load> {
+        let ships = fs::read_dir(self.folder.join("cargo"))
+            .into_iter()
+            .flatten();
         let ships = ships.filter_map(|ship| ship.ok()?.file_name().into_string().ok());
         let ships = ships.filter_map(|ship| WorldId::named(&ship));
         let ships: Vec<WorldId> = ships.filter(|&ship| ship != self.own.id).collect();
         let own = self.own.id;
-        let is_stale = |name: &str| {
-            let mut parts = name.trim_end_matches(".json").split('+').skip(1);
+        // «<номер профиля>+<мир отлёта>+<время>.json».
+        let is_due = |name: &str, is_gone: bool| {
+            let mut parts = name.trim_end_matches(".json").split('+');
+            let uid = parts.next().and_then(|uid| uid.parse::<i64>().ok());
             let is_ours = parts.next() == Some(own.as_str());
             let since = parts.next().and_then(|since| since.parse::<i64>().ok());
-            is_ours && since.is_some_and(|since| now - since >= WAITS)
+            let waits = now - since.unwrap_or(now);
+            let is_home = uid.is_some_and(|uid| home.contains(&uid));
+            is_ours && (is_home && waits >= HASTE || is_gone && waits >= WAITS)
         };
         let mut loads = Vec::new();
         for ship in ships {
-            let card = self.folder.join("worlds").join(format!("{}.json", ship.as_str()));
+            let card = self
+                .folder
+                .join("worlds")
+                .join(format!("{}.json", ship.as_str()));
             let seen = read_card(&card, ship.as_str()).map_or(0, |(_, at)| at);
             let is_gone = now - seen >= WAITS;
-            loads.extend(self.claim(ship, true, |name| is_gone && is_stale(name)));
+            loads.extend(self.claim(ship, true, |name| is_due(name, is_gone)));
         }
         loads
     }
@@ -424,19 +442,19 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         let now = crate::unix_now();
         let mut home = Links::open(&folder, own("home", "Мурград", Biome::Meadow, 1), now).unwrap();
-        assert!(home.step(2, now, 0.).unwrap().sisters.is_empty());
+        assert!(home.step(&[1, 2], now, 0.).unwrap().sisters.is_empty());
         let mut snow =
             Links::open(&folder, own("snow", "Космосклон", Biome::Snow, 2), now).unwrap();
-        assert!(home.step(2, now, 1.).is_none(), "ещё рано");
+        assert!(home.step(&[1, 2], now, 1.).is_none(), "ещё рано");
 
-        let seen = home.step(2, now, 3.).unwrap().sisters;
+        let seen = home.step(&[1, 2], now, 3.).unwrap().sisters;
         assert_eq!(seen.len(), 1);
         let there = &seen[0];
         assert_eq!((there.id.as_str(), &*there.name), ("snow", "Космосклон"));
         assert_eq!((there.biome, there.port, there.seats), (Biome::Snow, 2, 8));
         assert_eq!(there.hosts, ["snow.example.org:51164"]);
         assert_eq!(there.shut(1), None);
-        assert_eq!(snow.step(0, now, 0.).unwrap().sisters[0].players, 2);
+        assert_eq!(snow.step(&[], now, 0.).unwrap().sisters[0].players, 2);
 
         // Рейс ждут только там, куда он летит, и один раз.
         let to_snow = Departure {
@@ -480,7 +498,8 @@ mod tests {
         let open = |own: Own| Links::open(&folder, own, now).unwrap();
         let home_card = own("home", "Мурград", Biome::Meadow, 1);
         let snow_card = own("snow", "Космосклон", Biome::Snow, 2);
-        let mut home = open(home_card.clone());
+        let snow_id = snow_card.id;
+        let mut home = open(home_card);
         let mut snow = open(snow_card.clone());
         // Семечко помнит своё дерево и в другом мире.
         let seed = Stack::with_dna(Item::SEED_APPLE, 2, 0x7fff_ffff_ffff);
@@ -490,34 +509,47 @@ mod tests {
             cargo: vec![Stack::new(Item::RUBBER, 6), seed],
         };
         home.ship(77, &departure, now).unwrap();
-        assert!(home.step(0, now, 0.).unwrap().loads.is_empty());
-        let loads = snow.step(0, now, 0.).unwrap().loads;
+        assert!(home.step(&[], now, 0.).unwrap().loads.is_empty());
+        let loads = snow.step(&[], now, 0.).unwrap().loads;
         let [load] = &loads[..] else {
             panic!("{loads:?}");
         };
-        assert_eq!((load.uid, &*load.from, load.is_back), (77, "Мурград", false));
+        assert_eq!(
+            (load.uid, &*load.from, load.is_back),
+            (77, "Мурград", false)
+        );
         assert_eq!(load.cargo, departure.cargo);
         // Пока мир не записан, запись цела, но второй раз её не отдают. Упал сервер — она найдётся снова.
-        assert!(snow.step(0, now, 3.).unwrap().loads.is_empty());
+        assert!(snow.step(&[], now, 3.).unwrap().loads.is_empty());
         let mut snow = open(snow_card.clone());
-        let again = snow.step(0, now, 0.).unwrap().loads;
+        let again = snow.step(&[], now, 0.).unwrap().loads;
         assert_eq!(again.len(), 1);
         snow.done(&again[0]);
         let mut snow = open(snow_card);
-        assert!(snow.step(0, now, 0.).unwrap().loads.is_empty());
+        assert!(snow.step(&[], now, 0.).unwrap().loads.is_empty());
 
         // Тот мир замолчал: через двенадцать часов груз возвращается, но только свой.
         home.ship(77, &departure, now).unwrap();
         snow.sleep();
-        let mut early = home.step(0, now + WAITS - 1, 60.).unwrap().loads;
-        assert!(early.is_empty());
+        let mut back = home.step(&[78], now + WAITS - 1, 60.).unwrap().loads;
+        assert!(back.is_empty());
         let mut other = open(own("yard", "Двор", Biome::Mountains, 3));
-        assert!(other.step(0, now + WAITS, 0.).unwrap().loads.is_empty());
-        early = home.step(0, now + WAITS, 120.).unwrap().loads;
-        assert_eq!((early.len(), early[0].is_back), (1, true));
-        assert_eq!(early[0].cargo, departure.cargo);
-        home.done(&early[0]);
-        assert!(fs::read_dir(home.cargo(snow.own.id)).unwrap().next().is_none());
+        assert!(other.step(&[77], now + WAITS, 0.).unwrap().loads.is_empty());
+        back = home.step(&[], now + WAITS, 120.).unwrap().loads;
+        assert_eq!((back.len(), back[0].is_back), (1, true));
+        assert_eq!(back[0].cargo, departure.cargo);
+        home.done(&back[0]);
+        let is_empty = |links: &Links| fs::read_dir(links.cargo(snow_id)).unwrap().next().is_none();
+        assert!(is_empty(&home));
+
+        // Котик не долетел и снова дома: груз возвращается сразу, как станет ясно, что его там не взяли.
+        home.ship(77, &departure, now).unwrap();
+        back = home.step(&[77], now + HASTE - 1, 180.).unwrap().loads;
+        assert!(back.is_empty());
+        back = home.step(&[77], now + HASTE, 183.).unwrap().loads;
+        assert_eq!((back.len(), back[0].uid), (1, 77));
+        home.done(&back[0]);
+        assert!(is_empty(&home));
 
         // Живой мир свой груз не отдаёт, а переполненный ящик новый не берёт.
         for n in 0..LOADS as i64 {
@@ -525,9 +557,9 @@ mod tests {
         }
         assert!(home.ship(99, &departure, now).is_err());
         let later = now + 2 * WAITS;
-        snow.step(0, later, 100.);
+        snow.step(&[], later, 100.);
         home.ship(99, &departure, now).unwrap();
-        assert!(home.step(0, later, 240.).unwrap().loads.is_empty());
+        assert!(home.step(&[], later, 240.).unwrap().loads.is_empty());
         let _ = fs::remove_dir_all(&folder);
     }
 

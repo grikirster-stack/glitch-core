@@ -663,7 +663,9 @@ impl Item {
 
     /// Как вещь зовут в файлах: номер у неё в каждой сборке мог быть свой, а имя одно.
     pub fn key(self) -> &'static str {
-        ids::ITEMS.get(usize::from(self.0)).unwrap_or(&ids::ITEMS[0])
+        ids::ITEMS
+            .get(usize::from(self.0))
+            .unwrap_or(&ids::ITEMS[0])
     }
 
     /// Свой блок мира сервера.
