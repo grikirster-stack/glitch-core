@@ -299,7 +299,7 @@ impl Scene {
             }
         }
         let Area(x, y, wide, tall) = plan.line(RECENT - 1);
-        let first = x + text::width(HEARD_NO_MORE, plan.big) + 6;
+        let first = x + text::width(self.lang.text(HEARD_NO_MORE), plan.big) + 6;
         let room = (x + wide - first) / UNHEARD as i32;
         for (i, &uid) in self.unheard.keys().take(UNHEARD).enumerate() {
             let area = Area(first + i as i32 * room, y, room - 4, tall);
@@ -332,7 +332,7 @@ impl Scene {
             Spot::Close => self.close_window(),
             // С клавиатурой набирают на ней, остальным нужны клавиши на экране.
             Spot::Field if by_mouse => {}
-            Spot::Field => panel.keys = panel.keys.or(Some(false)),
+            Spot::Field => panel.keys = panel.keys.or(Some(self.lang.is_latin())),
             Spot::Send => self.send_text(),
             Spot::Phrase(i) => {
                 self.say_phrase(i);
@@ -435,19 +435,21 @@ impl Scene {
         let plan = self.chat_plan();
         let (big, Area(x, y, wide, tall)) = (plan.big, plan.frame);
         crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
-        canvas.label(plan.field.0, plan.close.1 + 2 * big, big + 1, "Чат", TITLE);
-        let hint = match self.device {
+        let head = self.lang.text("Чат");
+        canvas.label(plan.field.0, plan.close.1 + 2 * big, big + 1, head, TITLE);
+        let hint = self.tell(match self.device {
             Device::Keys if self.why_silent(Mode::Text).is_none() => {
                 "Enter - сказать, Esc - закрыть"
             }
             Device::Keys => "Esc - закрыть",
             _ => "",
-        };
-        let right = plan.close.0 - 8 - text::width(hint, 1);
-        canvas.label(right, plan.close.1 + 4, 1, hint, DIM);
+        });
+        let right = plan.close.0 - 8 - text::width(&hint, 1);
+        canvas.label(right, plan.close.1 + 4, 1, &hint, DIM);
         if let Some(why) = self.why_silent(Mode::Text) {
             let Area(x, y, _, tall) = plan.field;
-            canvas.label(x, y + (tall - 7 * big) / 2, big, why, WARN);
+            let room = plan.send.0 + plan.send.2 - x;
+            canvas.say((x, y + (tall - 7 * big) / 2), big, room, why, WARN);
         }
         for (spot, area) in self.chat_spots() {
             let is_hot = self.is_hot() && area.holds(self.cursor());
@@ -472,7 +474,9 @@ impl Scene {
         let plan = self.chat_plan();
         let Area(x, y, cell, tall) = plan.phrase;
         let wide = plan.step.0 * (COLUMNS as i32 - 1) + cell;
-        let ask = format!("Жалоба на игрока {}. Что случилось?", accused.nick);
+        // Имя вставляем в готовый перевод: само оно не ключ словаря.
+        let ask = self.lang.text("Жалоба на игрока %s. Что случилось?");
+        let ask = ask.replacen("%s", &accused.nick, 1);
         let mut rows = wrap(&ask, text::fit(wide / plan.big));
         rows.truncate(2);
         let line = 7 * plan.big + 2;
@@ -489,7 +493,7 @@ impl Scene {
         crate::title::panel(canvas, (x, y, wide, tall), EDGE, CELL);
         let top = y + (tall - 7 * big) / 2;
         if panel.text.is_empty() {
-            return canvas.label(x + 7, top, big, "Напиши друзьям…", DIM);
+            return canvas.say((x + 7, top), big, wide - 14, "Напиши друзьям…", DIM);
         }
         let room = text::fit((wide - 20) / big);
         let extra = panel.text.chars().count().saturating_sub(room);
@@ -501,29 +505,30 @@ impl Scene {
         let big = self.chat_plan().big;
         let Area(x, y, wide, tall) = area;
         crate::title::control(canvas, (x, y, wide, tall), is_hot);
-        let letter = |letter: char| letter.to_string();
+        let said = |words: &'static str| self.lang.text(words).to_owned();
         let words = match spot {
-            Spot::Close if self.phone => "Закрыть".into(),
+            Spot::Close if self.phone => said("Закрыть"),
             Spot::Close => "×".into(),
-            Spot::Send => "Сказать".into(),
-            Spot::Phrase(i) => PHRASES[i].into(),
-            Spot::Mute(_) => "не слушать".into(),
-            Spot::Report(_) => "жалоба".into(),
-            Spot::Reason(reason) => reason.label().into(),
-            Spot::Spare => "Не жаловаться".into(),
+            Spot::Send => said("Сказать"),
+            Spot::Phrase(i) => said(PHRASES[i]),
+            Spot::Mute(_) => said("не слушать"),
+            Spot::Report(_) => said("жалоба"),
+            Spot::Reason(reason) => said(reason.label()),
+            Spot::Spare => said("Не жаловаться"),
             Spot::Listen(uid) => {
                 let nick = &self.unheard[&uid];
                 format!("{} ×", text::cut(nick, text::fit((wide - 8) / big) - 2))
             }
-            Spot::Key(' ') => "Пробел".into(),
-            Spot::Key(key) => letter(key),
-            Spot::Erase => "Стереть".into(),
+            Spot::Key(' ') => said("Пробел"),
+            // Буквы и «АБВ» — сами клавиши, а не слова.
+            Spot::Key(key) => key.to_string(),
+            Spot::Erase => said("Стереть"),
             Spot::Alphabet => {
                 let panel = self.chat_panel.as_ref();
                 let is_latin = panel.and_then(|panel| panel.keys) == Some(true);
                 if is_latin { "АБВ" } else { "ABC" }.into()
             }
-            Spot::Back => "Фразы".into(),
+            Spot::Back => said("Фразы"),
             Spot::Field => String::new(),
         };
         let ink = match spot {
@@ -531,8 +536,8 @@ impl Scene {
             Spot::Send => GOOD,
             _ => TEXT,
         };
-        // Длинной фразе под палец нужны две строки.
-        let rows = wrap(&words, text::fit((wide - 6) / big));
+        // Длинной фразе под палец нужны две строки, а длинному переводу — буквы помельче.
+        let (big, rows) = text::settle(&words, big, (wide - 6, tall));
         let line = 7 * big + 2;
         let top = y + (tall - rows.len() as i32 * line + 2) / 2;
         for (i, row) in (0..).zip(&rows) {
@@ -561,7 +566,7 @@ impl Scene {
         if self.has_unheard() {
             let Area(x, y, _, tall) = plan.line(RECENT - 1);
             let top = y + (tall - 7 * plan.big) / 2;
-            canvas.label(x, top, plan.big, HEARD_NO_MORE, DIM);
+            canvas.label(x, top, plan.big, self.lang.text(HEARD_NO_MORE), DIM);
         }
     }
 }

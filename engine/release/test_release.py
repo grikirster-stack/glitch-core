@@ -78,7 +78,7 @@ class Notes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             made = {path.name for path in make(Path(folder))}
         named = set(re.findall(r"`(mur-glitch-v[^`]+)`", text))
-        self.assertEqual(len(named), 5)
+        self.assertEqual(len(named), 6)
         self.assertLessEqual(named, made)
 
 
@@ -88,12 +88,14 @@ def make(folder):
     windows.mkdir()
     for name in ["mur-episode.exe", "THIRD_PARTY.txt", "Meeting.mgw"]:
         (windows / name).write_text(name)
+    (folder / "mur-episode").write_text("linux")
     (folder / "game.apk").write_text("на место старой")
     (folder / "beside.apk").write_text("рядом")
     (folder / "mur-server").write_text("server")
     release.pack(argparse.Namespace(
-        repo="grikirster-stack/glitch-core", version="0.94.3", windows=windows, game=folder / "game.apk",
-        beside=folder / "beside.apk", server=folder / "mur-server", out=folder / "out", channel=folder / "rust.json"))
+        repo="grikirster-stack/glitch-core", version="0.94.3", windows=windows, linux=folder / "mur-episode",
+        game=folder / "game.apk", beside=folder / "beside.apk", server=folder / "mur-server", out=folder / "out",
+        channel=folder / "rust.json"))
     return sorted((folder / "out").iterdir())
 
 
@@ -102,15 +104,19 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             files = {path.name: path for path in make(folder)}
-            self.assertEqual(len(files), 7)
+            self.assertEqual(len(files), 8)
             for end, program in {"x86_64": release.OLD_PROGRAM, "update": release.PROGRAM}.items():
                 with zipfile.ZipFile(files[f"mur-glitch-v0.94.3-windows-{end}.zip"]) as archive:
                     self.assertEqual(sorted(archive.namelist()), ["THIRD_PARTY.txt", program])
                     self.assertEqual(archive.read(program), b"mur-episode.exe")
+            with zipfile.ZipFile(files["mur-glitch-v0.94.3-linux.zip"]) as archive:
+                rights = {entry.filename: entry.external_attr >> 16 & 0o777 for entry in archive.infolist()}
+                self.assertEqual(rights, {release.LINUX_PROGRAM: 0o755, "THIRD_PARTY.txt": 0o644})
+                self.assertEqual(archive.read(release.LINUX_PROGRAM), b"linux")
             with tarfile.open(files["mur-glitch-v0.94.3-server-linux-x86_64.tar.gz"]) as archive:
                 self.assertEqual([(entry.name, entry.mode) for entry in archive], [("mur-server", 0o755)])
             sums = files["SHA256SUMS.txt"].read_text("utf-8").splitlines()
-            self.assertEqual(len(sums), 6)
+            self.assertEqual(len(sums), 7)
             for line in sums:
                 digest, name = line.split("  ")
                 self.assertEqual(digest, hashlib.sha256(files[name].read_bytes()).hexdigest())
@@ -118,7 +124,8 @@ class Files(unittest.TestCase):
             news = json.loads((folder / "rust.json").read_text("utf-8"))
             self.assertEqual((news["format"], news["channel"], news["build"]), (release.FORMAT, "rust", "v0.94.3"))
             self.assertTrue(news["page"].endswith("/releases/tag/v0.94.3"))
-            ends = {"windows": "windows-update.zip", "android": "android-beside.apk", "android-game": "android.apk"}
+            ends = {"windows": "windows-update.zip", "linux": "linux.zip", "android": "android-beside.apk",
+                    "android-game": "android.apk"}
             self.assertEqual(set(news["files"]), set(ends))
             for build, end in ends.items():
                 file = news["files"][build]
@@ -170,7 +177,8 @@ class Files(unittest.TestCase):
         tag, name = address.rsplit("/", 2)[1:]
         self.assertIn(f"CHANNEL_TAG: {tag}\n", workflow)
         self.assertIn(f"--channel {name}", workflow)
-        self.assertIn(f'const PROGRAM: &str = "{release.PROGRAM}";', update)
+        self.assertIn(f'"linux" => "{release.LINUX_PROGRAM}"', update)
+        self.assertIn(f'_ => "{release.PROGRAM}"', update)
         self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)
 
 

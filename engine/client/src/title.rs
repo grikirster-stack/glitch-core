@@ -1133,9 +1133,9 @@ impl App {
                 self.press_update();
             }
             Name => {
-                menu.editor = Some(name::Editor::new(
-                    self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
-                ));
+                let nick = self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK);
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                menu.editor = Some(name::Editor::new(nick, lang));
             }
             Random | Reset | Part(_) => {
                 let mut look = self.profile.look;

@@ -1,6 +1,6 @@
 //! Имя котика и номер мастерской. Раскладка общая для пальца, мыши и рамки геймпада.
 use super::{centered, panel, Rect, BACKGROUND as BACK, BORDER, GOLD, INK, MINT, TEXT};
-use crate::{render::Canvas, text, Action};
+use crate::{render::Canvas, text, tr::Lang, Action};
 use mur_glitch_core::chat;
 
 const LIMIT: usize = 16;
@@ -28,26 +28,28 @@ pub(crate) struct Editor {
 }
 
 impl Editor {
-    pub(super) fn new(current: &str) -> Self {
+    pub(super) fn new(current: &str, lang: Lang) -> Self {
+        let latin = lang.is_latin();
         Self {
             name: current.trim().chars().take(LIMIT).collect(),
             seed: false,
             replace: true,
-            latin: false,
+            latin,
+            // Рамка геймпада встаёт на первую букву азбуки: «А» или «A».
             row: 2,
-            col: 3, // А
+            col: if latin { 0 } else { 3 },
             hint: None,
         }
     }
 
-    pub(crate) fn workshop(text: &str) -> Self {
+    pub(crate) fn workshop(text: &str, lang: Lang) -> Self {
         Self {
             // В атласе бывает длинный номер из готового сохранения.
             name: text.to_owned(),
             seed: true,
             row: 0,
             col: 0,
-            ..Self::new("")
+            ..Self::new("", lang)
         }
     }
 
@@ -84,14 +86,18 @@ impl Editor {
         let (x, y, w, h) = self.area(row, col);
         let (on, pressed) = state;
         let size = if row == LAST { 2 } else { 3 };
+        // Буквы на клавишах — не слова, остальное подписано на языке игрока.
+        let is_word = row == LAST && label != "АБВ";
+        let label = if is_word { c.lang.text(label) } else { label };
+        let (size, label) = text::squeeze(label, size, w - 6);
         if row == LAST && col == FOOT.len() - 1 {
-            super::wide_button(c, (x, y, w, h), label, true, super::primary(on, pressed));
+            super::wide_button(c, (x, y, w, h), &label, true, super::primary(on, pressed));
             return;
         }
         let edge = if on { MINT } else { BORDER };
         panel(c, (x, y, w, h), edge, super::shade(on, pressed));
         let top = y + (h - 7 * size) / 2;
-        centered(c, x + w / 2, top, size, label, TEXT);
+        centered(c, x + w / 2, top, size, &label, TEXT);
     }
 
     pub(crate) fn draw(
@@ -114,7 +120,8 @@ impl Editor {
             "Как зовут котика?"
         });
         let color = if self.hint.is_some() { GOLD } else { MINT };
-        centered(c, 320, 13, 2, title, color);
+        let (size, title) = text::squeeze(c.lang.text(title), 2, 600);
+        centered(c, 320, 13 + (2 - size) * 7 / 2, size, &title, color);
         panel(c, (23, 38, 594, 44), BORDER, INK);
         c.rect(23, 80, 594, 2, MINT);
         // Ушастая мордочка у имени.
@@ -308,7 +315,7 @@ mod tests {
     #[test]
     fn the_atlas_may_have_a_longer_number_than_a_new_entry() {
         let old = i64::MAX.to_string();
-        let mut field = Editor::workshop(&old);
+        let mut field = Editor::workshop(&old, Lang::default());
         assert_eq!(field.name, old);
         assert!(matches!(field.type_char('\r'), Result::Cancel));
         field.type_char('\u{8}');
@@ -317,5 +324,59 @@ mod tests {
             field.type_char(ch);
         }
         assert_eq!(field.name, "012345678901");
+    }
+
+    /// Русские буквы на клавишах — русскому игроку, латинские — всем остальным, и рамка сразу стоит на «А».
+    #[test]
+    fn the_keys_start_with_the_letters_of_the_player() {
+        for (code, first) in [("ru", "А"), ("en", "A"), ("tr", "A"), ("id", "A")] {
+            let mut page = Editor::new("Мура", Lang::from_code(code));
+            assert!(matches!(page.press(), Result::Stay));
+            assert_eq!(page.name, first, "{code}");
+            let seed = Editor::workshop("", Lang::from_code(code));
+            assert_eq!(seed.latin, code != "ru", "{code}");
+        }
+    }
+
+    /// Имя котика и номер мастерской спрашивают на языке игрока. Буквы на клавишах и само имя остаются как есть.
+    #[test]
+    fn the_page_speaks_every_language() {
+        use crate::title::languages::{russian, LANGUAGES};
+        const SIZE: (i32, i32) = (640, 360);
+        let hints = [
+            "Нужно хотя бы два знака",
+            "По краям нужны буквы или цифры",
+            "Такое имя не подойдёт. Придумай другое",
+            "Начни с буквы или цифры",
+            "В номере до 12 знаков",
+            "В имени до 16 знаков",
+        ];
+        let hints = [None].into_iter().chain(hints.map(Some));
+        let mut dots = vec![0; (SIZE.0 * SIZE.1) as usize];
+        let start = dots.as_ptr() as usize;
+        for code in LANGUAGES {
+            let lang = Lang::from_code(code);
+            for hint in hints.clone() {
+                for mut page in [Editor::new("Мура", lang), Editor::workshop("мурр", lang)]
+                {
+                    page.hint = hint;
+                    page.latin ^= page.seed;
+                    let mut canvas = Canvas::new(&mut dots, SIZE);
+                    canvas.lang = lang;
+                    let labels = text::labels(|| page.draw(&mut canvas, false, None, false));
+                    let words = labels.iter().map(|label| label.words.as_str());
+                    let is_word = |words: &&str| {
+                        words.chars().count() > 1 && !["АБВ", page.name.as_str()].contains(words)
+                    };
+                    let left: Vec<_> = words
+                        .filter(is_word)
+                        .filter(|words| russian(words))
+                        .collect();
+                    assert!(left.is_empty(), "{code}: {left:?}");
+                    let clashes = text::clashes(&labels, start, SIZE);
+                    assert!(clashes.is_empty(), "{code}: {clashes:?}");
+                }
+            }
+        }
     }
 }

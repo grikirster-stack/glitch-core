@@ -296,3 +296,33 @@ fn the_bell_rings_for_a_far_call_and_opens_the_board() {
     tap_diary(&mut scene);
     assert_eq!(journal(&scene).shelf, Shelf::Diary);
 }
+
+/// Доска двора на языке игрока: работники, учёба, рыбки, ярмарка и ответы на покупки.
+#[test]
+fn the_board_speaks_every_language() {
+    use crate::scene::tests::proof::{proofread, Proof};
+    let begin = || farmer(Device::Keys);
+    proofread(Proof::new("farm"), begin, |scene, look| {
+        scene.open_desk(Desk::Fair);
+        for page in 0.. {
+            look(scene, &format!("page{page}"));
+            let Some(turn) = place(scene, Spot::Turn) else {
+                break;
+            };
+            let first = journal(scene).first;
+            click(scene, turn);
+            if journal(scene).first <= first {
+                break;
+            }
+        }
+        let lesson = find(scene, |row| matches!(row.deal, Some(Deal::Lesson { .. })));
+        push(scene, lesson);
+        look(scene, "lesson");
+        let join = find(scene, |row| row.deal == Some(Deal::Fair(FairAct::Join)));
+        push(scene, join);
+        look(scene, "join");
+        live(scene, 0.5);
+        scene.open_desk(Desk::Fair);
+        look(scene, "joined");
+    });
+}

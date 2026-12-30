@@ -2,16 +2,12 @@
 use super::{wide, Handle};
 use std::{
     ffi::OsString,
-    fs::File,
-    io::{self, Read},
     mem::size_of,
     os::windows::ffi::OsStringExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     ptr::{null, null_mut},
 };
 
-/// Мир с восемью краями занимает около мегабайта. Больше этого — не наш файл.
-const LARGEST: u64 = 64 << 20;
 const PATH_MAX: usize = 32 * 1024;
 
 #[link(name = "shell32")]
@@ -113,29 +109,8 @@ pub fn pick(window: Handle, [title, worlds, all]: [String; 3]) -> Option<PathBuf
     Some(OsString::from_wide(&path[..len]).into())
 }
 
-/// Байты файла и его имя. Из огромного берём столько, чтобы игра узнала в нём чужой.
-pub fn read(path: &Path) -> io::Result<(Vec<u8>, String)> {
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(LARGEST + 1)
-        .read_to_end(&mut bytes)?;
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    Ok((bytes, name.into_owned()))
-}
-
 #[test]
 fn the_structure_is_the_one_windows_expects() {
     let expected = if size_of::<usize>() == 8 { 152 } else { 88 };
     assert_eq!(size_of::<OpenFile>(), expected);
-}
-
-#[test]
-fn a_file_is_read_with_its_name() {
-    let path = std::env::temp_dir().join(format!("мир-{}.mgw", std::process::id()));
-    std::fs::write(&path, b"MGRW").unwrap();
-    let (bytes, name) = read(&path).unwrap();
-    std::fs::remove_file(&path).unwrap();
-    assert_eq!(bytes, b"MGRW");
-    assert!(name.starts_with("мир-") && name.ends_with(".mgw"), "{name}");
-    assert!(read(&path).is_err());
 }

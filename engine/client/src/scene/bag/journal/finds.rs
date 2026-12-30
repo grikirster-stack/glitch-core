@@ -167,10 +167,11 @@ impl Scene {
         let all = Item::collection();
         let found = all.iter().filter(|&&item| seen.contains(item)).count();
         let known = BLUEPRINT_ORDER.iter().filter(|&&item| plans.contains(item));
-        [
+        let words = [
             format!("Найдено {found} из {}", all.len()),
             format!("чертежей {} из {}", known.count(), BLUEPRINT_ORDER.len()),
-        ]
+        ];
+        words.map(|words| self.lang.shown(&words).into_owned())
     }
 
     pub(super) fn draw_finds(&self, canvas: &mut Canvas, journal: &Journal) {
@@ -274,10 +275,12 @@ impl Scene {
             return vec![(LOCKED.into(), GOLD)];
         }
         let letters = text::fit(wide / self.shelves().big + 1);
-        let name = text::wrap(self.world.catalog.item_name(item), letters);
+        let name = self.lang.shown(self.world.catalog.item_name(item));
+        let name = text::wrap(&name, letters);
         let place = self.world.place_words(item);
         let place = Some(place).filter(|place| !place.is_empty());
+        let place = place.map(|place| text::cut(&self.lang.shown(place), letters));
         let name = name.into_iter().map(|row| (row, GOLD));
-        name.chain(place.map(|place| (place.into(), DIM))).collect()
+        name.chain(place.map(|place| (place, DIM))).collect()
     }
 }

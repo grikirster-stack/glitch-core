@@ -309,3 +309,34 @@ fn the_trial_and_the_saved_copy_never_reload_over_a_purchase() {
         assert_eq!(day(&app), before + 1);
     }
 }
+
+/// О потере несохранённого спрашивают на языке игрока, и вопрос не выходит за плашку.
+#[test]
+fn the_warning_speaks_every_language() {
+    let at = Instant::now();
+    let key = Key {
+        asked: Some(at),
+        down: false,
+    };
+    let size @ (wide, tall) = (crate::WIDTH as i32, crate::HEIGHT as i32);
+    let mut dots = vec![0; (wide * tall) as usize];
+    let start = dots.as_ptr() as usize;
+    for code in ["en", "es", "pt", "id", "tr"] {
+        let mut canvas = Canvas::new(&mut dots, size);
+        canvas.lang = crate::tr::Lang::from_code(code);
+        let labels = text::labels(|| key.draw(&mut canvas, wide / 2, false, at));
+        let written = || labels.iter().filter(|label| !label.words.is_empty());
+        assert_eq!(written().count(), 3);
+        for label in written() {
+            let is_russian = label
+                .words
+                .chars()
+                .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'));
+            assert!(!is_russian, "{code}: {}", label.words);
+            let (x, _, w, _) = label.place(start).unwrap();
+            let (left, _, width, _) = Key::rect(wide / 2, false);
+            assert!(x > left && x + w < left + width, "{code}: {}", label.words);
+        }
+        assert!(text::clashes(&labels, start, size).is_empty(), "{code}");
+    }
+}

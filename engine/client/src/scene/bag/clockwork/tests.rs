@@ -399,3 +399,78 @@ fn every_button_is_on_the_frame_and_the_pad_reaches_it() {
         }
     }
 }
+
+/// Пульт говорит на языке игрока: команды, ответы, образцы груза, карты и то, как котик идёт по ленте.
+#[test]
+fn the_console_speaks_every_language() {
+    use crate::scene::tests::proof::{proofread, Proof};
+    let begin = || {
+        let mut scene = desk();
+        scene.world.bag.slots[3] = Stack::new(Item::COAL, 5);
+        scene.world.bag.slots[4] = Stack::new(Item::COPPER_INGOT, 5);
+        scene
+    };
+    proofread(
+        Proof::typed("clockwork", &["Рыжик"]),
+        begin,
+        |scene, look| {
+            scene.world.sower.nick = "Рыжик".into();
+            look(scene, "open");
+            press(scene, Key::Run);
+            look(scene, "empty");
+            press(scene, Key::Cards);
+            press(scene, Key::Save);
+            look(scene, "nothing-to-save");
+            press(scene, Key::Fold);
+            for (number, cmd) in Cmd::DEEDS.into_iter().chain(Cmd::BLOCKS).enumerate() {
+                press(scene, Key::Cmd(cmd));
+                look(scene, &format!("cmd{number}"));
+            }
+            press(scene, Key::Clear);
+            for cmd in [Else, Repeat(FEWEST), Step, If, Turn, Else, Take] {
+                press(scene, Key::Cmd(cmd));
+            }
+            look(scene, "tape");
+            press(scene, Key::Slot(0));
+            press(scene, Key::Slot(0));
+            look(scene, "rounds");
+            press(scene, Key::Things);
+            look(scene, "things");
+            press(scene, Key::Thing(Item::COAL));
+            look(scene, "thing");
+            press(scene, Key::Cards);
+            look(scene, "no-cards");
+            press(scene, Key::Save);
+            look(scene, "saved");
+            press(scene, Key::Code);
+            scene.shared(true);
+            look(scene, "code");
+            scene.shared(false);
+            look(scene, "no-code");
+            press(scene, Key::Share);
+            look(scene, "shared");
+            press(scene, Key::World);
+            press(scene, Key::Card(0));
+            look(scene, "world");
+            press(scene, Key::Share);
+            look(scene, "mine");
+            press(scene, Key::Mine);
+            press(scene, Key::Card(0));
+            press(scene, Key::Delete);
+            look(scene, "erased");
+            press(scene, Key::World);
+            press(scene, Key::Card(0));
+            press(scene, Key::Load);
+            look(scene, "loaded");
+            press(scene, Key::Slow);
+            press(scene, Key::Run);
+            live(scene, 0.5);
+            call(scene);
+            look(scene, "runs");
+            press(scene, Key::Stop);
+            look(scene, "stopped");
+            press(scene, Key::Home);
+            look(scene, "home");
+        },
+    );
+}

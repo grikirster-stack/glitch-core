@@ -525,7 +525,8 @@ impl Scene {
                 if self.world.hero.is_dead() {
                     self.warn("Котик отдыхает");
                 } else {
-                    pause.save_as = Some(crate::scene::name::Name::world(&self.world.title));
+                    let title = &self.world.title;
+                    pause.save_as = Some(crate::scene::name::Name::world(title, self.lang));
                 }
             }
             Button::Quit => return Some(Wish::Quit),

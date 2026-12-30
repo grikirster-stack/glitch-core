@@ -11,8 +11,7 @@ use crate::{
     atlas::ink,
     render::{blend, Canvas},
     screen::{Device, STAGE},
-    text::{self, wrap},
-    title,
+    text, title,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -91,11 +90,6 @@ static DESK: Sheet = Sheet {
 };
 
 impl Sheet {
-    /// Рассказ справа, по строкам.
-    fn rows(&self, words: &str) -> Vec<String> {
-        wrap(words, (self.button.2 / text::width("О", self.big)) as usize)
-    }
-
     /// Строка груза с этим номером, а у её правого края — ценник.
     fn line(&self, row: usize) -> Area {
         let Area(x, y, wide, tall) = self.line;
@@ -107,10 +101,26 @@ impl Sheet {
         Area(x + wide - self.tag, y + 1, self.tag, tall - 3)
     }
 
-    /// Высота стольких строк.
-    fn tall(&self, rows: usize) -> i32 {
-        (7 * self.big + 4) * rows as i32
+    /// Сколько точек по высоте у рассказа и подсказки над кнопкой.
+    fn room(&self) -> i32 {
+        self.button.1 - 6 - self.story.1
     }
+
+    /// Рассказ о крае и подсказка под ним: размер букв и строки. Длинный перевод пишем мельче.
+    fn tale(&self, blurb: &str, hint: &str) -> [Lines; 2] {
+        let wide = self.button.2;
+        let hint = text::settle(hint, self.big, (wide, self.room() / 2));
+        let above = self.room() - high(&hint) - 4;
+        [text::settle(blurb, self.big, (wide, above)), hint]
+    }
+}
+
+/// Размер букв и строки.
+type Lines = (i32, Vec<String>);
+
+/// Сколько точек по высоте занимают строки.
+fn high((size, rows): &Lines) -> i32 {
+    (7 * size + 4) * rows.len() as i32
 }
 
 /// Окно, пока оно открыто.
@@ -322,16 +332,17 @@ impl Scene {
             (false, false) => ("Склад - груз для котолёта", "×"),
             (false, true) => ("Порт - билет на котолёт", "×"),
         };
-        canvas.label(x + 8, y + 10, sheet.big, title, title::MINT);
+        let room = sheet.close.0 - x - 16;
+        canvas.say((x + 8, y + 10), sheet.big, room, title, title::MINT);
         self.draw_knob(canvas, sheet.close, close, true);
         self.draw_cargo(canvas, board);
         self.draw_course(canvas, board);
         if !self.phone {
-            let way = match self.device {
-                Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть".into(),
-                _ => (self.labels()).line("ЛКМ по стрелкам - куда летим. E - закрыть"),
-            };
-            canvas.label(x + 8, y + tall - 13, 1, &way, DIM);
+            let way = self.tell(match self.device {
+                Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть",
+                _ => "ЛКМ по стрелкам - куда летим. E - закрыть",
+            });
+            canvas.say((x + 8, y + tall - 13), 1, wide - 16, &way, DIM);
         }
     }
 
@@ -356,14 +367,15 @@ impl Scene {
             let done = have == need;
             let ink = if done { GOOD } else { TEXT };
             let count = if loaded {
-                "в трюме".into()
+                self.lang.text("в трюме").into()
             } else {
                 format!("{have}/{need}")
             };
             self.draw_icon(canvas, item, (x, y + (tall - icon) / 2), icon);
             let (left, line) = (x + icon + 6, y + (tall - 7 * big) / 2 - 3);
-            canvas.label(left, line, big, world.catalog.item_name(item), ink);
             let right = x + wide - text::width(&count, big) + big;
+            let room = right - left - 6;
+            canvas.say((left, line), big, room, world.catalog.item_name(item), ink);
             canvas.label(right, line, big, &count, ink);
             let (under, long) = (y + tall - 5, wide - icon - 6);
             canvas.rect(left, under, long, 3, blend(PAPER, 0xffffff, 26));
@@ -423,12 +435,20 @@ impl Scene {
         let [head, blurb] = world.course_words();
         let Area(left, y, side, tall) = sheet.back;
         let room = sheet.next.0 - left - side;
-        // Крупными буквами между стрелками помещается только название.
-        let (to, name) = match head.split_once(" «") {
-            Some((to, name)) if big > 1 => (to, Some(name.trim_end_matches('»'))),
-            _ => (head.as_str(), None),
+        let place = head.split_once(" «");
+        let place = place.map(|(to, name)| (to, name.trim_end_matches('»')));
+        let whole = self.lang.shown(&head);
+        let (to, name) = match place {
+            // Крупными буквами между стрелками помещается только название.
+            Some((to, name)) if big > 1 => (self.lang.shown(to), Some(name)),
+            // Мелкими обычно вся строка. Перевод длиннее русских слов: не вошёл — остаётся название.
+            Some((_, name)) if text::squeeze(&whole, 1, room - 16).1 != whole => {
+                (self.lang.shown(name), None)
+            }
+            _ => (whole, None),
         };
-        let start = left + side + (room - text::width(to, 1) - 14) / 2;
+        let (_, to) = text::squeeze(&to, 1, room - 16);
+        let start = left + side + (room - text::width(&to, 1) - 14) / 2;
         let first = y + if name.is_some() { 5 } else { tall / 2 - 3 };
         match world.course() {
             Some(Port::Land(land)) => canvas.rect(start, first - 2, 10, 10, emblem(land).0),
@@ -447,30 +467,37 @@ impl Scene {
             }
             None => {}
         }
-        canvas.label(start + 14, first, 1, to, TEXT);
+        canvas.label(start + 14, first, 1, &to, TEXT);
         if let Some(name) = name {
-            let start = left + side + (room - text::width(name, big)) / 2;
-            canvas.label(start, first + 16, big, name, TEXT);
+            let name = self.lang.shown(name);
+            let (size, name) = text::squeeze(&name, big, room - 2);
+            let start = left + side + (room - text::width(&name, size)) / 2;
+            canvas.label(start, first + 16, size, &name, TEXT);
         }
 
         let (caption, hint, live) = world.board_button();
         let (told, wait) = &board.told;
+        let story = sheet.story;
         if *wait > 0. {
-            canvas.rows(sheet.story, big, &sheet.rows(told), NOTE);
+            let place = (sheet.button.2, sheet.room());
+            let (size, rows) = text::settle(&self.tell(told), big, place);
+            canvas.rows(story, size, &rows, NOTE);
         } else {
-            canvas.rows(sheet.story, big, &sheet.rows(&blurb), DIM);
-            let hint = sheet.rows(&hint);
-            let under = sheet.button.1 - 6 - sheet.tall(hint.len());
-            canvas.rows((sheet.story.0, under), big, &hint, DIM);
+            let [blurb, hint] = sheet.tale(&self.tell(&blurb), &self.tell(&hint));
+            canvas.rows(story, blurb.0, &blurb.1, DIM);
+            let under = story.1 + sheet.room() - high(&hint);
+            canvas.rows((story.0, under), hint.0, &hint.1, DIM);
         }
-        self.draw_knob(canvas, sheet.button, caption.trim_end_matches('!'), live);
+        let caption = self.lang.shown(caption);
+        self.draw_knob(canvas, sheet.button, caption.trim_matches(['!', '¡']), live);
     }
 
     /// Недоступное действие на доске показано серым.
     fn draw_knob(&self, canvas: &mut Canvas, area: Area, words: &str, live: bool) {
-        let sheet = self.desk();
+        let words = self.lang.shown(words);
+        let (big, words) = text::squeeze(&words, self.desk().big, area.2 - 4);
         let colors = (if live { title::INK } else { SHUT }, title::BORDER);
-        self.draw_push(canvas, (area, sheet.big), words, colors, live);
+        self.draw_push(canvas, (area, big), &words, colors, live);
     }
 }
 
@@ -480,7 +507,7 @@ mod tests {
         super::super::{paint::Gallery, Press},
         *,
     };
-    use crate::Action;
+    use crate::{tr::Lang, Action};
     use mur_glitch_core::{
         cat,
         catalog::{Item, Machine},
@@ -759,14 +786,80 @@ mod tests {
                     let lines = world.voyage.cargo.len() as i32;
                     let foot = sheet.frame.1 + sheet.frame.3;
                     assert!(sheet.line.1 + lines * sheet.step <= foot, "{head}");
-                    let room = sheet.button.1 - 6 - sheet.story.1;
-                    let tall = |words: &str| sheet.tall(sheet.rows(words).len());
-                    assert!(tall(&answer) <= room, "{answer}");
+                    let place = (sheet.button.2, sheet.room());
+                    let (size, _) = text::settle(&answer, sheet.big, place);
+                    assert_eq!(size, sheet.big, "{answer}");
                     for hint in [&empty, &packed, LOADED] {
-                        assert!(tall(&blurb) + tall(hint) <= room, "{head}: {hint}");
+                        let [blurb, hint] = sheet.tale(&blurb, hint);
+                        assert_eq!([blurb.0, hint.0], [sheet.big; 2], "{head}");
+                        assert!(high(&blurb) + high(&hint) <= sheet.room(), "{head}");
+                    }
+                    // По-русски рассказ всегда крупный, а перевод бывает и мельче, но виден весь.
+                    for code in ["en", "es", "pt", "id", "tr"] {
+                        let lang = Lang::from_code(code);
+                        let whole = |lines: &Lines| {
+                            let end = lines.1.last();
+                            end.is_none_or(|row| !row.ends_with('…'))
+                        };
+                        for hint in [&empty, &packed, LOADED] {
+                            let said = [blurb.as_str(), hint].map(|words| lang.say(words));
+                            let [Some(blurb), Some(hint)] = said else {
+                                panic!("{code}: {blurb} / {hint}");
+                            };
+                            let [blurb, hint] = sheet.tale(&blurb, &hint);
+                            assert!(whole(&blurb) && whole(&hint), "{code}: {head}");
+                            assert!(high(&blurb) + high(&hint) <= sheet.room(), "{code}");
+                        }
+                        let answer = lang.say(&answer).unwrap_or_else(|| panic!("{answer}"));
+                        assert!(whole(&text::settle(&answer, sheet.big, place)), "{answer}");
                     }
                 }
             }
         }
+    }
+
+    /// Доска склада на языке игрока: груз, края, ценники и все её ответы.
+    #[test]
+    fn the_board_speaks_every_language() {
+        use crate::scene::tests::proof::{proofread, Proof};
+        let begin = || {
+            let mut scene = yard(HOME);
+            scene.world.voyage.visited = Biome::ALL.to_vec();
+            scene.world.purse.fish = Some(20);
+            live(&mut scene, 0.3);
+            scene
+        };
+        proofread(Proof::new("board"), begin, |scene, look| {
+            scene.open_board();
+            look(scene, "open");
+            for land in 0..Biome::ALL.len() {
+                let next = scene.desk().next;
+                click(scene, next);
+                look(scene, &format!("land{land}"));
+                scene.board.as_mut().unwrap().told.1 = 0.;
+                look(scene, &format!("tale{land}"));
+            }
+            let [log, stone] = [0, 1].map(|row| scene.desk().tag(row));
+            for (tag, step) in [(stone, "dear"), (log, "asks"), (log, "bought")] {
+                click(scene, tag);
+                look(scene, step);
+            }
+            let button = scene.desk().button;
+            click(scene, button);
+            look(scene, "nothing");
+            let line = scene.world.voyage.cargo[1];
+            scene.world.bag.slots[0] = Stack::new(line.item, line.need);
+            live(scene, PAUSE + 0.1);
+            click(scene, button);
+            look(scene, "stored");
+            for line in &mut scene.world.voyage.cargo {
+                line.have = line.need;
+            }
+            live(scene, 5.1);
+            look(scene, "ready");
+            click(scene, button);
+            scene.open_board();
+            look(scene, "built");
+        });
     }
 }

@@ -161,19 +161,19 @@ impl Scene {
             None if phone => ("Нажми на ячейку", "выбери вещь".into(), DIM),
             None => ("Нажми, выбери", "вещь".into(), DIM),
         };
+        let (first, second) = (self.lang.shown(first), self.lang.shown(&second));
         if phone {
             let Area(left, top, ..) = plan.order;
-            canvas.label(left, top - plan.tall() - 3, plan.big, "Что держать", CHEST);
-            let words = format!("{first}: {second}");
-            let fits = text::width(&words, plan.big) <= wide;
-            canvas.label(x, y, if fits { plan.big } else { 1 }, &words, color);
+            let head = self.lang.text("Что держать");
+            canvas.label(left, top - plan.tall() - 3, plan.big, head, CHEST);
+            canvas.say((x, y), plan.big, wide, &format!("{first}: {second}"), color);
             return;
         }
         let letters = (wide / text::width("О", 1)) as usize;
-        let name = wrap(first, letters).swap_remove(0);
+        let name = wrap(&first, letters).swap_remove(0);
         let name: String = name.chars().take(letters).collect();
         canvas.label(x, y + 2, 1, &name, TEXT);
-        canvas.label(x, y + 13, 1, &second, color);
+        canvas.label(x, y + 13, 1, &text::cut(&second, letters), color);
     }
 
     pub(super) fn draw_order(&self, canvas: &mut Canvas, row: usize, area: Area, hot: bool) {
@@ -267,5 +267,75 @@ impl Scene {
             (format!("{name}: держать {}", order.count), TEXT),
             (what.into(), HEAD),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::tests::{
+        live,
+        proof::{proofread, Proof},
+        terrace,
+    };
+    use mur_glitch_core::{catalog::Machine, worldgen::Cell};
+
+    fn press(scene: &mut Scene, wanted: Spot) {
+        let mut spots = scene.spots().into_iter();
+        let (_, area) = spots.find(|&(spot, _)| spot == wanted).unwrap();
+        let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
+        scene.press_window((left + x, top + y), false, false);
+        scene.release_window();
+    }
+
+    /// Окно ящика заказа — на языке игрока: ряд, число, список вещей и ответы.
+    #[test]
+    fn the_order_box_speaks_every_language() {
+        let place = Cell { x: 102, y: 13 };
+        let begin = || {
+            let mut scene = terrace();
+            scene.world.build(Machine::OrderBox, place).unwrap();
+            for item in Item::collection() {
+                scene.world.bag.seen.insert(*item);
+            }
+            live(&mut scene, 0.2);
+            scene
+        };
+        proofread(Proof::new("orders"), begin, |scene, look| {
+            scene.open_window(Some(place));
+            look(scene, "open");
+            press(scene, Spot::Order(0));
+            look(scene, "list");
+            let near = scene.sample.as_ref().unwrap();
+            assert!(near.is_over_box());
+            scene.sample = None;
+            scene.set_order(0, Item::COPPER_INGOT);
+            look(scene, "ordered");
+            press(scene, Spot::More);
+            look(scene, "more");
+            press(scene, Spot::Less);
+            press(scene, Spot::Less);
+            look(scene, "less");
+            scene.set_order(1, Item::PETAL_RAINBOW);
+            press(scene, Spot::Order(0));
+            press(scene, Spot::Order(1));
+            look(scene, "chosen");
+            press(scene, Spot::Order(1));
+            look(scene, "change");
+            scene.sample = None;
+            if scene.phone {
+                return;
+            }
+            for (spot, step) in [
+                (Spot::Order(0), "tip"),
+                (Spot::Order(1), "tip-chosen"),
+                (Spot::Order(2), "tip-empty"),
+                (Spot::More, "tip-more"),
+                (Spot::Less, "tip-less"),
+            ] {
+                scene.window.shown = Some(spot);
+                look(scene, step);
+            }
+        });
     }
 }

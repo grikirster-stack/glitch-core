@@ -78,7 +78,7 @@ impl Scene {
             parts.push((item, n.to_string()));
         }
         if parts.is_empty() {
-            parts.push((Item::NONE, "пусто".into()));
+            parts.push((Item::NONE, self.lang.text("пусто").into()));
         } else if peek.more > 0 {
             parts.push((Item::NONE, format!("+{}", peek.more)));
         }

@@ -66,7 +66,8 @@ impl Scene {
         } else {
             "Заводной котик"
         };
-        canvas.label(x + 13, y + 14, 2, title, title::MINT);
+        let room = if layout.tall { w - 80 } else { 245 };
+        canvas.say((x + 13, y + 14), 2, room, title, title::MINT);
         let is_top = panel.over == Over::Nothing;
         for &(key, area) in &layout.keys {
             let hot = is_top && self.is_hot() && area.holds(self.pointer);
@@ -95,15 +96,14 @@ impl Scene {
             &panel.note,
             NOTE,
         );
-        let way = match self.device {
-            Device::Keys => self.labels().line("ЛКМ по кнопкам    E / Esc — закрыть"),
+        let way = self.tell(match self.device {
+            Device::Keys => "ЛКМ по кнопкам    E / Esc — закрыть",
             Device::Gamepad => {
                 "Крестовина — выбрать    A — нажать    X — курсор перед клеткой    B — закрыть"
-                    .into()
             }
-            Device::Touch => "Тап по кнопкам    × — закрыть".into(),
-        };
-        canvas.label(x + 12, y + h - 11, 1, &way, DIM);
+            Device::Touch => "Тап по кнопкам    × — закрыть",
+        });
+        canvas.say((x + 12, y + h - 11), 1, w - 24, &way, DIM);
         if is_top {
             return;
         }
@@ -172,15 +172,16 @@ impl Scene {
             Key::Cards => {
                 let Area(x, y, w, h) = area;
                 title::control(canvas, (x, y, w, h), hot);
-                let word = text::width("карты", 2);
-                let left = x + (w - word - 34) / 2;
+                let (size, word) = text::squeeze(self.lang.text("карты"), 2, w - 42);
+                let left = x + (w - text::width(&word, size) - 34) / 2;
                 draw_face(
                     canvas,
                     Area(left, y + (h - 20) / 2, 28, 20),
                     &console.tape,
                     false,
                 );
-                canvas.label(left + 34, y + (h - 14) / 2, 2, "карты", TEXT);
+                let top = y + (h - 7 * size) / 2;
+                canvas.label(left + 34, top, size, &word, TEXT);
             }
             _ => {}
         }
@@ -205,6 +206,7 @@ impl Scene {
             "любое"
         };
         let words = format!("берёт: {name}");
+        let words = self.lang.shown(&words);
         let room = x + w - left - 4;
         let size = 1 + i32::from(text::width(&words, 2) <= room);
         let words = cut(&words, text::fit(room / size));
@@ -246,9 +248,18 @@ impl Scene {
                 self.draw_icon(canvas, item, (left, top), 32);
                 self.world.catalog.item_name(item).to_lowercase()
             };
-            let (size, most) = if layout.tall { (2, 2) } else { (1, 3) };
+            let name = self.lang.shown(&name);
+            let (big, most) = if layout.tall { (2, 2) } else { (1, 3) };
+            // Длинное слово не режем, а пишем мельче.
+            let mut rows = wrap(&name, text::fit(w / big));
+            let is_cut = |row: &String| row.chars().count() > text::fit(w / big);
+            let size = if rows.len() > most || rows.iter().any(is_cut) {
+                rows = wrap(&name, text::fit(w));
+                1
+            } else {
+                big
+            };
             let step = 7 * size + 2;
-            let mut rows = wrap(&name, text::fit(w / size));
             rows.truncate(most);
             for (i, row) in (0..).zip(&rows) {
                 let place = Area(x, y + 41 + i * step, w, 7 * size);
@@ -270,7 +281,8 @@ impl Scene {
         let cards = self.deck(world);
         let sheet = layout.deck(cards.len());
         let (x, w) = open_sheet(canvas, &sheet);
-        canvas.label(x + 12, sheet.frame.1 + 12, 2, "Перфокарты", title::MINT);
+        let head = self.lang.text("Перфокарты");
+        canvas.label(x + 12, sheet.frame.1 + 12, 2, head, title::MINT);
         let chosen = chosen.filter(|&i| i < cards.len());
         // Без выбранной карты её дела не нажимаются, а карты этого мира не стирают.
         let deed = |colors: Colors, is_open: bool| if is_open { colors } else { IDLE };
@@ -280,7 +292,7 @@ impl Scene {
             let hot = self.is_hot() && area.holds(self.pointer);
             let (words, colors) = match key {
                 Key::Card(i) => {
-                    let title = cards[i].title(i + 1);
+                    let title = self.card_title(cards[i], i + 1);
                     let is_lit = chosen == Some(i);
                     draw_card(canvas, area, cards[i], &title, is_lit, layout.tall);
                     self.light_up(canvas, area, hot);
@@ -310,7 +322,8 @@ impl Scene {
                 } else {
                     format!(" · {by}")
                 };
-                format!("{}{by}: {}", cards[i].title(i + 1), tape.text())
+                let title = self.card_title(cards[i], i + 1);
+                format!("{title}{by}: {}", self.lang.shown(&tape.text()))
             }
             None if cards.is_empty() => NO_CARDS[usize::from(world)].to_owned(),
             None => PICK_CARD.to_owned(),
@@ -327,6 +340,18 @@ impl Scene {
     }
 }
 
+impl Scene {
+    /// «Карта 3» — на языке игрока, а название, которое дал ей хозяин мира, — как есть.
+    fn card_title(&self, card: &Card, number: usize) -> String {
+        let title = card.title(number);
+        if card.name.is_empty() {
+            self.lang.shown(&title).into_owned()
+        } else {
+            title
+        }
+    }
+}
+
 /// Рамка списка. Ответ — её левый край и ширина.
 fn open_sheet(canvas: &mut Canvas, sheet: &Sheet) -> (i32, i32) {
     let Area(x, y, w, h) = sheet.frame;
@@ -334,13 +359,14 @@ fn open_sheet(canvas: &mut Canvas, sheet: &Sheet) -> (i32, i32) {
     (x, w)
 }
 
-/// Слова в столько строк. Не влезли — мелкими буквами, а там уже сколько есть места.
+/// Слова на языке игрока в столько строк. Не влезли — мелкими буквами, а там уже сколько есть места.
 fn tell(canvas: &mut Canvas, at: (i32, i32), wide: i32, most: i32, words: &str, color: u32) {
-    let rows = wrap(words, text::fit(wide / 2));
+    let words = canvas.lang.shown(words);
+    let rows = wrap(&words, text::fit(wide / 2));
     if rows.len() as i32 <= most {
         return canvas.rows((at.0, at.1), 2, &rows, color);
     }
-    let mut rows = wrap(words, text::fit(wide));
+    let mut rows = wrap(&words, text::fit(wide));
     rows.truncate((most * 18 / 11) as usize);
     canvas.rows((at.0, at.1), 1, &rows, color);
 }
@@ -374,15 +400,16 @@ fn button(
         let Area(x, y, w, h) = area;
         canvas.border(x, y, w, h, ON);
     }
-    canvas.centred(area, size, words, ink);
+    canvas.say_in(area, size, words, ink);
 }
 
 /// Кнопка со значком 12 × 12 слева от слова. Ответ — где он начинается.
 fn signed(canvas: &mut Canvas, area: Area, words: &str, fill: Option<u32>, hot: bool) -> i32 {
     let Area(x, y, w, h) = area;
     key_panel(canvas, area, fill, hot);
-    let left = x + (w - text::width(words, 2) - 16) / 2;
-    canvas.label(left + 18, y + (h - 14) / 2, 2, words, TEXT);
+    let (size, words) = text::squeeze(canvas.lang.text(words), 2, w - 24);
+    let left = x + (w - text::width(&words, size) - 16) / 2;
+    canvas.label(left + 18, y + (h - 7 * size) / 2, size, &words, TEXT);
     left
 }
 
@@ -420,7 +447,7 @@ fn draw_cmd(canvas: &mut Canvas, area: Area, cmd: Cmd, tall: bool, hot: bool) {
     key_panel(canvas, area, fill, hot);
     let (top, size, word) = if tall { (4, 2, 28) } else { (7, 1, h - 13) };
     mark(canvas, (area.middle().0, y + top), 4, cmd, FEWEST, ink(INK));
-    canvas.centred(Area(x, y + word, w, 7 * size), size, cmd.word(), TEXT);
+    canvas.say_in((x, y + word, w, 7 * size), size, cmd.word(), TEXT);
 }
 
 /// Клетка ленты: команда значком, блок цветом, выполняемая в рамке, отказ красным.
@@ -475,7 +502,7 @@ fn draw_caret(canvas: &mut Canvas, layout: &Layout, caret: usize) {
     }
 }
 
-/// Карта и её имя под ней.
+/// Карта и её имя под ней. Ниже имени две точки: там проходит рамка выбранной карты.
 fn draw_card(canvas: &mut Canvas, area: Area, card: &Card, title: &str, is_lit: bool, tall: bool) {
     let Area(x, y, w, h) = area;
     let size = 1 + i32::from(tall);
@@ -483,7 +510,7 @@ fn draw_card(canvas: &mut Canvas, area: Area, card: &Card, title: &str, is_lit: 
     draw_face(canvas, Area(x, y, w, h - word - 4), &card.tape, is_lit);
     let words = cut(title, text::fit(w / size));
     let color = if is_lit { TEXT } else { DIM };
-    canvas.centred(Area(x, y + h - word, w, word), size, &words, color);
+    canvas.centred(Area(x, y + h - word - 2, w, word), size, &words, color);
 }
 
 /// Лицо карты: бумага со срезанным уголком, по верху клетки ленты цветами своих блоков, ниже по колонке
