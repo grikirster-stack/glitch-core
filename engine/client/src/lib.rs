@@ -2944,6 +2944,7 @@ impl App {
         while self.remainder >= 1000 {
             self.remainder -= 1000;
             self.world.step(direction, std::mem::take(&mut self.jump));
+            self.struck.fill(false);
         }
     }
 
