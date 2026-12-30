@@ -1022,7 +1022,7 @@ impl Scene {
         light.seen.clear();
         if editor.is_some() {
             self.draw_editor(canvas);
-        } else if !self.has_finale() {
+        } else if self.strip_top().is_none() && !self.has_finale() {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }

@@ -639,8 +639,12 @@ impl Scene {
         let axis = |middle: f64, frame: i32, (low, high): (i32, i32)| {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
-        let at = self.focus();
         let ((wide, tall), edge) = (self.field(), self.edge());
+        // Полоса станции закрывает низ кадра. Котик тогда стоит на трети от низа того, что над ней.
+        let down = self.strip_top().map_or(0., |top| {
+            f64::from(tall) / 2. - f64::from(top) / self.scale() * 2. / 3.
+        });
+        let at = self.focus().offset(0., down);
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }
@@ -747,6 +751,9 @@ impl Scene {
             Action::Use if self.lookout.is_some() && !self.is_paused() => {
                 self.close_window();
                 self.muted = true;
+            }
+            Action::Use | Action::Jump if self.strip_top().is_some() && !self.is_paused() => {
+                self.press_strip();
             }
             Action::Use if self.has_window() => {
                 self.step_back();
