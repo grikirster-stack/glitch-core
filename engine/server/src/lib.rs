@@ -6,6 +6,7 @@
 //! `main.rs`. [`trial`] проверяет готовый мир: заходит в него гостем.
 
 mod bans;
+pub mod check;
 mod desk;
 mod diary;
 pub mod farms;

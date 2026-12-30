@@ -108,9 +108,19 @@ impl ConfigFile {
 impl Variant {
     /// Значение из JSON: в ConfigFile оно записано так же.
     pub fn from_json(text: &str) -> Option<Self> {
+        Self::parse_json(text).ok()
+    }
+
+    /// То же, а `Err` — номер строки, на которой разбор споткнулся. Сама ошибка бывает и чуть выше: незакрытую кавычку
+    /// видно только на следующей.
+    pub fn parse_json(text: &str) -> Result<Self, usize> {
         let mut parser = Parser(text.as_bytes());
-        let value = parser.value(0)?;
-        parser.0.iter().all(|&c| c <= b' ').then_some(value)
+        let value = parser.value(0);
+        let is_whole = parser.0.iter().all(|&c| c <= b' ');
+        value.filter(|_| is_whole).ok_or_else(|| {
+            let read = &text.as_bytes()[..text.len() - parser.0.len()];
+            1 + read.iter().filter(|&&c| c == b'\n').count()
+        })
     }
 
     /// Значение одной строкой JSON. Чего в нём не бывает — точек, цветов, упакованных списков, — то `null`.

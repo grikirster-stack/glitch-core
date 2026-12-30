@@ -13,9 +13,17 @@ use crate::{
         voyage::{SKY, TALL},
         Console, GameWorld, Phase, Plant, Work,
     },
-    worldgen::{town::Dot, Area, Cell},
+    worldgen::{
+        town::{Build, Dot},
+        Area, Cell,
+    },
 };
-use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    string::String,
+    sync::Arc,
+    vec::Vec,
+};
 
 /// Шахта под табличкой: столько столбцов и рядов, а над ней потолок. Кончилась порода — рядом открывается такая же.
 pub(super) const WIDE: i32 = 7;
@@ -142,6 +150,23 @@ impl Print {
         self.cells.contains_key(&cell)
     }
 
+    /// Чем ставят тайлы, если рисовать ещё нечего.
+    pub(super) fn blank(catalog: &Catalog) -> Self {
+        Self {
+            costs: costs(catalog),
+            ..Self::default()
+        }
+    }
+
+    /// Постройка файла мира на своём месте.
+    pub(super) fn put_build(&mut self, build: &Build, area: Area) {
+        for (row, y) in build.rows.iter().zip(area.y..) {
+            for (dot, x) in row.iter().zip(area.x..) {
+                self.put_dot(Cell { x, y }, dot);
+            }
+        }
+    }
+
     /// Клетка рисунка.
     fn put_dot(&mut self, cell: Cell, dot: &Dot) {
         let want = match dot {
@@ -254,10 +279,7 @@ impl GameWorld {
         if let Some(print) = &self.print {
             return print.clone();
         }
-        let mut print = Print {
-            costs: costs(&self.catalog),
-            ..Print::default()
-        };
+        let mut print = Print::blank(&self.catalog);
         let charter = post.charter;
         let builds = post.town.builds.list.iter().zip(&post.town.stood);
         for (build, stood) in builds {
@@ -269,11 +291,7 @@ impl GameWorld {
             if shelf.is_some_and(|number| number >= keeper.library.begun) {
                 continue;
             }
-            for (row, y) in build.rows.iter().zip(area.y..) {
-                for (dot, x) in row.iter().zip(area.x..) {
-                    print.put_dot(Cell { x, y }, dot);
-                }
-            }
+            print.put_build(build, area);
         }
         let areas: Vec<Area> = charter.areas.iter().map(|&area| within(area)).collect();
         if keeper.area_shots.len() != areas.len() {
@@ -467,6 +485,15 @@ impl GameWorld {
     /// Сколько такого лежит в его шахтах. Дальше `most` не считаем.
     pub(super) fn mine_count(&self, print: &Print, post: Cell, item: Item, most: usize) -> usize {
         self.mine_cells(print, post, item, most).len()
+    }
+
+    /// Что и сколько лежит в его шахтах (`mine_stock`).
+    pub(super) fn mine_stock(&self, print: &Print, post: Cell) -> Counts {
+        let tiles = (0..Tile::COUNT as u8).map(Tile);
+        let drops: BTreeSet<Item> = tiles.map(|tile| self.catalog.drop(tile)).collect();
+        let count = |item| self.mine_count(print, post, item, usize::MAX) as u32;
+        let stock = drops.into_iter().map(|item| (item, count(item)));
+        stock.filter(|&(_, count)| count > 0).collect()
     }
 
     fn mine_cells(&self, print: &Print, post: Cell, item: Item, most: usize) -> Vec<(Cell, i32)> {

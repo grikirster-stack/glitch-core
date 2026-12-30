@@ -1,5 +1,5 @@
 //! Повтор tools/pack_reference.gd: файл мира, с которым поднимают сервер. Сверяем, какой мир по нему построен, что встаёт в
-//! мире, где уже живут, и когда файл живому миру не подходит.
+//! мире, где уже живут, когда файл живому миру не подходит и что о мире и об ошибках в файле читает его автор.
 #[path = "common/world.rs"]
 mod look;
 
@@ -8,7 +8,7 @@ use mur_glitch_core::{
     godot::Variant,
     legacy_save::LegacySave,
     terrain::WIDTH,
-    world::{GameWorld, WorldFile},
+    world::{GameWorld, Review, WorldFile},
     worldgen::Cell,
 };
 
@@ -27,7 +27,15 @@ fn main() {
         );
         let file = WorldFile::read(case.text("text", "")).expect("файл мира читается");
         assert_eq!(file.seed.unwrap_or(-1), case.int("named", -2), "{title}");
-        failures += compare(&title, case, &file.found(case.int("seed", 0), player(case)));
+        let mut world = file.found(case.int("seed", 0), player(case));
+        failures += compare(&title, case, &world);
+        failures += compare_wishes(&title, case, &world);
+        let reports = [case.get("report").unwrap().clone(), file.report(&mut world)];
+        let [godot, rust] = reports.map(sorted);
+        failures += compare_part(&format!("{title}, сводка"), &godot, &rust);
+        if let Some(map) = case.get("map").and_then(Variant::as_bytes) {
+            failures += compare_map(&title, map, &file.picture(&mut world).pixels);
+        }
     }
     let mut settled = 0;
     for case in dump.list("late") {
@@ -49,13 +57,109 @@ fn main() {
         };
         failures += usize::from(!agrees(n, old, new, why.as_str().unwrap()));
     }
+    failures += dump
+        .list("checks")
+        .iter()
+        .map(compare_review)
+        .sum::<usize>();
     assert_eq!(failures, 0, "Количество расхождений");
     println!(
-        "Файлы миров поняты одинаково: новых миров {}, живых {} (в них прибавилось построек {settled}), ответов {}",
+        "Файлы миров поняты одинаково: новых миров {}, живых {} (в них прибавилось построек {settled}), ответов {}, файлов с \
+         ошибками {}",
         dump.list("fresh").len(),
         dump.list("late").len(),
-        dump.list("answers").len()
+        dump.list("answers").len(),
+        dump.list("checks").len()
     );
+}
+
+/// Чего в сундуке соседа нет, ядро называет по номерам вещей, а Godot — как встретились.
+fn sorted(mut report: Variant) -> Variant {
+    if let Some(keeper) = report.get_mut("keeper") {
+        for key in ["not_in_stock", "gathers"] {
+            let mut items: Vec<String> = keeper
+                .list(key)
+                .iter()
+                .filter_map(|item| Some(item.as_str()?.to_owned()))
+                .collect();
+            items.sort();
+            if !items.is_empty() {
+                keeper.set(key, items.iter().map(|item| &**item).collect::<Variant>());
+            }
+        }
+    }
+    report
+}
+
+/// О чём просят жители: где яблони посадил автор, там и просят яблоки.
+fn compare_wishes(title: &str, case: &Variant, world: &GameWorld) -> usize {
+    let wrong = case.list("wishes").iter().filter(|wish| {
+        let wish: Vec<i64> = wish
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Variant::as_int)
+            .collect();
+        let (item, need) = world.quest(wish[0] as usize, wish[1]);
+        let is_same = (i64::from(item.0), need) == (wish[2], wish[3]);
+        if !is_same {
+            eprintln!("{title}, просьба\n  Godot {wish:?}\n  Rust  {item:?}, {need}");
+        }
+        !is_same
+    });
+    wrong.count()
+}
+
+/// Карта мира по точкам. На единицу краска расходится от округления.
+fn compare_map(title: &str, godot: &[u8], rust: &[[u8; 4]]) -> usize {
+    assert_eq!(godot.len(), rust.len() * 4, "{title}, размер карты");
+    let dots = godot.chunks_exact(4).zip(rust).zip(0..);
+    let far = |(one, other): (&u8, &u8)| one.abs_diff(*other) > 1;
+    let wrong = dots.filter(|((godot, rust), _)| godot.iter().zip(*rust).any(far));
+    let wrong: Vec<_> = wrong
+        .map(|((godot, rust), i)| (i % (WIDTH * 2), i / (WIDTH * 2), godot, rust))
+        .collect();
+    if !wrong.is_empty() {
+        let some = &wrong[..wrong.len().min(8)];
+        eprintln!("{title}, точек карты {}: {some:?}", wrong.len());
+    }
+    usize::from(!wrong.is_empty())
+}
+
+/// «9.0» и «0.0..0.3» без лишних нулей: «9», «0..0.3».
+fn plain(words: &str) -> String {
+    let signs: Vec<char> = words.chars().collect();
+    let is_digit = |i: usize| signs.get(i).is_some_and(char::is_ascii_digit);
+    // Точка и ноль сразу после числа, а за ними числа уже нет.
+    let is_tail = |i: usize| {
+        signs[i..].starts_with(&['.', '0']) && i > 0 && is_digit(i - 1) && !is_digit(i + 2)
+    };
+    let kept = (0..signs.len()).filter(|&i| !is_tail(i) && !(i > 0 && is_tail(i - 1)));
+    kept.map(|i| signs[i]).collect()
+}
+
+/// Что автор прочтёт о файле с ошибками. Целые числа Godot пишет с нулём после точки.
+fn compare_review(check: &Variant) -> usize {
+    let [text, errors, warnings] = check.as_array().unwrap() else {
+        panic!("файл, ошибки и поправки");
+    };
+    let lines = |list: &Variant| -> Vec<String> {
+        let list = list.as_array().unwrap().iter();
+        list.map(|words| plain(words.as_str().unwrap())).collect()
+    };
+    let text = text.as_str().unwrap();
+    let rust = Review::of(text);
+    let parts = [
+        ("ошибки", lines(errors), rust.errors),
+        ("поправки", lines(warnings), rust.warnings),
+    ];
+    let wrong = parts.into_iter().filter(|(what, godot, rust)| {
+        if godot != rust {
+            eprintln!("{what} в {text:.120}\n  Godot {godot:#?}\n  Rust  {rust:#?}");
+        }
+        godot != rust
+    });
+    wrong.count()
 }
 
 /// Пустят ли новый файл в мир с прежним, и что скажут, если нет.

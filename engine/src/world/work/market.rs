@@ -6,7 +6,7 @@ use crate::{
     rng::Rng,
     state::State,
     terrain::Biome,
-    world::quests::local,
+    world::Fruits,
     worldgen::PlantKind,
 };
 use alloc::vec::Vec;
@@ -110,23 +110,23 @@ impl Shelf {
 /// Где торгуют. Без каучукового дерева сок и резину там не просят.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Fields {
-    pub biome: Biome,
+    pub fruits: Fruits,
     pub rubber: bool,
 }
 
 /// Товары края для хозяйства с таким числом звёзд и звезда, с которой их спрашивают. Плод заменяет
 /// местный, одинаковые после замены сливаются.
 pub(super) fn goods(land: Fields, stars: usize) -> Vec<(Ware, usize)> {
-    let biome = land.biome;
+    let fruits = land.fruits;
     let mut out: Vec<(Ware, usize)> = Vec::new();
     for (item, count, price, star, market) in GOODS {
         let sold = match market {
             Everywhere => true,
             Rubber => land.rubber,
-            Apples => local(Item::APPLE, biome) == Item::APPLE,
-            Palms => local(Item::COCONUT, biome) == Item::COCONUT,
+            Apples => fruits.has(Item::APPLE),
+            Palms => fruits.has(Item::COCONUT),
         };
-        let item = local(item, biome);
+        let item = fruits.local(item);
         if star <= stars && sold && !out.iter().any(|(ware, _)| ware.item == item) {
             out.push((Ware { item, count, price }, star));
         }
@@ -156,7 +156,9 @@ pub(super) fn plan(
     let mut out = Vec::new();
     for (guest, budget) in BUDGETS[stars.clamp(1, STARS) - 1].into_iter().enumerate() {
         let is_asked = |ware: &&Ware| {
-            !is_shelf_only(ware.item, land.biome) || known.contains(&ware.item) || left.holds(ware)
+            !is_shelf_only(ware.item, land.fruits.biome)
+                || known.contains(&ware.item)
+                || left.holds(ware)
         };
         let is_fresh = |ware: &&Ware| repeats(&used, ware.item) < REPEATS;
         let asked = pool.iter().filter(is_asked).copied();
@@ -233,7 +235,7 @@ pub(super) fn carried(
 ) -> Option<Ware> {
     let mut best: Option<(f64, Ware)> = None;
     for (ware, _) in goods(land, stars) {
-        let rare = is_shelf_only(ware.item, land.biome) && !known.contains(&ware.item);
+        let rare = is_shelf_only(ware.item, land.fruits.biome) && !known.contains(&ware.item);
         let orders = spare(ware.item) as f64 / f64::from(ware.count);
         let better = best.map_or(orders >= 1., |(most, _)| orders > most);
         if ware.price == price && !rare && better {
@@ -285,7 +287,7 @@ mod tests {
 
     const NOTHING: [Item; 0] = [];
     const MEADOW: Fields = Fields {
-        biome: Biome::Meadow,
+        fruits: Fruits::usual(Biome::Meadow),
         rubber: true,
     };
 
@@ -300,7 +302,7 @@ mod tests {
             goods.map(|(ware, _)| ware.item).collect()
         };
         let land = |biome| Fields {
-            biome,
+            fruits: Fruits::usual(biome),
             rubber: false,
         };
         let snow = items(land(Biome::Snow), 1);

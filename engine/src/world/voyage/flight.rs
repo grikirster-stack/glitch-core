@@ -479,7 +479,7 @@ impl GameWorld {
         self.land_rocket();
         if self.is_star() {
             self.ready_for_home();
-            let treats = treats(Biome::Meadow).into_iter();
+            let treats = treats(Biome::Meadow.into()).into_iter();
             let treats: Vec<Stack> = treats
                 .map(|(item, count)| Stack::new(item, count))
                 .collect();

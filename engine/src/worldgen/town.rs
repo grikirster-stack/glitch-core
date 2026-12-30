@@ -12,7 +12,7 @@ use crate::{
     state::State,
     terrain::tile::{AIR, DIRT, GRASS, STEEL},
 };
-use alloc::{borrow::ToOwned, string::String, sync::Arc, vec::Vec};
+use alloc::{borrow::ToOwned, format, string::String, sync::Arc, vec::Vec};
 use core::mem::replace;
 
 /// Что файл мира велит построить и кто за этим смотрит.
@@ -65,6 +65,16 @@ enum Stand {
     Under(i32),
 }
 
+/// Как встала постройка: сводка для автора файла (`World.pack_structures`).
+pub(crate) struct Account<'a> {
+    pub name: &'a str,
+    /// Где она стоит, а если не встала — куда хотела.
+    pub area: Area,
+    pub is_built: bool,
+    /// Почему стоит не там, где назвал автор, или не стоит вовсе.
+    pub why: String,
+}
+
 /// Клетка рисунка.
 #[derive(Clone, Debug, PartialEq, State)]
 pub(crate) enum Dot {
@@ -76,14 +86,17 @@ pub(crate) enum Dot {
 }
 
 /// Пределы файла мира (`WorldPack.MAX_*`).
-const TALL: usize = 40;
-const WIDE: usize = 48;
-const BUILDS: usize = 12;
-const MACHINES: usize = 48;
-const SETTINGS: usize = 8;
+pub(crate) const TALL: usize = 40;
+pub(crate) const WIDE: usize = 48;
+pub(crate) const BUILDS: usize = 12;
+pub(crate) const MACHINES: usize = 48;
+pub(crate) const SETTINGS: usize = 8;
+/// Букв в имени постройки и разных вещей в её сундуке.
+pub(crate) const NAME: usize = 40;
+pub(crate) const CHEST: usize = 8;
 const SLOTS: usize = 24;
 /// Что можно нарисовать в постройке (`WorldPack.MACHINES_OK`).
-const DRAWN: [Kind; 27] = [
+pub(crate) const DRAWN: [Kind; 27] = [
     Kind::Ember,
     Kind::ColorGlass,
     Kind::Shutter,
@@ -177,7 +190,7 @@ fn machine(spec: &Variant, names: Names) -> Option<Dot> {
         let (key, value) = (key.as_str()?, value.clone());
         let value = match (key, &value) {
             // Лента и образец груза записаны словами.
-            ("tape", Variant::String(words)) => Tape::from_words(words)?.numbers().collect(),
+            ("tape", Variant::String(words)) => Tape::read_words(words).ok()?.numbers().collect(),
             ("want", Variant::String(item)) => i64::from(names.item(item)?.0).into(),
             (_, Variant::Float(n)) if *n == f64::from(*n as i32) => i64::from(*n as i32).into(),
             (_, Variant::Array(list)) => {
@@ -193,7 +206,7 @@ fn machine(spec: &Variant, names: Names) -> Option<Dot> {
 
 impl Build {
     fn read(saved: &Variant, number: usize, names: Names) -> Option<Self> {
-        let unnamed = alloc::format!("постройка {}", number + 1);
+        let unnamed = format!("постройка {}", number + 1);
         let rows: Vec<&str> = saved
             .list("rows")
             .iter()
@@ -232,7 +245,7 @@ impl Build {
         let block = |(_, value): &(Variant, Variant)| names.tile(value.as_str()?);
         let ball = names.item(saved.text("ball", ""));
         Some(Self {
-            name: cut(saved.text("name", &unnamed), 40),
+            name: cut(saved.text("name", &unnamed), NAME),
             x: whole(saved, "x", 40, (-300, 300)),
             stand: match saved.text("place", "ground") {
                 "sky" => Stand::Sky(depth),
@@ -243,9 +256,23 @@ impl Build {
             wide: wide as i32,
             rows,
             blocks: legend.iter().filter_map(block).collect(),
-            chest: stacks(saved.list("chest"), 8, names)?,
+            chest: stacks(saved.list("chest"), CHEST, names)?,
             ball: ball.filter(|&ball| matches!(ball, Item::BALL | Item::BASKETBALL)),
         })
+    }
+}
+
+impl Build {
+    /// Левый столбец там, где её назвал автор.
+    fn wanted(&self) -> i32 {
+        CAMP + self.x - self.wide / 2
+    }
+
+    /// Левый столбец ближайшего к нему места. `None` — в мире тесно.
+    fn spot(&self, site: &Site) -> Option<i32> {
+        let wide = self.wide;
+        let fits = |&x: &i32| x >= 3 && x + wide <= W - 3 && site.is_free(x, wide);
+        around(self.wanted(), 1).find(fits)
     }
 }
 
@@ -297,6 +324,46 @@ impl World {
             closed.push((village.cell.x - HALF - 3, village.cell.x + HALF + 4));
         }
         closed
+    }
+
+    /// Как встали постройки файла мира, по порядку.
+    pub(crate) fn accounts(&self) -> Vec<Account<'_>> {
+        let Some(town) = &self.town else {
+            return Vec::new();
+        };
+        let mut site = Site {
+            stood: Vec::new(),
+            closed: self.closed(),
+            post: None,
+        };
+        let mut accounts = Vec::new();
+        for (build, stood) in town.builds.list.iter().zip(&town.stood) {
+            let (wanted, found) = (build.wanted(), build.spot(&site));
+            let (left, why) = match (stood, found) {
+                (Some(area), _) if area.x == wanted => (wanted, String::new()),
+                (Some(area), _) => {
+                    let by = area.x - wanted;
+                    let why = format!("сдвинута на {by} от лагеря, деревни или другой постройки");
+                    (area.x, why)
+                }
+                (None, Some(left)) => (left, "по высоте не влезает".into()),
+                (None, None) => (wanted, "некуда поставить".into()),
+            };
+            site.stood.extend(stood.map(|area| (&build.name[..], area)));
+            let size = Area {
+                x: left,
+                y: 0,
+                w: build.wide,
+                h: build.rows.len() as i32,
+            };
+            accounts.push(Account {
+                name: &build.name,
+                area: stood.unwrap_or(size),
+                is_built: stood.is_some(),
+                why,
+            });
+        }
+        accounts
     }
 
     /// Построить всё, что назвал файл мира.
@@ -400,8 +467,7 @@ impl World {
         site: &Site,
     ) -> Option<Area> {
         let (wide, tall) = (build.wide, build.rows.len() as i32);
-        let fits = |&x: &i32| x >= 3 && x + wide <= W - 3 && site.is_free(x, wide);
-        let left = around(CAMP + build.x - wide / 2, 1).find(fits)?;
+        let left = build.spot(site)?;
         let mut ground = self.top(left + wide / 2);
         if build.ground > 0 && (build.ground - ground).abs() <= GROUND_OFF {
             ground = build.ground;

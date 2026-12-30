@@ -11,9 +11,9 @@ use crate::{cat::Look, keeper};
 use alloc::{string::String, vec::Vec};
 
 /// Строк вступления, глав и просьб одного жителя — не больше.
-const INTRO: usize = 6;
-const CHAPTERS: usize = 9;
-const WISHES: usize = 6;
+pub(super) const INTRO: usize = 6;
+pub(super) const CHAPTERS: usize = 9;
+pub(super) const WISHES: usize = 6;
 
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub(in crate::world) struct Tale {
