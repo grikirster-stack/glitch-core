@@ -63,6 +63,7 @@ fn goal(text: &str, have: u32, need: u32) -> Card {
         letter: false,
         at: None,
         make: None,
+        paw: None,
         send: false,
         aim: None,
         desk: None,

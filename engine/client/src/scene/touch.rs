@@ -13,11 +13,11 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center},
-    catalog::{Form, Place},
+    catalog::{Form, Item, Place},
     hero::Keys,
     math::Vec2,
     paws::{Hands, REACH},
-    world::{Aim, Deed, Goal, Target},
+    world::{Aim, Deed, Goal, Target, Work},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -338,13 +338,31 @@ impl Scene {
             return false;
         };
         self.select(slot);
+        self.suit_tool();
+        true
+    }
+
+    /// Палец строит, если вещь в лапе ставят, а с остальными копает и нажимает.
+    pub(super) fn suit_tool(&mut self) {
         self.fingers.is_led = false;
         self.tool = if self.world.can_apply() {
             Tool::Build
         } else {
             Tool::Dig
         };
-        true
+    }
+
+    /// Палец на горелке, где гореть нечему, а топливо у котика с собой. Её растапливают, даже если палец строит:
+    /// поворачивают потом, когда виден луч.
+    fn kindles(&self, at: Vec2) -> bool {
+        let building = self.world.building_at(self.world.aim_cell(at));
+        let work = building.map(|i| &self.world.buildings[i].work);
+        let Some(Work::Burner(burner)) = work else {
+            return false;
+        };
+        let bag = &self.world.bag;
+        let has_fuel = burner.burns(bag.selected_stack().item) || bag.count_of(Item::COAL) > 0;
+        burner.is_out() && has_fuel
     }
 
     /// Палец встал на клетку призрака, которая ждёт блока: лапа ставит, что бы в ней ни лежало. Нужный блок котик
@@ -371,8 +389,17 @@ impl Scene {
 
     /// Тап по вещи, у которой есть дело для E, или по букве над ней.
     fn use_thing(&mut self, at: (i32, i32)) -> Option<Hold> {
-        let builds = self.tool == Tool::Build;
-        let used = self.use_at(self.under(at), builds);
+        let point = self.under(at);
+        let kindles = self.kindles(point);
+        let builds = self.tool == Tool::Build && !kindles;
+        let mut used = self.use_at(point, builds);
+        if kindles && used.is_none() {
+            self.say("Подойди ближе");
+            used = Some(point);
+        } else if kindles {
+            // Второй тап вдогонку не должен её повернуть.
+            (self.tool, self.fingers.is_led) = (Tool::Dig, false);
+        }
         let used = used.or_else(|| self.use_key(at))?;
         self.fingers.rest = Some(self.after_choir_tap(used));
         Some(if self.is_holding() {

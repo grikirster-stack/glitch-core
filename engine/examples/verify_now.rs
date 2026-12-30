@@ -145,6 +145,8 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         letter,
         at,
         make,
+        // Вещь в лапу карточка кладёт только в этой версии.
+        paw: _,
         send,
         aim,
         desk,

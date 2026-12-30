@@ -251,6 +251,13 @@ impl GameWorld {
         });
     }
 
+    /// Стоят ли в этом столбце или вплотную к нему радисты со своей антенной.
+    pub(super) fn is_by_aerial(&self, Cell { x, .. }: Cell) -> bool {
+        let masts = self.aerial.site.iter().map(|site| site.mast.x);
+        let mut lots = masts.map(|mast| mast + DESK - 1..=mast + KIR + 1);
+        lots.any(|lot| lot.contains(&x))
+    }
+
     /// Ближайшее к Большому дереву место, где почти ровно. При равном расстоянии — справа.
     fn find_site(&self) -> Option<Site> {
         let camp = self.land.camp.x;
