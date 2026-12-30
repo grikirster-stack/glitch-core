@@ -2,6 +2,7 @@
 use super::*;
 use crate::{
     scene::{
+        knock::tests::whole_song,
         pal::tests::{pad, star},
         rocket::tests::{launchpad, PLAYER},
     },
@@ -9,7 +10,9 @@ use crate::{
 };
 use mur_glitch_core::{
     afar::Temper,
+    body::center,
     chat::Mode,
+    math::Vec2,
     room::Fixture,
     world::{Purse, Traveler},
 };
@@ -44,7 +47,7 @@ impl Universe {
         let rocket = home.voyage.rocket.as_mut().unwrap();
         rocket.fuel = 1.;
         let pad = rocket.cell;
-        home.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
+        home.spawn = center((pad.x, pad.y)).offset(0., -4.);
         home.clock.time = 0.3;
         home.open_to_guests(Mode::Text);
         home.join_universe();
@@ -212,11 +215,17 @@ fn stars_do_not_blink_while_the_next_land_is_on_its_way() {
     }
 }
 
+/// Мурград, где стучат звёзды: у котолёта полный бак и гостинцы для одной из них.
+fn sky() -> GameWorld {
+    let mut home = pad(star(), Temper::Digger, PLAYER);
+    home.echo.song = whole_song();
+    home
+}
+
 /// К звезде улетают так же, а котёнок на ней ждёт одного гостя, как ждал бы целую игру.
 #[test]
 fn a_star_is_a_flight_away_for_whoever_boards() {
-    let home = pad(star(), Temper::Digger, PLAYER);
-    let mut all = Universe::new("universe-star", HOME, home);
+    let mut all = Universe::new("universe-star", HOME, sky());
     all.press_the_button();
     all.fly("universe-star");
     let title = star().title();
@@ -290,4 +299,53 @@ fn frames_of_a_universe() {
         save(&mut all.mura, &format!("universe-land-{shot}"));
         save(&mut all.pushok, &format!("universe-stay-{shot}"));
     }
+
+    // К звезде: кабина, полёт, лента Пушка, котёнок и колокольчик, который Мура привезла.
+    let mut all = Universe::new("universe-star-shots", HOME, sky());
+    all.live(200);
+    all.tap(Action::Use);
+    all.tap(Action::Use);
+    all.live(60);
+    all.press_the_button();
+    all.live(6 * 60);
+    save(&mut all.mura, "star-count");
+    all.live(7 * 60);
+    save(&mut all.mura, "star-way");
+    all.live(40);
+    save(&mut all.pushok, "star-left");
+    all.live(8 * 60);
+    save(&mut all.mura, "star-land");
+    // Дорогу до котёнка пропускаем: сервер ставит Муру рядом, а мир ей присылает заново.
+    let carry = |all: &mut Universe, to: fn(&GameWorld) -> Vec2| {
+        let uid = all.mura.scene().world.uid;
+        let mut lands = all.lands.iter_mut();
+        let land = lands.find(|land| land.seat_of(uid).is_some()).unwrap();
+        land.pass_turn(land.seat_of(uid).unwrap());
+        let at = to(land);
+        land.hero.teleport(at);
+        land.share_turn();
+        all.live(20 * 60);
+    };
+    carry(&mut all, |land| {
+        land.pal.as_ref().unwrap().at.offset(-14., -13.)
+    });
+    save(&mut all.mura, "star-plea");
+    all.tap(Action::Use);
+    save(&mut all.mura, "star-friend");
+    all.live(8 * 60);
+    carry(&mut all, |land| {
+        let cell = land.voyage.rocket.as_ref().unwrap().cell;
+        center((cell.x, cell.y))
+    });
+    all.press_the_button();
+    all.live(20 * 60);
+    save(&mut all.mura, "star-home");
+    save(&mut all.pushok, "star-guest");
+    carry(&mut all, |land| {
+        mur_glitch_core::yard::bell_center(land.land.camp).offset(-10., 0.)
+    });
+    save(&mut all.mura, "star-tree");
+    all.tap(Action::Use);
+    all.live(60);
+    save(&mut all.mura, "star-bell");
 }

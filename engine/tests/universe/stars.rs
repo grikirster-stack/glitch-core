@@ -116,6 +116,12 @@ fn jump(world: &mut GameWorld, uid: i64) -> f64 {
     as_cat(world, uid, |world| world.traits.world_jump)
 }
 
+/// Что этому котику советует карточка «Сейчас».
+fn card(world: &mut GameWorld, uid: i64) -> String {
+    let card = as_cat(world, uid, |world| world.now(false));
+    card.map(|card| card.text).unwrap_or_default()
+}
+
 #[test]
 fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
     let [mut home, mut snow] = sky();
@@ -134,6 +140,7 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
         (Phase::Calls, Phase::Calls)
     );
     assert!(snow.sees_round() && !snow.sees_star(), "ей ещё не ответили");
+    assert_eq!(card(&mut home, PUSHOK), "Ответь звезде");
 
     // Отвечает ей Пушок, а имя даёт Клёпа: в Снегу звезду видно с карты в кабине.
     ring(&mut home, PUSHOK);
@@ -163,6 +170,7 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
     let (to, mura) = home.traveler(MURA).expect("она летит");
     assert_eq!((to, mura.from), (Port::Star(name), HOME));
     turn(&mut home, vec![Crossing::Part(MURA)], &[]);
+    live(&mut home, 4.);
     assert!(home.voyage.rocket.is_none() && !home.voyage.visited.contains(&name.land()));
     let mut far = home.open_land(to, None).unwrap();
     assert!(far.is_star() && far.is_served() && far.is_universe);
@@ -184,6 +192,8 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
         .sum();
     assert_eq!(treats, 12 + 2 + 4, "гостинцы ждут у котолёта");
     assert!(jump(&mut far, MURA) > 1.4, "причуда звезды");
+    live(&mut far, 1.);
+    assert_eq!(card(&mut far, MURA), "Найди, кто стучит");
 
     // Подружились. Колокольчик у Муры, и дома о нём ещё не знают.
     let guests = vec![join(&far, TIM, "Тим")];
@@ -200,7 +210,10 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
     let (to, mura) = far.traveler(MURA).unwrap();
     assert_eq!((to, mura.from), (HOME, Port::Star(name)));
     turn(&mut far, vec![Crossing::Part(MURA)], &[]);
+    let age = far.pal.as_ref().unwrap().time;
     let said = live(&mut far, 3.2);
+    let age = far.pal.as_ref().unwrap().time - age;
+    assert!(age > 3., "котёнок с Тимом не замирает: {age}");
     assert!(
         !said.iter().any(|line| line.contains("Посадка")),
         "{said:?}"
@@ -212,6 +225,9 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
     assert_eq!(home.afar.phase, Phase::Found);
 
     // Вешает его Пушок, а второй такой же, у Тима, дереву уже не нужен.
+    for uid in [MURA, PUSHOK] {
+        assert_eq!(card(&mut home, uid), "Повесь колокольчик на дерево");
+    }
     ring(&mut home, PUSHOK);
     assert_eq!((home.afar.count(), home.afar.phase), (1, Phase::Quiet));
     launch(&mut far, TIM);
