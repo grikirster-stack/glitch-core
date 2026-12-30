@@ -21,6 +21,7 @@ mod pulse;
 pub mod signals;
 pub mod trial;
 mod vault;
+pub mod window;
 pub mod worlds;
 
 pub use bans::Bans;

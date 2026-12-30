@@ -3133,8 +3133,13 @@ python3 -B tools/engine_check.py chat
 
 ```sh
 cargo build --manifest-path engine/Cargo.toml --release --locked --offline -p mur-server
-engine/target/release/mur-server --name=Мурград --max=8 --mp-bind=0.0.0.0
+engine/target/release/mur-server --name=Мурград --max=8
 ```
+
+Готовый сервер для Windows, Linux и Raspberry Pi лежит в каждом выпуске, а как его поставить дома, рассказывает
+[home-server.md](../docs/home-server.md). Без флагов он поднимает мир на восемь котиков для всей домашней сети: в Windows его
+открывают двойным щелчком. [Окно](server/src/window.rs) при ошибке не закрывается, пока её не прочтут, а щелчок по нему мир не
+останавливает.
 
 Флаги — от сервера на Godot, весь список даёт `mur-server --help`. `--server-awake` пока нет. С незнакомым флагом
 сервер не поднимается: лучше так, чем поднять не тот мир. Кампанию, творческий режим и мир дня он тоже не открывает.
@@ -3418,8 +3423,8 @@ Godot (`lk` и `lw`). Мир у всех игроков один и тот же,
 
 [Проверка](server/smoke.py) поднимает сервер, впускает четверых, ждёт, пока мир уснёт, гасит его сигналом, пока
 кто-то играет, и перезапускает. Ещё она подсовывает серверу замерший диск: гости должны доиграть. В CI она идёт на
-Linux, сборка без библиотек системы — артефакт `mur-server-linux`. Там же [проба набора](server/kit_smoke.py) переносит
-мир с Godot, обновляет его и подсовывает сломанный выпуск.
+Windows, Linux и ARM — на том, что стоит в Raspberry Pi, — и оттуда же сервер попадает в выпуск. На Linux он без библиотек
+системы. Там же [проба набора](server/kit_smoke.py) переносит мир с Godot, обновляет его и подсовывает сломанный выпуск.
 
 ```sh
 cargo test --manifest-path engine/Cargo.toml -p mur-server --locked --offline
@@ -3432,7 +3437,7 @@ python3 -B engine/server/smoke.py engine/target/release/mur-server engine/target
 один порт и один файл. Котолёт увозит тех, кто сел в кабину, в Снег, Город или Адский край, остальные играют, где играли.
 
 ```sh
-engine/target/release/mur-server --universe --name=Мурра --max=12 --mp-bind=0.0.0.0
+engine/target/release/mur-server --universe --name=Мурра --max=12
 ```
 
 ![Рейс во вселенной: Мура жмёт красную кнопку, летит среди звёзд и выходит в Снегу, а Пушок остался в Мурграде и читает, куда она улетела](../docs/img/shots/rust_universe.png)

@@ -1,8 +1,8 @@
 //! Значок и сведения о версии для программы Windows: их показывают проводник, панель задач и вопрос брандмауэра.
 //!
-//! Обычно ресурсы собирает `rc.exe` или `windres`, но второго у сборки GNU из rustup нет. Поэтому [build.rs](build.rs)
-//! сам пишет объектный файл COFF, такой же, как `cvtres.exe` из набора MSVC: папки ресурсов в секции `.rsrc$01`,
-//! данные — в `.rsrc$02`. Его берут линкеры и MSVC, и GNU.
+//! Обычно ресурсы собирает `rc.exe` или `windres`, но второго у сборки GNU из rustup нет. Поэтому `build.rs` игры и
+//! [сервера](../server/build.rs) сами пишут объектный файл COFF, такой же, как `cvtres.exe` из набора MSVC: папки ресурсов
+//! в секции `.rsrc$01`, данные — в `.rsrc$02`. Его берут линкеры и MSVC, и GNU.
 
 const ICON: u16 = 3;
 const GROUP_ICON: u16 = 14;
@@ -18,8 +18,45 @@ struct Resource {
     data: Vec<u8>,
 }
 
+/// Дать программе Windows значок и сведения о версии. `name` — как её назовут диспетчер задач и вопрос брандмауэра. Номера
+/// у сборки нет — в сведениях нули: с пустой строкой вместо номера .NET не показывает и остальное.
+pub fn appearance(name: &str, file: &str) {
+    use std::{env, fs, path::Path};
+    const ICON: &str = "../../assets/icon/icon.ico";
+    println!("cargo:rerun-if-changed={ICON}");
+    println!("cargo:rerun-if-env-changed=MUR_VERSION");
+    let target = |name: &str| env::var(format!("CARGO_CFG_TARGET_{name}")).unwrap_or_default();
+    let is_64 = match target("ARCH").as_str() {
+        "x86_64" => true,
+        "x86" => false,
+        _ => return,
+    };
+    if target("OS") != "windows" {
+        return;
+    }
+    let release = env::var("MUR_VERSION").unwrap_or_default();
+    let release = if release.is_empty() {
+        "0.0.0"
+    } else {
+        &release
+    };
+    let mut parts = release.split('.').map(|part| part.parse().unwrap_or(0));
+    let version = [(); 3].map(|()| parts.next().unwrap_or(0));
+    let words = [
+        ("FileDescription", name),
+        ("ProductName", "Мур-Глитч на Rust"),
+        ("ProductVersion", release),
+        ("FileVersion", release),
+        ("OriginalFilename", file),
+    ];
+    let object = object(is_64, &fs::read(ICON).unwrap(), version, &words);
+    let file = Path::new(&env::var("OUT_DIR").unwrap()).join("resources.obj");
+    fs::write(&file, object).unwrap();
+    println!("cargo:rustc-link-arg-bins={}", file.display());
+}
+
 /// Объектный файл для линкера. `icon` — файл ICO, `words` — строки сведений: «FileDescription» и прочие.
-pub fn object(is_64: bool, icon: &[u8], version: [u16; 3], words: &[(&str, &str)]) -> Vec<u8> {
+fn object(is_64: bool, icon: &[u8], version: [u16; 3], words: &[(&str, &str)]) -> Vec<u8> {
     let mut resources = icons(icon);
     resources.push(Resource {
         kind: VERSION,
