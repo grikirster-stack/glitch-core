@@ -5,6 +5,7 @@ use super::*;
 use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
 use mur_glitch_core::{
     catalog::balance::BLUEPRINT_ORDER,
+    chat::Mode,
     godot::{ConfigFile, Variant},
     inventory::Stack,
     profile::Profile,
@@ -489,6 +490,14 @@ fn a_letter_shows_its_parts_and_where_the_rest_is() {
     let hint = "Этот кусочек — в терминале края «СНЕГ».";
     let words: Vec<_> = lines.iter().map(|line| &line.words).collect();
     assert!(words.contains(&&hint.to_string()), "{words:?}");
+
+    // С сервера в Снег не летают: журнал не зовёт туда, где не побывать.
+    scene.world.open_to_guests(Mode::Phrases);
+    let lines = leaf(&scene);
+    let hint = "Это письмо само залетит в окно котолёта. Собери груз и лети!";
+    let told = lines.iter().map(|line| line.words.as_str());
+    assert_eq!(told.collect::<Vec<_>>().join(" ").matches(hint).count(), 1);
+    assert!(!lines.iter().any(|line| line.words.contains("терминале")));
 
     // Сложенное письмо подписано, а в шапке его считают.
     let all = [0, 2, 1].map(|part| Page::Letter { land: 0, part });

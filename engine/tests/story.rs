@@ -7,6 +7,7 @@ use mur_glitch_core::{
         balance::{DUSK_START, NIGHT_END},
         Item, Machine, Tile,
     },
+    chat::Mode,
     echo::song::{Shape, SCALE},
     godot::Variant,
     inventory::Stack,
@@ -77,7 +78,11 @@ impl Drop for Walk {
 
 impl Walk {
     fn new(reopens: bool) -> Self {
-        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        Self::begin(Biome::Meadow, reopens)
+    }
+
+    fn begin(land: Biome, reopens: bool) -> Self {
+        let mut world = GameWorld::new(31337, land, PLAYER);
         world.sower.nick = NICK.into();
         world.clock.time = MORNING;
         let mut walk = Self {
@@ -101,6 +106,17 @@ impl Walk {
         };
         walk.world.sower.nick = "Пушок".into();
         walk.who = walk.world.join(friend);
+        walk.live(0.5);
+        walk
+    }
+
+    /// То же на сервере: хозяина у мира нет, а котолёт летает только вокруг планеты.
+    fn served(land: Biome) -> Self {
+        let mut walk = Self::begin(land, false);
+        let mut me = walk.world.guest();
+        me.uid = 77;
+        walk.world.open_to_guests(Mode::Text);
+        walk.who = walk.world.join(me);
         walk.live(0.5);
         walk
     }
@@ -195,7 +211,8 @@ impl Walk {
         None
     }
 
-    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же.
+    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же. На сервере звёзды
+    /// не стучат, и после семечка просить там не о чем.
     fn read_page(&self, card: Option<&Card>) {
         let page = self.world.story_page();
         let mut todos = page.iter().flat_map(|act| &act.todos);
@@ -205,7 +222,10 @@ impl Walk {
                 let is_same = todos.any(|todo| todo.text.starts_with(text));
                 assert!(is_same, "{card:?}: {page:?}");
             }
-            None => assert!(todos.next().is_some(), "{page:?}"),
+            None => {
+                let is_told = self.world.is_served() && self.world.echo.song.gift != 0;
+                assert_eq!(todos.next().is_none(), is_told, "{page:?}");
+            }
         }
     }
 
@@ -555,6 +575,31 @@ impl Walk {
         self.live(0.5);
     }
 
+    /// Облететь планету: в окно залетает письмо. Груз в трюме, бак полон.
+    fn lap(&mut self) {
+        let here = self.world.land.biome;
+        let rocket = self.world.voyage.rocket.as_mut().unwrap();
+        (rocket.fuel, rocket.hold) = (1., Some(here.into()));
+        let Cell { x, y } = rocket.cell;
+        self.world.hero.teleport(center((x, y)));
+        self.tap();
+        let corner = self.world.room().expect("котик в кабине").corner;
+        self.world.hero.position = corner.offset(168., -11.);
+        self.tap();
+        assert!(self.world.voyage.countdown.is_some());
+        self.live(990. * STEP);
+        assert!(self.world.voyage.flight.is_none());
+        let threshold = self
+            .world
+            .room()
+            .expect("после облёта он в кабине")
+            .threshold();
+        self.world.hero.position = threshold;
+        self.tap();
+        assert!(self.world.room().is_none(), "вышел к ядру");
+        self.world.clock.time = MORNING;
+    }
+
     /// Долететь до этого края: в нынешнем деревне уже помогли, бак полон, груз в трюме.
     fn fly(&mut self, to: Biome) {
         self.world.favors[0].level = 3;
@@ -593,7 +638,8 @@ impl Walk {
         self.follow();
     }
 
-    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда.
+    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере звёзды
+    /// молчат.
     fn finish(&self) {
         // Восьмыми зовут всех, кто в мире.
         let mut asked = self
@@ -616,6 +662,7 @@ impl Walk {
             MeetingGift,
             AfarCall,
         ];
+        let told = &told[..told.len() - usize::from(self.world.is_served())];
         let steps = &self.steps;
         assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");
         let (first, last) = (&told[..4], &told[7..]);
@@ -651,6 +698,39 @@ fn the_card_leads_a_friend_there_too() {
     walk.prepare();
     walk.collect(&Biome::ALL[1..]);
     walk.finish();
+}
+
+/// И гость сервера — тоже. Других краёв там нет: письма залетают в окно, пока котолёт облетает планету. К звёздам с
+/// сервера не летают, поэтому история кончается семечком.
+#[test]
+fn the_card_leads_a_guest_of_a_server_there_too() {
+    let mut walk = Walk::served(Biome::Meadow);
+    walk.meet();
+    walk.teach();
+    walk.prepare();
+    for land in 0..Biome::ALL.len() as u8 - 1 {
+        walk.lap();
+        assert!(walk.world.diary.is_whole(land), "письмо {land}");
+        walk.follow();
+    }
+    walk.finish();
+}
+
+/// Сервер держит другой край, и в Мурград оттуда не попасть. Письма всё равно прилетают.
+#[test]
+fn a_server_in_another_land_gets_its_letters_too() {
+    let mut walk = Walk::served(Biome::Snow);
+    walk.prepare();
+    for land in 0..Biome::ALL.len() as u8 - 1 {
+        assert!(!walk.world.diary.is_whole(land));
+        walk.lap();
+        assert!(walk.world.diary.is_whole(land), "письмо {land}");
+        // За следующим страница истории зовёт в новый облёт.
+        let page = walk.world.story_page();
+        let mut todos = page.iter().flat_map(|act| &act.todos);
+        let is_called = todos.any(|todo| todo.text == "Облети планету на котолёте");
+        assert_eq!(is_called, land + 2 < Biome::ALL.len() as u8, "{page:?}");
+    }
 }
 
 /// Котик живёт вдали от колокольчика и закрывает игру после каждого дела. Сперва письма, потом имена: первый
