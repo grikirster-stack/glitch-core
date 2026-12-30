@@ -606,6 +606,13 @@ impl GameWorld {
             Some(charter) => card.extend(self.keeper_card(&charter.name)),
             None => card.push((Tone::Dim, words.into())),
         }
+        let far = self.far_asks();
+        if !far.is_empty() {
+            card.push((Tone::Gold, "Ждут в других мирах:".into()));
+            card.extend(far.into_iter().map(|words| (Tone::Asks, words)));
+            let words = "Это отправляют почтовой ракетой: заказ мира появится на её доске.";
+            card.push((Tone::Dim, words.into()));
+        }
         card
     }
 

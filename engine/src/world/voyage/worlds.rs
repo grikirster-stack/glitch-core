@@ -4,7 +4,7 @@
 //! Между собой миры не говорят. Котик остаётся здесь со всеми вещами и ждёт своего игрока, а рейс записывает сервер
 //! (engine/server/src/links.rs): по записи соседний мир узнает, что к нему прилетели ([`Arrival`]).
 
-use super::{GameWorld, Port, Rocket, VoyageEvent};
+use super::{GameWorld, Port, Rocket, Trade, VoyageEvent};
 use crate::{body::cell_of, catalog::Item, inventory::Stack, state::State, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
 use core::fmt;
@@ -60,6 +60,8 @@ pub struct Sister {
     pub seats: u16,
     /// Почему туда нельзя, даже когда место есть.
     pub rests: Option<Shut>,
+    /// Чего ждёт сосед того мира и чем он расплатится за почту.
+    pub trade: Trade,
 }
 
 /// Почему рейса сейчас нет.

@@ -379,10 +379,7 @@ impl GameWorld {
     /// Чего он ждёт от игроков: «Резина ×12, Стекло ×4».
     pub fn keeper_asks_words(&self) -> String {
         let asks = self.keeper().map_or(&[][..], |keeper| &keeper.asks);
-        let words = asks
-            .iter()
-            .map(|&(item, count)| format!("{} ×{count}", self.catalog.item_name(item)));
-        words.collect::<Vec<String>>().join(", ")
+        self.parcel_words(asks)
     }
 
     /// Плашка у его таблички: чья она и что даст клавиша E (`logic_hint`).
