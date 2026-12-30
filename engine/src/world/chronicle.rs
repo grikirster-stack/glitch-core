@@ -2,20 +2,28 @@
 //! в нём случилось, смена за сменой (scripts/world/chronicle.gd). Хроника у каждого края своя и лежит
 //! в его файле. Рейсов и посылок между мирами здесь ещё нет, но о прежних она помнит.
 
-use super::{voyage::words::land, work::Tone, GameWorld, STEP};
+use super::{voyage::words::land, work::Tone, GameWorld, News, STEP};
 use crate::{
     afar::{tales::tale, Name},
+    catalog::Item,
     echo::song::grove_title,
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
     state::State,
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
+use core::cmp::Reverse;
 
 /// Столько отрезков помнит мир, столько смен в отрезке и столько имён называет его строка.
 const SPANS: usize = 40;
 const DAYS: i64 = 12;
 const NAMED: usize = 6;
+/// Сколько имён, счетов соседа и новых построек называет карточка вернувшемуся.
+const GUESTS_SHOWN: usize = 4;
+const WORK_SHOWN: usize = 3;
+const BUILT_SHOWN: usize = 3;
+/// Длиннее стольких байтов строка о постройках не бывает: карточку читают и на телефоне.
+const ROW: usize = 255;
 /// Событий в отрезке: пока идёт смена и когда она слилась с прошлыми.
 const EVENTS: usize = 10;
 const MERGED: usize = 6;
@@ -168,12 +176,44 @@ fn star(number: &str) -> Option<String> {
 }
 
 /// «Кира, Тим и ещё 2».
-fn names(cats: &[String]) -> String {
-    let named = cats[..cats.len().min(NAMED)].join(", ");
-    match cats.len().saturating_sub(NAMED) {
+fn names(cats: &[String], most: usize) -> String {
+    let named = cats[..cats.len().min(most)].join(", ");
+    match cats.len().saturating_sub(most) {
         0 => named,
         more => format!("{named} и ещё {more}"),
     }
+}
+
+/// Что сосед построил: сколько названий влезет в строку, столько и назовём.
+fn built_line(built: &[&str], own: i64) -> Option<String> {
+    let tail = if own > 0 {
+        format!("Придумано и построено своих построек: {own}.")
+    } else {
+        String::new()
+    };
+    if built.is_empty() {
+        return Some(tail).filter(|tail| !tail.is_empty());
+    }
+    let head = if built.len() == 1 {
+        "Новая постройка"
+    } else {
+        "Новые постройки"
+    };
+    let line = |shown: usize| {
+        let named: Vec<String> = built[..shown]
+            .iter()
+            .map(|title| format!("«{title}»"))
+            .collect();
+        let what = match (shown, built.len() - shown) {
+            (0, all) => format!("{all}"),
+            (_, 0) => named.join(", "),
+            (_, more) => format!("{} и ещё {more}", named.join(", ")),
+        };
+        let gap = if tail.is_empty() { "" } else { " " };
+        format!("{head}: {what}.{gap}{tail}")
+    };
+    let mut lines = (0..=built.len().min(BUILT_SHOWN)).rev().map(line);
+    lines.find(|line| line.len() <= ROW)
 }
 
 impl Span {
@@ -262,7 +302,7 @@ impl Span {
             } else {
                 "играли"
             };
-            words += &format!(" · {deed}: {}", names(cats));
+            words += &format!(" · {deed}: {}", names(cats, NAMED));
         }
         words
     }
@@ -348,7 +388,7 @@ impl Span {
         };
         let mut story: Vec<String> = Vec::new();
         for (world, cats) in self.by_world("in", who) {
-            story.push(format!("Рейс из мира «{world}»: {}", names(&cats)));
+            story.push(format!("Рейс из мира «{world}»: {}", names(&cats, NAMED)));
         }
         story.extend(self.keeper_story(keeper));
         story.extend(self.builds_story(own_names));
@@ -368,7 +408,7 @@ impl Span {
         }
         story.extend(self.events.iter().filter_map(Event::words));
         for (world, cats) in self.by_world("out", who) {
-            story.push(format!("Рейс в мир «{world}»: {}", names(&cats)));
+            story.push(format!("Рейс в мир «{world}»: {}", names(&cats, NAMED)));
         }
         story
     }
@@ -526,6 +566,67 @@ impl Chronicle {
     fn start_work(&mut self, deeds: [(&str, i64); 6]) {
         let fields = deeds.map(|(deed, count)| (deed.into(), count.into()));
         self.work = Variant::Dictionary(Dictionary(fields.into()));
+    }
+
+    /// Что сделал сосед по имени `keeper` со смены `day` (`NetAway.keeper_rows`). Запись, начатая раньше, шла ещё при
+    /// котике и не в счёт. Названия своих построек соседу придумала модель, поэтому о них говорим только числом.
+    pub(super) fn keeper_since(&self, day: i64, keeper: &str) -> Vec<News> {
+        let spans = || self.spans.iter().filter(|span| span.first >= day);
+        let mut work = WORK.map(|(deed, words)| {
+            let count = spans().map(|span| span.work.int(deed, 0)).sum::<i64>();
+            (count, words)
+        });
+        // Поровну — в порядке хроники.
+        work.sort_by_key(|&(count, _)| Reverse(count));
+        let work = work.into_iter().filter(|&(count, _)| count > 0);
+        let work = work.map(|(count, words)| format!("{words}: {count}"));
+        let work: Vec<String> = work.take(WORK_SHOWN).collect();
+        let did =
+            (!work.is_empty()).then(|| format!("{keeper} за это время — {}.", work.join(", ")));
+        let mut built: Vec<&str> = Vec::new();
+        for title in spans()
+            .flat_map(|span| span.of("lib"))
+            .map(|event| &event.who)
+        {
+            if !title.is_empty() && !built.contains(&title.as_str()) {
+                built.push(title);
+            }
+        }
+        let own = spans().flat_map(|span| span.of("own"));
+        let own = own.map(|event| event.count.max(1)).sum();
+        let mines = spans().flat_map(|span| span.of("mine"));
+        let mine = mines.map(|event| event.count).max().unwrap_or(0);
+        let mine = (mine > 0).then(|| {
+            format!("Порода в шахте соседа кончилась — открыта новая рядом, уже {mine}-я.")
+        });
+        let rows = [
+            (Item::STONE, did),
+            (Item::PLANKS, built_line(&built, own)),
+            (Item::STONE, mine),
+        ];
+        let rows = rows.into_iter().filter_map(|(icon, words)| {
+            Some(News {
+                words: words?,
+                icon,
+            })
+        });
+        rows.collect()
+    }
+
+    /// Кто заходил со смены `day`, кроме самого котика (`NetAway.visitors`).
+    pub(super) fn guests_since(&self, day: i64, me: &str) -> Option<News> {
+        let me: String = me.trim().chars().take(NICK).collect();
+        let mut cats: Vec<String> = Vec::new();
+        let spans = self.spans.iter().filter(|span| span.last >= day);
+        for cat in spans.flat_map(|span| &span.cats) {
+            if *cat != me && !cats.contains(cat) {
+                cats.push(cat.clone());
+            }
+        }
+        (!cats.is_empty()).then(|| News {
+            words: format!("Заходили: {}.", names(&cats, GUESTS_SHOWN)),
+            icon: Item::NONE,
+        })
     }
 
     /// Страница журнала, новые смены первыми: какие это дни и что в них было. `keeper` — как зовут соседа этого мира, пусто —

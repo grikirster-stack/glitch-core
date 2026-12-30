@@ -22,7 +22,7 @@ use super::{
     wings::Fuse,
     work::{owner_of, Taught},
     Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Memo, Player, Plight,
-    Potion, Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
+    Potion, Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Welcome, Work, NPCS,
 };
 use crate::{
     campaign::Chapter,
@@ -99,6 +99,7 @@ macro_rules! own {
             voyage: _,
             sisters: _,
             outbox: _,
+            woke: _,
             mission: _,
             diary: _,
             home: _,
@@ -229,6 +230,7 @@ own! {
     ghost: Option<Ghost>,
     lead: Lead,
     flown: Option<Departure>,
+    welcome: Welcome,
     since: Option<f64>,
     entry: Variant,
     deaths: i64,
@@ -365,6 +367,7 @@ impl Mate {
             ghost: None,
             lead: Lead::default(),
             flown: None,
+            welcome: Welcome::default(),
             since: None,
             entry: Variant::Nil,
             deaths: 0,
