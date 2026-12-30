@@ -1,5 +1,6 @@
 //! Два сервера одного созвездия и котик, который летает между ними.
 use super::*;
+use crate::scene::Shelf;
 use mur_glitch_core::{
     chat::Mode,
     room::Fixture,
@@ -30,8 +31,8 @@ fn free(text: &str) -> String {
     format!("{}[]{}", &text[..from], &text[to.unwrap()..])
 }
 
-/// Мир по этому файлу, открытый на сервере. Новички появляются у дверцы котолёта.
-fn served(text: &str, title: &str) -> GameWorld {
+/// Мир по этому файлу, пока без гостей.
+fn found(text: &str, title: &str) -> GameWorld {
     let warden = mur_glitch_core::world::Player {
         hotbar: 10,
         skills: Skills(0),
@@ -40,6 +41,11 @@ fn served(text: &str, title: &str) -> GameWorld {
     let mut world = WorldFile::read(text).unwrap().found(31337, warden);
     world.take_purse(Purse::default(), 7);
     world.title = title.into();
+    world
+}
+
+/// Открыть мир гостям. Новички появляются у дверцы котолёта.
+fn served(mut world: GameWorld) -> GameWorld {
     world.open_to_guests(Mode::Text);
     let pad = world.voyage.rocket.as_ref().unwrap().cell;
     world.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
@@ -66,7 +72,7 @@ pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
     } else {
         MURGRAD.into()
     };
-    let mut world = served(&text, "Мурград");
+    let mut world = served(found(&text, "Мурград"));
     let lands = Biome::ALL.into_iter().cycle();
     let mut sisters: Vec<Sister> = WORLDS
         .into_iter()
@@ -98,9 +104,8 @@ struct Server {
 }
 
 impl Server {
-    fn new(ether: &Ether, number: u8, text: &str, title: &str) -> Self {
-        let world = served(text, title);
-        let mut host = Host::serve(ether.wire(number), title, 8);
+    fn new(ether: &Ether, number: u8, world: GameWorld) -> Self {
+        let mut host = Host::serve(ether.wire(number), &world.title, 8);
         host.describe(&world);
         Self { world, host }
     }
@@ -141,17 +146,17 @@ fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
 impl Constellation {
     /// Рейсы из Мурграда даром, чтобы не носить билет.
     fn new(name: &str) -> Self {
-        Self::at(name, &free(MURGRAD))
+        Self::at(name, served(found(&free(MURGRAD), "Мурград")))
     }
 
-    fn at(name: &str, home: &str) -> Self {
+    fn at(name: &str, home: GameWorld) -> Self {
         let ether = Ether::new(Air {
             delay: 1,
             jitter: 1,
             loss: 2,
         });
-        let home = Server::new(&ether, HOME, home, "Мурград");
-        let mut snow = Server::new(&ether, SNOW, SPACE, "Космосклон");
+        let home = Server::new(&ether, HOME, home);
+        let mut snow = Server::new(&ether, SNOW, served(found(SPACE, "Космосклон")));
         let flights: Arc<Mutex<Vec<(i64, Arrival)>>> = Arc::default();
         let known = flights.clone();
         snow.host.meet(move |uid| {
@@ -346,12 +351,9 @@ fn a_flight_with_no_worlds_left_ends_in_the_menu() {
 }
 
 /// Необязательные кадры для документации — из штатного рендера. Без явного каталога тест не пишет файлы.
-#[test]
-fn frames_of_a_flight() {
-    let Some(folder) = std::env::var_os("MUR_HOP_SHOTS") else {
-        return;
-    };
-    let save = |cat: &mut Player, label: &str| {
+fn camera() -> Option<impl Fn(&mut Player, &str)> {
+    let folder = std::env::var_os("MUR_HOP_SHOTS")?;
+    Some(move |cat: &mut Player, label: &str| {
         let dots = cat.scene().shot();
         let (w, h) = cat.scene().shape.size;
         let mut data = [w as u32, h as u32].map(u32::to_le_bytes).concat();
@@ -361,6 +363,68 @@ fn frames_of_a_flight() {
         data.extend(colors);
         let path = std::path::Path::new(&folder).join(format!("{label}.rgb"));
         fs::write(path, data).unwrap();
+    })
+}
+
+#[test]
+fn frames_of_the_mail() {
+    let Some(save) = camera() else {
+        return;
+    };
+    let mut space = sister("kosmosklon", "Космосклон", Biome::Snow, SNOW);
+    space.trade = Trade {
+        keeper: "Иней".into(),
+        asks: vec![(Item::EMBER, 4), (Item::LAMP, 5)],
+        gives: vec![(Item::COAL, 30)],
+    };
+    let mut yard = sister("clockwork_yard", "Заводной двор", Biome::Mountains, 30);
+    yard.trade = Trade {
+        keeper: "Винтик".into(),
+        asks: vec![(Item::PLATE, 14)],
+        gives: Vec::new(),
+    };
+    // Площадка с сундуком у порта. Заказы на доске уже есть, один — от «Космосклона».
+    let mut world = found(&free(MURGRAD), "Мурград");
+    world.uid = 5;
+    world.sisters = vec![space.clone()];
+    world.clock.time = 0.3;
+    let dock = world.voyage.rocket.as_ref().unwrap().cell;
+    let mut place = |kind, from: i32| {
+        let columns = (from..from + 40).map(|away| dock.x + away);
+        let mut cells = columns.flat_map(|x| (dock.y - 9..dock.y + 9).map(move |y| Cell { x, y }));
+        let mut fits = |cell: Cell| {
+            let under = Tile(world.cells.tile(cell.x, cell.y + 1));
+            world.catalog.tile(under).solid && world.build(kind, cell).is_ok()
+        };
+        cells.find(|&cell| fits(cell)).unwrap()
+    };
+    let pad = place(Machine::Mail, 6);
+    place(Machine::Chest, pad.x - dock.x + 3);
+    for _ in 0..60 {
+        world.step();
+    }
+    world.uid = 0;
+    let mut world = served(world);
+    world.spawn = mur_glitch_core::body::center((pad.x - 1, pad.y)).offset(0., -4.);
+    let mut all = Constellation::at("hop-mail", world);
+    all.home.host.cross(Crossing::Worlds(vec![yard, space]));
+    all.live(120);
+    // О каждом заказе площадка рассказывает по нажатию, о дальнем — в последнюю очередь.
+    for _ in 0..3 {
+        all.tap(Action::Use);
+        all.live(30);
+    }
+    save(&mut all.cat, "mail-pad");
+    all.cat.scene().shelf = Shelf::World;
+    all.cat.scene().open_journal();
+    all.live(20);
+    save(&mut all.cat, "mail-journal");
+}
+
+#[test]
+fn frames_of_a_flight() {
+    let Some(save) = camera() else {
+        return;
     };
     let mut asleep = sister("rubber_forest", "Резиновый лес", Biome::Mushroom, 31);
     asleep.rests = Some(mur_glitch_core::world::Shut::Asleep);
@@ -370,7 +434,8 @@ fn frames_of_a_flight() {
         asleep,
     ];
     for (label, home) in [("ticket", MURGRAD.to_owned()), ("free", free(MURGRAD))] {
-        let mut all = Constellation::at(&format!("hop-shot-{label}"), &home);
+        let home = served(found(&home, "Мурград"));
+        let mut all = Constellation::at(&format!("hop-shot-{label}"), home);
         all.home.host.cross(Crossing::Worlds(worlds.clone()));
         all.live(60);
         save(&mut all.cat, &format!("{label}-port"));

@@ -39,6 +39,16 @@ func _open(file: PackedByteArray) -> bool:
 	return super(file)
 
 
+## Новости почты, которые хозяин ещё не услышал, игра хранит свёртками для перевода, а ядро — словами.
+func _play() -> Array:
+	var seconds := super()
+	var mail: Dictionary = _game.farm.get(0, {}).get("mail", {})
+	if mail.has("news"):
+		var tr: GDScript = load("res://scripts/core/tr.gd")
+		mail["news"] = mail["news"].map(func(words: String) -> String: return tr.shown(words))
+	return seconds
+
+
 func _pack_bag() -> void:
 	_hero.inv.slots[3] = ItemStack.new(IDs.I.MAIL_PAD, 4)
 
@@ -87,10 +97,10 @@ func _happen() -> Array:
 	if number < 0:
 		return super()
 	var pad: Node2D = _world.machines.values()[number]
-	match _rng.randi_range(0, 21):
-		16, 17, 18, 19:
+	match _rng.randi_range(0, 19):
+		16, 17, 18:
 			return _change_worlds()
-		20, 21:
+		19:
 			return _pay()
 		0, 1, 2, 3:
 			_game.time_of_day = [0.0395, 0.0395, 0.0395, 0.2, 0.655][_rng.randi_range(0, 4)]
