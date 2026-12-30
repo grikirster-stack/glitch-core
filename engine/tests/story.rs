@@ -3,11 +3,11 @@
 //! поведёт не туда — дальше ему не пройти. Сами сцены проверяют tests/knock.rs, echo.rs, letter_goal.rs и seven.rs.
 use mur_glitch_core::{
     body::{cell_of, center},
-    chat::Mode,
     catalog::{
         balance::{DUSK_START, NIGHT_END},
         Item, Machine, Tile,
     },
+    chat::Mode,
     echo::song::{Shape, SCALE},
     godot::Variant,
     inventory::Stack,
@@ -78,7 +78,11 @@ impl Drop for Walk {
 
 impl Walk {
     fn new(reopens: bool) -> Self {
-        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        Self::begin(Biome::Meadow, reopens)
+    }
+
+    fn begin(land: Biome, reopens: bool) -> Self {
+        let mut world = GameWorld::new(31337, land, PLAYER);
         world.sower.nick = NICK.into();
         world.clock.time = MORNING;
         let mut walk = Self {
@@ -107,8 +111,8 @@ impl Walk {
     }
 
     /// То же на сервере: хозяина у мира нет, а котолёт летает только вокруг планеты.
-    fn served() -> Self {
-        let mut walk = Self::new(false);
+    fn served(land: Biome) -> Self {
+        let mut walk = Self::begin(land, false);
         let mut me = walk.world.guest();
         me.uid = 77;
         walk.world.open_to_guests(Mode::Text);
@@ -565,7 +569,11 @@ impl Walk {
         assert!(self.world.voyage.countdown.is_some());
         self.live(990. * STEP);
         assert!(self.world.voyage.flight.is_none());
-        let threshold = self.world.room().expect("после облёта он в кабине").threshold();
+        let threshold = self
+            .world
+            .room()
+            .expect("после облёта он в кабине")
+            .threshold();
         self.world.hero.position = threshold;
         self.tap();
         assert!(self.world.room().is_none(), "вышел к ядру");
@@ -676,7 +684,7 @@ fn the_card_leads_a_friend_there_too() {
 /// сервера не летают, поэтому история кончается семечком.
 #[test]
 fn the_card_leads_a_guest_of_a_server_there_too() {
-    let mut walk = Walk::served();
+    let mut walk = Walk::served(Biome::Meadow);
     walk.meet();
     walk.teach();
     walk.prepare();
@@ -686,6 +694,18 @@ fn the_card_leads_a_guest_of_a_server_there_too() {
         walk.follow();
     }
     walk.finish();
+}
+
+/// Сервер держит другой край, и в Мурград оттуда не попасть. Письма всё равно прилетают.
+#[test]
+fn a_server_in_another_land_gets_its_letters_too() {
+    let mut walk = Walk::served(Biome::Snow);
+    walk.prepare();
+    for land in 0..Biome::ALL.len() as u8 - 1 {
+        assert!(!walk.world.diary.is_whole(land));
+        walk.lap();
+        assert!(walk.world.diary.is_whole(land), "письмо {land}");
+    }
 }
 
 /// Котик живёт вдали от колокольчика и закрывает игру после каждого дела. Сперва письма, потом имена: первый
