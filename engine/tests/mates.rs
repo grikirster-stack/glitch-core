@@ -546,6 +546,19 @@ fn one_lost_cat_waits_longer_and_all_the_lost_wake_after_the_night() {
     assert_eq!(awake, [true, true]);
 }
 
+/// Одна жизнь бывает у котика, который играет сам: общий мир за всех закончить некому.
+#[test]
+fn a_shared_world_never_ends_with_one_cat() {
+    let mut world = yard();
+    world.set_one_life();
+    perish(&mut world, 0);
+    perish(&mut world, 1);
+    assert!(world.one_life().is_none() && !world.is_over());
+    live(&mut world, &[], RESPAWN_DELAY + 0.1);
+    let awake = both(&mut world, |world| !world.hero.is_dead());
+    assert_eq!(awake, [true, true]);
+}
+
 // ------------------------------------------------------------------ ОБЩИЕ ДЕЛА
 
 #[test]

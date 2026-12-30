@@ -2,7 +2,11 @@
 use super::{godot_folders, purse::Orders, settings, Wallet};
 use mur_glitch_core::{atelier::Atelier, godot::ConfigFile};
 use mur_glitch_core::{
-    atelier::{shop::Purchase, show::Score},
+    atelier::{
+        gifts::{self, Gift},
+        shop::Purchase,
+        show::Score,
+    },
     godot::Variant,
     profile::Profile,
 };
@@ -79,11 +83,43 @@ pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
     Ok(Atelier::read(&load_config(own, godot)?))
 }
 
-pub(crate) fn for_editor(own: &Path, godot: Option<&Path>) -> io::Result<(Atelier, Score, usize)> {
+/// Что ателье читает, когда его открывают.
+pub(crate) struct Room {
+    pub state: Atelier,
+    pub score: Score,
+    /// Номер наряда хозяйства. Ноль — без наряда.
+    pub crew: usize,
+    /// Узоры, которые прислали друзья.
+    pub gifts: Vec<Gift>,
+}
+
+pub(crate) fn for_editor(own: &Path, godot: Option<&Path>) -> io::Result<Room> {
     let config = load_config(own, godot)?;
     let state = Atelier::read(&config);
-    let crew = state.crew(&config);
-    Ok((state, super::show::total(own, &config), crew))
+    Ok(Room {
+        crew: state.crew(&config),
+        score: super::show::total(own, &config),
+        gifts: gifts::read(&config),
+        state,
+    })
+}
+
+/// Принять узор друга или убрать лишний. Другое окно игры могло принять свой, поэтому список сперва
+/// перечитываем. Лежит он вместе с настройками: файл рисунков прежние версии сверяют до последнего знака.
+pub(crate) fn change_gifts<T>(
+    own: &Path,
+    godot: Option<&Path>,
+    change: impl FnOnce(&mut Vec<Gift>) -> T,
+) -> io::Result<(Vec<Gift>, T)> {
+    let _guard = lock(own)?;
+    let saved = gifts::read(&load_config(own, godot)?);
+    let mut next = saved.clone();
+    let answer = change(&mut next);
+    if next != saved {
+        let (section, field) = gifts::FIELD;
+        super::set(own, section, field, gifts::save(&next))?;
+    }
+    Ok((next, answer))
 }
 
 pub(super) fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
@@ -116,11 +152,11 @@ pub(crate) fn next_crew(
     current: usize,
 ) -> io::Result<usize> {
     let _guard = lock(own)?;
-    let (fresh, _, selected) = for_editor(own, godot)?;
-    if selected != current || &fresh != state {
+    let fresh = for_editor(own, godot)?;
+    if fresh.crew != current || &fresh.state != state {
         return Err(io::Error::other("Наряд уже изменился"));
     }
-    let next = fresh.next_crew(current);
+    let next = fresh.state.next_crew(current);
     super::set(own, "atelier", "crew", Variant::Int(next as i64))?;
     Ok(next)
 }

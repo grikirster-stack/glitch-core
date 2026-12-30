@@ -1,26 +1,38 @@
 //! Ателье в главном меню. Как в AtelierEditor, сохраняем весь мазок при отпускании.
 mod draw;
+mod patterns;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{Action, App, Pick};
 use crate::worlds::atelier;
 use mur_glitch_core::{
     atelier::{
-        guides::{guide_left, WorldGuides},
+        gifts::Gift,
+        guides::WorldGuides,
         shop::{self, Purchase},
         Atelier,
         Canvas::{self, Chest, Hat},
     },
     profile::Profile,
 };
+use patterns::Hint;
 use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Spot {
     Cell(usize),
     Swatch(u8),
-    Guide,
+    /// Открыть лист «Узоры».
+    Patterns,
+    /// Отправить рисунок другу.
+    Share,
+    /// Узор на листе. Нулевая плитка — без точек.
+    Tile(usize),
+    /// Принять узор друга, убрать лишний, закрыть лист.
+    Accept,
+    Forget,
+    Leave,
     Crew,
     Spool,
     Shine,
@@ -36,8 +48,11 @@ pub(super) struct Editor {
     state: Atelier,
     canvas: Canvas,
     guides: WorldGuides,
-    guide: Option<(&'static str, Vec<u8>)>,
-    next_guide: usize,
+    /// Узоры, которые прислали друзья.
+    gifts: Vec<Gift>,
+    /// Открыт ли лист «Узоры».
+    sheet: bool,
+    guide: Option<Hint>,
     thanks: i64,
     crew: usize,
     color: u8,
@@ -59,8 +74,9 @@ impl Editor {
             state,
             canvas: Chest,
             guides,
+            gifts: Vec::new(),
+            sheet: false,
             guide: None,
-            next_guide: 0,
             thanks: 0,
             crew,
             color: 4,
@@ -78,16 +94,6 @@ impl Editor {
         editor
     }
 
-    fn guide_note(&self) -> Option<String> {
-        let (name, guide) = self.guide.as_ref()?;
-        let left = guide_left(self.state.cells(self.canvas), guide);
-        Some(if left > 0 {
-            format!("Вышивай по точкам: осталось {left}.")
-        } else {
-            format!("Схема «{name}» вышита!")
-        })
-    }
-
     fn refresh(&mut self) {
         self.preview.crew_patch = self.state.crew_cells(self.crew).copied();
         let chest = self.state.chest();
@@ -96,25 +102,31 @@ impl Editor {
         self.preview.hat = hat.iter().any(|&v| v != 0).then_some(*hat);
     }
 
-    fn spots(&self) -> impl Iterator<Item = Spot> {
+    fn spots(&self) -> Vec<Spot> {
+        let mut spots = vec![Tab(Chest), Tab(Hat)];
+        if self.sheet {
+            spots.extend(self.sheet_spots());
+            return spots;
+        }
         let n = self.state.outfits();
-        [Tab(Chest), Tab(Hat), Clear, Back, Shine, Guide, Crew]
-            .into_iter()
-            .chain((0..self.state.cells(self.canvas).len()).map(Cell))
-            .chain((0..16).map(Swatch))
-            .chain((0..(n + 1).min(3)).map(Wear))
-            .chain((self.state.threads() < self.state.cap()).then_some(Spool))
+        spots.extend([Clear, Back, Shine, Patterns, Share, Crew]);
+        spots.extend((0..self.state.cells(self.canvas).len()).map(Cell));
+        spots.extend((0..16).map(Swatch));
+        spots.extend((0..(n + 1).min(3)).map(Wear));
+        spots.extend((self.state.threads() < self.state.cap()).then_some(Spool));
+        spots
     }
 
     /// Для стрелок и крестовины берём ближайшую кнопку в этом направлении.
     fn steer(&mut self, dx: i32, dy: i32) {
         let center = |s| {
-            let (x, y, w, h) = draw::rect(s);
+            let (x, y, w, h) = self.rect(s);
             (x + w / 2, y + h / 2)
         };
         let (x, y) = center(self.focus);
         let nearest = self
             .spots()
+            .into_iter()
             .filter_map(|s| {
                 let (a, b) = center(s);
                 let d = (a - x) * dx + (b - y) * dy;
@@ -179,15 +191,17 @@ impl App {
     pub(super) fn open_atelier(&mut self) {
         self.retry_show();
         match atelier::for_editor(&self.worlds, self.saves.as_deref()) {
-            Ok((state, score, crew)) => {
+            Ok(room) => {
                 self.read_profile();
                 let menu = self.menu.as_mut().unwrap();
                 menu.fish = crate::worlds::Wallet::default()
                     .open(&self.worlds, &self.profile)
                     .fish
                     .unwrap_or(0);
-                let mut editor = Editor::new(state, &self.profile, score.guides, crew);
-                editor.thanks = score.thanks;
+                let guides = room.score.guides;
+                let mut editor = Editor::new(room.state, &self.profile, guides, room.crew);
+                editor.thanks = room.score.thanks;
+                editor.gifts = room.gifts;
                 editor.fish = menu.fish;
                 menu.atelier = Some(Box::new(editor));
                 self.change_screen();
@@ -259,7 +273,8 @@ impl App {
                 ed.note.clear();
                 return;
             }
-            return self.atelier_press(Back);
+            let spot = if ed.sheet { Leave } else { Back };
+            return self.atelier_press(spot);
         }
         if ed.stroke.is_some() {
             return;
@@ -406,24 +421,23 @@ impl App {
                 return;
             }
             Crew => return self.change_crew(),
-            Guide => {
-                // На последнем шаге убираем только точки. Схема никогда не меняет профиль.
-                ed.guide = ed
-                    .guides
-                    .get(ed.canvas, ed.next_guide)
-                    .map(|guide| (guide.name, guide.cells()));
-                ed.next_guide = if ed.guide.is_some() {
-                    ed.next_guide + 1
-                } else {
-                    0
-                };
+            Patterns => return ed.open_sheet(),
+            Leave => return ed.close_sheet(),
+            Tile(i) if confirmed => return self.forget_pattern(i),
+            Tile(i) => return ed.choose(i),
+            Forget => {
+                ed.confirm = !confirmed;
                 return;
             }
+            Accept => {
+                self.pasting = true;
+                return;
+            }
+            Share => return self.share_pattern(),
             Tab(canvas) => {
                 if canvas != ed.canvas {
                     ed.canvas = canvas;
                     ed.guide = None;
-                    ed.next_guide = 0;
                 }
             }
             Wear(k) => {

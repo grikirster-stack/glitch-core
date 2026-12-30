@@ -75,7 +75,7 @@ mod tests {
         gain.add(6);
         gain.award("meadow");
         gain.award("snow");
-        let viewer = || atelier::for_editor(&own, Some(&root)).unwrap().1;
+        let viewer = || atelier::for_editor(&own, Some(&root)).unwrap().score;
         assert_eq!(viewer().thanks, 3);
         let lock = atelier::lock(&own).unwrap();
         assert!(record(&own, Some(&root), gain).is_err());

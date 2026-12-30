@@ -62,6 +62,7 @@ fn profile_written_by_godot_opens_completely() {
         stars: vec![("city".into(), 3), ("shaft".into(), 2)],
         cargo: Default::default(),
         jump_best: 77,
+        one_life_best: 0,
         colors_seen: 0b1011010,
         book: Lands(0b100010),
         album: Lands(0b1000001),

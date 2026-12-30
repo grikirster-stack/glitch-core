@@ -71,7 +71,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 18] = [
+const LUGGAGE: [&str; 19] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -90,6 +90,7 @@ const LUGGAGE: [&str; 18] = [
     "daily_done",
     "kittens_saved",
     "fair_rule",
+    "one_life",
 ];
 /// Разделы записи, где ждут края, из которых улетели: имя края — его файл и когда тот записан, секунды
 /// Unix.
