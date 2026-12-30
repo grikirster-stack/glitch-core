@@ -3,6 +3,7 @@
 use super::{light::Material, Scene};
 use mur_glitch_core::{
     cabin::{Flash, Interior},
+    catalog::Rgba,
     interior::Home,
     math::Vec2,
     room::{Room, Thing},
@@ -11,6 +12,17 @@ use mur_glitch_core::{
 
 /// Мира за стенами комнаты не видно.
 pub(super) const BACKDROP: [u8; 4] = [0x12, 0x0c, 0x16, 0xff];
+
+/// Ночью в домике и в кабине горит лампа: с телефона в темноте не найти ни карты, ни красной кнопки. За окнами при
+/// этом ночь. В Godot внутри темно, как на улице.
+pub(super) fn lamplight(sky: Rgba) -> Rgba {
+    Rgba {
+        r: sky.r.max(0.94),
+        g: sky.g.max(0.84),
+        b: sky.b.max(0.68),
+        ..sky
+    }
+}
 
 /// Комната, в которой котик, вместе с вещами, которые ещё отзываются на лапу.
 pub(super) enum Indoors {
@@ -242,11 +254,35 @@ pub(super) mod tests {
         assert_ne!(edge(&frame(&mut scene)), inside);
     }
 
+    /// Ночь за окнами кабины, а внутри горит лампа: светлее, чем на улице в тот же час.
+    #[test]
+    fn a_lamp_is_lit_inside_at_night() {
+        let glow = |scene: &mut Scene| {
+            let pixels = frame(scene);
+            let (wide, tall) = scene.shape.size;
+            // Середина кадра, где стоит котик: без плашек и кнопок.
+            let rows = tall / 2 - 30..tall / 2 + 10;
+            let dots = rows.flat_map(|y| (wide / 2 - 60..wide / 2 + 60).map(move |x| (x, y)));
+            let bright = |dot: u32| (0..3).map(|part| dot >> (8 * part) & 0xff).sum::<u32>();
+            dots.map(|(x, y)| u64::from(bright(pixels[(y * wide + x) as usize])))
+                .sum::<u64>()
+        };
+        let mut scene = beside_the_hatch();
+        press(&mut scene, Action::Use, 0.05);
+        assert!(scene.indoors.is_some());
+        let day = glow(&mut scene);
+        scene.world.clock.time = 0.9;
+        let night = glow(&mut scene);
+        assert!(night < day && night * 10 > day * 7, "{night} из {day}");
+    }
+
     /// Вещи в кабине стоят вплотную. Палец трогает ту, на которую показал, хоть другая и ближе, а до кнопки от дверцы
     /// лапа не достанет.
     #[test]
     fn a_finger_opens_the_map_beside_the_gauge() {
         let mut scene = beside_the_hatch();
+        // В Godot палец трогает только то, что и так досталось бы E.
+        scene.world.bell_only = false;
         scene.fit(scene.shape, Device::Touch);
         press(&mut scene, Action::Use, 0.05);
         let tap = |scene: &mut Scene, kind: Fixture| {

@@ -4,7 +4,7 @@
 use super::{middle, Card};
 use crate::{
     afar::Temper,
-    catalog::Item,
+    catalog::{Item, Place},
     world::{GameWorld, Rocket, PAL_LOUDEST},
 };
 use alloc::format;
@@ -22,6 +22,7 @@ const PACKED: &str = "В сундуке у котолёта всё, что мо�
 const SEEK: &str = "Найди, кто стучит";
 const LISTEN: &str = "Прислушайся: чем ближе, тем громче";
 const TREAT: &str = "Гостинец уже с тобой: подойди и угости";
+const TIRED: &str = "Лапки у него устали: больше не убежит";
 const BRING: &str = "Вези колокольчик домой";
 const ABOARD: &str = "Садись в котолёт: он заправлен и ждёт";
 
@@ -123,9 +124,12 @@ impl GameWorld {
                 return Card::new(words, item, place).told(detail);
             }
         }
+        let is_tired = self.pal.as_ref().is_some_and(|pal| pal.is_tired());
+        let detail = if is_tired { TIRED } else { detail };
         let text = match temper {
             Temper::Digger => "Докопайся до него",
             Temper::Climber => "Залезь к нему",
+            Temper::Rascal if is_tired => "Подойди к нему",
             Temper::Rascal => "Догони его",
             Temper::Sweet => "Угости его",
             Temper::Homebody => "Построй ему крышу",
@@ -133,6 +137,18 @@ impl GameWorld {
             Temper::Silent => "Посвети ему",
         };
         let card = Card::new(text, icon, at).told(detail);
+        // Крышу и лампу ставят рядом с ним, а не на него: рамка показывает куда, и блок уже можно взять в лапу.
+        let (spot, paw) = match temper {
+            Temper::Homebody => (self.roof_gap(), self.roof_block()),
+            Temper::Silent => (self.lamp_spot(), Some(Item::LAMP)),
+            _ => return card,
+        };
+        let card = Card {
+            at: spot.map(middle).or(at),
+            icon: paw.unwrap_or(icon),
+            paw,
+            ..card
+        };
         if temper == Temper::Homebody {
             card.counted(self.pal_roof(), 3)
         } else {
@@ -140,16 +156,26 @@ impl GameWorld {
         }
     }
 
+    /// Из чего крыша: из брёвен, а нет их — из любого твёрдого блока, что есть с собой.
+    fn roof_block(&self) -> Option<Item> {
+        let is_solid = |item: Item| {
+            let place = self.catalog.item(item).place;
+            matches!(place, Place::Tile(tile) if self.catalog.tile(tile).solid)
+        };
+        let slots = self.bag.slots.iter().filter(|slot| !slot.is_empty());
+        let mut blocks = slots.map(|slot| slot.item).filter(|&item| is_solid(item));
+        if self.bag.count_of(Item::LOG) > 0 {
+            return Some(Item::LOG);
+        }
+        blocks.next()
+    }
+
     /// Есть ли с собой то, чего он ждёт.
     fn has_gift(&self, temper: Temper) -> bool {
         let mut slots = self.bag.slots.iter().filter(|slot| !slot.is_empty());
         match temper {
             Temper::Sweet => slots.any(|slot| self.catalog.item(slot.item).food > 0.0),
-            // Крыша получится из любых блоков, а не только из брёвен.
-            Temper::Homebody => slots.any(|slot| {
-                let place = self.catalog.item(slot.item).place;
-                matches!(place, crate::catalog::Place::Tile(tile) if self.catalog.tile(tile).solid)
-            }),
+            Temper::Homebody => self.roof_block().is_some(),
             Temper::Silent => self.bag.count_of(Item::LAMP) > 0,
             _ => true,
         }

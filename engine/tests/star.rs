@@ -7,7 +7,7 @@ use mur_glitch_core::{
         tales::tale,
         temper, Name, Quirk, Temper, ROUND,
     },
-    body::{center, TILE},
+    body::{cell_of, center, TILE},
     catalog::{Item, Tile},
     echo::song::{Shape, Song, SCALE},
     godot::Variant,
@@ -641,6 +641,7 @@ fn a_rascal_runs_three_times_and_gets_tired() {
         let before = trip.pal().at;
         trip.meet(-40.);
         assert!(trip.pal().runs(), "{run}: сорвался с места");
+        assert_eq!(trip.card().0, "Догони его");
         trip.press();
         assert!(!trip.pal().is_friend);
         trip.live(3.);
@@ -654,6 +655,8 @@ fn a_rascal_runs_three_times_and_gets_tired() {
         );
         assert!(!trip.world.cells.solid(trip.world.cells.tile(x, y - 1)));
     }
+    let tired = "Лапки у него устали: больше не убежит";
+    assert_eq!(trip.card(), ("Подойди к нему".into(), tired.into()));
     trip.meet(-20.);
     assert!(!trip.pal().runs(), "лапки устали");
     trip.press();
@@ -691,10 +694,18 @@ fn a_homebody_needs_a_roof() {
     trip.meet(-40.);
     trip.press();
     assert_eq!(trip.says(), Temper::Homebody.plea());
+    // Крыша получится из любого блока, а бревно лучше всего. Рамка карточки стоит там, куда его положить.
+    trip.world.bag.slots.fill(Stack::EMPTY);
+    trip.world.bag.slots[2] = Stack::new(Item::STONE, 5);
+    assert_eq!(trip.world.now(false).unwrap().paw, Some(Item::STONE));
+    trip.world.bag.slots[7] = Stack::new(Item::LOG, 3);
     let Cell { x, y } = trip.world.land.den.unwrap().cell;
     for (i, x) in (x - 1..=x + 1).enumerate() {
         assert!(!trip.pal().is_friend, "крыша ещё не вся");
         assert_eq!(trip.world.pal_roof(), i as u32);
+        let card = trip.world.now(false).unwrap();
+        assert_eq!((card.have, card.paw), (i as u32, Some(Item::LOG)));
+        assert_eq!(cell_of(card.at.unwrap()), (x, y - 2));
         trip.world.set_tile(x, y - 2, Tile::LOG.0);
         trip.live(0.5);
     }
@@ -731,12 +742,17 @@ fn a_silent_one_is_afraid_of_the_dark() {
     assert_eq!(trip.says(), "…");
     trip.live(1.);
     assert!(!trip.pal().is_friend);
-    let side = if trip.world.cells.solid(trip.world.cells.tile(x - 2, y)) {
-        2
-    } else {
-        -2
-    };
-    trip.world.set_tile(x + side, y, Tile::LIGHT_CRYSTAL.0);
+    // Лампу ставят не на него, а рядом: туда и показывает рамка.
+    trip.world.bag.slots[7] = Stack::new(Item::LAMP, 1);
+    let card = trip.world.now(false).unwrap();
+    assert_eq!(
+        (card.text.as_str(), card.paw),
+        ("Посвети ему", Some(Item::LAMP))
+    );
+    let (column, row) = cell_of(card.at.unwrap());
+    assert!(row == y && (1..=2).contains(&(column - x).abs()));
+    assert_eq!(Tile(trip.world.cells.tile(column, row)), Tile::AIR);
+    trip.world.set_tile(column, row, Tile::LIGHT_CRYSTAL.0);
     trip.live(0.5);
     assert!(trip.world.is_pal_lit());
     trip.check_friend();

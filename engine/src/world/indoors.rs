@@ -42,6 +42,12 @@ fn target(deed: Deed, place: Vec2) -> Target {
     }
 }
 
+/// Рамка вокруг середины вещи, в которую попадает палец: шириной с неё саму.
+fn frame_of(width: i32) -> Rect {
+    let half = (f64::from(width) * TILE * 0.5 + SLOP) as f32;
+    Rect::new(-half, BOX.y, half * 2.0, BOX.h)
+}
+
 /// У кого котик в гостях и что там уже было.
 #[derive(State)]
 pub(super) struct Visit {
@@ -338,10 +344,9 @@ impl GameWorld {
     fn shown_in_room(&self, room: &Room, at: Vec2) -> Option<(Target, bool)> {
         let hero = self.hero.position;
         let aside = |place: Vec2, width: i32| {
-            let half = f64::from(width) * TILE * 0.5 + SLOP;
             let spot = at - place;
-            let is_under = Rect::new(-half as f32, BOX.y, 2.0 * half as f32, BOX.h);
-            is_under.contains(spot.x, spot.y).then_some(spot.x.abs())
+            let is_under = frame_of(width).contains(spot.x, spot.y);
+            is_under.then_some(spot.x.abs())
         };
         let host = self.host().map(|npc| self.villagers[npc].body.at);
         if let Some(place) = host.filter(|&place| aside(place, 1).is_some()) {
@@ -366,8 +371,21 @@ impl GameWorld {
     /// Правая кнопка или палец в комнате: блоков тут не ставят, это всегда E — для того, на что показали, хоть рядом
     /// есть вещь и поближе. Лапа не достаёт — котика зовут подойти.
     pub(super) fn tap_in_room(&self, room: &Room, at: Vec2) -> Option<Tap> {
-        let (_, is_near) = self.shown_in_room(room, at)?;
-        Some(if is_near { Tap::Use } else { Tap::Far })
+        if !self.bell_only {
+            let (_, is_near) = self.shown_in_room(room, at)?;
+            return Some(if is_near { Tap::Use } else { Tap::Far });
+        }
+        // В Godot палец трогает только то, что и так досталось бы E.
+        let (area, place) = match self.room_target(room)?.deed {
+            Deed::Leave => (BOX, room.threshold()),
+            Deed::Talk => (BOX, self.villagers[self.talker()?].body.at),
+            _ => {
+                let (thing, place) = room.thing_near(self.hero.position)?;
+                (frame_of(thing.width), place)
+            }
+        };
+        let spot = at - place;
+        area.contains(spot.x, spot.y).then_some(Tap::Use)
     }
 
     /// Что сделает E или лесенка в комнате. Хозяин и пустое место молчат: о разговоре скажет сам

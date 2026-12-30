@@ -6,7 +6,7 @@ mod statue;
 
 use super::{
     balls, crew, fair,
-    indoors::BACKDROP,
+    indoors::{lamplight, BACKDROP},
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     react::{draw_dig, Gear},
@@ -535,6 +535,11 @@ impl Scene {
         self.sky.grow(&self.world, own);
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
+        let ambient = if self.indoors.is_some() {
+            lamplight(ambient)
+        } else {
+            ambient
+        };
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
         self.settle_station();
