@@ -26,6 +26,9 @@ use crate::{
 use alloc::vec::Vec;
 use core::{array::from_fn, f64::consts::PI};
 
+/// Больше точек мира не помещается ни в один кадр, даже когда камера дальше всего.
+pub const FARTHEST: (i32, i32) = (2240, 1280);
+
 /// Доли дня, сумерек и ночи.
 pub type Phase = [f32; 3];
 
@@ -88,8 +91,7 @@ pub struct Sky {
     pub walls: [[Rgba; 2]; 3],
     pub far: Mask,
     pub middle: Mask,
-    /// Место звезды и её яркость.
-    stars: Vec<(i32, i32, f32)>,
+    stars: paint::Stars,
     hour: Hour,
     /// Ряды луны и доли суток, при которых она нарисована.
     moon: (Vec<(usize, Vec<u32>)>, Phase),
@@ -126,7 +128,7 @@ impl Sky {
             walls: walls(biome),
             far: Mask::far(biome),
             middle: Mask::middle(biome),
-            stars: paint::stars(size),
+            stars: Default::default(),
             hour: Hour::default(),
             moon: Default::default(),
             shades: [[[0; 2]; 256]; 3],
@@ -134,6 +136,7 @@ impl Sky {
             round: Vec::new(),
             murra: None,
         };
+        sky.stars.cover(size);
         sky.turn(clock);
         sky
     }
@@ -144,7 +147,7 @@ impl Sky {
             return;
         }
         self.size = size;
-        self.stars = paint::stars(size);
+        self.stars.cover(size);
         // Луна растёт вместе с кадром, её нарисуем заново.
         self.moon = Default::default();
         self.turn(clock);

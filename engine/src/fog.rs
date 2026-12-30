@@ -15,6 +15,8 @@ const SIDE: f32 = TILE as f32;
 /// Доля света в точках клетки.
 type Cell = [[f32; TILE as usize]; TILE as usize];
 const BLACK: u32 = 0xff00_0000;
+/// Доля света, при которой тумана нет.
+const CLEAR: u32 = 256;
 /// Косинус `FLASHLIGHT_HALF_ANGLE`: точка в луче, если направление на неё отклонилось не сильнее.
 const BEAM: f32 = 0.882_947_56;
 /// Скорость, с которой круг догоняет новый размер у входа в пещеру, 1/с.
@@ -61,49 +63,67 @@ impl Fog {
         (left, top): (i32, i32),
         explored: &[u8],
     ) {
-        let seen = |x: i32, y: i32| f32::from(seen(explored, x, y));
         let rim = self.rim();
+        let (first, last) = (left.div_euclid(TILE), (left + width - 1).div_euclid(TILE));
         for y in top.div_euclid(TILE)..=(top + height - 1).div_euclid(TILE) {
-            for x in left.div_euclid(TILE)..=(left + width - 1).div_euclid(TILE) {
-                // Край тумана мягкий: клетка светлеет к разведанным соседям.
-                let around = [y - 1, y, y + 1].map(|y| [x - 1, x, x + 1].map(|x| seen(x, y)));
-                let open: f32 = around.iter().flatten().sum();
-                let columns = (x * TILE).max(left)..(x * TILE + TILE).min(left + width);
-                let rows = (y * TILE).max(top)..(y * TILE + TILE).min(top + height);
-                let place = |v: i32| ((v - top) * width + columns.start - left) as usize;
-                if open == 0. {
-                    for v in rows {
-                        pixels[place(v)..][..columns.len()].fill(BLACK);
-                    }
-                    continue;
-                }
-                let zone = self.zone(x, y);
-                if let (9., Zone::Even(light)) = (open, &zone) {
-                    let share = whole(light * 256.);
-                    if share == 256 {
+            let rows = (y * TILE).max(top)..(y * TILE + TILE).min(top + height);
+            let line = |v: i32, from: i32, to: i32| {
+                let start = (v - top) * width - left;
+                (start + from) as usize..(start + to) as usize
+            };
+            // Соседние клетки чаще всего одинаковы: чёрные, притушенные или совсем без тумана. Такие гасим одной
+            // полосой. Она идёт от этой точки, и в ней осталось столько света.
+            let (mut start, mut share) = (left, CLEAR);
+            let lay = |pixels: &mut [u32], from: i32, to: i32, share: u32| {
+                for v in rows.clone().filter(|_| share != CLEAR && from < to) {
+                    let line = &mut pixels[line(v, from, to)];
+                    if share == 0 {
+                        line.fill(BLACK);
                         continue;
                     }
-                    for v in rows {
-                        for dot in &mut pixels[place(v)..][..columns.len()] {
-                            *dot = dim(*dot, share);
-                        }
+                    for dot in line {
+                        *dot = dim(*dot, share);
                     }
+                }
+            };
+            let column = |x: i32| [y - 1, y, y + 1].map(|y| f32::from(seen(explored, x, y)));
+            let mut near = [column(first - 1), column(first)];
+            for x in first..=last {
+                // Край тумана мягкий: клетка светлеет к разведанным соседям.
+                let around = [near[0], near[1], column(x + 1)];
+                near = [around[1], around[2]];
+                let open: f32 = around.iter().flatten().sum();
+                let zone = (open > 0.).then(|| self.zone(x, y));
+                let even = match zone {
+                    None => Some(0),
+                    Some(Zone::Even(light)) if open == 9. => Some(whole(light * 256.)),
+                    _ => None,
+                };
+                if even == Some(share) {
                     continue;
                 }
+                let columns = (x * TILE).max(left)..(x * TILE + TILE).min(left + width);
+                lay(pixels, start, columns.start, share);
+                (start, share) = (columns.start, even.unwrap_or(CLEAR));
+                let (None, Some(zone)) = (even, &zone) else {
+                    continue;
+                };
+                start = columns.end;
                 let mut light = [[0.; TILE as usize]; TILE as usize];
-                self.light_cell(&mut light, (x, y), &zone, &rim);
+                self.light_cell(&mut light, (x, y), zone, &rim);
                 if open < 9. {
                     soften(&mut light, &around);
                 }
                 let first = (rows.start - y * TILE) as usize;
-                for (v, light) in rows.zip(&light[first..]) {
-                    let line = &mut pixels[place(v)..][..columns.len()];
+                for (v, light) in rows.clone().zip(&light[first..]) {
                     let light = &light[(columns.start - x * TILE) as usize..];
+                    let line = &mut pixels[line(v, columns.start, columns.end)];
                     for (dot, &light) in line.iter_mut().zip(light) {
                         *dot = dim(*dot, whole(light * 256.));
                     }
                 }
             }
+            lay(pixels, start, left + width, share);
         }
     }
 
@@ -288,7 +308,7 @@ impl Rim {
 }
 
 /// Гасит клетку к неразведанным соседям: разведанность точки — между серединами клеток,
-/// как у фильтра текстуры.
+/// как у фильтра текстуры. `around` — столбцы слева направо, в каждом клетки сверху вниз.
 fn soften(light: &mut Cell, around: &[[f32; 3]; 3]) {
     let place = |at: usize| {
         let first = at / (TILE as usize / 2);
@@ -296,8 +316,8 @@ fn soften(light: &mut Cell, around: &[[f32; 3]; 3]) {
     };
     for (v, row) in light.iter_mut().enumerate() {
         let (first, down) = place(v);
-        let line: [f32; 3] = core::array::from_fn(|i| {
-            let [above, below] = [around[first][i], around[first + 1][i]];
+        let line = around.map(|column| {
+            let [above, below] = [column[first], column[first + 1]];
             above + (below - above) * down
         });
         for (u, light) in row.iter_mut().enumerate() {
