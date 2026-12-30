@@ -4,6 +4,7 @@
 
 mod cargo;
 pub(super) mod flight;
+mod hold;
 mod shop;
 pub(super) mod siege;
 pub(super) mod sights;
@@ -283,6 +284,8 @@ pub struct Voyage {
     count: f64,
     look: f64,
     pub events: Vec<VoyageEvent>,
+    /// Груз, который котики везут в соседние миры или оттуда.
+    holds: hold::Holds,
 }
 
 /// Для какого списка и о каких вещах котику уже сказали, что их хватит.
@@ -327,6 +330,7 @@ impl Voyage {
             count: 0.0,
             look: 0.0,
             events: Vec::new(),
+            holds: Default::default(),
         }
     }
 
@@ -355,6 +359,7 @@ impl Voyage {
             bought: Some(file.int("bought_day", -1)).filter(|&day| day >= 0),
             target: Port::read(file.text("target", "")),
             is_return: file.flag("free_leg", false),
+            holds: hold::Holds::read(file.list("holds")),
             rocket,
             ..Self::new(here)
         }
@@ -381,6 +386,7 @@ impl Voyage {
             file.set("bought_day", day);
         }
         file.set_or_drop("free_leg", self.is_return.then_some(true));
+        file.set_or_drop("holds", self.holds.save());
     }
 
     /// Доля бака.

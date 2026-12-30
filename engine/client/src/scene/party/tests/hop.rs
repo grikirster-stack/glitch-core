@@ -188,7 +188,7 @@ impl Constellation {
                 let flown = self.home.world.departure_of(guest);
                 let uid = self.home.world.uid_of(guest);
                 let mut flights = self.flights.lock().unwrap();
-                if let Some(Departure { is_paid, .. }) = flown {
+                if let Some(&Departure { is_paid, .. }) = flown {
                     if flights.iter().all(|(who, _)| *who != uid) {
                         let from = WorldId::named("murgrad").unwrap();
                         let name = "Мурград".into();

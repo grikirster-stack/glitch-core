@@ -224,6 +224,7 @@ impl Scene {
         let to = self
             .world
             .flown
+            .as_ref()
             .filter(|_| party.hop.is_none() && !party.stays)?
             .to;
         self.world.sister(to).cloned()
@@ -465,7 +466,7 @@ impl Scene {
                 // Это мир скажет сам.
                 Crossing::Notice(_) | Crossing::Tell(..) => continue,
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
-                Crossing::Worlds(_) | Crossing::Arrive(..) => continue,
+                Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Cargo(..) => continue,
             };
             self.say(&words);
         }

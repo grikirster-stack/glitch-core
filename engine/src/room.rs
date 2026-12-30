@@ -57,11 +57,12 @@ pub enum Shop {
 /// Вещь комнаты, у которой есть дело для E.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Fixture {
-    // Кабина котолёта: кресло, карта Мурры, бак и красная кнопка.
+    // Кабина котолёта: кресло, карта Мурры, бак, красная кнопка и ящик с грузом для соседнего мира.
     Seat,
     Map,
     Gauge,
     Button,
+    Hold,
     // Есть почти в каждом домике.
     Bed,
     Bowl,
@@ -125,6 +126,8 @@ const CABIN: [(Fixture, i32); 7] = [
     (Fixture::Gauge, 9),
     (Fixture::Button, 10),
 ];
+/// Трюм — слева от дверцы: в углу он не мешает ни креслам, ни выходу.
+const HOLD: (Fixture, i32) = (Fixture::Hold, 1);
 
 #[derive(Clone, Debug, State)]
 pub struct Room {
@@ -187,18 +190,20 @@ impl Room {
         room
     }
 
-    /// Кабина котолёта, который стоит в этой клетке. Дверь в ней там же, где дверца снаружи.
-    pub fn cabin(Cell { x, y }: Cell) -> Self {
+    /// Кабина котолёта, который стоит в этой клетке. Дверь в ней там же, где дверца снаружи. Трюм есть, только где
+    /// летают в соседние миры.
+    pub fn cabin(Cell { x, y }: Cell, has_hold: bool) -> Self {
         const DOOR: i32 = 2;
         let edge = |cell: i32| f64::from(cell) * TILE;
-        let things = CABIN.map(|(kind, column)| Thing {
+        let hold = has_hold.then_some(HOLD);
+        let things = CABIN.into_iter().chain(hold).map(|(kind, column)| Thing {
             kind,
             column,
             width: 1,
             floor: 0,
         });
         Self {
-            things: things.to_vec(),
+            things: things.collect(),
             ..Self::new(Vec2::new(edge(x - DOOR), edge(y + 1)), 12, 1, DOOR)
         }
     }

@@ -5,6 +5,7 @@ use mur_glitch_core::{
     catalog::Item,
     chat::Mode,
     inventory::Stack,
+    room::Fixture,
     skills::Skills,
     terrain::Biome,
     world::{
@@ -109,16 +110,26 @@ fn pay(world: &mut GameWorld) {
 
 /// Посадить котика на этом месте в кабину и подвести к красной кнопке.
 fn board(world: &mut GameWorld, who: usize) {
+    enter(world, who);
+    stand(world, who, 10);
+}
+
+/// Подвести котика в кабине к вещи в этом столбце.
+fn stand(world: &mut GameWorld, who: usize, column: i32) {
+    world.pass_turn(who);
+    let corner = world.room().expect("котик в кабине").corner;
+    let across = f64::from(column) * 16. + 8.;
+    world.hero.position = corner.offset(across, -11.);
+    world.share_turn();
+}
+
+fn enter(world: &mut GameWorld, who: usize) {
     let pad = world.voyage.rocket.as_ref().unwrap().cell;
     world.pass_turn(who);
     world.hero.position = center((pad.x, pad.y)).offset(0., -8.);
     world.share_turn();
     turn(world, Vec::new(), &[who]);
     turn(world, Vec::new(), &[]);
-    world.pass_turn(who);
-    let corner = world.room().expect("котик в кабине").corner;
-    world.hero.position = corner.offset(10.5 * 16., -11.);
-    world.share_turn();
 }
 
 fn has(said: &[String], words: &str) -> bool {
@@ -242,8 +253,9 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     let flown = Departure {
         to: id("kosmosklon"),
         is_paid: true,
+        cargo: Vec::new(),
     };
-    assert_eq!(world.departure_of(0), Some(flown));
+    assert_eq!(world.departure_of(0), Some(&flown));
     assert_eq!(world.departure_of(1), None);
     let seen = [0, 1].map(|who| {
         world.pass_turn(who);
@@ -296,6 +308,107 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     );
 }
 
+/// Трюм: в кабине у каждого котика свой ящик, и груз летит вместе с ним.
+#[test]
+fn a_hold_carries_what_the_backpack_cannot() {
+    let mut world = murgrad();
+    enter(&mut world, 0);
+    world.pass_turn(0);
+    let has_hold = |world: &GameWorld| {
+        let mut things = world.room().unwrap().things.iter();
+        things.any(|thing| thing.kind == Fixture::Hold)
+    };
+    assert!(!has_hold(&world), "без соседей трюма нет");
+    world.share_turn();
+    stand(&mut world, 0, 2);
+    turn(&mut world, Vec::new(), &[0]);
+    turn(&mut world, Vec::new(), &[]);
+
+    turn(&mut world, vec![Crossing::Worlds(sisters())], &[]);
+    pay(&mut world);
+    enter(&mut world, 0);
+    stand(&mut world, 0, 1);
+    let give = |world: &mut GameWorld, stack: Stack| {
+        world.pass_turn(0);
+        world.bag.slots.fill(Stack::EMPTY);
+        world.bag.selected = 0;
+        world.bag.slots[0] = stack;
+        world.share_turn();
+    };
+    let words = |world: &mut GameWorld| {
+        world.pass_turn(0);
+        let words = world.room_words().unwrap();
+        world.share_turn();
+        words
+    };
+    let press = |world: &mut GameWorld| {
+        let said = turn(world, Vec::new(), &[0]);
+        turn(world, Vec::new(), &[]);
+        said
+    };
+    give(&mut world, Stack::EMPTY);
+    assert_eq!(words(&mut world), "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E");
+    give(&mut world, Stack::new(Item::RUBBER, 6));
+    assert_eq!(words(&mut world), "[E] — положить в трюм: Резиновый блок ×6");
+    let said = press(&mut world);
+    let packed = "В трюме: Резиновый блок ×6. Полетишь в другой мир — груз полетит с тобой.";
+    assert!(has(&said, packed), "{said:?}");
+    for item in [Item::GLASS, Item::COAL, Item::IRON_INGOT] {
+        give(&mut world, Stack::new(item, 5));
+        press(&mut world);
+    }
+    give(&mut world, Stack::new(Item::LOG, 8));
+    let said = press(&mut world);
+    assert!(has(&said, "Трюм полон: 4 стопки. Забери что-нибудь — E с пустой лапой."), "{said:?}");
+    give(&mut world, Stack::new(Item::RUBBER, 3));
+    press(&mut world);
+    assert_eq!(world.voyage.hold_of(MURA)[0], Stack::new(Item::RUBBER, 9), "та же вещь докладывается");
+    // Подарок новичкам отсюда не вывозят, и из рюкзака он не ушёл.
+    give(&mut world, Stack::new(Item::LAMP, 2));
+    assert_eq!(words(&mut world), "Это мир дарит новичкам — отсюда его не вывозят.");
+    press(&mut world);
+    world.pass_turn(0);
+    assert_eq!(world.bag.count_of(Item::LAMP), 2);
+    world.share_turn();
+    assert!(world.voyage.hold_of(PUSHOK).is_empty(), "у Пушка свой отсек");
+
+    // Отсек живёт в файле мира, а с пустой лапой всё возвращается в рюкзак.
+    let saved = decode(&encode(&world.save())).unwrap();
+    let back = GameWorld::open(saved, PLAYER).unwrap();
+    assert_eq!(back.voyage.hold_of(MURA), world.voyage.hold_of(MURA));
+    give(&mut world, Stack::EMPTY);
+    assert_eq!(words(&mut world), "[E] — забрать из трюма всё: 4 стопки");
+    let said = press(&mut world);
+    assert!(has(&said, "Из трюма — всё тебе: 4 стопки."), "{said:?}");
+    assert!(world.voyage.hold_of(MURA).is_empty());
+
+    // Летит она — летит и груз, а здесь его больше нет.
+    give(&mut world, Stack::new(Item::RUBBER, 6));
+    press(&mut world);
+    give(&mut world, Stack::EMPTY);
+    assert_eq!(words(&mut world), "[E] — забрать из трюма: Резиновый блок ×6");
+    stand(&mut world, 0, 10);
+    turn(&mut world, Vec::new(), &[0]);
+    live(&mut world, 13.2);
+    let cargo = vec![Stack::new(Item::RUBBER, 6)];
+    assert_eq!(world.departure_of(0).unwrap().cargo, cargo);
+    assert!(world.voyage.hold_of(MURA).is_empty());
+    turn(&mut world, vec![Crossing::Part(MURA)], &[]);
+    live(&mut world, 3.2);
+
+    // Груз вернулся, пока её не было: отсек ждёт, и о нём скажут, когда она зайдёт.
+    let strange = Stack::new(Item::CUSTOM_0, 4);
+    let load = [cargo.clone(), vec![strange]].concat();
+    let said = turn(&mut world, vec![Crossing::Cargo(MURA, load)], &[]);
+    assert!(said.iter().all(|line| !line.contains("трюме")), "{said:?}");
+    assert_eq!(world.voyage.hold_of(MURA), cargo, "чужие блоки не берут");
+    let crossings = vec![join(&world, MURA, "Мура")];
+    let said = turn(&mut world, crossings, &[]);
+    let news = "В трюме котолёта твой груз: 1 стопка. Зайди в кабину — E у ящика «Трюм».";
+    assert!(has(&said, news), "{said:?}");
+    assert!(!has(&turn(&mut world, Vec::new(), &[]), news), "второй раз не говорят");
+}
+
 #[test]
 fn a_rocket_turns_back_when_the_next_world_fills_up() {
     let mut world = murgrad();
@@ -344,8 +457,9 @@ fn a_rocket_lands_with_its_guest_where_there_is_no_port() {
     let flown = Departure {
         to: from,
         is_paid: false,
+        cargo: Vec::new(),
     };
-    assert_eq!(world.departure_of(0), Some(flown));
+    assert_eq!(world.departure_of(0), Some(&flown));
     assert!(world.voyage.rocket.is_none());
 }
 

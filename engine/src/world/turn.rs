@@ -5,6 +5,7 @@
 use super::{Arrival, Command, GameWorld, Guest, Input, Outcome, Sister, STEP};
 use crate::{
     hero::{Feats, Hero, Traits},
+    inventory::Stack,
     math::Vec2,
     paws,
     state::State,
@@ -33,6 +34,8 @@ pub enum Crossing {
     Worlds(Vec<Sister>),
     /// Котик с этим номером только что вошёл, и прилетел он от соседей. Говорит это сервер, а не гость.
     Arrive(i64, Arrival),
+    /// Груз этого котика прилетел от соседей или вернулся: у них его никто не забрал.
+    Cargo(i64, Vec<Stack>),
 }
 
 impl Crossing {
@@ -73,6 +76,7 @@ impl GameWorld {
                 Crossing::Rest(rests) => self.talk.rests = *rests,
                 Crossing::Worlds(sisters) => self.sisters.clone_from(sisters),
                 Crossing::Arrive(uid, arrival) => self.meet_flight(*uid, arrival),
+                Crossing::Cargo(uid, cargo) => self.stow_cargo(*uid, cargo),
                 Crossing::Notice(_) | Crossing::Tell(..) => {}
                 Crossing::Say(..) | Crossing::Mend(..) => {}
             }
@@ -87,6 +91,8 @@ impl GameWorld {
                 Crossing::Notice(words) => self.tell_all(words),
                 Crossing::Tell(uid, words) => self.tell_one(*uid, words),
                 Crossing::Arrive(uid, arrival) => self.greet_flight(*uid, arrival),
+                Crossing::Join(guest) => self.tell_cargo(guest.uid),
+                Crossing::Cargo(uid, _) => self.tell_cargo(*uid),
                 _ => {}
             }
         }

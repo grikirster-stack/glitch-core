@@ -6,7 +6,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    links::{Links, Own},
+    links::{Beat, Links, Load, Own},
     locks, moderation, refusal, signals, trial, worlds, Bans, Diary, Flags, Hall, Moderation, News,
     Pulse, Sight, Vault, HELP, WARDEN,
 };
@@ -359,6 +359,8 @@ fn live(
     let mut checked = Instant::now();
     let locks_path = locks::path(vault.path());
     let mut ticks: u32 = 0;
+    // Груз с рейсов уже в трюме, но мир с ним ещё пишется.
+    let mut loads: Vec<Load> = Vec::new();
     loop {
         let began = Instant::now();
         let now = unix(SystemTime::now());
@@ -392,14 +394,34 @@ fn live(
                     let there = hall.world().sister(to.to);
                     let there = there.map_or(to.to.as_str(), |sister| &sister.name);
                     println!("СОЗВЕЗДИЕ: {nick} летит в мир «{there}»");
-                    let links = links.as_deref();
-                    let sent = links.map_or(Ok(()), |links| links.send(*uid, to, now));
-                    if let Err(error) = sent {
+                    let Some(links) = links.as_deref() else {
+                        continue;
+                    };
+                    if let Err(error) = links.send(*uid, to, now) {
                         println!("СОЗВЕЗДИЕ: рейс не записался: {error}");
+                    }
+                    if to.cargo.is_empty() {
+                        continue;
+                    }
+                    // Груз уже не в этом мире. Упади сервер до записи — он был бы и здесь, и там.
+                    match links.ship(*uid, to, now) {
+                        Ok(()) => record(hall, vault, "груз котолёта улетел", now),
+                        Err(error) => {
+                            println!("СОЗВЕЗДИЕ: груз остался в трюме: {error}");
+                            hall.stow(Load::stays(*uid, to.cargo.clone()));
+                        }
                     }
                 }
                 News::Landed(nick, from) => {
                     println!("СОЗВЕЗДИЕ: рейс из мира «{from}» — прилетел {nick}")
+                }
+                News::Stowed(load) => {
+                    if !load.from.is_empty() {
+                        let what = if load.is_back { "не забрали, он вернулся" } else { "в трюме" };
+                        println!("СОЗВЕЗДИЕ: груз из мира «{}» — {what}", load.from);
+                    }
+                    record(hall, vault, "груз котолёта пришёл", now);
+                    loads.push(load.clone());
                 }
                 News::Played(played) => diary
                     .write(played)
@@ -417,8 +439,20 @@ fn live(
             }
         }
         if let Some(links) = links.as_deref_mut() {
-            if let Some(sisters) = links.step(hall.players(), now, clock) {
+            if let Some(Beat { sisters, loads }) = links.step(hall.players(), now, clock) {
                 hall.show_worlds(sisters);
+                loads.into_iter().for_each(|load| hall.stow(load));
+            }
+            // Мир с грузом записан — записи о грузе больше не нужны.
+            let written = if loads.is_empty() { None } else { vault.written() };
+            match written {
+                Some(Ok(())) => loads.drain(..).for_each(|load| links.done(&load)),
+                // Записи остаются: после перезапуска груз найдётся.
+                Some(Err(error)) => {
+                    println!("СЕРВЕР: мир с грузом не записался: {error}");
+                    loads.clear();
+                }
+                None => {}
             }
         }
         if checked.elapsed() >= BANS {
@@ -469,6 +503,9 @@ fn live(
         if leaves.is_some_and(|leaves| Instant::now() >= leaves) {
             if !hall.is_asleep() || hall.is_dirty() {
                 record(hall, vault, "остановка", now);
+            }
+            if let Some(links) = links.filter(|_| !loads.is_empty() && vault.finish().is_ok()) {
+                loads.iter().for_each(|load| links.done(load));
             }
             return;
         }
