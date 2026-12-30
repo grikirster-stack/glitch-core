@@ -427,6 +427,7 @@ impl GameWorld {
             self.space_out();
         }
         self.spread_wave(at, radius);
+        self.hear_boom(center((at.x, at.y)), toss_reach(radius), is_atomic, by);
         (tally, burnt)
     }
 
