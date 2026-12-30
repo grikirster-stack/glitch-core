@@ -452,7 +452,7 @@ impl Scene {
                 let chapters = chapters.map(|(i, chapter)| {
                     let is_read = diary.has(Page::Chapter(i));
                     let title = if is_read {
-                        self.lang.text(chapter.title)
+                        self.lang.text(&chapter.title)
                     } else {
                         LOCKED
                     };
@@ -490,7 +490,7 @@ impl Scene {
             (Shelf::Diary, Some(row)) => {
                 let chapter = &tales.chapters[row];
                 let who = self.signature(tales, chapter.author);
-                leaf.head(lang.text(chapter.title), &who, &chapter.place);
+                leaf.head(lang.text(&chapter.title), &who, &chapter.place);
                 leaf.say(&chapter.text, TEXT);
             }
             (Shelf::Diary, None) => leaf.blank(

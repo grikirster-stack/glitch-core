@@ -442,12 +442,12 @@ impl GameWorld {
 
     /// Плоды зреют, крона успокаивается, коровка ищет землю под лапами.
     pub(super) fn tend_plants(&mut self) {
-        let seconds = self.clock.seconds;
+        let (seconds, regrow) = (self.clock.seconds, self.rules.regrow);
         for plant in &mut self.plants {
             let breed = plant.kind.breed();
             if plant.fruit < breed.full && plant.is_grown(seconds) {
                 plant.ripe = (f64::from(plant.ripe) + STEP) as f32;
-                if f64::from(plant.ripe) >= breed.ripens {
+                if f64::from(plant.ripe) >= breed.ripens / regrow {
                     plant.ripe = 0.0;
                     plant.fruit += 1;
                 }

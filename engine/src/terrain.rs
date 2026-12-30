@@ -6,8 +6,8 @@ mod deposits;
 mod noise;
 pub mod tile;
 
-pub(crate) use self::noise::Value;
-use self::{noise::Noise, tile::*};
+pub(crate) use self::noise::{Noise, Value};
+use self::tile::*;
 use crate::state::State;
 use crate::{hash, rng::Rng};
 use alloc::{boxed::Box, format, vec, vec::Vec};

@@ -3,9 +3,11 @@
 use super::{World, CAMP, H, W};
 use crate::{
     catalog::{Spot, Tile},
-    noise::Noise,
     rng::Rng,
-    terrain::tile::{AIR, DIRT, GRASS, SAND, STONE},
+    terrain::{
+        tile::{AIR, DIRT, GRASS, SAND, STONE},
+        Noise,
+    },
 };
 
 const SALT: i64 = 0x5_b10c;

@@ -1,7 +1,7 @@
 //! Дела котика в счёте: что он делал, над чем и сколько раз.
 
 use super::{
-    super::{work::words::NAMES, GameWorld, Memo, NPCS},
+    super::{work::words::NAMES, GameWorld, Memo},
     words,
 };
 use crate::lore::{letter_title, Page};
@@ -193,7 +193,7 @@ impl GameWorld {
             Memo::Ate(item) => (Chore::Eat, thing(item)),
             Memo::Made(item, _) => (Chore::Make, thing(item)),
             Memo::Talked(npc) => {
-                let name = npc.map_or(crate::yard::NAME, |npc| NPCS[npc].name);
+                let name = npc.map_or(crate::yard::NAME, |npc| self.npc_name(npc));
                 (Chore::Talk, name.into())
             }
             Memo::Read(Page::Chapter(number)) => (Chore::Read, format!("глава {}", number + 1)),

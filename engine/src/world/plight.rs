@@ -121,7 +121,7 @@ impl GameWorld {
 
     /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`).
     pub fn fatigue_on(&self) -> bool {
-        self.tires && !self.is_workshop() && !self.is_story()
+        self.tires && self.rules.weariness > 0. && !self.is_workshop() && !self.is_story()
     }
 
     /// Усталость копится, пока котик не спит, а во сне проходит.
@@ -178,7 +178,7 @@ impl GameWorld {
             gain *= FATIGUE_NIGHT_K;
         }
         let hero = &mut self.hero;
-        let more = gain * self.traits.weariness * STEP;
+        let more = gain * self.rules.weariness * self.traits.weariness * STEP;
         hero.fatigue = (hero.fatigue + more).min(FATIGUE_MAX);
         let (fatigue, told) = (hero.fatigue, &mut self.doze.told);
         if fatigue < FATIGUE_TIRED - 10.0 {

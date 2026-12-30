@@ -35,12 +35,6 @@ pub const NAMES: [&str; 16] = [
     "Ниндзюк",
 ];
 
-/// Кличку с этим номером носит и житель деревни: «Уголёк-разведчик».
-pub(super) fn is_villager(name: i64) -> bool {
-    let name = NAMES[name as usize];
-    NPCS.iter().any(|npc| npc.name.contains(name))
-}
-
 const NO_CHEST: &str = "поставь сундук рядом";
 const LOCKED_CHEST: &str = "сундук рядом с замочком";
 
@@ -153,6 +147,14 @@ impl Workplace {
 }
 
 impl GameWorld {
+    /// Кличку с этим номером здесь уже знают: её носит житель деревни («Уголёк-разведчик») или сосед нашего мира
+    /// (Пончик в Мурграде).
+    pub(super) fn is_known_name(&self, name: i64) -> bool {
+        let name = NAMES[name as usize];
+        let is_villager = (0..NPCS.len()).any(|npc| self.npc_name(npc).contains(name));
+        is_villager || self.charter().is_some_and(|keeper| keeper.name == name)
+    }
+
     pub(super) fn has_locked_chest(&self, i: usize) -> bool {
         let cell = self.buildings[i].cell;
         self.buildings.iter().any(|other| {

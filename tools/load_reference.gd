@@ -168,6 +168,7 @@ func _run() -> void:
 	for i in 4:
 		files.append(_live(SEEDS[1 + i % 2], ["meadow", "snow", "hell", "forest"][i], i))
 	files.append(_resort())
+	files.append(_garden())
 	# Миры прошлых релизов, как их записала сама старая игра.
 	for tag in RELEASES:
 		files.append(FileAccess.get_file_as_bytes("res://tools/fixtures/saves/%s.sav" % tag))
@@ -198,6 +199,15 @@ func _resort() -> PackedByteArray:
 		return PackedByteArray()
 	_hero.global_position = _world.spawn_point
 	return _save.encode(_save.gather())
+
+
+## Звёздный сад: тяжесть слабая, сутки длиннее, плоды зреют быстрее, а у жителей свои имена и просьбы.
+func _garden() -> PackedByteArray:
+	var error: String = load("res://scripts/world/world_pack.gd").apply_text(FileAccess.get_file_as_string("res://worlds/star_garden.json"))
+	if error != "":
+		printerr("Файл мира не применился: ", error)
+		_broken = true
+	return _live(SEEDS[1], "meadow", -1)
 
 
 ## Открыть файл, как это делает игра: навыки котик получает из профиля до загрузки.
