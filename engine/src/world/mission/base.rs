@@ -5,7 +5,7 @@
 use super::Mission;
 use crate::{
     body::{cell_of, center, TILE},
-    campaign::{Chapter, Spot, Station, Station::*},
+    campaign::{props::WINDOW, Chapter, Spot, Station, Station::*},
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
     inventory::Stack,
@@ -100,12 +100,14 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
                 (Scope, beside(island, (2, 0))),
             ];
             for lot in &land.houses {
-                let station = match lot.house.kind.owner() {
-                    Some(0) => Table,
-                    Some(1) => Shutter,
+                let (station, aside) = match lot.house.kind.owner() {
+                    Some(0) => (Table, 3),
+                    // Окно висит на стене кузницы, у самой двери. В Godot метка стояла на Рыжике, и стрелка звала закрыть
+                    // ставню на нём.
+                    Some(1) => (Shutter, 3 - WINDOW),
                     _ => continue,
                 };
-                moved.push((station, on_ground(cell_of(lot.door()).0 + 3)));
+                moved.push((station, on_ground(cell_of(lot.door()).0 + aside)));
             }
             moved
         }),
@@ -177,6 +179,9 @@ impl GameWorld {
             let is_built = matches!(spot.station, Vine | Card | Scope) && has_village;
             if is_built || YARDS.contains(&spot.station) {
                 continue;
+            } else if spot.station == Shutter {
+                // Площадка осталась под Рыжиком.
+                grounded.push(beside(cell, (WINDOW, 0)));
             } else if spot.height == 0 {
                 grounded.push(cell);
             } else if !LATE.contains(&spot.station) {

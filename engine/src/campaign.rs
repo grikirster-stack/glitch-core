@@ -11,6 +11,7 @@ pub mod props;
 pub mod scenery;
 pub mod scope;
 mod sketch;
+mod things;
 
 pub use book::{Book, Episode, Spot};
 pub use device::{Device, Dial, Hands};

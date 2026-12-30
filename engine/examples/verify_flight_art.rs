@@ -4,7 +4,12 @@ mod common;
 
 use common::Recording;
 use mur_glitch_core::{
-    campaign::{picture::Picture, props, scenery, Cargo, Chapter, Device, Dial, Station},
+    body::TILE,
+    campaign::{
+        picture::Picture,
+        props::{self, Style},
+        scenery, Cargo, Chapter, Device, Dial, Station,
+    },
     canvas::Canvas,
     godot::Variant,
     math::Vec2,
@@ -48,7 +53,7 @@ fn main() {
                 if what == "scenery" {
                     scenery::draw(&mut canvas, world, &hold, age);
                 } else {
-                    let cats = props::draw(&mut canvas, world, age, Vec2::default());
+                    let cats = props::draw(&mut canvas, world, age, Style::Godot);
                     check_pins(world, &about);
                     commands += recording.check(&canvas, title(&about));
                     let theirs = recording.variant();
@@ -176,11 +181,20 @@ fn check_villagers(world: &GameWorld, about: &Variant) {
 }
 
 fn check_pins(world: &GameWorld, about: &Variant) {
+    // Стрелка к ставне висит у окна кузницы, а в Godot висела над Рыжиком.
+    let window = world.mission.as_ref().unwrap().place(Station::Shutter);
+    let smith = window.map(|at| at.offset(f64::from(props::WINDOW) * TILE, 0.));
     let theirs = about.list("pins").iter();
     let theirs: Vec<_> = theirs
         .map(|row| {
             let row = row.as_array().unwrap();
-            (point(&row[0]), row[1].as_float().unwrap())
+            let at = point(&row[0]);
+            let at = if smith == Some(at) {
+                window.unwrap()
+            } else {
+                at
+            };
+            (at, row[1].as_float().unwrap())
         })
         .collect();
     assert_eq!(theirs, props::pins(world), "{}: стрелки", title(about));
