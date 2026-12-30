@@ -61,13 +61,19 @@ impl Scene {
             let is_named = named == Some(npc);
             let low = above(is_named);
             let name = is_named.then(|| name_place(&self.villager_name(npc)).moved(body.at));
+            let mark = Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at);
             let over = match &body.speech {
-                Some(speech) => self.bubble(speech, COLUMNS, low - 2).place(body.at, frame),
-                None => Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at),
+                Some(speech) => Some(self.bubble(speech, COLUMNS, low - 2).place(body.at, frame)),
+                None => self.shows_marks().then_some(mark),
             };
-            name.into_iter().chain([over])
+            name.into_iter().chain(over)
         });
         rooms.collect()
+    }
+
+    /// Видно ли, у кого есть задание. В главе зовёт она сама: «!» над каждым жителем уводил бы от её стрелки.
+    fn shows_marks(&self) -> bool {
+        !self.world.is_story()
     }
 
     /// Горожане, которых сейчас видно.
@@ -105,7 +111,7 @@ impl Scene {
             if named == Some(npc) {
                 draw_name(sketch, &self.villager_name(npc));
             }
-            if self.show.speech(npc, body).is_none() {
+            if self.show.speech(npc, body).is_none() && self.shows_marks() {
                 draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);
             }
         }

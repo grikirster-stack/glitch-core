@@ -2,7 +2,10 @@
 //! главе играют вдвоём. Покадрово главы сверяет examples/verify_campaign.rs, рисунки — verify_flight_art.rs.
 use mur_glitch_core::{
     body::{cell_of, center},
-    campaign::{props, Cargo, Chapter, Device, Dial, Station},
+    campaign::{
+        props::{self, Prop, Style},
+        Cargo, Chapter, Device, Dial, Station,
+    },
     canvas::Canvas,
     catalog::{Item, Tile},
     godot::ConfigFile,
@@ -379,11 +382,93 @@ fn villagers_wait_at_their_stations_and_the_scout_is_away() {
     assert!(!world.is_story());
 }
 
+/// У каждой станции своя вещь, и по ней видно, о чём говорит карточка. Одинаковы только трубы, в которые смотрят вдаль.
+#[test]
+fn every_station_has_a_thing_of_its_own() {
+    use Station::{Creek, East, Reply, Ridge, Roof, Scope, Stair, West};
+    let is_lookout = |station| {
+        let known = [Creek, East, Reply, Ridge, Roof, Scope, Stair, West];
+        known.contains(&station)
+    };
+    for chapter in Chapter::ALL {
+        let mut known: Vec<(Station, Canvas)> = Vec::new();
+        for spot in chapter.book().spots {
+            let station = spot.station;
+            // Дела под открытым небом и дворы с зеркалами видно и без вещи.
+            let is_yard = chapter == Chapter::Radio && spot.device.is_ray();
+            let is_bare = matches!(
+                spot.device,
+                Device::Arcs | Device::Fuel | Device::Land | Device::Defend | Device::Escort
+            );
+            if is_yard || is_bare || is_lookout(station) {
+                continue;
+            }
+            let mut canvas = Canvas::default();
+            let prop = Prop {
+                chapter,
+                station,
+                device: spot.device,
+                found: &[],
+                age: 0.1,
+            };
+            prop.draw(&mut canvas, Style::Ours);
+            let twin = known
+                .iter()
+                .find(|(_, other)| !canvas.list.is_empty() && other.list == canvas.list);
+            assert!(
+                twin.is_none(),
+                "{station:?} и {:?}",
+                twin.map(|twin| twin.0)
+            );
+            known.push((station, canvas));
+        }
+    }
+}
+
+/// На карточке и на стрелке нарисовано само дело, а не один фонарь на всю кампанию.
+#[test]
+fn the_card_shows_what_the_deed_is_about() {
+    for chapter in Chapter::ALL {
+        let mut flight = Flight::begin(chapter);
+        let mut seen = BTreeSet::new();
+        for (stage, episode) in chapter.book().episodes.iter().enumerate() {
+            for (i, task) in episode.tasks.iter().enumerate() {
+                let mission = flight.mission_mut();
+                mission.stage = stage;
+                mission.found = episode.tasks[..i].iter().map(|task| task[0]).collect();
+                let card = flight.world.now(true).expect("глава ведёт");
+                let is_lamp = !card.letter && card.icon == Item::LAMP;
+                assert!(!is_lamp || task[0] == Station::Ryzh, "{task:?}");
+                seen.insert((card.letter, card.icon.0));
+            }
+        }
+        assert!(seen.len() >= 4, "{chapter:?}: {seen:?}");
+    }
+}
+
+/// Печка загудела — и все трое бегут к ней греть лапы.
+#[test]
+fn the_three_cats_run_to_the_warm_stove() {
+    use Station::{Cross1, Cross2, Ember, Home, Stove};
+    let mut flight = Flight::begin(Chapter::Snow);
+    let mission = flight.mission_mut();
+    (mission.stage, mission.found) = (2, vec![Cross1, Cross2, Ember, Home]);
+    let [home, stove] = [Home, Stove].map(|station| mission.place(station).unwrap());
+    mission.party = vec![home; 3];
+    flight.live(1.);
+    assert!(flight.mission().party.iter().all(|&at| at == home));
+    flight.visit(Stove);
+    flight.live(3.);
+    let party = flight.mission().party.iter();
+    let places: Vec<f64> = party.map(|at| at.x() - stove.x()).collect();
+    assert_eq!(places, props::WARM);
+}
+
 /// Рыжик рассказал о лампах и ушёл к себе: второго такого же у почты не остаётся.
 #[test]
 fn a_villager_who_went_home_leaves_no_double() {
     let doubles = |flight: &Flight| {
-        let cats = props::draw(&mut Canvas::default(), &flight.world, 0., Vec2::default());
+        let cats = props::draw(&mut Canvas::default(), &flight.world, 0., Style::Ours);
         cats.iter().any(|cat| cat.station == Station::Ryzh)
     };
     let mut flight = Flight::begin(Chapter::Radio);

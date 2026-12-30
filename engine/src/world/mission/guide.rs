@@ -74,6 +74,13 @@ pub struct Task {
     pub at: Option<Vec2>,
 }
 
+/// Что нарисовано на карточке дела.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::world) enum Picture {
+    Letter,
+    Thing(Item),
+}
+
 /// Путевой журнал, как его показывает окно.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Logbook {
@@ -484,6 +491,42 @@ impl GameWorld {
         } else {
             Item::MIRROR
         })
+    }
+
+    /// Рисунок для карточки и стрелки: о чём дело, видно и без слов. Вместо вещи бывает конверт. В Godot почти у всех дел
+    /// один рисунок — фонарь.
+    pub(in crate::world) fn story_picture(&self, task: &[Station]) -> Option<Picture> {
+        let cargo = self.mission.as_ref()?.cargo;
+        let item = match task.first()? {
+            Vine | Card | Crew | Manifest | Order => return Some(Picture::Letter),
+            Table => Item::PIE,
+            Shutter => Item::DOOR,
+            Puddle | Drain => Item::BUCKET_WATER,
+            Roof | Creek | Scope | Tracks | Lens | West | East => Item::LENS,
+            Loft | Timber | Bridge => Item::PLANKS,
+            Glass => Item::GLASS,
+            Probe | Call | Pipe | Reply => Item::SIGNAL_LAMP,
+            Eaves | Workshop | Receive | Forge => Item::MIRROR,
+            Fault | Coal | Fuel | Tisha | Stove => Item::COAL,
+            Sled => Item::SLED,
+            Gate => Item::LEVER,
+            Unload | Kit | Hull | Crate => Item::CHEST,
+            Shield | Trial => Item::SIREN,
+            Defend => Item::STEEL_WALL,
+            Arcs => Item::RAINBOW_CORE,
+            Land => Item::FIREWORK,
+            Prints => Item::SNOW,
+            Iva => Item::FLOWER,
+            Cross1 | Cross2 => match cargo {
+                Cargo::Bridge => Item::PLANKS,
+                Cargo::Light => Item::LAMP,
+            },
+            Ember => Item::EMBER,
+            Home => Item::CAT_BED,
+            Stair | Ridge | Beacon => Item::PHAROS,
+            Ryzh => return None,
+        };
+        Some(Picture::Thing(item))
     }
 
     /// Подбирают ли сейчас цвета для дуг у ядра.

@@ -433,6 +433,26 @@ fn a_far_switch_of_the_base_calls_the_cat_closer() {
     assert!(trip.said("Подойди ближе") && !trip.said("постройка базы"));
 }
 
+/// Первые минуты игры: ставню закрывают, тронув окно кузницы. Фонарь, который лежит в лапе, котик туда не вешает.
+#[test]
+fn a_finger_on_the_smithy_window_opens_the_shutter() {
+    let mut trip = Trip::new("smithy", Device::Touch);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.skip_to(0, &[Station::Table]);
+    trip.come(Station::Shutter);
+    trip.live(0.5);
+    let scene = trip.scene();
+    assert!(scene.tool == Tool::Dig, "карточка ставить ничего не просит");
+    let place = scene.world.stop_place(Stop::Station(Station::Shutter));
+    let (x, y) = cell_of(place.unwrap());
+    let window = over(scene, Cell { x, y: y - 1 });
+    let lamps = scene.world.bag.count_of(Item::LAMP);
+    tap(scene, window);
+    live(scene, 0.2);
+    assert!(scene.station.is_some());
+    assert_eq!(scene.world.bag.count_of(Item::LAMP), lamps);
+}
+
 /// До Рыжика несколько шагов. Палец на нём зовёт подойти, а не копает и не строит у него под лапами.
 #[test]
 fn a_far_station_calls_the_cat_closer() {

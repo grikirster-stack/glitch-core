@@ -1,8 +1,8 @@
 //! Сверка глав кампании с Godot по свежей выгрузке tools/campaign_reference.gd: слова книги, приборы на
 //! случайных нажатиях, базы глав, их прохождение от первой станции до звёзд и путевой журнал.
 use mur_glitch_core::{
-    body::{cell_of, TILE},
-    campaign::{Cargo, Chapter, Device, Dial, Station},
+    body::{cell_of, center, TILE},
+    campaign::{props::WINDOW, Cargo, Chapter, Device, Dial, Station},
     catalog::{Item, Machine, Tile},
     godot::Variant,
     inventory::Stack,
@@ -154,6 +154,13 @@ fn device(kind: &str) -> Device {
 
 fn mission(world: &GameWorld) -> &Mission {
     world.mission.as_ref().expect("идёт глава")
+}
+
+/// Место из записи Godot — в мире Rust. Ставню закрывают у окна кузницы, а в Godot метка стояла на самом Рыжике.
+fn moved(mission: &Mission, at: Vec2) -> Vec2 {
+    let window = mission.place(Station::Shutter);
+    let is_smith = |window: &Vec2| window.offset(f64::from(WINDOW) * TILE, 0.0) == at;
+    window.filter(is_smith).unwrap_or(at)
 }
 
 /// Постройка строкой, как в инструменте.
@@ -429,10 +436,12 @@ impl Check {
             world.plants.len() as i64,
         );
         for (name, place) in &saved.get("places").unwrap().as_dictionary().unwrap().0 {
-            let at = mission(world).place(station(text(name)));
+            let mission = mission(world);
+            let at = mission.place(station(text(name)));
             let at = at.map(cell_of);
             let Cell { x, y } = cell(place);
-            self.same(&when, text(name), Some((x, y)), at);
+            let godot = cell_of(moved(mission, center((x, y))));
+            self.same(&when, text(name), Some(godot), at);
         }
         let bag = saved.list("bag").iter().map(|slot| {
             let slot = slot.as_array().unwrap();
@@ -487,7 +496,8 @@ impl Check {
         let goals = saved.list("goals").iter().map(|goal| {
             let goal = goal.as_array().unwrap();
             let [have, need, icon] = [1, 2, 3].map(|i| whole(&goal[i]));
-            (text(&goal[0]), have, need, icon, point(&goal[4]))
+            let at = moved(mission, point(&goal[4]));
+            (text(&goal[0]), have, need, icon, at)
         });
         let tasks = world.tasks();
         let tasks = tasks.iter().map(|task: &Task| {
@@ -502,7 +512,10 @@ impl Check {
         });
         self.same(when, "задачи", goals.collect::<Vec<_>>(), tasks.collect());
         let near = saved.list("near");
-        let near = (!near.is_empty()).then(|| (text(&near[0]), text(&near[1]), point(&near[2])));
+        let near = (!near.is_empty()).then(|| {
+            let at = moved(mission, point(&near[2]));
+            (text(&near[0]), text(&near[1]), at)
+        });
         let at_hand = world.stop_at_hand().map(|stop| {
             let place = world.stop_place(stop).unwrap();
             (stop_name(stop), mission.label(stop), place)
@@ -570,13 +583,16 @@ impl Check {
                 at
             }
         };
-        let party = points(saved.list("party")).into_iter().map(on_the_ground);
-        self.same(
-            when,
-            "сани и котики",
-            party.collect(),
-            mission.party.clone(),
-        );
+        // К горячей печке котики у Rust бегут сами, а в Godot остаются у котолёта.
+        if !mission.has(Station::Stove) {
+            let party = points(saved.list("party")).into_iter().map(on_the_ground);
+            self.same(
+                when,
+                "сани и котики",
+                party.collect(),
+                mission.party.clone(),
+            );
+        }
         let clock = [world.clock.time, world.clock.seconds].map(bits);
         let clock = format!("{} {}", clock[0], clock[1]);
         self.same(when, "часы", saved.text("clock", ""), &clock);
