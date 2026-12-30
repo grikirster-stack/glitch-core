@@ -171,7 +171,13 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
         said.push(words::warning(touch).into());
         said.push(words::carried(touch).into());
     }
-    said.extend([words::SLEEPY, words::TIRED, words::NIGHT_SLEEP].map(Into::into));
+    let others = [
+        words::SLEEPY,
+        words::TIRED,
+        words::NIGHT_SLEEP,
+        words::BY_CORE,
+    ];
+    said.extend(others.map(Into::into));
     let refusals = [
         Refusal::Far,
         Refusal::Busy,
@@ -233,6 +239,9 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
         [
             "Рецепт откроет котик, который заглянет к тебе на рассвете",
             "Рабочее место: котик трясёт деревья и носит плоды в сундук",
+            // Песня семёрки у ядра кончилась.
+            "Ниндзя послушал семёрку — и вспомнил своё имя!",
+            "Ниндзя послушали семёрку — и вспомнили свои имена!",
         ]
         .map(String::from),
     );

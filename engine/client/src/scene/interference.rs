@@ -249,6 +249,8 @@ mod tests {
         scene.world.rainbow.hold = Some(0.005);
         live(&mut scene, 0.05);
         assert!(scene.world.rainbow.sent);
+        // Песню дослушали: раньше её конца ядро второй раз не запускается.
+        scene.world.rainbow.concert = None;
         launch(&mut scene);
         assert!(scene.glitch_frame().is_none());
     }

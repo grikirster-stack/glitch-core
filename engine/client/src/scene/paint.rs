@@ -783,17 +783,26 @@ impl Scene {
         for shade in &world.phantoms {
             let at = shade.position;
             if near.contains(at.x, at.y) {
+                // Дослушавшие песню тают, а лазутчик — когда уходит.
+                let haze = if shade.is_spy() {
+                    shade.haze()
+                } else {
+                    world.listeners()
+                };
                 sketch.move_to(Vec2::default());
-                shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
+                sketch.faded(haze, |sketch| {
+                    shades::ground(sketch, &space, shade.kind, at, shade.on_ground);
+                });
                 sketch.move_to(at);
                 let mask = self.masked(shade);
                 let shown = Shade {
                     called: world.roll_call > 0.,
+                    listens: world.song_at().is_some(),
                     ..shade.shade()
                 };
                 let own = (self.look, Some(self.own_sewn()));
                 let (look, sewn) = mask.map_or(own, |(_, look, sewn)| (look, sewn));
-                sketch.faded(shade.haze(), |sketch| {
+                sketch.faded(haze, |sketch| {
                     let hero = (look, &pose, sewn.map(Sewn::embroidery));
                     shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
                 });

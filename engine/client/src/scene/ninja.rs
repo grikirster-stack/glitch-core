@@ -49,6 +49,9 @@ impl Scene {
     /// Рядом заколдованный котик: чем его расколдовать.
     pub(super) fn parry_words(&self) -> Option<&'static str> {
         let hero = self.world.hero.position;
+        if self.world.song_at().is_some() {
+            return None;
+        }
         let near = |ninja: &Ninja| ninja.is_spelled() && ninja.position.distance_to(hero) <= NEAR;
         let words = if self.by_touch() {
             "Ниндзя рядом! Тап, когда летит звёздочка, её отобьёт"
