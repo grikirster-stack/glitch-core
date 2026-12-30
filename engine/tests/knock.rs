@@ -1,10 +1,10 @@
 //! «Кто стучит?» глазами игрока: сумерки, колокольчик, ответ снизу и росток света. Дословно историю сверяет
-//! examples/verify_knock.rs. Отвечать лапой вдали от двора умеет только эта версия игры.
+//! examples/verify_knock.rs. Отвечать лапой вдали от двора и взрывом умеет только эта версия игры.
 use mur_glitch_core::{
     body::center,
     campaign::Chapter,
     catalog::{
-        balance::{DUSK_START, NIGHT_END, NIGHT_START},
+        balance::{BOMB_WIDE_RADIUS, DUSK_START, DYNAMITE_RADIUS, NIGHT_END, NIGHT_START},
         Item, Machine, Tile,
     },
     godot::Variant,
@@ -17,9 +17,10 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     terrain::{Biome, Lands},
     world::{
-        Deed, GameWorld, Guest, Input, KnockStage as Stage, Player, Purse, Reply, Sower, Tap, STEP,
+        Deed, GameWorld, Guest, Input, KnockStage as Stage, Omen, Player, Purse, Reply, Sower, Tap,
+        STEP,
     },
-    worldgen::Cell,
+    worldgen::{Cell, Terminal},
     yard,
 };
 
@@ -112,6 +113,22 @@ impl Evening {
         let reply = self.world.reply;
         self.play(Input::default());
         reply
+    }
+
+    /// Клетка на столько правее и ниже котика, чей ход.
+    fn beside(&self, right: i32, down: i32) -> Cell {
+        let at = self.world.hero.position;
+        Cell {
+            x: (at.x() / 16.) as i32 + right,
+            y: (at.y() / 16.) as i32 + down,
+        }
+    }
+
+    /// Под лапами рвётся динамит, и проходит столько секунд, что снизу успели ответить.
+    fn boom(&mut self) {
+        self.forget();
+        self.world.detonate(self.beside(0, 2), DYNAMITE_RADIUS, 0);
+        self.live(5.);
     }
 
     fn next_evening(&mut self) {
@@ -567,6 +584,183 @@ fn a_lamp_can_answer_instead_of_the_bell() {
     evening.forget();
     call(&mut evening);
     assert!(!evening.has("Там видят твой свет!") && evening.count(Sound::KnockPurr) == 1);
+}
+
+/// Кто взрывает породу, того снизу слышно и без колокольчика: «бум» — тоже ответ на стук. Ряд динамита рвётся по
+/// очереди, и повторяют его с теми же промежутками.
+#[test]
+fn a_row_of_dynamite_answers_the_knock_in_its_own_rhythm() {
+    let mut evening = Evening::new();
+    evening.go_far();
+    evening.live(6.);
+    assert_eq!(evening.world.knock.stage, Stage::Called);
+    evening.forget();
+    let row = [0, 2, 4].map(|right| evening.beside(right, -8));
+    for cell in row {
+        evening.world.build(Machine::Dynamite, cell).unwrap();
+    }
+    let first = evening.world.building_at(row[0]).unwrap();
+    assert_eq!(evening.world.tend_fuse(first), Some(Reply::Fused(row[0])));
+    let (mut booms, mut knocks) = (Vec::new(), Vec::new());
+    for step in 0..(12. / STEP) as usize {
+        evening.play(Input::default());
+        let time = step as f64 * STEP;
+        let omens = evening.world.omens.iter();
+        let blasts = omens.filter(|omen| matches!(omen, Omen::Blast { .. }));
+        booms.extend(blasts.map(|_| time));
+        let strikes = evening.world.knock.strikes.iter();
+        knocks.extend(strikes.map(|hit| (time, hit.is_long)));
+    }
+    assert_eq!(booms.len(), 3);
+    let long: Vec<bool> = knocks.iter().map(|&(_, is_long)| is_long).collect();
+    assert_eq!(long, [false, false, true, false, false, true]);
+    assert!(knocks[0].0 - booms[2] > 1.5, "ждут, пока отгремит");
+    for i in 1..3 {
+        let [boom, knock] = [booms[i] - booms[i - 1], knocks[i].0 - knocks[i - 1].0];
+        assert!((boom - knock).abs() < 2. * STEP, "{boom} и {knock}");
+    }
+    let sounds = [Sound::KnockDing, Sound::KnockDeep, Sound::KnockPurr];
+    assert_eq!(sounds.map(|sound| evening.count(sound)), [0, 2 + 2, 1 + 1]);
+
+    // Дальше всё как после колокольчика.
+    assert_eq!(evening.world.knock.stage, Stage::Answered);
+    assert!(evening.has("Снизу повторили твой «бум»") && evening.has("Он тебя услышал!"));
+    assert!(!evening.has("Бабахнуло"));
+    let mut pages = evening.world.chronicle.pages("", true);
+    assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Мура"]));
+    drop(pages);
+    evening.dawn();
+    assert!(evening.world.has_knock_gift());
+}
+
+/// Днём внизу спят: на взрыв один раз сонно ворчат, а вечером повторяют каждый. Словами — только в первый раз.
+#[test]
+fn below_they_grumble_at_booms_by_day_and_repeat_them_in_the_evening() {
+    let by_day = "Бабахнуло — и внизу сонно заворчали: днём там спят. Вечером отзовутся!";
+    let heard = "Бабахнуло — и снизу повторили, точь-в-точь в том же ритме. Там слышат твой «бум»!";
+    let mut evening = Evening::new();
+    evening.world.clock.time = 0.3;
+    evening.go_far();
+    evening.boom();
+    assert!(evening.heard.is_empty(), "ещё не стучали");
+    evening.come_to_bell();
+    evening.next_evening();
+    evening.press();
+    evening.live(6.);
+    evening.dawn();
+    evening.press();
+    assert_eq!(evening.world.knock.stage, Stage::Done);
+
+    evening.world.clock.time = 0.3;
+    evening.go_far();
+    let told = |evening: &Evening, words| (evening.count(Sound::KnockPurr), evening.times(words));
+    for times in [1, 0] {
+        evening.boom();
+        assert_eq!(told(&evening, by_day), (times, times));
+    }
+    evening.next_evening();
+    evening.live(3.);
+    // За компьютером никого — и отвечать некому.
+    evening.world.is_idle = true;
+    evening.boom();
+    assert_eq!(told(&evening, heard), (0, 0));
+    evening.world.is_idle = false;
+    for times in [1, 0] {
+        evening.boom();
+        assert_eq!(told(&evening, heard), (1, times));
+    }
+
+    // После загрузки это помнят: днём не ворчат, а вечером отвечают без слов.
+    let data = evening.world.save();
+    evening.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+    evening.boom();
+    assert_eq!(told(&evening, "Бабахнуло"), (1, 0));
+    evening.world.clock.time = 0.3;
+    evening.boom();
+    assert_eq!(told(&evening, "Бабахнуло"), (0, 0));
+}
+
+/// После атомной бомбы ждут дольше: на её воронку ещё смотрит камера. А колокольчику эти взрывы не мешают.
+#[test]
+fn a_bomb_is_answered_later_and_never_takes_the_bell_away() {
+    let mut evening = Evening::new();
+    evening.live(4.);
+    evening.forget();
+    evening
+        .world
+        .detonate(evening.beside(-30, 0), DYNAMITE_RADIUS, 0);
+    assert_eq!(evening.press(), None);
+    evening.live(6.);
+    assert!(evening.has("Снизу повторили твой стук") && !evening.has("«бум»"));
+
+    evening.go_far();
+    evening.forget();
+    evening
+        .world
+        .detonate(evening.beside(-60, 8), BOMB_WIDE_RADIUS, 0);
+    evening.live(4.);
+    assert!(evening.heard.is_empty() && !evening.has("Бабахнуло"));
+    evening.live(3.);
+    assert_eq!(evening.count(Sound::KnockPurr), 1);
+    assert!(evening.has("Там слышат твой «бум»"));
+}
+
+/// Взорвал друг вдали от двора: отвечают под ним, и на стук ответил он. Хозяин у колокольчика узнаёт об этом
+/// только словами.
+#[test]
+fn only_those_who_were_near_hear_the_answer_to_a_boom() {
+    let mut evening = Evening::new();
+    let friend = evening.invite();
+    evening.world.pass_turn(friend);
+    evening.go_far();
+    let cell = evening.beside(0, 2);
+    evening.world.share_turn();
+    evening.live(6.);
+    evening.forget();
+    evening.world.detonate(cell, DYNAMITE_RADIUS, FRIEND);
+    evening.live(6.);
+    assert_eq!(evening.world.knock.stage, Stage::Answered);
+    assert!(evening.heard.is_empty() && evening.has("Снизу повторили твой «бум»"));
+    let mut pages = evening.world.chronicle.pages("", true);
+    assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Пушок"]));
+}
+
+/// В чужом краю на взрыв, как и на лампу, отзываются, когда котик прочёл хоть кусочек письма оттуда.
+#[test]
+fn a_faraway_land_answers_booms_after_a_piece_of_its_letter() {
+    let mut evening = Evening::new();
+    evening.world = GameWorld::new(12345, Biome::Snow, PLAYER);
+    evening.world.give_kit();
+    evening.world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+    evening.world.hero.safe = true;
+    let camp = evening.world.land.camp;
+    let by_camp = |terminal: &&Terminal| terminal.chapter.is_some_and(|chapter| chapter < 2);
+    let terminal = *evening.world.land.terminals.iter().find(by_camp).unwrap();
+    for is_read in [false, true] {
+        evening.world.clock.time = DUSK_START;
+        evening.world.hero.teleport(center((camp.x + 40, 20)));
+        evening.boom();
+        assert_eq!(evening.count(Sound::KnockPurr), usize::from(is_read));
+        assert_eq!(evening.has("Бабахнуло — и снизу повторили"), is_read);
+        if is_read {
+            break;
+        }
+        let at = center((terminal.cell.x, terminal.cell.y));
+        evening.world.hero.teleport(at);
+        let mut hold = Input {
+            touch: true,
+            points: true,
+            ..Input::default()
+        };
+        hold.hands.at = at;
+        (0..200).for_each(|_| evening.play(hold));
+        evening.play(Input::default());
+        assert_eq!(evening.world.diary.parts(0), 1);
+    }
+    let file = evening.world.save();
+    let knock = file.get("game").and_then(|game| game.get("knock")).unwrap();
+    let day = evening.world.clock.day;
+    assert_eq!(knock.get("boom").and_then(Variant::as_int), Some(day));
 }
 
 #[test]

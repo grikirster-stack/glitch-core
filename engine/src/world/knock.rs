@@ -4,8 +4,9 @@
 //!
 //! Кто стучит, эта часть истории не говорит. И никто не торопит: ответить можно в любой день, а словами
 //! колокольчик зовёт три вечера и ещё один после загрузки. Живёт котик далеко от двора — вечером рядом с ним
-//! светится земля, и в ответ стучат прямо здесь, лапой. Как стук звучит и выглядит — в [`crate::knock`],
-//! шаги карточки «Сейчас» — в [`super::now`].
+//! светится земля, и в ответ стучат прямо здесь, лапой. А кто взрывает породу, того слышно и так: отгремело —
+//! и снизу повторяют взрывы. Как стук звучит и выглядит — в [`crate::knock`], шаги карточки «Сейчас» — в
+//! [`super::now`].
 
 use super::{
     afar,
@@ -20,7 +21,7 @@ use crate::{
     godot::Variant,
     hero::Hero,
     inventory::Stack,
-    knock::{draw_spot, Caller, Chime, Hit, UNDER},
+    knock::{draw_spot, Caller, Chime, Hit, Listener, CALL, TAPS, UNDER},
     lore::{Page, CHAPTERS},
     math::Vec2,
     sound::{mixer::HEARING, Sound},
@@ -47,6 +48,10 @@ const LAMP_GAP: f64 = 5.0;
 const AROUND: (i32, i32) = (34, 20);
 /// Громкость и высота удара лапой по земле: глухо, но выше, чем стучат снизу.
 const PAT: (f64, f64) = (-5.0, 2.0);
+/// Сколько секунд тишины ждут после динамита и после атомной бомбы: на её воронку ещё смотрит камера.
+const HUSHED: (f64, f64) = (1.5, 4.0);
+/// Заряды, между которыми меньше стольких секунд, рвануло разом: это один «бум».
+const BURST: f64 = 0.2;
 
 const FIRST: &str =
     "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!";
@@ -59,6 +64,11 @@ const NEIGHBOUR_WAITS: &str = "Днём внизу спят. Позвони ве
 const WAITS: &str = "Под колокольчиком у Большого дерева что-то светится. Загляни!";
 const TAKEN: &str = "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь.";
 const LAMP_SEEN: &str = "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!";
+const BOOM_REPLIED: &str =
+    "Снизу повторили твой «бум», а потом постучали по-своему. Тебя услышали!";
+const BOOM_HEARD: &str =
+    "Бабахнуло — и снизу повторили, точь-в-точь в том же ритме. Там слышат твой «бум»!";
+const BOOM_BY_DAY: &str = "Бабахнуло — и внизу сонно заворчали: днём там спят. Вечером отзовутся!";
 const INVITES: &str =
     "До колокольчика далеко? Постучи лапой там, где светится земля: внизу услышат!";
 /// Снизу отвечают, и не надо перебивать, — а потом слушают.
@@ -109,9 +119,14 @@ struct Witness {
     heard: i64,
     /// В какой день у него на глазах снизу впервые ответили лампе. Ноль — ещё нет.
     lamp: i64,
-    /// Какие фонарики мигают у него в такт колокольчику и где под землёй толкается свет.
+    /// В какой день у него на глазах снизу впервые повторили взрыв. Ноль — ещё нет.
+    boom: i64,
+    /// Был ли он рядом, когда рвануло: под ним и ответят.
+    felt: bool,
+    /// Какие фонарики мигают у него в такт колокольчику и где под землёй толкается свет. `None` — этого
+    /// стука ему не слышно.
     lanterns: Vec<Vec2>,
-    pool: Vec2,
+    pool: Option<Vec2>,
     /// Где рядом с ним светится земля: там снизу услышат и лапу.
     spot: Option<Cell>,
     /// В какой день ему об этом сказали.
@@ -154,6 +169,43 @@ impl Turns {
     }
 }
 
+/// Взрывы, на которые снизу ещё не ответили: там ждут, пока отгремит.
+#[derive(Clone, Debug, Default, State)]
+struct Booms {
+    /// Когда рвануло, секунды от первого взрыва. Паузы дольше тишины после динамита укорочены до неё.
+    taps: Vec<f64>,
+    /// Сколько секунд прошло с последнего и сколько ещё ждать тишины.
+    since: f64,
+    wait: f64,
+    /// Кто поджёг первый, номер игрока.
+    by: i64,
+}
+
+impl Booms {
+    /// Рвануло. Взрыв ложится в ту же фразу, а лишние только продлевают ожидание.
+    fn add(&mut self, by: i64, quiet: f64) {
+        match self.taps.last() {
+            None => (self.taps, self.since, self.by) = (vec![0.0], 0.0, by),
+            Some(last) if self.since >= BURST && self.taps.len() < TAPS => {
+                self.taps.push(last + self.since.min(HUSHED.0));
+                self.since = 0.0;
+            }
+            _ => {}
+        }
+        self.wait = self.wait.max(quiet);
+    }
+
+    /// Прошёл шаг. Отгремело — вот что повторить.
+    fn step(&mut self) -> Option<Self> {
+        if self.taps.is_empty() {
+            return None;
+        }
+        self.since += STEP;
+        self.wait -= STEP;
+        (self.wait <= 0.0).then(|| take(self))
+    }
+}
+
 /// История одного мира.
 #[derive(Clone, Debug, Default, State)]
 pub struct Knock {
@@ -169,11 +221,13 @@ pub struct Knock {
     /// Кто из жителей рассказал свою версию и чьи версии знает тот, кто вошёл в игру позже остальных.
     told: i64,
     told_before: i64,
-    /// Пушок уже сказал, что днём внизу спят.
+    /// Пушок уже сказал, что днём внизу спят, и оттуда на взрыв уже заворчали во сне.
     has_said_day: bool,
+    has_grumbled: bool,
     /// Снизу отвечают в первый раз: пока не отзвучало, карточка не торопит дальше.
     is_replying: bool,
     turns: Turns,
+    booms: Booms,
     /// Через сколько секунд снова посмотреть, не пора ли звонить.
     wait: f64,
     chime: Option<Chime>,
@@ -193,6 +247,7 @@ impl Knock {
         let host = Witness {
             heard: told,
             lamp: number("lamp"),
+            boom: number("boom"),
             ..Witness::default()
         };
         Self {
@@ -211,8 +266,8 @@ impl Knock {
 
     pub(super) fn save(&self, game: &mut Variant) {
         let host = self.witnesses.iter().find(|witness| witness.uid == 0);
-        let lamp = host.map_or(0, |host| host.lamp);
-        if self.stage == Stage::Quiet && self.rang == 0 && lamp == 0 {
+        let (lamp, boom) = host.map_or((0, 0), |host| (host.lamp, host.boom));
+        if self.stage == Stage::Quiet && self.rang == 0 && lamp == 0 && boom == 0 {
             return game.set_or_drop("knock", None::<Variant>);
         }
         let mut file = Variant::Nil;
@@ -223,6 +278,7 @@ impl Knock {
         file.set("calls", self.calls);
         file.set("told", self.told);
         file.set("lamp", lamp);
+        file.set_or_drop("boom", (boom != 0).then_some(boom));
         game.set("knock", file);
     }
 
@@ -325,6 +381,9 @@ impl GameWorld {
             self.knock.wait = TICK;
             self.watch_evening();
             self.tend_spots();
+        }
+        if let Some(booms) = self.knock.booms.step() {
+            self.answer_booms(booms);
         }
         self.step_chime();
     }
@@ -652,13 +711,13 @@ impl GameWorld {
     /// Начать новый звон. Прежний, если ещё звучит, договаривает сразу: слова после него не теряются.
     pub(super) fn start_chime(&mut self, chime: Chime) {
         if let Some(old) = self.knock.chime.take() {
-            self.finish_chime(old.caller);
+            self.finish_chime(old.caller, old.is_soft);
         }
         let camp = self.land.camp;
         let bell = yard::bell_center(camp);
         // Лампе и лапе отвечают прямо под ними, и видят это все одинаково. Под лапой в такт мигает земля.
         let below = match chime.caller {
-            Caller::Bell => None,
+            Caller::Bell | Caller::Boom => None,
             Caller::Lamp(at) => Some((Vec::new(), self.floor_under(at, UNDER))),
             Caller::Paw(at) => Some((vec![at], self.floor_under(at, UNDER))),
         };
@@ -666,6 +725,15 @@ impl GameWorld {
         let is_call = !chime.is_soft && !chime.listens();
         for who in 0..self.players() {
             let at = self.cat(who).position;
+            let uid = self.uid_of(who);
+            // Взрыву отвечают прямо под теми, кто был рядом: на его месте теперь воронка.
+            if chime.caller == Caller::Boom {
+                let pool = self.floor_under(at, UNDER);
+                let witness = self.knock.witness(uid);
+                witness.lanterns.clear();
+                witness.pool = witness.felt.then_some(pool);
+                continue;
+            }
             let (lanterns, pool) = if let Some(below) = &below {
                 below.clone()
             } else if is_call && at.distance_to(bell) > HEARING {
@@ -682,9 +750,8 @@ impl GameWorld {
                 let pool = center((camp.x, camp.y + UNDER));
                 (self.lanterns(worldgen::yard::area(camp)), pool)
             };
-            let uid = self.uid_of(who);
             let witness = self.knock.witness(uid);
-            (witness.lanterns, witness.pool) = (lanterns, pool);
+            (witness.lanterns, witness.pool) = (lanterns, Some(pool));
         }
         self.knock.chime = Some(chime);
     }
@@ -730,7 +797,7 @@ impl GameWorld {
         self.knock.strikes = strikes;
         if is_over {
             self.knock.chime = None;
-            self.finish_chime(caller);
+            self.finish_chime(caller, is_soft);
         }
     }
 
@@ -744,7 +811,9 @@ impl GameWorld {
             let is_near = |at: Vec2| world.hero.position.distance_to(at) <= HEARING;
             let pool = world.knock.witnesses.iter();
             let pool = pool.filter(|witness| witness.uid == world.uid);
-            let pool = pool.map(|witness| witness.pool).find(|&at| is_near(at));
+            let pool = pool
+                .filter_map(|witness| witness.pool)
+                .find(|&at| is_near(at));
             let is_bell_near = is_near(bell);
             if let Caller::Paw(at) = caller {
                 if hit.rings && is_near(at) {
@@ -777,9 +846,9 @@ impl GameWorld {
         });
     }
 
-    /// Отзвучало. Отвечали лампе — кто был рядом с ней, один раз читает, что это было. Первый ответ слышат
+    /// Отзвучало. Отвечали лампе или взрыву — кто был рядом, один раз читает, что это было. Первый ответ слышат
     /// все, и Пушок посылает к дневнику или в Мурград.
-    fn finish_chime(&mut self, caller: Caller) {
+    fn finish_chime(&mut self, caller: Caller, is_soft: bool) {
         if let Caller::Lamp(lamp) = caller {
             let day = self.clock.day;
             self.each_cat(|world| {
@@ -793,10 +862,15 @@ impl GameWorld {
                 }
             });
         }
+        if caller == Caller::Boom {
+            self.each_cat(|world| world.recognize_boom(is_soft));
+        }
         self.finish_star();
         if take(&mut self.knock.is_replying) {
-            if !matches!(caller, Caller::Lamp(_)) {
-                self.tell_all(REPLIED);
+            match caller {
+                Caller::Lamp(_) => {}
+                Caller::Boom => self.tell_all(BOOM_REPLIED),
+                Caller::Bell | Caller::Paw(_) => self.tell_all(REPLIED),
             }
             let is_diary_near = self.diary_terminal().is_some();
             self.quote_neighbour(if is_diary_near {
@@ -811,8 +885,9 @@ impl GameWorld {
     pub fn draw_knock(&self, canvas: &mut Canvas, is_calm: bool) {
         let mut witnesses = self.knock.witnesses.iter();
         let own = witnesses.find(|witness| witness.uid == self.uid);
-        if let Some((chime, own)) = self.knock.chime.as_ref().zip(own) {
-            chime.draw(canvas, &own.lanterns, own.pool, is_calm);
+        let seen = own.and_then(|own| Some((&own.lanterns, own.pool?)));
+        if let Some((chime, (lanterns, pool))) = self.knock.chime.as_ref().zip(seen) {
+            chime.draw(canvas, lanterns, pool, is_calm);
         }
     }
 
@@ -887,6 +962,80 @@ impl GameWorld {
         }
         let letter = self.letter_land().filter(|_| self.has_saga());
         letter.is_some_and(|land| self.diary.parts(land) > 0)
+    }
+
+    // ------------------------------------------------------------------ ОТВЕТ НА ВЗРЫВ
+
+    /// Рвануло, и волну слышно на `reach` точек вокруг. Кто поджёг — `by`. Слышат ли это снизу, решит тишина.
+    pub(super) fn hear_boom(&mut self, at: Vec2, reach: f64, is_atomic: bool, by: i64) {
+        if self.bell_only || !self.sees_lamps() {
+            return;
+        }
+        let goes_on = !self.knock.booms.taps.is_empty();
+        for who in 0..self.players() {
+            let is_near = self.cat(who).position.distance_to(at) < reach.max(LAMP_NEAR);
+            let uid = self.uid_of(who);
+            let witness = self.knock.witness(uid);
+            witness.felt = is_near || goes_on && witness.felt;
+        }
+        let quiet = if is_atomic { HUSHED.1 } else { HUSHED.0 };
+        self.knock.booms.add(by, quiet);
+    }
+
+    /// Отгремело. Вечером и ночью снизу повторяют взрывы, а дома так можно ответить и на первый стук. Днём там
+    /// спят: один раз за вход заворчат во сне, пока котик не услышал ответа. Занято — звонят, поют у Радужного
+    /// ядра — ждать не станут: рванёт ещё раз — отзовутся.
+    fn answer_booms(&mut self, booms: Booms) {
+        let is_quiet = self.knock.chime.is_none() && self.rainbow.concert.is_none();
+        if !is_quiet || self.is_abandoned() {
+            return;
+        }
+        let hears = |who: &usize| {
+            let mut witnesses = self.knock.witnesses.iter();
+            let own = witnesses.find(|witness| witness.uid == self.uid_of(*who));
+            own.is_some_and(|own| own.felt) && !self.cat(*who).is_dead()
+        };
+        let lighter = self.seat_of(booms.by).filter(hears);
+        let Some(who) = lighter.or_else(|| (0..self.players()).find(hears)) else {
+            return;
+        };
+        if !self.is_awake_below() {
+            let uid = self.uid_of(who);
+            let is_new = self.knock.witness(uid).boom == 0;
+            if is_new && !replace(&mut self.knock.has_grumbled, true) {
+                let mut grumble = Chime::boom(vec![0.0], Listener::Below, Vec::new());
+                grumble.is_soft = true;
+                self.start_chime(grumble);
+            }
+            return;
+        }
+        let is_first = self.knock.stage == Stage::Called && self.has_prologue();
+        let sign = if is_first { CALL.to_vec() } else { Vec::new() };
+        if is_first {
+            self.as_cat(who, Self::note_answer);
+        }
+        self.start_chime(Chime::boom(booms.taps, self.knock_listener(), sign));
+        if is_first {
+            self.await_reply();
+        }
+    }
+
+    /// Котик, чей ход, дослушал ответ на взрыв или, если стучали тихо, ворчание во сне. Словами — в первый раз.
+    fn recognize_boom(&mut self, is_grumble: bool) {
+        let (uid, day) = (self.uid, self.clock.day);
+        let witness = self.knock.witness(uid);
+        if witness.pool.is_none() || witness.boom != 0 {
+            return;
+        }
+        if is_grumble {
+            return self.said.push(BOOM_BY_DAY.into());
+        }
+        witness.boom = day;
+        self.jot(Memo::Story(StoryStep::Boom));
+        // Первый ответ на стук расскажут всем.
+        if !self.knock.is_replying {
+            self.said.push(BOOM_HEARD.into());
+        }
     }
 
     // ------------------------------------------------------------------ ДНЕВНИК И ВЕРСИИ

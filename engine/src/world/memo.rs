@@ -76,6 +76,7 @@ pub enum StoryStep {
     Answer,
     Gift,
     Lamp,
+    Boom,
     Glint,
     Grove,
     PawReturn,
