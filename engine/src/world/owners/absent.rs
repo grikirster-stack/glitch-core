@@ -1,9 +1,12 @@
-//! Хозяина нет в мире, и его хозяйство работает на него (`NetLapse.stranger_to`, `cargo_barred`): работники, печка
-//! и червь обходят чужие постройки рядом, а груз из его запертого сундука идёт только в его постройки. Иначе гость
-//! ставил бы свой сундук ближе хозяйского, и всё наработанное шло бы ему. Хозяин вернулся — договорятся сами.
+//! Хозяина нет в мире, и его хозяйство работает на него (`NetLapse.stranger_to`, `cargo_barred`, `hold`): работники,
+//! печка и червь обходят чужие постройки рядом, груз из его запертого сундука идёт только в его постройки, а то, что
+//! легло на землю, ждёт его. Иначе гость ставил бы свой сундук ближе хозяйского, и всё наработанное шло бы ему.
+//! Хозяин вернулся — договорятся сами, но вещь, которая его ждала, и тогда возьмёт только он.
 
 use super::Told;
-use crate::{catalog::Machine as Kind, world::GameWorld};
+use crate::{
+    catalog::Machine as Kind, drops::Drop, inventory::Stack, math::Vec2, world::GameWorld,
+};
 use alloc::{format, string::String, vec::Vec};
 
 /// Больше такого не помним: забудем всё и скажем заново.
@@ -90,6 +93,88 @@ impl GameWorld {
                 }
             });
         }
+    }
+
+    // ------------------------------------------------------------------ ВЕЩИ НА ЗЕМЛЕ
+
+    /// Кого ждёт вещь, которую положила на землю постройка `i`: ушедшего хозяина — её или запертого сундука `from`,
+    /// откуда вещь взята. Ноль — никого.
+    fn awaited_by(&self, i: usize, from: Option<usize>) -> i64 {
+        let locked = from.filter(|&chest| self.is_locked_up(chest));
+        let owner = locked.and_then(|chest| self.owner(chest));
+        let owner = owner.filter(|&uid| self.is_gone(uid));
+        let uid = owner.unwrap_or_else(|| self.keeper_of(i));
+        if self.is_gone(uid) {
+            uid
+        } else {
+            0
+        }
+    }
+
+    /// Последняя вещь на земле — от постройки `i`, из сундука `from`. Пока хозяина нет, она ждёт его (`NetLapse.hold`).
+    pub(in crate::world) fn hold_last(&mut self, i: usize, from: Option<usize>) {
+        let uid = self.awaited_by(i, from);
+        if uid != 0 {
+            self.count_from_now(uid);
+            self.drops.hold_last(uid);
+        }
+    }
+
+    /// Постройка `i` кладёт сюда то, чему не нашла места. `from` — сундук, откуда оно взято.
+    pub(in crate::world) fn set_down(
+        &mut self,
+        i: usize,
+        from: Option<usize>,
+        parcel: Stack,
+        at: Vec2,
+        keeps: bool,
+    ) {
+        if !parcel.is_empty() {
+            self.spill(parcel, at, keeps);
+            self.hold_last(i, from);
+        }
+    }
+
+    /// Дарит ли раздатчик `i` вещь из этого сундука: на нём цветок, а чужое без спросу не дарят. Чей раздатчик, иногда
+    /// неизвестно — такой дарит только из открытого (`Dispenser.gifts_from`).
+    pub(in crate::world) fn gives_away(&self, i: usize, chest: usize, has_flower: bool) -> bool {
+        has_flower && (self.keeper_of(i) > 0 || !self.is_locked_up(chest))
+    }
+
+    /// Ждёт ли вещь другого: в лапы котику `uid` она не пойдёт (`ItemEntity.kept_from`).
+    fn is_kept_from(&self, drop: &Drop, uid: i64) -> bool {
+        let owner = drop.kept_for;
+        owner != 0 && !self.may_take(owner, uid) && self.keeps(owner)
+    }
+
+    /// Ждёт ли вещь не того котика, чей ход. На такой виден замочек.
+    pub fn is_kept(&self, drop: &Drop) -> bool {
+        self.is_kept_from(drop, self.uid)
+    }
+
+    /// Возьмёт ли её постройка этого котика. О которой неизвестно, чья она, — берёт (`ItemEntity.gives_to`).
+    pub(in crate::world) fn yields_to(&self, drop: &Drop, keeper: i64) -> bool {
+        keeper <= 0 || !self.is_kept_from(drop, keeper)
+    }
+
+    /// Котик на этом месте подошёл к вещи, которая ждёт другого. Говорим почему, но раз на хозяина: у его кормушки
+    /// раздатчик бросает лакомства одно за другим.
+    pub(in crate::world) fn tell_waiting(&mut self, who: usize, owner: i64) {
+        let cat = self.uid_of(who);
+        self.tell_once(cat, Told::Waits { cat, owner }, |world| {
+            match world.nick_by(owner) {
+                "" => "Эта вещь ждёт хозяина: взять её может только он.".into(),
+                name => format!(
+                    "Эта вещь — из хозяйства котика {name}: она ждёт его, взять её может только он."
+                ),
+            }
+        });
+    }
+
+    /// Он ушёл. Вернётся — про вещи, которые ждут не его, скажем снова.
+    pub(in crate::world) fn forget_waits(&mut self, uid: i64) {
+        let told = &mut self.owners.told;
+        told.retain(|about| !matches!(about, Told::Waits { cat, .. } if *cat == uid));
     }
 
     /// Как постройка называется в каталоге.

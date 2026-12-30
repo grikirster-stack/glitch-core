@@ -7,6 +7,7 @@ use crate::{
         balance::{CLOCKWORK_CARRY, PET_FEEDER_CAP},
         Item,
     },
+    drops::Drop,
     godot::Variant,
     inventory::Stack,
     sound::Sound,
@@ -124,11 +125,15 @@ impl GameWorld {
         if !tick(&mut feeder.look, PICK_EVERY) || feeder.is_full() {
             return;
         }
-        let day = self.clock.day;
+        let (day, keeper) = (self.clock.day, self.keeper_of(i));
         let cell @ Cell { x, y } = self.buildings[i].cell;
         for dx in [0, -1, 1] {
-            for item in TREATS.into_iter().chain([Item::PIE]) {
-                let Some(n) = self.drops.pile(item, (x + dx, y)) else {
+            let treats = TREATS.into_iter().chain([Item::PIE]);
+            // Сначала то, что ничьё, а потом — что ждёт хозяина: его кормушке оно тоже достанется.
+            for (item, waits) in treats.flat_map(|item| [(item, false), (item, true)]) {
+                let fits =
+                    |drop: &Drop| (drop.kept_for != 0) == waits && self.yields_to(drop, keeper);
+                let Some(n) = self.drops.pile(item, (x + dx, y), fits) else {
                     continue;
                 };
                 let (treats, chest) = (self.drops.list[n].stack, self.drops.list[n].chest);

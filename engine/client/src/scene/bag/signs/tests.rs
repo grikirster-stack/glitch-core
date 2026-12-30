@@ -6,7 +6,7 @@ use crate::{
     tr::Lang,
 };
 use mur_glitch_core::{
-    body::cell_of,
+    body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     chat::Mode,
     inventory::Stack,
@@ -280,6 +280,16 @@ fn everything_about_a_padlock_is_said_in_every_language() {
         ];
         said.extend(about.map(|about| format!("{what}: {about}")));
     }
+    said.extend(
+        [
+            "Эта вещь ждёт хозяина: взять её может только он.",
+            "Эта вещь — из хозяйства котика Mura: она ждёт его, взять её может только он.",
+            "Этот пруд доступен только хозяину и его друзьям.",
+            "Пруд котика Mura доступен только хозяину и его друзьям.",
+            "Удочка занята: рыбачит другой котик.",
+        ]
+        .map(Into::into),
+    );
     said.push("Рядом постройки котика Mura: здесь взрывать нельзя.".into());
     said.push("Кто-то угадал значки твоего сундука! Смени их в его окне.".into());
     // Подсказка с заметками друзей собрана уже на языке игрока.
@@ -385,4 +395,29 @@ fn a_guest_reads_when_a_forgotten_chest_becomes_everyones() {
         one("id").unwrap(),
         "Terkunci, jadi milik bersama dalam 1 hari"
     );
+}
+
+/// Раздатчик Муры бросил яблоко, пока её не было. Гость видит на нём замочек, а сама она — нет.
+#[test]
+fn a_thing_that_waits_for_its_owner_wears_a_lock() {
+    let (mut scene, cell) = beside_a_chest(Device::Keys);
+    scene.close_window();
+    let spot = center((cell.x + 2, cell.y));
+    let world = &mut scene.world;
+    world.drops.spill(Stack::new(Item::APPLE, 3), spot, true);
+    world.drops.list[0].kept_for = 7;
+    wait(&mut scene, 1.5);
+    let mut changes = |who: usize| {
+        scene.world.pass_turn(who);
+        let [waits, common] = [7, 0].map(|owner| {
+            scene.world.drops.list[0].kept_for = owner;
+            frame(&mut scene, &format!("waits-{owner}-{who}"));
+            scene.shot()
+        });
+        let dots = waits.iter().zip(&common);
+        dots.filter(|(waits, common)| waits != common).count()
+    };
+    let (own, foreign) = (changes(0), changes(1));
+    assert_eq!(own, 0);
+    assert!((20..=60).contains(&foreign), "{foreign}");
 }

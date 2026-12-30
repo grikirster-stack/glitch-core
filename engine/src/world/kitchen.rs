@@ -437,7 +437,7 @@ impl GameWorld {
         let baked = Stack::new(oven.inside.item(), oven.inside.pieces() as u32);
         self.tell_skipped(i, |world| world.chests_near(cell));
         let left = self.stow_into(self.oven_chests(i), baked);
-        self.spill(left, center((cell.x, cell.y)).offset(0.0, -6.0), false);
+        self.put_out(i, left, false);
         self.hear_at(cell, Sound::GondolaBell, -10.0, 1.3);
     }
 }

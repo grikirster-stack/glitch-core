@@ -1288,15 +1288,26 @@ impl GameWorld {
 
     /// Положить на землю у места. Место снимают — вещь ждёт хозяина без срока.
     pub(super) fn put_out(&mut self, i: usize, parcel: Stack, removed: bool) {
+        self.put_out_of(i, None, parcel, removed);
+    }
+
+    /// То же с вещью из сундука `from`: она его хозяина.
+    pub(super) fn put_out_of(
+        &mut self,
+        i: usize,
+        from: Option<usize>,
+        parcel: Stack,
+        removed: bool,
+    ) {
         let Cell { x, y } = self.buildings[i].cell;
-        self.spill(parcel, center((x, y)).offset(0., -6.), removed);
+        self.set_down(i, from, parcel, center((x, y)).offset(0., -6.), removed);
     }
 
     /// Место снимают: ноша — в сундук или на землю, работник — на другое место.
     pub(super) fn clear_place(&mut self, i: usize) {
         match self.place(i).job {
             Job::Basket(_) => self.store_fruit(i, true),
-            Job::Cart(cart) => self.put_out(i, cart.cargo, true),
+            Job::Cart(cart) => self.put_out_of(i, self.cart_source(i), cart.cargo, true),
             Job::Bench(_) => self.spill_craft(i),
             Job::Lumber(_) => self.spill_wood(i),
             Job::Box(_) => self.drop_errand(i, true),

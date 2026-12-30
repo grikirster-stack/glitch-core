@@ -70,6 +70,7 @@ impl Yard {
             yard: &|_, _| false,
             vent: &|_, _| false,
             soiled: &|_, _| false,
+            pond: &|_, _, _| false,
         };
         let traits = Traits::default();
         let (hero, bag) = (&mut self.hero, &mut self.bag);
