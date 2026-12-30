@@ -28,8 +28,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Раз в столько секунд пишем свою карточку и смотрим чужие. Карточка старше — тот мир спит.
-const BEAT: f64 = 3.0;
+/// Карточка старше стольких секунд — тот мир спит. Свою пишут раз в три ([`crate::Office`]).
 const STALE: i64 = 12;
 /// Рейс старше стольких секунд уже никто не ждёт. Чужие забытые стираем раз в минуту.
 const FLIGHT: i64 = 180;
@@ -64,8 +63,7 @@ pub struct Links {
     own: Own,
     /// Чего ждёт здешний сосед и чего у него в избытке, каким это видели в последний раз.
     trade: Trade,
-    /// Когда следующая карточка и уборка, секунды своих часов.
-    next: f64,
+    /// Когда следующая уборка, секунды своих часов.
     sweep: f64,
     /// Сколько записей этот сервер уже разослал.
     sent: u64,
@@ -141,7 +139,6 @@ impl Links {
             folder: common.join("rust"),
             own,
             trade: Trade::default(),
-            next: f64::NEG_INFINITY,
             sweep: f64::NEG_INFINITY,
             sent: 0,
             taken: BTreeSet::new(),
@@ -197,15 +194,10 @@ impl Links {
         write_atomic(&self.card(), &card.to_json())
     }
 
-    /// Пора ли заглянуть в общую папку: раз в три секунды. `clock` — секунды с запуска: часы системы переводят.
-    pub fn is_due(&self, clock: f64) -> bool {
-        clock >= self.next
-    }
-
     /// Обновить свою карточку и ответить, какие соседи есть, по алфавиту их имён, и что сюда прилетело или вернулось.
     /// `home` — котики, которые играют здесь и никуда не летят. `trade` — чего ждёт здешний сосед, если это сейчас видно.
+    /// `clock` — секунды с запуска: часы системы переводят.
     pub fn step(&mut self, home: &[i64], trade: Option<Trade>, now: i64, clock: f64) -> Beat {
-        self.next = clock + BEAT;
         if let Some(trade) = trade {
             self.trade = trade;
         }
@@ -326,12 +318,10 @@ mod tests {
             asks: vec![(Item::RUBBER, 16), (Item::GLASS, 8)],
             gives: vec![(Item::COAL, 200)],
         };
-        assert!(home.is_due(0.));
         let first = home.step(&[1, 2], Some(trade.clone()), now, 0.);
         assert!(first.sisters.is_empty() && first.envelopes.is_empty());
         let mut snow =
             Links::open(&folder, own("snow", "Космосклон", Biome::Snow, 2), now).unwrap();
-        assert!(!home.is_due(1.) && home.is_due(3.));
 
         // Чего ждёт сосед, видно не каждый раз: пока не видно, карточка помнит прошлое.
         let seen = home.step(&[1, 2], None, now, 3.).sisters;
