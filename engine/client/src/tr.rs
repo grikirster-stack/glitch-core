@@ -10,6 +10,7 @@ use mur_glitch_core::{
 use std::{
     borrow::Cow,
     collections::HashMap,
+    rc::Rc,
     sync::{Mutex, MutexGuard, OnceLock},
 };
 
@@ -75,6 +76,13 @@ impl Template {
             3
         };
         (letters.count() >= least).then_some(Self { key, parts, slots })
+    }
+
+    /// Начинаются и кончаются ли так строки по этому шаблону.
+    fn has_ends(&self, (first, last): Ends) -> bool {
+        let start = ends(&self.parts[0]).0;
+        let end = ends(&self.parts[self.parts.len() - 1]).1;
+        (start.is_none() || start == first) && (end.is_none() || end == last)
     }
 
     /// Что стоит на местах вставок, если строку собрали по этому шаблону.
@@ -170,53 +178,28 @@ impl Template {
     }
 }
 
-/// Строки словаря со вставками. Их две тысячи, и к каждому куску фразы все не примерить: берём те, у которых та же
-/// первая буква, а если они сами начинаются со вставки — та же последняя.
-struct Templates {
-    all: Vec<Template>,
-    first: HashMap<char, Vec<usize>>,
-    last: HashMap<char, Vec<usize>>,
-    /// Вставки у них с обоих концов.
-    open: Vec<usize>,
+/// Первая и последняя буквы строки. У пустой их нет.
+type Ends = (Option<char>, Option<char>);
+
+fn ends(text: &str) -> Ends {
+    (text.chars().next(), text.chars().next_back())
 }
 
-impl Templates {
-    fn new(keys: impl Iterator<Item = &'static str>) -> Self {
-        let all: Vec<Template> = keys.filter_map(Template::parse).collect();
-        let (mut first, mut last, mut open) = (HashMap::new(), HashMap::new(), Vec::new());
-        for (i, template) in all.iter().enumerate() {
-            let ends = (
-                template.parts[0].chars().next(),
-                template.parts[template.parts.len() - 1].chars().next_back(),
-            );
-            let shelf: &mut Vec<usize> = match ends {
-                (Some(letter), _) => first.entry(letter).or_default(),
-                (None, Some(letter)) => last.entry(letter).or_default(),
-                (None, None) => &mut open,
-            };
-            shelf.push(i);
-        }
-        Self {
-            all,
-            first,
-            last,
-            open,
-        }
-    }
+/// Строки словаря со вставками. Их две тысячи, и к каждому куску фразы все не примерить: берём те, у которых те же первая
+/// и последняя буквы, а вставка с краю подходит к любой. Такой список для каждой пары букв собираем один раз.
+struct Templates(Vec<Template>);
 
+impl Templates {
     /// Что стоит примерить к этой строке, в том же порядке, что и в словаре.
-    fn near(&self, text: &str) -> impl Iterator<Item = &Template> {
-        let mut letters = text.chars();
-        let ends = [
-            letters.next().and_then(|letter| self.first.get(&letter)),
-            text.chars()
-                .next_back()
-                .and_then(|letter| self.last.get(&letter)),
-            Some(&self.open),
-        ];
-        let mut near: Vec<usize> = ends.into_iter().flatten().flatten().copied().collect();
-        near.sort_unstable();
-        near.into_iter().map(|i| &self.all[i])
+    fn near(&'static self, text: &str) -> Rc<[&'static Template]> {
+        let ends = ends(text);
+        NEAR.with_borrow_mut(|known| {
+            let near = known.entry(ends).or_insert_with(|| {
+                let all = self.0.iter();
+                all.filter(|template| template.has_ends(ends)).collect()
+            });
+            Rc::clone(near)
+        })
     }
 }
 
@@ -260,6 +243,8 @@ thread_local! {
     /// Куски строки, которую читают прямо сейчас, по глубине. К одному и тому же куску правила приходят разными
     /// путями, и без этого длинная строка без перевода останавливала кадр на секунды.
     static TRIED: std::cell::RefCell<[HashMap<String, Option<String>>; DEPTH]> = Default::default();
+    /// Какие шаблоны примерять к строке с такими первой и последней буквами.
+    static NEAR: std::cell::RefCell<HashMap<Ends, Rc<[&'static Template]>>> = Default::default();
 }
 
 /// Глубже этого вставки в вставках не разбираем.
@@ -607,8 +592,11 @@ impl Lang {
     /// `say` переводит вставку. Второе — стоит ли она в шаблоне в кавычках.
     fn shaped_with(self, text: &str, say: impl Fn(&str, bool) -> Option<String>) -> Option<String> {
         static TEMPLATES: OnceLock<Templates> = OnceLock::new();
-        let templates = TEMPLATES.get_or_init(|| Templates::new(COLUMNS[0].1.split('\0')));
-        templates.near(text).find_map(|template| {
+        let templates = TEMPLATES.get_or_init(|| {
+            let keys = COLUMNS[0].1.split('\0');
+            Templates(keys.filter_map(Template::parse).collect())
+        });
+        templates.near(text).iter().find_map(|template| {
             let words = self.text(template.key);
             let values = template.fit(text).filter(|_| words != template.key)?;
             let values = values.iter().enumerate().map(|(i, value)| {

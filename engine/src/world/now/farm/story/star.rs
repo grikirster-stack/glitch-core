@@ -14,7 +14,7 @@ use crate::{
 };
 use alloc::format;
 
-const TITLE: &str = "Звёзды стучат";
+pub(super) const TITLE: &str = "Звёзды стучат";
 /// К линзе зовут не раньше, чем за столько секунд до ночи: днём звёзд не видно.
 const EARLY: f64 = 80.0;
 

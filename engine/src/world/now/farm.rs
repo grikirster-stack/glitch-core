@@ -11,6 +11,8 @@ mod pond;
 mod scheme;
 mod story;
 
+pub use story::StoryAct;
+
 use super::{apart, middle, Card};
 use crate::{
     body::TILE,
@@ -507,15 +509,7 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
-            Call::Signal => {
-                let (_, detail) = world.calls_from_core()?;
-                let card = Card::new(
-                    "Пошли сигнал",
-                    Item::RAINBOW_CORE,
-                    Some(middle(world.rainbow.cell?)),
-                );
-                Some(Step::new(card.told(detail).titled("Кто отзовётся?"), 0))
-            }
+            Call::Signal => world.signal_step(),
             Call::Letter => world.letter_step(),
             Call::Story => world.story_step(&mut self.tale).map(|(_, step)| step),
             Call::Mend => world.mend_step(),

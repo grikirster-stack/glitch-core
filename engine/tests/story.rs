@@ -184,13 +184,29 @@ impl Walk {
     fn look(&mut self) -> Option<Card> {
         for _ in 0..3 {
             let card = self.world.now(false);
-            let is_ours = |card: &Card| card.letter || TITLES.contains(&card.title.as_str());
-            if card.as_ref().is_some_and(is_ours) {
+            let is_ours = |card: &&Card| card.letter || TITLES.contains(&card.title.as_str());
+            let ours = card.as_ref().filter(is_ours);
+            self.read_page(ours);
+            if ours.is_some() {
                 return card;
             }
             self.world.clock.seconds += MINUTE;
         }
         None
+    }
+
+    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же.
+    fn read_page(&self, card: Option<&Card>) {
+        let page = self.world.story_page();
+        let mut todos = page.iter().filter_map(|act| act.todo.as_ref());
+        match card {
+            Some(card) => {
+                let text = card.text.as_str();
+                let is_same = todos.any(|todo| todo.text.starts_with(text));
+                assert!(is_same, "{card:?}: {page:?}");
+            }
+            None => assert!(todos.next().is_some(), "{page:?}"),
+        }
     }
 
     /// То же, но хоть завтра: день, вечер, ночь.

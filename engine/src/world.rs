@@ -163,7 +163,7 @@ pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help};
+pub use now::{Calls, Card, Desk, Help, StoryAct};
 pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};

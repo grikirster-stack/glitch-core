@@ -205,6 +205,13 @@ impl Trip {
         (card.text, card.detail)
     }
 
+    /// Что просит страница истории в журнале: здесь на ней одна звезда.
+    fn page(&self) -> String {
+        let page = self.world.story_page();
+        assert_eq!(page.len(), 1, "{page:?}");
+        page[0].todo.clone().expect("дело есть").text
+    }
+
     fn reopened(&self) -> Self {
         let file = encode(&self.world.save());
         Self::open(decode(&file).unwrap().data)
@@ -224,6 +231,7 @@ fn a_rocket_lands_on_a_star_with_treats_in_a_chest() {
     let visited = trip.world.voyage.visited.clone();
     let day = trip.world.clock.day;
     trip.fly();
+    assert_eq!(trip.page(), "Найди, кто стучит");
     let world = &trip.world;
     assert!(world.is_star() && !world.is_served());
     assert_eq!(
@@ -601,6 +609,7 @@ fn a_friend_waits_for_you_to_come_again() {
         );
     }
     assert_eq!(trip.card().0, "Вези колокольчик домой");
+    assert_eq!(trip.page(), "Вези колокольчик домой");
 
     trip.fly();
     assert_eq!(trip.world.harbour(), Port::Land(Biome::Meadow));
@@ -620,6 +629,7 @@ fn a_friend_waits_for_you_to_come_again() {
     (rocket.fuel, rocket.hold) = (1., Some(name_port(name)));
     trip.fly();
     assert_eq!(trip.world.star_name(), Some(name));
+    assert_eq!(trip.page(), "Лети домой");
     assert_eq!(
         trip.world.cells.tile(trip.world.land.camp.x, 20),
         Tile::GLASS.0
