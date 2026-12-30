@@ -1,4 +1,4 @@
-//! Четыре открытки из WorldList.WORLDS. Адреса не копируем: там ждут клиенты Godot, не Rust.
+//! Четыре открытки из WorldList.WORLDS. Адресов здесь нет: их называет файл канала, когда мир переехал на Rust.
 use crate::{
     atlas,
     render::{blend, Canvas},

@@ -598,6 +598,10 @@ impl App {
         if self.updates.answered(body) {
             self.launch_update();
         }
+        if let Some(worlds) = self.updates.take_worlds() {
+            // Не записалось — «Наши миры» покажут то, что знали.
+            let _ = title::remember_worlds(&self.worlds, &worlds);
+        }
     }
 
     /// Что игрок просит открыть: ссылку в браузере или папку. Вышло ли — в [`App::link_opened`].
