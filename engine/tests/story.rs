@@ -44,7 +44,7 @@ const TITLES: [&str; 5] = [
     "Кто отзовётся?",
     "Точка сбора",
 ];
-/// Горелка встаёт справа от ростка, а светит сперва вправо: карточке придётся сказать и о повороте.
+/// Не дальше стольких клеток от ростка карточка показывает место горелке.
 const BURNER: i32 = 3;
 /// Новое дело двора и цвет лепестка для каждого имени после рощи.
 const NAMES: [(Shape, u8); 6] = [
@@ -302,20 +302,13 @@ impl Walk {
                 let speech = self.world.villagers[0].body.speech.take();
                 self.said.push(speech.unwrap().text);
             }
-            "Посади росток света" => self.plant(),
+            "Посади росток света" => self.put(Item::LIGHT_BUD, cell(at)),
             "Накопай 4 камня" | "Накопай 2 глины" | "Накопай уголь" =>
             {
                 self.give(card.icon, card.need - card.have);
             }
             "Сделай горелку" => self.craft(card.make.unwrap()),
-            "Поставь горелку у ростка" => {
-                let Cell { x, y } = cell(at);
-                self.put(Item::BURNER, Cell { x: x + BURNER, y });
-            }
-            "Поверни горелку к ростку" => {
-                let burner = self.world.building_at(cell(at)).unwrap();
-                self.world.turn(burner).unwrap();
-            }
+            "Поставь горелку у ростка" => self.put(Item::BURNER, cell(at)),
             "Положи уголь в горелку" => {
                 self.come(at);
                 self.take(Item::COAL);
@@ -371,22 +364,6 @@ impl Walk {
             let camp = yard::bell_center(self.world.land.camp);
             self.come(camp);
         }
-    }
-
-    /// Ближняя к лагерю грядка: росток, а через две клетки от него — место для горелки.
-    fn plant(&mut self) {
-        let camp = self.world.land.camp.x;
-        let grass = |world: &GameWorld, x: i32| i32::from(world.land.surface[x as usize]) - 1;
-        let is_flat = |&x: &i32| {
-            let world = &self.world;
-            let y = grass(world, x);
-            let mut row = x + 1..=x + BURNER;
-            world.fits(Item::LIGHT_BUD, Cell { x, y })
-                && row.all(|x| grass(world, x) == y && world.fits(Item::BURNER, Cell { x, y }))
-        };
-        let x = (camp + 4..camp + 90).find(is_flat).unwrap();
-        let y = grass(&self.world, x);
-        self.put(Item::LIGHT_BUD, Cell { x, y });
     }
 
     /// Поставить из лапы.
@@ -509,8 +486,12 @@ impl Walk {
         self.world.echo.song.remember(shape);
         let bud = self.bud();
         let Cell { x, y } = self.world.buildings[bud].cell;
-        let burner = Cell { x: x + BURNER, y };
-        let burner = self.world.building_at(burner).unwrap();
+        let mut beside = (x - BURNER..=x + BURNER).map(|x| Cell { x, y });
+        let burner = beside.find_map(|cell| {
+            let i = self.world.building_at(cell)?;
+            (self.world.buildings[i].kind == Machine::Burner).then_some(i)
+        });
+        let burner = burner.expect("горелка там, куда показала рамка");
         // На прежнем угле росток мог уже набрать другого цвета.
         *self.flower(bud) = Default::default();
         self.burn(burner, 60., color);
@@ -798,6 +779,41 @@ fn the_first_gift_leads_the_card_until_the_light_is_on() {
         walk.world.clock.seconds += MINUTE;
         assert_ne!(walk.world.now(false).unwrap().title, "Кто стучит?");
     }
+}
+
+/// Росток раскрылся — и карточка сразу ведёт дальше: сорвать лепестки и показать их лапе из озера. Ни минуты, ни
+/// завтрашнего дня ждать не надо. Показал — она снова о дворе.
+#[test]
+fn the_first_flower_leads_the_card_to_the_lake() {
+    let mut walk = Walk::new(false);
+    walk.world.knock.stage = KnockStage::Done;
+    let card = |walk: &mut Walk| walk.world.now(false).unwrap();
+    for (thing, text) in [
+        (Item::LIGHT_BUD, "Посади росток света"),
+        (Item::BURNER, "Поставь горелку у ростка"),
+        (Item::COAL, "Положи уголь в горелку"),
+    ] {
+        walk.give(thing, 1);
+        walk.give(thing, if thing == Item::COAL { 9 } else { 0 });
+        let next = card(&mut walk);
+        assert_eq!((next.text.as_str(), next.paw), (text, Some(thing)));
+        walk.obey(&next);
+        walk.live(0.5);
+    }
+    assert_ne!(card(&mut walk).title, "Кто стучит?", "растёт сам");
+
+    let bud = walk.bud();
+    walk.flower(bud).grow = 0.9999;
+    walk.live(1.5);
+    let pluck = card(&mut walk);
+    assert_eq!(pluck.text, "Сорви лепестки");
+    walk.obey(&pluck);
+    let show = card(&mut walk);
+    assert_eq!(show.text, "Отнеси лепесток к озеру");
+    assert_eq!(show.paw, Some(show.icon));
+    walk.obey(&show);
+    assert_eq!(walk.names(), 1);
+    assert_ne!(card(&mut walk).title, "Кто там, в озере?");
 }
 
 /// Котик не идёт — к одному и тому же шагу карточка зовёт пять дней. Сделал он его сам — зовёт к следующему.

@@ -93,7 +93,9 @@ impl GameWorld {
         } else {
             title
         };
-        if self.voyage.flight.is_some() {
+        // Котолёт, который построили здесь, улетел насовсем, и кто остался, тем ждать нечего.
+        let is_seen = self.is_in_flight() || self.voyage.rocket.is_some();
+        if self.voyage.flight.is_some() && is_seen {
             let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
             return Some(card.told("Дождись посадки").titled(&title));
         }
@@ -158,7 +160,7 @@ impl GameWorld {
     /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
     fn closed_land(&self) -> Option<Biome> {
         // С сервера в другой край не улететь, и открывать его незачем.
-        if self.takes_riders() {
+        if self.is_alone() {
             return None;
         }
         let voyage = &self.voyage;

@@ -117,7 +117,7 @@ impl GameWorld {
         let stage = self.knock.stage;
         let step = match stage {
             Stage::Called => self.answer_step(),
-            Stage::Gift => self.gift_step().map(|(_, step)| step),
+            Stage::Gift => self.gift_step(&mut None).map(|(_, step)| step),
             _ => None,
         };
         if let Some(step) = step {
@@ -153,7 +153,7 @@ impl GameWorld {
 
     /// Что делать с ростком: посадить, посветить на него или подождать. `None` — ростка нет.
     fn bud_todo(&self) -> Option<Todo> {
-        let step = self.light_step().map(|(_, step)| told(step));
+        let step = self.light_step(&mut None).map(|(_, step)| told(step));
         step.or_else(|| {
             let grows = "Росток тянется к лучу и берёт его цвет";
             let wait = || todo("Подожди, пока раскроется цветок", grows);

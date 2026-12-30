@@ -57,8 +57,8 @@ enum Stage {
 }
 
 enum Arrival {
-    /// Номер последнего хода, который этот мир уже сыграл.
-    World(u64, Vec<u8>),
+    /// Номер последнего хода, который этот мир уже сыграл. `true` — это мир другого края, и ходы в нём свои.
+    World(u64, Vec<u8>, bool),
     Turn(Move),
 }
 
@@ -253,11 +253,11 @@ impl Visit {
         for (kind, body) in self.pipe.heard(LONGEST)? {
             let arrival = match kind {
                 kind::TURN => Arrival::Turn(self.past.decode(&body)?),
-                kind::WORLD => {
+                kind::WORLD | kind::LAND => {
                     let mut body = &body[..];
                     let turn = u64::read(&mut body)?;
                     self.past = Past::read(&mut body)?;
-                    Arrival::World(turn, unsqueeze(body)?)
+                    Arrival::World(turn, unsqueeze(body)?, kind == kind::LAND)
                 }
                 _ => return None,
             };
@@ -308,8 +308,14 @@ impl Visit {
             return None;
         }
         Some(match self.line.pop_front()? {
-            Arrival::World(turn, bytes) => {
+            Arrival::World(turn, bytes, is_moved) => {
                 (self.turn, self.stage) = (turn, Stage::Playing);
+                if is_moved {
+                    // Что нажато в прежнем краю, хозяин выбросил. Новое он ждёт с этого места.
+                    (self.eaten, self.cushion) = Default::default();
+                    self.ahead.clear();
+                    self.pipe.tell(kind::SETTLED, &[]);
+                }
                 Next::World(bytes)
             }
             Arrival::Turn(Move { turn, eaten }) => {

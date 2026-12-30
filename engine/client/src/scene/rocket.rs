@@ -20,9 +20,9 @@ impl Scene {
             self.touched = true;
             if event == VoyageEvent::Landed {
                 self.steam.land();
-                // Облёт: о посадке говорят только тем, кто летал. А кто улетел к соседям, тому скажет их мир.
+                // На сервере о посадке говорят только тем, кто летал. А кто улетел к соседям, тому скажет их мир.
                 let is_aboard = self.world.is_aboard(self.world.seated());
-                if self.world.flies_out() || self.world.laps() && !is_aboard {
+                if self.world.flies_out() || self.world.takes_riders() && !is_aboard {
                     continue;
                 }
             }

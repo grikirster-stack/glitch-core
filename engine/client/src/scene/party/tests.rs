@@ -1,6 +1,7 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
 pub(in crate::scene) mod hop;
 mod monkey;
+mod universe;
 mod welcome;
 
 use super::*;
@@ -292,6 +293,16 @@ fn everyone_keeps_a_record_without_the_nick_of_a_friend() {
     served.cats[0].app.profile.playtest = true;
     served.live(90);
     assert!(read(&served.cats[0]).contains("; сеть: сервер\n"));
+}
+
+/// Настройки из профиля чужой мир не меняют: иначе через десять секунд он разошёлся бы с сервером и приехал заново.
+#[test]
+fn a_world_from_the_server_does_not_come_twice() {
+    let mut served = Served::new("once");
+    served.live(700);
+    assert_eq!(served.host.repairs(), 0);
+    let tires = [0, 1].map(|who| served.cats[who].scene().world.tires);
+    assert_eq!(tires, [served.world.tires; 2]);
 }
 
 #[test]

@@ -468,6 +468,9 @@ fn far_from_home_a_paw_answers_where_the_ground_glows() {
     let mut evening = Evening::new();
     evening.go_far();
     evening.live(6.);
+    // Колокольчика и Пушка отсюда не слышно, и слова о том, что под лапами.
+    assert!(evening.has("Под лапами кто-то стучит") && evening.has("внизу услышат"));
+    assert!(!evening.has("олокольчик") && !evening.has("Пушок"));
     let spot = evening.world.knock_spot().unwrap();
     assert_eq!(evening.deed(spot), Some(Deed::Knock));
     assert_eq!(evening.world.spot_hint(), "[E] — постучать в ответ");
@@ -743,7 +746,9 @@ fn a_lamp_can_answer_instead_of_the_bell() {
     evening.forget();
     call(&mut evening);
     assert_eq!(evening.world.knock.stage, Stage::Answered);
-    assert!(evening.has("Там видят твой свет!") && evening.has("Он тебя услышал!"));
+    // Пушок отсюда далеко, и куда идти дальше, говорят без него.
+    assert!(evening.has("Там видят твой свет!") && evening.has("Про этот стук написано"));
+    assert!(!evening.has("Пушок"));
     assert!(!evening.has("Снизу повторили твой стук"));
     // Второй раз снизу ответят, а говорить об этом уже незачем.
     evening.live(6.);
@@ -791,7 +796,7 @@ fn a_row_of_dynamite_answers_the_knock_in_its_own_rhythm() {
 
     // Дальше всё как после колокольчика.
     assert_eq!(evening.world.knock.stage, Stage::Answered);
-    assert!(evening.has("Снизу повторили твой «бум»") && evening.has("Он тебя услышал!"));
+    assert!(evening.has("Снизу повторили твой «бум»") && evening.has("Про этот стук написано"));
     assert!(!evening.has("Бабахнуло"));
     let mut pages = evening.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Мура"]));
@@ -982,8 +987,19 @@ fn a_friend_far_away_answers_from_his_own_place() {
     evening.world.pass_turn(friend);
     evening.go_far();
     evening.world.share_turn();
-    evening.live(6.);
+    let mut told = String::new();
+    for _ in 0..(6. / STEP) as usize {
+        evening.play(Input::default());
+        evening.world.pass_turn(friend);
+        told += &evening.world.said.join(" ");
+        evening.world.share_turn();
+    }
     assert_eq!(evening.world.knock_spot(), None, "хозяин у колокольчика");
+    // Каждому говорят о том, что слышит он сам.
+    assert!(evening.has("зазвонил сам") && evening.has("Это не я звонил"));
+    assert!(!evening.has("Под лапами"));
+    assert!(told.contains("Под лапами кто-то стучит"), "{told}");
+    assert!(!told.contains("олокольчик"), "{told}");
     evening.world.pass_turn(friend);
     let spot = evening.world.knock_spot().unwrap();
     assert_eq!(evening.deed(spot), Some(Deed::Knock));
@@ -1000,6 +1016,57 @@ fn a_friend_far_away_answers_from_his_own_place() {
     assert!(evening.heard.is_empty() && evening.has("Тебя услышали!"));
     let mut pages = evening.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Пушок"]));
+}
+
+/// Котик всю ночь просидел в шахте и вышел перед самым рассветом. В первый раз не стучат: ответить он не успеет. Стук
+/// дождётся вечера.
+#[test]
+fn nobody_knocks_for_the_first_time_right_before_dawn() {
+    let late = |is_godot: bool| {
+        let mut evening = Evening::new();
+        evening.world.bell_only = is_godot;
+        evening.world.clock.time = NIGHT_START;
+        let night = evening.world.clock.until_dawn();
+        evening.world.clock.time = NIGHT_END;
+        evening.world.clock.time -= 30. * (1. - NIGHT_START + NIGHT_END) / night;
+        assert!((evening.world.clock.until_dawn() - 30.).abs() < 1.);
+        evening.live(3.);
+        evening
+    };
+    let mut evening = late(false);
+    assert_eq!(evening.world.knock.stage, Stage::Quiet);
+    assert!(evening.said.is_empty() && evening.heard.is_empty());
+    evening.next_evening();
+    assert_eq!(evening.world.knock.stage, Stage::Called);
+    assert!(evening.has("зазвонил сам"));
+    assert_eq!(
+        late(true).world.knock.stage,
+        Stage::Called,
+        "в Godot стучат"
+    );
+}
+
+/// Рюкзак полон почти до глубины, а росток сажают сразу: он ложится в лапу, а то, что в ней было, — на его место.
+#[test]
+fn the_gift_lies_in_the_paw_at_once() {
+    let take = |is_godot: bool| {
+        let mut evening = Evening::new();
+        evening.live(3.);
+        evening.press();
+        evening.live(6.);
+        evening.dawn();
+        let bag = &mut evening.world.bag;
+        let free = bag.open() - 1;
+        bag.slots[..free].fill(Stack::new(Item::STONE, 1));
+        bag.selected = 1;
+        evening.world.bell_only = is_godot;
+        evening.press();
+        assert_eq!(evening.world.knock.stage, Stage::Done);
+        let bag = &evening.world.bag;
+        (bag.selected_stack().item, bag.slots[free].item)
+    };
+    assert_eq!(take(false), (Item::LIGHT_BUD, Item::STONE));
+    assert_eq!(take(true), (Item::STONE, Item::LIGHT_BUD));
 }
 
 #[test]
