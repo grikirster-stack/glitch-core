@@ -175,6 +175,25 @@ fn a_pin_hangs_over_the_place_and_clears_the_name() {
 }
 
 #[test]
+fn the_names_of_the_led_cats_never_run_together() {
+    let names = ["УГОЛЁК", "ИВА", "ТИША"].map(String::from);
+    for gap in [0., 9., 21., 60.] {
+        let at = |i: usize| Vec2::new(500. - gap * i as f64, 300.);
+        let cats = (0..).zip(&names).map(|(i, name)| (at(i), name.clone()));
+        let shown = ladder(cats.collect());
+        assert_eq!(shown[0].0, at(0), "первое имя на своём месте");
+        let plates = shown.iter().map(|(at, name)| name_place(name).moved(*at));
+        let plates: Vec<Rect> = plates.collect();
+        for (i, plate) in plates.iter().enumerate() {
+            assert!(shown[i].0.x() == at(i).x(), "над своим котиком");
+            let mut rest = plates[..i].iter();
+            assert!(!rest.any(|other| other.intersects(*plate)), "{gap}: {plates:?}");
+        }
+        assert!(gap < 60. || shown.iter().all(|(at, _)| at.y() == 300.));
+    }
+}
+
+#[test]
 fn the_alarm_plate_stays_between_the_card_and_the_hands() {
     for home in [Device::Keys, Device::Touch] {
         let mut trip = Trip::new(&format!("alarm-{home:?}"), home);

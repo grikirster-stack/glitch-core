@@ -2,7 +2,7 @@
 //! пальцем, с клавиатуры и геймпадом.
 use super::*;
 use crate::{scene::Trip, Action, Button as Pad};
-use mur_glitch_core::campaign::{scope, Chapter, Station as Place};
+use mur_glitch_core::campaign::{crossing, scope, Cargo, Chapter, Station as Place};
 use std::collections::{BTreeSet, VecDeque};
 
 /// Приборы, на которых видно и слышно всё, что они умеют показать и ответить. Обход долгий, поэтому он один на все
@@ -175,7 +175,10 @@ fn the_key_that_opens_a_strip_presses_its_button() {
         let here = scene.world.hero.position;
         let (_, paws) = scene.onto((here.x() as i32, here.y() as i32 + 12));
         let top = scene.strip_top().unwrap();
-        assert!((top / 2..top).contains(&paws), "котик над полосой: {paws} из {top}");
+        assert!(
+            (top / 2..top).contains(&paws),
+            "котик над полосой: {paws} из {top}"
+        );
         // Что Бабушка сказала, то услышано, как бы разговор ни закончили.
         trip.press(leave);
         trip.live(0.1);
@@ -206,6 +209,39 @@ fn the_key_that_opens_a_strip_presses_its_button() {
     assert!(trip.scene().station.is_some());
     trip.push(Pad::X);
     assert!(trip.has(Place::Ryzh) && trip.scene().station.is_none());
+}
+
+/// Кадр рисовался долго, и за это время клавишу успели нажать и отпустить. Дело всё равно открылось.
+#[test]
+fn a_key_tapped_within_one_long_frame_still_works() {
+    let mut trip = Trip::new("blink", Hand::Keys);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.come(Place::Table);
+    for down in [true, false] {
+        trip.app.key(Action::Use, down);
+    }
+    trip.app.advance(100);
+    assert!(trip.scene().station.is_some());
+}
+
+/// По тёмному ходу ходят стрелки, и первый же Enter ставит фонарь.
+#[test]
+fn the_first_enter_puts_a_lamp_in_the_tunnel() {
+    let mut trip = Trip::new("tunnel", Hand::Keys);
+    trip.app.begin_flight(Chapter::Snow);
+    trip.skip_to(1, &[]);
+    trip.scene().world.mission.as_mut().unwrap().cargo = Cargo::Light;
+    trip.come(Place::Cross1);
+    trip.press(Action::Use);
+    trip.live(0.1);
+    for lamps in [&[2][..], &[]] {
+        if !lamps.is_empty() {
+            trip.press(Action::Right);
+        }
+        trip.press(Action::Enter);
+        let hands = trip.scene().dial().unwrap().2.hands;
+        assert_eq!(crossing::tunnel(&hands).lamps, lamps);
+    }
 }
 
 #[test]

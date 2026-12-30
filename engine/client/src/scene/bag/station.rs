@@ -505,6 +505,10 @@ impl Scene {
             self.operate(0);
         } else {
             self.lead_station();
+            // По тёмному ходу ходят стрелки, рамки при этом нет, и первый же Enter ставит фонарь.
+            if is_tunnel(device) {
+                self.operate(2);
+            }
         }
     }
 

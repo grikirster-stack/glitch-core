@@ -93,7 +93,7 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
     match why {
         Refusal::Far => "Далеко",
         Refusal::Busy => "Занято",
-        Refusal::Hero => "Пересекается с героем",
+        Refusal::Hero => "Тут стоит котик: отойди на шаг",
         Refusal::Guarded => "Это фундамент Мурграда, копать нельзя",
         Refusal::Yard => "Здесь хозяйство соседа по ярмарке",
         Refusal::NoVent => "Решётку ставят на вентиляцию",

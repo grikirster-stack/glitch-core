@@ -245,6 +245,8 @@ pub struct App {
     home: Device,
     device: Device,
     keys: [bool; ACTIONS],
+    /// Что нажали после прошлого шага. Мир это заметит, даже если за долгий кадр клавишу уже отпустили.
+    struck: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
     controller: Controller,
     /// Держат ли левый и правый курок.
@@ -352,6 +354,7 @@ impl App {
             home,
             device: home,
             keys: [false; ACTIONS],
+            struck: [false; ACTIONS],
             touches: BTreeMap::new(),
             controller: Controller::default(),
             pulled: [false; 2],
@@ -742,7 +745,7 @@ impl App {
 
     fn suspend(&mut self, changed_window: bool) -> io::Result<()> {
         self.reload = Default::default();
-        self.keys.fill(false);
+        self.release_keys();
         self.touches.clear();
         self.controller = Controller::default();
         self.pulled = [false; 2];
@@ -1087,8 +1090,14 @@ impl App {
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
+            || self.struck[action as usize]
             || self.touches.values().any(touched)
             || self.controller.means(action)
+    }
+
+    fn release_keys(&mut self) {
+        self.keys.fill(false);
+        self.struck.fill(false);
     }
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
@@ -1098,7 +1107,7 @@ impl App {
         self.parcel = None;
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
-        self.keys.fill(false);
+        self.release_keys();
         self.controller.mute_all();
         for touch in self.touches.values_mut() {
             *touch = Touch::Blocked;
@@ -2035,6 +2044,7 @@ impl App {
         };
         let held = &mut self.keys[action as usize];
         if std::mem::replace(held, down) != down && down && !self.drive_window(action) {
+            self.struck[action as usize] = true;
             self.trigger(action);
         }
         if self.scene.as_deref().is_some_and(Scene::has_window) {
@@ -2854,6 +2864,7 @@ impl App {
                     self.profile.grove_home = grove.flag("home", false);
                 }
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
+                self.struck.fill(false);
                 self.controller.step();
             }
             if frame_ms != 0 && !scene.is_still() {
@@ -2933,6 +2944,7 @@ impl App {
         while self.remainder >= 1000 {
             self.remainder -= 1000;
             self.world.step(direction, std::mem::take(&mut self.jump));
+            self.struck.fill(false);
         }
     }
 
