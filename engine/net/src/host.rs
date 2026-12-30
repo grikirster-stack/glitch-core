@@ -68,6 +68,8 @@ const MISSES: u32 = 20;
 enum Stage {
     /// Постучался, но ещё не представился.
     Knocking,
+    /// Представился и ждёт в дверях, пока сервер его впустит.
+    Calling,
     /// С этим ходом входит: ему нужен мир.
     Entering,
     Playing,
@@ -124,6 +126,11 @@ impl Friend {
             table: 0,
             moves: 0,
         }
+    }
+
+    /// Вошёл ли он.
+    fn is_seated(&self) -> bool {
+        matches!(self.stage, Stage::Entering | Stage::Playing)
     }
 
     /// Ввод на этот ход и сколько присланного на него ушло. Ноль — ввод опоздал, и котик делает то же, что делал.
@@ -209,6 +216,20 @@ impl Friend {
     }
 }
 
+/// Гость, который представился, но ещё стоит в дверях.
+pub struct Caller {
+    session: u32,
+    guest: Guest,
+    secret: u64,
+}
+
+impl Caller {
+    /// Номер его профиля.
+    pub fn uid(&self) -> i64 {
+        self.guest.uid
+    }
+}
+
 #[derive(Default)]
 struct Heard {
     /// Кто он и тайна его профиля.
@@ -282,8 +303,9 @@ pub struct Host {
     lines: Vec<(i64, Line)>,
     /// Кого владелец сервера не пускает, по номеру профиля. Решает человек, а не игра.
     barred: Box<dyn Fn(i64) -> bool + Send>,
-    /// Кто из входящих прилетел от соседей, по номеру профиля.
-    arrivals: Box<dyn FnMut(i64) -> Option<Arrival> + Send>,
+    /// Впускает гостей сервер, и вот кто его ждёт.
+    holds_door: bool,
+    callers: Vec<Caller>,
     /// Кому отказали и почему: пакет с отказом мог потеряться, и тогда на следующий отвечаем тем же.
     refused: VecDeque<(u32, Refusal)>,
     locks: Locks,
@@ -325,7 +347,8 @@ impl Host {
             keeps_text: false,
             lines: Vec::new(),
             barred: Box::new(|_| false),
-            arrivals: Box::new(|_| None),
+            holds_door: false,
+            callers: Vec::new(),
             refused: VecDeque::new(),
             locks: Locks::default(),
             is_relocked: false,
@@ -407,7 +430,7 @@ impl Host {
     /// Ники тех, кто играет в гостях.
     pub fn guests(&self) -> impl Iterator<Item = &str> {
         let friends = self.friends.iter();
-        let seated = friends.filter(|friend| friend.stage != Stage::Knocking);
+        let seated = friends.filter(|friend| friend.is_seated());
         seated.map(|friend| friend.nick.as_str())
     }
 
@@ -455,9 +478,23 @@ impl Host {
         gone
     }
 
-    /// Спрашивать у сервера о каждом, кто входит, не прилетел ли он котолётом. Сам гость сказать такого не может.
-    pub fn meet(&mut self, arrivals: impl FnMut(i64) -> Option<Arrival> + Send + 'static) {
-        self.arrivals = Box::new(arrivals);
+    /// Дальше тех, кто представился, впускает сервер: берёт в [`Host::take_callers`], узнаёт, не прилетел ли гость
+    /// котолётом от соседей, и зовёт [`Host::let_in`]. Сам гость сказать такого не может.
+    pub fn hold_door(&mut self) {
+        self.holds_door = true;
+    }
+
+    /// Кто представился с прошлого раза.
+    pub fn take_callers(&mut self) -> Vec<Caller> {
+        take(&mut self.callers)
+    }
+
+    /// Впустить того, кто ждёт в дверях, если он ещё там. `arrival` — откуда он прилетел.
+    pub fn let_in(&mut self, caller: Caller, arrival: Option<Arrival>) {
+        let is_he = |friend: &Friend| friend.session == caller.session && !friend.is_seated();
+        if let Some(i) = self.friends.iter().position(is_he) {
+            self.welcome(i, caller.guest, caller.secret, arrival);
+        }
     }
 
     /// Событие сервера в ближайший ход: реплика, прошедшая цензора, слова одному котику. Пока все спят, ходов
@@ -590,7 +627,7 @@ impl Host {
                     let count = |fits: &dyn Fn(&Friend) -> bool| {
                         self.friends.iter().filter(|friend| fits(friend)).count()
                     };
-                    let shy = count(&|friend| friend.stage == Stage::Knocking);
+                    let shy = count(&|friend| !friend.is_seated());
                     let crowd = count(&|friend| friend.at.ip() == from.ip());
                     let is_crowded = !is_home(from.ip()) && crowd >= CROWD;
                     let answer = match () {
@@ -669,7 +706,7 @@ impl Host {
     /// Сколько мест занято, вместе с хозяином.
     fn seated(&self) -> usize {
         let friends = self.friends.iter();
-        let friends = friends.filter(|friend| friend.stage != Stage::Knocking);
+        let friends = friends.filter(|friend| friend.is_seated());
         friends.count() + usize::from(!self.is_public)
     }
 
@@ -697,22 +734,30 @@ impl Host {
                     .saturating_sub(REPORTS * crate::SERVER_SEATS);
                 self.reports.drain(..extra);
             }
-            hellos.extend(
-                news.hello
-                    .map(|(guest, secret)| (friend.session, guest, secret)),
-            );
+            let session = friend.session;
+            hellos.extend(news.hello.map(|(guest, secret)| Caller {
+                session,
+                guest,
+                secret,
+            }));
         }
         // Место достаётся тому, кто постучался раньше.
-        for (session, guest, secret) in hellos.into_iter().rev() {
-            let mut friends = self.friends.iter();
-            if let Some(i) = friends.position(|friend| friend.session == session) {
-                self.welcome(i, guest, secret);
+        for caller in hellos.into_iter().rev() {
+            // Чужому с этим номером искать нечего: рейс ждёт хозяина котика.
+            if !self.holds_door || !self.opens(caller.uid(), caller.secret) {
+                self.let_in(caller, None);
+                continue;
+            }
+            let mut friends = self.friends.iter_mut();
+            if let Some(friend) = friends.find(|friend| friend.session == caller.session) {
+                friend.stage = Stage::Calling;
+                self.callers.push(caller);
             }
         }
     }
 
-    /// Друг представился: он войдёт с этим ходом.
-    fn welcome(&mut self, i: usize, mut guest: Guest, secret: u64) {
+    /// Друг представился: он войдёт с ближайшим ходом.
+    fn welcome(&mut self, i: usize, mut guest: Guest, secret: u64, arrival: Option<Arrival>) {
         let uid = guest.uid;
         let mut friends = self.friends.iter();
         let why = match friends.position(|friend| uid != 0 && friend.uid == uid) {
@@ -721,7 +766,7 @@ impl Host {
             // Он же вернулся после обрыва, а прежняя связь ещё не остыла.
             Some(twin) if self.friends[twin].silence > HUSH => {
                 self.dismiss(twin);
-                return self.welcome(i - usize::from(twin < i), guest, secret);
+                return self.welcome(i - usize::from(twin < i), guest, secret, arrival);
             }
             Some(_) => Refusal::Same,
             // Нулевой номер у хозяина мира.
@@ -744,9 +789,8 @@ impl Host {
                 let world = self.homes.get(&uid).copied().unwrap_or(0);
                 let table = &mut self.tables[world];
                 table.crossings.push(Crossing::Join(guest.into()));
-                if let Some(arrival) = (self.arrivals)(uid) {
-                    table.crossings.push(Crossing::Arrive(uid, arrival));
-                }
+                let arrival = arrival.map(|arrival| Crossing::Arrive(uid, arrival));
+                table.crossings.extend(arrival);
                 table.seats.push(uid);
                 let friend = &mut self.friends[i];
                 (friend.uid, friend.nick, friend.stage) = (uid, nick, Stage::Entering);

@@ -13,8 +13,8 @@ use crate::{
     vault::mark_alive,
     Bans, Diary, Hall, Heads, Links, Moderation, News, Vault,
 };
-use mur_glitch_core::world::{Load, Trade, WorldId};
-use mur_glitch_net::Locks;
+use mur_glitch_core::world::{Arrival, Load, Trade, WorldId};
+use mur_glitch_net::{Caller, Locks};
 use std::{io, mem::take, path::PathBuf, time::SystemTime};
 
 /// Раз в столько секунд заглядываем к соседним мирам и в список запретов входа, смотрим, не просят ли остановиться, и
@@ -52,6 +52,8 @@ pub struct Round {
     /// Кто сейчас играет: номер профиля и ник.
     present: Vec<(i64, String)>,
     wishes: Vec<Wish>,
+    /// Кто стоит в дверях: не прилетел ли он от соседей.
+    callers: Vec<Caller>,
     locks: Option<Locks>,
     /// Письма из других миров, которые уже в файле мира: записи о них можно стереть.
     done: Vec<Envelope>,
@@ -68,6 +70,7 @@ pub struct Reply {
     journal: Vec<String>,
     deeds: Deeds,
     found: Vec<Found>,
+    callers: Vec<(Caller, Option<Arrival>)>,
     /// Сколько отправлений было в поручении и что из них не улетело.
     posts: usize,
     lost: Vec<(WorldId, Load)>,
@@ -102,6 +105,11 @@ impl Papers {
             reply.deeds = watch.step(&round.present, now, clock);
         }
         reply.found = self.heads.visit(round.wishes);
+        for caller in round.callers {
+            let links = self.links.as_ref();
+            let arrival = links.and_then(|links| links.arrival(caller.uid(), now));
+            reply.callers.push((caller, arrival));
+        }
         let locks = round.locks;
         let locks = locks.map(|locks| locks::write(&locks::path(&self.world), &locks));
         if let Some(Err(error)) = locks {
@@ -144,6 +152,11 @@ impl Papers {
                     let line = format!("СОЗВЕЗДИЕ: в другой мир не улетело: {error}");
                     reply.journal.push(line);
                     reply.lost.push((to, load));
+                }
+            }
+            News::Landed(uid, ..) => {
+                if let Some(links) = &self.links {
+                    links.land(uid);
                 }
             }
             News::Played(played) => reply.journal.extend(self.diary.write(&played)),
@@ -249,6 +262,7 @@ impl Office {
             }
             self.round.news.push((now, clock, news));
         }
+        self.round.callers.extend(hall.take_callers());
         let (wishes, lines) = hall.wishes(now, clock);
         self.round.wishes.extend(wishes);
         self.journal.extend(lines);
@@ -282,6 +296,9 @@ impl Office {
         } = reply.deeds;
         self.journal.extend(said);
         hall.obey(crossings, is_closed);
+        for (caller, arrival) in reply.callers {
+            hall.let_in(caller, arrival);
+        }
         for Found {
             room,
             plan,

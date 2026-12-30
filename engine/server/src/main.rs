@@ -302,8 +302,8 @@ fn run(args: Vec<String>) -> Result<(), String> {
         bans.len()
     );
     let links = constellation(&flags, common, &hall, port, unix(started));
-    if let Some(links) = &links {
-        hall.meet(links.arrivals());
+    if links.is_some() {
+        hall.hold_door();
     }
     // Дневник — тоже для владельца: чем котики заняты в его мире.
     let diary = Diary::new(&flags.folder, &flags.title);
@@ -412,7 +412,7 @@ fn tell(news: &News, hall: &Hall, flags: &Flags) -> Option<String> {
             let there = hall.world().port_name((*to).into());
             format!("СОЗВЕЗДИЕ: {nick} летит в мир «{there}»")
         }
-        News::Landed(nick, from) => {
+        News::Landed(_, nick, from) => {
             format!("СОЗВЕЗДИЕ: рейс из мира «{from}» — прилетел {nick}")
         }
         News::Opened(envelope) => format!("СОЗВЕЗДИЕ: {}", envelope.journal()?),

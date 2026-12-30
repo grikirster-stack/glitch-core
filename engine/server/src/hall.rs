@@ -18,7 +18,7 @@ use mur_glitch_core::{
         Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
-use mur_glitch_net::{Host, Locks, Quota, Reason, Report, Traffic, Verdict};
+use mur_glitch_net::{Caller, Host, Locks, Quota, Reason, Report, Traffic, Verdict};
 use std::collections::VecDeque;
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
@@ -54,8 +54,8 @@ pub enum News {
     /// Котик с этим номером профиля и ником улетел в соседний мир. Его игра уже стучится туда. `true` — рейс оплачен туда и
     /// обратно.
     Flew(i64, String, WorldId, bool),
-    /// Котик прилетел: ник и как зовут мир, откуда он.
-    Landed(String, String),
+    /// Котик с этим номером профиля прилетел: ник и как зовут мир, откуда он.
+    Landed(i64, String, String),
     /// В тот мир летит груз, посылка или плата.
     Posted(WorldId, Load),
     /// Письмо из общей папки роздано: мир пора записать, а запись о нём — стереть.
@@ -425,9 +425,17 @@ impl Hall {
         self.deliver(letter.into());
     }
 
-    /// Кто из входящих прилетел котолётом, скажет `arrivals` по номеру профиля.
-    pub fn meet(&mut self, arrivals: impl FnMut(i64) -> Option<Arrival> + Send + 'static) {
-        self.host.meet(arrivals);
+    /// Дальше тех, кто представился, впускает сервер: сперва он узнаёт, не прилетел ли гость котолётом.
+    pub fn hold_door(&mut self) {
+        self.host.hold_door();
+    }
+
+    pub fn take_callers(&mut self) -> Vec<Caller> {
+        self.host.take_callers()
+    }
+
+    pub fn let_in(&mut self, caller: Caller, arrival: Option<Arrival>) {
+        self.host.let_in(caller, arrival);
     }
 
     /// Сервер выключают: дневники тех, кто ещё играет.
@@ -648,7 +656,7 @@ impl Hall {
                     let guest = self.guests.iter().find(|guest| guest.uid == *uid);
                     let nick = guest.map(|guest| guest.nick.clone());
                     let from = arrival.name.clone();
-                    news.extend(nick.map(|nick| News::Landed(nick, from)));
+                    news.extend(nick.map(|nick| News::Landed(*uid, nick, from)));
                 }
                 Crossing::Letter(_) => {
                     let envelope = self.letters.pop_front();

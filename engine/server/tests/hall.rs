@@ -862,7 +862,7 @@ fn port(ether: &Ether, folder: &Path, wire: u8, id: &str, mut world: GameWorld) 
     };
     let links = Links::open(folder, own, now()).unwrap();
     let mut hall = Hall::new(world, Host::serve(ether.wire(wire), title, 8), now());
-    hall.meet(links.arrivals());
+    hall.hold_door();
     let mut server = Server::new(hall, folder, title);
     server.papers.links = Some(links);
     server.office = Office::new(true);
@@ -960,7 +960,7 @@ fn a_cat_flies_from_one_server_to_another() {
     let mut there = Cat::at(&ether, 3, 9, 77, "Мура");
     let news = live(&mut there, still, &[], 300);
     let landed = news.iter().find_map(|item| match item {
-        News::Landed(nick, from) => Some((nick.as_str(), from.as_str())),
+        News::Landed(_, nick, from) => Some((nick.as_str(), from.as_str())),
         _ => None,
     });
     assert_eq!(landed, Some(("Мура", "Мурград")), "{news:?}");

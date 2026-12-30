@@ -247,29 +247,27 @@ impl Links {
         write_atomic(&self.flight(uid), &flight.to_json())
     }
 
-    /// Кто из входящих прилетел сюда рейсом. Рейс при этом использован.
-    pub fn arrivals(&self) -> impl FnMut(i64) -> Option<Arrival> + Send + 'static {
-        let (folder, here) = (self.folder.join("flights"), self.own.id);
-        move |uid| {
-            let path = folder.join(format!("{uid}.json"));
-            let flight = read_json(&path)?;
-            if flight.text("dest", "") != here.as_str() {
-                return None;
-            }
-            let _ = fs::remove_file(&path);
-            let since = crate::unix_now() - flight.int("t", 0);
-            let from = WorldId::named(flight.text("from", ""))?;
-            let name = cut(flight.text("name", ""), NAME);
-            (since <= FLIGHT).then(|| Arrival {
-                from,
-                name: if name.is_empty() {
-                    from.as_str().into()
-                } else {
-                    name
-                },
-                is_paid: flight.flag("ret", false),
-            })
-        }
+    /// Прилетел ли сюда рейсом котик, который стоит в дверях.
+    pub fn arrival(&self, uid: i64, now: i64) -> Option<Arrival> {
+        let flight = read_json(&self.flight(uid))?;
+        let is_here = flight.text("dest", "") == self.own.id.as_str();
+        let is_awaited = is_here && now - flight.int("t", 0) <= FLIGHT;
+        let from = WorldId::named(flight.text("from", "")).filter(|_| is_awaited)?;
+        let name = cut(flight.text("name", ""), NAME);
+        Some(Arrival {
+            from,
+            name: if name.is_empty() {
+                from.as_str().into()
+            } else {
+                name
+            },
+            is_paid: flight.flag("ret", false),
+        })
+    }
+
+    /// Он вошёл, и рейс использован.
+    pub fn land(&self, uid: i64) {
+        let _ = fs::remove_file(self.flight(uid));
     }
 
     /// Рейсы, которых давно никто не ждёт.
@@ -336,13 +334,15 @@ mod tests {
 
         // Рейс ждут только там, куда он летит, и один раз.
         home.send(77, there.id, true, now).unwrap();
-        assert_eq!((home.arrivals())(77), None);
-        let arrival = (snow.arrivals())(77).unwrap();
+        assert_eq!(home.arrival(77, now), None);
+        let arrival = snow.arrival(77, now).unwrap();
         assert_eq!((arrival.from.as_str(), &*arrival.name), ("home", "Мурград"));
-        assert!(arrival.is_paid && (snow.arrivals())(77).is_none());
+        assert!(arrival.is_paid);
+        snow.land(77);
+        assert_eq!(snow.arrival(77, now), None);
         // Прилетел слишком поздно — просто вошёл.
         home.send(77, there.id, true, now - FLIGHT - 5).unwrap();
-        assert_eq!((snow.arrivals())(77), None);
+        assert_eq!(snow.arrival(77, now), None);
         home.send(78, there.id, true, now - FLIGHT - 5).unwrap();
         home.forget(now);
         assert!(!home.flight(78).exists());
