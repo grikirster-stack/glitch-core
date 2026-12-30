@@ -272,7 +272,11 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     assert_eq!(seen[0].1, "Летим в мир «Космосклон»…");
     let rocket = world.voyage.rocket.clone().unwrap();
     assert_eq!(rocket.hold, None);
-    assert_eq!(world.diary.pages().count(), 0, "в нарисованном мире писем нет");
+    assert_eq!(
+        world.diary.pages().count(),
+        0,
+        "в нарисованном мире писем нет"
+    );
 
     // Её игра уже стучится к соседям, а здесь связь закрыта.
     turn(&mut world, vec![Crossing::Part(MURA)], &[]);
