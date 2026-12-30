@@ -1,0 +1,38 @@
+name: Наши миры на Rust
+
+# Мир переехал на сервер Rust или сменил адрес — игры узнают об этом сами, без нового выпуска. Список миров лежит в
+# engine/release/worlds.json. Поменяли его в main — он уходит в файл канала, по которому игра узнаёт и о новой версии
+# (docs/adr/0015-release-channels.md, § 4.4). Сорвалось — запустите ещё раз вручную: Run workflow.
+
+on:
+  push:
+    branches: [main]
+    paths: [engine/release/worlds.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Тот же файл меняет и выпуск (episode.yml). По очереди: иначе один затрёт то, что записал другой.
+concurrency: rust-channel
+
+jobs:
+  tell:
+    name: Вписать в файл канала
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CHANNEL_TAG: rust-channel
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          gh release download "$CHANNEL_TAG" --pattern rust.json
+          python3 -B engine/release/release.py worlds --channel rust.json >> "$GITHUB_STEP_SUMMARY"
+          gh release upload "$CHANNEL_TAG" rust.json --clobber
+          # Тем же путём, что и игра.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+            "$GITHUB_SERVER_URL/$GH_REPO/releases/download/$CHANNEL_TAG/rust.json" | cmp - rust.json

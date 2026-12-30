@@ -220,9 +220,11 @@ class Files(unittest.TestCase):
         self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', update)
         address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', update)[1]
         tag, name = address.rsplit("/", 2)[1:]
-        steps = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
-        for line in [f"CHANNEL_TAG: {tag}\n", f"--out out --channel {name}", f"release.py worlds --channel {name}"]:
-            self.assertIn(line, steps)
+        for workflow in ["episode.yml", "our-worlds.yml"]:
+            steps = (ENGINE.parent / ".github" / "workflows" / workflow).read_text("utf-8")
+            for line in [f"CHANNEL_TAG: {tag}\n", f"release.py worlds --channel {name}", "concurrency: rust-channel\n"]:
+                self.assertIn(line, steps, workflow)
+        self.assertIn(f"--out out --channel {name}", (ENGINE.parent / ".github/workflows/episode.yml").read_text("utf-8"))
         self.assertIn(f'"linux" => "{release.LINUX_PROGRAM}"', update)
         self.assertIn(f'_ => "{release.PROGRAM}"', update)
         self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)
