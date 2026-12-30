@@ -49,7 +49,7 @@ impl LightThread {
         1 << (self.0 - 1)
     }
 
-    fn price(self) -> u32 {
+    pub fn price(self) -> u32 {
         if self.0 == RAINBOW {
             LIGHT_THREAD_RAINBOW as u32
         } else {

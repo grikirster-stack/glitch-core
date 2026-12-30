@@ -54,13 +54,25 @@ impl Scene {
         self.reset_glitch();
     }
 
+    /// Который миг полёта на экране: первое — свой котолёт летит, второе — звёзды видны и на посадке в гостях.
+    fn space_time(&self) -> (Option<f64>, Option<f64>) {
+        let flight = self.world.voyage.flight;
+        let flight = flight.filter(|_| self.world.is_in_flight());
+        (flight, flight.or(self.descent))
+    }
+
+    /// Насколько звёзды полёта закрыли мир: от нуля до единицы. Кнопкам телефона среди них делать нечего.
+    pub(super) fn stars_over(&self) -> f64 {
+        self.space_time().1.map_or(0., space::shade)
+    }
+
     /// Отсчёт и полёт. Звёзды закрывают и мир, и всё, что нарисовано поверх него.
     pub(super) fn draw_voyage(&self, canvas: &mut Canvas, light: &mut Light) {
         let voyage = &self.world.voyage;
         let (wide, tall) = canvas.size;
         let base = tall * 28 / 100;
-        let flight = voyage.flight.filter(|_| self.world.is_in_flight());
-        if let Some(time) = flight.or(self.descent) {
+        let (flight, time) = self.space_time();
+        if let Some(time) = time {
             let mut sketch = canvas::Canvas::default();
             let size = Vec2::new(wide.into(), tall.into());
             self.space.draw(&mut sketch, size, time);

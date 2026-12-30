@@ -157,6 +157,7 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
         Plight::Sound,
         Plight::Startled,
         Plight::Spared,
+        Plight::Caught,
         Plight::Home,
     ];
     let mut said: Vec<String> = Vec::new();

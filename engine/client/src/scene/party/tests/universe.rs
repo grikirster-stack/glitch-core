@@ -244,7 +244,7 @@ fn a_star_is_a_flight_away_for_whoever_boards() {
     assert_eq!(all.pushok.scene().world.star_name(), None);
     all.live(700);
     let card = all.mura.scene().now.card.clone().unwrap();
-    assert_eq!(card.text, "Найди, кто стучит");
+    assert_eq!(card.text, "Возьми гостинцы с собой");
 
     // Котолёт на звезде всегда готов в обратный путь.
     all.press_the_button();
