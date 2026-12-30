@@ -72,7 +72,7 @@ public final class Episode extends Activity {
     private static native String pad();
     private static native void zone(int seconds);
     private static native int advance(int elapsedMs);
-    private static native void draw(int[] pixels);
+    private static native void draw(Bitmap image);
     private static native void sound(short[] samples);
     private static native boolean pointer(int id, int x, int y, boolean down, boolean cancelled);
     private static native boolean back();
@@ -601,7 +601,6 @@ public final class Episode extends Activity {
         private int wide, tall;
         // Рисунок этого кадра. Издалека он вдвое подробнее.
         private Bitmap image;
-        private int[] pixels;
         // Сколько закрыл вырез слева, сверху, справа и снизу.
         private int[] cutout = new int[4];
         private long last;
@@ -672,7 +671,8 @@ public final class Episode extends Activity {
             int w = size >> 16, h = size & 0xffff;
             if (image != null && image.getWidth() == w && image.getHeight() == h) return;
             image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            pixels = new int[w * h];
+            // Сквозь кадр ничего не видно, и смешивать его с фоном незачем.
+            image.setHasAlpha(false);
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -693,7 +693,7 @@ public final class Episode extends Activity {
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
             hold(advance((int) Math.min(elapsed, 250)));
-            Episode.draw(pixels);
+            Episode.draw(image);
             if (asksQuit()) {
                 finish();
                 return;
@@ -713,8 +713,6 @@ public final class Episode extends Activity {
             if (wanted != null) renew(wanted);
             if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
-            int w = image.getWidth(), h = image.getHeight();
-            image.setPixels(pixels, 0, w, 0, 0, w, h);
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());
             postInvalidateOnAnimation();

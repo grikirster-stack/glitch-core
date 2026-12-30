@@ -194,25 +194,23 @@ pub fn round(x: f64) -> i32 {
     (x + half) as i32
 }
 
+/// Корень берёт сам процессор. IEEE 754 обещает у него верный последний бит, поэтому он одинаков на любом.
+/// Больше из std брать нечего: остальные функции у каждой системы отвечают по-своему.
+mod processor {
+    extern crate std;
+
+    pub fn root(x: f64) -> f64 {
+        x.sqrt()
+    }
+}
+
 /// Корень с правильным округлением до последнего бита.
 pub fn sqrt(x: f64) -> f64 {
-    const FRACTION: u32 = 52;
-    let bits = x.to_bits();
-    let exponent = (bits >> FRACTION) as i32 - 1023;
     // Правилам игры хватает обычных положительных чисел.
-    if !(-1022..=1023).contains(&exponent) {
-        let edge = x == 0. || x == f64::INFINITY;
-        return if edge { x } else { f64::NAN };
+    if x < f64::MIN_POSITIVE && x != 0. {
+        return f64::NAN;
     }
-    // x = mantissa · 2^(exponent − 52). Чётная степень выносится из-под корня,
-    // а мантисса сдвигается так, чтобы у целого корня было 54 бита.
-    let mantissa = u128::from(bits & ((1 << FRACTION) - 1) | 1 << FRACTION);
-    let odd = exponent & 1;
-    let root = (mantissa << (FRACTION as i32 + 2 + odd)).isqrt() as u64;
-    // Лишний бит округляем вверх: ровно половины у корня из 53-битного числа не бывает.
-    let rounded = (root + 1) >> 1;
-    let half = (exponent - odd) / 2;
-    rounded as f64 * f64::from_bits(((1023 + half - FRACTION as i32) as u64) << FRACTION)
+    processor::root(x)
 }
 
 /// Синус. Последний бит может не совпасть с `sin()` из Godot, до него считает `fine_sin`.
@@ -414,12 +412,28 @@ pub fn move_toward(from: f64, to: f64, step: f64) -> f64 {
 mod tests {
     use super::*;
 
+    /// Корень из обычного положительного числа одними целыми: так видно, что процессор округлил верно.
+    fn root_by_integers(x: f64) -> f64 {
+        const FRACTION: u32 = 52;
+        let bits = x.to_bits();
+        let exponent = (bits >> FRACTION) as i32 - 1023;
+        // x = mantissa · 2^(exponent − 52). Чётная степень выносится из-под корня,
+        // а мантисса сдвигается так, чтобы у целого корня было 54 бита.
+        let mantissa = u128::from(bits & ((1 << FRACTION) - 1) | 1 << FRACTION);
+        let odd = exponent & 1;
+        let root = (mantissa << (FRACTION as i32 + 2 + odd)).isqrt() as u64;
+        // Лишний бит округляем вверх: ровно половины у корня из 53-битного числа не бывает.
+        let rounded = (root + 1) >> 1;
+        let half = (exponent - odd) / 2;
+        rounded as f64 * f64::from_bits(((1023 + half - FRACTION as i32) as u64) << FRACTION)
+    }
+
     #[test]
-    fn root_matches_the_processor() {
+    fn the_processor_rounds_the_root_to_the_last_bit() {
         let mut bits = 0x3ff0_0000_0000_0000_u64;
         for i in 0..200_000_u64 {
             let x = f64::from_bits(bits);
-            assert_eq!(sqrt(x).to_bits(), x.sqrt().to_bits(), "{x:e}");
+            assert_eq!(sqrt(x).to_bits(), root_by_integers(x).to_bits(), "{x:e}");
             // Мантиссы и степени без видимого порядка, от 2^-500 до 2^500.
             bits = (i.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 12) | (523 + i % 1000) << 52;
         }
@@ -427,6 +441,9 @@ mod tests {
             [sqrt(0.), sqrt(1.), sqrt(144.), sqrt(2.25)],
             [0., 1., 12., 1.5]
         );
+        assert!([-1., f64::NAN, f64::MIN_POSITIVE / 2.]
+            .iter()
+            .all(|&x| sqrt(x).is_nan()));
     }
 
     #[test]

@@ -120,6 +120,6 @@ jobs:
           adb shell wm size 720x1600
           adb shell wm density 280
           python3 -B engine/client/android/upgrade_smoke.py old-test.apk new-test.apk || {
-            adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager
+            bash engine/client/android/last_words.sh
             exit 1
           }

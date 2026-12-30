@@ -369,7 +369,7 @@ jobs:
           adb shell wm density 280
           check() {
             python3 -B "engine/client/android/$1" "${@:2}" \
-              || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
+              || { bash engine/client/android/last_words.sh; exit 1; }
           }
           check smoke.py
           check release_smoke.py com.glitchcore.game update/game-previous-test.apk update/game-unsigned-test.apk

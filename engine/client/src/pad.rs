@@ -412,22 +412,51 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
     }
 }
 
+/// Половина хорды круга такого радиуса, целыми точками. `down` — насколько она от середины.
+fn half(reach: f32, down: f32) -> Option<i32> {
+    let is_inside = down.abs() < reach;
+    is_inside.then(|| (reach * reach - down * down).sqrt() as i32)
+}
+
 impl Canvas<'_> {
     /// Круг со сглаженным краем: чем залит и чем обведён, цвет и непрозрачность.
-    pub(crate) fn circle(&mut self, round: Round, fill: (u32, f32), edge: (u32, f32)) {
+    pub(crate) fn circle(&mut self, Round { x, y, r }: Round, fill: (u32, f32), edge: (u32, f32)) {
         const WIDTH: f32 = 1.4;
-        self.near(round, (round.r as f32 - WIDTH - 0.5, fill), |dx, dy| {
-            let away = (dx * dx + dy * dy).sqrt();
-            let inside = (round.r as f32 - away + 0.5).clamp(0., 1.);
-            let rim = (away - round.r as f32 + WIDTH + 0.5).clamp(0., 1.);
-            let (share, color) = if rim > 0. {
-                let share = fill.1 + (edge.1 - fill.1) * rim;
-                (share, blend(fill.0, edge.0, (rim * 256.) as i32))
-            } else {
-                (fill.1, fill.0)
+        let (wide, tall) = self.size;
+        // Четверти круга одинаковы: край считаем в одной, а кладём во все четыре. Середина ложится рядами целиком.
+        for down in 0..=r {
+            let dy = down as f32 + 0.5;
+            let Some(outer) = half(r as f32 + 0.5, dy) else {
+                break;
             };
-            (color, share * inside)
-        });
+            let inner = half(r as f32 - WIDTH - 0.5, dy).unwrap_or(0);
+            let rows = [y + down, y - 1 - down].map(|v| (0..tall).contains(&v).then_some(v));
+            for v in rows.into_iter().flatten().filter(|_| fill.1 > 0.) {
+                let (from, to) = ((x - inner).clamp(0, wide), (x + inner).clamp(0, wide));
+                for dot in &mut self.row(v)[from as usize..to as usize] {
+                    *dot = 0xff000000 | blend(*dot, fill.0, (fill.1 * 256.) as i32);
+                }
+            }
+            for aside in inner..=outer {
+                let dx = aside as f32 + 0.5;
+                let away = (dx * dx + dy * dy).sqrt();
+                let inside = (r as f32 - away + 0.5).clamp(0., 1.);
+                let rim = (away - r as f32 + WIDTH + 0.5).clamp(0., 1.);
+                let color = blend(fill.0, edge.0, (rim * 256.) as i32);
+                let share = (fill.1 + (edge.1 - fill.1) * rim) * inside;
+                if share <= 0. {
+                    continue;
+                }
+                for v in rows.into_iter().flatten() {
+                    let row = self.row(v);
+                    for u in [x + aside, x - 1 - aside] {
+                        if let Some(dot) = usize::try_from(u).ok().and_then(|u| row.get_mut(u)) {
+                            *dot = 0xff000000 | blend(*dot, color, (share * 256.) as i32);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Тонкое кольцо: докуда достаёт лапа.
@@ -466,11 +495,6 @@ impl Canvas<'_> {
         ink: impl Fn(f32, f32) -> (u32, f32),
     ) {
         let wide = self.size.0;
-        // Половина хорды круга такого радиуса, целыми точками.
-        let half = |reach: f32, down: f32| {
-            let is_inside = down.abs() < reach;
-            is_inside.then(|| (reach * reach - down * down).sqrt() as i32)
-        };
         let around = |half: i32| ((x - half).clamp(0, wide), (x + half).clamp(0, wide));
         for v in (y - r - 1).max(0)..(y + r + 1).min(self.size.1) {
             let down = (v - y) as f32 + 0.5;

@@ -176,31 +176,35 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Нарисовать поверх подробного кадра слой обычных точек, каждая из них — квадрат `grain` на `grain`. `layer` —
-    /// место под слой.
-    pub fn draw_coarse(
-        &mut self,
-        grain: i32,
-        layer: &mut Vec<u32>,
-        draw: impl FnOnce(&mut Canvas<'_>),
-    ) {
-        let (wide, tall) = (self.size.0 / grain, self.size.1 / grain);
-        let step = grain as usize;
-        layer.clear();
+    /// Нарисовать поверх вдвое более подробного кадра слой обычных точек, каждая из них — квадрат два на два.
+    /// `layer` — место под слой.
+    pub fn draw_coarse(&mut self, layer: &mut Vec<u32>, draw: impl FnOnce(&mut Canvas<'_>)) {
+        const BLOCK: usize = 32;
+        let (wide, tall) = (self.size.0 / 2, self.size.1 / 2);
+        layer.resize((wide * tall) as usize, 0);
         // Сквозь полупрозрачную плашку виден мир: от каждого квадрата берём по точке. Рисунок ставит точки
         // непрозрачными, а у этих верхнего байта нет — по нему и видно, чего он не коснулся.
-        for y in 0..tall {
-            let row = self.row(y * grain);
-            layer.extend(row.iter().step_by(step).map(|dot| dot & 0xff_ffff));
+        for (y, line) in (0..).zip(layer.chunks_exact_mut(wide as usize)) {
+            let (squares, _) = self.row(2 * y).as_chunks::<2>();
+            for (dot, [corner, _]) in line.iter_mut().zip(squares) {
+                *dot = corner & 0xff_ffff;
+            }
         }
         let mut canvas = Canvas::new(layer, (wide, tall));
         canvas.lang = self.lang;
         draw(&mut canvas);
         for (y, line) in (0..).zip(layer.chunks_exact(wide as usize)) {
-            for v in y * grain..(y + 1) * grain {
-                for (square, &dot) in self.row(v).chunks_exact_mut(step).zip(line) {
-                    if dot >> 24 != 0 {
-                        square.fill(dot);
+            for (x, block) in (0..).step_by(2 * BLOCK).zip(line.chunks(BLOCK)) {
+                // Плашки и кнопки занимают малую часть кадра. Где их нет, мир уже на месте.
+                if block.iter().fold(0, |all, dot| all | dot) >> 24 == 0 {
+                    continue;
+                }
+                for v in [2 * y, 2 * y + 1] {
+                    let (squares, _) = self.row(v)[x..].as_chunks_mut::<2>();
+                    for (square, &dot) in squares.iter_mut().zip(block) {
+                        if dot >> 24 != 0 {
+                            *square = [dot; 2];
+                        }
                     }
                 }
             }

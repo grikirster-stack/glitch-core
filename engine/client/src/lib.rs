@@ -2901,7 +2901,7 @@ impl App {
             if grain == 1 {
                 front(&mut canvas);
             } else {
-                canvas.draw_coarse(grain, &mut self.front.borrow_mut(), front);
+                canvas.draw_coarse(&mut self.front.borrow_mut(), front);
             }
             return;
         }

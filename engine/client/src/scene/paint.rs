@@ -14,7 +14,7 @@ use super::{
 };
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{
-    screen::{Device, FARTHEST, LONGEST},
+    screen::{Device, LONGEST},
     text,
 };
 use mur_glitch_core::{
@@ -1165,7 +1165,7 @@ impl Scene {
         let slot = self.atoms.slot(x, y);
         let slot = slot.unwrap_or_else(|| self.view.slot(atlas, &world.cells, column, row));
         light.light_up(atlas, slot);
-        let front = light.tiles.get(&slot);
+        let front = light.tiles.get(slot);
         if has_back && !front.is_some_and(|tile| tile.solid) {
             if y > i32::from(world.walls[column]) {
                 let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
@@ -1185,7 +1185,9 @@ impl Scene {
         if let Some(picture) = decor.at(column, row) {
             let slot = self.gallery.decor + picture as u16;
             light.light_up(atlas, slot);
-            block(&light.tiles[&slot].dots, false);
+            if let Some(tile) = light.tiles.get(slot) {
+                block(&tile.dots, false);
+            }
         }
     }
 }
@@ -1201,7 +1203,7 @@ fn share(alpha: u8) -> i32 {
 }
 
 /// Кладёт готовую точку 0xAARRGGBB поверх кадра.
-fn lay(below: &mut u32, dot: u32) {
+pub(super) fn lay(below: &mut u32, dot: u32) {
     match (dot >> 24) as u8 {
         0 => (),
         255 => *below = dot,
@@ -1219,6 +1221,20 @@ fn dab(below: &mut u32, [r, g, b, a]: [u8; 4]) {
 fn mix(below: u32, ink: u32, share: u32) -> u32 {
     let pair = |mask| (((below & mask) * (256 - share) + (ink & mask) * share) >> 8) & mask;
     pair(0x00ff_00ff) | pair(0x0000_ff00)
+}
+
+/// Та же функция, но на вопрос, который только что задавали, она отвечает по памяти: у фигуры цвет один, а в
+/// картинке соседние точки чаще всего одинаковы.
+fn remembering<A: Copy + PartialEq, B: Copy>(answer: impl Fn(A) -> B) -> impl Fn(A) -> B {
+    let last = std::cell::Cell::new(None);
+    move |question| match last.get() {
+        Some((asked, known)) if asked == question => known,
+        _ => {
+            let new = answer(question);
+            last.set(Some((question, new)));
+            new
+        }
+    }
 }
 
 /// Точка картинки, умноженная на оттенок.
@@ -1239,7 +1255,11 @@ impl Canvas<'_> {
             let row = &row[(across.start - x) as usize..(across.end - x) as usize];
             let line = &mut self.row(v)[across.start as usize..across.end as usize];
             if solid {
-                line.copy_from_slice(row);
+                match (line.as_mut_array::<{ SIZE as usize }>(), row.as_array()) {
+                    // Клетка целиком в кадре: известное число точек процессор кладёт сразу.
+                    (Some(line), Some(row)) => *line = *row,
+                    _ => line.copy_from_slice(row),
+                }
                 continue;
             }
             for (below, &dot) in line.iter_mut().zip(row) {
@@ -1248,20 +1268,20 @@ impl Canvas<'_> {
         }
     }
 
-    /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
-    fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
-        let (width, height) = picture.size;
-        let across = x.max(0)..(x + width).min(self.size.0);
+    /// Кусок большой картинки точка в точку: угол куска и его размер. `(x, y)` — его место в кадре.
+    fn painted(
+        &mut self,
+        picture: &Painted,
+        (x, y): (i32, i32),
+        [left, top, wide, tall]: [i32; 4],
+    ) {
+        let across = x.max(0)..(x + wide).min(self.size.0);
         if across.is_empty() {
             return;
         }
-        for v in y.max(0)..(y + height).min(self.size.1) {
-            let row = &picture.places[((v - y) * width) as usize..][..width as usize];
-            let row = &row[(across.start - x) as usize..(across.end - x) as usize];
+        for v in y.max(0)..(y + tall).min(self.size.1) {
             let line = &mut self.row(v)[across.start as usize..across.end as usize];
-            for (below, &place) in line.iter_mut().zip(row) {
-                lay(below, picture.lit[usize::from(place)]);
-            }
+            picture.lay(top + v - y, left + across.start - x, line);
         }
     }
 
@@ -1284,17 +1304,16 @@ impl Canvas<'_> {
                     from,
                     tint,
                 } => {
-                    if *tint == Rgba::WHITE && draw.is_whole() {
+                    if let Some(piece) = draw.piece().filter(|_| *tint == Rgba::WHITE) {
                         if let Some(picture) = light.picture(image, material) {
                             let at = (edge(to.x, corner.0), edge(to.y, corner.1));
-                            self.painted(picture, at);
+                            self.painted(picture, at, piece);
                             continue;
                         }
                     }
                     let tint = bytes(*tint);
-                    self.stamp(image, *to, *from, corner, |dot| {
-                        light.on(tinted(dot, tint), material)
-                    });
+                    let ink = remembering(|dot| light.on(tinted(dot, tint), material));
+                    self.stamp(image, *to, *from, corner, ink);
                 }
                 Draw::Line {
                     from,
@@ -1320,64 +1339,45 @@ impl Canvas<'_> {
                 Draw::Blob(points, color) => {
                     self.blob(points, light.on(bytes(*color), material), corner);
                 }
-                _ => self.shape(draw, corner, |color| light.on(bytes(color), material)),
+                _ => {
+                    let lit = remembering(|color| light.on(bytes(color), material));
+                    self.shape(draw, corner, lit);
+                }
             }
         }
     }
 
     /// Ореол: круг одного цвета, к краю он гаснет. Ночь его не темнит. Там, где клетку закроет
     /// туман, не рисуем.
-    fn halo(&mut self, rect: Rect, color: Rgba, (left, top): (i32, i32), light: &Light) {
+    fn halo(&mut self, rect: Rect, color: Rgba, (left, top): (i32, i32), light: &mut Light) {
         let [r, g, b, _] = bytes(glow::warm(color));
         let ink = u32::from_be_bytes([0, r, g, b]);
-        // Сколько цвета ложится в точку при каждой плотности, в долях `blend`.
-        let shares: [u32; 256] =
-            std::array::from_fn(|dense| (dense as f32 * color.a * (256. / 255.)).round() as u32);
-        let texel = |place: i32, corner: f32, side: f32| {
-            let texel = (place as f32 + 0.5 - corner) * (glow::SIDE as f32 / side);
-            (texel as usize).min(glow::SIDE - 1)
-        };
-        let columns = edge(rect.x, left).max(0)..edge(rect.right(), left).min(self.size.0);
-        if columns.is_empty() {
+        let first = (edge(rect.x, 0), edge(rect.y, 0));
+        let size = (
+            edge(rect.right(), 0) - first.0,
+            edge(rect.bottom(), 0) - first.1,
+        );
+        let (x, y) = (first.0 - left, first.1 - top);
+        if x >= self.size.0 || y >= self.size.1 || x + size.0 <= 0 || y + size.1 <= 0 {
             return;
         }
-        // При отъезде камеры в кадре десятки ореолов. Обе таблицы ограничены
-        // шириной кадра, каждый раз просить под них память не нужно.
-        let mut places = [0u8; FARTHEST];
-        let mut row = [0; FARTHEST];
-        let row = &mut row[..columns.len()];
-        for (place, u) in places.iter_mut().zip(columns.clone()) {
-            *place = texel(u + left, rect.x, rect.w) as u8;
-        }
-        let mut ready = usize::MAX;
-        for v in edge(rect.y, top).max(0)..edge(rect.bottom(), top).min(self.size.1) {
-            // Точка картинки ореола занимает несколько рядов кадра: доли у них общие.
-            let texel = texel(v + top, rect.y, rect.h);
-            if texel != ready {
-                ready = texel;
-                for (share, &place) in row.iter_mut().zip(&places) {
-                    *share = shares[usize::from(light.fade[texel][usize::from(place)])];
-                }
-            }
-            let Some(first) = row.iter().position(|&share| share > 0) else {
+        let halo = light.halos.of(rect, color.a, first, size);
+        for (v, (first, shares)) in (y..self.size.1).zip(halo.rows()) {
+            if v < 0 {
                 continue;
-            };
-            let last = row.len() - row.iter().rev().take_while(|&&share| share == 0).count();
-            let (mut from, mut to) = (
-                columns.start as usize + first,
-                columns.start as usize + last,
-            );
+            }
+            let start = x + first as i32;
+            let (mut from, mut to) = (start.max(0), (start + shares.len() as i32).min(self.size.0));
             let row_of = (v + top) / SIZE - top / SIZE;
             if let Some(seen) = light.seen.get(row_of as usize) {
-                (from, to) = (from.max(seen.start), to.min(seen.end));
+                (from, to) = (from.max(seen.start as i32), to.min(seen.end as i32));
             }
             if from >= to {
                 continue;
             }
-            let line = &mut self.row(v)[from..to];
-            let row = &row[from - columns.start as usize..];
-            for (below, &share) in line.iter_mut().zip(row) {
-                *below = 0xff000000 | mix(*below, ink, share);
+            let line = &mut self.row(v)[from as usize..to as usize];
+            for (below, &share) in line.iter_mut().zip(&shares[(from - start) as usize..]) {
+                *below = 0xff000000 | mix(*below, ink, share.into());
             }
         }
     }
@@ -1434,13 +1434,18 @@ impl Canvas<'_> {
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.
     fn shape(&mut self, draw: &Draw, (left, top): (i32, i32), lit: impl Fn(Rgba) -> [u8; 4]) {
+        let middle = |place: i32| place as f32 + 0.5;
         let area = draw.bounds();
-        let across = edge(area.x, left).max(0)..edge(area.right(), left).min(self.size.0);
+        let (first, last) = (
+            edge(area.x, left).max(0),
+            edge(area.right(), left).min(self.size.0),
+        );
         for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(self.size.1) {
+            let y = middle(v + top);
+            let (from, to) = draw.reach(y);
             let line = self.row(v);
-            for u in across.clone() {
-                let middle = |place: i32| place as f32 + 0.5;
-                if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
+            for u in edge(from, left).max(first)..edge(to, left).min(last) {
+                if let Some(ink) = draw.ink(middle(u + left), y) {
                     dab(&mut line[u as usize], lit(ink));
                 }
             }
@@ -1518,15 +1523,19 @@ impl Canvas<'_> {
         };
         let (wide, tall) = (from.w / to.w, from.h / to.h);
         let across = edge(to.x, left).max(0)..edge(to.right(), left).min(self.size.0);
+        if across.is_empty() {
+            return;
+        }
+        // Дробный масштаб иногда округляет последнюю точку до самой границы картинки.
+        let column = |u: i32| texel(u + left, to.x, from.x, wide).min(image.width - 1);
+        let columns: Vec<_> = across.clone().map(column).collect();
         for v in edge(to.y, top).max(0)..edge(to.bottom(), top).min(self.size.1) {
-            // Дробный масштаб иногда округляет последнюю точку до самой границы картинки.
             let row = texel(v + top, to.y, from.y, tall).min(image.height - 1) * image.width;
-            let line = self.row(v);
-            for u in across.clone() {
-                let column = texel(u + left, to.x, from.x, wide).min(image.width - 1);
+            let line = &mut self.row(v)[across.start as usize..];
+            for (below, &column) in line.iter_mut().zip(&columns) {
                 let dot = image.pixels[(row + column) as usize];
                 if dot[3] != 0 {
-                    dab(&mut line[u as usize], ink(dot));
+                    dab(below, ink(dot));
                 }
             }
         }

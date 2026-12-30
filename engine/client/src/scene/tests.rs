@@ -7,6 +7,7 @@ pub(super) mod language;
 pub(super) mod proof;
 mod recap;
 mod show;
+mod speed;
 mod statue;
 mod thread;
 

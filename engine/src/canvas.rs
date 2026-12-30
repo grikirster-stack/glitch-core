@@ -136,6 +136,36 @@ impl Draw {
         }
     }
 
+    /// Между какими `x` фигура может пройти в ряду с серединой `y`. Бывает шире настоящего, у́же — никогда: косую
+    /// линию или луч так не нужно искать по всему квадрату [`bounds`](Self::bounds).
+    pub fn reach(&self, y: f32) -> (f32, f32) {
+        match self {
+            Self::Line {
+                from, to, width, ..
+            } => {
+                let (dx, dy) = (to.x - from.x, to.y - from.y);
+                let half = width * 0.5 / sqrt((dx * dx + dy * dy).into()) as f32;
+                let aside = |end: &Vec2, side: f32| Vec2 {
+                    x: end.x - dy * side,
+                    y: end.y + dx * side,
+                };
+                let corners = [
+                    aside(from, half),
+                    aside(to, half),
+                    aside(to, -half),
+                    aside(from, -half),
+                ];
+                strip(&corners, y)
+            }
+            Self::Triangle(corners, _) | Self::Cone(corners, _) => strip(corners, y),
+            Self::Turned { corners, .. } => strip(corners, y),
+            _ => {
+                let area = self.bounds();
+                (area.x, area.right())
+            }
+        }
+    }
+
     /// Перенести фигуру: каждая её точка уходит туда, куда скажет `place`, а толщина растёт в `scale` раз.
     pub fn carry(&mut self, place: impl Fn(Vec2) -> Vec2, scale: f32) {
         match self {
@@ -177,17 +207,20 @@ impl Draw {
         }
     }
 
-    /// Картинка целиком и точка в точку: без растяжения.
-    pub fn is_whole(&self) -> bool {
-        match self {
-            Self::Picture {
-                image, to, from, ..
-            } => {
-                let whole = Rect::new(0., 0., image.width as f32, image.height as f32);
-                *from == whole && (to.w, to.h) == (whole.w, whole.h)
-            }
-            _ => false,
-        }
+    /// Какой кусок картинки ложится точка в точку, без растяжения: его левый верхний угол и размер.
+    pub fn piece(&self) -> Option<[i32; 4]> {
+        let Self::Picture {
+            image, to, from, ..
+        } = self
+        else {
+            return None;
+        };
+        let piece = [from.x, from.y, from.w, from.h].map(|side| side as i32);
+        let [x, y, w, h] = piece;
+        let same = Rect::new(x as f32, y as f32, w as f32, h as f32);
+        let is_even = *from == same && (to.w, to.h) == (same.w, same.h);
+        let is_inside = x >= 0 && y >= 0 && x + w <= image.width && y + h <= image.height;
+        (is_even && is_inside).then_some(piece)
     }
 
     /// Цвет, который команда кладёт в точку с серединой `(x, y)`. `None` — мимо фигуры.
@@ -274,6 +307,35 @@ impl Draw {
             }),
         }
     }
+}
+
+/// Между какими `x` выпуклый многоугольник проходит в ряду `y`. Запас в точку — на округление.
+fn strip(corners: &[Vec2], y: f32) -> (f32, f32) {
+    const SPARE: f32 = 1.;
+    let (high, low) = (y - SPARE, y + SPARE);
+    let mut reach = (f32::INFINITY, f32::NEG_INFINITY);
+    let next = corners.iter().cycle().skip(1);
+    for (a, b) in corners.iter().zip(next) {
+        if a.y.max(b.y) < high || a.y.min(b.y) > low {
+            continue;
+        }
+        // Какая часть стороны лежит рядом с этим рядом. Почти ровная — вся.
+        let tall = b.y - a.y;
+        let share = |y: f32| ((y - a.y) / tall).clamp(0., 1.);
+        let ends = if tall.abs() < SPARE {
+            [0., 1.]
+        } else {
+            [share(high), share(low)]
+        };
+        for share in ends {
+            let x = a.x + (b.x - a.x) * share;
+            reach = (reach.0.min(x), reach.1.max(x));
+        }
+    }
+    if reach.0 > reach.1 {
+        return (0., 0.);
+    }
+    (reach.0 - SPARE, reach.1 + SPARE)
 }
 
 /// С какой стороны от прямой через две точки лежит третья и как далеко.
@@ -487,5 +549,54 @@ impl Canvas {
             from,
             tint,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Фигуры как попало: и крошечные, и во весь кадр, и вырожденные в точку.
+    #[test]
+    fn a_row_never_misses_a_dot_of_the_figure() {
+        let mut state = 7u32;
+        let mut random = |limit: u32| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 16) % limit
+        };
+        let mut lit = 0;
+        for i in 0..600 {
+            let side = [3, 20, 90][i % 3];
+            let mut point = || Vec2 {
+                x: 5000. + random(side * 8) as f32 / 8.,
+                y: 700. + random(side * 8) as f32 / 8.,
+            };
+            let color = Rgba::WHITE;
+            let [a, b, c] = [point(), point(), point()];
+            let width = (i % 7) as f32 * 0.75;
+            let figure = match i % 4 {
+                0 | 1 => Draw::Line {
+                    from: a,
+                    to: b,
+                    width,
+                    color,
+                },
+                2 => Draw::Triangle([a, b, c], color),
+                _ => Draw::Cone([a, b, c], color),
+            };
+            let area = figure.bounds();
+            for v in area.y as i32 - 1..=area.bottom() as i32 + 1 {
+                let y = v as f32 + 0.5;
+                let (from, to) = figure.reach(y);
+                for u in area.x as i32 - 1..=area.right() as i32 + 1 {
+                    let x = u as f32 + 0.5;
+                    if figure.ink(x, y).is_some() {
+                        assert!(from <= x && x < to, "{figure:?} в ({x}, {y}): {from}..{to}");
+                        lit += 1;
+                    }
+                }
+            }
+        }
+        assert!(lit > 100_000, "проверено точек: {lit}");
     }
 }
