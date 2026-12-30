@@ -124,13 +124,13 @@ impl GameWorld {
     /// светится земля. Ответил — к терминалу, где про этот стук написано. Так же зовёт и звезда.
     pub(super) fn knock_card(&self) -> Option<Card> {
         let (knock, day) = (&self.knock, self.clock.day);
-        if !self.has_prologue() || self.is_far_below(&self.hero) || !self.yard_stands() {
+        if !self.hears_knock() || self.is_far_below(&self.hero) {
             return None;
         }
         let is_called = knock.stage == Stage::Called && knock.said == day;
         let is_answered = knock.stage == Stage::Answered && knock.answered == day;
         let step = if is_called || knock.is_first_reply() {
-            Some(self.answer_step())
+            self.answer_step()
         } else if is_answered && self.is_awake_below() {
             self.diary_step()
         } else {
@@ -147,7 +147,7 @@ impl GameWorld {
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
             return Some((Part::Meeting, step));
         }
-        let is_home = self.has_prologue() && self.yard_stands();
+        let is_home = self.hears_knock();
         // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро. В день
         // ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
         let parts: &[Part] = match self.knock.stage {
@@ -160,7 +160,7 @@ impl GameWorld {
         parts.iter().find_map(|part| {
             let (part, step) = match part {
                 Part::Meeting => return None, // Уже проверили до пролога и двора.
-                Call => (Call, self.answer_step()),
+                Call => (Call, self.answer_step()?),
                 Diary => (Diary, self.diary_step()?),
                 Ask => (Ask, self.ask_step()?),
                 Paw => (Paw, self.paw_step()?),
@@ -262,18 +262,23 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ПРОЛОГ
 
-    fn answer_step(&self) -> Step {
-        let (at, detail) = self.answer_place();
-        step("Ответь на стук", Item::GARLAND, Some(at), 0, detail)
+    /// Ответить на стук. Где колокольчика нет, отвечают вечером, пока светится земля: днём звать некуда.
+    fn answer_step(&self) -> Option<Step> {
+        let (at, detail) = self.answer_place()?;
+        Some(step("Ответь на стук", Item::GARLAND, at, 0, detail))
     }
 
     /// Где отвечают на стук и как: у колокольчика, а вдали от двора — лапой.
-    fn answer_place(&self) -> (Vec2, &'static str) {
+    fn answer_place(&self) -> Option<(Option<Vec2>, &'static str)> {
         let bell = yard::bell_center(self.land.camp);
-        match self.knock_spot() {
-            Some(spot) => (middle(spot), "Постучи лапой там, где светится земля"),
-            None => (bell, "Позвони в колокольчик под Большим деревом"),
-        }
+        Some(match self.knock_spot() {
+            Some(spot) => (Some(middle(spot)), "Постучи лапой там, где светится земля"),
+            None if self.yard_stands() => (Some(bell), "Позвони в колокольчик под Большим деревом"),
+            None if self.is_awake_below() => {
+                (None, "Выйди на ровное место: рядом засветится земля")
+            }
+            None => return None,
+        })
     }
 
     fn diary_step(&self) -> Option<Step> {
@@ -295,16 +300,21 @@ impl GameWorld {
         Some(step("Спроси, кто стучит", Item::GARLAND, home, 100, detail))
     }
 
-    /// Подарок под колокольчиком, а взял — росток: пока в мире не раскрылся первый цветок.
+    /// Подарок под колокольчиком или там, где отвечали, а взял — росток: пока в мире не раскрылся первый
+    /// цветок.
     fn gift_step(&self) -> Option<(Part, Step)> {
         let item = Item::LIGHT_BUD;
         match self.knock.stage {
             Stage::Gift => {
-                let bell = Some(yard::bell_center(self.land.camp));
-                let words = "Загляни под колокольчик";
+                let bell = yard::bell_center(self.land.camp);
+                let (words, at) = match self.gift_place() {
+                    Some(place) => ("Загляни туда, где стучали", middle(place)),
+                    None if self.yard_stands() => ("Загляни под колокольчик", bell),
+                    None => return None,
+                };
                 Some((
                     Part::Gift,
-                    step(words, item, bell, 10, "Там что-то светится"),
+                    step(words, item, Some(at), 10, "Там что-то светится"),
                 ))
             }
             Stage::Done if !self.has_bloomed() => self.light_step(),

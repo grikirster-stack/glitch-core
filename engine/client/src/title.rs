@@ -1410,15 +1410,11 @@ impl App {
                     };
                     let middle = x + w / 2;
                     if pick == Land {
-                        // Под названием сказано, ждёт ли там история.
-                        let ink = if menu.start == Start::default() {
-                            GOLD
-                        } else {
-                            LIGHT
-                        };
+                        // Под названием сказано, когда там начнётся история.
                         let label = text::cut(&label, text::fit(w - 2 * h));
+                        let tale = lang.text(menu.start.tale()[0]);
                         centered(c, middle, y + 6, 1, &label, TEXT);
-                        centered(c, middle, y + 16, 1, lang.text(menu.start.tale()[0]), ink);
+                        centered(c, middle, y + 16, 1, tale, GOLD);
                     } else {
                         centered(c, middle, y + (h - 7) / 2, 1, &label, TEXT);
                     }

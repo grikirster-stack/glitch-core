@@ -141,15 +141,12 @@ fn the_pages_of_new_worlds_read_and_fit_in_every_language() {
             let mut trip = Trip::new(&format!("garden-pages-{code}-{home:?}"), home);
             let own = trip.app.worlds.clone();
             worlds::set(&own, "ui", "language", Variant::String(code.into())).unwrap();
-            // Над «Играть» сказано, где начинается история.
+            // Над «Играть» сказано, когда начнётся история.
             trip.app.toggle_atlas();
             let lang = crate::tr::Lang::from_code(code);
-            for (name, tale) in [
-                ("meadow", "История начинается здесь"),
-                ("snow", "История ждёт в Мурграде"),
-            ] {
+            let tale = lang.text("История начнётся вечером");
+            for name in ["meadow", "snow"] {
                 let words = read(&trip, name);
-                let tale = lang.text(tale);
                 assert!(words.iter().any(|line| line == tale), "{words:?}");
                 trip.press(Action::Right);
             }
