@@ -222,6 +222,14 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ПРЕДСТАВЛЕНИЕ
 
+    /// Котик смотрит сказку: она идёт рядом, а на дворе ещё не ночь. Карточка «Сейчас» и стрелки в это время молчат:
+    /// облачкам актёров нужно место, а дела подождут.
+    pub fn watches_show(&self) -> bool {
+        let is_near = |site: Site| site.root().distance_to(self.hero.position) < LEAVES;
+        let is_quiet = self.afar.theater.is_on() && !self.clock.is_night();
+        is_quiet && self.aerial.site.is_some_and(is_near)
+    }
+
     /// Шаг театра. `gap` — далеко ли до него ближайшему котику.
     pub(super) fn tend_theater(&mut self, site: Site, round: usize, gap: f64) {
         let theater = &mut self.afar.theater;

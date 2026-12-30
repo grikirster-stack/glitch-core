@@ -171,9 +171,9 @@ pub(super) struct Focus {
 
 impl GameWorld {
     /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской: там он сам
-    /// решает, что строить.
+    /// решает, что строить. И пока у Большого дерева идёт сказка.
     pub fn now(&mut self, touch: bool) -> Option<Card> {
-        if self.is_workshop() {
+        if self.is_workshop() || self.watches_show() {
             return None;
         }
         if self.is_story() {
