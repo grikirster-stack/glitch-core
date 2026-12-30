@@ -97,7 +97,9 @@ impl Hall {
             self.common.absorb(&room.world.common());
         }
         self.find_homes();
-        Ok(self.worlds().map(name).collect())
+        let mut lands: Vec<&GameWorld> = self.worlds().collect();
+        lands.sort_by_key(|world| world.land.biome as u8);
+        Ok(lands.into_iter().map(name).collect())
     }
 
     fn add_room(&mut self, world: GameWorld, since: i64) -> usize {

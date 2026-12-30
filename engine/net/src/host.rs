@@ -313,8 +313,14 @@ impl Host {
 
     /// Ещё один мир за этой же дверью. В ответе — его номер, а у первого мира он нулевой.
     pub fn add_world(&mut self) -> usize {
-        self.tables.push(Table::default());
-        self.tables.len() - 1
+        let number = self.tables.len();
+        // Ходы у мира свои. Считаем их не с нуля, чтобы сверки миров не пришлись на один шаг: каждая стоит миллисекунды.
+        let turn = CHECK * number as u64 / Biome::ALL.len() as u64;
+        self.tables.push(Table {
+            turn,
+            ..Table::default()
+        });
+        number
     }
 
     /// В этом мире ждёт котик с этим номером профиля: постучится — войдёт туда.
