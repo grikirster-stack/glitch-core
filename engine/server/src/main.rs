@@ -279,6 +279,14 @@ fn run(args: Vec<String>) -> Result<(), String> {
         hall.keep_text();
         watch = Some(opened);
     }
+    let inventors = hall.open_heads(common, &name).join(", ");
+    if !inventors.is_empty() {
+        let folder = common.join("keepers");
+        println!(
+            "СЕРВЕР: {inventors} строит и своё — рисунки ждёт в {}, а нет их — по заготовкам",
+            folder.display()
+        );
+    }
     // Запрет входа — решение владельца, и чат тут ни при чём: он действует в любом мире.
     let mut bans = Bans::open(common).map_err(|error| format!("список запретов входа: {error}"))?;
     bans.reload(unix(started));
@@ -496,6 +504,8 @@ fn live(
             let journal = hall.consult(watch, &news, now, clock);
             journal.iter().for_each(|line| println!("{line}"));
         }
+        let journal = hall.consult_heads(now, clock);
+        journal.iter().for_each(|line| println!("{line}"));
         if let Some(locks) = hall.take_locks() {
             if let Err(error) = locks::write(&locks_path, &locks) {
                 println!("СЕРВЕР: замки котиков не записались: {error}");

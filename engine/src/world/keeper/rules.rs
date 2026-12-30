@@ -46,6 +46,10 @@ const MADE: [Tile; 19] = [
     Tile::SNOW_HALF,
     Tile::RUBBER,
 ];
+pub(super) fn is_made(tile: Tile) -> bool {
+    MADE.contains(&tile)
+}
+
 /// Настройка, которую меняют игрой: на экране рисуют поверх. Её он не возвращает (`World.PACK_PLAY_KEYS`).
 const PLAYED: &str = "dots";
 const SIDES: [(i32, i32); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
@@ -230,7 +234,7 @@ impl GameWorld {
     }
 
     /// Три столбца под котолётом порта, от неба над его носом до площадки. Порта нет — `None`.
-    fn port_area(&self) -> Option<Area> {
+    pub(super) fn port_area(&self) -> Option<Area> {
         let port = self.port()?;
         let top = (port.y - TALL - SKY + 1).max(0);
         Some(Area {
@@ -290,7 +294,7 @@ impl GameWorld {
             print.put_area(area, &keeper.port_shot);
         }
         // Площадки в файле больше нет — постройка остаётся в мире как есть.
-        keeper.works.retain(|own| own.site < charter.sites);
+        keeper.works.retain(|own| own.site < charter.yards.count);
         for own in &keeper.works {
             print.cells.extend(self.own_cells(own));
         }
@@ -457,32 +461,47 @@ impl GameWorld {
 
     /// Клетка, из которой выйдет эта вещь, и какая это шахта. Сначала старые шахты, в каждой — сверху вниз.
     pub(super) fn mine_cell(&self, print: &Print, post: Cell, item: Item) -> Option<(Cell, i32)> {
+        self.mine_cells(print, post, item, 1).first().copied()
+    }
+
+    /// Сколько такого лежит в его шахтах. Дальше `most` не считаем.
+    pub(super) fn mine_count(&self, print: &Print, post: Cell, item: Item, most: usize) -> usize {
+        self.mine_cells(print, post, item, most).len()
+    }
+
+    fn mine_cells(&self, print: &Print, post: Cell, item: Item, most: usize) -> Vec<(Cell, i32)> {
         let gives = |tile: Tile| {
-            let is_rock = tile != Tile::AIR && self.cells.solid(tile.0) && !MADE.contains(&tile);
+            let is_rock = tile != Tile::AIR && self.cells.solid(tile.0) && !is_made(tile);
             is_rock && self.catalog.drop(tile) == item
         };
         let gives: Vec<bool> = (0..Tile::COUNT as u8)
             .map(|tile| gives(Tile(tile)))
             .collect();
+        let mut found = Vec::new();
         if item == Item::NONE || !gives.contains(&true) {
-            return None;
+            return found;
         }
-        (0..MINES).find_map(|mine| {
-            let area = mine_area(post, mine)?;
+        for (mine, area) in (0..MINES).filter_map(|mine| Some((mine, mine_area(post, mine)?))) {
             let tops: Vec<i32> = (area.x..area.x + area.w)
                 .map(|x| self.mine_top(area, mine, x))
                 .collect();
-            let bottom = area.y + area.h;
-            let first = tops.iter().copied().min()?;
-            let mut cells = (first..bottom).flat_map(|y| {
-                let columns = (area.x..).zip(&tops).filter(move |(_, &top)| y >= top);
-                columns.map(move |(x, _)| Cell { x, y })
-            });
-            let found = cells.find(|&cell| {
-                gives[usize::from(self.tile_at(cell).0)] && self.is_minable(print, cell)
-            });
-            found.map(|cell| (cell, mine))
-        })
+            let first = tops.iter().copied().min().unwrap_or(area.y);
+            for y in first..area.y + area.h {
+                for (x, _) in (area.x..).zip(&tops).filter(|(_, &top)| y >= top) {
+                    let cell = Cell { x, y };
+                    if found.len() < most
+                        && gives[usize::from(self.tile_at(cell).0)]
+                        && self.is_minable(print, cell)
+                    {
+                        found.push((cell, mine));
+                    }
+                }
+            }
+            if found.len() >= most {
+                break;
+            }
+        }
+        found
     }
 
     /// С какого ряда он копает этот столбец. Выше — потолок: первый твёрдый блок, его он не трогает. Новые шахты под
@@ -584,7 +603,7 @@ impl GameWorld {
 }
 
 /// Часть области внутри мира.
-fn within(Area { x, y, w, h }: Area) -> Area {
+pub(super) fn within(Area { x, y, w, h }: Area) -> Area {
     let (right, bottom) = ((x + w).min(WIDTH as i32), (y + h).min(HEIGHT as i32));
     let (x, y) = (x.max(0), y.max(0));
     Area {

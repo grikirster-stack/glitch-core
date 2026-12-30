@@ -2,9 +2,11 @@ extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: сосед мира сервера (scripts/machines/keeper_post.gd). В наших пяти мирах он живёт шесть смен, а остальной
 ## мир стоит. Рядом ходит котик. Смену он шалит: ломает постройки соседа, ставит на них своё, крутит и бьёт машины, выносит
 ## запас. Смену помогает: несёт, чего соседу не хватает, и тот строит на вырост. Приходят и посылки из другого мира. В двух
-## мирах рядом стоит хозяйство, которое давно стало общим, и сосед берёт блоки из ничьих сундуков. В
+## мирах рядом стоит хозяйство, которое давно стало общим, и сосед берёт блоки из ничьих сундуков. Отдохнул — просит
+## придумать ему постройку, и рисунок вместо службы рисует этот инструмент, то годный, то с ошибкой. В
 ## engine/target/keeper.bin — файл каждого мира, дела котика и что вышло: чем сосед занят, что говорит, где стоит, какие
-## клетки сменились, его запись, сундуки и чего он ждёт от других миров. То же самое повторяет engine/examples/verify_keeper.rs.
+## клетки сменились, о чём просит, его запись, сундуки и чего он ждёт от других миров. То же самое повторяет
+## engine/examples/verify_keeper.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/keeper_reference.gd --quit-after 2
 
@@ -26,6 +28,13 @@ const BLOCKS: Array[Array] = [[IDs.T.PLANKS, IDs.I.PLANKS], [IDs.T.STONE, IDs.I.
 const THINGS: Array[int] = [IDs.I.STONE, IDs.I.GLASS, IDs.I.LOG, IDs.I.COAL, IDs.I.PLANKS, IDs.I.SAND, IDs.I.APPLE, IDs.I.FLOUR,
 	IDs.I.PANEL, IDs.I.RUBBER]
 const WORLDS_FOLDER := "user://keeper_reference/"
+## Отдыхает сосед тут две минуты вместо десяти: иначе за шесть смен своих построек было бы одна-две.
+const RESTS: Array[Array] = [["\"rest\": 10,", "\"rest\": 2,"], ["\"auto_sites\": 2,", "\"auto_sites\": 2, \"rest\": 2,"]]
+## Ответ на просьбу готов раз в столько шагов. Знаки рисунка и названия: длинные, пустые и с переносом строки.
+const DRAWS := 300
+const SIGNS := "#%@&$+=*?!"
+const NAMES: Array[String] = ["Мост", "Башня с часами", "Большой дворец для всех котиков Мурграда", "", "Горка\nи качели", "Мост",
+	"Ёж", "Gate 7", "Маяк"]
 
 var _post: Node2D
 ## Классы с автозагрузками внутри в режиме --script называть нельзя, поэтому load().
@@ -36,11 +45,17 @@ var _tr: GDScript
 var _mail: GDScript
 var _links: GDScript
 var _lapse: GDScript
+var _head: GDScript
 ## Сундуки ничьей фермы этого мира.
 var _yard: Array[Vector2i] = []
 var _said: PackedStringArray = PackedStringArray()
 var _tiles: PackedByteArray
 var _count := 0
+## Просьбы и рисунки этой сцены, номер последней просьбы и той, на которую уже ответили.
+var _asks: Array = []
+var _plans: Array = []
+var _asked := 0
+var _answered := 0
 
 
 func _run() -> void:
@@ -52,6 +67,9 @@ func _run() -> void:
 	_mail = load("res://scripts/world/mail.gd")
 	_links = load("res://scripts/net/links.gd")
 	_lapse = load("res://scripts/net/net_lapse.gd")
+	_head = load("res://scripts/world/keeper_head.gd")
+	_head.test_dir = WORLDS_FOLDER
+	_head.test_id = "home"
 	_links.configure(WORLDS_FOLDER, "home")
 	load("res://scripts/net/net_chat.gd").solo_setting = 2   # чат в одиночной игре включён, со своим текстом
 	_game.connect("notification", func(text: String, _color: Color) -> void: _said.append(text))
@@ -76,6 +94,8 @@ func _run() -> void:
 		case["taken"] = _post.taken
 		cases.append(case)
 	load("res://scripts/world/world_pack.gd").clear()
+	for file: String in ["ask.json", "plan.json", "log.jsonl", ""]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_head.dir() + file))
 	_links.wipe()
 	print("Соседи прожили %d шагов в %d мирах, строк о них %d" % [
 			cases.size() * SHIFTS * SCENES * STEPS, cases.size(), _count])
@@ -88,6 +108,8 @@ var _file: PackedByteArray
 ## Файл только что построенного мира.
 func _found(pack: String) -> PackedByteArray:
 	var text := FileAccess.get_file_as_string("res://worlds/%s.json" % pack)
+	for pair: Array in RESTS:
+		text = text.replace(pair[0], pair[1])
 	var error: String = load("res://scripts/world/world_pack.gd").apply_text(text)
 	if error != "":
 		printerr("Не удалось взять мир «", pack, "»: ", error)
@@ -134,6 +156,9 @@ func _desert() -> Dictionary:
 
 func _neighbour() -> Array:
 	var life: Array = []
+	_asked = 0
+	_answered = 0
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_head.dir() + "plan.json"))
 	_tiles = _world.tiles.duplicate()
 	for shift in SHIFTS:
 		if shift > 0:
@@ -148,7 +173,10 @@ func _neighbour() -> Array:
 			for i in _rng.randi_range(0, 3) if shift + scene > 0 else 0:
 				deeds.append(_mischief() if shift % 2 == 0 else _help())
 			_tiles = _world.tiles.duplicate()
+			_asks = []
+			_plans = []
 			life.append({"day": _game.day_number, "time": _game.game_time, "deeds": deeds, "log": "\n".join(_live_on()),
+					"asks": _asks, "plans": _plans,
 					"record": _post.save_state(), "chest": _stock_line(_post.chest()), "trade": _exchange(),
 					"farm": _yard.map(func(c: Vector2i) -> PackedInt32Array: return _stock_line(_world.machines[c]))})
 	return life
@@ -170,6 +198,7 @@ func _live_on() -> PackedStringArray:
 	for step in STEPS:
 		_said.clear()
 		_post._process(FRAME)
+		_meet_ask(step)
 		for line in _said:
 			log.append("%d > %s" % [step, line])
 		if _post.say_text != words:
@@ -189,6 +218,84 @@ func _live_on() -> PackedStringArray:
 			log.append("%d @ %d %d %d %s %s" % [step, spot["at"].x, spot["at"].y, spot["face"], spot["walk"], spot["smoke"]])
 	_count += log.size()
 	return log
+
+
+## Сосед попросил постройку — запомнить просьбу, а через несколько секунд ответить.
+func _meet_ask(step: int) -> void:
+	if not _post.head_wait:
+		return
+	if _post.head_seq != _asked:
+		_asked = _post.head_seq
+		_asks.append([step, JSON.parse_string(FileAccess.get_file_as_string(_head.dir() + "ask.json"))])
+	elif _answered != _asked and step % DRAWS == DRAWS - 1 and _rng.randi_range(0, 2) > 0:
+		_answered = _asked
+		var ask: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_head.dir() + "ask.json"))
+		var text := JSON.stringify(_draw(ask))
+		var file := FileAccess.open(_head.dir() + "plan.json", FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		_plans.append([step, JSON.parse_string(text)])
+
+
+## Холм из блоков соседа. Через раз — с ошибкой, какие делает модель.
+func _draw(ask: Dictionary) -> Dictionary:
+	var left := {}
+	for block: Dictionary in ask["palette"]:
+		left[block["key"]] = 999 if int(block["have"]) < 0 else int(block["have"])
+	var keys: Array = left.keys()
+	var wide := _rng.randi_range(3, int(ask["site"]["w"]))
+	var tall := _rng.randi_range(2, int(ask["site"]["h"]))
+	var heights: Array[int] = [_rng.randi_range(1, tall)]
+	while heights.size() < wide:
+		heights.append(clampi(heights.back() + _rng.randi_range(-2, 2), 1, tall))
+	var rows: Array[String] = []
+	var legend := {}
+	for y in tall:
+		var row := ""
+		for x in wide:
+			var number := _rng.randi_range(0, keys.size() - 1)
+			var fits: bool = tall - y <= heights[x] and int(left[keys[number]]) > 0
+			row += SIGNS[number] if fits else "."
+			if fits:
+				left[keys[number]] = int(left[keys[number]]) - 1
+				legend[SIGNS[number]] = keys[number]
+		rows.append(row)
+	var first: String = SIGNS[0]
+	match _rng.randi_range(0, 23):
+		0:
+			for sign: String in legend:
+				legend[sign] = " %s " % String(legend[sign]).to_lower()
+		1:
+			for y in rows.size():
+				rows[y] = rows[y].replace(".", " ") + ".. "
+		2:
+			rows[tall - 1] = "Ж" + rows[tall - 1].substr(1)
+		3:
+			legend[first] = "GOLD"
+		4:
+			legend["##"] = keys[0]
+		5:
+			rows.append("")
+		6:
+			for y in 20:
+				rows.append(rows.back())
+		7:
+			rows[tall - 1] = first.repeat(int(ask["site"]["w"]) + 1)
+			legend[first] = keys[0]
+		8:
+			rows = []
+		9:
+			legend[first] = keys[0]
+			for y in rows.size():
+				rows[y] = first.repeat(int(ask["site"]["w"]))
+		10:
+			legend[first] = keys[0]
+			rows = [first, "", first.repeat(6)]
+		11:
+			legend[first] = keys[0]
+			rows = [first.repeat(5)]
+	return {"v": 1, "seq": _asked, "kind": "build", "by": "проба", "name": NAMES[_rng.randi_range(0, NAMES.size() - 1)],
+			"note": "Построил и любуюсь.", "rows": rows, "legend": legend}
 
 
 func _numbers() -> Array:

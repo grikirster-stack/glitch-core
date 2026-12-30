@@ -6,6 +6,7 @@ pub mod chart;
 pub mod crossing;
 pub mod device;
 pub mod picture;
+pub mod poke;
 pub mod props;
 pub mod scenery;
 pub mod scope;

@@ -23,6 +23,17 @@ const SIZE: (f64, f64) = (280.0, 106.0);
 const CELL: f64 = 30.0;
 const RAY: f64 = 26.0;
 
+// Где на картинках то, что трогают пальцем: по этим местам отвечает `poke`.
+/// Посылки, листки на доске, наборы и лампы пульта: середины по горизонтали.
+pub(super) const PARCELS: [f64; 3] = [-86.0, 0.0, 86.0];
+pub(super) const SHEETS: [f64; 3] = [-66.0, 0.0, 66.0];
+pub(super) const KITS: [f64; 2] = [-74.0, 74.0];
+pub(super) const LAMPS: [f64; 3] = [-62.0, 0.0, 62.0];
+/// Левый столбик под мостом, верх столбиков и сколько от одного до другого.
+pub(super) const POSTS: (f64, f64, f64) = (-99.0, 12.0, 19.0);
+/// Дома в окуляре: шаг прицела вбок и вниз.
+pub(super) const SIGHT: (f64, f64) = (20.0, 12.0);
+
 const SCREEN: Rgba = Rgba::opaque(0x171E2B);
 const AQUA: Rgba = Rgba::opaque(0x83DED9);
 const CREAM: Rgba = Rgba::opaque(0xF3ECDA);
@@ -82,8 +93,34 @@ pub fn blinks(age: f64) -> bool {
 }
 
 /// Во сколько раз картинка крупнее своего размера в рамке `size`.
-fn growth(size: Vec2) -> f64 {
+pub(super) fn growth(size: Vec2) -> f64 {
     (size.y() / SIZE.1).min(size.x() / SIZE.0)
+}
+
+/// Карта или трюм в рамке `size`: левый верхний угол и сторона клетки.
+pub(super) fn grid(device: Device, size: Vec2) -> (Vec2, f64) {
+    let (columns, rows) = chart::size(device);
+    let (columns, rows) = (f64::from(columns), f64::from(rows));
+    let unit = (size.y() / (rows + 0.3))
+        .min(size.x() / (columns + 0.3))
+        .min(CELL);
+    ((size - Vec2::new(columns, rows) * unit) * 0.5, unit)
+}
+
+/// Схема луча в рамке `size`: где её клетка 0, 0 и сколько до следующей.
+pub(super) fn lattice(size: Vec2) -> (Vec2, f64) {
+    let step = (size.y() / 7.4).min(RAY);
+    (size * 0.5 - Vec2::new(3.5, 3.0) * step, step)
+}
+
+/// Во сколько раз крупнее видно в окуляр.
+pub(super) fn lens(size: Vec2, zoom: u8) -> f64 {
+    [0.8, 1.5, 2.4][usize::from(zoom)] * (size.y() / SIZE.1)
+}
+
+/// Клетка тёмного хода на картинке.
+pub(super) fn bend(Cell { x, y }: Cell) -> (f64, f64) {
+    (-72.0 + f64::from(x) * 24.0, -40.0 + f64::from(y) * 24.0)
 }
 
 impl Picture<'_> {
@@ -123,11 +160,7 @@ impl Picture<'_> {
         const SIGHTS: [Rgba; 2] = [Rgba::opaque(0xAAE3CE), Rgba::opaque(0xBC9FD4)];
         let device = self.device;
         let (columns, rows) = chart::size(device);
-        let (columns, rows) = (f64::from(columns), f64::from(rows));
-        let unit = (size.y() / (rows + 0.3))
-            .min(size.x() / (columns + 0.3))
-            .min(CELL);
-        let corner = (size - Vec2::new(columns, rows) * unit) * 0.5;
+        let (corner, unit) = grid(device, size);
         let initial;
         let walk = match self.hands {
             Hands::Walk(walk) => walk,
@@ -137,8 +170,8 @@ impl Picture<'_> {
             }
         };
         let bold = (unit * 0.1).max(2.0);
-        for y in 0..rows as i32 {
-            for x in 0..columns as i32 {
+        for y in 0..rows {
+            for x in 0..columns {
                 let cell = Cell { x, y };
                 let ground = chart::ground(device, cell);
                 let (left, top) = (
@@ -157,7 +190,8 @@ impl Picture<'_> {
                         at: Vec2::new(middle.0, middle.1),
                         words: NAMES[flag],
                         tall: unit * 0.8,
-                        ink: MARK,
+                        // На самом кружке жёлтой буквы не видно.
+                        ink: if walk.at == cell { SCREEN } else { MARK },
                     }),
                     Ground::Ring => pen.arc(middle, unit * 0.37, (0.0, TAU), 16, bold, RING),
                     Ground::Floor | Ground::Wall => {}
@@ -198,8 +232,7 @@ impl Picture<'_> {
         const NUMBERS: [&str; 4] = ["1", "2", "3", "4"];
         let device = self.device;
         let marks = self.hands.marks();
-        let step = (size.y() / 7.4).min(RAY);
-        let corner = size * 0.5 - Vec2::new(3.5, 3.0) * step;
+        let (corner, step) = lattice(size);
         let place = |Cell { x, y }: Cell| {
             let at = corner + Vec2::new(x.into(), y.into()) * step;
             (at.x(), at.y())
@@ -242,7 +275,7 @@ impl Picture<'_> {
         const GLASS: Rgba = Rgba::opaque(0xA9E4D5);
         let scope::Sight { land, at, zoom } = scope::sight(self.hands);
         let grow = size.y() / SIZE.1;
-        let scale = [0.8, 1.5, 2.4][usize::from(zoom)] * grow;
+        let scale = lens(size, zoom);
         let middle = size * 0.5;
         let aim = Vec2::new(at.0.into(), at.1.into());
         pen.rect(
@@ -256,7 +289,7 @@ impl Picture<'_> {
         }
         for (i, (x, y)) in scope::SIGHTS.into_iter().enumerate() {
             let away = Vec2::new(x.into(), y.into()) - aim;
-            let at = middle + Vec2::new(away.x() * 20.0, away.y() * 12.0) * scale;
+            let at = middle + Vec2::new(away.x() * SIGHT.0, away.y() * SIGHT.1) * scale;
             let seen = |place: f64, side: f64| (-24.0..side + 24.0).contains(&place);
             if !seen(at.x(), size.x()) || !seen(at.y(), size.y()) {
                 continue;
@@ -365,8 +398,8 @@ fn bridge(pen: &mut Pen, device: Device, hands: &Hands) {
     let bridge = crossing::bridge(hands);
     let (left, right) = (i32::from(bridge.left) + 1, i32::from(bridge.right) + 6);
     let firm = if is_far { [0, 4, 8, 10] } else { [0, 2, 6, 10] };
-    let (x, y) = (-99.0, 12.0);
-    let post = |n: i32| x + f64::from(n) * 19.0;
+    let (x, y, apart) = POSTS;
+    let post = |n: i32| x + f64::from(n) * apart;
     for n in 0..11 {
         let x = post(n);
         if firm.contains(&n) {
@@ -395,7 +428,7 @@ fn bridge(pen: &mut Pen, device: Device, hands: &Hands) {
     let first = if bridge.swapped { 4 } else { 2 };
     let high = y - 13.0;
     pen.line((x + 2.0, high), (post(first) + 2.0, high), 4.0, GOLD);
-    let back = x + 192.0 - f64::from(6 - first) * 19.0;
+    let back = x + 192.0 - f64::from(6 - first) * apart;
     pen.line((x + 192.0, high), (back, high), 4.0, GOLD);
     pen.line(
         (post(left) + 2.0, y - 8.0),
@@ -410,10 +443,7 @@ fn tunnel(pen: &mut Pen, device: Device, hands: &Hands) {
     let lane = crossing::lane(device);
     let tunnel = crossing::tunnel(hands);
     let end = crossing::lit(&lane, &tunnel.lamps);
-    let place = |i: usize| {
-        let Cell { x, y } = lane[i];
-        (-72.0 + f64::from(x) * 24.0, -40.0 + f64::from(y) * 24.0)
-    };
+    let place = |i: usize| bend(lane[i]);
     for i in 0..lane.len() {
         if i > 0 {
             let ink = if i <= end { 0x8ADFCB } else { 0x515E70 };
@@ -525,7 +555,7 @@ fn fault(pen: &mut Pen) {
 
 /// Три посылки с рисунками: перо, бокал и лапа.
 fn parcels(pen: &mut Pen) {
-    for x in [-86.0, 0.0, 86.0] {
+    for x in PARCELS {
         let y = 6.0;
         pen.rect((x - 30.0, y - 26.0, 60.0, 52.0), Rgba::opaque(0xA47657));
         pen.frame((x - 30.0, y - 26.0, 60.0, 52.0), 2.0, INK);
@@ -556,7 +586,7 @@ fn parcels(pen: &mut Pen) {
 
 /// Складной мост и фонари для тёмного хода. Выбранный набор — в жёлтой рамке.
 fn kits(pen: &mut Pen, chosen: u8) {
-    for (number, x) in [(1, -74.0), (2, 74.0)] {
+    for (number, x) in (1..).zip(KITS) {
         let card = (x - 58.0, -40.0, 116.0, 80.0);
         pen.rect(card, Rgba::opaque(0x2A3646));
         if chosen == number {
@@ -587,8 +617,7 @@ fn kits(pen: &mut Pen, chosen: u8) {
 /// Три лампы пульта. У пульта проверки первая — питание, а две другие краснеют: там поломка.
 fn lamps(pen: &mut Pen, is_lit: impl Fn(u8) -> bool, checks: bool) {
     const DARK: Rgba = Rgba::opaque(0x3A1D1D);
-    for i in 0..3 {
-        let x = f64::from(i) * 62.0 - 62.0;
+    for (i, x) in (0..).zip(LAMPS) {
         if i < 2 {
             pen.line((x, 0.0), (x + 62.0, 0.0), 4.0, Rgba::opaque(0x72625E));
         }
@@ -614,7 +643,7 @@ fn order(pen: &mut Pen) {
     }
     pen.rect((-104.0, -46.0, 208.0, 58.0), WOOD);
     pen.frame((-104.0, -46.0, 208.0, 58.0), 2.0, INK);
-    for x in [-66.0, 0.0, 66.0] {
+    for x in SHEETS {
         let y = -17.0;
         pen.rect((x - 26.0, y - 23.0, 52.0, 46.0), PAPER);
         pen.disk((x, y - 19.0), 3.0, RED);

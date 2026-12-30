@@ -472,8 +472,12 @@ impl Check {
         let open = spots.filter(|spot| mission.is_open(spot.station));
         let open = open.map(|spot| spot.station.name()).collect();
         self.same(when, "открыты", texts(saved.list("open")), open);
-        // Открытку взяли на островке — телескоп рядом, и по лиане к нему Rust больше не зовёт.
-        let in_godot = |words: &str| words.replace(BESIDE_SCOPE, FAR_SCOPE);
+        // Открытку взяли на островке — телескоп рядом, и по лиане к нему Rust больше не зовёт. А рубильник у ядра
+        // слушается и занятой лапы.
+        let in_godot = |words: &str| {
+            let words = words.replace(BESIDE_SCOPE, FAR_SCOPE);
+            words.replace(" (E).", " (E пустой лапой).")
+        };
         self.same(
             when,
             "подсказка",

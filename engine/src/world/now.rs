@@ -236,13 +236,22 @@ impl GameWorld {
             return Some(Card::new(&words, Item::RAINBOW_CORE, None).titled(title));
         }
         let tasks = self.tasks();
-        let task = tasks
-            .iter()
-            .find(|task| !task.is_done())
-            .or(tasks.first())?;
+        let first = tasks.iter().position(|task| !task.is_done()).unwrap_or(0);
+        let (task, way) = (tasks.get(first)?, mission.episode()?.tasks[first]);
         let stages = mission.chapter.book().episodes.len();
         let title = format!("Шаг {} из {stages}", mission.stage + 1);
-        let card = Card::new(task.text, task.icon, task.at).titled(&title);
+        let make = self.story_craft(way);
+        // Есть из чего сделать — делают тут же, в рюкзаке, и к сундуку с медью не зовут.
+        let at = task.at.filter(|_| make.is_none());
+        let at = at.map(|at| {
+            let step = self.land.way_to_star(self.here(), cell_at(at));
+            step.map_or(at, middle)
+        });
+        let card = Card {
+            make,
+            paw: self.story_paw(way),
+            ..Card::new(task.text, task.icon, at).titled(&title)
+        };
         let (have, need) = (task.have.max(0) as u32, task.need.max(0) as u32);
         Some(card.told(self.story_hint()).counted(have, need))
     }

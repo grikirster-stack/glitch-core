@@ -132,7 +132,7 @@ impl Scene {
     }
 
     /// Вещь, которой не хватает лапе для дела на карточке: она лежит в рюкзаке.
-    fn needed(&self) -> Option<Item> {
+    pub(super) fn needed(&self) -> Option<Item> {
         let item = self.now.card.as_ref()?.paw?;
         (self.world.bag.selected_stack().item != item).then_some(item)
     }
@@ -445,7 +445,7 @@ impl Scene {
         is_here.then_some(at)
     }
 
-    /// Где в кадре клетка с этой точкой мира. `None` — она у самого края, за ним или под вырезом.
+    /// Где в кадре клетка с этой точкой мира. `None` — она у самого края, за ним, под вырезом или под кнопкой пульта.
     pub(super) fn seen_at(&self, at: Vec2) -> Option<(i32, i32)> {
         let (x, y) = self.place_of(cell_of(at));
         let side = self.grown(SIZE);
@@ -453,7 +453,11 @@ impl Scene {
         let [west, north, east, south] = self.shape.insets.map(|side| side + INSIDE);
         let across = (west..=wide - east - side).contains(&x);
         let down = (north..=tall - south - side).contains(&y);
-        (across && down).then_some((x, y))
+        let covered = || {
+            let area = [x, y, side, side];
+            self.by_touch() && !self.pad.leaves(area, |key| self.has_key(key))
+        };
+        (across && down && !covered()).then_some((x, y))
     }
 
     /// Рамка на клетке цели или стрелка к ней.
