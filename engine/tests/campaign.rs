@@ -397,6 +397,24 @@ fn a_mail_burner_waits_for_its_lamp() {
     );
 }
 
+/// На лагерь встала стартовая площадка. Терминалов под ней не видно, и E о них молчит.
+#[test]
+fn the_launch_pad_leaves_no_terminal_of_the_camp() {
+    let world = &mut Flight::begin(Chapter::Launch).world;
+    let mut covered = 0;
+    for terminal in world.land.terminals.clone() {
+        let cell @ Cell { x, y } = terminal.cell;
+        if world.space().tile(x, y) == Tile::TERMINAL {
+            continue;
+        }
+        covered += 1;
+        world.hero.teleport(center((x, y)));
+        let target = world.target(cell);
+        assert!(target.is_none_or(|target| target.deed != Deed::Read));
+    }
+    assert!(covered > 0);
+}
+
 #[test]
 fn the_sun_waits_and_nothing_else_calls() {
     let mut flight = Flight::begin(Chapter::Postcard);
