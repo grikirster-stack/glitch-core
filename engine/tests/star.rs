@@ -16,13 +16,14 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     paws::Hands,
+    room::Fixture,
     skills::Skills,
     sound::Sound,
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Command, Deed, GameWorld, Input, KnockStage, Memo, Outcome, Player, Port, Record, Reply,
-        Sight, StarPhase, StoryStep, PAL_LOUDEST, STEP,
+        Command, Deed, GameWorld, Input, KnockStage, Memo, Outcome, Player, Plight, Port, Record,
+        Reply, Sight, StarPhase, StoryStep, Tap, PAL_LOUDEST, STEP,
     },
     worldgen::Cell,
     yard,
@@ -200,6 +201,14 @@ impl Trip {
         assert_eq!(self.says(), self.pal().temper.joy());
     }
 
+    /// Взять с собой всё, что может понадобиться: иначе у котолёта карточка зовёт к сундуку.
+    fn pack(&mut self) {
+        for item in [Item::LOG, Item::LAMP, Item::APPLE] {
+            let world = &mut self.world;
+            world.bag.add(&world.catalog, Stack::new(item, 2));
+        }
+    }
+
     fn card(&mut self) -> (String, String) {
         let card = self.world.now(false).expect("карточка есть всегда");
         (card.text, card.detail)
@@ -231,7 +240,8 @@ fn a_rocket_lands_on_a_star_with_treats_in_a_chest() {
     let visited = trip.world.voyage.visited.clone();
     let day = trip.world.clock.day;
     trip.fly();
-    assert_eq!(trip.page(), "Найди, кто стучит");
+    let pack = "Возьми гостинцы с собой";
+    assert_eq!((trip.page(), trip.card().0), (pack.into(), pack.into()));
     let world = &trip.world;
     assert!(world.is_star() && !world.is_served());
     assert_eq!(
@@ -262,12 +272,88 @@ fn a_rocket_lands_on_a_star_with_treats_in_a_chest() {
             .map(|slot| slot.count)
             .sum::<u32>()
     };
-    assert_eq!([Item::LOG, Item::LAMP, Item::APPLE].map(count), [12, 2, 4]);
+    let gifts = [(Item::LOG, 12), (Item::LAMP, 2), (Item::APPLE, 4)];
+    assert_eq!(gifts.map(|(item, _)| count(item)), [12, 2, 4]);
+    // Взял с собой всего понемногу — и карточка зовёт искать.
+    for (item, all) in gifts {
+        assert_eq!(trip.card().0, pack);
+        trip.world
+            .bag
+            .add(&trip.world.catalog, Stack::new(item, all));
+    }
+    let seek = "Найди, кто стучит";
+    assert_eq!((trip.page(), trip.card().0), (seek.into(), seek.into()));
     // Никто, кроме котёнка, тут не живёт.
     trip.live(5.);
     let world = &trip.world;
     assert!(world.phantoms.is_empty() && world.ninjas.is_empty() && world.birds.is_empty());
     assert!(!world.has_fair() && world.next_letter().is_none());
+}
+
+/// Вещи в кабине стоят вплотную, а котик — у щитка с баком. Палец трогает ту, на которую показал, а до кресла у дверцы
+/// лапа не достанет. E же достаётся вещи, к которой ведёт карточка, и рамка стоит на ней самой.
+#[test]
+fn inside_the_cabin_the_card_points_at_the_thing_itself() {
+    let mut trip = Trip::new(star([4, 3, 0]), Temper::Rascal);
+    let rocket = trip.world.voyage.rocket.as_ref().unwrap().cell;
+    trip.world.hero.teleport(center((rocket.x, rocket.y)));
+    trip.press();
+    let corner = trip.world.room().expect("котик в кабине").corner;
+    let place = |column: f64| corner.offset((column + 0.5) * TILE, -11.);
+    let [chair, map, gauge, button] = [4., 8., 9., 10.].map(place);
+    let handles = |world: &GameWorld| match world.target(Cell { x: 0, y: 0 }) {
+        Some(target) => match target.deed {
+            Deed::Handle(thing) => thing.kind,
+            deed => panic!("{deed:?}"),
+        },
+        None => panic!("котик у щитка"),
+    };
+
+    // Груз в трюме, бак полон: дело за красной кнопкой, хоть щиток и ближе.
+    trip.world.hero.teleport(gauge.offset(3., 0.));
+    trip.live(0.1);
+    let card = trip.world.now(false).unwrap();
+    assert_eq!(card.text, "Жми красную кнопку!");
+    assert_eq!(
+        (card.at, handles(&trip.world)),
+        (Some(button), Fixture::Button)
+    );
+    assert!(trip.world.room_words().unwrap().contains("красная кнопка"));
+
+    // Звезде ответили в сумерках, она ждёт имени, а лететь пока некуда: дело за картой.
+    trip.world.afar.phase = StarPhase::Hears;
+    let mut data = trip.world.save();
+    let afar = data.get_mut("game").unwrap().get_mut("afar").unwrap();
+    afar.set("answered", trip.world.clock.day);
+    data.get_mut("voyage").unwrap().set("loaded_for", "");
+    let mut trip = Trip::open(data);
+    trip.world.clock.time = 0.85;
+    trip.world.hero.teleport(center((rocket.x, rocket.y)));
+    trip.press();
+    trip.world.hero.teleport(gauge.offset(-3., 0.));
+    trip.live(0.1);
+    let card = trip.world.now(false).unwrap();
+    assert_eq!(card.text, "Открой карту в котолёте");
+    assert_eq!((card.at, handles(&trip.world)), (Some(map), Fixture::Map));
+    // Днём звёзд не видно, и E снова у того, что ближе.
+    trip.world.clock.time = 0.3;
+    assert_eq!(handles(&trip.world), Fixture::Gauge);
+
+    // Шар на экране карты — на две клетки выше лапок.
+    let globe = map.offset(0., -37.);
+    assert_eq!(trip.world.tap(globe, false), Some(Tap::Use));
+    assert_eq!(trip.world.tap(chair, false), Some(Tap::Far));
+    trip.play(Input {
+        hands: Hands {
+            at: globe,
+            ..Hands::default()
+        },
+        touch: true,
+        points: true,
+        ..Input::default()
+    });
+    let (thing, _) = trip.world.handled.expect("палец тронул вещь");
+    assert_eq!(thing.kind, Fixture::Map);
 }
 
 /// Кто недавно гостил во дворе, вспоминает об этом первым делом, а дальше говорит, как всегда.
@@ -362,6 +448,7 @@ fn a_quirk_stays_on_its_star() {
 #[test]
 fn a_knock_leads_to_the_one_who_knocks() {
     let mut trip = Trip::landed(star([3, 2, 5]), Temper::Homebody);
+    trip.pack();
     let (at, side) = {
         let at = trip.pal().at;
         (at, (at.x() - trip.world.hero.position.x()).signum())
@@ -411,10 +498,71 @@ fn a_knock_leads_to_the_one_who_knocks() {
     assert!(detail.starts_with("Холоднее"), "{detail}");
 }
 
+/// Плашку внизу занимает то, что у котика в лапе, поэтому «Теплее!» и «Холоднее…» говорит и сама карточка. А стоит
+/// котик на месте — там снова имя звезды.
+#[test]
+fn the_card_itself_says_warmer_or_colder() {
+    let mut trip = Trip::landed(star([3, 2, 5]), Temper::Homebody);
+    trip.pack();
+    let at = trip.pal().at;
+    let side = (at.x() - trip.world.hero.position.x()).signum();
+    // Что скажет карточка, пока котик девять секунд стоит на новом месте: стучат за это время дважды.
+    let mut moods = |away: f64| {
+        let place = at.offset(-side * away * TILE, -200.);
+        trip.world.hero.teleport(place);
+        let mut moods = Vec::new();
+        for _ in 0..90 {
+            trip.live(0.1);
+            moods.push(trip.world.now(false).unwrap().title);
+        }
+        moods.dedup();
+        moods
+    };
+    moods(60.);
+    for (away, mood) in [(40., "Теплее!"), (55., "Холоднее…")] {
+        let name = "Звезда «Ра-ми-ля»";
+        let said = moods(away);
+        assert!(said.ends_with(&[mood.into(), name.into()]), "{said:?}");
+    }
+}
+
+/// В горах темно, обрывы высокие, а мешок с гостинцами остался бы внизу. Звезда подхватывает котика: он не засыпает,
+/// сколько бы раз ни упал. А дома с такой высоты он бы уснул.
+#[test]
+fn a_star_catches_a_falling_cat() {
+    let fall = |world: &mut GameWorld| {
+        let at = world.hero.position;
+        let column = (at.x() / TILE) as i32;
+        let ground = f64::from(world.land.surface[column as usize]) * TILE;
+        world.hero.teleport(Vec2::new(at.x(), ground - 45. * TILE));
+        let mut plights = Vec::new();
+        for _ in 0..240 {
+            world.play(Input::default());
+            plights.extend(world.plight.take());
+        }
+        plights
+    };
+    let mut trip = Trip::landed(star([4, 3, 0]), Temper::Sweet);
+    trip.pack();
+    // После посадки котика какое-то время ничто не берёт.
+    trip.live(8.);
+    for _ in 0..3 {
+        assert_eq!(fall(&mut trip.world), [Plight::Caught]);
+        assert!(!trip.world.hero.is_dead());
+    }
+    assert_eq!(trip.world.bag.count_of(Item::APPLE), 2);
+
+    let mut home = GameWorld::new(HOME, Biome::Meadow, PLAYER);
+    let aside = home.land.camp.x - 60;
+    home.hero.teleport(center((aside, 5)));
+    assert_eq!(fall(&mut home), [Plight::Fell]);
+}
+
 /// Не находится — карточка сама показывает где.
 #[test]
 fn a_lost_guest_gets_an_arrow() {
     let mut trip = Trip::landed(star([3, 2, 5]), Temper::Homebody);
+    trip.pack();
     assert_eq!(trip.world.now(false).unwrap().at, None);
     trip.live(80.);
     let card = trip.world.now(false).unwrap();

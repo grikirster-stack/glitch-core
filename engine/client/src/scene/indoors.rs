@@ -136,6 +136,7 @@ pub(super) mod tests {
         catalog::Item,
         room::{Fixture, Shop},
         terrain::Biome,
+        world::Card,
         worldgen::house::Kind,
     };
     use std::rc::Rc;
@@ -221,9 +222,10 @@ pub(super) mod tests {
         assert_eq!(plate(&scene), "E — стоп! Отсчёт: 10");
         assert_eq!(scene.world.voyage.countdown.map(f64::ceil), Some(10.));
         live(&mut scene, 10.);
-        assert!(scene.world.voyage.flight.is_some());
+        assert!(scene.world.voyage.flight.is_some() && scene.stars_over() < 0.2);
         scene.dawned();
         live(&mut scene, 2.7);
+        assert_eq!(scene.stars_over(), 1., "звёзды закрыли и кнопки телефона");
         assert!(!scene.dawned() && scene.indoors.is_some());
         live(&mut scene, 0.4);
         assert_eq!(scene.world.land.biome, Biome::Snow);
@@ -238,6 +240,61 @@ pub(super) mod tests {
         assert!(landed);
         assert_eq!(plate(&scene), "E — сесть в котолёт");
         assert_ne!(edge(&frame(&mut scene)), inside);
+    }
+
+    /// Вещи в кабине стоят вплотную. Палец трогает ту, на которую показал, хоть другая и ближе, а до кнопки от дверцы
+    /// лапа не достанет.
+    #[test]
+    fn a_finger_opens_the_map_beside_the_gauge() {
+        let mut scene = beside_the_hatch();
+        scene.fit(scene.shape, Device::Touch);
+        press(&mut scene, Action::Use, 0.05);
+        let tap = |scene: &mut Scene, kind: Fixture| {
+            let room = scene.world.room().unwrap();
+            let thing = room.things.iter().find(|thing| thing.kind == kind);
+            // Рисунок вещи — на стене, выше лапок.
+            let at = (room.corner + room.middle(thing.unwrap())).offset(0., -30.);
+            let (left, top) = scene.corner();
+            scene.put_finger(0, (at.x as i32 - left, at.y as i32 - top));
+            scene.lift_finger(0);
+            live(scene, 0.2);
+        };
+        tap(&mut scene, Fixture::Button);
+        let mut notes = scene.notes.notes().iter();
+        assert!(notes.any(|note| note.original() == "Подойди ближе"));
+        assert_eq!(scene.world.voyage.countdown, None);
+
+        approach(&mut scene, Fixture::Gauge);
+        tap(&mut scene, Fixture::Map);
+        assert!(scene.lookout.is_some(), "карта открыта");
+        scene.close_window();
+        tap(&mut scene, Fixture::Button);
+        assert!(scene.world.voyage.countdown.is_some());
+    }
+
+    /// Рамка карточки стоит и в кабине — на самой вещи. А к тому, что осталось на улице, отсюда не ведут.
+    #[test]
+    fn inside_a_room_the_frame_stands_only_on_its_own_things() {
+        let mut scene = beside_the_hatch();
+        let street = scene.world.hero.position.offset(40., 0.);
+        let goal = |scene: &mut Scene, at: Vec2| {
+            let card = scene.world.now(false).unwrap();
+            scene.now.card = Some(Card {
+                at: Some(at),
+                ..card
+            });
+            scene.goal()
+        };
+        assert_eq!(goal(&mut scene, street), Some(street));
+        press(&mut scene, Action::Use, 0.05);
+        let room = scene.world.room().unwrap();
+        let button = room
+            .things
+            .iter()
+            .find(|thing| thing.kind == Fixture::Button);
+        let button = room.corner + room.middle(button.unwrap());
+        assert_eq!(goal(&mut scene, button), Some(button));
+        assert_eq!(goal(&mut scene, street), None);
     }
 
     #[test]

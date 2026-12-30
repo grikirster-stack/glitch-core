@@ -70,6 +70,7 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
         Plight::Sound => "Котик крепко спит… Проснётся, когда чуть отдохнёт",
         Plight::Startled => "Ай! Котика разбудили",
         Plight::Spared => "Девять жизней! Котик устоял. До рассвета подарок отдыхает",
+        Plight::Caught => "Звезда подхватила котика! На звёздах не пропадают",
         Plight::Home => "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг",
         Plight::Fell => return None,
     })

@@ -595,7 +595,7 @@ impl Scene {
     }
 
     pub(super) fn draw_pad(&self, canvas: &mut Canvas) {
-        let alpha = self.fingers.shown() as f32;
+        let alpha = (self.fingers.shown() * (1. - self.stars_over())) as f32;
         if alpha <= 0. || self.world.hero.is_dead() {
             return;
         }

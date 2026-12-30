@@ -1,5 +1,5 @@
-//! Карточка на звезде (docs/adr/0039-answer-me.md, глава 6): найти того, кто стучит, узнать, чего он ждёт, и увезти
-//! его колокольчик домой. Других дел там нет.
+//! Карточка на звезде (docs/adr/0039-answer-me.md, глава 6): взять гостинцы, найти того, кто стучит, узнать, чего он
+//! ждёт, и увезти его колокольчик домой. Других дел там нет.
 
 use super::{middle, Card};
 use crate::{
@@ -15,6 +15,10 @@ const LOST: f64 = 75.0;
 const SHIFT: f64 = 20.0;
 /// С такой громкости он уже совсем рядом.
 const HOT: u32 = PAL_LOUDEST - 1;
+/// Отошли от сундука с гостинцами дальше — ищут уже котёнка, пиксели.
+const BESIDE: f64 = 240.0;
+const PACK: &str = "Возьми гостинцы с собой";
+const PACKED: &str = "В сундуке у котолёта всё, что может понравиться котёнку";
 const SEEK: &str = "Найди, кто стучит";
 const LISTEN: &str = "Прислушайся: чем ближе, тем громче";
 const BRING: &str = "Вези колокольчик домой";
@@ -39,13 +43,32 @@ impl GameWorld {
             self.homeward_card()
         } else if pal.is_met() {
             self.wish_card(pal.temper)
+        } else if let Some(card) = self.gifts_card() {
+            card
         } else {
             self.search_card()
         };
-        Some(card.titled(&title))
+        Some(if card.title.is_empty() {
+            card.titled(&title)
+        } else {
+            card
+        })
     }
 
-    /// Стучит — но где? Чем ближе, тем громче, и каждый стук говорит, теплее стало или холоднее.
+    /// До котёнка бывает и сотня клеток, а чего он попросит, заранее не узнать. Пока котик не отошёл от котолёта,
+    /// его зовут взять гостинцы: потом за ними пришлось бы возвращаться.
+    fn gifts_card(&self) -> Option<Card> {
+        let gifts = [Item::APPLE, Item::LOG, Item::LAMP];
+        let is_lacking = |item: &Item| self.bag.count_of(*item) == 0;
+        let gift = gifts.into_iter().find(is_lacking)?;
+        let chest = self.chest_with(gift, self.hero.position)?;
+        let place = middle(self.buildings[chest].cell);
+        let is_near = place.distance_to(self.hero.position) < BESIDE;
+        is_near.then(|| Card::new(PACK, gift, Some(place)).told(PACKED))
+    }
+
+    /// Стучит — но где? Чем ближе, тем громче, и каждый стук говорит, теплее стало или холоднее. Говорит он это и
+    /// второй строкой карточки: место плашки занимает то, что у котика в лапе.
     fn search_card(&mut self) -> Card {
         let Some((at, beat, sought)) = self
             .pal
@@ -63,15 +86,16 @@ impl GameWorld {
             (memory.beat, memory.away) = (beat, Some(away));
         }
         let is_lost = sought >= LOST;
-        let detail = match memory.is_warmer {
-            _ if loud >= HOT => "Горячо! Он совсем рядом",
-            _ if is_lost => "Кажется, вон там!",
-            Some(true) => "Теплее! Иди дальше",
-            Some(false) => "Холоднее… Поверни обратно",
-            None => LISTEN,
+        let (mood, detail) = match memory.is_warmer {
+            _ if loud >= HOT => ("Горячо!", "Горячо! Он совсем рядом"),
+            _ if is_lost => ("", "Кажется, вон там!"),
+            Some(true) => ("Теплее!", "Теплее! Иди дальше"),
+            Some(false) => ("Холоднее…", "Холоднее… Поверни обратно"),
+            None => ("", LISTEN),
         };
         let place = is_lost.then_some(at);
         let card = Card::new(SEEK, Item::GARLAND, place).told(detail);
+        let card = card.titled(mood);
         Card {
             counter: "Громкость",
             ..card.counted(loud, PAL_LOUDEST)
@@ -145,7 +169,7 @@ impl GameWorld {
             true if self.afar.phase == crate::world::StarPhase::Found => card(BRING, ABOARD),
             true => card("Лети домой", ABOARD),
             false if pal.is_met() => self.wish_card(pal.temper),
-            false => card(SEEK, LISTEN),
+            false => self.gifts_card().unwrap_or_else(|| card(SEEK, LISTEN)),
         })
     }
 }

@@ -33,6 +33,15 @@ const PORCH: f64 = 4.0;
 /// Палец и курсор могут промахнуться мимо вещи на столько.
 const SLOP: f64 = 6.0;
 
+/// Цель клавиши E, которая стоит в этой точке.
+fn target(deed: Deed, place: Vec2) -> Target {
+    let (x, y) = cell_of(place);
+    Target {
+        cell: Cell { x, y },
+        deed,
+    }
+}
+
 /// У кого котик в гостях и что там уже было.
 #[derive(State)]
 pub(super) struct Visit {
@@ -199,7 +208,12 @@ impl GameWorld {
     /// внутри, и до мира лапы не достают.
     pub(super) fn visit_room(&mut self, input: Input) -> bool {
         if self.key.is_fresh(input.touch) {
-            let target = self.find_target(self.aim_cell(input.hands.at), input.points);
+            let at = input.hands.at;
+            let shown = self.room().filter(|_| input.points);
+            let shown = shown.and_then(|room| self.shown_in_room(room, at));
+            let shown = shown.filter(|(_, is_near)| *is_near);
+            let target = shown.map(|(target, _)| target);
+            let target = target.or_else(|| self.find_target(self.aim_cell(at), input.points));
             match target.map(|target| target.deed) {
                 Some(Deed::Enter) => match self.house_near() {
                     Some(house) => self.enter_house(house),
@@ -273,39 +287,81 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ВЕЩИ
 
-    /// Что E сделает в комнате: дверь, а потом вещь или хозяин — кто из них ближе.
+    /// Что E сделает в комнате: дверь, потом вещь, к которой ведёт карточка, а потом вещь или хозяин — кто из них
+    /// ближе.
     pub(super) fn room_target(&self, room: &Room) -> Option<Target> {
         let at = self.hero.position;
+        if room.leads_out(at) {
+            return Some(target(Deed::Leave, room.threshold()));
+        } else if let Some((thing, place)) = self.called_thing(room) {
+            return Some(target(Deed::Handle(thing), place));
+        }
         let thing = room.thing_near(at);
-        let (deed, place) = if room.leads_out(at) {
-            (Deed::Leave, room.threshold())
-        } else if let Some(host) = self.host_first(thing.map(|(_, place)| place)) {
-            (Deed::Talk, host)
-        } else {
-            let (thing, place) = thing?;
-            (Deed::Handle(thing), place)
-        };
-        let (x, y) = cell_of(place);
-        let cell = Cell { x, y };
-        Some(Target { cell, deed })
+        if let Some(host) = self.host_first(thing.map(|(_, place)| place)) {
+            return Some(target(Deed::Talk, host));
+        }
+        thing.map(|(thing, place)| target(Deed::Handle(thing), place))
     }
 
-    /// Правая кнопка или палец в комнате: блоков тут не ставят, это всегда E, если показали на то,
-    /// что она тронет.
-    pub(super) fn tap_in_room(&self, room: &Room, at: Vec2) -> Option<Tap> {
-        let hero = self.hero.position;
-        let (area, place) = match self.room_target(room)?.deed {
-            Deed::Leave => (BOX, room.threshold()),
-            Deed::Talk => (BOX, self.villagers[self.talker()?].body.at),
-            _ => {
-                // У вещи рамка шириной с неё саму.
-                let (thing, place) = room.thing_near(hero)?;
-                let half = (f64::from(thing.width) * TILE * 0.5 + SLOP) as f32;
-                (Rect::new(-half, BOX.y, half * 2.0, BOX.h), place)
-            }
+    /// Вещь комнаты, к которой ведёт карточка «Сейчас», если лапа до неё достаёт: линза, а в готовом котолёте —
+    /// красная кнопка. Вещи стоят вплотную, и E досталась бы креслу. В Godot ей достаётся ближняя.
+    pub(super) fn called_thing(&self, room: &Room) -> Option<(Thing, Vec2)> {
+        if self.bell_only {
+            return None;
+        }
+        let at_hand = |is_wanted: fn(Fixture) -> bool| {
+            let found = room.find(is_wanted);
+            found.filter(|(thing, _)| room.reaches(self.hero.position, thing))
         };
-        let spot = at - place;
-        area.contains(spot.x, spot.y).then_some(Tap::Use)
+        let lens = at_hand(|kind| matches!(kind, Fixture::Map | Fixture::Telescope));
+        let button = || {
+            let is_ready = || self.voyage.countdown.is_none() && self.launch_hitch().is_none();
+            at_hand(|kind| kind == Fixture::Button).filter(|_| is_ready())
+        };
+        lens.filter(|_| self.calls_to_lens()).or_else(button)
+    }
+
+    /// Где в этой комнате стоит такая вещь. В Godot карточка и изнутри показывает на дверь.
+    pub(super) fn place_in_room(&self, kind: Fixture) -> Option<Vec2> {
+        let room = self.room().filter(|_| !self.bell_only)?;
+        room.find(|known| known == kind).map(|(_, place)| place)
+    }
+
+    /// На что показали в комнате и достаёт ли туда лапа. Вещи стоят вплотную, и из двух под пальцем это та, чья
+    /// середина ближе. А хозяин стоит перед ними.
+    fn shown_in_room(&self, room: &Room, at: Vec2) -> Option<(Target, bool)> {
+        let hero = self.hero.position;
+        let aside = |place: Vec2, width: i32| {
+            let half = f64::from(width) * TILE * 0.5 + SLOP;
+            let spot = at - place;
+            let is_under = Rect::new(-half as f32, BOX.y, 2.0 * half as f32, BOX.h);
+            is_under.contains(spot.x, spot.y).then_some(spot.x.abs())
+        };
+        let host = self.host().map(|npc| self.villagers[npc].body.at);
+        if let Some(place) = host.filter(|&place| aside(place, 1).is_some()) {
+            return Some((target(Deed::Talk, place), self.talker().is_some()));
+        }
+        let things = room.things.iter().filter_map(|&thing| {
+            let place = room.corner + room.middle(&thing);
+            let is_near = room.reaches(hero, &thing);
+            Some((
+                aside(place, thing.width)?,
+                Deed::Handle(thing),
+                place,
+                is_near,
+            ))
+        });
+        let door = room.threshold();
+        let door = aside(door, 1).map(|away| (away, Deed::Leave, door, room.at_door(hero)));
+        let nearest = things.chain(door).min_by(|(a, ..), (b, ..)| a.total_cmp(b));
+        nearest.map(|(_, deed, place, is_near)| (target(deed, place), is_near))
+    }
+
+    /// Правая кнопка или палец в комнате: блоков тут не ставят, это всегда E — для того, на что показали, хоть рядом
+    /// есть вещь и поближе. Лапа не достаёт — котика зовут подойти.
+    pub(super) fn tap_in_room(&self, room: &Room, at: Vec2) -> Option<Tap> {
+        let (_, is_near) = self.shown_in_room(room, at)?;
+        Some(if is_near { Tap::Use } else { Tap::Far })
     }
 
     /// Что сделает E или лесенка в комнате. Хозяин и пустое место молчат: о разговоре скажет сам
