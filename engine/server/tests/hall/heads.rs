@@ -26,25 +26,23 @@ fn reopened(tree: &Variant) -> GameWorld {
 /// Сервер, на котором живёт сосед, папка его службы и котик в гостях.
 struct Yard {
     ether: Ether,
-    hall: Hall,
+    server: Server,
     folder: PathBuf,
     cat: Cat,
     steps: u32,
-    journal: Vec<String>,
 }
 
 impl Yard {
     fn new(world: GameWorld, common: &Path) -> Self {
         let ether = Ether::new(Air::default());
         let mut hall = hall(&ether, world, NOON);
-        assert_eq!(hall.open_heads(common, "murgrad"), ["Пончик"]);
+        assert_eq!(hall.open_heads("murgrad"), ["Пончик"]);
         Self {
-            hall,
+            server: Server::new(hall, common, "Мурград"),
             folder: common.join("keepers/murgrad"),
             cat: Cat::new(&ether, 2, 77, "Мура"),
             ether,
             steps: 0,
-            journal: Vec::new(),
         }
     }
 
@@ -56,15 +54,15 @@ impl Yard {
                 NOON + i64::from(self.steps / 60),
                 f64::from(self.steps) / 60.,
             );
-            self.hall.step(now);
-            self.journal.extend(self.hall.consult_heads(now, clock));
+            self.server.step(now, clock);
             self.cat.step(Input::default(), Vec::new());
             self.ether.tick();
-            if self.journal.iter().any(|line| line.contains(words)) {
+            let mut journal = self.server.journal.iter();
+            if journal.any(|line| line.contains(words)) {
                 return;
             }
         }
-        panic!("нет «{words}»: {:?}", self.journal);
+        panic!("нет «{words}»: {:?}", self.server.journal);
     }
 
     fn file(&self, name: &str) -> Variant {
@@ -107,9 +105,9 @@ fn the_keeper_asks_the_service_and_every_guest_sees_the_same_building() {
         yard.cat.step(Input::default(), Vec::new());
         yard.ether.tick();
     }
-    assert_eq!(invented(yard.hall.world()), 1);
+    assert_eq!(invented(yard.server.hall.world()), 1);
     assert_eq!(invented(yard.cat.world()), 1);
-    assert_eq!(yard.hall.repairs(), 0);
+    assert_eq!(yard.server.hall.repairs(), 0);
     let log = std::fs::read_to_string(keeper.join("log.jsonl")).unwrap();
     for event in [
         r#""event":"ask""#,
@@ -118,6 +116,7 @@ fn the_keeper_asks_the_service_and_every_guest_sees_the_same_building() {
     ] {
         assert!(log.contains(event), "{event}: {log}");
     }
+    drop(yard);
     std::fs::remove_dir_all(common).unwrap();
 }
 
@@ -126,12 +125,14 @@ fn a_drawing_that_came_while_the_server_was_down_is_not_lost() {
     let common = folder("heads-down");
     let mut yard = Yard::new(rested(), &common);
     yard.live_until("просит придумать постройку");
-    let saved = yard.hall.save().finish();
+    let saved = yard.server.hall.save().finish();
     assert_eq!(yard.file("ask.json").int("seq", 0), 1);
     yard.answer("Арка");
+    drop(yard);
 
     let mut yard = Yard::new(reopened(&saved), &common);
     yard.live_until("строит «Арка»");
     assert_eq!(yard.file("ask.json").int("seq", 0), 1, "просьба та же");
+    drop(yard);
     std::fs::remove_dir_all(common).unwrap();
 }

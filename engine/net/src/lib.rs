@@ -32,7 +32,7 @@ mod visit;
 mod wire;
 
 pub use door::{Door, Gate, Passage, Trouble};
-pub use host::{Host, Locks};
+pub use host::{Caller, Host, Locks};
 pub use invite::Invite;
 pub use link::{Link, Next};
 pub use packet::{About, Refusal};

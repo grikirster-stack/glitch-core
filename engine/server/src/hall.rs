@@ -5,21 +5,21 @@ mod universe;
 
 pub use universe::Draft;
 
-use crate::{head::Head, links::Envelope, Moderation};
+use crate::{
+    head::{Thinker, Wish},
+    links::Envelope,
+};
 use mur_glitch_core::{
     chat::{Line, Words},
     godot::Variant,
     keeper::Charter,
     world::{
-        Arrival, Command, Common, Crossing, GameWorld, Input, Letter, Load, Outcome, Park, Pay,
-        Port, Record, Sight, Sister, Trade, Turn, WorldId,
+        Arrival, Command, Common, Crossing, GameWorld, Input, KeeperPlan, Letter, Load, Outcome,
+        Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
-use mur_glitch_net::{Host, Locks, Quota, Reason, Report, Traffic, Verdict};
-use std::{
-    collections::VecDeque,
-    path::{Path, PathBuf},
-};
+use mur_glitch_net::{Caller, Host, Locks, Quota, Reason, Report, Traffic, Verdict};
+use std::collections::VecDeque;
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
 const SECOND: u32 = 60;
@@ -54,8 +54,8 @@ pub enum News {
     /// Котик с этим номером профиля и ником улетел в соседний мир. Его игра уже стучится туда. `true` — рейс оплачен туда и
     /// обратно.
     Flew(i64, String, WorldId, bool),
-    /// Котик прилетел: ник и как зовут мир, откуда он.
-    Landed(String, String),
+    /// Котик с этим номером профиля прилетел: ник и как зовут мир, откуда он.
+    Landed(i64, String, String),
     /// В тот мир летит груз, посылка или плата.
     Posted(WorldId, Load),
     /// Письмо из общей папки роздано: мир пора записать, а запись о нём — стереть.
@@ -144,8 +144,8 @@ struct Room {
     day: i64,
     /// Шагов с последней записи.
     unsaved: u32,
-    /// Кто придумывает постройки его соседу.
-    head: Option<Head>,
+    /// Сосед, который строит и своё.
+    thinker: Option<Thinker>,
 }
 
 impl Room {
@@ -155,7 +155,7 @@ impl Room {
             world,
             slept: Some(since),
             unsaved: 0,
-            head: None,
+            thinker: None,
         }
     }
 }
@@ -180,8 +180,8 @@ pub struct Hall {
     /// Письма из других миров: те, что ждут своего хода, и те, что роздали без гостей.
     letters: VecDeque<Envelope>,
     opened: Vec<Envelope>,
-    /// Где просьбы соседей и как там зовут дом.
-    heads: Option<(PathBuf, String)>,
+    /// Как дом зовут в папке просьб. `None` — своего тут соседи не строят.
+    folder: Option<String>,
 }
 
 impl Hall {
@@ -202,11 +202,11 @@ impl Hall {
             quotas: VecDeque::new(),
             letters: VecDeque::new(),
             opened: Vec::new(),
-            heads: None,
+            folder: None,
         }
     }
 
-    /// Что услышат из своего текста гостей, дальше решает модератор ([`Hall::consult`]). Без него текст идёт в ход
+    /// Что услышат из своего текста гостей, дальше решает модератор ([`Hall::obey`]). Без него текст идёт в ход
     /// сразу, и фильтрует его каждый мир сам.
     pub fn keep_text(&mut self) {
         self.host.keep_text();
@@ -388,6 +388,12 @@ impl Hall {
         self.home_mut().keeper_trade(is_asleep)
     }
 
+    /// Есть ли письма в другие миры и оттуда, о которых новостью ещё не сказано.
+    pub fn has_letters(&self) -> bool {
+        let is_read = self.letters.is_empty() && self.opened.is_empty();
+        !is_read || !self.world().outbox.is_empty()
+    }
+
     /// Раздать письмо из другого мира. При гостях это делает ход, а без них — сразу.
     pub fn deliver(&mut self, envelope: Envelope) {
         if self.host.is_asleep() {
@@ -419,9 +425,17 @@ impl Hall {
         self.deliver(letter.into());
     }
 
-    /// Кто из входящих прилетел котолётом, скажет `arrivals` по номеру профиля.
-    pub fn meet(&mut self, arrivals: impl FnMut(i64) -> Option<Arrival> + Send + 'static) {
-        self.host.meet(arrivals);
+    /// Дальше тех, кто представился, впускает сервер: сперва он узнаёт, не прилетел ли гость котолётом.
+    pub fn hold_door(&mut self) {
+        self.host.hold_door();
+    }
+
+    pub fn take_callers(&mut self) -> Vec<Caller> {
+        self.host.take_callers()
+    }
+
+    pub fn let_in(&mut self, caller: Caller, arrival: Option<Arrival>) {
+        self.host.let_in(caller, arrival);
     }
 
     /// Сервер выключают: дневники тех, кто ещё играет.
@@ -499,51 +513,25 @@ impl Hall {
         self.host.bar(barred)
     }
 
-    /// Разговор — модератору, а его решения — в ближайший ход. `news` — что случилось на этом шаге, `clock` — часы
-    /// сервера в секундах. В ответе — строки для журнала.
-    pub fn consult(
-        &mut self,
-        watch: &mut Moderation,
-        news: &[News],
-        now: i64,
-        clock: f64,
-    ) -> Vec<String> {
-        let mut journal = Vec::new();
-        for news in news {
-            match news {
-                News::Asks(uid, line) => watch.ask(*uid, line, now, clock),
-                News::Heard(uid, is_phrase, words) => watch.heard(*uid, *is_phrase, words, now),
-                News::Report(complaint) => {
-                    let said = complaint.said.as_ref().map(|(n, text)| (*n, &**text));
-                    let (from, on) = (complaint.from, complaint.on);
-                    if let Err(error) = watch.report(from, on, complaint.reason, said, now) {
-                        journal.push(format!("МОДЕРАТОР: жалоба не записалась: {error}"));
-                    }
-                }
-                _ => (),
-            }
-        }
-        let deeds = watch.step(&self.present(), now, clock);
-        journal.extend(deeds.said);
-        for crossing in deeds.crossings {
+    /// Решения модератора — в ближайший ход. `is_closed` — свой текст закрыт: котикам об этом говорим, только когда это
+    /// меняется.
+    pub fn obey(&mut self, crossings: Vec<Crossing>, is_closed: bool) {
+        for crossing in crossings {
             self.cross(crossing);
         }
-        // Котикам говорим, только когда это меняется.
-        let is_closed = watch.is_text_closed(now);
         for (number, room) in self.rooms.iter().enumerate() {
             if room.world.is_text_resting() != is_closed {
                 self.host.cross_in(number, Crossing::Rest(is_closed));
             }
         }
-        journal
     }
 
-    /// Соседи миров просят рисунки новых построек у службы: просьбы и ответы лежат в `keepers` этой папки. `name` — как в
-    /// ней зовут дом. В ответе — кто из соседей строит своё.
-    pub fn open_heads(&mut self, common: &Path, name: &str) -> Vec<String> {
-        self.heads = Some((common.into(), name.into()));
+    /// Соседи миров строят и своё, а рисунки просят у службы ([`crate::Heads`]). `folder` — как там зовут дом. В ответе —
+    /// кто из соседей на это способен.
+    pub fn open_heads(&mut self, folder: &str) -> Vec<String> {
+        self.folder = Some(folder.into());
         (0..self.rooms.len()).for_each(|number| self.open_head(number));
-        let inventors = self.rooms.iter().filter(|room| room.head.is_some());
+        let inventors = self.rooms.iter().filter(|room| room.thinker.is_some());
         let names = inventors.filter_map(|room| Some(room.world.charter()?.name.clone()));
         names.collect()
     }
@@ -551,33 +539,38 @@ impl Hall {
     fn open_head(&mut self, number: usize) {
         let room = &mut self.rooms[number];
         let does_invent = room.world.charter().is_some_and(Charter::invents);
-        let Some((common, home)) = self.heads.as_ref().filter(|_| does_invent) else {
+        let Some(home) = self.folder.as_ref().filter(|_| does_invent) else {
             return;
         };
-        let name = match number {
+        let folder = match number {
             0 => home.clone(),
             _ => format!("{home}-{}", room.world.harbour().id()),
         };
         room.world.help_keeper();
-        room.head = Some(Head::new(common, &name));
+        room.thinker = Some(Thinker::new(folder));
     }
 
-    /// Просьбы соседей — службе, а её рисунки — в ближайший ход. `clock` — часы сервера в секундах. В ответе — строки для
-    /// журнала.
-    pub fn consult_heads(&mut self, unix: i64, clock: f64) -> Vec<String> {
-        let mut journal = Vec::new();
+    /// С чем соседи миров идут к службе и что из их затей записать в журнал. `clock` — часы сервера в секундах.
+    pub fn wishes(&mut self, unix: i64, clock: f64) -> (Vec<Wish>, Vec<String>) {
+        let (mut wishes, mut journal) = (Vec::new(), Vec::new());
         for (number, room) in self.rooms.iter_mut().enumerate() {
-            let Some(head) = room.head.as_mut().filter(|_| room.slept.is_none()) else {
+            let thinker = room.thinker.as_mut().filter(|_| room.slept.is_none());
+            let Some(thinker) = thinker else {
                 continue;
             };
-            journal.extend(head.note(&mut room.world, unix));
-            match head.step(&mut room.world, clock) {
-                Ok(Some(plan)) => self.host.cross_in(number, Crossing::Plan(plan.into())),
-                Ok(None) => (),
-                Err(error) => journal.push(format!("СОСЕД: просьба не записалась: {error}")),
-            }
+            let (wish, lines) = thinker.step(number, &mut room.world, unix, clock);
+            wishes.extend(wish);
+            journal.extend(lines);
         }
-        journal
+        (wishes, journal)
+    }
+
+    /// Рисунок службы — в ближайший ход мира с этим номером.
+    pub fn draw(&mut self, number: usize, plan: KeeperPlan, clock: f64) {
+        let thinker = self.rooms[number].thinker.as_mut();
+        if thinker.is_some_and(|thinker| thinker.meet(&plan, clock)) {
+            self.host.cross_in(number, Crossing::Plan(plan.into()));
+        }
     }
 
     /// Решение модератора — туда, где этот котик, а о прежней реплике узнают все края: кто её слышал, мог и улететь.
@@ -663,7 +656,7 @@ impl Hall {
                     let guest = self.guests.iter().find(|guest| guest.uid == *uid);
                     let nick = guest.map(|guest| guest.nick.clone());
                     let from = arrival.name.clone();
-                    news.extend(nick.map(|nick| News::Landed(nick, from)));
+                    news.extend(nick.map(|nick| News::Landed(*uid, nick, from)));
                 }
                 Crossing::Letter(_) => {
                     let envelope = self.letters.pop_front();

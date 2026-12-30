@@ -1,6 +1,6 @@
 """Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом. Потом — тот же мир
-домом вселенной. Потом — разговор: реплики читает настоящая служба tools/server/moderator.py, подставная у неё только
-модель. В конце — набор для наших миров (kit_smoke.py).
+домом вселенной, а за ним сервер, у которого замер диск. Потом — разговор: реплики читает настоящая служба
+tools/server/moderator.py, подставная у неё только модель. В конце — набор для наших миров (kit_smoke.py).
 
     python3 -B engine/server/smoke.py <mur-server> <visitors>
 
@@ -121,6 +121,23 @@ def universe(program, visitors):
         assert "СЕРВЕР: продолжаю мир" in server.text(), server.text()
 
 
+def stuck_disk(program, visitors):
+    """Диск замер: список запретов входа — канал, из которого нечего прочесть. Гости доигрывают, будто ничего не было, а
+    владелец узнаёт об этом из журнала."""
+    with tempfile.TemporaryDirectory() as folder:
+        folder = pathlib.Path(folder)
+        server = Server(program, folder)
+        bans = folder / "moderation" / "bans.json"
+        os.mkfifo(bans)
+        subprocess.run([visitors, f"127.0.0.1:{PORT}", "2", "16"], check=True, timeout=60)
+        server.wait(r"^СЕРВЕР: диск не отвечает: ")
+        bans.write_text("{}", encoding="utf-8")
+        bans.unlink()
+        server.wait(r"^СЕРВЕР: диск ответил через \d+ с$")
+        server.finish((folder / "server_stop").touch)
+        print(server.text())
+
+
 def main():
     program, visitors = sys.argv[1:3]
     with tempfile.TemporaryDirectory() as folder:
@@ -160,6 +177,7 @@ def main():
         assert world.stat().st_mtime > gone + 86_400, "сроки сдвинулись, а мир не записан"
         assert rate >= 50, f"сервер отстаёт: {rate} тактов в секунду"
     universe(program, visitors)
+    stuck_disk(program, visitors)
     talk(program, visitors)
     kit_smoke.main(program)
 

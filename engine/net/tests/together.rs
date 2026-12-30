@@ -10,12 +10,15 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, Turn, STEP},
+    world::{
+        Arrival, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, Turn, WorldId,
+        STEP,
+    },
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
-    End, Gate, Host, Invite, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD, PORT,
-    SEATS,
+    Caller, End, Gate, Host, Invite, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD,
+    PORT, SEATS,
 };
 use std::{
     cell::Cell,
@@ -1373,4 +1376,46 @@ fn a_known_number_without_its_secret_does_not_open_someone_elses_cat() {
     idle(&ether, &mut [&mut again, &mut mura, &mut pushok], 400);
     assert_eq!(pushok.status(), Status::Playing);
     assert!(again.hosting().take_locks().is_none());
+}
+
+/// Сервер узнаёт, не прилетел ли гость от соседей, и хоть бы искал он девять секунд — остальные играют, а гость ждёт в
+/// дверях. О чужом с номером Муры сервер и узнавать не станет.
+#[test]
+fn a_guest_waits_in_the_doorway_while_the_server_looks_for_the_flight() {
+    let ether = Ether::new(HOME);
+    let mut server = Seat::server(ether.wire(1), 8);
+    let mut mura = Seat::keyed(ether.wire(2), 77, "Мура", 0x5eed);
+    idle(&ether, &mut [&mut server, &mut mura], 300);
+    server.hosting().hold_door();
+    let mut pushok = Seat::keyed(ether.wire(3), 78, "Пушок", 0xcafe);
+    let mut thief = Seat::keyed(ether.wire(4), 77, "Мура", 0xbad);
+    let mut shy = Seat::keyed(ether.wire(5), 79, "Клёпа", 0xbeef);
+    let turns = mura.turns;
+    let everyone = &mut [&mut server, &mut mura, &mut pushok, &mut thief, &mut shy];
+    idle(&ether, everyone, 9 * 60);
+    assert!(mura.turns > turns + 500);
+    assert!(pushok.world.is_none() && pushok.status() != Status::Playing);
+    let stranger = Status::Over(End::Refused(Refusal::Stranger));
+    assert_eq!(thief.status(), stranger);
+    assert!(server.hosting().guests().eq(["Мура"]));
+    // Клёпа ждать не стала. Когда о ней всё узнают, впускать уже некого.
+    shy.link.leave();
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 5);
+    let callers = server.hosting().take_callers();
+    let mut uids: Vec<i64> = callers.iter().map(Caller::uid).collect();
+    uids.sort();
+    assert_eq!(uids, [78, 79]);
+    for caller in callers {
+        let arrival = Arrival {
+            from: WorldId::named("murgrad").unwrap(),
+            name: "Мурград".into(),
+            is_paid: true,
+        };
+        server.hosting().let_in(caller, Some(arrival));
+    }
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 200);
+    assert_eq!(pushok.status(), Status::Playing);
+    assert_eq!(server.world().players(), 2);
+    let (_, news) = server.world().chronicle.pages("", true).next().unwrap();
+    assert_eq!(news, ["Рейс из мира «Мурград»: Пушок"]);
 }
