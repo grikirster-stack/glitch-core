@@ -1,6 +1,6 @@
 //! «Сообщить о проблеме»: короткий отчёт без имён и адресов — какая сборка, на чём играют, где котик и что было
 //! в ленте. Отчёт игрок копирует сам и сам решает, кому его отправить: игра никуда его не шлёт.
-use std::{fs, path::Path};
+use std::{fs, path::Path, sync::OnceLock};
 
 /// Сюда падение игры пишет, что случилось, а следующий запуск предлагает рассказать об этом.
 pub(crate) const CRASH: &str = "crash.txt";
@@ -11,6 +11,20 @@ const CRASH_LETTERS: usize = 1500;
 /// Куда взрослый вставит отчёт: форма «Что не так в Rust-версии».
 const FORM: &str =
     "https://github.com/grikirster-stack/glitch-core/issues/new?template=rust-preview.yml";
+
+/// Телефон словами системы: «Xiaomi 2201117TY, Android 13».
+static MACHINE: OnceLock<String> = OnceLock::new();
+
+/// Телефон назвал себя. Скорость у телефонов разная, и без модели цифры в отчёте мало что говорят.
+#[cfg(target_os = "android")]
+pub fn set_machine(name: &str) {
+    let _ = MACHINE.set(name.into());
+}
+
+/// На чём играют. На компьютере знаем только систему.
+pub(crate) fn machine() -> &'static str {
+    MACHINE.get().map_or(std::env::consts::OS, String::as_str)
+}
 
 /// Версия, если это сборка из выпуска («0.94.0»), и коммит. Пусто — не знаем.
 pub(crate) fn build() -> (&'static str, &'static str) {

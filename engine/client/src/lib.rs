@@ -536,18 +536,31 @@ impl App {
     /// копируют, а кому отправить, игрок решает сам.
     fn ask_report(&mut self) {
         let (wide, tall) = self.frame.size;
-        let head = [format!(
-            "{} · кадр {wide}×{tall} · {:?} · язык {}",
-            std::env::consts::OS,
-            self.device,
-            self.profile.language
-        )];
+        // Язык, на котором игра говорит сейчас: в профиле он пуст, пока его не выбирали.
+        let lang = tr::Lang::from_code(&self.profile.language).code();
+        let mut head = vec![
+            format!("На чём играют: {}", problem::machine()),
+            format!(
+                "Экран: кадр {wide}×{tall}; играет {}; язык {lang}",
+                self.hands()
+            ),
+        ];
+        head.extend(self.meter.borrow().summary());
         let world = self
             .scene
             .as_ref()
             .map(|scene| scene.problem_lines())
             .unwrap_or_default();
         self.report = Some(problem::report(&head, &world, self.crash.as_deref()));
+    }
+
+    /// Чем играют — для отчёта и записи прогона.
+    fn hands(&self) -> &'static str {
+        match self.device {
+            Device::Keys => "клавиатурой и мышью",
+            Device::Touch => "пальцами",
+            Device::Gamepad => "геймпадом",
+        }
     }
 
     /// Прошлое падение игры ждёт, чтобы о нём рассказали.
@@ -2880,7 +2893,7 @@ impl App {
                     self.reload.draw(canvas, wide / 2, scene.editing(), start);
                 }
                 let mut meter = self.meter.borrow_mut();
-                meter.drawn(start.elapsed());
+                meter.drawn(start.elapsed(), grain > 1);
                 if meter.shown {
                     meter.draw(canvas);
                 }

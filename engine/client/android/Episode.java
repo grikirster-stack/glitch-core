@@ -65,6 +65,7 @@ public final class Episode extends Activity {
     private static native String open(byte[] directory, boolean upgrade);
     private static native String prepare(byte[] directory);
     private static native void locale(byte[] language);
+    private static native void machine(byte[] name);
     private static native boolean moves(byte[] directory);
     private static native void notice(int[] pixels, byte[] directory, boolean failed);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
@@ -129,6 +130,8 @@ public final class Episode extends Activity {
         super.onCreate(state);
         // Язык телефона нужен до того, как игра откроется: новому игроку — его перевод, если он готов.
         locale(Locale.getDefault().toLanguageTag().getBytes(StandardCharsets.UTF_8));
+        machine((Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE)
+                .getBytes(StandardCharsets.UTF_8));
         if (state == null) pending = getIntent();
         rehearse(getIntent());
         final byte[] dir = getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8);
