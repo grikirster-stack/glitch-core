@@ -6,6 +6,7 @@ use mur_glitch_core::{
     chat::{Line, Mode, Words},
     hero::Keys,
     inventory::Stack,
+    math::Vec2,
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
@@ -476,6 +477,126 @@ fn own_cat_walks_ahead_of_the_world() {
     idle(&ether, &mut [&mut host, &mut friend], 60);
     assert_eq!(shown(&friend).position, friend.world().hero.position);
     assert_eq!(friend.link.ahead().count(), behind);
+}
+
+/// Ровная стальная площадка, где котику есть куда бежать.
+fn runway(world: &mut GameWorld) {
+    for x in 200..=440 {
+        for y in 0..20 {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        world.set_tile(x, 20, Tile::STEEL.0);
+    }
+    world.spawn = center((320, 18));
+}
+
+/// Где гость видит своего котика.
+fn shown(friend: &Seat) -> Vec2 {
+    let world = friend.world.as_ref().unwrap();
+    world.foresee(friend.link.ahead()).hero.position
+}
+
+/// Связь замолчала на долю секунды. Котика, который побежал потом, это уже не дёргает.
+#[test]
+fn a_hiccup_does_not_throw_a_running_cat_back() {
+    for hush in [4, 7, 15, 40] {
+        let ether = Ether::new(Air {
+            delay: 2,
+            jitter: 0,
+            loss: 0,
+        });
+        let mut host = Seat::host(ether.wire(1));
+        let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+        runway(host.world());
+        idle(&ether, &mut [&mut host, &mut friend], 200);
+        ether.cut(2, true);
+        idle(&ether, &mut [&mut host, &mut friend], hush);
+        ether.cut(2, false);
+        idle(&ether, &mut [&mut host, &mut friend], 30);
+        let walk = Input {
+            keys: Keys {
+                right: true,
+                ..Keys::default()
+            },
+            ..Input::default()
+        };
+        let mut last = shown(&friend).x();
+        for step in 0..640 {
+            host.step(Input::default(), Vec::new());
+            friend.step(walk, Vec::new());
+            ether.tick();
+            let x = shown(&friend).x();
+            // Разбежался — и дальше бежит ровно, 168 точек в секунду.
+            let is_even = (x - last - 2.8).abs() < 0.01;
+            assert!(step < 20 || is_even, "{hush}: шаг {step} на {}", x - last);
+            last = x;
+        }
+    }
+}
+
+/// Минуту котик мечется по слабому Wi-Fi: пакеты идут вразнобой, и каждый двадцатый теряется. Своего котика гость видит
+/// почти так же, как в одиночной игре, а остальной мир на его экране не замирает.
+#[test]
+fn a_weak_link_jerks_neither_the_cat_nor_the_world() {
+    const MINUTE: u32 = 60 * 60;
+    let ether = Ether::new(Air {
+        delay: 3,
+        jitter: 6,
+        loss: 5,
+    });
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    runway(host.world());
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    // Тот же котик без сети.
+    let world = friend.world();
+    world.share_turn();
+    let mut alone = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    let seat = world.seat_of(77).unwrap();
+    for world in [world, &mut alone] {
+        world.pass_turn(seat);
+    }
+    let mut dice = Paws::new(5);
+    let (mut input, mut left) = (Input::default(), 0);
+    let mut shift = Vec2::default();
+    let (mut jerks, mut still) = (Vec::new(), 0);
+    for _ in 0..MINUTE {
+        if left == 0 {
+            left = 5 + dice.roll(30);
+            let way = dice.roll(3);
+            input.keys = Keys {
+                right: way == 0,
+                left: way == 1,
+                jump: dice.roll(3) == 0,
+                ..Keys::default()
+            };
+        }
+        left -= 1;
+        host.step(Input::default(), Vec::new());
+        let before = friend.turns;
+        friend.step(input, Vec::new());
+        ether.tick();
+        still += u32::from(friend.turns == before);
+        alone.hero = alone.foresee([&input]).hero;
+        let (seen, true_place) = (shown(&friend), alone.hero.position);
+        let now = Vec2::new(seen.x() - true_place.x(), seen.y() - true_place.y());
+        let jerk = now.distance_to(shift);
+        if jerk > 1. {
+            jerks.push(jerk);
+        }
+        shift = now;
+    }
+    let worst = jerks.iter().copied().fold(0., f64::max);
+    println!(
+        "рывков {}, худший {worst:.1}, мир стоял {still}",
+        jerks.len()
+    );
+    assert!(
+        jerks.len() <= 15 && worst < 8.,
+        "рывков {}, худший {worst}",
+        jerks.len()
+    );
+    assert!(still <= 20, "мир замирал {still} раз");
 }
 
 #[test]

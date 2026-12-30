@@ -109,7 +109,8 @@ impl Universe {
         self.mura.hold(action, true);
         self.live(4);
         self.mura.hold(action, false);
-        self.live(20);
+        // По плохой связи от нажатия до ответа — полсекунды.
+        self.live(40);
     }
 
     /// Мура садится в кабину и жмёт красную кнопку.
