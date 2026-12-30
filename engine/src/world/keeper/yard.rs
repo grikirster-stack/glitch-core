@@ -109,9 +109,8 @@ impl GameWorld {
         let middles = (1..=WALK).flat_map(|far| [post.cell.x - far, post.cell.x + far]);
         let mut areas = middles.filter_map(|middle| {
             let x = middle - w / 2;
-            let floor = Some(middle)
-                .filter(|_| x >= 3 && x + w <= WIDE - 3)
-                .and_then(|x| self.yard_floor(x))?;
+            let is_inside = x >= 3 && x + w <= WIDE - 3;
+            let floor = self.yard_floor(middle).filter(|_| is_inside)?;
             let is_near = floor > h && (floor - post.cell.y).abs() <= DRIFT;
             is_near.then_some(Area {
                 x,

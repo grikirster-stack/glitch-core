@@ -273,7 +273,7 @@ impl GameWorld {
     pub fn answer_keeper(&mut self, plan: &Plan) {
         self.meet_keeper(|_, keeper, _| {
             let is_due = keeper.head.ask.is_some() && keeper.head.seq == plan.seq;
-            keeper.head.plan = Some(plan).filter(|_| is_due).cloned();
+            keeper.head.plan = is_due.then(|| plan.clone());
         });
     }
 
@@ -445,7 +445,7 @@ impl GameWorld {
     /// Собрать постройку по заготовке. Случай у всех миров один: он зависит от мира и от того, которая это постройка.
     fn invent_by_lot(&mut self, keeper: &mut Keeper, post: &Post, ask: Ask) {
         let blocks = self.keeper_blocks(keeper, post, ask.site);
-        let seed = self.land.seed ^ (keeper.head.count + 1) * 0x6d75_7221;
+        let seed = self.land.seed ^ ((keeper.head.count + 1) * 0x6d75_7221);
         let size = post.charter.yards.size;
         let plan = invent(&mut Rng::new(seed), size, &blocks, &keeper.head.names);
         let plan = plan.map(|plan| Plan {

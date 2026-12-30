@@ -4,6 +4,7 @@
 use super::{
     add, count_of,
     head::Idea,
+    lot::is_template,
     rules::{cells_of, Want},
     Keeper, Library, Own, Post, SCAN,
 };
@@ -274,8 +275,11 @@ impl GameWorld {
     }
 
     /// Название своей постройки придумала модель, а прочтут его дети. Поэтому с ним — как со своим текстом игрока: только
-    /// там, где он разрешён, и только если такое имя пускает фильтр (`shown_name`).
+    /// там, где он разрешён, и только если такое имя пускает фильтр (`shown_name`). Названия заготовок известны заранее.
     fn shown_work(&self, name: &str) -> String {
+        if is_template(name) {
+            return name.into();
+        }
         let name = tidy(name, NAME);
         let is_letter =
             |sign: char| matches!(sign, 'А'..='я' | 'Ё' | 'ё') || sign.is_ascii_alphabetic();

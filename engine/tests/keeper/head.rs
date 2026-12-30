@@ -1,7 +1,7 @@
 //! Голова соседа: отдохнул — и строит новое из блоков своего сундука. Рисует ему служба рядом с сервером, а нет её или она молчит —
 //! он собирает постройку по заготовкам.
 
-use super::{chest_of, meadow, stock_of, GLADE, PLAYER};
+use super::{chest_of, meadow, stock_of, GLADE, NAME, PLAYER};
 use mur_glitch_core::{
     catalog::{Item, Tile},
     inventory::Stack,
@@ -111,6 +111,13 @@ fn rested_he_builds_something_new_from_his_own_blocks() {
         }
     }
     assert!(names.len() > 3, "{ideas:?}");
+    // Заготовку назвали мы, а не модель: её имя хроника говорит и там, где своего текста нет.
+    let built = format!("Придумано и построено: «{}»", names[0]);
+    let pages: Vec<_> = world.chronicle.pages(NAME, false).collect();
+    assert!(
+        pages[0].1.iter().any(|line| line.contains(&built)),
+        "{pages:?}"
+    );
     assert_eq!(world.keeper().unwrap().invented(), names.len() as i64);
     assert_eq!(world.keeper_ask(), None, "просить ему некого");
     assert!(

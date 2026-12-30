@@ -310,7 +310,7 @@ fn yards(saved: &Variant) -> Option<Yards> {
         Some(count) => {
             let count = count.as_float()?;
             let is_whole = count == f64::from(count as i32);
-            let whole = Some(count as i64).filter(|_| is_whole)?;
+            let whole = is_whole.then_some(count as i64)?;
             Some(whole).filter(|count| (1..=SITES as i64).contains(count))?
         }
         None => columns.len() as i64,

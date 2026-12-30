@@ -64,11 +64,24 @@ const TEMPLATES: [(&str, Template); 8] = [
     ("Мост", bridge),
     ("Пирамида", pyramid),
     ("Домик", house),
-    ("Ворота", gate),
+    ("Арка", gate),
     ("Крепостная стена", rampart),
     ("Дерево", tree),
     ("Лестница", stairs),
 ];
+
+/// Название заготовки или её повтора: «Мост», «Мост 2». Его придумали мы, а не модель, и читать его можно всем.
+pub(in crate::world) fn is_template(name: &str) -> bool {
+    let name = name.trim_end_matches(|sign: char| sign.is_ascii_digit());
+    TEMPLATES.iter().any(|(known, _)| *known == name.trim_end())
+}
+
+impl Plan {
+    /// Как зовут постройки по заготовкам.
+    pub fn templates() -> impl Iterator<Item = &'static str> {
+        TEMPLATES.iter().map(|&(name, _)| name)
+    }
+}
 
 fn tower(rng: &mut Rng, wide: i32, tall: i32) -> Grid {
     let wide = if wide >= 5 && rng.chance(0.5) { 5 } else { 3 };

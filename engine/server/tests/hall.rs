@@ -762,6 +762,8 @@ fn a_report_is_checked_against_what_the_server_heard() {
     );
 }
 
+#[path = "hall/heads.rs"]
+mod heads;
 #[path = "hall/universe.rs"]
 mod universe;
 

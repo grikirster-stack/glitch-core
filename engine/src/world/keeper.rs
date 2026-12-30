@@ -20,6 +20,7 @@ mod words;
 mod yard;
 
 pub use head::{Idea, Plan};
+pub(super) use lot::is_template;
 pub(super) use rules::Print;
 pub use words::{Line, Voice};
 
