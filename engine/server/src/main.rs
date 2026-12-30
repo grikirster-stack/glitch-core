@@ -105,6 +105,11 @@ fn raise(
                     path,
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
+            } else if world.is_star() && !flags.is_universe {
+                return Err(show(
+                    path,
+                    "игра записана на звезде, а отсюда домой улетают только с --universe".into(),
+                ));
             }
             (world, since, vault.alive_at(path))
         }

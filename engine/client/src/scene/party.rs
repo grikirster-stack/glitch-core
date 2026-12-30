@@ -246,10 +246,10 @@ impl Scene {
         }
     }
 
-    /// Котика уже унесли в другой край вселенной, а сам край ещё в дороге.
+    /// Котика уже унесли в другой край вселенной или к звезде, а само место ещё в дороге.
     fn is_crossing(&self) -> bool {
         let flown = self.world.flown.as_ref();
-        flown.is_some_and(|flown| matches!(flown.to, Port::Land(_)))
+        flown.is_some_and(|flown| !matches!(flown.to, Port::World(_)))
     }
 
     /// Мир вокруг котика стоит, движутся только звёзды.
@@ -321,11 +321,11 @@ impl Scene {
         let lands = std::mem::take(&mut party.lands);
         let greets = std::mem::take(&mut party.greets_later);
         if lands {
-            // Те же слова, что и там, где улетает вся игра.
+            // Те же слова, что и там, где улетает вся игра. На звезде живёт один котёнок, и одёжка у него своя.
             let letter = self.world.letter_event();
             let events = [
                 Some(VoyageEvent::Landed),
-                Some(VoyageEvent::Dressed),
+                Some(VoyageEvent::Dressed).filter(|_| !self.world.is_star()),
                 letter,
             ];
             for event in events.into_iter().flatten() {
@@ -533,6 +533,7 @@ impl Scene {
                     let (nick, flown) = (self.world.nick_of(who), self.world.departure_of(who));
                     match flown.map(|flown| (flown.to, self.world.port_name(flown.to))) {
                         Some((Port::World(_), name)) => format!("{nick} летит в мир «{name}»."),
+                        Some((Port::Star(_), name)) => format!("{nick} летит к звезде «{name}»."),
                         Some((_, name)) => format!("{nick} летит в край «{name}»."),
                         None => format!("{nick} выходит из игры"),
                     }

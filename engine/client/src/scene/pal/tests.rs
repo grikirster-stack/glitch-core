@@ -27,8 +27,8 @@ use mur_glitch_core::{
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const HOME: i64 = 31337;
 
-/// Звезда, на которую котолёт только что сел. Живёт на ней котёнок такого нрава.
-pub(in crate::scene) fn landed(name: Name, wanted: Temper, player: Player) -> GameWorld {
+/// Мурград, где звезде с котёнком такого нрава уже дали имя, а у лагеря стоит заправленный котолёт с гостинцами.
+pub(in crate::scene) fn pad(name: Name, wanted: Temper, player: Player) -> GameWorld {
     let mut world = GameWorld::new(HOME, Biome::Meadow, player);
     world.knock.stage = KnockStage::Done;
     let number = (0..ROUND).find(|&i| temper(HOME, i) == wanted).unwrap();
@@ -50,7 +50,13 @@ pub(in crate::scene) fn landed(name: Name, wanted: Temper, player: Player) -> Ga
     let port = format!("star/{}", name.number());
     voyage.set("loaded_for", port.as_str());
     voyage.set("target", port.as_str());
-    let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
+    GameWorld::open(LegacySave { data }, player).unwrap()
+}
+
+/// Звезда, на которую котолёт только что сел. Живёт на ней котёнок такого нрава.
+pub(in crate::scene) fn landed(name: Name, wanted: Temper, player: Player) -> GameWorld {
+    let mut world = pad(name, wanted, player);
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
     let press = |world: &mut GameWorld, at: Vec2| {
         world.hero.teleport(at);
         let hands = Hands {
@@ -64,7 +70,7 @@ pub(in crate::scene) fn landed(name: Name, wanted: Temper, player: Player) -> Ga
         });
         world.play(Input::default());
     };
-    press(&mut world, center((pad, y)));
+    press(&mut world, center((hatch.x, hatch.y)));
     let corner = world.room().expect("котик в кабине").corner;
     press(&mut world, corner.offset(168., -11.));
     assert!(world.voyage.countdown.is_some(), "красная кнопка нажата");
@@ -342,6 +348,9 @@ fn home_lines(player: Player) -> Vec<String> {
         "До колокольчика далеко? Постучи лапой там, где светится земля: звезда увидит!",
         "Звезда «{}» загорелась на карте полётов!",
         "Mura даёт звезде имя: «{}»!",
+        "Mura летит к звезде «{}».",
+        "Mura прилетает со звезды «{}»!",
+        "Рейс к звезде «{}»! Кто в кабине — летит. 10… 9… 8…",
         "Новый друг! Колокольчик «{}» теперь у тебя: вези его домой, на Большое дерево.",
         "Колокольчик «{}» висит на Большом дереве. Теперь он звенит каждый вечер!",
         "Сказка «Где второй носок?» сложилась! Тим и Кир ставят у дерева кукольный театр: пойдём смотреть!",

@@ -336,7 +336,7 @@ fn nobody_at_the_game_and_the_knock_waits() {
 // ---------------------------------------------------------------- ЗВЁЗДЫ
 
 /// Песня котёнка Мурры рассказана, и в новом мире растёт семечко: дальше стучат звёзды.
-fn whole_song() -> Song {
+pub(in crate::scene) fn whole_song() -> Song {
     let mut song = Song::default();
     (song.color, song.beats) = (SCALE[0], 2);
     (song.awake, song.fallen) = (true, true);
