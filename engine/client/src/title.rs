@@ -23,6 +23,7 @@ use crate::{
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
+pub(crate) use lobby::remember_worlds;
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,

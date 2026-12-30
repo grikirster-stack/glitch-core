@@ -212,7 +212,7 @@ pub(crate) fn write_colors(own: &Path, seen: u8) -> io::Result<()> {
     write_local(own, COLORS, &format!("{seen}\n"))
 }
 
-fn write_local(own: &Path, name: &str, file: &str) -> io::Result<()> {
+pub(crate) fn write_local(own: &Path, name: &str, file: &str) -> io::Result<()> {
     fs::create_dir_all(own)?;
     let path = own.join(name);
     let temp = path.with_extension("tmp");

@@ -3,6 +3,7 @@
 
     release.py plan --bump patch --notes notes.md    следующая версия и заметки «что нового»
     release.py pack --version 0.94.0 …               архивы, APK, контрольные суммы и файл канала
+    release.py worlds --channel rust.json            вписать в файл канала наши миры из worlds.json
 
 Зовёт его .github/workflows/episode.yml, но работает он и дома: для plan нужен git со всей историей и тегами,
 для pack — собранные файлы.
@@ -37,6 +38,11 @@ OLD_PROGRAM = "glitch-core.exe"
 LINUX_PROGRAM = "mur-glitch"
 FORMAT = "glitch-channel/1"
 NOTES = Path(__file__).resolve().parent / "NOTES.md"
+# Наши миры, которые уже на сервере Rust. Вид файла и предел — как у страницы «Наши миры»
+# (client/src/title/lobby/worlds_list.rs).
+WORLDS = Path(__file__).resolve().parent / "worlds.json"
+WORLDS_FORMAT = "glitch-servers/1"
+MOST_WORLDS = 12
 
 
 def git(*args):
@@ -205,9 +211,43 @@ def pack(args):
         "android": place("android-beside.apk"),
         "android-game": place("android.apk"),
     })
-    args.channel.write_text(json.dumps(news_file, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_channel(args.channel, news_file)
     for path in sorted(args.out.iterdir()):
         print(f"{path.stat().st_size:>10}  {path.name}")
+
+
+def write_channel(path, file):
+    path.write_text(json.dumps(file, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def read_worlds(text):
+    """Записи worlds.json. Кривую игра пропустит и мир не покажет, поэтому здесь на ней останавливаемся."""
+    file = json.loads(text)
+    worlds = file.get("worlds")
+    if file.get("format") != WORLDS_FORMAT or not isinstance(worlds, list):
+        raise ValueError(f"Нужен список worlds вида {WORLDS_FORMAT}")
+    if len(worlds) > MOST_WORLDS:
+        raise ValueError(f"Миров не больше {MOST_WORLDS}: остальных игра не покажет")
+    for world in worlds:
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", world.get("id", "")):
+            raise ValueError(f"id мира — латиница, цифры и «_»: {world}")
+        host, _, port = world.get("addr", "").rpartition(":")
+        if not re.fullmatch(r"[A-Za-z0-9.-]+", host) or not port.isdecimal() or not 0 < int(port) < 65536:
+            raise ValueError(f"addr мира — «узел:порт»: {world}")
+    ids = [world["id"] for world in worlds]
+    if len(set(ids)) < len(ids):
+        raise ValueError(f"Один мир записан дважды: {ids}")
+    return worlds
+
+
+def tell_worlds(args):
+    """Вписать наши миры в готовый файл канала. Версию игры и файлы он называет прежние."""
+    file = json.loads(args.channel.read_text("utf-8"))
+    if (file.get("format"), file.get("channel")) != (FORMAT, "rust"):
+        raise SystemExit(f"Это не файл канала Rust: {args.channel}")
+    file["worlds"] = read_worlds(WORLDS.read_text("utf-8"))
+    write_channel(args.channel, file)
+    print("Наши миры:", ", ".join(world["id"] for world in file["worlds"]) or "пока ни одного")
 
 
 def main():
@@ -226,8 +266,10 @@ def main():
     packing.add_argument("--server", type=Path, required=True, help="mur-server для Linux")
     packing.add_argument("--out", type=Path, required=True, help="новая папка для файлов выпуска")
     packing.add_argument("--channel", type=Path, required=True, help="куда записать файл канала")
+    telling = commands.add_parser("worlds")
+    telling.add_argument("--channel", type=Path, required=True, help="готовый файл канала")
     args = parser.parse_args()
-    {"plan": write_plan, "pack": pack}[args.command](args)
+    {"plan": write_plan, "pack": pack, "worlds": tell_worlds}[args.command](args)
 
 
 if __name__ == "__main__":
