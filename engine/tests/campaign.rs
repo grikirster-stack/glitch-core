@@ -160,6 +160,34 @@ impl Flight {
         }
     }
 
+    /// Из столбца этой клетки держать в одну сторону и прыгать, пока не выйдет. Стоит котик сначала на самой клетке.
+    /// Сколько клеток прошёл и насколько близко подошёл к цели.
+    fn run(&mut self, floor: Cell, side: i32, goal: Vec2) -> (f64, f64) {
+        let world = &mut self.world;
+        let from = Vec2::new(
+            f64::from(floor.x) * 16. + 8.,
+            f64::from(floor.y) * 16. - 14.,
+        );
+        world.hero.teleport(from);
+        let (mut far, mut near) = (0_f64, f64::MAX);
+        for step in 0..900 {
+            let keys = Keys {
+                right: side > 0,
+                left: side < 0,
+                jump: step % 40 < 24,
+                ..Keys::default()
+            };
+            world.play(Input {
+                keys,
+                ..Input::default()
+            });
+            let here = world.hero.position;
+            far = far.max((here.x() - from.x()) * f64::from(side) / 16.);
+            near = near.min(here.distance_to(goal) / 16.);
+        }
+        (far, near)
+    }
+
     fn stars(&self) -> usize {
         let marks = self.world.star_marks();
         marks.into_iter().filter(|&mark| mark).count()
@@ -397,6 +425,26 @@ fn a_mail_burner_waits_for_its_lamp() {
     );
 }
 
+/// Открытку взяли на островке, и к телескопу по лиане больше не зовут. А если её читали внизу, в кладовой, лезть
+/// ещё предстоит.
+#[test]
+fn the_telescope_is_near_for_the_cat_on_its_island() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    let mission = flight.mission_mut();
+    (mission.stage, mission.found) = (3, vec![Station::Vine, Station::Card]);
+    let [card, scope] = [Station::Card, Station::Scope].map(|station| mission.place(station).unwrap());
+    let ground = flight.world.land.surface[cell_of(scope).0 as usize];
+    let below = Vec2::new(scope.x(), f64::from(ground) * 16. - 14.);
+    for (at, words) in [
+        (card, "Телескоп рядом"),
+        (below, "Телескоп стоит на островке в небе"),
+    ] {
+        flight.world.hero.teleport(at);
+        let hint = flight.world.story_hint();
+        assert!(hint.starts_with(words), "{hint}");
+    }
+}
+
 /// На лагерь встала стартовая площадка. Терминалов под ней не видно, и E о них молчит.
 #[test]
 fn the_launch_pad_leaves_no_terminal_of_the_camp() {
@@ -553,32 +601,43 @@ fn the_profile_opens_chapters_one_by_one() {
     assert!(profile.has_passed(Chapter::Snow));
 }
 
+/// Оступился — и из ямы на дороге выбираются в обе стороны, шагом и прыжком.
+#[test]
+fn a_pit_on_the_road_lets_the_cat_out() {
+    for chapter in [Chapter::Cargo, Chapter::Snow] {
+        for pit in 0..2 {
+            for side in [-1, 1] {
+                let mut flight = Flight::begin(chapter);
+                let x = flight.mission().pits()[pit];
+                let top = i32::from(flight.world.land.surface[x as usize]);
+                let mut rows = (top..top + 6).rev();
+                let is_open = |&y: &i32| !flight.world.space().def(x, y).solid;
+                let y = rows.find(is_open).expect("яма") + 1;
+                let (far, _) = flight.run(Cell { x, y }, side, Vec2::default());
+                assert!(far >= 4., "{chapter:?}, яма {pit}, {side}: {far:.1}");
+            }
+        }
+    }
+}
+
+/// Котолёт стоит посреди лагеря. Чего за его стабилизаторами не видно, во что котик и не упрётся.
+#[test]
+fn nothing_hides_behind_the_rocket() {
+    let world = Flight::begin(Chapter::Snow).world;
+    let Cell { x, y } = world.voyage.rocket.as_ref().expect("котолёт").cell;
+    for x in x - 2..=x + 2 {
+        assert!(!world.space().def(x, y).solid, "{x}");
+        assert!(world.space().def(x, y + 1).solid, "{x}");
+    }
+}
+
 /// Из-под лестницы выходят к началу главы шагом и прыжком, копать не надо. И по ней самой забираются так же.
 #[test]
 fn nobody_is_locked_under_the_stairs() {
-    /// Держать в эту сторону и прыгать, пока не выйдет. Сколько клеток прошёл и насколько близко подошёл к цели.
+    /// То же самое от земли в этом столбце.
     fn run(flight: &mut Flight, column: i32, side: i32, goal: Vec2) -> (f64, f64) {
-        let world = &mut flight.world;
-        let top = f64::from(world.land.surface[column as usize]);
-        let from = Vec2::new(f64::from(column) * 16. + 8., top * 16. - 14.);
-        world.hero.teleport(from);
-        let (mut far, mut near) = (0_f64, f64::MAX);
-        for step in 0..900 {
-            let keys = Keys {
-                right: side > 0,
-                left: side < 0,
-                jump: step % 40 < 24,
-                ..Keys::default()
-            };
-            world.play(Input {
-                keys,
-                ..Input::default()
-            });
-            let here = world.hero.position;
-            far = far.max((here.x() - from.x()) * f64::from(side) / 16.);
-            near = near.min(here.distance_to(goal) / 16.);
-        }
-        (far, near)
+        let row = i32::from(flight.world.land.surface[column as usize]);
+        flight.run(Cell { x: column, y: row }, side, goal)
     }
 
     let mut wrong = Vec::new();

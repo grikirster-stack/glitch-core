@@ -2,7 +2,7 @@
 //! пальцем, с клавиатуры и геймпадом.
 use super::*;
 use crate::{scene::Trip, Action, Button as Pad};
-use mur_glitch_core::campaign::{scope, Chapter, Station as Place};
+use mur_glitch_core::campaign::{crossing, scope, Cargo, Chapter, Station as Place};
 use std::collections::{BTreeSet, VecDeque};
 
 /// Приборы, на которых видно и слышно всё, что они умеют показать и ответить. Обход долгий, поэтому он один на все
@@ -222,6 +222,26 @@ fn a_key_tapped_within_one_long_frame_still_works() {
     }
     trip.app.advance(100);
     assert!(trip.scene().station.is_some());
+}
+
+/// По тёмному ходу ходят стрелки, и первый же Enter ставит фонарь.
+#[test]
+fn the_first_enter_puts_a_lamp_in_the_tunnel() {
+    let mut trip = Trip::new("tunnel", Hand::Keys);
+    trip.app.begin_flight(Chapter::Snow);
+    trip.skip_to(1, &[]);
+    trip.scene().world.mission.as_mut().unwrap().cargo = Cargo::Light;
+    trip.come(Place::Cross1);
+    trip.press(Action::Use);
+    trip.live(0.1);
+    for lamps in [&[2][..], &[]] {
+        if !lamps.is_empty() {
+            trip.press(Action::Right);
+        }
+        trip.press(Action::Enter);
+        let hands = trip.scene().dial().unwrap().2.hands;
+        assert_eq!(crossing::tunnel(&hands).lamps, lamps);
+    }
 }
 
 #[test]

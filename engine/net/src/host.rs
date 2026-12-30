@@ -42,6 +42,8 @@ const WORLDS: u64 = 10;
 /// Пакетов за шаг и дел одного друга за ход. Остальные подождут следующего.
 const POST: usize = 256;
 const DEEDS: usize = 16;
+/// На бегу лишний ввод снимаем раз в столько ходов.
+const STUMBLE: u32 = 4;
 /// Больше стольких дел в очереди не бывает у честной игры.
 const QUEUE: usize = 1024;
 /// Ключ отпечатка тайны. Он открыт: прячет тайну сам хэш, а в файле сервера лежит отпечаток, не тайна.
@@ -81,6 +83,11 @@ struct Friend {
     /// Ввод, который ещё не попал в ход, и последний из попавших.
     waiting: VecDeque<Press>,
     last: Press,
+    /// Сколько ходов подряд ввода не было, и котик делал то же, что раньше.
+    owed: usize,
+    /// Сколько присланного потом ушло в счёт этих ходов и что в нём нажимали лапы.
+    made_up: u64,
+    taps: Press,
     /// Последний из присланных: следующий описывает перемены.
     heard: Press,
     cushion: Cushion,
@@ -106,6 +113,9 @@ impl Friend {
             nick: String::new(),
             waiting: VecDeque::new(),
             last: Press::default(),
+            owed: 0,
+            made_up: 0,
+            taps: Press::default(),
             heard: Press::default(),
             cushion: Cushion::default(),
             deeds: VecDeque::new(),
@@ -116,28 +126,51 @@ impl Friend {
         }
     }
 
-    /// Ввод на этот ход и сколько присланного на него ушло. Опоздал — котик делает то же, что делал.
+    /// Ввод на этот ход и сколько присланного на него ушло. Ноль — ввод опоздал, и котик делает то же, что делал.
     fn act(&mut self) -> (Input, u64) {
-        /// Больше в запасе не держим: это он прислал разом после заминки.
+        /// Больше в запасе не держим: это он прислал разом после заминки. Лишнее уходит за десяток-другой ходов.
         const PILE: usize = 8;
         if self.silence > HUSH {
-            self.last = Press::default();
+            (self.last, self.owed) = Default::default();
         }
-        let Some(mut press) = self.waiting.pop_front() else {
+        self.make_up();
+        let Some(next) = self.waiting.pop_front() else {
             self.cushion.starve();
-            return (self.last.into(), 0);
+            self.owed += 1;
+            return (self.last.with(take(&mut self.taps)).into(), 0);
         };
+        let mut press = next.with(take(&mut self.taps));
+        self.last = next;
         let left = self.waiting.len();
         let extra = match left {
-            PILE.. => left - 2,
-            _ => self.cushion.spare(left),
+            PILE.. => (left - 2).div_ceil(8),
+            // Стоит — лишнее снимаем сразу, этого не видно. Бежит — понемногу, иначе он споткнётся.
+            _ if next.keys() == 0 => self.cushion.spare(left, 0),
+            _ => self.cushion.spare(left, STUMBLE),
         };
-        self.last = press;
         for next in self.waiting.drain(..extra) {
             self.last = next;
             press = next.with(press);
         }
-        (press.into(), 1 + extra as u64)
+        (press.into(), take(&mut self.made_up) + 1 + extra as u64)
+    }
+
+    /// Пока ввода не было, котик делал то же, что раньше. Такой же ввод, который пришёл следом, уже сыгран: второй раз
+    /// он только сдвинул бы котика. Гость считает так же ([`Visit::make_up`](crate::Visit)).
+    fn make_up(&mut self) {
+        while self.owed > 0 {
+            match self.waiting.front() {
+                Some(next) if next.keys() == self.last.keys() => {
+                    self.taps = next.with(self.taps).paws();
+                    self.last = *next;
+                    self.waiting.pop_front();
+                    self.owed -= 1;
+                    self.made_up += 1;
+                }
+                Some(_) => self.owed = 0,
+                None => break,
+            }
+        }
     }
 
     /// Разобрать, что он прислал. `None` — такого игра прислать не могла.
@@ -345,6 +378,7 @@ impl Host {
         (friend.table, friend.stage) = (to, Stage::Entering);
         friend.moves += 1;
         (friend.last, friend.cushion) = Default::default();
+        (friend.owed, friend.made_up, friend.taps) = Default::default();
         friend.waiting.clear();
         friend.deeds.clear();
     }
@@ -953,12 +987,34 @@ mod tests {
         };
         assert_eq!(keys(&mut friend), (true, false, 1));
         assert_eq!(keys(&mut friend), (true, true, 1));
-        assert_eq!(keys(&mut friend), (true, true, 0));
+        // Ввод опоздал на три хода. Из пришедшего следом два таких же уже сыграны.
+        for _ in 0..3 {
+            assert_eq!(keys(&mut friend), (true, true, 0));
+        }
+        friend.waiting.extend([press(3), press(3), press(1)]);
+        assert_eq!(keys(&mut friend), (true, false, 3));
+        assert_eq!((friend.owed, friend.made_up), (0, 0));
         // Прыжок в куче не потерялся, но и не залип.
         friend.waiting.push_back(press(2));
         friend.waiting.extend([press(0); 12]);
-        assert_eq!(keys(&mut friend), (false, true, 11));
+        assert_eq!(keys(&mut friend), (false, true, 3));
+        assert_eq!(keys(&mut friend), (false, false, 2));
+        while friend.waiting.len() > 8 {
+            assert_eq!(keys(&mut friend), (false, false, 2));
+        }
         assert_eq!(keys(&mut friend), (false, false, 1));
+        // Лапа нажала E, пока котик бежал и так: этого не забываем, но и дважды не жмём.
+        friend.waiting.clear();
+        friend.last = press(1);
+        assert_eq!(keys(&mut friend), (true, false, 0));
+        let mut touch = Input::default();
+        (touch.keys.right, touch.touch) = (true, true);
+        let mut taps = Vec::new();
+        for late in [vec![Press::from(&touch)], vec![press(1)], vec![press(1); 3]] {
+            friend.waiting.extend(late);
+            taps.push(friend.act().0.touch);
+        }
+        assert_eq!(taps, [true, false, false]);
         // Секунда тишины — и он стоит.
         friend.waiting.clear();
         friend.last = press(1);

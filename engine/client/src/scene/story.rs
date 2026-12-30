@@ -6,7 +6,7 @@ pub(crate) mod tests;
 
 use super::{
     finale::Finale,
-    folk::{draw_name, pose},
+    folk::{draw_name, name_place, pose},
     hud::{DANGER, LINE, PLATE, VEIL},
     knock::Answer,
     now::Area,
@@ -31,6 +31,8 @@ use mur_glitch_core::{
 /// точки пути.
 const GAIT: f64 = 0.08;
 const PAWS: f64 = -3.;
+/// Высота ступеньки, на которую встаёт имя над соседним.
+const RUNG: f64 = 12.;
 /// Стрелка с обводкой и качанием: столько точек в каждую сторону от острия и вверх.
 const PIN: Rect = Rect::new(-7., -10., 14., 14.);
 /// Высота строк плашки о врагах.
@@ -77,6 +79,7 @@ impl Scene {
         if self.world.is_story() {
             let Story { age, hold, .. } = &self.story;
             scenery::draw(behind, &self.world, hold, *age);
+            scenery::draw_balcony(behind, &self.world);
         }
     }
 
@@ -89,6 +92,7 @@ impl Scene {
         let outfit = Outfit::of(self.world.land.biome);
         sketch.move_to(Vec2::default());
         let mut led = self.story.party.iter();
+        let mut names = Vec::new();
         for cat in props::draw(sketch, &self.world, age) {
             let walk = if cat.is_led { led.next() } else { None };
             let Some(look) = look_of(cat.station) else {
@@ -100,8 +104,13 @@ impl Scene {
             let pose = pose(facing, stride, age + cat.station as i32 as f64);
             cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
             if let Some(name) = name_of(cat.station).filter(|_| cat.is_led) {
-                draw_name(sketch, &self.lang.shout(self.lang.text(name)));
+                let name = self.lang.shout(self.lang.text(name));
+                names.push((cat.at.offset(0., PAWS), name));
             }
+        }
+        for (at, name) in ladder(names) {
+            sketch.move_to(at);
+            draw_name(sketch, &name);
         }
         sketch.move_to(Vec2::default());
     }
@@ -231,6 +240,23 @@ impl Scene {
         }
         self.now.look_again();
     }
+}
+
+/// Имена котиков в пути. Идут они вплотную, и в ряд имена слились бы в одно слово: тесно — следующее встаёт
+/// ступенькой выше.
+fn ladder(names: Vec<(Vec2, String)>) -> Vec<(Vec2, String)> {
+    let plate = |(at, name): &(Vec2, String)| name_place(name).moved(*at);
+    let mut rungs: Vec<(Vec2, String)> = Vec::new();
+    for mut name in names {
+        while rungs
+            .iter()
+            .any(|other| plate(other).grow(1.).intersects(plate(&name)))
+        {
+            name.0 = name.0.offset(0., -RUNG);
+        }
+        rungs.push(name);
+    }
+    rungs
 }
 
 /// Надпись станции посреди строки: с маленькой буквы.
