@@ -15,7 +15,8 @@ use mur_glitch_core::{
     minimap::Minimap,
     paws,
     world::{
-        Command, Crossing, Foresight, GameWorld, Guest, Input, Outcome, Sister, Turn, FLIGHT, STEP,
+        Command, Crossing, Foresight, GameWorld, Guest, Input, Outcome, Port, Sister, Turn,
+        VoyageEvent, FLIGHT, STEP,
     },
 };
 use mur_glitch_net::{
@@ -55,6 +56,8 @@ pub(crate) struct Party {
     pub(super) story_greeting: Option<&'static str>,
     /// Котолёт ещё садится: сводку покажем, когда погаснут звёзды.
     greets_later: bool,
+    /// Садится он в другом краю вселенной: тогда же скажем и что это за край.
+    lands: bool,
     /// Рейс к соседям: связь с прежним сервером закрыта, а новой ещё нет.
     hop: Option<Box<Hop>>,
     /// Мир, в который котолёт прилетел. `true` — соседний, `false` — прежний.
@@ -108,6 +111,7 @@ impl Party {
             reports: Quota::default(),
             story_greeting: None,
             greets_later: false,
+            lands: false,
             hop: None,
             landing: None,
             stays: false,
@@ -231,16 +235,36 @@ impl Scene {
         party.is_some_and(|party| matches!(party.link, Link::Visit(_)))
     }
 
-    /// Куда улетел котик, а игра ещё нет.
+    /// Куда улетел котик, а игра ещё нет. В другой край вселенной его уносит сам сервер.
     pub(crate) fn departure(&self) -> Option<Sister> {
         let party = self.party.as_ref()?;
-        let to = self
-            .world
-            .flown
-            .as_ref()
-            .filter(|_| party.hop.is_none() && !party.stays)?
-            .to;
-        self.world.sister(to).cloned()
+        let flown = self.world.flown.as_ref();
+        let flown = flown.filter(|_| party.hop.is_none() && !party.stays)?;
+        match flown.to {
+            Port::World(to) => self.world.sister(to).cloned(),
+            Port::Land(_) | Port::Star(_) => None,
+        }
+    }
+
+    /// Котика уже унесли в другой край вселенной, а сам край ещё в дороге.
+    fn is_crossing(&self) -> bool {
+        let flown = self.world.flown.as_ref();
+        flown.is_some_and(|flown| matches!(flown.to, Port::Land(_)))
+    }
+
+    /// Мир вокруг котика стоит, движутся только звёзды.
+    fn sail(&mut self) {
+        let time = self.world.voyage.flight.unwrap_or(CRUISE);
+        self.world.voyage.flight = Some((time + STEP).min(CRUISE));
+    }
+
+    /// Новый край уже вокруг котика. Звёзды гаснут с того места, где он их застал.
+    fn come_down(&mut self, time: f64) {
+        self.descent = Some(time);
+        self.steam.land();
+        if let Some(party) = &mut self.party {
+            (party.lands, party.greets_later) = (true, true);
+        }
     }
 
     /// Лететь за котиком. Здешний котик ждёт у дверцы, а в тот мир игра приходит из профиля, как из меню.
@@ -293,8 +317,25 @@ impl Scene {
 
     /// Звёзды погасли. Прилетели туда, где уже бывали, — время рассказать, что было без котика.
     pub(super) fn greet_landed(&mut self) {
-        let party = self.party.as_mut();
-        if party.is_some_and(|party| std::mem::take(&mut party.greets_later)) {
+        let Some(party) = &mut self.party else { return };
+        let lands = std::mem::take(&mut party.lands);
+        let greets = std::mem::take(&mut party.greets_later);
+        if lands {
+            // Те же слова, что и там, где улетает вся игра.
+            let letter = self.world.letter_event();
+            let events = [
+                Some(VoyageEvent::Landed),
+                Some(VoyageEvent::Dressed),
+                letter,
+            ];
+            for event in events.into_iter().flatten() {
+                let words = event.words(&self.world);
+                if !words.is_empty() {
+                    self.announce(words);
+                }
+            }
+        }
+        if greets {
             self.greet_guest_story();
         }
     }
@@ -306,10 +347,9 @@ impl Scene {
 
     /// Шаг рейса к соседям. Прежний мир стоит, движутся только звёзды.
     fn fly_on(&mut self) {
+        self.sail();
         let Some(party) = &mut self.party else { return };
         let Some(hop) = &mut party.hop else { return };
-        let time = self.world.voyage.flight.unwrap_or(CRUISE);
-        self.world.voyage.flight = Some((time + STEP).min(CRUISE));
         match hop.step() {
             Some(Landing::World(bytes, visit, came)) => match GameWorld::from_snapshot(&bytes) {
                 Some(world) => party.landing = Some((world, visit, came).into()),
@@ -386,6 +426,9 @@ impl Scene {
             }
             self.meet_friends();
             self.step_talks();
+        }
+        if self.is_crossing() {
+            self.sail();
         }
         self.keep_in_touch();
         self.look_ahead();
@@ -488,8 +531,9 @@ impl Scene {
                         continue;
                     };
                     let (nick, flown) = (self.world.nick_of(who), self.world.departure_of(who));
-                    match flown.and_then(|flown| self.world.sister(flown.to)) {
-                        Some(sister) => format!("{nick} летит в мир «{}».", sister.name),
+                    match flown.map(|flown| (flown.to, self.world.port_name(flown.to))) {
+                        Some((Port::World(_), name)) => format!("{nick} летит в мир «{name}»."),
+                        Some((_, name)) => format!("{nick} летит в край «{name}»."),
                         None => format!("{nick} выходит из игры"),
                     }
                 }
@@ -497,6 +541,7 @@ impl Scene {
                 Crossing::Notice(_) | Crossing::Tell(..) => continue,
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
                 Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Letter(_) => continue,
+                Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => continue,
             };
             self.say(&words);
         }
@@ -505,13 +550,15 @@ impl Scene {
     /// Хозяин прислал мир заново: после обрыва или потому, что миры разошлись.
     fn renew(&mut self, bytes: &[u8]) {
         let (land, best) = (self.world.land.seed, self.running_best());
+        let flight = self.world.voyage.flight.filter(|_| self.is_crossing());
         if !self.world.renew(bytes) {
             return;
         }
         self.take_seat();
         self.meet_win(best);
         if self.world.land.seed != land {
-            return self.arrive();
+            self.arrive();
+            return flight.map_or((), |time| self.come_down(time));
         }
         self.view = look_over(&self.world);
         self.minimap = Minimap::new(&self.world);

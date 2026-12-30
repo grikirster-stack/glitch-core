@@ -6,6 +6,7 @@ use super::{
     cargo::treats,
     is_sky,
     siege::SHIELD,
+    universe::{PARKED, PARKS},
     words::{lap_words, outfit},
     GameWorld, Port, Rocket, Shut, Voyage, VoyageEvent, SKY, STEP, TALL,
 };
@@ -20,7 +21,7 @@ use crate::{
     night::Night,
     sound::Sound,
     terrain::{Biome, WIDTH},
-    world::{save, Memo, Singer, StoryStep},
+    world::{mates::Mate, save, Memo, Singer, StoryStep},
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
@@ -71,7 +72,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 19] = [
+pub(super) const LUGGAGE: [&str; 19] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -92,10 +93,6 @@ const LUGGAGE: [&str; 19] = [
     "fair_rule",
     "one_life",
 ];
-/// Разделы записи, где ждут края, из которых улетели: имя края — его файл и когда тот записан, секунды
-/// Unix.
-const PARKS: &str = "parks";
-const PARKED: &str = "parked";
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;
 
@@ -168,7 +165,7 @@ impl GameWorld {
         let alive = (0..self.players()).filter(|&who| !self.cat(who).is_dead());
         let (on, off): (Vec<_>, Vec<_>) = alive.partition(|&who| self.is_aboard(who));
         if self.takes_riders() {
-            return on.is_empty().then_some(Hitch::Vacant(self.flies_out()));
+            return on.is_empty().then_some(Hitch::Vacant(!self.laps()));
         } else if off.is_empty() && !on.is_empty() {
             return None;
         }
@@ -202,6 +199,7 @@ impl GameWorld {
             self.voyage.swapped = true;
             match self.course().filter(|_| !self.laps()) {
                 Some(Port::World(to)) => self.send_off(to),
+                Some(Port::Land(to)) if self.takes_riders() => self.send_to_land(to),
                 Some(to) => self.travel(to),
                 None => {}
             }
@@ -225,10 +223,17 @@ impl GameWorld {
                 self.voyage.events.push(VoyageEvent::Dressed);
             }
             self.find_lost_letter();
-            if let Some(Page::Letter { land, .. }) = self.next_letter() {
-                self.voyage.events.push(VoyageEvent::Letter(land));
-            }
+            let letter = self.letter_event();
+            self.voyage.events.extend(letter);
             self.hear(Sound::Place, -2.0, 0.6);
+        }
+    }
+
+    /// Ждёт ли в этом краю письмо Первой семёрки: о нём говорят на посадке.
+    pub fn letter_event(&self) -> Option<VoyageEvent> {
+        match self.next_letter()? {
+            Page::Letter { land, .. } => Some(VoyageEvent::Letter(land)),
+            Page::Chapter(_) => None,
         }
     }
 
@@ -362,7 +367,7 @@ impl GameWorld {
     }
 
     /// Котик, чей ход, летит со всеми вещами.
-    fn take_cat(&mut self, old: &mut Self) {
+    pub(in crate::world) fn take_cat(&mut self, old: &mut Mate) {
         self.uid = old.uid;
         (self.hero, self.traits) = (old.hero, old.traits);
         (self.skills, self.gifts) = (old.skills, take(&mut old.gifts));
@@ -383,7 +388,7 @@ impl GameWorld {
         self.said = take(&mut old.said);
         self.memos = take(&mut old.memos);
         self.purse = take(&mut old.purse);
-        self.carry_guide(old);
+        self.carry_guide(&old.focus);
     }
 
     /// Взять из прежнего мира котиков и всё, что у игры одно на все края.
@@ -399,7 +404,7 @@ impl GameWorld {
         for who in 0..self.players() {
             self.pass_turn(who);
             old.pass_turn(who);
-            self.take_cat(old);
+            self.take_cat(&mut old.lift_cat());
             self.ear.move_to(&hums);
         }
         self.share_turn();

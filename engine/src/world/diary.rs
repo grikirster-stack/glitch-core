@@ -4,7 +4,7 @@
 //! Страницы читают на терминалах, записки лежат ещё в шкатулках теней и в небесном тайнике. Всё
 //! это летит с котиком в другой край.
 
-use super::{voyage::words::land as land_words, GameWorld};
+use super::{mates::Warden, voyage::words::land as land_words, GameWorld};
 use crate::{
     catalog::{balance::BLACK_BOX_CRYSTALS, Item},
     godot::Variant,
@@ -100,6 +100,20 @@ impl Diary {
         self.pages().any(|page| matches!(page, Page::Letter { .. }))
     }
 
+    /// Прибавить страницы и записки другого края вселенной.
+    pub(super) fn absorb(&mut self, other: &Self) {
+        for page in &other.read {
+            if !self.read.contains(page) {
+                self.read.push(*page);
+            }
+        }
+        for note in &other.notes {
+            if !self.notes.contains(note) {
+                self.notes.push(note.clone());
+            }
+        }
+    }
+
     /// Записать найденное. `false` — такая записка уже есть. Записки старых версий лежат без чисел.
     fn keep(&mut self, note: String) -> bool {
         let old = note_words(&note);
@@ -135,7 +149,7 @@ impl GameWorld {
     /// которая началась не в Мурграде, пока котик там не побывал. С сервера туда не летают, и ждать этого незачем.
     pub(super) fn has_mail(&self) -> bool {
         let own = !self.has_pack() && !self.is_workshop() && !self.is_story() && !self.is_star();
-        own && (self.voyage.visited.contains(&Biome::Meadow) || self.takes_riders())
+        own && (self.voyage.visited.contains(&Biome::Meadow) || self.is_alone())
     }
 
     /// Письмо этого края, считая от Снега. `None` — писем тут нет, и дома тоже.
@@ -188,7 +202,8 @@ impl GameWorld {
             Page::Letter { land, .. } if self.diary.is_whole(land) => {
                 let title = letter_title(land);
                 self.note_thing(["letter", "", title], 1);
-                if self.letter_land() == Some(land) {
+                // Во вселенной его сложили друзья в том краю, и в окно оно не залетало.
+                if self.letter_land() == Some(land) || self.is_universe {
                     format!("{title} — сложено! Прочитай в журнале (J)")
                 } else {
                     let [over, _] = land_words(Biome::ALL[usize::from(land) + 1]);
@@ -203,6 +218,18 @@ impl GameWorld {
             }
         };
         self.tell_all(&words);
+    }
+
+    /// Узнать, что прочли в других краях вселенной. Пока в этом никого, страницы ложатся молча.
+    pub(super) fn read_along(&mut self, other: &Diary) {
+        let is_watched = !matches!(self.warden, Warden::Alone);
+        for number in &other.read {
+            match Page::from_number(*number).filter(|_| is_watched) {
+                Some(page) if !self.diary.has(page) => self.read_page(page),
+                _ => {}
+            }
+        }
+        self.diary.absorb(other);
     }
 
     /// На облёте планеты в окно залетает письмо, которое ещё не сложено, — целиком и по порядку краёв

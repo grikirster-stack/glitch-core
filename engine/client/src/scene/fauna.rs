@@ -19,6 +19,8 @@ const BLEAT: &str = "Мее-у!";
 /// Верх букв над её ногами.
 const TOP: i32 = -31;
 const PAPER: Rgba = Rgba::rgb(1., 0.98, 0.9);
+/// Длиннее этого их шаг не бывает. После заминки игры пыхтун за один шаг проваливался сквозь пол.
+const STRIDE: f64 = 1. / 30.;
 
 pub(super) struct Fauna {
     goats: Goats,
@@ -36,8 +38,13 @@ impl Fauna {
     }
 
     fn step(&mut self, world: &GameWorld, hero: Option<Vec2>, dt: f64) -> Vec<Cue> {
-        self.strange.step(world, hero, dt);
-        self.goats.step(world, hero, dt)
+        let parts = (dt / STRIDE).ceil().max(1.);
+        let mut cues = Vec::new();
+        for _ in 0..parts as usize {
+            self.strange.step(world, hero, dt / parts);
+            cues.append(&mut self.goats.step(world, hero, dt / parts));
+        }
+        cues
     }
 }
 
@@ -133,7 +140,11 @@ mod tests {
         live(&mut scene, 1.);
         assert_eq!(under(&scene), 0);
         assert!(above(&scene) > 0, "вылез и смотрит");
-        scene.world.hero.position = scene.fauna.strange.beings[0].at;
+        // Игра запнулась на четверть секунды, а он всё там же.
+        let stands = scene.fauna.strange.beings[0].at;
+        scene.step_effects(0.25);
+        assert_eq!(scene.fauna.strange.beings[0].at, stands);
+        scene.world.hero.position = stands;
         live(&mut scene, 2.5);
         assert_eq!((under(&scene), above(&scene)), (0, 0), "испугался");
     }

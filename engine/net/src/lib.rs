@@ -76,6 +76,8 @@ const CHECK: u64 = 600;
 mod kind {
     pub const TURN: u8 = 0;
     pub const WORLD: u8 = 1;
+    /// Мир другого края: гостя туда перевели.
+    pub const LAND: u8 = 2;
 
     pub const INPUT: u8 = 0;
     pub const DEED: u8 = 1;
@@ -83,6 +85,8 @@ mod kind {
     pub const HELLO: u8 = 3;
     /// Жалоба гостя: только серверу, другим гостям её не пересылают.
     pub const REPORT: u8 = 4;
+    /// «Вижу новый край»: дальше кнопки и дела — о нём.
+    pub const SETTLED: u8 = 5;
 }
 
 /// Случайное число без чужих пакетов: им стандартная библиотека солит свои словари.

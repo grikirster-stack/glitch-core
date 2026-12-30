@@ -184,6 +184,11 @@ impl GameWorld {
         self.owners.lapse.days = days.clamp(*FARM_TERM.start(), *FARM_TERM.end());
     }
 
+    /// Срок тот же, что в другом краю вселенной.
+    pub(in crate::world) fn keep_farm_term(&mut self, other: &Self) {
+        self.owners.lapse.days = other.owners.lapse.days;
+    }
+
     /// Чьи постройки и пруды тут есть. `true` — есть и то, у чего бывает хозяин: сундук, копилка, место, нора.
     fn masters(&self) -> BTreeMap<i64, bool> {
         let mut masters = BTreeMap::new();

@@ -27,10 +27,13 @@ const GIFT: i64 = 0x4749_4654;
 const CAMP_KEYS: [&str; CAMP] = ["капитан", "инженер"];
 
 impl GameWorld {
-    /// Далеко ли терминал, если E до него достаёт. На его месте постройка — E достаётся ей.
-    fn terminal_away(&self, Terminal { cell, .. }: &Terminal) -> Option<f64> {
+    /// Далеко ли терминал, если E до него достаёт. На его месте постройка — E достаётся ей. А в главе на лагерь встаёт
+    /// стартовая площадка: его терминалов под ней нет.
+    fn terminal_away(&self, &Terminal { cell, .. }: &Terminal) -> Option<f64> {
         let away = center((cell.x, cell.y)).distance_to(self.hero.position);
-        (away < REACH && self.building_at(*cell).is_none()).then_some(away)
+        let is_covered = self.building_at(cell).is_some()
+            || self.is_story() && self.space().tile(cell.x, cell.y) != Tile::TERMINAL;
+        (away < REACH && !is_covered).then_some(away)
     }
 
     pub(super) fn reaches_terminal(&self, cell: Cell) -> bool {

@@ -22,7 +22,7 @@ pub mod worlds;
 pub use bans::Bans;
 pub use diary::Diary;
 pub use flags::{Flags, HELP};
-pub use hall::{Complaint, Hall, News, Played};
+pub use hall::{Complaint, Draft, Hall, News, Played};
 pub use links::Links;
 pub use moderation::Moderation;
 pub use pulse::{Pulse, Sight};

@@ -630,7 +630,7 @@ impl Scene {
                 leaf.add(&tales.letter_part(land, part), INK, true);
             } else if is_told {
                 leaf.say(LOCKED, DIM);
-            } else if self.world.takes_riders() {
+            } else if self.world.is_alone() {
                 // С сервера в другие края не летают, зато письмо приходит само, на любом рейсе.
                 let words = "Это письмо само залетит в окно котолёта. Собери груз и лети!";
                 leaf.say(self.lang.text(words), DIM);
