@@ -112,13 +112,15 @@ fn is_trusted(address: &str) -> bool {
     is_github(address) || LAUNCH_CHANNEL.get().is_some_and(beside)
 }
 
-/// Ответ канала → последняя версия. `build` — чей файл из него взять. `None` — это не файл канала или в нём нет версии
-/// и страницы.
-fn read(text: &str, build: &str) -> Option<Release> {
+/// Ответ канала. `None` — это не он.
+fn open(text: &str) -> Option<Variant> {
     let file = Variant::from_json(text)?;
-    if file.text("format", "") != FORMAT || file.text("channel", "") != "rust" {
-        return None;
-    }
+    let is_ours = file.text("format", "") == FORMAT && file.text("channel", "") == "rust";
+    is_ours.then_some(file)
+}
+
+/// Последняя версия из файла канала. `build` — чей файл из него взять. `None` — в нём нет версии и страницы.
+fn read(file: &Variant, build: &str) -> Option<Release> {
     let version = file.text("build", "").trim();
     let version = version.strip_prefix(['v', 'V']).unwrap_or(version);
     let page = file.text("page", "");
@@ -174,6 +176,8 @@ pub(crate) struct Updates {
     /// Пакет, который программа ещё не забрала качать.
     package: Option<Package>,
     restarting: bool,
+    /// Наши миры на сервере Rust из ответа, который игра ещё не разобрала.
+    worlds: Option<Vec<Variant>>,
 }
 
 impl Updates {
@@ -225,12 +229,14 @@ impl Updates {
     /// Пришёл ответ, `None` — сети нет. `true` — «Обновить» его и ждало: пора открывать.
     pub fn answered(&mut self, body: Option<&[u8]>) -> bool {
         let text = body.and_then(|body| std::str::from_utf8(body).ok());
-        let release = text.and_then(|text| read(text, self.build));
+        let file = text.and_then(open);
+        let release = file.as_ref().and_then(|file| read(file, self.build));
         // Свежее той, о которой уже знаем.
         let known = self.found.as_ref().map_or(&self.current, |f| &f.version);
         if let Some(release) = release.filter(|release| is_newer(known, &release.version)) {
             self.found = Some(release);
         }
+        self.worlds = file.map(|file| file.list("worlds").to_vec());
         // Забытый в пути ответ на вопрос при запуске ничего не открывает.
         !self.asking && self.patience.take().is_some()
     }
@@ -319,6 +325,11 @@ impl Updates {
         std::mem::take(&mut self.restarting)
     }
 
+    /// Наши миры, о которых рассказал ответ. `None` — ответа с тех пор не было.
+    pub fn take_worlds(&mut self) -> Option<Vec<Variant>> {
+        self.worlds.take()
+    }
+
     /// Адрес, который пора открыть в браузере.
     pub fn asks_link(&mut self) -> Option<String> {
         self.link.take()
@@ -353,6 +364,10 @@ mod tests {
 
     const DOWNLOAD: &str =
         "https://github.com/grikirster-stack/glitch-core/releases/download/v0.94.1/";
+
+    fn read(text: &str, build: &str) -> Option<Release> {
+        super::read(&open(text)?, build)
+    }
 
     #[test]
     fn versions_are_compared_by_numbers() {
@@ -453,6 +468,26 @@ mod tests {
         ] {
             assert!(!is_github(address), "{address}");
         }
+    }
+
+    #[test]
+    fn the_same_answer_names_our_worlds() {
+        let mut updates = Updates::of("0.94.1", "windows");
+        assert!(updates.take_worlds().is_none());
+        let bare = channel("0.94.1");
+        let listed = bare.replacen(
+            '{',
+            r#"{"worlds": [{"id": "murgrad", "addr": "a.b:1"}, 7], "#,
+            1,
+        );
+        for (text, count) in [(&listed, Some(2)), (&bare, Some(0)), (&"{}".into(), None)] {
+            updates.answered(Some(text.as_bytes()));
+            let worlds = updates.take_worlds();
+            assert_eq!(worlds.map(|worlds| worlds.len()), count, "{text}");
+        }
+        // Сети нет — о мирах ничего нового, и знакомые остаются.
+        updates.answered(None);
+        assert!(updates.take_worlds().is_none() && updates.found().is_none());
     }
 
     #[test]

@@ -18,7 +18,7 @@ use crate::{
         },
         Tile,
     },
-    cells::WATER_FULL,
+    cells::{Cells, WATER_FULL},
     godot::Variant,
     math::floor,
     state::State,
@@ -136,6 +136,41 @@ pub fn buckets_short(cap: i32) -> i32 {
     (need.unwrap_or(FISH_POND_CAP.max(cap)) - cap) * FISH_CELLS_PER
 }
 
+/// Клетки воды, которые сходятся с этой, в порядке обхода.
+fn flood(cells: &Cells, from: Cell) -> Vec<Cell> {
+    let mut pool = vec![from];
+    let mut next = 0;
+    while next < pool.len() {
+        let Cell { x, y } = pool[next];
+        next += 1;
+        for (dx, dy) in SIDES {
+            if pool.len() >= SPREAD {
+                return pool;
+            }
+            let near = Cell {
+                x: x + dx,
+                y: y + dy,
+            };
+            if is_water(cells, near) && !pool.contains(&near) {
+                pool.push(near);
+            }
+        }
+    }
+    pool
+}
+
+fn is_water(cells: &Cells, Cell { x, y }: Cell) -> bool {
+    cells.tile(x, y) == Tile::WATER.0
+}
+
+/// Клетка, по которой узнают участок «моря».
+fn sea_mark(from: Cell) -> Cell {
+    Cell {
+        x: from.x / SEA * SEA,
+        y: 0,
+    }
+}
+
 /// Лишний ли в воде последний рыбак: без него ловят почти столько же.
 pub(super) fn is_crowded(cap: i32, fishers: i32) -> bool {
     let gain = shift_catch(cap, fishers) - shift_catch(cap, fishers - 1);
@@ -226,10 +261,11 @@ impl Water {
         count > 0
     }
 
-    /// Закрыт ли пруд для рыбака: у соседей по ярмарке пруд свой.
-    pub(super) fn is_locked(&self, fisher: Option<i64>) -> bool {
-        let owner = self.owner.filter(|_| self.lake.is_none());
-        owner.is_some_and(is_fair_neighbor) && owner != fisher
+    /// Кто оживил пустой пруд, тот ему и хозяин (`Fishery.claim`). Мальки в живой — подарок, а озёра ничьи.
+    fn claim(&mut self, uid: i64) {
+        if self.lake.is_none() && self.owner.is_none() {
+            self.owner = Some(uid);
+        }
     }
 
     /// Рыба прожила столько секунд. `false` — пруд опустел, и запись ему больше не нужна.
@@ -288,6 +324,95 @@ impl Waters {
             self.list.iter().map(Water::save).collect::<Variant>(),
         );
         game.set("waters_key", self.key.as_str());
+    }
+}
+
+impl Waters {
+    /// Где сейчас вода этого озера: его чаша или воронка, куда её сбросил взрыв (`Fishery.place`).
+    fn lake_place(&self, lakes: &[Lake], number: usize) -> Option<Area> {
+        let lake = lakes.get(number)?;
+        let mut waters = self.list.iter().filter(|_| self.is_settled);
+        let moved = waters.find_map(|water| water.pool.filter(|_| water.lake == Some(number)));
+        Some(moved.unwrap_or(lake.area()))
+    }
+
+    /// Какая вода считается этим озером: его чаша с запасом в клетку по краям и ко дну и место, где
+    /// вода теперь.
+    fn lake_zones(&self, lakes: &[Lake], number: usize) -> Option<[Area; 2]> {
+        let Area { x, y, w, h } = lakes.get(number)?.area();
+        let bowl = Area {
+            x: x - 1,
+            y: y - 1,
+            w: w + 2,
+            h: h + 4,
+        };
+        Some([bowl, self.lake_place(lakes, number)?])
+    }
+
+    /// Место в списке у озера, в котором лежат эти клетки.
+    fn lake(&self, lakes: &[Lake], cells: &Cells, pool: &[Cell]) -> Option<usize> {
+        let is_its = |water: &Water| {
+            let zones = water.lake.and_then(|number| self.lake_zones(lakes, number));
+            let Some(zones) = zones else { return false };
+            // Воду озера перенёс взрыв: озеро там, где его якорь, а лужица рядом в воронке — не озеро.
+            if water.pool.is_some() && is_water(cells, water.cell) {
+                return pool.contains(&water.cell);
+            }
+            let inside = |cell: &Cell| zones.iter().any(|zone| zone.contains(cell.x, cell.y));
+            pool.iter().any(inside)
+        };
+        self.list.iter().position(is_its)
+    }
+
+    /// Место в списке у своего пруда с этими клетками. `from` — одна из них.
+    fn pond(&self, cells: &Cells, pool: &[Cell], from: Cell) -> Option<usize> {
+        let is_sea = pool.len() >= SPREAD;
+        let known = |water: &Water| {
+            let anchored = if is_sea {
+                water.cell == sea_mark(from)
+            } else {
+                pool.contains(&water.cell)
+            };
+            water.lake.is_none() && anchored
+        };
+        // Клетку, по которой пруд узнавали, вычерпали — это всё тот же пруд.
+        let drained = |water: &Water| {
+            let Cell { x, y } = water.cell;
+            let near = |(dx, dy): (i32, i32)| {
+                [1, 2].into_iter().any(|far| {
+                    pool.contains(&Cell {
+                        x: x + dx * far,
+                        y: y + dy * far,
+                    })
+                })
+            };
+            !is_sea
+                && water.lake.is_none()
+                && !is_water(cells, water.cell)
+                && SIDES.into_iter().any(near)
+        };
+        let found = self.list.iter().position(known);
+        found.or_else(|| self.list.iter().position(drained))
+    }
+
+    /// Чей пруд в этой клетке — из закрытых `shut`, где записаны их места в списке и хозяева.
+    pub(super) fn keeper(
+        &self,
+        shut: &[(usize, i64)],
+        lakes: &[Lake],
+        cells: &Cells,
+        at: Cell,
+    ) -> Option<i64> {
+        if shut.is_empty() || !is_water(cells, at) {
+            return None;
+        }
+        let pool = flood(cells, at);
+        if self.lake(lakes, cells, &pool).is_some() {
+            return None;
+        }
+        let pond = self.pond(cells, &pool, at)?;
+        let mut shut = shut.iter().filter(|(place, _)| *place == pond);
+        shut.next().map(|&(_, owner)| owner)
     }
 }
 
@@ -395,17 +520,13 @@ impl GameWorld {
         self.waters.list.iter().map(|water| water.fish).sum()
     }
 
-    pub(super) fn is_water(&self, Cell { x, y }: Cell) -> bool {
-        self.cells.tile(x, y) == Tile::WATER.0
+    pub(super) fn is_water(&self, cell: Cell) -> bool {
+        is_water(&self.cells, cell)
     }
 
     /// Где сейчас вода этого озера: его чаша или воронка, куда её сбросил взрыв (`Fishery.place`).
     pub(super) fn lake_place(&self, number: usize) -> Option<Area> {
-        let lake = self.land.lakes.get(number)?;
-        let waters = Some(&self.waters).filter(|waters| waters.is_settled);
-        let mut waters = waters.into_iter().flat_map(|waters| &waters.list);
-        let moved = waters.find_map(|water| water.pool.filter(|_| water.lake == Some(number)));
-        Some(moved.unwrap_or(lake.area()))
+        self.waters.lake_place(&self.land.lakes, number)
     }
 
     /// Верхний ряд воды этого озера сейчас. Он ниже, чем на карте, если вода ушла в подкоп или осела в
@@ -437,17 +558,8 @@ impl GameWorld {
         cells.filter(|&(x, y)| is_wet(x, y)).find_map(row)
     }
 
-    /// Какая вода считается этим озером: его чаша с запасом в клетку по краям и ко дну и место, где
-    /// вода теперь.
     fn lake_zones(&self, number: usize) -> Option<[Area; 2]> {
-        let Area { x, y, w, h } = self.land.lakes.get(number)?.area();
-        let bowl = Area {
-            x: x - 1,
-            y: y - 1,
-            w: w + 2,
-            h: h + 4,
-        };
-        Some([bowl, self.lake_place(number)?])
+        self.waters.lake_zones(&self.land.lakes, number)
     }
 
     /// Озеро, в котором стоит клетка или до которого от неё не дальше `margin` клеток.
@@ -474,29 +586,6 @@ impl GameWorld {
         waters.find(|water| water.lake == Some(number))
     }
 
-    /// Клетки воды, которые сходятся с этой, в порядке обхода.
-    fn flood(&self, from: Cell) -> Vec<Cell> {
-        let mut pool = vec![from];
-        let mut next = 0;
-        while next < pool.len() {
-            let Cell { x, y } = pool[next];
-            next += 1;
-            for (dx, dy) in SIDES {
-                if pool.len() >= SPREAD {
-                    return pool;
-                }
-                let near = Cell {
-                    x: x + dx,
-                    y: y + dy,
-                };
-                if self.is_water(near) && !pool.contains(&near) {
-                    pool.push(near);
-                }
-            }
-        }
-        pool
-    }
-
     /// Водоём этой клетки в [`Waters::list`]: сколько в нём теперь воды и рыбы (`Fishery.body_at`).
     /// `None` — тут не вода или лужица, которая откололась от озера: рыба осталась в нём.
     pub(super) fn water_body(&mut self, cell: Cell) -> Option<usize> {
@@ -504,7 +593,7 @@ impl GameWorld {
         if !self.is_water(cell) {
             return None;
         }
-        let pool = self.flood(cell);
+        let pool = flood(&self.cells, cell);
         let is_sea = pool.len() >= SPREAD;
         // Клетки считаем по объёму: тонкая плёнка на широком дне — не пруд.
         let level = |&Cell { x, y }: &Cell| i32::from(self.cells.water_at(x, y));
@@ -514,11 +603,7 @@ impl GameWorld {
         } else {
             volume / i32::from(WATER_FULL)
         };
-        let lake = self
-            .waters
-            .list
-            .iter()
-            .position(|water| self.is_lake(water, &pool));
+        let lake = self.waters.lake(&self.land.lakes, &self.cells, &pool);
         let i = lake.unwrap_or_else(|| self.pond_of(cell, &pool, is_sea));
         let number = self.waters.list[i].lake;
         let puddle = number.and_then(|number| self.land.lakes.get(number)?.fish);
@@ -537,58 +622,15 @@ impl GameWorld {
     /// Свой пруд, в котором кто-то развёл рыбу: ей нужна вода (`MixSneeze._fish_pond`).
     pub(super) fn is_fish_pond(&mut self, cell: Cell) -> bool {
         let water = self.water_body(cell).map(|i| self.waters.list[i]);
-        water.is_some_and(|water| water.lake.is_none() && water.owner.is_some_and(|uid| uid > 0))
-    }
-
-    /// Эта ли запись — об озере, в котором лежат клетки.
-    fn is_lake(&self, water: &Water, pool: &[Cell]) -> bool {
-        let Some(zones) = water.lake.and_then(|number| self.lake_zones(number)) else {
-            return false;
-        };
-        // Воду озера перенёс взрыв: озеро там, где его якорь, а лужица рядом в воронке — не озеро.
-        if water.pool.is_some() && self.is_water(water.cell) {
-            return pool.contains(&water.cell);
-        }
-        let inside = |cell: &Cell| zones.iter().any(|zone| zone.contains(cell.x, cell.y));
-        pool.iter().any(inside)
+        water.is_some_and(|water| water.lake.is_none() && water.owner.is_some())
     }
 
     /// Запись своего пруда. Нет её — завести: в новом пруду пусто.
     fn pond_of(&mut self, cell: Cell, pool: &[Cell], is_sea: bool) -> usize {
-        let sea = Cell {
-            x: cell.x / SEA * SEA,
-            y: 0,
-        };
-        let known = |water: &Water| {
-            let anchored = if is_sea {
-                water.cell == sea
-            } else {
-                pool.contains(&water.cell)
-            };
-            water.lake.is_none() && anchored
-        };
-        // Клетку, по которой пруд узнавали, вычерпали — это всё тот же пруд.
-        let drained = |water: &Water| {
-            let Cell { x, y } = water.cell;
-            let near = |(dx, dy): (i32, i32)| {
-                [1, 2].into_iter().any(|far| {
-                    pool.contains(&Cell {
-                        x: x + dx * far,
-                        y: y + dy * far,
-                    })
-                })
-            };
-            !is_sea
-                && water.lake.is_none()
-                && !self.is_water(water.cell)
-                && SIDES.into_iter().any(near)
-        };
-        let waters = &self.waters.list;
-        let found = waters.iter().position(known);
-        let found = found.or_else(|| waters.iter().position(drained));
-        let i = found.unwrap_or(waters.len());
-        if i == waters.len() {
-            let anchor = if is_sea { sea } else { cell };
+        let found = self.waters.pond(&self.cells, pool, cell);
+        let i = found.unwrap_or(self.waters.list.len());
+        if i == self.waters.list.len() {
+            let anchor = if is_sea { sea_mark(cell) } else { cell };
             self.waters.list.push(Water::empty(anchor));
         }
         let water = &mut self.waters.list[i];
@@ -596,5 +638,61 @@ impl GameWorld {
             water.cell = cell;
         }
         i
+    }
+
+    // ------------------------------------------------------------------ ХОЗЯИН ПРУДА
+
+    /// Чей это пруд, если рыбаку он закрыт (`NetLapse.pond_locked`): ловит в нём тот, кто его оживил, и друзья его
+    /// хозяйства. В своей игре с друзьями — тоже, а когда котик один, хозяев у прудов нет. У соседей по ярмарке пруд
+    /// свой всегда.
+    pub(super) fn pond_keeper(&self, water: &Water, fisher: Option<i64>) -> Option<i64> {
+        let owner = water.owner.filter(|_| water.lake.is_none())?;
+        // Ноль — это хозяин мира, а на сервере хозяина нет.
+        let is_kept = if self.is_served() {
+            owner > 0
+        } else {
+            self.is_open_to_friends()
+        };
+        let is_friend = fisher.is_some_and(|uid| self.may_take(owner, uid));
+        let is_shut = is_fair_neighbor(owner) || is_kept && !is_friend;
+        (fisher != Some(owner) && is_shut).then_some(owner)
+    }
+
+    /// Пруды, которые закрыты котику, чей ход: места в [`Waters::list`] и хозяева. Он один — закрытых нет, а двор
+    /// соседа по ярмарке лапы и так не трогают.
+    pub(super) fn shut_ponds(&self) -> Vec<(usize, i64)> {
+        if !self.is_served() && !self.is_open_to_friends() {
+            return Vec::new();
+        }
+        let ponds = self.waters.list.iter().enumerate();
+        let shut = ponds.filter_map(|(i, water)| {
+            let owner = self.pond_keeper(water, Some(self.uid))?;
+            Some((i, owner))
+        });
+        shut.collect()
+    }
+
+    /// Чей это пруд (`NetLapse.pond_pack`).
+    pub(super) fn pond_words(&self, owner: Option<i64>) -> String {
+        match owner.map_or("", |owner| self.nick_by(owner)) {
+            "" => "Этот пруд доступен только хозяину и его друзьям.".into(),
+            name => format!("Пруд котика {name} доступен только хозяину и его друзьям."),
+        }
+    }
+
+    /// Чем ответить лапам, которые взялись за чужой пруд. В клетке — его вода.
+    pub fn foreign_pond_words(&self, water: Cell) -> String {
+        let shut = self.shut_ponds();
+        let owner = self
+            .waters
+            .keeper(&shut, &self.land.lakes, &self.cells, water);
+        self.pond_words(owner)
+    }
+
+    /// Котик, чей ход, выпустил рыбу в пустой пруд. Хозяева у прудов бывают, только когда играют вместе.
+    pub(super) fn claim_pond(&mut self, i: usize) {
+        if self.is_served() || self.is_open_to_friends() {
+            self.waters.list[i].claim(self.uid);
+        }
     }
 }

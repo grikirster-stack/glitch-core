@@ -100,7 +100,8 @@ pub struct Worm {
 }
 
 const WHITE: Rgba = Rgba::WHITE;
-const LOCKED: Rgba = Rgba::opaque(0x8FA6C4);
+/// Стальной замок: взять отсюда может не каждый.
+pub const LOCKED: Rgba = Rgba::opaque(0x8FA6C4);
 const STASH: Rgba = Rgba::opaque(0xFFC94A);
 const PAPER: Rgba = Rgba::opaque(0xFFF2D8);
 const INK: Rgba = Rgba::opaque(0x6A5646);

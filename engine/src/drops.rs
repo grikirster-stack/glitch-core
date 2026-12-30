@@ -61,6 +61,8 @@ pub struct Drop {
     pub pin: Option<(i32, i32)>,
     /// Сундук, из которого её взял раздатчик: так кормушка узнаёт, кто её кормит. Файл этого не помнит.
     pub(crate) chest: Option<Cell>,
+    /// Котик, которого она ждёт: её положила на землю его постройка, пока его не было на сервере. Ноль — берёт любой.
+    pub kept_for: i64,
     /// Которой по счёту появилась в этом мире.
     number: u32,
     /// Сколько секунд вещь уже летит к герою.
@@ -81,6 +83,9 @@ pub enum Event {
     /// Срок вышел.
     Crumbled(Vec2),
 }
+
+/// Кому отдадут вещь, которая ждёт этого котика: ему и тем, с кем он делит хозяйство. `None` — любому.
+pub type Heirs = (i64, Option<Vec<i64>>);
 
 /// Кому вещи идут в лапы.
 pub struct Taker<'a> {
@@ -183,6 +188,28 @@ impl Drops {
         })
     }
 
+    /// Последняя появившаяся вещь ждёт этого котика (`ItemEntity.wait_for`): другим в лапы не идёт, и срока у неё нет.
+    /// Ноль — никого не ждёт.
+    pub(crate) fn hold_last(&mut self, uid: i64) {
+        let last = self.list.len() - 1;
+        if uid != 0 {
+            (self.list[last].kept_for, self.list[last].keeps) = (uid, true);
+            self.limit_kept(last);
+        }
+    }
+
+    /// Вещи этого котика больше никого не ждут. Лежащие складываются с такими же рядом.
+    pub(crate) fn release(&mut self, uid: i64) {
+        for i in 0..self.list.len() {
+            if self.list[i].kept_for == uid {
+                self.list[i].kept_for = 0;
+                if self.list[i].pile.take().is_some() {
+                    self.settle(i, self.list[i]);
+                }
+            }
+        }
+    }
+
     /// Звёздочка воткнулась в клетку. Торчит их немного: лишняя, самая старая, рассыпается.
     pub(crate) fn stick(&mut self, stack: Stack, at: Vec2, cell: (i32, i32)) {
         let pinned = |drop: &Drop| drop.pin.is_some();
@@ -210,10 +237,16 @@ impl Drops {
         piles.any(|drop| drop.pile.is_some_and(|(x, y)| fits(x, y)))
     }
 
-    /// Место в списке у кучки таких вещей в этой клетке.
-    pub(crate) fn pile(&self, item: Item, cell: (i32, i32)) -> Option<usize> {
+    /// Место в списке у кучки таких вещей в этой клетке. Кучек там бывает несколько: у каждого, кого они ждут, своя.
+    pub(crate) fn pile(
+        &self,
+        item: Item,
+        cell: (i32, i32),
+        fits: impl Fn(&Drop) -> bool,
+    ) -> Option<usize> {
+        let is_here = |drop: &Drop| drop.stack.item == item && drop.pile == Some(cell);
         let mut drops = self.list.iter();
-        drops.position(|drop| drop.stack.item == item && drop.pile == Some(cell))
+        drops.position(|drop| is_here(drop) && fits(drop))
     }
 
     /// Забрать столько вещей из кучки с этим местом. Пустая исчезает.
@@ -239,14 +272,28 @@ impl Drops {
         number
     }
 
-    /// Один шаг игры, после хода героев.
-    pub fn step(&mut self, catalog: &Catalog, cells: &Cells, takers: &mut [Taker], dt: f64) {
+    /// Один шаг игры, после хода героев. `heirs` — кому отдадут вещи, которые кого-то ждут. В ответе — кто подошёл к
+    /// такой вещи зря и кого она ждёт.
+    pub fn step(
+        &mut self,
+        catalog: &Catalog,
+        cells: &Cells,
+        takers: &mut [Taker],
+        heirs: &[Heirs],
+        dt: f64,
+    ) -> Vec<(usize, i64)> {
         self.events.clear();
+        let mut refused = Vec::new();
         let tiles = cells.tiles();
         let space = &Space { catalog, tiles };
         for i in 0..self.list.len() {
             let mut drop = self.list[i];
-            match drop.live(space, cells.revision(), takers, None, dt) {
+            let owners = heirs.iter().find(|(uid, _)| *uid == drop.kept_for);
+            let owners = owners.and_then(|(_, owners)| owners.as_deref());
+            if let Some(who) = owners.and_then(|owners| drop.refuses(takers, owners)) {
+                refused.push((who, drop.kept_for));
+            }
+            match drop.live(space, cells.revision(), takers, owners, dt) {
                 Fate::Crumbled => {
                     self.events.push(Event::Crumbled(drop.position));
                     self.list[i].stack = Stack::EMPTY;
@@ -260,6 +307,7 @@ impl Drops {
             }
         }
         self.list.retain(|drop| !drop.stack.is_empty());
+        refused
     }
 
     /// Шаг мешка погибшего. Он падает и летит к котику, как вещь, но в кучки не ложится. Из него
@@ -339,14 +387,17 @@ impl Drops {
         }
     }
 
-    /// Вещь легла: складывается с такой же кучкой рядом или начинает свою.
+    /// Вещь легла: складывается с такой же кучкой рядом или начинает свою. Та, что ждёт хозяина, — только со своими:
+    /// иначе она стала бы ничьей, стоило бросить рядом такую же.
     fn settle(&mut self, i: usize, mut drop: Drop) {
         if drop.stack.dna == 0 {
             let (x, y) = cell_of(drop.position);
             let close = |at: i32, to: i32| (at - to).abs() <= MERGE;
             let piles = self.list.iter_mut().enumerate().filter(|(k, other)| {
                 let near = |(px, py)| close(px, x) && close(py, y);
-                *k != i && other.stack.item == drop.stack.item && other.pile.is_some_and(near)
+                let is_same =
+                    other.stack.item == drop.stack.item && other.kept_for == drop.kept_for;
+                *k != i && is_same && other.pile.is_some_and(near)
             });
             match piles.min_by_key(|(_, other)| other.pile.map(|(px, py)| (py, px))) {
                 Some((_, pile)) => {
@@ -409,12 +460,7 @@ impl Drop {
         if let Some(who) = near {
             let Taker { hero, traits, .. } = &takers[who];
             let away = self.position.distance_to(hero.position);
-            // За воткнувшейся вещью надо подойти.
-            let reach = match self.pin {
-                Some(_) => STAR_PICK_DIST,
-                None => MAGNET * traits.magnet,
-            };
-            if self.pull.is_none() && self.delay <= 0. && away < reach {
+            if self.pull.is_none() && self.delay <= 0. && away < self.reach(traits) {
                 self.pull = Some(0.);
                 self.pin = None;
                 self.lift();
@@ -458,6 +504,24 @@ impl Drop {
             }
         }
         best.map(|(_, who)| who)
+    }
+
+    /// Издалека ли она летит к такому котику. За воткнувшейся вещью надо подойти.
+    fn reach(&self, traits: &Traits) -> f64 {
+        match self.pin {
+            Some(_) => STAR_PICK_DIST,
+            None => MAGNET * traits.magnet,
+        }
+    }
+
+    /// Кто подошёл к ней зря: из тех, кому можно, рядом нет никого, а ждёт она не его.
+    fn refuses(&self, takers: &[Taker], owners: &[i64]) -> Option<usize> {
+        if self.wanted_by(takers, Some(owners)).is_some() {
+            return None;
+        }
+        let near = self.wanted_by(takers, None)?;
+        let Taker { hero, traits, .. } = &takers[near];
+        (self.position.distance_to(hero.position) < self.reach(traits)).then_some(near)
     }
 
     /// Сколько секунд вещь живёт и сколько из них под конец мигает.

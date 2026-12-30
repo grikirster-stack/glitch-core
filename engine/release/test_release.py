@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import tarfile
 import tempfile
+import tomllib
 import unittest
 import unittest.mock
 import zipfile
@@ -167,16 +168,61 @@ class Files(unittest.TestCase):
         for job in ["look", "sign"]:
             self.assertTrue(f"{job} game com.glitchcore.game\n" in workflow, job)
 
+    def test_our_worlds_go_into_the_channel_without_a_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            news = Path(folder) / "rust.json"
+            make(Path(folder))
+            before = json.loads(news.read_text("utf-8"))
+            self.assertNotIn("worlds", before)
+            worlds = [{"id": "murgrad", "addr": "a-b.tun.ply.gg:51164"}, {"id": "nova", "title": "Нова", "addr": "10.0.0.7:1"}]
+            for listed in (worlds, worlds[:1], []):
+                known = Path(folder) / "worlds.json"
+                known.write_text(json.dumps({"format": release.WORLDS_FORMAT, "worlds": listed}), "utf-8")
+                with unittest.mock.patch.object(release, "WORLDS", known):
+                    release.tell_worlds(argparse.Namespace(channel=news))
+                # Версия и файлы — прежние.
+                self.assertEqual(json.loads(news.read_text("utf-8")), {**before, "worlds": listed})
+            news.write_text(json.dumps({**before, "channel": "stable"}), "utf-8")
+            with self.assertRaises(SystemExit):
+                release.tell_worlds(argparse.Namespace(channel=news))
+
+    def test_a_wrong_world_does_not_reach_the_players(self):
+        good = {"id": "murgrad", "addr": "a.b:1"}
+        for wrong in ([{**good, "id": "Мурград"}], [{**good, "id": ""}], [{"addr": "a.b:1"}], [good, good],
+                      [{"id": "murgrad"}], [{**good, "addr": "a.b"}], [{**good, "addr": ":1"}], [{**good, "addr": "a b:1"}],
+                      [{**good, "addr": "a.b:0"}], [{**good, "addr": "a.b:65536"}], [{**good, "addr": "a.b:имя"}],
+                      [{"id": f"w{i}", "addr": "a.b:1"} for i in range(release.MOST_WORLDS + 1)], {"murgrad": "a.b:1"}):
+            with self.assertRaises(ValueError, msg=wrong):
+                release.read_worlds(json.dumps({"format": release.WORLDS_FORMAT, "worlds": wrong}))
+        with self.assertRaises(ValueError):
+            release.read_worlds(json.dumps({"format": "glitch-servers/2", "worlds": []}))
+
+    def test_our_worlds_are_the_ones_the_game_and_the_server_know(self):
+        """Адрес берут из панели туннелей, и опечатку в нём заметят только игроки. Тот же адрес записан в настройках
+        наших серверов."""
+        listing = ENGINE / "client" / "src" / "title" / "lobby" / "worlds_list.rs"
+        code = listing.read_text("utf-8")
+        self.assertIn(f'const FORMAT: &str = "{release.WORLDS_FORMAT}";', code)
+        self.assertIn(f"const LIMIT: usize = {release.MOST_WORLDS};", code)
+        cards = (listing.with_suffix("") / "postcards.rs").read_text("utf-8")
+        known = set(re.findall(r'\bid: "(\w+)"', cards))
+        self.assertIn("murgrad", known)
+        servers = tomllib.loads((ENGINE.parent / "tools" / "server" / "constellation.toml").read_text("utf-8"))
+        public = {world["id"]: world["public"] for world in servers["worlds"]}
+        for world in release.read_worlds(release.WORLDS.read_text("utf-8")):
+            self.assertTrue(world["id"] in known or world.get("title"), f"{world['id']}: игра его не знает, нужен title")
+            self.assertEqual(world["addr"], public.get(world["id"], world["addr"]), world["id"])
+
     def test_the_game_and_the_release_speak_about_the_same_things(self):
         """Адрес и вид файла канала, имя программы: их знают и игра, и выпуск."""
         client = ENGINE / "client" / "src"
         update = (client / "update.rs").read_text("utf-8")
         self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', update)
         address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', update)[1]
-        workflow = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
         tag, name = address.rsplit("/", 2)[1:]
-        self.assertIn(f"CHANNEL_TAG: {tag}\n", workflow)
-        self.assertIn(f"--channel {name}", workflow)
+        steps = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
+        for line in [f"CHANNEL_TAG: {tag}\n", f"--out out --channel {name}", f"release.py worlds --channel {name}"]:
+            self.assertIn(line, steps)
         self.assertIn(f'"linux" => "{release.LINUX_PROGRAM}"', update)
         self.assertIn(f'_ => "{release.PROGRAM}"', update)
         self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)

@@ -1,5 +1,10 @@
 use super::*;
-use crate::title::lobby::{Lobby, Plea, Spot};
+use crate::{
+    scene::Trip,
+    title::lobby::{Lobby, Plea, Spot},
+    update::{channel, Updates},
+    App, Device,
+};
 use mur_glitch_core::world::Input;
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -42,6 +47,56 @@ fn configured_cards_use_server_ports_and_do_not_guess_on_errors() {
     ] {
         assert!(parse(&bad).is_err());
     }
+}
+
+/// Файл канала назвал Мурград и новый мир: у них есть адрес, а остальные три ещё в старой версии.
+#[test]
+fn the_channel_says_which_of_our_worlds_have_moved() {
+    let mut trip = Trip::new("our-worlds", Device::Keys);
+    trip.app.updates = Updates::of("0.94.0", "windows");
+    let folder = trip.app.worlds.clone();
+    let tell = |app: &mut App, worlds: Option<&str>| {
+        let news = channel("0.94.0").replacen('{', &format!("{{{}", worlds.unwrap_or_default()), 1);
+        app.web_answered(Some(news.as_bytes()));
+        let cards = Worlds::open(Some(&folder), Vec::new()).cards;
+        let place = |card: &Card| match &card.route {
+            Route::Listed { place, .. } => Some(place.clone()),
+            _ => None,
+        };
+        let name = |card: &Card| card.name(Lang::default()).to_owned();
+        cards
+            .iter()
+            .map(|card| (name(card), place(card)))
+            .collect::<Vec<_>>()
+    };
+    let way = |port| Some(Place::At(SocketAddr::from(([127, 0, 0, 1], port))));
+    let old = |name: &str| (name.to_owned(), None);
+    let paper = ["Мурград", "Космосклон", "Резиновый лес", "Заводной двор"];
+    let nobody: Vec<_> = paper.into_iter().map(old).collect();
+    assert_eq!(tell(&mut trip.app, None), nobody);
+
+    // Без адреса, без названия и второй раз тот же мир — такие записи пропускаем, остальные остаются.
+    let list = r#""worlds": [{"id": "kosmosklon"}, {"id": "nova", "title": "Нова", "addr": "127.0.0.1:7"},
+        {"id": "murgrad", "addr": "127.0.0.1:5"}, {"id": "luna", "addr": "127.0.0.1:8"}, 7,
+        {"id": "murgrad", "addr": "127.0.0.1:6"}], "#;
+    let mut moved = nobody.clone();
+    moved[0].1 = way(5);
+    moved.push(("Нова".into(), way(7)));
+    assert_eq!(tell(&mut trip.app, Some(list)), moved);
+
+    // Сети нет или ответил кто-то другой: миры помним с прошлого раза.
+    for body in [None, Some(&b"<html>"[..])] {
+        trip.app.web_answered(body);
+        assert_eq!(Worlds::open(Some(&folder), Vec::new()).cards.len(), 5);
+    }
+    // Список взрослого главнее, а убрал он его — снова наши.
+    let own = folder.join(LIST);
+    let mine = r#"{"format":"glitch-servers/1","worlds":[{"id":"home","title":"Дом","addr":"127.0.0.1"}]}"#;
+    fs::write(&own, mine).unwrap();
+    assert_eq!(Worlds::open(Some(&folder), Vec::new()).cards.len(), 1);
+    fs::remove_file(own).unwrap();
+    // Мир вернулся на Godot — и карточка говорит об этом, как раньше.
+    assert_eq!(tell(&mut trip.app, None), nobody);
 }
 
 #[test]

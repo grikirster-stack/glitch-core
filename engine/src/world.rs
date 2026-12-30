@@ -165,7 +165,7 @@ pub use mission::{
 };
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help};
+pub use now::{Calls, Card, Desk, Help, StoryAct};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -306,16 +306,13 @@ pub struct Input {
     pub busy: bool,
 }
 
-/// Мешок погибшего героя или вещь, которая на сервере ждала одного игрока. Кучек они не
-/// образуют, а в остальном это обычные вещи.
+/// Мешок погибшего героя. Кучек мешки не образуют, а в остальном это обычные вещи.
 #[derive(Clone, Debug, PartialEq, State)]
 pub struct Loot {
     pub drop: Drop,
     /// Что в мешке и чей он. Первые минуты он ждёт хозяина, а потом и без хозяина отдаст всё любому.
     pub bag: Vec<Stack>,
     pub bag_owner: Option<i64>,
-    /// Ждёт этого игрока. 0 — берёт любой.
-    pub kept_for: i64,
 }
 
 impl Loot {
@@ -329,20 +326,19 @@ impl Loot {
         drop.keeps = !saved.flag("despawn", true);
         drop.delay = saved.float("pickup_delay", 0.0);
         (drop.thrown, drop.thrower) = (saved.flag("dropped", false), ANYONE);
+        drop.kept_for = number("kept_for").max(0);
         let bag = saved.list("bag").iter().map(self::stack);
         Self {
             drop,
             bag: bag.flat_map(factory::recycle).collect(),
             bag_owner: Some(number("bag_owner")).filter(|&owner| owner != 0),
-            kept_for: number("kept_for").max(0),
         }
     }
 
     /// Кому одному он сейчас отдаст вещи. `None` — любому.
     fn waits_for(&self) -> Option<i64> {
         let owner = self.bag_owner;
-        let owner = owner.filter(|_| self.drop.age < MP_BAG_OWNER_LOCK);
-        Some(self.kept_for).filter(|&uid| uid != 0).or(owner)
+        owner.filter(|_| self.drop.age < MP_BAG_OWNER_LOCK)
     }
 }
 
@@ -891,7 +887,7 @@ impl GameWorld {
                 let at = thing.drop.position.offset(4.0 * f64::from(i), 0.0);
                 world.drops.spill(part, at, thing.drop.keeps);
             }
-            let number = if thing.bag.is_empty() && thing.kept_for == 0 {
+            let number = if thing.bag.is_empty() {
                 world.drops.restore(thing.drop)
             } else {
                 world.drops.enroll(&mut thing.drop);
@@ -1347,6 +1343,7 @@ impl GameWorld {
     /// выпало на этом шаге.
     fn move_things(&mut self, lying: usize, sacks: usize) {
         let fresh = self.drops.list.split_off(lying);
+        let heirs = self.heirs();
         let Self {
             drops,
             catalog,
@@ -1364,8 +1361,12 @@ impl GameWorld {
             bag,
             traits,
         };
-        drops.step(catalog, cells, &mut mates::takers(own, mates), STEP);
+        let mut takers = mates::takers(own, mates);
+        let refused = drops.step(catalog, cells, &mut takers, &heirs, STEP);
         self.drops.list.extend(fresh);
+        for (who, owner) in refused {
+            self.tell_waiting(who, owner);
+        }
         self.each_cat(|world| {
             world.open_boxes();
             world.find_sky_note();
@@ -1550,6 +1551,7 @@ impl GameWorld {
         let soiled = self.rinse_cells();
         let yards = self.yards();
         let yard = |x, y| yards.owner(Cell { x, y }).is_some();
+        let (shut, waters, lakes) = (self.shut_ponds(), &self.waters, &self.land.lakes);
         let mut land = Land {
             workshop: self.is_workshop(),
             catalog: &self.catalog,
@@ -1561,6 +1563,7 @@ impl GameWorld {
             yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),
+            pond: &|cells, x, y| waters.keeper(&shut, lakes, cells, Cell { x, y }).is_some(),
         };
         let (hero, bag, paws) = (&mut self.hero, &mut self.bag, &mut self.paws);
         let done = act(&mut land, hero, bag, paws, &self.traits);

@@ -15,6 +15,10 @@ const LOST: f64 = 75.0;
 const SHIFT: f64 = 20.0;
 /// С такой громкости он уже совсем рядом.
 const HOT: u32 = PAL_LOUDEST - 1;
+const SEEK: &str = "Найди, кто стучит";
+const LISTEN: &str = "Прислушайся: чем ближе, тем громче";
+const BRING: &str = "Вези колокольчик домой";
+const ABOARD: &str = "Садись в котолёт: он заправлен и ждёт";
 
 /// Что карточка помнит о поисках: какой стук слышали в прошлый раз и откуда.
 #[derive(Debug, Default)]
@@ -48,7 +52,7 @@ impl GameWorld {
             .as_ref()
             .map(|pal| (pal.body(), pal.beats(), pal.sought()))
         else {
-            return Card::new("Найди, кто стучит", Item::GARLAND, None);
+            return Card::new(SEEK, Item::GARLAND, None);
         };
         let away = self.hero.position.distance_to(at);
         let loud = self.pal_loudness();
@@ -64,10 +68,10 @@ impl GameWorld {
             _ if is_lost => "Кажется, вон там!",
             Some(true) => "Теплее! Иди дальше",
             Some(false) => "Холоднее… Поверни обратно",
-            None => "Прислушайся: чем ближе, тем громче",
+            None => LISTEN,
         };
         let place = is_lost.then_some(at);
-        let card = Card::new("Найди, кто стучит", Item::GARLAND, place).told(detail);
+        let card = Card::new(SEEK, Item::GARLAND, place).told(detail);
         Card {
             counter: "Громкость",
             ..card.counted(loud, PAL_LOUDEST)
@@ -130,7 +134,18 @@ impl GameWorld {
             return self.rocket_card();
         }
         let door = self.voyage.rocket.as_ref().map(Rocket::hatch);
-        let card = Card::new("Вези колокольчик домой", Item::GARLAND, door);
-        card.told("Садись в котолёт: он заправлен и ждёт")
+        Card::new(BRING, Item::GARLAND, door).told(ABOARD)
+    }
+
+    /// То же для страницы истории: она только смотрит и о поисках ничего не помнит. `None` — мы не на звезде.
+    pub(super) fn pal_card(&self) -> Option<Card> {
+        let pal = self.pal.as_ref()?;
+        let card = |text, detail| Card::new(text, Item::GARLAND, None).told(detail);
+        Some(match pal.is_friend {
+            true if self.afar.phase == crate::world::StarPhase::Found => card(BRING, ABOARD),
+            true => card("Лети домой", ABOARD),
+            false if pal.is_met() => self.wish_card(pal.temper),
+            false => card(SEEK, LISTEN),
+        })
     }
 }

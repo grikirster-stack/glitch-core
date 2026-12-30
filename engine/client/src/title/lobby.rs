@@ -19,6 +19,7 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
+pub(crate) use worlds_list::remember as remember_worlds;
 use worlds_list::Worlds;
 
 /// Миров на странице. Дома столько разом и не откроют.

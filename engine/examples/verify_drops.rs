@@ -172,7 +172,7 @@ fn main() {
                 bag: &mut bag,
                 traits: &traits,
             };
-            drops.step(&catalog, &cells, &mut [taker], 1. / 60.);
+            drops.step(&catalog, &cells, &mut [taker], &[], 1. / 60.);
             let mut gone = 0;
             for event in &drops.events {
                 let name = match event {

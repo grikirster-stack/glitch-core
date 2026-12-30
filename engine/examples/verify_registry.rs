@@ -262,6 +262,7 @@ fn press(world: &mut GameWorld, place: Cell) -> Vec<String> {
         yard: &|_, _| false,
         vent: &|_, _| false,
         soiled: &|_, _| false,
+        pond: &|_, _, _| false,
     };
     let (hero, bag) = (&mut world.hero, &mut world.bag);
     paws.step(&mut land, hero, bag, &Traits::default(), hands, STEP);

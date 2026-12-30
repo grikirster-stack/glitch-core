@@ -2,7 +2,7 @@
 //! дну боком. Озёра заселены по сиду мира, а в своём пруду рыбок видно столько, сколько их в запасе.
 //! Над водой, у которой не стоит удочка, висит табличка запаса: «8/12».
 
-use super::{GameWorld, Water, SPREAD, STEP};
+use super::{flood, GameWorld, Water, SPREAD, STEP};
 use crate::{
     body::{cell_of, center, TILE},
     cells::WATER_FULL,
@@ -382,7 +382,7 @@ impl GameWorld {
             if !is_pond {
                 continue;
             }
-            let pool = self.flood(water.cell);
+            let pool = flood(&self.cells, water.cell);
             if pool.len() >= SPREAD || rods.iter().any(|rod| pool.contains(rod)) {
                 continue;
             }
@@ -404,7 +404,11 @@ impl GameWorld {
                 && self.is_water(cell)
                 && self.lake_at(cell, 0).is_none()
                 && !ponds.iter().any(|(pool, _)| pool.contains(&cell));
-            let pool = if is_new { self.flood(cell) } else { vec![] };
+            let pool = if is_new {
+                flood(&self.cells, cell)
+            } else {
+                vec![]
+            };
             if is_new && pool.len() < SPREAD {
                 ponds.push((pool, fish.min(SHOWN)));
             }
