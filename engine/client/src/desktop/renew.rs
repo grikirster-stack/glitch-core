@@ -2,7 +2,8 @@
 //!
 //! Запущенную программу Windows не даёт ни стереть, ни переписать, а переименовать даёт. Поэтому старая становится
 //! `….old.exe`, новая — на её место, и ярлык со значком ведут туда же, куда и раньше. Остатки убирает следующий запуск.
-use super::web;
+//! На Linux всё так же, только без `.exe`.
+use crate::system::web;
 use mur_episode::Package;
 use std::{
     env, fs, io,
@@ -34,19 +35,28 @@ impl Place {
         (!is_temporary).then_some(Self(program))
     }
 
-    /// Сосед программы: `mur-glitch.new.exe`.
-    fn beside(&self, end: &str) -> PathBuf {
-        self.0.with_extension(end)
+    /// Сосед программы: `mur-glitch.new.exe`, а на Linux `mur-glitch.new`.
+    fn beside(&self, kind: &str) -> PathBuf {
+        if cfg!(windows) {
+            return self.0.with_extension(format!("{kind}.exe"));
+        }
+        let mut path = self.0.clone().into_os_string();
+        path.push(format!(".{kind}"));
+        path.into()
     }
 
     /// Положить новую программу рядом. Пока она не записана целиком, старую не трогаем.
     fn put(&self, program: &[u8]) -> io::Result<()> {
-        let new = self.beside("new.exe");
+        let new = self.beside("new");
         let written = fs::write(&new, program).and_then(|()| {
             let kept = fs::read(&new)?;
-            (kept == program)
-                .then_some(())
-                .ok_or_else(|| io::Error::other("Записалось не то"))
+            if kept != program {
+                return Err(io::Error::other("Записалось не то"));
+            }
+            // Запускать новую можно ровно тем же, кому и старую.
+            #[cfg(unix)]
+            fs::set_permissions(&new, fs::metadata(&self.0)?.permissions())?;
+            Ok(())
         });
         if written.is_err() {
             let _ = fs::remove_file(new);
@@ -56,7 +66,7 @@ impl Place {
 
     /// Поменять программы местами. Не вышло — старая остаётся на своём месте.
     pub fn swap(&self) -> io::Result<()> {
-        let (new, old) = (self.beside("new.exe"), self.beside("old.exe"));
+        let (new, old) = (self.beside("new"), self.beside("old"));
         // Без новой программы и начинать нечего.
         fs::metadata(&new)?;
         fs::rename(&self.0, &old)?;
@@ -77,7 +87,7 @@ impl Place {
 
     /// Убрать остатки прошлого обновления. Старая программа могла ещё не закрыться — подождём её в стороне от игры.
     pub fn tidy(&self) {
-        let (new, old) = (self.beside("new.exe"), self.beside("old.exe"));
+        let (new, old) = (self.beside("new"), self.beside("old"));
         let age = |path: &Path| {
             let written = fs::metadata(path).and_then(|info| info.modified()).ok()?;
             SystemTime::now().duration_since(written).ok()
@@ -136,12 +146,19 @@ fn bring(package: &Package, place: &Place, news: &Sender<News>) -> Option<()> {
 mod tests {
     use super::*;
 
+    /// Как зовутся программа и две её соседки: новая и прежняя.
+    const NAMES: [&str; 3] = if cfg!(windows) {
+        ["Мур Глитч.exe", "Мур Глитч.new.exe", "Мур Глитч.old.exe"]
+    } else {
+        ["Мур Глитч", "Мур Глитч.new", "Мур Глитч.old"]
+    };
+
     /// Своя папка с «программой», которую обновляем.
     fn place(name: &str) -> (PathBuf, Place) {
         let folder = env::temp_dir().join(format!("mur-renew-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
-        let program = folder.join("Мур Глитч.exe");
+        let program = folder.join(NAMES[0]);
         fs::write(&program, "старая").unwrap();
         (folder, Place(program))
     }
@@ -160,12 +177,12 @@ mod tests {
         let (folder, place) = place("swap");
         // Новой ещё нет: старая на месте.
         assert!(place.swap().is_err());
-        assert_eq!(names(&folder), ["Мур Глитч.exe"]);
+        assert_eq!(names(&folder), NAMES[..1]);
         place.put("новая".as_bytes()).unwrap();
         assert_eq!(fs::read_to_string(&place.0).unwrap(), "старая");
         place.swap().unwrap();
         assert_eq!(fs::read_to_string(&place.0).unwrap(), "новая");
-        assert_eq!(names(&folder), ["Мур Глитч.exe", "Мур Глитч.old.exe"]);
+        assert_eq!(names(&folder), [NAMES[0], NAMES[2]]);
         // И ещё раз, пока прошлая старая не убрана.
         place.put("ещё новее".as_bytes()).unwrap();
         place.swap().unwrap();
@@ -177,7 +194,7 @@ mod tests {
             }
             thread::sleep(Duration::from_millis(20));
         }
-        assert_eq!(names(&folder), ["Мур Глитч.exe"]);
+        assert_eq!(names(&folder), NAMES[..1]);
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -186,7 +203,7 @@ mod tests {
         let (folder, place) = place("tidy");
         place.put("новая".as_bytes()).unwrap();
         place.tidy();
-        assert_eq!(names(&folder), ["Мур Глитч.exe", "Мур Глитч.new.exe"]);
+        assert_eq!(names(&folder), NAMES[..2]);
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -194,16 +211,28 @@ mod tests {
     #[test]
     fn a_running_program_gives_up_its_place() {
         let (folder, _) = place("running");
-        let shell = PathBuf::from(env::var_os("ComSpec").unwrap());
-        let place = Place(folder.join("cmd.exe"));
+        let (shell, wait): (_, &[&str]) = if cfg!(windows) {
+            (env::var_os("ComSpec").unwrap(), &["/d", "/c", "set /p x="])
+        } else {
+            ("/bin/sh".into(), &["-c", "read x"])
+        };
+        let place = Place(folder.join("shell.exe"));
         fs::copy(&shell, &place.0).unwrap();
         // Ждёт строку на входе и живёт, пока вход не закроют.
-        let mut old = Command::new(&place.0)
-            .args(["/d", "/c", "set /p x="])
+        let mut program = Command::new(&place.0);
+        program
+            .args(wait)
             .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
+            .stdout(std::process::Stdio::null());
+        // Соседний тест мог запускать своё как раз в миг записи. Тогда Linux ещё считает файл недописанным.
+        let mut old = loop {
+            match program.spawn() {
+                Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                old => break old.unwrap(),
+            }
+        };
         assert!(
             fs::write(&place.0, "поверх").is_err(),
             "запущенную программу не переписать"
@@ -211,7 +240,9 @@ mod tests {
         place.put(&fs::read(&shell).unwrap()).unwrap();
         place.swap().unwrap();
         assert!(old.try_wait().unwrap().is_none(), "старая ещё работает");
-        assert!(fs::remove_file(place.beside("old.exe")).is_err());
+        // Windows держит её файл, пока она не закроется, а Linux отдаёт сразу.
+        let is_kept = fs::remove_file(place.beside("old")).is_err();
+        assert_eq!(is_kept, cfg!(windows));
         drop(old.stdin.take());
         old.wait().unwrap();
         fs::remove_dir_all(folder).unwrap();

@@ -2,14 +2,17 @@
 mod clipboard;
 mod files;
 mod pads;
-mod renew;
 mod speakers;
-mod web;
+pub mod web;
 
 use super::{App, Client, Size, View};
+use crate::desktop::{
+    self,
+    renew::{self, News, Place},
+    Requests,
+};
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
-use renew::{News, Place};
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
 type Handle = *mut c_void;
@@ -282,7 +285,7 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
 unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io::Result<()> {
     let mut msg: Message = std::mem::zeroed();
     let mut pads = Pads::new();
-    let mut requests = web::Requests::default();
+    let mut requests = Requests::default();
     let mut package = None;
     let mut hidden = false;
     // Слушается игрока только окно впереди.
@@ -352,7 +355,7 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                 if client.app.asks_file() {
                     ReleaseCapture();
                     if let Some(path) = files::pick(window, client.app.file_words()) {
-                        let (file, name) = files::read(&path).unwrap_or_default();
+                        let (file, name) = desktop::read(&path).unwrap_or_default();
                         client.app.receive(&file, &name);
                     }
                     // Пока игрок выбирал, игра стояла.
@@ -379,8 +382,8 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                         News::Ready(done) => client.app.package_ready(done),
                     }
                 }
-                if client.app.asks_restart() {
-                    restart(window, client, place);
+                if client.app.asks_restart() && desktop::restart(client, place) {
+                    PostMessageW(window, WM_CLOSE, 0, 0);
                 }
             }
             WM_CHAR if client.app.writing_sign() => {
@@ -480,7 +483,7 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
             }
             WM_DROPFILES => {
                 let path = files::dropped(msg.key as Handle);
-                let (file, name) = files::read(&path).unwrap_or_default();
+                let (file, name) = desktop::read(&path).unwrap_or_default();
                 client.app.drop_file(&file, &name);
             }
             CAPTURE_LOST if GetCapture() != window => {
@@ -493,22 +496,6 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
             }
         }
     }
-}
-
-/// Поменять программы местами и открыть новую, а эту закрыть.
-unsafe fn restart(window: Handle, client: &mut Client, place: Option<&Place>) {
-    let Some(place) = place else { return };
-    if place.swap().is_err() {
-        return client.app.package_ready(false);
-    }
-    // Новая уже на месте: закрытие игры менять ничего не должно.
-    client.renewed = true;
-    if let Err(error) = place.start() {
-        show_error(&io::Error::other(format!(
-            "Новая игра на месте, но сама не открылась. {error}"
-        )));
-    }
-    PostMessageW(window, WM_CLOSE, 0, 0);
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -584,18 +571,13 @@ pub fn run(
         .with_less_glitch(less_glitch)
         .at_menu();
     if let Some(path) = file {
-        let (file, name) = files::read(&path)?;
+        let (file, name) = desktop::read(&path)?;
         app.receive(&file, &name);
     }
     speakers::start(app.speaker());
     let mut client = Client::new(app);
     let result = window(&mut client, false, place.as_ref());
-    // Новую версию скачали, но перезапускать не стали: в следующий раз откроется уже она.
-    if client.app.has_package() && !client.renewed {
-        if let Some(place) = place {
-            let _ = place.swap();
-        }
-    }
+    desktop::settle(&client, place);
     result
 }
 

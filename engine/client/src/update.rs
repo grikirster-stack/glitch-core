@@ -1,7 +1,7 @@
 //! Новая версия игры: где о ней спросить, что в ответе и куда ведёт «Обновить» (перенос
 //! scripts/core/update_check.gd). Здесь только разбор и порядок шагов: в сеть ходит и браузер открывает система,
-//! кнопку и страницу рисует меню. Игра умеет и больше, чем на Godot: сама качает [`Package`]. На Windows она потом
-//! встаёт на место старой, а на Android отдаёт файл установщику телефона.
+//! кнопку и страницу рисует меню. Игра умеет и больше, чем на Godot: сама качает [`Package`]. На Windows и Linux она
+//! потом встаёт на место старой, а на Android отдаёт файл установщику телефона.
 //!
 //! Каждый выпуск обновляет файл канала (docs/adr/0015-release-channels.md, § 4.4): какая версия последняя, её страница
 //! и файл для каждой системы. `releases/latest` спрашивает версия на Godot, и пока главным выпуском может быть она сама.
@@ -15,8 +15,14 @@ use std::sync::OnceLock;
 const CHANNEL: &str =
     "https://github.com/grikirster-stack/glitch-core/releases/download/rust-channel/rust.json";
 const FORMAT: &str = "glitch-channel/1";
-/// Как зовут программу в архиве для Windows (`engine/release/release.py`).
-pub(crate) const PROGRAM: &str = "mur-glitch.exe";
+/// Как зовут программу в архиве для этой системы (`engine/release/release.py`).
+pub(crate) fn program(system: &str) -> &'static str {
+    match system {
+        "linux" => "mur-glitch",
+        _ => "mur-glitch.exe",
+    }
+}
+
 /// На Android игр две: одна встала рядом с версией на Godot, другая — на её место, с её миром и её пакетом. Телефон считает
 /// их разными, и файл в канале у второй свой.
 const INSTEAD_OF_GODOT: &str = "android-game";
@@ -333,8 +339,9 @@ pub(crate) fn channel(version: &str) -> String {
     format!(
         r#"{{"format": "glitch-channel/1", "channel": "rust", "build": "v{version}",
         "page": "{releases}/tag/v{version}",
-        "files": {{"windows": {}, "android": {}, "android-game": {}}}}}"#,
+        "files": {{"windows": {}, "linux": {}, "android": {}, "android-game": {}}}}}"#,
         file("windows-update.zip"),
+        file("linux.zip"),
         file("android-beside.apk"),
         file("android.apk"),
     )
@@ -385,6 +392,7 @@ mod tests {
         let text = channel("0.94.1");
         for (system, is_instead, end) in [
             ("windows", false, "windows-update.zip"),
+            ("linux", false, "linux.zip"),
             ("android", false, "android-beside.apk"),
             ("android", true, "android.apk"),
         ] {
@@ -403,7 +411,7 @@ mod tests {
             assert_eq!(release.package.as_ref().unwrap().url, link);
         }
         // Файла для этой системы в выпуске нет — ведём на его страницу.
-        let release = read(&text, "linux").unwrap();
+        let release = read(&text, "macos").unwrap();
         assert!(!release.has_file() && release.link().ends_with("/releases/tag/v0.94.1"));
     }
 
