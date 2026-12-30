@@ -84,7 +84,9 @@ impl Scene {
             self.draw_finale(canvas, light, finale);
             return false;
         }
-        if self.phone {
+        if self.strip_top().is_some() {
+            // Полоса станции мир не гасит: котик стоит прямо над ней.
+        } else if self.phone {
             let (wide, tall) = canvas.size;
             canvas.rect(0, 0, wide, tall, PAPER);
         } else {

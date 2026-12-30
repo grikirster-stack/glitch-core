@@ -1535,7 +1535,6 @@ pub fn things(world: &GameWorld) -> Variant {
         drop,
         bag: Vec::new(),
         bag_owner: None,
-        kept_for: 0,
     });
     let mut all: Vec<_> = common
         .chain(world.loot.iter().cloned())
@@ -1563,7 +1562,7 @@ fn thing(loot: &Loot) -> String {
         loot.bag_owner.unwrap_or(0),
         bag.join("; "),
         drop.thrown,
-        loot.kept_for
+        drop.kept_for
     )
 }
 

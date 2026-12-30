@@ -623,6 +623,9 @@ impl GameWorld {
             let item = chest.slots[free].take(1).item;
             let chest = self.buildings[n].cell;
             dispenser.last = Some(self.toss_ahead(cell, dir, item, chest));
+            if !self.gives_away(i, n, dispenser.gift) {
+                self.hold_last(i, Some(n));
+            }
             dispenser.waits = None;
             (dispenser.empty, dispenser.locked) = (false, false);
             self.hear_at(cell, Sound::Craft, -8.0, 1.3);

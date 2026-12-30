@@ -9,6 +9,7 @@ pub(super) mod post;
 mod shop;
 pub(super) mod siege;
 pub(super) mod sights;
+mod universe;
 pub(super) mod words;
 mod worlds;
 
@@ -16,6 +17,7 @@ pub use flight::{Hitch, FLIGHT};
 pub use post::{lot, Barter, Letter, Load, Pay, Trade, ASKS, GIVES};
 pub use siege::{Siege, Watch};
 pub use sights::{Guide, Offer as SightOffer, Sighting, Spot};
+pub use universe::{Common, Park, Traveler};
 pub use worlds::{Arrival, Departure, Shut, Sister, WorldId};
 
 use super::{cell, Building, GameWorld, Memo, STEP};
@@ -771,7 +773,12 @@ impl GameWorld {
     /// Мир на сервере никуда не улетает: на земле остаются другие котики и их дома. Соседних миров у него нет, поэтому
     /// котолёт облетает планету с теми, кто сел в кабину, и садится на ту же площадку.
     pub fn laps(&self) -> bool {
-        self.takes_riders() && !self.flies_out()
+        self.is_alone() && !self.flies_out()
+    }
+
+    /// Этот край у сервера один: в другие отсюда не попасть. У вселенной они есть.
+    pub fn is_alone(&self) -> bool {
+        self.takes_riders() && !self.is_universe
     }
 
     /// Летит ли котик, чей ход. На сервере полёт видят только те, кто в кабине.

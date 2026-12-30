@@ -409,6 +409,10 @@ impl Scene {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let status = words::status(&self.world, building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
+        // Семёрка отвечает: новый сигнал подождёт, и забирать ядро незачем.
+        if building.kind == Machine::RainbowCore && self.world.rainbow.concert.is_some() {
+            return status.map(|words| vec![words]);
+        }
         if self.by_touch()
             && target.is_some_and(|t| t.deed == Deed::Launch)
             && self.world.rainbow.hold.is_none()
@@ -643,6 +647,13 @@ impl Scene {
         }
         for event in &world.paws.events {
             let words = match *event {
+                paws::Event::Refused {
+                    cell: (x, y),
+                    why: paws::Refusal::Pond,
+                } => {
+                    add(world.foreign_pond_words(Cell { x, y }));
+                    None
+                }
                 paws::Event::Refused { why, .. } => {
                     let has_flask = world.bag.selected_stack().item == Item::FLASK;
                     Some(if has_flask {

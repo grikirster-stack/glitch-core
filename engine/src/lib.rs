@@ -130,6 +130,7 @@ pub mod deflate;
 pub mod godot;
 pub mod keymap;
 pub mod legacy_save;
+pub mod passport;
 pub mod profile;
 
 // Первый эпизод и пульт световой почты.

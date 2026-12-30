@@ -1,11 +1,14 @@
-//! «Наши миры»: открытка и состояние известного сервера. Список берём только из папки Rust либо из своей сети.
+//! «Наши миры»: открытка и состояние известного сервера. Куда идти, говорят файл канала, своя сеть или список, который
+//! взрослый положил в папку игры сам.
 mod postcards;
+mod stamp;
 
 use super::{panel, shade, Rect, BORDER, GOLD, LIGHT, MINT, TEXT};
-use crate::{render::Canvas, text, title::land_name, tr::Lang};
-use mur_glitch_core::{chat::clean, godot::Variant, terrain::Biome};
+use crate::{render::Canvas, text, title::land_name, tr::Lang, worlds::write_local};
+use mur_glitch_core::{chat::clean, godot::Variant, passport, terrain::Biome};
 use mur_glitch_net::{Answer, Found, Place, Probe, Search, Udp, SERVER};
 use postcards::{Print, PRINTS};
+pub(super) use stamp::Pass;
 use std::{
     fs::{self, File},
     io::{self, Read},
@@ -13,7 +16,11 @@ use std::{
     path::Path,
 };
 
+/// Список взрослого: есть он — показываем только его.
 const LIST: &str = "rust_worlds.json";
+/// Наши миры из файла канала. Помним их до следующего ответа, чтобы и без него знать, куда идти.
+const OURS: &str = "rust_our_worlds.json";
+const FORMAT: &str = "glitch-servers/1";
 const LIMIT: usize = 12;
 const MAX_BYTES: u64 = 64 * 1024;
 pub(super) const PAGE: usize = 4;
@@ -33,6 +40,8 @@ enum Route {
 }
 
 struct Card {
+    /// Как мир зовётся в своём файле: под этим именем он и в паспорте. Пусто — сервер в своей сети, которого игра не знает.
+    id: String,
     /// Только явно заданные игроком строки: не пропускаем их через словарь игры.
     title: Option<String>,
     about: Option<String>,
@@ -46,6 +55,7 @@ struct Card {
 impl Card {
     fn from_print(print: &'static Print) -> Self {
         Self {
+            id: print.id.into(),
             title: None,
             about: None,
             biome: print.biome,
@@ -147,7 +157,7 @@ impl Card {
         (words, MINT, Some(found.at))
     }
 
-    fn draw(&self, c: &mut Canvas<'_>, rect: Rect, on: bool, held: bool) {
+    fn draw(&self, c: &mut Canvas<'_>, rect: Rect, pass: &Pass, on: bool, held: bool) {
         let (x, y, wide, _) = rect;
         let lang = c.lang;
         let (status, color, _) = self.status(lang);
@@ -165,8 +175,10 @@ impl Card {
             .map(|art| art.each_ref().map(String::as_str))
             .or_else(|| self.print.map(|p| p.rows));
         postcards::paint(c, x + 7, y + 5, self.biome, rows.as_ref(), dim);
+        // Слова до штемпеля не доходят.
+        let stamped = pass.draw(c, rect, &self.id, self.biome);
         let left = x + 114;
-        let room = text::fit(wide - 122);
+        let room = text::fit(wide - 122 - if stamped { stamp::WIDE } else { 0 });
         c.label(left, y + 4, 2, &text::cut(self.name(lang), room / 2), TEXT);
         c.label(
             left,
@@ -227,13 +239,14 @@ fn drawing(world: &Variant) -> Option<Box<[String; postcards::TALL]>> {
 /// Подмножество glitch-servers/1: для знакомого мира хватает id и addr. Плохой список не подменяем другим.
 fn parse(bytes: &str) -> Result<Vec<Card>, &'static str> {
     let doc = Variant::from_json(bytes).ok_or("Не удалось прочитать список миров")?;
-    if doc.text("format", "") != "glitch-servers/1" {
+    if doc.text("format", "") != FORMAT {
         return Err("Незнакомый формат списка миров");
     }
-    let rows = doc
-        .get("worlds")
-        .and_then(Variant::as_array)
-        .ok_or("В списке нет миров")?;
+    let rows = doc.get("worlds").and_then(Variant::as_array);
+    read(rows.ok_or("В списке нет миров")?)
+}
+
+fn read(rows: &[Variant]) -> Result<Vec<Card>, &'static str> {
     if rows.len() > LIMIT {
         return Err("В списке должно быть не больше 12 миров");
     }
@@ -263,6 +276,7 @@ fn parse(bytes: &str) -> Result<Vec<Card>, &'static str> {
             .and_then(Variant::as_str)
             .map(|note| clean(note.trim(), 90).text);
         cards.push(Card {
+            id: id.into(),
             title,
             about,
             biome,
@@ -274,10 +288,55 @@ fn parse(bytes: &str) -> Result<Vec<Card>, &'static str> {
     Ok(cards)
 }
 
+/// Файл канала назвал миры, которые уже на сервере Rust. Кривую запись пропускаем: остальные миры из-за неё не пропадут.
+pub(crate) fn remember(folder: &Path, worlds: &[Variant]) -> io::Result<()> {
+    let mut good = Vec::new();
+    for world in worlds {
+        good.push(world.clone());
+        if read(&good).is_err() {
+            good.pop();
+        }
+    }
+    let mut list = Variant::Nil;
+    list.set("format", Variant::String(FORMAT.into()));
+    list.set("worlds", Variant::Array(good));
+    let list = list.to_json();
+    if fs::read_to_string(folder.join(OURS)).is_ok_and(|known| known == list) {
+        return Ok(());
+    }
+    write_local(folder, OURS, &list)
+}
+
+/// Наши миры. Какого в файле канала нет, тот ещё в старой версии игры.
+fn ours(folder: Option<&Path>) -> Vec<Card> {
+    let known = folder.and_then(|folder| load(&folder.join(OURS)).ok()?);
+    let mut known = known.unwrap_or_default();
+    let mut cards = Vec::new();
+    for print in &PRINTS {
+        let is_this = |card: &Card| card.print.is_some_and(|known| known.id == print.id);
+        cards.push(match known.iter().position(is_this) {
+            Some(i) => known.remove(i),
+            None => Card::from_print(print),
+        });
+    }
+    cards.extend(known);
+    cards
+}
+
+/// Миры, чьи штампы собирают в паспорт: имя в файле мира и название. Соседей по своей сети среди них нет.
+pub(crate) fn our_worlds(folder: &Path) -> Vec<(String, String)> {
+    let own = load(&folder.join(LIST)).unwrap_or_default();
+    let cards = own.unwrap_or_else(|| ours(Some(folder))).into_iter();
+    let named = cards.map(|card| {
+        let title = card.name(Lang::default()).to_owned();
+        (card.id, title)
+    });
+    named.collect()
+}
+
 /// Нет файла — это не ошибка: есть открытки из игры и серверы, которых уже нашёл поиск рядом.
-fn load(folder: &Path) -> Result<Option<Vec<Card>>, &'static str> {
-    let path = folder.join(LIST);
-    let meta = match fs::metadata(&path) {
+fn load(path: &Path) -> Result<Option<Vec<Card>>, &'static str> {
+    let meta = match fs::metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err("Не удалось открыть список миров"),
@@ -316,6 +375,7 @@ fn hear_neighbours(cards: &mut Vec<Card>, nearby: Vec<&Found>) {
             })
         });
         let make = || Card {
+            id: print.map_or("", |print| print.id).into(),
             title: Some(clean(&about.title, 24).text),
             about: None,
             biome: about.biome,
@@ -345,13 +405,22 @@ pub(super) struct Worlds {
 
 impl Worlds {
     pub fn open(folder: Option<&Path>, nearby: Vec<&Found>) -> Self {
-        let (cards, hint, listen) = match folder.map_or(Ok(None), load) {
+        let own = folder.map_or(Ok(None), |folder| load(&folder.join(LIST)));
+        let (cards, hint, listen) = match own {
             Ok(Some(cards)) if cards.is_empty() => (cards, "В списке пока нет миров", false),
             Ok(Some(cards)) => (cards, "Выбери открытку мира в сети", false),
             Ok(None) => {
-                let mut cards = PRINTS.iter().map(Card::from_print).collect();
+                let mut cards = ours(folder);
+                let has_way = cards
+                    .iter()
+                    .any(|card| !matches!(card.route, Route::Postcard));
                 hear_neighbours(&mut cards, nearby);
-                (cards, "Сервер в твоей сети появится здесь сам", true)
+                let hint = if has_way {
+                    "Выбери открытку мира в сети"
+                } else {
+                    "Сервер в твоей сети появится здесь сам"
+                };
+                (cards, hint, true)
             }
             Err(why) => (Vec::new(), why, false),
         };
@@ -425,6 +494,13 @@ impl Worlds {
         at.map(Some).ok_or(words)
     }
 
+    /// Сколько штампов из скольких. Знакомый сервер в своей сети стоит на месте открытки, а незнакомый не в счёт.
+    pub fn passport_line(&self, pass: &Pass) -> String {
+        let worlds = self.cards.iter().map(|card| card.id.as_str());
+        let worlds: Vec<&str> = worlds.filter(|id| !id.is_empty()).collect();
+        passport::line(pass.passport.count(worlds.iter().copied()), worlds.len())
+    }
+
     pub fn pages(&self) -> usize {
         self.cards.len().div_ceil(PAGE).max(1)
     }
@@ -433,8 +509,16 @@ impl Worlds {
         self.page * PAGE..((self.page + 1) * PAGE).min(self.cards.len())
     }
 
-    pub fn draw_card(&self, i: usize, c: &mut Canvas<'_>, rect: Rect, on: bool, held: bool) {
-        self.cards[i].draw(c, rect, on, held);
+    pub fn draw_card(
+        &self,
+        i: usize,
+        c: &mut Canvas<'_>,
+        rect: Rect,
+        pass: &Pass,
+        on: bool,
+        held: bool,
+    ) {
+        self.cards[i].draw(c, rect, pass, on, held);
     }
 }
 

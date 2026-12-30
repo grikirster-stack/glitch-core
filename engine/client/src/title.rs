@@ -23,6 +23,7 @@ use crate::{
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
+pub(crate) use lobby::{our_worlds, remember_worlds};
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,
@@ -921,6 +922,8 @@ impl App {
         let recent = self.profile.recent_ips.first().cloned();
         let mut lobby = Lobby::open(end, recent, &self.worlds);
         lobby.knows_rules = self.profile.knows_rules;
+        lobby.pass.passport = self.profile.passport.clone();
+        lobby.pass.zone = self.zone;
         if let Some(menu) = &mut self.menu {
             (menu.lobby, menu.warning) = (Some(lobby), None);
         }
@@ -1410,15 +1413,11 @@ impl App {
                     };
                     let middle = x + w / 2;
                     if pick == Land {
-                        // Под названием сказано, ждёт ли там история.
-                        let ink = if menu.start == Start::default() {
-                            GOLD
-                        } else {
-                            LIGHT
-                        };
+                        // Под названием сказано, когда там начнётся история.
                         let label = text::cut(&label, text::fit(w - 2 * h));
+                        let tale = lang.text(menu.start.tale()[0]);
                         centered(c, middle, y + 6, 1, &label, TEXT);
-                        centered(c, middle, y + 16, 1, lang.text(menu.start.tale()[0]), ink);
+                        centered(c, middle, y + 16, 1, tale, GOLD);
                     } else {
                         centered(c, middle, y + (h - 7) / 2, 1, &label, TEXT);
                     }

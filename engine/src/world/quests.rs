@@ -374,10 +374,10 @@ impl GameWorld {
         let (item, need) = self.quest(npc, level);
         let have = i64::from(self.bag.count_of(item));
         if have == 0 {
-            return (
-                format!("{} {}", self.villager_hello(npc), self.ask(npc)),
-                talk,
-            );
+            let omen = self.omen(npc).map(String::from);
+            let words =
+                omen.unwrap_or_else(|| format!("{} {}", self.villager_hello(npc), self.ask(npc)));
+            return (words, talk);
         }
         let give = have.min((need - brought).max(0));
         self.bag.remove(item, give as u32);

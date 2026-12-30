@@ -6,7 +6,7 @@ pub(crate) mod tests;
 
 use super::{
     finale::Finale,
-    folk::{draw_name, pose},
+    folk::{draw_name, name_place, pose},
     hud::{DANGER, LINE, PLATE, VEIL},
     knock::Answer,
     now::Area,
@@ -18,19 +18,21 @@ use crate::{
     text::{self, wrap},
 };
 use mur_glitch_core::{
-    campaign::{props, scenery, Chapter, Station},
+    campaign::{props, scenery, Chapter},
     canvas::{self, Rect},
     cat::{self, Mood, Outfit},
     math::Vec2,
     rocket::Hold,
     worker,
-    world::{look_of, Deed, Warning},
+    world::{look_of, name_of, Deed, Warning},
 };
 
 /// Котики в пути: за шаг в пиксель лапки проходят такую долю круга, а стоят они на столько пикселей выше
 /// точки пути.
 const GAIT: f64 = 0.08;
 const PAWS: f64 = -3.;
+/// Высота ступеньки, на которую встаёт имя над соседним.
+const RUNG: f64 = 12.;
 /// Стрелка с обводкой и качанием: столько точек в каждую сторону от острия и вверх.
 const PIN: Rect = Rect::new(-7., -10., 14., 14.);
 /// Высота строк плашки о врагах.
@@ -47,14 +49,6 @@ pub(super) struct Story {
     pub answer: Option<Answer>,
     /// Где котики в пути были шаг назад, куда смотрят и как переставляют лапки.
     party: Vec<(f64, i32, f64)>,
-}
-
-fn name(station: Station) -> &'static str {
-    match station {
-        Station::Ember => "Уголёк",
-        Station::Iva => "Ива",
-        _ => "Тиша",
-    }
 }
 
 impl Scene {
@@ -85,6 +79,7 @@ impl Scene {
         if self.world.is_story() {
             let Story { age, hold, .. } = &self.story;
             scenery::draw(behind, &self.world, hold, *age);
+            scenery::draw_balcony(behind, &self.world);
         }
     }
 
@@ -97,6 +92,7 @@ impl Scene {
         let outfit = Outfit::of(self.world.land.biome);
         sketch.move_to(Vec2::default());
         let mut led = self.story.party.iter();
+        let mut names = Vec::new();
         for cat in props::draw(sketch, &self.world, age) {
             let walk = if cat.is_led { led.next() } else { None };
             let Some(look) = look_of(cat.station) else {
@@ -107,16 +103,22 @@ impl Scene {
             worker::shadow(sketch);
             let pose = pose(facing, stride, age + cat.station as i32 as f64);
             cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
-            if cat.is_led {
-                draw_name(sketch, &self.lang.shout(self.lang.text(name(cat.station))));
+            if let Some(name) = name_of(cat.station).filter(|_| cat.is_led) {
+                let name = self.lang.shout(self.lang.text(name));
+                names.push((cat.at.offset(0., PAWS), name));
             }
+        }
+        for (at, name) in ladder(names) {
+            sketch.move_to(at);
+            draw_name(sketch, &name);
         }
         sketch.move_to(Vec2::default());
     }
 
     /// Стрелки «иди сюда». На имя, метку и облачко того, кто стоит у станции, они не ложатся.
     pub(super) fn draw_pins(&self, sketch: &mut canvas::Canvas, frame: Rect) {
-        if !self.world.is_story() {
+        // К станции, у которой открыта полоса, уже пришли.
+        if !self.world.is_story() || self.strip_top().is_some() {
             return;
         }
         let busy = self.headrooms(frame);
@@ -238,6 +240,23 @@ impl Scene {
         }
         self.now.look_again();
     }
+}
+
+/// Имена котиков в пути. Идут они вплотную, и в ряд имена слились бы в одно слово: тесно — следующее встаёт
+/// ступенькой выше.
+fn ladder(names: Vec<(Vec2, String)>) -> Vec<(Vec2, String)> {
+    let plate = |(at, name): &(Vec2, String)| name_place(name).moved(*at);
+    let mut rungs: Vec<(Vec2, String)> = Vec::new();
+    for mut name in names {
+        while rungs
+            .iter()
+            .any(|other| plate(other).grow(1.).intersects(plate(&name)))
+        {
+            name.0 = name.0.offset(0., -RUNG);
+        }
+        rungs.push(name);
+    }
+    rungs
 }
 
 /// Надпись станции посреди строки: с маленькой буквы.

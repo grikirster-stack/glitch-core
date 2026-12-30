@@ -42,6 +42,8 @@ const WORLDS: u64 = 10;
 /// Пакетов за шаг и дел одного друга за ход. Остальные подождут следующего.
 const POST: usize = 256;
 const DEEDS: usize = 16;
+/// На бегу лишний ввод снимаем раз в столько ходов.
+const STUMBLE: u32 = 4;
 /// Больше стольких дел в очереди не бывает у честной игры.
 const QUEUE: usize = 1024;
 /// Ключ отпечатка тайны. Он открыт: прячет тайну сам хэш, а в файле сервера лежит отпечаток, не тайна.
@@ -81,6 +83,11 @@ struct Friend {
     /// Ввод, который ещё не попал в ход, и последний из попавших.
     waiting: VecDeque<Press>,
     last: Press,
+    /// Сколько ходов подряд ввода не было, и котик делал то же, что раньше.
+    owed: usize,
+    /// Сколько присланного потом ушло в счёт этих ходов и что в нём нажимали лапы.
+    made_up: u64,
+    taps: Press,
     /// Последний из присланных: следующий описывает перемены.
     heard: Press,
     cushion: Cushion,
@@ -89,6 +96,10 @@ struct Friend {
     silence: u32,
     /// До этого хода его мир больше не чиним: чаще, чем миры сверяются, разойтись нельзя.
     mended: u64,
+    /// В каком он мире.
+    table: usize,
+    /// Сколько раз его перевели в другой мир, а он ещё не ответил, что видит его.
+    moves: u32,
 }
 
 impl Friend {
@@ -102,36 +113,64 @@ impl Friend {
             nick: String::new(),
             waiting: VecDeque::new(),
             last: Press::default(),
+            owed: 0,
+            made_up: 0,
+            taps: Press::default(),
             heard: Press::default(),
             cushion: Cushion::default(),
             deeds: VecDeque::new(),
             silence: 0,
             mended: 0,
+            table: 0,
+            moves: 0,
         }
     }
 
-    /// Ввод на этот ход и сколько присланного на него ушло. Опоздал — котик делает то же, что делал.
+    /// Ввод на этот ход и сколько присланного на него ушло. Ноль — ввод опоздал, и котик делает то же, что делал.
     fn act(&mut self) -> (Input, u64) {
-        /// Больше в запасе не держим: это он прислал разом после заминки.
+        /// Больше в запасе не держим: это он прислал разом после заминки. Лишнее уходит за десяток-другой ходов.
         const PILE: usize = 8;
         if self.silence > HUSH {
-            self.last = Press::default();
+            (self.last, self.owed) = Default::default();
         }
-        let Some(mut press) = self.waiting.pop_front() else {
+        self.make_up();
+        let Some(next) = self.waiting.pop_front() else {
             self.cushion.starve();
-            return (self.last.into(), 0);
+            self.owed += 1;
+            return (self.last.with(take(&mut self.taps)).into(), 0);
         };
+        let mut press = next.with(take(&mut self.taps));
+        self.last = next;
         let left = self.waiting.len();
         let extra = match left {
-            PILE.. => left - 2,
-            _ => self.cushion.spare(left),
+            PILE.. => (left - 2).div_ceil(8),
+            // Стоит — лишнее снимаем сразу, этого не видно. Бежит — понемногу, иначе он споткнётся.
+            _ if next.keys() == 0 => self.cushion.spare(left, 0),
+            _ => self.cushion.spare(left, STUMBLE),
         };
-        self.last = press;
         for next in self.waiting.drain(..extra) {
             self.last = next;
             press = next.with(press);
         }
-        (press.into(), 1 + extra as u64)
+        (press.into(), take(&mut self.made_up) + 1 + extra as u64)
+    }
+
+    /// Пока ввода не было, котик делал то же, что раньше. Такой же ввод, который пришёл следом, уже сыгран: второй раз
+    /// он только сдвинул бы котика. Гость считает так же ([`Visit::make_up`](crate::Visit)).
+    fn make_up(&mut self) {
+        while self.owed > 0 {
+            match self.waiting.front() {
+                Some(next) if next.keys() == self.last.keys() => {
+                    self.taps = next.with(self.taps).paws();
+                    self.last = *next;
+                    self.waiting.pop_front();
+                    self.owed -= 1;
+                    self.made_up += 1;
+                }
+                Some(_) => self.owed = 0,
+                None => break,
+            }
+        }
     }
 
     /// Разобрать, что он прислал. `None` — такого игра прислать не могла.
@@ -140,12 +179,17 @@ impl Friend {
         for (kind, body) in self.pipe.heard(LONGEST)? {
             match kind {
                 kind::HELLO if self.stage == Stage::Knocking => news.hello = Some(read(&body)?),
-                _ if self.stage != Stage::Playing => return None,
+                kind::SETTLED if self.moves > 0 => self.moves -= 1,
+                _ if self.stage != Stage::Playing && self.moves == 0 => return None,
                 kind::INPUT if self.waiting.len() < QUEUE => {
                     let (&changed, mut body) = body.split_first().unwrap_or((&0, &[]));
                     self.heard = Press::read_after(self.heard, changed, &mut body)?;
-                    self.waiting.push_back(self.heard);
+                    // Пока нового мира он не видит, его кнопки и дела — о прежнем.
+                    if self.moves == 0 {
+                        self.waiting.push_back(self.heard);
+                    }
                 }
+                kind::DEED | kind::DIGEST if self.moves > 0 => {}
                 kind::DEED if self.deeds.len() < QUEUE => self.deeds.push_back(read(&body)?),
                 kind::DIGEST => {
                     let (turn, digest) = read::<(u64, u64)>(&body)?;
@@ -193,6 +237,24 @@ impl Default for Locks {
     }
 }
 
+/// Мир за дверью: кто в нём сидит и какие ходы он сыграл. Почти всегда он один, а у вселенной свой у каждого края.
+#[derive(Default)]
+struct Table {
+    /// Номера профилей по местам. Хозяин мира на нулевом, а на сервере все места у гостей.
+    seats: Vec<i64>,
+    crossings: Vec<Crossing>,
+    past: Past,
+    /// Сколько ходов сыграно.
+    turn: u64,
+    ready: Option<Turn>,
+    /// Числа этого мира на последних сверках.
+    checks: VecDeque<(u64, u64)>,
+    /// Кому послать мир заново.
+    astray: Vec<u32>,
+    /// Следующий снимок мира — не раньше этого хода.
+    fresh: u64,
+}
+
 pub struct Host {
     post: Post,
     about: About,
@@ -209,20 +271,10 @@ pub struct Host {
     /// Дверь в интернет открыта на этом роутере.
     router: Option<Ipv4Addr>,
     friends: Vec<Friend>,
-    /// Номера профилей по местам. Хозяин мира на нулевом, а на сервере все места у гостей.
-    seats: Vec<i64>,
-    crossings: Vec<Crossing>,
-    past: Past,
-    /// Сколько ходов сыграно.
-    turn: u64,
-    ready: Option<Turn>,
-    /// Числа этого мира на последних сверках.
-    checks: VecDeque<(u64, u64)>,
-    /// Кому послать мир заново.
-    astray: Vec<u32>,
+    tables: Vec<Table>,
+    /// В каком мире ждёт котик, по номеру профиля. Кого тут нет, тот входит в первый.
+    homes: BTreeMap<i64, usize>,
     repairs: u32,
-    /// Следующий снимок мира — не раньше этого хода.
-    fresh: u64,
     /// Видно ли в этом мире, что котики вышили в Ателье.
     shows_drawings: bool,
     /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
@@ -264,15 +316,13 @@ impl Host {
             misses: 0,
             router: None,
             friends: Vec::new(),
-            seats: vec![0],
-            crossings: Vec::new(),
-            past: Past::alone(),
-            turn: 0,
-            ready: None,
-            checks: VecDeque::new(),
-            astray: Vec::new(),
+            tables: vec![Table {
+                seats: vec![0],
+                past: Past::alone(),
+                ..Table::default()
+            }],
+            homes: BTreeMap::new(),
             repairs: 0,
-            fresh: 0,
             shows_drawings: true,
             reports: Vec::new(),
             keeps_text: false,
@@ -293,8 +343,7 @@ impl Host {
         host.is_public = true;
         host.room = room.clamp(1, crate::SERVER_SEATS);
         (host.about.players, host.about.seats) = (0, host.room as u8);
-        host.seats.clear();
-        host.past = Past::default();
+        host.tables = vec![Table::default()];
         host
     }
 
@@ -304,6 +353,45 @@ impl Host {
         self.is_worldwide = self.is_public;
     }
 
+    /// Ещё один мир за этой же дверью. В ответе — его номер, а у первого мира он нулевой.
+    pub fn add_world(&mut self) -> usize {
+        let number = self.tables.len();
+        // Ходы у мира свои. Считаем их не с нуля, чтобы сверки миров не пришлись на один шаг: каждая стоит миллисекунды.
+        let turn = CHECK * number as u64 / Biome::ALL.len() as u64;
+        self.tables.push(Table {
+            turn,
+            ..Table::default()
+        });
+        number
+    }
+
+    /// В этом мире ждёт котик с этим номером профиля: постучится — войдёт туда.
+    pub fn settle(&mut self, uid: i64, world: usize) {
+        self.homes.insert(uid, world);
+    }
+
+    /// Перевести гостя в другой мир за этой же дверью. Стучаться заново ему не надо: в прежнем мире его место
+    /// освободится, а новый он получит с ближайшим ходом. `crossing` — с чем он туда приходит.
+    pub fn usher(&mut self, uid: i64, to: usize, crossing: Crossing) {
+        self.settle(uid, to);
+        let mut friends = self.friends.iter_mut();
+        let Some(friend) = friends.find(|friend| uid != 0 && friend.uid == uid) else {
+            return;
+        };
+        let old = &mut self.tables[friend.table];
+        old.seats.retain(|&seat| seat != uid);
+        old.crossings.push(Crossing::Part(uid));
+        let new = &mut self.tables[to];
+        new.seats.push(uid);
+        new.crossings.push(crossing);
+        (friend.table, friend.stage) = (to, Stage::Entering);
+        friend.moves += 1;
+        (friend.last, friend.cushion) = Default::default();
+        (friend.owed, friend.made_up, friend.taps) = Default::default();
+        friend.waiting.clear();
+        friend.deeds.clear();
+    }
+
     /// Рисунков в этом мире не будет ни на ком: гости входят без вышивки.
     pub fn hide_drawings(&mut self) {
         self.shows_drawings = false;
@@ -311,7 +399,13 @@ impl Host {
 
     /// На сервере никого, и никто не входит: мир стоит, а ходов нет.
     pub fn is_asleep(&self) -> bool {
-        self.is_public && self.seats.is_empty() && self.crossings.is_empty()
+        (0..self.tables.len()).all(|world| self.is_idle(world))
+    }
+
+    /// То же об одном из миров.
+    pub fn is_idle(&self, world: usize) -> bool {
+        let table = &self.tables[world];
+        self.is_public && table.seats.is_empty() && table.crossings.is_empty()
     }
 
     /// Сколько котиков помещается.
@@ -328,8 +422,8 @@ impl Host {
 
     /// Сказать всем, кто играет.
     pub fn announce(&mut self, words: &str) {
-        if !self.is_asleep() {
-            self.crossings.push(Crossing::Notice(words.into()));
+        for world in 0..self.tables.len() {
+            self.cross_in(world, Crossing::Notice(words.into()));
         }
     }
 
@@ -378,8 +472,13 @@ impl Host {
     /// Событие сервера в ближайший ход: реплика, прошедшая цензора, слова одному котику. Пока все спят, ходов
     /// нет.
     pub fn cross(&mut self, crossing: Crossing) {
-        if !self.is_asleep() {
-            self.crossings.push(crossing);
+        self.cross_in(0, crossing);
+    }
+
+    /// То же в одном из миров.
+    pub fn cross_in(&mut self, world: usize, crossing: Crossing) {
+        if !self.is_idle(world) {
+            self.tables[world].crossings.push(crossing);
         }
     }
 
@@ -413,7 +512,7 @@ impl Host {
 
     /// Собрать ход и разослать его.
     pub fn step(&mut self, input: Input, deeds: Vec<Command>, unix: i64) {
-        if self.turn.is_multiple_of(SECOND.into()) {
+        if self.tables[0].turn.is_multiple_of(SECOND.into()) {
             self.misses = self.misses.saturating_sub(1);
         }
         self.porch.step();
@@ -429,8 +528,12 @@ impl Host {
                 self.dismiss(i);
             }
         }
-        if !self.is_asleep() {
-            self.gather(input, deeds, unix);
+        // Дела хозяина — о его мире, а он первый.
+        let mut deeds = deeds;
+        for world in 0..self.tables.len() {
+            if !self.is_idle(world) {
+                self.gather(world, input, take(&mut deeds), unix);
+            }
         }
         for friend in &mut self.friends {
             let (at, session) = (friend.at, friend.session);
@@ -583,13 +686,14 @@ impl Host {
         let mut hellos = Vec::new();
         for i in (0..self.friends.len()).rev() {
             let friend = &mut self.friends[i];
-            let Some(news) = friend.hear(&self.checks) else {
+            let table = &mut self.tables[friend.table];
+            let Some(news) = friend.hear(&table.checks) else {
                 self.dismiss(i);
                 continue;
             };
-            if news.is_astray && self.turn >= friend.mended {
-                friend.mended = self.turn + CHECK / 2;
-                self.astray.push(friend.session);
+            if news.is_astray && table.turn >= friend.mended {
+                friend.mended = table.turn + CHECK / 2;
+                table.astray.push(friend.session);
                 self.repairs += 1;
             }
             if self.is_public {
@@ -646,13 +750,16 @@ impl Host {
                 if !self.shows_drawings {
                     guest.sewn = Default::default();
                 }
-                self.crossings.push(Crossing::Join(guest.into()));
+                let world = self.homes.get(&uid).copied().unwrap_or(0);
+                let table = &mut self.tables[world];
+                table.crossings.push(Crossing::Join(guest.into()));
                 if let Some(arrival) = (self.arrivals)(uid) {
-                    self.crossings.push(Crossing::Arrive(uid, arrival));
+                    table.crossings.push(Crossing::Arrive(uid, arrival));
                 }
-                self.seats.push(uid);
+                table.seats.push(uid);
                 let friend = &mut self.friends[i];
                 (friend.uid, friend.nick, friend.stage) = (uid, nick, Stage::Entering);
+                friend.table = world;
                 return;
             }
         };
@@ -689,24 +796,26 @@ impl Host {
 
     /// Друг вышел или пропал.
     fn dismiss(&mut self, i: usize) {
-        let uid = self.friends.remove(i).uid;
-        let mut seats = self.seats.iter();
+        let Friend { uid, table, .. } = self.friends.remove(i);
+        let table = &mut self.tables[table];
+        let mut seats = table.seats.iter();
         // Номера ещё нет — значит, он только стоял в дверях.
         if let Some(seat) = seats.position(|&seat| uid != 0 && seat == uid) {
-            self.seats.remove(seat);
-            self.crossings.push(Crossing::Part(uid));
+            table.seats.remove(seat);
+            table.crossings.push(Crossing::Part(uid));
         }
     }
 
-    /// Собрать ход из того, что прислали к этому шагу.
-    fn gather(&mut self, input: Input, deeds: Vec<Command>, unix: i64) {
+    /// Собрать ход этого мира из того, что прислали к этому шагу.
+    fn gather(&mut self, world: usize, input: Input, deeds: Vec<Command>, unix: i64) {
+        let table = &mut self.tables[world];
         let (mut inputs, mut eaten) = (Vec::new(), Vec::new());
         let mut deeds: Vec<_> = if self.is_public {
             Vec::new()
         } else {
             deeds.into_iter().map(|deed| (0, deed)).collect()
         };
-        for (seat, &uid) in self.seats.iter().enumerate() {
+        for (seat, &uid) in table.seats.iter().enumerate() {
             if uid == 0 {
                 inputs.push(input);
                 eaten.push(0);
@@ -730,58 +839,85 @@ impl Host {
         }
         let turn = Turn {
             unix,
-            crossings: take(&mut self.crossings),
+            crossings: take(&mut table.crossings),
             inputs,
             deeds,
         };
-        let mut past = self.past.clone();
-        let bytes = self.past.encode(&turn, &eaten);
-        let friends = self.friends.iter_mut();
-        for friend in friends.filter(|friend| friend.stage == Stage::Playing) {
+        let mut past = table.past.clone();
+        let bytes = table.past.encode(&turn, &eaten);
+        let plays = |friend: &&mut Friend| friend.table == world && friend.stage == Stage::Playing;
+        for friend in self.friends.iter_mut().filter(plays) {
             friend.pipe.tell(kind::TURN, &bytes);
         }
         // Играем то же, что разослали: прицел в дороге округлился.
         let Move { turn, .. } = past.decode(&bytes).expect("свой ход читается");
-        self.ready = Some(turn);
+        table.ready = Some(turn);
     }
 
     pub fn due(&mut self) -> Option<Next> {
-        self.ready.take().map(Next::Turn)
+        self.due_in(0).map(Next::Turn)
+    }
+
+    /// Какой ход пора сыграть этому миру.
+    pub fn due_in(&mut self, world: usize) -> Option<Turn> {
+        self.tables[world].ready.take()
     }
 
     /// Что рассказать о мире тем, кто его ищет.
     pub fn describe(&mut self, world: &GameWorld) {
         self.about.biome = world.land.biome;
         self.about.day = world.clock.day;
-        self.about.players = self.seats.len() as u8;
+        self.count_players();
+    }
+
+    fn count_players(&mut self) {
+        let seats = self.tables.iter().map(|table| table.seats.len());
+        self.about.players = seats.sum::<usize>() as u8;
     }
 
     /// Ход сыгран. Кто с ним вошёл или разошёлся с остальными, получит этот мир.
     pub fn played(&mut self, world: &mut GameWorld) {
-        self.turn += 1;
-        self.describe(world);
-        let astray = &self.astray;
+        self.played_in(0, world);
+    }
+
+    /// То же об одном из миров. О первом узнают и те, кто ищет игру.
+    pub fn played_in(&mut self, number: usize, world: &mut GameWorld) {
+        match number {
+            0 => self.describe(world),
+            _ => self.count_players(),
+        }
+        let table = &mut self.tables[number];
+        table.turn += 1;
+        let astray = take(&mut table.astray);
         let wants = |friend: &&mut Friend| {
-            friend.stage == Stage::Entering || astray.contains(&friend.session)
+            let is_lost = friend.stage == Stage::Entering || astray.contains(&friend.session);
+            friend.table == number && is_lost
         };
-        let friends = self.friends.iter_mut().filter(wants);
-        let friends: Vec<_> = friends.filter(|_| self.turn >= self.fresh).collect();
-        if !friends.is_empty() {
-            self.fresh = self.turn + WORLDS;
+        let friends: Vec<_> = self.friends.iter_mut().filter(wants).collect();
+        if friends.is_empty() {
+            // Чинить уже некого.
+        } else if table.turn < table.fresh {
+            table.astray = astray;
+        } else {
+            table.fresh = table.turn + WORLDS;
             world.share_turn();
-            let mut body = write(&(self.turn, self.past.clone()));
+            let mut body = write(&(table.turn, table.past.clone()));
             body.extend(squeeze(&world.snapshot()));
             for friend in friends {
                 friend.stage = Stage::Playing;
-                friend.pipe.tell(kind::WORLD, &body);
+                let kind = match friend.moves {
+                    0 => kind::WORLD,
+                    _ => kind::LAND,
+                };
+                friend.pipe.tell(kind, &body);
             }
-            self.astray.clear();
         }
-        if self.turn.is_multiple_of(CHECK) && !self.friends.is_empty() {
+        let is_shared = self.friends.iter().any(|friend| friend.table == number);
+        if table.turn.is_multiple_of(CHECK) && is_shared {
             world.share_turn();
-            self.checks.push_back((self.turn, world.digest()));
-            if self.checks.len() > 4 {
-                self.checks.pop_front();
+            table.checks.push_back((table.turn, world.digest()));
+            if table.checks.len() > 4 {
+                table.checks.pop_front();
             }
         }
     }
@@ -860,12 +996,34 @@ mod tests {
         };
         assert_eq!(keys(&mut friend), (true, false, 1));
         assert_eq!(keys(&mut friend), (true, true, 1));
-        assert_eq!(keys(&mut friend), (true, true, 0));
+        // Ввод опоздал на три хода. Из пришедшего следом два таких же уже сыграны.
+        for _ in 0..3 {
+            assert_eq!(keys(&mut friend), (true, true, 0));
+        }
+        friend.waiting.extend([press(3), press(3), press(1)]);
+        assert_eq!(keys(&mut friend), (true, false, 3));
+        assert_eq!((friend.owed, friend.made_up), (0, 0));
         // Прыжок в куче не потерялся, но и не залип.
         friend.waiting.push_back(press(2));
         friend.waiting.extend([press(0); 12]);
-        assert_eq!(keys(&mut friend), (false, true, 11));
+        assert_eq!(keys(&mut friend), (false, true, 3));
+        assert_eq!(keys(&mut friend), (false, false, 2));
+        while friend.waiting.len() > 8 {
+            assert_eq!(keys(&mut friend), (false, false, 2));
+        }
         assert_eq!(keys(&mut friend), (false, false, 1));
+        // Лапа нажала E, пока котик бежал и так: этого не забываем, но и дважды не жмём.
+        friend.waiting.clear();
+        friend.last = press(1);
+        assert_eq!(keys(&mut friend), (true, false, 0));
+        let mut touch = Input::default();
+        (touch.keys.right, touch.touch) = (true, true);
+        let mut taps = Vec::new();
+        for late in [vec![Press::from(&touch)], vec![press(1)], vec![press(1); 3]] {
+            friend.waiting.extend(late);
+            taps.push(friend.act().0.touch);
+        }
+        assert_eq!(taps, [true, false, false]);
         // Секунда тишины — и он стоит.
         friend.waiting.clear();
         friend.last = press(1);

@@ -448,8 +448,17 @@ impl Scene {
         if self.fold_answers() || self.fold_clockwork() || self.fold_schemes() {
             return;
         }
+        self.heed_talk();
         let list = self.sample.take_if(|sample| sample.is_over_box());
         if list.is_none() {
+            self.close_window();
+        }
+    }
+
+    /// Перед записью пробы стопка под курсором ложится в рюкзак: в файле ей места нет. Обычный мир пишут копией
+    /// ([`Scene::copy_to_save`]), и окно остаётся открытым.
+    pub fn empty_hand(&mut self) {
+        if !self.world.hand.is_empty() {
             self.close_window();
         }
     }

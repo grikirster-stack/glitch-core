@@ -1065,6 +1065,9 @@ impl GameWorld {
         let Building { kind, cell, .. } = self.buildings[i];
         let held = self.bag.selected_stack().item;
         match kind {
+            Kind::Burner if self.is_cold(i) && !self.bell_only => {
+                return Some(self.feed_from_bag(i))
+            }
             Kind::Burner => return Some(self.stoke(i, self.bag.selected_stack())),
             Kind::Ember if held == Item::COAL => {
                 let reply = self.add_coal(i);
@@ -1173,6 +1176,38 @@ impl GameWorld {
         known
     }
 
+    /// Топка у горелки пуста, а в лапе не топливо.
+    fn is_cold(&self, i: usize) -> bool {
+        let held = self.bag.selected_stack().item;
+        matches!(
+            &self.buildings[i].work,
+            Work::Burner(burner) if burner.is_out() && !burner.burns(held)
+        )
+    }
+
+    /// В пустую топку котик сам достаёт уголь из рюкзака, что бы ни держал в лапе. Нет угля — говорит, что топливо
+    /// кончилось: выключать там нечего. В Godot и в пустой топке щёлкает рубильник.
+    fn feed_from_bag(&mut self, i: usize) -> Reply {
+        let cell = self.buildings[i].cell;
+        let coal = Stack::new(Item::COAL, self.bag.count_of(Item::COAL));
+        let taken = self.fire_up(i, coal);
+        if taken == 0 {
+            return Reply::Status(cell);
+        }
+        self.bag.remove(Item::COAL, taken);
+        self.hear_at(cell, Sound::Craft, -12.0, 1.0);
+        Reply::Loaded(cell)
+    }
+
+    /// Топливо в пустую топку кладут, чтобы горело: выключенную горелку оно заодно включает. Если же топливо в ней
+    /// уже лежит, её выключили нарочно. В Godot и пустая ждёт, пока щёлкнут рубильником.
+    fn fire_up(&mut self, i: usize, fuel: Stack) -> u32 {
+        if let Work::Burner(burner) = &mut self.buildings[i].work {
+            burner.enabled |= burner.is_out() && !fuel.is_empty() && !self.bell_only;
+        }
+        self.feed(i, fuel)
+    }
+
     /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
     /// в рюкзак, а то, что уже горело, пропадает.
     fn stoke(&mut self, i: usize, held: Stack) -> Reply {
@@ -1199,7 +1234,7 @@ impl GameWorld {
             let left = self.bag.add(&self.catalog, stack);
             self.spill(left, center((cell.x, cell.y)).offset(0.0, -4.0), false);
         }
-        let taken = self.feed(i, held);
+        let taken = self.fire_up(i, held);
         self.spend(taken);
         if taken > 0 || swapped.is_some() {
             let pitch = if swapped.is_some() { 1.15 } else { 1.0 };

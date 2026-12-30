@@ -1,5 +1,10 @@
 use super::*;
-use crate::title::lobby::{Lobby, Plea, Spot};
+use crate::{
+    scene::Trip,
+    title::lobby::{Lobby, Plea, Spot},
+    update::{channel, Updates},
+    App, Device,
+};
 use mur_glitch_core::world::Input;
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -42,6 +47,56 @@ fn configured_cards_use_server_ports_and_do_not_guess_on_errors() {
     ] {
         assert!(parse(&bad).is_err());
     }
+}
+
+/// Файл канала назвал Мурград и новый мир: у них есть адрес, а остальные три ещё в старой версии.
+#[test]
+fn the_channel_says_which_of_our_worlds_have_moved() {
+    let mut trip = Trip::new("our-worlds", Device::Keys);
+    trip.app.updates = Updates::of("0.94.0", "windows");
+    let folder = trip.app.worlds.clone();
+    let tell = |app: &mut App, worlds: Option<&str>| {
+        let news = channel("0.94.0").replacen('{', &format!("{{{}", worlds.unwrap_or_default()), 1);
+        app.web_answered(Some(news.as_bytes()));
+        let cards = Worlds::open(Some(&folder), Vec::new()).cards;
+        let place = |card: &Card| match &card.route {
+            Route::Listed { place, .. } => Some(place.clone()),
+            _ => None,
+        };
+        let name = |card: &Card| card.name(Lang::default()).to_owned();
+        cards
+            .iter()
+            .map(|card| (name(card), place(card)))
+            .collect::<Vec<_>>()
+    };
+    let way = |port| Some(Place::At(SocketAddr::from(([127, 0, 0, 1], port))));
+    let old = |name: &str| (name.to_owned(), None);
+    let paper = ["Мурград", "Космосклон", "Резиновый лес", "Заводной двор"];
+    let nobody: Vec<_> = paper.into_iter().map(old).collect();
+    assert_eq!(tell(&mut trip.app, None), nobody);
+
+    // Без адреса, без названия и второй раз тот же мир — такие записи пропускаем, остальные остаются.
+    let list = r#""worlds": [{"id": "kosmosklon"}, {"id": "nova", "title": "Нова", "addr": "127.0.0.1:7"},
+        {"id": "murgrad", "addr": "127.0.0.1:5"}, {"id": "luna", "addr": "127.0.0.1:8"}, 7,
+        {"id": "murgrad", "addr": "127.0.0.1:6"}], "#;
+    let mut moved = nobody.clone();
+    moved[0].1 = way(5);
+    moved.push(("Нова".into(), way(7)));
+    assert_eq!(tell(&mut trip.app, Some(list)), moved);
+
+    // Сети нет или ответил кто-то другой: миры помним с прошлого раза.
+    for body in [None, Some(&b"<html>"[..])] {
+        trip.app.web_answered(body);
+        assert_eq!(Worlds::open(Some(&folder), Vec::new()).cards.len(), 5);
+    }
+    // Список взрослого главнее, а убрал он его — снова наши.
+    let own = folder.join(LIST);
+    let mine = r#"{"format":"glitch-servers/1","worlds":[{"id":"home","title":"Дом","addr":"127.0.0.1"}]}"#;
+    fs::write(&own, mine).unwrap();
+    assert_eq!(Worlds::open(Some(&folder), Vec::new()).cards.len(), 1);
+    fs::remove_file(own).unwrap();
+    // Мир вернулся на Godot — и карточка говорит об этом, как раньше.
+    assert_eq!(tell(&mut trip.app, None), nobody);
 }
 
 #[test]
@@ -143,7 +198,7 @@ fn cards_follow_the_rules_fit_the_screen_and_give_back_the_lobby() {
     lobby.draw(&mut Canvas::new(&mut dots, (640, 360)), false, None, false);
     // Жёлтая нитка-солнце на первой открытке, ряд 1, столбец 25.
     assert_eq!(
-        dots[(60 + 5 + 3) * 640 + 38 + 7 + 25 * 3] & 0xffffff,
+        dots[(66 + 5 + 3) * 640 + 38 + 7 + 25 * 3] & 0xffffff,
         0xf2d03b
     );
     assert_eq!(lobby.press(Spot::Back), None);
@@ -309,6 +364,7 @@ fn a_list_postcard_accepts_only_fourteen_rows_of_palette_dots() {
     card.draw(
         &mut Canvas::new(&mut pixels, (640, 360)),
         (38, 60, 564, 52),
+        &Pass::default(),
         false,
         false,
     );
@@ -363,6 +419,76 @@ fn the_postcard_page_translates_status_but_leaves_names_alone() {
             assert!(text::width(lang.text(key), 1) < wide - 6, "{code}: {key}");
         }
     }
+}
+
+/// Где котик был, на карточке штемпель, а помог соседу — на нём звёздочка. Слова до штемпеля не доходят ни на одном
+/// языке, и строка паспорта помещается над карточками.
+#[test]
+fn a_visited_world_has_a_stamp_on_its_card() {
+    let day = 1_798_502_400; // 29 декабря, полночь по Гринвичу.
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    let draw = |lobby: &Lobby, code: &str| {
+        let mut dots = vec![0; 640 * 360];
+        let mut canvas = Canvas::new(&mut dots, (640, 360));
+        canvas.lang = Lang::from_code(code);
+        let words = text::shown(|| lobby.draw(&mut canvas, false, None, false));
+        (dots, words)
+    };
+    let (empty, words) = draw(&lobby, "ru");
+    assert!(words.iter().any(|line| line.starts_with("Паспорт пуст")));
+
+    lobby.pass.zone = -3600;
+    let passport = &mut lobby.pass.passport;
+    assert!(passport.stamp("murgrad", day) && passport.stamp("kosmosklon", day));
+    assert!(passport.help("kosmosklon", day));
+    let (stamped, words) = draw(&lobby, "ru");
+    let line = "Паспорт: штампов 2 из 4. Облети все миры!";
+    assert!(words.iter().any(|known| known == line), "{words:?}");
+    // День на штемпеле — по часам устройства: к западу от Гринвича ещё двадцать восьмое.
+    let letters: String = words
+        .iter()
+        .filter(|word| word.len() == 1)
+        .cloned()
+        .collect();
+    assert_eq!(letters, "28.1228.12");
+    let changed = |row: i32| {
+        let (left, top) = (602 - stamp::WIDE, 66 + row * 55);
+        let dots = (top..top + 52).flat_map(|y| (left..602).map(move |x| (y * 640 + x) as usize));
+        dots.filter(|&i| empty[i] != stamped[i]).count()
+    };
+    assert!(changed(0) > 800 && changed(1) > changed(0));
+    assert_eq!([2, 3].map(changed), [0, 0], "там котик ещё не был");
+    for code in crate::title::languages::LANGUAGES {
+        let (_, words) = draw(&lobby, code);
+        let line = words
+            .iter()
+            .find(|line| line.contains('2') && line.contains('4'));
+        let line = line.unwrap_or_else(|| panic!("{code}: {words:?}"));
+        assert!(!crate::title::languages::russian(line), "{code}: {line}");
+        assert!(text::width(line, 1) <= 636, "{code}: {line}");
+    }
+}
+
+/// Штампы собирают по тем мирам, что видно в меню: наши четыре, новые из файла канала или список взрослого.
+#[test]
+fn the_passport_counts_the_worlds_of_the_menu() {
+    let folder = std::env::temp_dir().join(format!("mur-stamps-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let ids = |folder: &Path| our_worlds(folder).into_iter().map(|(id, _)| id);
+    let ours = ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"];
+    assert!(ids(&folder).eq(ours));
+    let nova = r#"[{"id": "nova", "title": "Нова", "addr": "127.0.0.1:7"}]"#;
+    let news = Variant::from_json(nova).unwrap();
+    remember(&folder, news.as_array().unwrap()).unwrap();
+    assert!(ids(&folder).eq(ours.into_iter().chain(["nova"])));
+    let own = format!(r#"{{"format": "{FORMAT}", "worlds": {nova}}}"#);
+    fs::write(folder.join(LIST), own).unwrap();
+    assert_eq!(our_worlds(&folder), [("nova".into(), "Нова".into())]);
+    fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

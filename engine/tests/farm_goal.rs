@@ -409,14 +409,16 @@ fn of_two_buds_the_card_leads_to_the_near_one() {
     give(&mut world, Item::BURNER, 1);
     card(&mut world);
     idle(&mut world, 61.0);
-    let leads = |world: &mut GameWorld, text: &str| {
+    let leads = |world: &mut GameWorld, text: &str, aside: i32| {
         for (from, to) in [(HOME + 20, HOME + 60), (HOME - 20, HOME - 60)] {
             stand(world, from);
             let card = card(world);
-            assert_eq!((card.text.as_str(), card.at), (text, Some(floor(to))));
+            let at = Some(floor(to + aside));
+            assert_eq!((card.text.as_str(), card.at), (text, at));
         }
     };
-    leads(&mut world, "Поставь горелку у ростка");
+    // Горелку зовут ставить через клетку слева от ростка.
+    leads(&mut world, "Поставь горелку у ростка", -2);
 
     for bud in buds {
         let Work::Bud(flower) = &mut world.buildings[bud].work else {
@@ -426,7 +428,9 @@ fn of_two_buds_the_card_leads_to_the_near_one() {
     }
     world.echo.song.awake = true;
     live(&mut world, 0.1); // Лапа поднимается у берега.
-    leads(&mut world, "Сорви лепестки");
+    card(&mut world);
+    idle(&mut world, 61.0); // К ростку карточка вела сама, а к лепесткам зовёт через минуту.
+    leads(&mut world, "Сорви лепестки", 0);
 }
 
 #[test]

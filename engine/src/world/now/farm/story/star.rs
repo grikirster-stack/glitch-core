@@ -14,7 +14,7 @@ use crate::{
 };
 use alloc::format;
 
-const TITLE: &str = "Звёзды стучат";
+pub(super) const TITLE: &str = "Звёзды стучат";
 /// К линзе зовут не раньше, чем за столько секунд до ночи: днём звёзд не видно.
 const EARLY: f64 = 80.0;
 
@@ -22,8 +22,11 @@ impl GameWorld {
     /// Что не ждёт очереди. Колокольчик звезды уже в лапах — на дерево, в любой час, а висят все семь — в театр.
     /// Сумерки, и в небе мигает звезда — до рассвета карточка зовёт ответить, а ответили — к телескопу за именем.
     pub(super) fn star_evening_step(&self) -> Option<Step> {
-        if self.is_star_replying() {
-            return Some(self.star_answer_step());
+        // Звёздам отвечает колокольчик, и свои они вешают на дерево: без двора здесь только котёнок снизу.
+        if !yard::visible(self) {
+            return None;
+        } else if self.is_star_replying() {
+            return self.star_answer_step();
         } else if self.star_bell_waits() {
             return Some(self.star_bell_step());
         } else if let Some(show) = self.star_show_step() {
@@ -34,7 +37,7 @@ impl GameWorld {
             return None;
         }
         if self.star_calls() && self.afar.said == self.clock.day {
-            Some(self.star_answer_step())
+            self.star_answer_step()
         } else if self.star_answered() && self.can_name_star() {
             self.star_name_step()
         } else {
@@ -44,13 +47,13 @@ impl GameWorld {
 
     /// Следующий шаг знакомства со звездой. `None` — звать пока некуда.
     pub(super) fn star_step(&self) -> Option<(Part, Step)> {
-        if !self.hears_stars() {
+        if !self.hears_stars() || !yard::visible(self) {
             return None;
         } else if let Some(show) = self.star_show_step() {
             return Some((Part::StarShow, show));
         }
         Some(match self.afar.phase {
-            Phase::Calls if self.is_awake_below() => (Part::StarCall, self.star_answer_step()),
+            Phase::Calls if self.is_awake_below() => (Part::StarCall, self.star_answer_step()?),
             Phase::Hears => (Part::StarName, self.star_name_step()?),
             Phase::Named => (Part::StarWay, self.star_way_step()?),
             Phase::Found => (Part::StarBell, self.star_bell_step()),
@@ -63,16 +66,10 @@ impl GameWorld {
         200 + self.afar.count() as i32
     }
 
-    fn star_answer_step(&self) -> Step {
-        let (at, detail) = self.answer_place();
-        step(
-            "Ответь звезде",
-            Item::GARLAND,
-            Some(at),
-            self.star_done(),
-            detail,
-        )
-        .titled(TITLE)
+    fn star_answer_step(&self) -> Option<Step> {
+        let (at, detail) = self.answer_place()?;
+        let done = self.star_done();
+        Some(step("Ответь звезде", Item::GARLAND, at, done, detail).titled(TITLE))
     }
 
     fn star_name_step(&self) -> Option<Step> {

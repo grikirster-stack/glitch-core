@@ -13,7 +13,7 @@ pub(super) use journal::Log;
 use super::{
     clock::STEP,
     quests::{ELDER, GARDENER, NPCS, SCOUT, SMITH},
-    Cause, GameWorld, Pace, Player,
+    Cause, GameWorld, Pace, Player, Work,
 };
 use crate::{
     body::{cell_of, center, TILE},
@@ -58,8 +58,9 @@ const RAIDS: [f64; 2] = [0.35, 0.72];
 /// Доля суток, на которой в главах стоит солнце. Ночная начинается перед самыми сумерками.
 const NOON: f64 = 0.32;
 const EVENING: f64 = DUSK_START - 0.015;
-/// Сколько угля кладут в каждую горелку световой почты.
+/// Сколько угля кладут в каждую горелку световой почты. Догорает последний — за столько секунд подложат ещё.
 const EMBERS: u32 = 8;
+const LAST_EMBER: f64 = 1.0;
 /// Рыбок за каждую новую звезду.
 const FISH: i32 = 5;
 /// Жители, которые в главе ждут у своих станций, и на сколько пикселей левее метки они стоят.
@@ -335,11 +336,17 @@ impl Mission {
         is_done
     }
 
+    /// Четвёртая глава: котолёт заправлен и ждёт пассажира.
+    fn is_fueled(&self) -> bool {
+        self.chapter == Chapter::Launch && self.stage == 3 && self.latched & 1 == 1
+    }
+
     /// Доля суток, на которой глава держит солнце.
     fn sun(&self) -> Option<f64> {
         match self.chapter {
-            // С заправкой приходит ночь.
-            Chapter::Launch => (self.stage < 3).then_some(EVENING),
+            Chapter::Launch if self.stage < 3 => Some(EVENING),
+            // С заправкой приходит ночь. А с полным баком пассажира ждут днём: вторая ночь с тенями ни к чему.
+            Chapter::Launch => self.is_fueled().then_some(NOON),
             _ => Some(NOON),
         }
     }
@@ -372,6 +379,18 @@ pub fn look_of(station: Station) -> Option<Look> {
         _ => return None,
     };
     Some(Look(look))
+}
+
+/// Как его зовут.
+pub fn name_of(station: Station) -> Option<&'static str> {
+    Some(match station {
+        Station::Table => NPCS[ELDER].name,
+        Station::Ryzh => NPCS[SMITH].name,
+        Station::Ember => "Уголёк",
+        Station::Iva => "Ива",
+        Station::Tisha => "Тиша",
+        _ => return None,
+    })
 }
 
 impl GameWorld {
@@ -419,23 +438,26 @@ impl GameWorld {
         }
     }
 
-    /// Стоит ли у этой станции житель деревни. Тогда второго такого же котика там не рисуют.
+    /// Играет ли эту станцию житель деревни: стоит у неё или уже всё рассказал и ушёл к себе. Тогда второго такого
+    /// же котика там не рисуют.
     pub fn is_played(&self, station: Station) -> bool {
         let part = CAST.iter().find(|(own, ..)| *own == station);
         let actor = part.and_then(|&(_, npc, _)| self.villagers.get(npc));
-        let place = self
-            .mission
-            .as_ref()
-            .and_then(|mission| mission.place(station));
-        let away = actor
-            .zip(place)
-            .map(|(actor, at)| actor.body.at.distance_to(at));
-        away.is_some_and(|away| away < BESIDE)
+        let (Some(actor), Some(mission)) = (actor, &self.mission) else {
+            return false;
+        };
+        let place = mission.place(station);
+        mission.has(station) || place.is_some_and(|at| actor.body.at.distance_to(at) < BESIDE)
     }
 
     /// Идёт глава кампании, пройденная она или нет.
     pub fn is_story(&self) -> bool {
         self.mission.is_some()
+    }
+
+    /// Глава зовёт сесть в котолёт.
+    pub(super) fn calls_aboard(&self) -> bool {
+        self.land.biome == Biome::Meadow && self.running().is_some_and(Mission::is_fueled)
     }
 
     /// Глава дошла до заправки котолёта.
@@ -512,7 +534,8 @@ impl GameWorld {
         }
     }
 
-    /// Световая почта: горелки разжигают вместе с этапом, а дело видно по лучу у лампы.
+    /// Световая почта: горелки разжигают вместе с этапом, а дело видно по лучу у лампы. Пока лампа не зажглась,
+    /// горелка её двора не гаснет: без луча зеркала не настроить.
     fn tend_radio(&mut self) {
         let Some(mission) = self.mission.as_mut().filter(|mission| mission.stage == 1) else {
             return;
@@ -520,8 +543,12 @@ impl GameWorld {
         let yards = [Station::Eaves, Station::Workshop, Station::Receive];
         let kindle = !core::mem::replace(&mut mission.kindled, true);
         let yards = yards.map(|station| (station, mission.cell_of(station)));
-        for &(_, yard) in yards.iter().filter(|_| kindle) {
-            if let Some(i) = yard.and_then(|yard| self.building_at(base::burner(yard))) {
+        let waits = yards.map(|(station, _)| !mission.has(station));
+        for ((_, yard), waits) in yards.into_iter().zip(waits) {
+            let Some(i) = yard.and_then(|yard| self.building_at(base::burner(yard))) else {
+                continue;
+            };
+            if kindle || waits && self.burns_out(i) {
                 self.feed(i, Stack::new(Item::COAL, EMBERS));
             }
         }
@@ -550,6 +577,12 @@ impl GameWorld {
                 self.complete(station);
             }
         }
+    }
+
+    /// Догорает ли в этой горелке последний уголёк.
+    fn burns_out(&self, i: usize) -> bool {
+        matches!(&self.buildings[i].work, Work::Burner(burner)
+            if burner.fuel.is_empty() && burner.left < LAST_EMBER)
     }
 
     /// Есть ли эта вещь хоть у одного живого котика.
@@ -851,7 +884,14 @@ impl GameWorld {
             let at = self.stop_place(*stop);
             at.is_some_and(|at| here.distance_to(at) < REACH)
         };
-        let load = self.can_swap_crate().then_some(Stop::Crate);
+        // Пора в котолёт — и ящик зовёт к себе, только если он ближе дверцы.
+        let hatch = self.voyage.rocket.as_ref().map(|rocket| rocket.hatch());
+        let hatch = hatch.filter(|_| self.calls_aboard());
+        let crate_at = self.stop_place(Stop::Crate);
+        let is_shut_out = hatch
+            .zip(crate_at)
+            .is_some_and(|(hatch, load)| here.distance_to(hatch) < here.distance_to(load));
+        let load = (self.can_swap_crate() && !is_shut_out).then_some(Stop::Crate);
         let sled = mission.has_sled().then_some(Stop::Sled);
         let other = || load.filter(is_near).or(sled.filter(is_near));
         nearest.1.or_else(other)

@@ -26,6 +26,7 @@ const COLD: Rgba = Rgba::opaque(0x3D4F66);
 const WARM: Rgba = Rgba::opaque(0xFFCF6E);
 const BEAM: Rgba = Rgba::opaque(0x5A4F56);
 const TOWER_RED: Rgba = Rgba::opaque(0xC4453C);
+const TOWER_WHITE: Rgba = Rgba::opaque(0xE8E4DC);
 /// Стёкла мастерской и приёмника.
 const PANE: Rgba = Rgba::rgb(0.55, 0.75, 0.85).alpha(0.9);
 
@@ -39,6 +40,8 @@ const ROCKET_HALF: i32 = 2;
 const TOWER: (f64, f64) = (36.0, 52.0);
 const BAND: f64 = 14.0;
 const LANTERN: (f64, f64) = (44.0, 40.0);
+/// Балкон под фонарём: ширина и толщина пола.
+const BALCONY: (f64, f64) = (58.0, 4.0);
 const RAY: f64 = 420.0;
 /// Рядов у стен ангара и у его крыши.
 const HANGAR: (i32, i32) = (8, 3);
@@ -85,6 +88,29 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
         Chapter::Launch => {}
         Chapter::Snow => site.snowy_post(canvas),
     }
+}
+
+/// Балкон маяка. Площадку станции под фонарь кладут, когда дошло дело до маяка, а до тех пор в Godot он висит в
+/// воздухе. Здания из [`draw`] сверяют с Godot, поэтому балкон рисуют отдельно.
+pub fn draw_balcony(canvas: &mut Canvas, world: &GameWorld) {
+    let snow = world.mission.as_ref();
+    let snow = snow.filter(|mission| mission.chapter == Chapter::Snow);
+    let Some(Cell { x, y }) = snow.and_then(|mission| mission.cell_of(Station::Beacon)) else {
+        return;
+    };
+    let mut pen = Pen(canvas);
+    let (middle, floor) = (side(x) + TILE * 0.5, side(y + 1));
+    let (neck, (wide, thick)) = (TOWER.0 * 0.5, BALCONY);
+    pen.rect((middle - neck, floor, TOWER.0, TILE), TOWER_WHITE);
+    for way in [-1.0, 1.0] {
+        let bracket = [
+            (middle + way * neck, floor),
+            (middle + way * wide * 0.5, floor),
+            (middle + way * neck, floor + TILE - 2.0),
+        ];
+        pen.shape(&bracket, BEAM);
+    }
+    pen.rect((middle - wide * 0.5, floor, wide, thick), FRAME);
 }
 
 impl Site<'_> {
@@ -358,7 +384,6 @@ impl Site<'_> {
 
     /// Маяк: башня полосами, книзу шире, над площадкой фонарь. Починили — лампа горит и метёт лучом.
     fn beacon(&self, pen: &mut Pen, Cell { x, y }: Cell) {
-        const WHITE: Rgba = Rgba::opaque(0xE8E4DC);
         let is_lit = self.is_done(Station::Beacon);
         let middle = side(x) + TILE * 0.5;
         let high = side(y + 2);
@@ -377,7 +402,8 @@ impl Site<'_> {
                 (middle + below, next),
                 (middle - below, next),
             ];
-            pen.shape(&ring, if band % 2 == 1 { TOWER_RED } else { WHITE });
+            let paint = [TOWER_WHITE, TOWER_RED][band % 2];
+            pen.shape(&ring, paint);
             (at, band) = (next, band + 1);
         }
         let slot = (middle - 5.0, high + BAND * 1.5, 10.0, 12.0);

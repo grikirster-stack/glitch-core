@@ -41,11 +41,12 @@ const NAMES: [(&str, &str, &str); ARCS.len()] = [
 /// Сигнал только что запустили.
 pub(in crate::scene) const HOLD_ON: &str = "Тени идут. Держись у ядра!";
 
-/// Первая строка плашки у ядра.
+/// Первая строка плашки у ядра. Пока семёрка отвечает, её слушают.
 pub(super) fn status(world: &GameWorld) -> String {
     let rainbow = &world.rainbow;
     match (rainbow.hold, rainbow.next_arc()) {
         (Some(_), _) => "Отсчёт идёт: держись у ядра".into(),
+        _ if rainbow.concert.is_some() => "Тс-с… слушай!".into(),
         (None, Some(arc)) => {
             let (name, how, _) = NAMES[arc];
             format!("{name} дуга: {how}")

@@ -1,7 +1,6 @@
 # Короткие подписи Rust-клиента. Пустая ячейка оставляет перевод из общего PO.
 ru	en	es	pt	id	tr
  · Можно стрелками на клавиатуре	 · Arrow keys work too	 · También con las flechas	 · Também com as setas	 · Bisa dengan tombol panah	 · Ok tuşları da olur
- Можно стрелками на клавиатуре.	 Arrow keys work too.	 También con las flechas del teclado.	 Também dá para usar as setas do teclado.	 Bisa juga dengan tombol panah.	 Ok tuşları da olur.
 A и D - идти, пробел - прыжок, E у метки	A and D - walk, space - jump, E at a marker	A y D - andar, espacio - saltar, E junto a la marca	A e D - andar, espaço - pular, E perto da marca	A dan D - jalan, spasi - lompat, E di dekat tanda	A ve D - yürü, boşluk - zıpla, işaretin yanında E
 E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fechar	E atau Esc - tutup	E veya Esc - kapat
 [E] — постучать в ответ	[E] — knock back	[E] — responder con golpes	[E] — bater em resposta	[E] — balas mengetuk	[E] — sen de tıkla
@@ -42,7 +41,6 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Держи палец на ядре — новых голосов будет {n}!	Touch and hold the Core — {n} new voices will answer!	Mantén el dedo sobre el núcleo: ¡responderán {n} voces nuevas!	Mantenha o dedo no núcleo: {n} novas vozes vão responder!	Sentuh dan tahan inti — {n} suara baru akan menjawab!	Çekirdeğe basılı tut; {n} yeni ses cevap verecek!
 Держи палец на ядре — отзовётся «{name}»!	Touch and hold the Core — {name} will answer!	Mantén el dedo sobre el núcleo: ¡responderá «{name}»!	Mantenha o dedo no núcleo: «{name}» vai responder!	Sentuh dan tahan inti — {name} akan menjawab!	Çekirdeğe basılı tut; «{name}» cevap verecek!
 Джойстик — идти. У метки нажми на букву E	Joystick — walk. At a marker, tap the letter E	Joystick — andar. Junto a la marca, toca la letra E	Joystick — andar. Perto da marca, toque na letra E	Joystick — jalan. Di dekat tanda, ketuk huruf E	Joystick — yürü. İşaretin yanında E harfine dokun
-До колокольчика далеко? Постучи лапой там, где светится земля: внизу услышат!	Is the bell far away? Knock with your paw where the ground is glowing: they'll hear you down there!	¿La campanita queda lejos? Golpea con la pata donde brilla el suelo: ¡abajo te oirán!	O sininho está longe? Bata com a pata onde o chão brilha: lá embaixo vão ouvir!	Loncengnya jauh? Ketuk dengan kaki di tempat tanah bercahaya: di bawah sana pasti terdengar!	Zil uzakta mı? Toprağın parladığı yere patinle vur: aşağıda duyarlar!
 Ещё спрашиваю миры	Still asking the worlds	Aún preguntando a los mundos	Ainda perguntando aos mundos	Masih menanyai dunia	Dünyalara hâlâ soruluyor
 Журнал изменился или недоступен	Journal changed or unavailable	El diario cambió o no está disponible	O diário mudou ou não está disponível	Jurnal berubah atau tidak tersedia	Günlük değişti veya açılamıyor
 Журнал недоступен	Journal unavailable	Diario no disponible	Diário indisponível	Jurnal tidak tersedia	Günlüğe erişilemiyor
@@ -299,9 +297,7 @@ A D выбор · Enter вход · Q играть · X заново	A D choose 
 Твои миры целы, но копии не записались	Worlds are safe, but copies weren't saved	Tus mundos están bien; falló la copia	Seus mundos estão bem; a cópia falhou	Duniamu aman, tetapi salinannya gagal	Dünyaların sağlam, kopyaları yazılamadı
 Освободи место и открой игру ещё раз	Free some space and open the game again	Libera espacio y abre el juego otra vez	Libere espaço e abra o jogo de novo	Kosongkan ruang lalu buka lagi	Yer aç ve oyunu yeniden başlat
 Не удаляй игру: вместе с ней пропадут миры	Don't delete the game: the worlds would go too	No borres el juego: se irían también los mundos	Não apague o jogo: os mundos iriam junto	Jangan hapus permainan: dunianya ikut hilang	Oyunu silme: dünyalar da silinir
-история здесь	story starts here	la historia, aquí	a história, aqui	ceritanya di sini	hikâye burada
-история в Мурграде	story in Murgrad	historia en Murgrad	história em Murgrad	cerita di Murgrad	hikâye Murgrad'da
 своя история	its own story	historia propia	história própria	cerita sendiri	kendi hikâyesi
-История начинается здесь	The story starts here	La historia empieza aquí	A história começa aqui	Cerita dimulai di sini	Hikâye burada başlıyor
-История ждёт в Мурграде	The story waits in Murgrad	La historia espera en Murgrad	A história espera em Murgrad	Cerita menunggu di Murgrad	Hikâye Murgrad'da bekliyor
 У сада своя история	The garden has its own story	El jardín tiene su propia historia	O jardim tem sua própria história	Taman ini punya cerita sendiri	Bahçenin kendi hikâyesi var
+история — вечером	story at dusk	historia al ocaso	história à noite	cerita saat senja	hikâye akşamleyin
+История начнётся вечером	The story begins in the evening	La historia empieza al anochecer	A história começa ao anoitecer	Cerita dimulai saat senja	Hikâye akşam başlıyor

@@ -93,10 +93,10 @@ impl Sister {
     }
 }
 
-/// Котик улетел к соседям, но связь с ним ещё не закрыта.
+/// Котик улетел к соседям или в другой край вселенной, но связь с ним ещё не закрыта.
 #[derive(Clone, Debug, PartialEq, State)]
 pub struct Departure {
-    pub to: WorldId,
+    pub to: Port,
     /// Рейс оплачен туда и обратно.
     pub is_paid: bool,
     /// Его отсек трюма летит с ним.
@@ -201,12 +201,14 @@ impl GameWorld {
                 world.close_bag();
                 world.leave_room();
                 let cargo = world.voyage.holds.ship(world.uid);
+                let to = to.into();
                 world.flown = Some(Departure { to, is_paid, cargo });
                 world.shown_nick()
             });
             self.note_thing(["out", &nick, &name], 1);
         }
         self.voyage.is_return = false;
+        self.catch_letter();
         if self.is_port() {
             if let Some(rocket) = &mut self.voyage.rocket {
                 rocket.hold = None;
@@ -217,13 +219,16 @@ impl GameWorld {
         }
     }
 
-    /// Рейс к соседям закончен, и котолёт порта снова на площадке. Кто после этого ещё здесь, тот никуда не улетел.
+    /// Рейс к соседям закончен, и котолёт порта снова на площадке. Кто после этого ещё здесь, тот никуда не улетел. А из
+    /// вселенной котолёт обратно не прилетает.
     pub(super) fn finish_flight(&mut self) {
         (self.voyage.flight, self.voyage.swapped) = (None, false);
         self.each_cat(|world| world.flown = None);
         self.count_cargo();
-        self.voyage.events.push(VoyageEvent::Landed);
-        self.hear(crate::sound::Sound::Place, -2.0, 0.6);
+        if self.voyage.rocket.is_some() {
+            self.voyage.events.push(VoyageEvent::Landed);
+            self.hear(crate::sound::Sound::Place, -2.0, 0.6);
+        }
     }
 
     /// Котик прилетел: он выходит из котолёта, который здесь стоит (`Links.greet`). Не стоит — садится прилетевший.

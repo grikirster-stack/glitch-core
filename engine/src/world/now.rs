@@ -20,6 +20,7 @@ mod star;
 mod store;
 
 pub use calls::Calls;
+pub use farm::StoryAct;
 pub use guide::Help;
 
 use super::{voyage::siege::Foe, Chest, GameWorld};
@@ -35,6 +36,8 @@ use alloc::{format, string::String, vec::Vec};
 
 /// Больше слов в первую строку карточки не берут.
 const WORDS: usize = 6;
+/// С этих слов начинаются дела, для которых вещь с рисунка берут в лапу.
+const PUTS: [&str; 4] = ["Поставь ", "Посади ", "Положи ", "Закрой "];
 /// После гибели карточка столько секунд ведёт к мешку. Он лежит не дальше стольких точек от места
 /// гибели: мог упасть в шахту.
 const SACK: f64 = 300.0;
@@ -70,6 +73,8 @@ pub struct Card {
     pub at: Option<Vec2>,
     /// Рецепт этой вещи открывает нажатие на карточку.
     pub make: Option<Item>,
+    /// Что для этого нужно в лапе. Вещь уже в рюкзаке: нажатие на карточку достаёт её, где бы она ни лежала.
+    pub paw: Option<Item>,
     /// В точке `at` стоит сундук, из которого груз уедет на склад.
     pub send: bool,
     /// Ради какой постройки всё это: её рецепт рюкзак тоже покажет первым.
@@ -102,6 +107,7 @@ impl Card {
             letter: false,
             at,
             make: None,
+            paw: None,
             send: false,
             aim: None,
             desk: None,
@@ -203,9 +209,12 @@ impl GameWorld {
             count += usize::from(word != "·");
             count <= WORDS
         });
+        let puts = PUTS.iter().any(|word| card.text.starts_with(word));
+        let paw = card.paw.or(puts.then_some(card.icon));
         Card {
             text: words.collect::<Vec<_>>().join(" "),
             at: card.at.map(|at| self.step_to(at)),
+            paw: paw.filter(|&item| item != Item::NONE && self.bag.count_of(item) > 0),
             ..card
         }
     }
@@ -345,7 +354,8 @@ impl GameWorld {
         let mut best = None;
         let mut least = GROUND * GROUND;
         let drops = self.drops.list.iter();
-        for drop in drops.filter(|drop| items.contains(&drop.stack.item)) {
+        let drops = drops.filter(|drop| items.contains(&drop.stack.item) && !self.is_kept(drop));
+        for drop in drops {
             let away = self.hero.position.distance_squared_to(drop.position);
             if away <= least {
                 (best, least) = (Some((drop.position, drop.stack.item)), away);

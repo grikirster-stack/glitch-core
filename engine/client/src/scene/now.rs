@@ -45,6 +45,8 @@ const EDGE: i32 = 18;
 const SIGN: i32 = 20;
 /// Под карточкой, которая зовёт на доску хозяйства, вместо цели — как её открыть.
 const DESK: &str = "Нажми [J] или на карточку";
+/// Вещь для дела лежит в рюкзаке: как достать её одним нажатием.
+const TAKE: &str = "Нажми на карточку — возьмёшь в лапу";
 /// Рамка на цели стоит, пока клетка не ближе стольких точек к краю.
 const INSIDE: i32 = 8;
 /// Кнопка помощи световой мастерской у правого края карточки: «?» её включает, «×» сворачивает
@@ -83,6 +85,8 @@ pub(super) struct Now {
     look: Option<(Vec2, f64)>,
     /// С какими целями рюкзак уже открывали.
     pub led: Vec<Item>,
+    /// Вещь для дела уже в лапе.
+    is_ready: bool,
     /// Колокольчик качается после звонка, от 1 до 0.
     pub swing: f64,
 }
@@ -116,6 +120,7 @@ impl Scene {
                 self.say(words);
             }
             self.now.card = self.world.now(touch);
+            self.ready_paw();
             if self.world.take_fair_call() {
                 self.ask(Command::HearFair { read: false });
             }
@@ -124,6 +129,27 @@ impl Scene {
         let calm = !self.has_window() && self.flash < 1.;
         let look = self.now.look.map(|(at, left)| (at, left - STEP));
         self.now.look = look.filter(|&(_, left)| calm && left > 0.);
+    }
+
+    /// Вещь, которой не хватает лапе для дела на карточке: она лежит в рюкзаке.
+    fn needed(&self) -> Option<Item> {
+        let item = self.now.card.as_ref()?.paw?;
+        (self.world.bag.selected_stack().item != item).then_some(item)
+    }
+
+    /// Вещь для дела только что легла в лапу: сама, как росток снизу, из сундука или с нажатия на карточку. На телефоне
+    /// лапа сразу готова её ставить, а с тем, что не ставят, — нажимать, как после выбора ячейки. Дальше решает игрок.
+    fn ready_paw(&mut self) {
+        let asks = self
+            .now
+            .card
+            .as_ref()
+            .is_some_and(|card| card.paw.is_some());
+        let is_ready = asks && self.needed().is_none();
+        let was_ready = std::mem::replace(&mut self.now.is_ready, is_ready);
+        if is_ready && !was_ready && self.by_touch() {
+            self.suit_tool();
+        }
     }
 
     /// Куда смотрит камера: на котика или на цель, которую просили показать.
@@ -151,6 +177,7 @@ impl Scene {
             Device::Gamepad => &[
                 ("Открой рецепт на карточке", "Back - открыть рецепт"),
                 ("Открой схему на карточке", "Back - открыть схему"),
+                ("Нажми на карточку", "Нажми Back"),
                 ("левую кнопку мыши", "RT"),
                 ("правой кнопкой мыши", "LT"),
                 ("Правая кнопка мыши", "LT"),
@@ -201,6 +228,9 @@ impl Scene {
         } else {
             self.tell(&card.detail)
         };
+        if self.needed().is_some() {
+            words = [self.tell(TAKE), words].join(" · ");
+        }
         let (room, rows) = match self.device {
             Device::Touch => (self.pad.belt.len() as i32 - 22, 2),
             Device::Keys | Device::Gamepad => (self.shape.size.0 - 40, 1),
@@ -364,11 +394,25 @@ impl Scene {
     }
 
     /// Показать, что нужно карточке: рецепт в рюкзаке, страницу тетради схем, строку на доске хозяйства или место,
-    /// куда идти.
+    /// куда идти. Идти некуда, а зовёт она к истории — её страницу в журнале: там сказано подробнее. А просит
+    /// поставить вещь, которая лежит в рюкзаке, — котик берёт её в лапу, и место, если его видно, камера не двигает.
     pub fn follow_card(&mut self) {
-        let Some(card) = self.now.card.as_ref().filter(|_| self.is_up()) else {
+        if !self.is_up() {
+            return;
+        }
+        let taken = self.needed();
+        if let Some(item) = taken {
+            self.ask(Command::Grab(item));
+            let name = self.world.catalog.item_name(item).to_owned();
+            self.say(&name);
+        }
+        let Some(card) = self.now.card.as_ref() else {
             return;
         };
+        let is_seen = card.at.is_some_and(|at| self.seen_at(at).is_some());
+        if taken.is_some() && is_seen {
+            return;
+        }
         if let Some(item) = card.make {
             self.open_recipe(item);
         } else if let Some(page) = card.scheme {
@@ -377,7 +421,15 @@ impl Scene {
             self.open_desk(desk);
         } else if let Some(at) = card.at.filter(|_| self.indoors.is_none()) {
             self.now.look = Some((at, LOOK));
+        } else if self.is_tale(&card.title) {
+            self.open_tale();
         }
+    }
+
+    /// Зовёт ли карточка с таким заголовком к истории.
+    fn is_tale(&self, title: &str) -> bool {
+        let acts = self.world.story_page();
+        acts.iter().any(|act| act.title == title)
     }
 
     // ------------------------------------------------------------------ ДОРОГА
@@ -572,11 +624,14 @@ pub(super) mod tests {
         super::{
             letters,
             tests::{live, terrace},
+            Tool,
         },
         *,
     };
     use crate::{screen::Screen, Action};
-    use mur_glitch_core::{body::center, craft::Line, inventory::Stack, terrain::Biome};
+    use mur_glitch_core::{
+        body::center, craft::Line, inventory::Stack, terrain::Biome, world::KnockStage,
+    };
 
     fn task(at: Option<Vec2>) -> Card {
         Card {
@@ -590,6 +645,7 @@ pub(super) mod tests {
             letter: false,
             at,
             make: None,
+            paw: None,
             send: false,
             aim: None,
             desk: None,
@@ -799,6 +855,85 @@ pub(super) mod tests {
         scene.choose(Action::Bag);
         live(&mut scene, 0.1);
         assert!(scene.now.look.is_none());
+    }
+
+    /// Росток лежит в глубине рюкзака. Нажали на карточку — он в лапе, и палец сразу готов сажать. Захотел копать —
+    /// копает: карточка не спорит. А место рядом, и камера остаётся на котике.
+    #[test]
+    fn pressing_the_card_puts_the_thing_in_the_paw() {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = terrace();
+            let screen = Screen {
+                size: (2400, 1080),
+                dpi: 420,
+                insets: [0; 4],
+            };
+            scene.fit(screen.frame(), device);
+            let deep = scene.world.bag.open() - 1;
+            scene.world.bag.slots[0] = Stack::new(Item::STONE, 5);
+            scene.world.bag.slots[deep] = Stack::new(Item::LIGHT_BUD, 1);
+            scene.world.bag.selected = 0;
+            scene.world.knock.stage = KnockStage::Done;
+            live(&mut scene, 0.3);
+            let card = scene.now.card.clone().unwrap();
+            assert_eq!(card.text, "Посади росток света");
+            assert!(scene.advice().unwrap().starts_with(TAKE), "{device:?}");
+            assert!(scene.tool == Tool::Dig);
+
+            let near = scene.world.hero.position.offset(32., 0.);
+            scene.now.card = Some(Card {
+                at: Some(near),
+                ..card
+            });
+            scene.follow_card();
+            assert_eq!(scene.world.bag.selected_stack().item, Item::LIGHT_BUD);
+            assert!(scene.now.look.is_none(), "место и так видно");
+            assert!(!scene.advice().unwrap().contains(TAKE));
+            live(&mut scene, 0.3);
+            assert_eq!(scene.tool == Tool::Build, device == Device::Touch);
+
+            scene.tool = Tool::Dig;
+            live(&mut scene, 0.6);
+            assert!(scene.tool == Tool::Dig, "{device:?}");
+
+            // Вещь уже в лапе — карточка, как и раньше, показывает место.
+            scene.follow_card();
+            assert!(scene.now.look.is_some());
+        }
+    }
+
+    /// Уголь не ставят: лёг он в лапу — палец уже не строит, и тап по горелке её топит, а не поворачивает.
+    #[test]
+    fn coal_in_the_paw_leaves_the_finger_free_to_press() {
+        let mut scene = screens().pop().unwrap();
+        assert!(scene.by_touch());
+        scene.world.bag.slots[0] = Stack::new(Item::COAL, 3);
+        scene.world.bag.slots[1] = Stack::EMPTY;
+        scene.now.card = Some(Card {
+            paw: Some(Item::COAL),
+            ..task(None)
+        });
+        (scene.tool, scene.world.bag.selected) = (Tool::Build, 1);
+        scene.ready_paw();
+        assert!(scene.tool == Tool::Build);
+        scene.world.bag.selected = 0;
+        scene.ready_paw();
+        assert!(scene.tool == Tool::Dig);
+    }
+
+    /// Карточка зовёт к истории, а идти пока некуда: нажали — открылась её страница в журнале.
+    #[test]
+    fn a_story_card_with_nowhere_to_go_opens_the_journal() {
+        let mut scene = terrace();
+        scene.now.card = Some(task(None));
+        scene.follow_card();
+        assert!(!scene.has_window(), "этот груз не об истории");
+        scene.now.card = Some(Card {
+            title: "Кто стучит?".into(),
+            ..task(None)
+        });
+        scene.follow_card();
+        assert!(scene.journal.is_some());
     }
 
     #[test]

@@ -1,15 +1,20 @@
-//! Мир и сеть вместе: сервер играет ходы, пока есть кому играть.
+//! Мир и сеть вместе: сервер играет ходы, пока есть кому играть. Мир почти всегда один, а у [вселенной](universe) их до
+//! восьми, по одному на край.
+
+mod universe;
+
+pub use universe::Draft;
 
 use crate::{links::Envelope, Moderation};
 use mur_glitch_core::{
     chat::{Line, Words},
     godot::Variant,
     world::{
-        Arrival, Command, Crossing, GameWorld, Input, Letter, Load, Outcome, Pay, Record, Sight,
-        Sister, Trade, WorldId,
+        Arrival, Command, Common, Crossing, GameWorld, Input, Letter, Load, Outcome, Park, Pay,
+        Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
-use mur_glitch_net::{Host, Locks, Next, Quota, Reason, Report, Traffic, Verdict};
+use mur_glitch_net::{Host, Locks, Quota, Reason, Report, Traffic, Verdict};
 use std::collections::VecDeque;
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
@@ -53,6 +58,8 @@ pub enum News {
     Opened(Envelope),
     /// Хозяин не вернулся в срок, и его хозяйство стало общим: как его зовут и сколько в нём построек.
     Freed(String, i64),
+    /// Что случилось в краях вселенной, словами для журнала.
+    Universe(String),
 }
 
 /// Сессия одного котика, от входа до выхода.
@@ -106,6 +113,8 @@ struct Visitor {
     record: Option<Record>,
     /// Он улетел к соседям, а связь с ним ещё не закрыта.
     flies: bool,
+    /// В каком он мире.
+    room: usize,
 }
 
 impl Visitor {
@@ -123,18 +132,40 @@ impl Visitor {
     }
 }
 
-pub struct Hall {
+/// Мир, в котором играют. Его номер тот же, что у [`Host`].
+struct Room {
     world: GameWorld,
-    host: Host,
-    /// С какого часа мир спит, секунды Unix. `None` — в нём играют.
+    /// С какого часа он спит, секунды Unix. `None` — в нём играют.
     slept: Option<i64>,
+    day: i64,
+    /// Шагов с последней записи.
+    unsaved: u32,
+}
+
+impl Room {
+    fn new(world: GameWorld, since: i64) -> Self {
+        Self {
+            day: world.clock.day,
+            world,
+            slept: Some(since),
+            unsaved: 0,
+        }
+    }
+}
+
+pub struct Hall {
+    /// Первый — дом: сюда входит новичок. Остальные бывают только у вселенной.
+    rooms: Vec<Room>,
+    host: Host,
     guests: Vec<Visitor>,
     /// Ведём ли дневники.
     has_diaries: bool,
     last_peer: u64,
-    day: i64,
-    /// Шагов с последней записи.
-    unsaved: u32,
+    /// Края из файла игры, которые не открыты: гостям они ни к чему, а в файл вернутся.
+    attic: Vec<Park>,
+    /// Что у краёв вселенной одно и через сколько шагов снова спросить их об этом.
+    common: Common,
+    look: u32,
     /// Последние реплики. Только в памяти.
     said: VecDeque<Said>,
     /// Счёт жалоб по номерам профилей. Перезаход его не обнуляет.
@@ -146,17 +177,18 @@ pub struct Hall {
 
 impl Hall {
     /// `since` — с какого часа мир лежал в файле. У нового мира — нынешний.
-    pub fn new(world: GameWorld, mut host: Host, since: i64) -> Self {
+    pub fn new(mut world: GameWorld, mut host: Host, since: i64) -> Self {
         host.describe(&world);
+        let attic = world.take_parks();
         Self {
-            day: world.clock.day,
-            world,
+            rooms: vec![Room::new(world, since)],
             host,
-            slept: Some(since),
             guests: Vec::new(),
             has_diaries: false,
             last_peer: 0,
-            unsaved: 0,
+            attic,
+            common: Common::default(),
+            look: 0,
             said: VecDeque::new(),
             quotas: VecDeque::new(),
             letters: VecDeque::new(),
@@ -181,109 +213,154 @@ impl Hall {
         let mut news: Vec<News> = opened.map(News::Opened).collect();
         self.send_outbox(&mut news);
         self.host.step(Input::default(), Vec::new(), unix);
-        while let Some(Next::Turn(turn)) = self.host.due() {
-            if let Some(since) = self.slept.take() {
-                // Первый гость пришёл, а мир за это время подрос, как в одиночной игре.
-                let slept = if since > 0 {
-                    unix.saturating_sub(since).max(0)
-                } else {
-                    0
-                };
-                self.world.unix = unix;
-                let home = self.world.come_back(slept as f64, false);
-                let lived = home.map_or(0., |home| home.seconds);
-                news.push(News::Woke { slept, lived });
+        for room in 0..self.rooms.len() {
+            if let Some(turn) = self.host.due_in(room) {
+                self.play(room, &turn, unix, &mut news);
             }
-            self.note_crossings(&turn.crossings, unix, &mut news);
-            for (who, command, outcome) in self.world.take_turn(&turn) {
-                if let (Command::Say(words), Outcome::Heard(Some(heard))) = (command, outcome) {
-                    let is_phrase = matches!(words, Words::Phrase(_));
-                    let uid = self.world.uid_of(who);
-                    let nick = self.world.nick_of(who).to_owned();
-                    let text = heard.clone();
-                    self.remember(Said {
-                        uid,
-                        nick,
-                        text,
-                        n: 0,
-                    });
-                    news.push(News::Heard(uid, is_phrase, heard));
-                }
-            }
-            self.watch_guests();
-            self.world.share_turn();
-            self.watch_flights(&mut news);
-            self.send_outbox(&mut news);
-            self.host.played(&mut self.world);
-            self.unsaved += 1;
         }
-        let freed = self.world.take_freed().into_iter();
-        news.extend(freed.map(|(who, count)| News::Freed(who, count)));
+        self.share_finds();
+        for room in &mut self.rooms {
+            let freed = room.world.take_freed().into_iter();
+            news.extend(freed.map(|(who, count)| News::Freed(who, count)));
+        }
         let lines = self.host.take_lines().into_iter();
         news.extend(lines.map(|(uid, line)| News::Asks(uid, line)));
         for (from, report) in self.host.take_reports() {
             news.extend(self.check_report(from, report, unix).map(News::Report));
         }
-        let day = std::mem::replace(&mut self.day, self.world.clock.day);
-        if self.host.is_asleep() && self.slept.is_none() {
-            self.slept = Some(unix);
-            news.push(News::Slept);
-            news.push(News::Save("последний котик вышел"));
-        } else if day != self.day {
-            news.push(News::Save("рассвет"));
-        } else if self.unsaved > 0 && self.unsaved.is_multiple_of(SAVE) {
-            news.push(News::Save("прошло пять минут"));
+        for (number, room) in self.rooms.iter_mut().enumerate() {
+            let day = std::mem::replace(&mut room.day, room.world.clock.day);
+            if self.host.is_idle(number) && room.slept.is_none() {
+                room.slept = Some(unix);
+                news.push(match room.world.is_universe {
+                    true => News::Universe(universe::slept(&room.world)),
+                    false => News::Slept,
+                });
+                news.push(News::Save("последний котик вышел"));
+            } else if day != room.day {
+                news.push(News::Save("рассвет"));
+            } else if room.unsaved > 0 && room.unsaved.is_multiple_of(SAVE) {
+                news.push(News::Save("прошло пять минут"));
+            }
         }
         news
     }
 
+    /// Сыграть ход одного из миров.
+    fn play(&mut self, number: usize, turn: &Turn, unix: i64, news: &mut Vec<News>) {
+        self.wake(number, unix, news);
+        self.note_crossings(number, &turn.crossings, unix, news);
+        let world = &mut self.rooms[number].world;
+        let mut said = Vec::new();
+        for (who, command, outcome) in world.take_turn(turn) {
+            if let (Command::Say(words), Outcome::Heard(Some(text))) = (command, outcome) {
+                let is_phrase = matches!(words, Words::Phrase(_));
+                let uid = world.uid_of(who);
+                let nick = world.nick_of(who).to_owned();
+                news.push(News::Heard(uid, is_phrase, text.clone()));
+                said.push(Said {
+                    uid,
+                    nick,
+                    text,
+                    n: 0,
+                });
+            }
+        }
+        said.into_iter().for_each(|said| self.remember(said));
+        self.watch_guests(number);
+        self.rooms[number].world.share_turn();
+        self.watch_flights(number, unix, news);
+        self.send_outbox(news);
+        let room = &mut self.rooms[number];
+        self.host.played_in(number, &mut room.world);
+        room.unsaved += 1;
+    }
+
+    /// Первый гость пришёл, а мир за это время подрос, как в одиночной игре.
+    fn wake(&mut self, number: usize, unix: i64, news: &mut Vec<News>) {
+        let room = &mut self.rooms[number];
+        let Some(since) = room.slept.take() else {
+            return;
+        };
+        let slept = if since > 0 {
+            unix.saturating_sub(since).max(0)
+        } else {
+            0
+        };
+        room.world.unix = unix;
+        let home = room.world.come_back(slept as f64, false);
+        let lived = home.map_or(0., |home| home.seconds);
+        if room.world.is_universe {
+            room.world.share_common(&self.common);
+            news.push(News::Universe(universe::woke(&room.world, slept, lived)));
+        } else {
+            news.push(News::Woke { slept, lived });
+        }
+    }
+
     /// Что за этот ход успел каждый. Мир о дневниках не знает, и у гостей он от них не разойдётся.
-    fn watch_guests(&mut self) {
+    fn watch_guests(&mut self, number: usize) {
         if !self.has_diaries {
             return;
         }
-        for guest in &mut self.guests {
-            let Some(seat) = self.world.seat_of(guest.uid) else {
+        let world = &mut self.rooms[number].world;
+        for guest in self.guests.iter_mut().filter(|guest| guest.room == number) {
+            let Some(seat) = world.seat_of(guest.uid) else {
                 continue;
             };
-            self.world.pass_turn(seat);
+            world.pass_turn(seat);
             match &mut guest.record {
-                Some(record) => record.step(&mut self.world, &Sight::default()),
-                None => guest.record = Some(Record::brief(&mut self.world)),
+                Some(record) => record.step(world, &Sight::default()),
+                None => guest.record = Some(Record::brief(world)),
             }
         }
     }
 
-    /// Кто за этот ход улетел к соседям.
-    fn watch_flights(&mut self, news: &mut Vec<News>) {
-        for guest in &mut self.guests {
-            let seat = self.world.seat_of(guest.uid);
-            let flown = seat.and_then(|seat| self.world.departure_of(seat));
-            if let Some(flown) = flown.filter(|_| !guest.flies) {
-                let (uid, nick) = (guest.uid, guest.nick.clone());
-                news.push(News::Flew(uid, nick, flown.to, flown.is_paid));
-                if !flown.cargo.is_empty() {
-                    let cargo = Load::Cargo(uid, flown.cargo.clone());
-                    news.push(News::Posted(flown.to, cargo));
+    /// Кто за этот ход улетел к соседям или в другой край.
+    fn watch_flights(&mut self, number: usize, unix: i64, news: &mut Vec<News>) {
+        let world = &self.rooms[number].world;
+        let mut travelers = Vec::new();
+        for guest in self.guests.iter_mut().filter(|guest| guest.room == number) {
+            let seat = world.seat_of(guest.uid);
+            let flown = seat.and_then(|seat| world.departure_of(seat));
+            match flown
+                .filter(|_| !guest.flies)
+                .map(|flown| (flown, flown.to))
+            {
+                Some((flown, Port::World(to))) => {
+                    let (uid, nick) = (guest.uid, guest.nick.clone());
+                    news.push(News::Flew(uid, nick, to, flown.is_paid));
+                    if !flown.cargo.is_empty() {
+                        let cargo = Load::Cargo(uid, flown.cargo.clone());
+                        news.push(News::Posted(to, cargo));
+                    }
                 }
+                Some(_) => {
+                    travelers.push(guest.uid);
+                    continue;
+                }
+                None => {}
             }
             guest.flies = flown.is_some();
+        }
+        for uid in travelers {
+            self.carry(number, uid, unix, news);
         }
     }
 
     /// Что мир отправил в другие миры.
     fn send_outbox(&mut self, news: &mut Vec<News>) {
-        let outbox = std::mem::take(&mut self.world.outbox).into_iter();
+        let outbox = std::mem::take(&mut self.home_mut().outbox).into_iter();
         news.extend(outbox.map(|(to, load)| News::Posted(to, load)));
     }
 
     /// Рассказать миру, какие у него соседи. Пока в нём никого, он узнаёт это сразу, а гостям расскажет ход.
     pub fn show_worlds(&mut self, sisters: Vec<Sister>) {
-        if self.world.sisters == sisters {
+        if self.world().sisters == sisters {
             return;
         }
         if self.host.is_asleep() {
-            self.world.sisters = sisters;
+            self.home_mut().sisters = sisters;
         } else {
             self.host.cross(Crossing::Worlds(sisters));
         }
@@ -297,13 +374,14 @@ impl Hall {
 
     /// Чего ждёт здешний сосед и чего у него в избытке. `None` — сейчас не видно.
     pub fn trade(&mut self) -> Option<Trade> {
-        self.world.keeper_trade(self.host.is_asleep())
+        let is_asleep = self.host.is_asleep();
+        self.home_mut().keeper_trade(is_asleep)
     }
 
     /// Раздать письмо из другого мира. При гостях это делает ход, а без них — сразу.
     pub fn deliver(&mut self, envelope: Envelope) {
         if self.host.is_asleep() {
-            self.world.open_letter(&envelope.letter);
+            self.home_mut().open_letter(&envelope.letter);
             self.opened.push(envelope);
         } else {
             let letter = envelope.letter.clone();
@@ -322,7 +400,7 @@ impl Hall {
             },
             Load::Payment(..) => return,
         };
-        let title = self.world.port_name(to.into());
+        let title = self.world().port_name(to.into());
         let letter = Letter {
             from: to,
             title,
@@ -438,18 +516,43 @@ impl Hall {
         let deeds = watch.step(&self.present(), now, clock);
         journal.extend(deeds.said);
         for crossing in deeds.crossings {
-            self.host.cross(crossing);
+            self.cross(crossing);
         }
         // Котикам говорим, только когда это меняется.
         let is_closed = watch.is_text_closed(now);
-        if self.world.is_text_resting() != is_closed {
-            self.host.cross(Crossing::Rest(is_closed));
+        for (number, room) in self.rooms.iter().enumerate() {
+            if room.world.is_text_resting() != is_closed {
+                self.host.cross_in(number, Crossing::Rest(is_closed));
+            }
         }
         journal
     }
 
+    /// Решение модератора — туда, где этот котик, а о прежней реплике узнают все края: кто её слышал, мог и улететь.
+    fn cross(&mut self, crossing: Crossing) {
+        let uid = match &crossing {
+            Crossing::Say(uid, ..) | Crossing::Tell(uid, _) => Some(*uid),
+            _ => None,
+        };
+        let Some(uid) = uid else {
+            for number in 0..self.rooms.len() {
+                self.host.cross_in(number, crossing.clone());
+            }
+            return;
+        };
+        let guest = self.guests.iter().find(|guest| guest.uid == uid);
+        let room = guest.map_or(0, |guest| guest.room);
+        self.host.cross_in(room, crossing);
+    }
+
     /// Ровно в порядке хода. Одинаковый ник после выхода — уже другой вход.
-    fn note_crossings(&mut self, crossings: &[Crossing], unix: i64, news: &mut Vec<News>) {
+    fn note_crossings(
+        &mut self,
+        room: usize,
+        crossings: &[Crossing],
+        unix: i64,
+        news: &mut Vec<News>,
+    ) {
         for crossing in crossings {
             match crossing {
                 Crossing::Join(guest) => {
@@ -462,15 +565,20 @@ impl Hall {
                         since: unix,
                         record: None,
                         flies: false,
+                        room,
                     });
                     news.push(News::Joined(
                         nick.clone(),
                         self.last_peer,
                         self.guests.len(),
                     ));
+                    self.see(guest.uid, room, unix);
                 }
                 Crossing::Part(uid) => {
-                    if let Some(i) = self.guests.iter().position(|guest| guest.uid == *uid) {
+                    // Кто улетел в другой край, тот не вышел: он уже там.
+                    let is_him = |guest: &Visitor| guest.uid == *uid && guest.room == room;
+                    self.see(*uid, room, unix);
+                    if let Some(i) = self.guests.iter().position(is_him) {
                         let guest = self.guests.remove(i);
                         let (nick, left) = (guest.nick.clone(), self.guests.len());
                         news.push(News::Left(nick, guest.peer, left));
@@ -511,26 +619,18 @@ impl Hall {
                 }
                 Crossing::Notice(_) | Crossing::Tell(..) => (),
                 Crossing::Rest(_) | Crossing::Worlds(_) => (),
+                Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => (),
             }
         }
     }
 
-    /// Мир для файла. Дальше записей не ждут, пока кто-нибудь не поиграет ещё.
-    pub fn save(&mut self) -> Variant {
-        self.unsaved = 0;
-        self.world.share_turn();
-        let mut save = self.world.save();
-        save.set_or_drop(super::vault::SLEPT, self.slept);
-        save
-    }
-
     /// Играли ли с последней записи.
     pub fn is_dirty(&self) -> bool {
-        self.unsaved > 0
+        self.rooms.iter().any(|room| room.unsaved > 0)
     }
 
     pub fn is_asleep(&self) -> bool {
-        self.slept.is_some()
+        self.rooms.iter().all(|room| room.slept.is_some())
     }
 
     /// Сервер сейчас выключат: предупредить всех и больше никого не пускать.
@@ -543,8 +643,18 @@ impl Hall {
         self.host.close();
     }
 
+    /// Мир, который держит сервер. У вселенной — дом.
     pub fn world(&self) -> &GameWorld {
-        &self.world
+        &self.rooms[0].world
+    }
+
+    fn home_mut(&mut self) -> &mut GameWorld {
+        &mut self.rooms[0].world
+    }
+
+    /// Все миры, дом первым.
+    pub fn worlds(&self) -> impl Iterator<Item = &GameWorld> {
+        self.rooms.iter().map(|room| &room.world)
     }
 
     pub fn players(&self) -> usize {

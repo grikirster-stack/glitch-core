@@ -7,6 +7,7 @@ use mur_glitch_core::{
         balance::{DUSK_START, NIGHT_END},
         Item, Machine, Tile,
     },
+    chat::Mode,
     echo::song::{Shape, SCALE},
     godot::Variant,
     inventory::Stack,
@@ -43,7 +44,7 @@ const TITLES: [&str; 5] = [
     "Кто отзовётся?",
     "Точка сбора",
 ];
-/// Горелка встаёт справа от ростка, а светит сперва вправо: карточке придётся сказать и о повороте.
+/// Не дальше стольких клеток от ростка карточка показывает место горелке.
 const BURNER: i32 = 3;
 /// Новое дело двора и цвет лепестка для каждого имени после рощи.
 const NAMES: [(Shape, u8); 6] = [
@@ -77,7 +78,11 @@ impl Drop for Walk {
 
 impl Walk {
     fn new(reopens: bool) -> Self {
-        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        Self::begin(Biome::Meadow, reopens)
+    }
+
+    fn begin(land: Biome, reopens: bool) -> Self {
+        let mut world = GameWorld::new(31337, land, PLAYER);
         world.sower.nick = NICK.into();
         world.clock.time = MORNING;
         let mut walk = Self {
@@ -101,6 +106,17 @@ impl Walk {
         };
         walk.world.sower.nick = "Пушок".into();
         walk.who = walk.world.join(friend);
+        walk.live(0.5);
+        walk
+    }
+
+    /// То же на сервере: хозяина у мира нет, а котолёт летает только вокруг планеты.
+    fn served(land: Biome) -> Self {
+        let mut walk = Self::begin(land, false);
+        let mut me = walk.world.guest();
+        me.uid = 77;
+        walk.world.open_to_guests(Mode::Text);
+        walk.who = walk.world.join(me);
         walk.live(0.5);
         walk
     }
@@ -184,13 +200,33 @@ impl Walk {
     fn look(&mut self) -> Option<Card> {
         for _ in 0..3 {
             let card = self.world.now(false);
-            let is_ours = |card: &Card| card.letter || TITLES.contains(&card.title.as_str());
-            if card.as_ref().is_some_and(is_ours) {
+            let is_ours = |card: &&Card| card.letter || TITLES.contains(&card.title.as_str());
+            let ours = card.as_ref().filter(is_ours);
+            self.read_page(ours);
+            if ours.is_some() {
                 return card;
             }
             self.world.clock.seconds += MINUTE;
         }
         None
+    }
+
+    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же. На сервере звёзды
+    /// не стучат, и после семечка просить там не о чем.
+    fn read_page(&self, card: Option<&Card>) {
+        let page = self.world.story_page();
+        let mut todos = page.iter().flat_map(|act| &act.todos);
+        match card {
+            Some(card) => {
+                let text = card.text.as_str();
+                let is_same = todos.any(|todo| todo.text.starts_with(text));
+                assert!(is_same, "{card:?}: {page:?}");
+            }
+            None => {
+                let is_told = self.world.is_served() && self.world.echo.song.gift != 0;
+                assert_eq!(todos.next().is_none(), is_told, "{page:?}");
+            }
+        }
     }
 
     /// То же, но хоть завтра: день, вечер, ночь.
@@ -266,20 +302,13 @@ impl Walk {
                 let speech = self.world.villagers[0].body.speech.take();
                 self.said.push(speech.unwrap().text);
             }
-            "Посади росток света" => self.plant(),
+            "Посади росток света" => self.put(Item::LIGHT_BUD, cell(at)),
             "Накопай 4 камня" | "Накопай 2 глины" | "Накопай уголь" =>
             {
                 self.give(card.icon, card.need - card.have);
             }
             "Сделай горелку" => self.craft(card.make.unwrap()),
-            "Поставь горелку у ростка" => {
-                let Cell { x, y } = cell(at);
-                self.put(Item::BURNER, Cell { x: x + BURNER, y });
-            }
-            "Поверни горелку к ростку" => {
-                let burner = self.world.building_at(cell(at)).unwrap();
-                self.world.turn(burner).unwrap();
-            }
+            "Поставь горелку у ростка" => self.put(Item::BURNER, cell(at)),
             "Положи уголь в горелку" => {
                 self.come(at);
                 self.take(Item::COAL);
@@ -335,22 +364,6 @@ impl Walk {
             let camp = yard::bell_center(self.world.land.camp);
             self.come(camp);
         }
-    }
-
-    /// Ближняя к лагерю грядка: росток, а через две клетки от него — место для горелки.
-    fn plant(&mut self) {
-        let camp = self.world.land.camp.x;
-        let grass = |world: &GameWorld, x: i32| i32::from(world.land.surface[x as usize]) - 1;
-        let is_flat = |&x: &i32| {
-            let world = &self.world;
-            let y = grass(world, x);
-            let mut row = x + 1..=x + BURNER;
-            world.fits(Item::LIGHT_BUD, Cell { x, y })
-                && row.all(|x| grass(world, x) == y && world.fits(Item::BURNER, Cell { x, y }))
-        };
-        let x = (camp + 4..camp + 90).find(is_flat).unwrap();
-        let y = grass(&self.world, x);
-        self.put(Item::LIGHT_BUD, Cell { x, y });
     }
 
     /// Поставить из лапы.
@@ -473,8 +486,12 @@ impl Walk {
         self.world.echo.song.remember(shape);
         let bud = self.bud();
         let Cell { x, y } = self.world.buildings[bud].cell;
-        let burner = Cell { x: x + BURNER, y };
-        let burner = self.world.building_at(burner).unwrap();
+        let mut beside = (x - BURNER..=x + BURNER).map(|x| Cell { x, y });
+        let burner = beside.find_map(|cell| {
+            let i = self.world.building_at(cell)?;
+            (self.world.buildings[i].kind == Machine::Burner).then_some(i)
+        });
+        let burner = burner.expect("горелка там, куда показала рамка");
         // На прежнем угле росток мог уже набрать другого цвета.
         *self.flower(bud) = Default::default();
         self.burn(burner, 60., color);
@@ -539,6 +556,31 @@ impl Walk {
         self.live(0.5);
     }
 
+    /// Облететь планету: в окно залетает письмо. Груз в трюме, бак полон.
+    fn lap(&mut self) {
+        let here = self.world.land.biome;
+        let rocket = self.world.voyage.rocket.as_mut().unwrap();
+        (rocket.fuel, rocket.hold) = (1., Some(here.into()));
+        let Cell { x, y } = rocket.cell;
+        self.world.hero.teleport(center((x, y)));
+        self.tap();
+        let corner = self.world.room().expect("котик в кабине").corner;
+        self.world.hero.position = corner.offset(168., -11.);
+        self.tap();
+        assert!(self.world.voyage.countdown.is_some());
+        self.live(990. * STEP);
+        assert!(self.world.voyage.flight.is_none());
+        let threshold = self
+            .world
+            .room()
+            .expect("после облёта он в кабине")
+            .threshold();
+        self.world.hero.position = threshold;
+        self.tap();
+        assert!(self.world.room().is_none(), "вышел к ядру");
+        self.world.clock.time = MORNING;
+    }
+
     /// Долететь до этого края: в нынешнем деревне уже помогли, бак полон, груз в трюме.
     fn fly(&mut self, to: Biome) {
         self.world.favors[0].level = 3;
@@ -577,7 +619,8 @@ impl Walk {
         self.follow();
     }
 
-    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда.
+    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере звёзды
+    /// молчат.
     fn finish(&self) {
         // Восьмыми зовут всех, кто в мире.
         let mut asked = self
@@ -600,6 +643,7 @@ impl Walk {
             MeetingGift,
             AfarCall,
         ];
+        let told = &told[..told.len() - usize::from(self.world.is_served())];
         let steps = &self.steps;
         assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");
         let (first, last) = (&told[..4], &told[7..]);
@@ -637,6 +681,39 @@ fn the_card_leads_a_friend_there_too() {
     walk.finish();
 }
 
+/// И гость сервера — тоже. Других краёв там нет: письма залетают в окно, пока котолёт облетает планету. К звёздам с
+/// сервера не летают, поэтому история кончается семечком.
+#[test]
+fn the_card_leads_a_guest_of_a_server_there_too() {
+    let mut walk = Walk::served(Biome::Meadow);
+    walk.meet();
+    walk.teach();
+    walk.prepare();
+    for land in 0..Biome::ALL.len() as u8 - 1 {
+        walk.lap();
+        assert!(walk.world.diary.is_whole(land), "письмо {land}");
+        walk.follow();
+    }
+    walk.finish();
+}
+
+/// Сервер держит другой край, и в Мурград оттуда не попасть. Письма всё равно прилетают.
+#[test]
+fn a_server_in_another_land_gets_its_letters_too() {
+    let mut walk = Walk::served(Biome::Snow);
+    walk.prepare();
+    for land in 0..Biome::ALL.len() as u8 - 1 {
+        assert!(!walk.world.diary.is_whole(land));
+        walk.lap();
+        assert!(walk.world.diary.is_whole(land), "письмо {land}");
+        // За следующим страница истории зовёт в новый облёт.
+        let page = walk.world.story_page();
+        let mut todos = page.iter().flat_map(|act| &act.todos);
+        let is_called = todos.any(|todo| todo.text == "Облети планету на котолёте");
+        assert_eq!(is_called, land + 2 < Biome::ALL.len() as u8, "{page:?}");
+    }
+}
+
 /// Котик живёт вдали от колокольчика и закрывает игру после каждого дела. Сперва письма, потом имена: первый
 /// голос слышно уже после первого письма. За остальными он летает в соседнем тесте.
 #[test]
@@ -658,6 +735,87 @@ fn the_card_leads_there_when_every_step_is_a_new_sitting() {
     walk.finish();
 }
 
+/// К первому подарку карточка ведёт сама: лента говорит «загляни», и карточка в ту же секунду тоже. Котик взял росток —
+/// стрелка покажет, где его посадить, посадил — чем посветить. А не идёт — через пять минут карточка вернётся к двору.
+#[test]
+fn the_first_gift_leads_the_card_until_the_light_is_on() {
+    for land in [Biome::Meadow, Biome::Bones, Biome::Snow] {
+        let mut walk = Walk::new(false);
+        walk.world = GameWorld::new(31337, land, PLAYER);
+        walk.world.sower.nick = NICK.into();
+        walk.world.clock.time = MORNING;
+        walk.live(0.5);
+        let knock = walk.ask().unwrap();
+        walk.obey(&knock);
+        walk.sleep();
+        let text = |walk: &mut Walk| walk.world.now(false).unwrap().text;
+        let is_home = land == Biome::Meadow;
+        let look = if is_home {
+            "Загляни под колокольчик"
+        } else {
+            "Загляни туда, где стучали"
+        };
+        assert_eq!(text(&mut walk), look, "{land:?}");
+        let gift = walk.world.now(false).unwrap().at.unwrap();
+        walk.come(gift);
+        walk.press(gift);
+        assert_eq!(walk.world.knock.stage, KnockStage::Done);
+
+        // Место найдено рядом, росток там встаёт, и рядом хватит места горелке.
+        let plant = walk.world.now(false).unwrap();
+        assert_eq!(plant.text, "Посади росток света");
+        let site = cell(plant.at.expect("стрелка на мягкую землю"));
+        assert!((site.x - walk.world.land.camp.x).abs() < 40, "{site:?}");
+        walk.come(center((site.x, site.y)));
+        walk.put(Item::LIGHT_BUD, site);
+        let next = text(&mut walk);
+        assert!(!next.contains("удочк") && !next.contains("склад"), "{next}");
+
+        // Занят своим — карточка отстанет.
+        for _ in 0..4 {
+            walk.world.clock.seconds += MINUTE;
+            assert_eq!(walk.world.now(false).unwrap().title, "Кто стучит?");
+        }
+        walk.world.clock.seconds += MINUTE;
+        assert_ne!(walk.world.now(false).unwrap().title, "Кто стучит?");
+    }
+}
+
+/// Росток раскрылся — и карточка сразу ведёт дальше: сорвать лепестки и показать их лапе из озера. Ни минуты, ни
+/// завтрашнего дня ждать не надо. Показал — она снова о дворе.
+#[test]
+fn the_first_flower_leads_the_card_to_the_lake() {
+    let mut walk = Walk::new(false);
+    walk.world.knock.stage = KnockStage::Done;
+    let card = |walk: &mut Walk| walk.world.now(false).unwrap();
+    for (thing, text) in [
+        (Item::LIGHT_BUD, "Посади росток света"),
+        (Item::BURNER, "Поставь горелку у ростка"),
+        (Item::COAL, "Положи уголь в горелку"),
+    ] {
+        walk.give(thing, 1);
+        walk.give(thing, if thing == Item::COAL { 9 } else { 0 });
+        let next = card(&mut walk);
+        assert_eq!((next.text.as_str(), next.paw), (text, Some(thing)));
+        walk.obey(&next);
+        walk.live(0.5);
+    }
+    assert_ne!(card(&mut walk).title, "Кто стучит?", "растёт сам");
+
+    let bud = walk.bud();
+    walk.flower(bud).grow = 0.9999;
+    walk.live(1.5);
+    let pluck = card(&mut walk);
+    assert_eq!(pluck.text, "Сорви лепестки");
+    walk.obey(&pluck);
+    let show = card(&mut walk);
+    assert_eq!(show.text, "Отнеси лепесток к озеру");
+    assert_eq!(show.paw, Some(show.icon));
+    walk.obey(&show);
+    assert_eq!(walk.names(), 1);
+    assert_ne!(card(&mut walk).title, "Кто там, в озере?");
+}
+
 /// Котик не идёт — к одному и тому же шагу карточка зовёт пять дней. Сделал он его сам — зовёт к следующему.
 #[test]
 fn a_call_ends_after_five_days_and_the_next_step_has_its_own() {
@@ -666,6 +824,10 @@ fn a_call_ends_after_five_days_and_the_next_step_has_its_own() {
     walk.obey(&knock);
     walk.sleep();
     let gift = |card: Card| card.text == "Загляни под колокольчик";
+    // Сперва она ведёт к нему сама, пять минут.
+    assert!(walk.world.now(false).is_some_and(gift));
+    walk.world.clock.seconds += 5. * MINUTE;
+    assert!(!walk.world.now(false).is_some_and(gift));
     let mut days = Vec::new();
     for _ in 0..7 {
         days.push(walk.look().is_some_and(gift));

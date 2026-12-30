@@ -6,6 +6,7 @@ use mur_glitch_core::{
     godot::Variant,
     hero::Keys,
     inventory::Stack,
+    paws::Hands,
     room::Fixture,
     skills::Skills,
     terrain::{Biome, Lands},
@@ -481,7 +482,7 @@ fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
     assert!(
         matches!(news.first(), Some(News::Woke { slept, lived }) if *slept == 3 * HOUR && *lived > 0.)
     );
-    assert!(game.save().get("server_slept_at").is_none());
+    assert!(game.save().finish().get("server_slept_at").is_none());
     assert!(live(&ether, &mut game, &mut [&mut cat], 60, NOON + 5).is_empty());
     drop(vault);
     std::fs::remove_dir_all(folder).unwrap();
@@ -760,6 +761,9 @@ fn a_report_is_checked_against_what_the_server_heard() {
         ("Пушок", Some((0, "отдай кирку".to_string())))
     );
 }
+
+#[path = "hall/universe.rs"]
+mod universe;
 
 /// Сервер созвездия: мир с портом и его карточка в общей папке.
 struct Port {

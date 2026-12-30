@@ -145,6 +145,8 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         letter,
         at,
         make,
+        // Вещь в лапу карточка кладёт только в этой версии.
+        paw: _,
         send,
         aim,
         desk,
@@ -340,7 +342,6 @@ pub fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
                 drop,
                 bag,
                 bag_owner: None,
-                kept_for: 0,
             });
         }
         "day" => world.clock.day = int(1),

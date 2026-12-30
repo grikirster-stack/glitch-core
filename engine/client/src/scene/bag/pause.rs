@@ -762,8 +762,9 @@ impl Scene {
         self.own_grove_home = profile.grove_home;
         self.hurts.best = profile.jump_best;
         self.lived_best = profile.one_life_best;
-        if self.party.is_none() {
-            // Общий мир живёт по правилам хозяина, и менять его можно только ходами.
+        // Общий мир живёт по правилам хозяина, и менять его можно только ходами. Мир из сети открывают раньше, чем
+        // экран узнаёт, с кем играет: спрашиваем и сам мир.
+        if self.party.is_none() && !self.world.is_open_to_friends() {
             self.world.tires = profile.fatigue;
             self.world.traits.auto_step = self.phone && profile.auto_step;
         }

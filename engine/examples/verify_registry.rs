@@ -42,6 +42,8 @@ fn main() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, PLAYER).expect("мир открывается");
+        // Уголь из рюкзака в пустую топку котик кладёт только в этой версии.
+        world.bell_only = true;
         world.drops.list.clear();
         // Рюкзак в этой выгрузке открыт весь.
         world.bag.set_open(Inventory::SIZE);
@@ -262,6 +264,7 @@ fn press(world: &mut GameWorld, place: Cell) -> Vec<String> {
         yard: &|_, _| false,
         vent: &|_, _| false,
         soiled: &|_, _| false,
+        pond: &|_, _, _| false,
     };
     let (hero, bag) = (&mut world.hero, &mut world.bag);
     paws.step(&mut land, hero, bag, &Traits::default(), hands, STEP);

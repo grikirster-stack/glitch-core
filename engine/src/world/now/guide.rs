@@ -11,7 +11,7 @@
 //! грядке, первое волокно с неё и включена ли помощь. Шаги считают по миру, а защёлка не возвращает к пройденному:
 //! снятая дверь каркас заново не просит.
 
-use super::{middle, Card};
+use super::{middle, Card, Focus};
 use crate::{
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
@@ -176,9 +176,9 @@ impl GameWorld {
 
     /// Котик улетел в другой край: до какого шага дошёл и включена ли помощь, летит с ним
     /// (`Voyage._keep_global`). Луч и волокно — дело грядок этого края.
-    pub(in crate::world) fn carry_guide(&mut self, old: &GameWorld) {
+    pub(in crate::world) fn carry_guide(&mut self, old: &Focus) {
         let guide = &mut self.focus.guide;
-        (guide.latch, guide.shown) = (old.focus.guide.latch, old.focus.guide.shown);
+        (guide.latch, guide.shown) = (old.guide.latch, old.guide.shown);
         (guide.step, guide.stand) = (None, None);
     }
 

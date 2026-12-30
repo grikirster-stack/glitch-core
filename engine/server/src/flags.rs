@@ -35,6 +35,8 @@ pub const HELP: &str = "\
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
+  --universe           вселенная: сервер держит все края сразу. Котолёт увозит тех, кто в кабине, вместе с рюкзаком, а
+                       история и чертежи на все края одни. С --link-id вместе не бывает
   --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
                        С --link-id котолёт летает из мира в мир
   --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
@@ -74,6 +76,8 @@ pub struct Flags {
     pub is_new: bool,
     pub load: Option<PathBuf>,
     pub folder: PathBuf,
+    /// Держать все края сразу, а не один.
+    pub is_universe: bool,
     /// Папка, общая с соседними серверами, и имя этого мира в ней.
     pub links: Option<PathBuf>,
     pub link_id: Option<String>,
@@ -112,6 +116,7 @@ impl Flags {
             is_new: false,
             load: None,
             folder: home.into(),
+            is_universe: false,
             links: None,
             link_id: None,
             link_hosts: Vec::new(),
@@ -202,8 +207,8 @@ impl Flags {
                 "--mp-bind" => bind = Some(value.parse().map_err(|_| wrong())?),
                 "--internet" if !arg.contains('=') => flags.internet = true,
                 "--world" if !value.is_empty() => flags.world = Some(value.into()),
-                // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
-                "--universe" => return Err("вселенную этот сервер не поднимает: --universe".into()),
+                // У сервера на Godot здесь стоит её имя. Мир и там, и тут зовёт --name.
+                "--universe" => flags.is_universe = true,
                 // Окна у него нет, а порт на роутере открывают руками.
                 "--" | "--headless" | "--no-upnp" => {}
                 _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
@@ -217,6 +222,11 @@ impl Flags {
         flags.chat = chat.unwrap_or(flags.chat);
         if flags.world.is_some() && flags.biome.is_some() {
             return Err("край мира называет его файл: уберите --biome или --world".into());
+        }
+        if flags.is_universe && flags.link_id.is_some() {
+            return Err(
+                "из вселенной к соседям не летают: уберите --universe или --link-id".into(),
+            );
         }
         Ok(flags)
     }
@@ -324,6 +334,16 @@ mod tests {
         let flags = read("--link-addr=a.example.org:51164|10.0.0.5:24642").unwrap();
         assert_eq!(flags.link_hosts, ["a.example.org:51164", "10.0.0.5:24642"]);
         assert!(read("--link-addr=example.org").is_err());
+    }
+
+    #[test]
+    fn a_universe_does_not_fly_to_other_servers() {
+        assert!(!read("").unwrap().is_universe);
+        // У сервера на Godot во флаге стояло её имя, а общая папка с модератором бывает и у вселенной.
+        let flags = read("--universe=Мурра --links=/srv/links").unwrap();
+        assert!(flags.is_universe && flags.links.is_some());
+        let why = "из вселенной к соседям не летают: уберите --universe или --link-id";
+        assert_eq!(read("--universe --link-id=murra").unwrap_err(), why);
     }
 
     #[test]

@@ -157,8 +157,12 @@ fn stack_in_the_paw_is_never_lost() {
     player.press(Action::Bag);
     player.click(0, cell(0));
     assert_eq!(player.things(), (44, 3));
-    // Свернули игру: мир пишется, и окно перед этим закрывается.
+    // Свернули игру: мир пишется, а окно ждёт, и стопка остаётся в лапе. В файле она уже в рюкзаке.
     player.app.pause().unwrap();
+    assert_eq!(player.things(), (44, 3));
+    player.press(Action::Atlas);
+    player.press(Action::Enter);
+    player.app.advance(50);
     assert_eq!(player.things(), (47, 0));
 
     // Стопку можно бросить: правой кнопкой мимо окна — одну вещь, клавишей Q — все.

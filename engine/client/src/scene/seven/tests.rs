@@ -146,6 +146,11 @@ fn a_hold_on_each_device_starts_the_promised_concert() {
         let show = trip.scene().world.rainbow.concert.as_ref().unwrap();
         assert_eq!(show.voices, 127);
         assert!(show.speech().is_some());
+        if device == Device::Touch {
+            // Пока семёрка отвечает, плашка просит слушать, а не держать ядро снова.
+            let (_, lines) = trip.scene().plate().expect("плашка под пальцем");
+            assert_eq!(lines, ["Тс-с… слушай!"]);
+        }
         frame(&mut trip, &format!("{label}-ring"));
         trip.live(9.5);
         frame(&mut trip, &format!("{label}-song"));

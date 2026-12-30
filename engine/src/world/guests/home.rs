@@ -113,6 +113,27 @@ pub(super) fn forget_farm(entry: &mut Variant) {
     }
 }
 
+/// Отметки в записи котика, который прилетел из другого края: вместо тамошних — здешние, если он тут бывал.
+pub(super) fn change_marks(entry: &mut Variant, known: Option<&Variant>) {
+    for key in [MARK, STORY] {
+        let mark = known.and_then(|known| known.get(key)).cloned();
+        entry.set_or_drop(key, mark);
+    }
+    // Бывалый котик и в новом краю не новичок.
+    entry.set("dead", false);
+}
+
+/// Запись котика, который улетел в край `to`: кто он и какой у него здесь двор, без рюкзака.
+pub(super) fn stub(whole: &Variant, to: &str) -> Variant {
+    let mut stub = Variant::Nil;
+    for key in ["nick", "look", "stats", MARK, STORY] {
+        stub.set_or_drop(key, whole.get(key).cloned());
+    }
+    stub.set("dead", false);
+    stub.set(super::FLOWN, to);
+    stub
+}
+
 impl GameWorld {
     fn holdings(&self, uid: i64) -> Holdings {
         let mut have = Holdings::default();

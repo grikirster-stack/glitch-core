@@ -156,7 +156,7 @@ impl GameWorld {
                 0
             },
             together: self.heard_eighth(),
-            one_planet: self.takes_riders(),
+            one_planet: self.is_alone(),
             song: &self.echo.song,
         }
     }
@@ -262,7 +262,7 @@ impl GameWorld {
         } else if self.voyage.visited.contains(&to) {
             format!("Уже были: {blurb}. Обратно — за четверть груза")
         } else if to == Biome::Meadow && self.longs_home() && self.has_saga() && opens {
-            "Открыт! По вечерам там кто-то стучит из-под земли".into()
+            "Открыт! Там Большое дерево: под ним стучат громче всего".into()
         } else if opens {
             format!("Открыт! Там {blurb}")
         } else {
@@ -354,7 +354,7 @@ impl GameWorld {
         };
         let is_bound = guide == Guide::Computer && self.destination() == Some(chosen);
         // С сервера в Город не слетать.
-        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.takes_riders() {
+        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.is_alone() {
             return self.rarity_words();
         }
         match guide {

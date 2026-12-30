@@ -32,6 +32,8 @@ const HEADROOM: i32 = 2;
 const PORCH: i32 = 8;
 /// Котика, на месте которого выросла лестница, поднимают не выше стольких клеток.
 const LIFT: usize = 12;
+/// На столько клеток вверх он запрыгивает сам.
+const LEAP: i32 = 3;
 
 /// К этим станциям последней главы лестница вырастает, когда до них дошло дело. Вставай они все разом,
 /// между базой и котельной стоял бы лес ступеней.
@@ -148,7 +150,7 @@ impl Mission {
     }
 
     /// Столбцы двух ям на дороге.
-    fn pits(&self) -> [i32; 2] {
+    pub fn pits(&self) -> [i32; 2] {
         let pits = match self.chapter {
             // Западнее деревни, чтобы яма не прошла под фонтаном.
             Chapter::Cargo => [-54, -61],
@@ -199,6 +201,7 @@ impl GameWorld {
                 self.dig_pits(&mission);
                 // Котолёт, на котором прилетели: к нему же и возвращаться.
                 self.land_rocket();
+                self.clear_fins();
             }
         }
         let first = mission.chapter.book().spots[0].station;
@@ -310,9 +313,7 @@ impl GameWorld {
             }
             self.lay_step(near, far, row, side);
         }
-        if deck {
-            self.open_porches(Cell { x, y }, side);
-        }
+        self.open_porches(Cell { x, y }, side);
     }
 
     /// Одна ступень вместе с зазором до следующей: оступился — упал на две клетки, а не до земли.
@@ -344,7 +345,8 @@ impl GameWorld {
             if !(2..=W - 3).contains(&inner) || tile(self, gap, row) != LOG {
                 return;
             }
-            let hangs = tile(self, gap, row + 1) != LOG;
+            // Под висящей ступенью проходят, а лежит она и на крыльце, и прямо на земле.
+            let hangs = !self.is_solid(gap, row + 1);
             if hangs || self.is_solid(inner, row - 1) {
                 continue;
             }
@@ -465,13 +467,47 @@ impl GameWorld {
         self.install_chest(beside(core, (8, 0)), &STORES);
     }
 
+    /// Котолёт сел посреди лагеря, и стенки за его стабилизаторами не видно: котик упёрся бы в пустоту.
+    fn clear_fins(&mut self) {
+        let Some(Cell { x, y }) = self.voyage.rocket.as_ref().map(|rocket| rocket.cell) else {
+            return;
+        };
+        for x in [x - 2, x + 2] {
+            for y in [y - 1, y] {
+                if self.is_solid(x, y) {
+                    self.put(x, y, Tile::AIR);
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ ПЕРЕХОДЫ
 
+    /// Две ямы на дороге. Стенки у них выше прыжка, и тому, кто оступился, у каждой лежат камни: по ним он
+    /// выпрыгнет сам.
     fn dig_pits(&mut self, mission: &Mission) {
+        let bottom = |world: &Self, x: i32| i32::from(world.land.surface[x as usize]) + 4;
         for x in mission.pits() {
-            let y = i32::from(self.land.surface[x as usize]);
-            self.pave((x - 2, y - 2), (x + 2, y + 3), Tile::AIR);
-            self.pave((x - 2, y + 4), (x + 2, y + 4), Tile::STONE);
+            let floor = bottom(self, x);
+            self.pave((x - 2, floor - 6), (x + 2, floor - 1), Tile::AIR);
+            self.pave((x - 2, floor), (x + 2, floor), Tile::STONE);
+        }
+        for x in mission.pits() {
+            let floor = bottom(self, x);
+            for side in [-1, 1] {
+                let bank = self.ground_below(x + 3 * side, floor - 12);
+                let mut top = bank;
+                for x in (0..=2).map(|inner| x + side * (2 - inner)) {
+                    // Площадка станции бывает шире берега и нависает над ямой. Под ней камни лежат до самого
+                    // верха: прыгают от её края, а в нише под ней упёрлись бы головой.
+                    if self.is_solid(x, bank) {
+                        self.pave((x, bank + 1), (x, floor - 1), Tile::STONE);
+                    } else {
+                        top += LEAP;
+                        self.pave((x, top), (x, floor - 1), Tile::STONE);
+                    }
+                }
+            }
         }
     }
 

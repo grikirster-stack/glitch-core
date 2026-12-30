@@ -9,6 +9,7 @@ mod gamepad;
 mod keys;
 mod meter;
 mod pad;
+mod passport;
 mod problem;
 mod record;
 mod reload;
@@ -231,6 +232,8 @@ pub struct App {
     updates: update::Updates,
     /// Зов на телефон. На компьютере его нет.
     calls: Option<calls::Calls>,
+    /// Где котик ещё может заработать звёздочку в паспорт.
+    chance: Option<passport::Chance>,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -242,6 +245,8 @@ pub struct App {
     home: Device,
     device: Device,
     keys: [bool; ACTIONS],
+    /// Что нажали после прошлого шага. Мир это заметит, даже если за долгий кадр клавишу уже отпустили.
+    struck: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
     controller: Controller,
     /// Держат ли левый и правый курок.
@@ -341,6 +346,7 @@ impl App {
             folder: None,
             updates: update::Updates::new(problem::build().0),
             calls: None,
+            chance: None,
             refusal: None,
             gallery: None,
             slot,
@@ -348,6 +354,7 @@ impl App {
             home,
             device: home,
             keys: [false; ACTIONS],
+            struck: [false; ACTIONS],
             touches: BTreeMap::new(),
             controller: Controller::default(),
             pulled: [false; 2],
@@ -590,6 +597,9 @@ impl App {
     /// Адрес, по которому игра просит спросить в сети: не вышла ли новая версия. Систему она при этом не ждёт —
     /// ответ вернётся в [`App::web_answered`].
     pub fn asks_web(&mut self) -> Option<&'static str> {
+        if self.menu.is_some() {
+            self.updates.remind(worlds::unix_now());
+        }
         self.updates.asks()
     }
 
@@ -597,6 +607,10 @@ impl App {
     pub fn web_answered(&mut self, body: Option<&[u8]>) {
         if self.updates.answered(body) {
             self.launch_update();
+        }
+        if let Some(worlds) = self.updates.take_worlds() {
+            // Не записалось — «Наши миры» покажут то, что знали.
+            let _ = title::remember_worlds(&self.worlds, &worlds);
         }
     }
 
@@ -731,7 +745,7 @@ impl App {
 
     fn suspend(&mut self, changed_window: bool) -> io::Result<()> {
         self.reload = Default::default();
-        self.keys.fill(false);
+        self.release_keys();
         self.touches.clear();
         self.controller = Controller::default();
         self.pulled = [false; 2];
@@ -755,9 +769,9 @@ impl App {
         self.save().and(world).and(stitch)
     }
 
-    /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
-    /// записью закрывается, как в игре: стопка из лапы возвращается в рюкзак. А погибший котик
-    /// просыпается сразу: в игре такой мир не записался бы вовсе.
+    /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окна запись не
+    /// закрывает: на рассвете котик дочитывает письмо, а стопка под курсором ложится в рюкзак только в
+    /// файле. Погибший же котик просыпается сразу: в игре такой мир не записался бы вовсе.
     /// При старте пробы запоминаем записанную версию мастерской.
     fn store(&mut self) -> io::Result<()> {
         self.write_world(None)
@@ -792,11 +806,11 @@ impl App {
                     || self.purse_ahead
                     || !self.first_write && self.file.exists() =>
             {
+                scene.store_view();
                 let shared = scene.copy_to_save();
                 if shared.is_none() {
-                    scene.close_window();
+                    scene.empty_hand();
                     scene.wake_home();
-                    scene.store_view();
                 }
                 let conflict = || io::Error::other("Мир изменился в другом окне");
                 let target = named
@@ -1076,8 +1090,14 @@ impl App {
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
+            || self.struck[action as usize]
             || self.touches.values().any(touched)
             || self.controller.means(action)
+    }
+
+    fn release_keys(&mut self) {
+        self.keys.fill(false);
+        self.struck.fill(false);
     }
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
@@ -1087,7 +1107,7 @@ impl App {
         self.parcel = None;
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
-        self.keys.fill(false);
+        self.release_keys();
         self.controller.mute_all();
         for touch in self.touches.values_mut() {
             *touch = Touch::Blocked;
@@ -1272,6 +1292,7 @@ impl App {
                 None => scene.introduce(scene.world().daily_hello()),
             }
         }
+        self.stamp_passport();
     }
 
     /// Котик улетел к соседям, и игра летит за ним. Рыбки и навыки она везёт из профиля, поэтому сначала их запись.
@@ -1298,6 +1319,7 @@ impl App {
             scene.join(visit);
             scene.touch_down(came);
         }
+        self.stamp_passport();
     }
 
     /// Открыть свой мир друзьям.
@@ -1321,6 +1343,7 @@ impl App {
         self.close_diary("вышел из мира");
         self.flight = flights::mark(&world);
         self.pending_pass = false;
+        self.chance = None;
         self.voice.set_level(self.profile.sound);
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
@@ -2021,6 +2044,7 @@ impl App {
         };
         let held = &mut self.keys[action as usize];
         if std::mem::replace(held, down) != down && down && !self.drive_window(action) {
+            self.struck[action as usize] = true;
             self.trigger(action);
         }
         if self.scene.as_deref().is_some_and(Scene::has_window) {
@@ -2273,6 +2297,7 @@ impl App {
                 Button::LeftShoulder => scene.turn_section(-1),
                 Button::RightShoulder => scene.turn_section(1),
                 Button::Start => scene.resume(),
+                Button::X if scene.strip_top().is_some() => scene.press_strip(),
                 Button::B | Button::X | Button::Y => scene.step_back(),
                 _ => return,
             }
@@ -2839,6 +2864,7 @@ impl App {
                     self.profile.grove_home = grove.flag("home", false);
                 }
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
+                self.struck.fill(false);
                 self.controller.step();
             }
             if frame_ms != 0 && !scene.is_still() {
@@ -2846,6 +2872,7 @@ impl App {
             }
             scene.settle();
             self.finish_show(&mut scene);
+            self.thank_helper(&mut scene);
             if busy || scene.has_window() {
                 self.reload.cancel();
             }
@@ -2917,6 +2944,7 @@ impl App {
         while self.remainder >= 1000 {
             self.remainder -= 1000;
             self.world.step(direction, std::mem::take(&mut self.jump));
+            self.struck.fill(false);
         }
     }
 

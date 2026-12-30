@@ -1,6 +1,18 @@
 //! Стук у Большого дерева глазами игрока: что качается, что светится и что написано на плашке.
 use super::*;
-use crate::{scene::Trip, screen::Device, worlds, Action};
+use crate::{
+    scene::{
+        tests::{
+            language::{is_russian, LANGUAGES},
+            proof::keep,
+        },
+        Trip,
+    },
+    screen::Device,
+    text,
+    tr::Lang,
+    worlds, Action,
+};
 use mur_glitch_core::{
     afar::Name,
     body::{cell_of, center},
@@ -148,6 +160,99 @@ fn far_from_the_yard_a_paw_knocks_where_the_ground_glows() {
         let scene = trip.scene();
         assert_eq!((light(scene), scene.knock_words()), (0, None));
     }
+}
+
+/// Игру начали в другом краю: под лапами толкается свет, в ответ стучат прямо по земле, а утром там же лежит росток. И
+/// всё это сказано на языке игрока.
+#[test]
+fn another_land_knocks_from_the_ground_and_leaves_the_gift_there() {
+    let mut wrong = Vec::new();
+    for home in [Device::Keys, Device::Touch] {
+        for code in ["ru"].into_iter().chain(LANGUAGES) {
+            let name = format!("knock-bones-{code}-{home:?}");
+            let mut trip = Trip::new(&name, home);
+            let player = worlds::player(&trip.app.profile, home);
+            let mut world = GameWorld::new(31337, Biome::Bones, player);
+            world.clock.time = DUSK;
+            trip.app.start_world(world, None);
+            trip.app.profile.language = code.into();
+            trip.scene().lang = Lang::from_code(code);
+            let mut look = |trip: &mut Trip, step: &str| {
+                let size @ (wide, tall) = trip.app.frame.size;
+                let mut dots = vec![0; (wide * tall) as usize];
+                let labels = text::labels(|| trip.app.render(&mut dots));
+                keep(&format!("{name}-{step}"), &dots, size);
+                let left = labels.iter().filter(|label| is_russian(&label.words));
+                let left = left.filter(|_| code != "ru");
+                wrong.extend(left.map(|label| format!("{code}, {step}: «{}»", label.words)));
+            };
+            trip.live(1.);
+            assert!(light(trip.scene()) > 0);
+            look(&mut trip, "call");
+            trip.live(5.);
+            let says = |trip: &mut Trip, words: &str| code != "ru" || trip.said(words);
+            assert!(says(&mut trip, "Под лапами кто-то стучит"));
+            assert!(says(&mut trip, "Постучи лапой там, где светится земля"));
+            let answer = ("E - постучать в ответ".to_owned(), true);
+            assert_eq!(plate(&mut trip), answer);
+            look(&mut trip, "spot");
+            trip.press(Action::Use);
+            trip.live(8.);
+            assert!(says(&mut trip, "Тебя услышали!"));
+            assert!(says(&mut trip, "Про этот стук написано в дневнике"));
+            look(&mut trip, "reply");
+
+            trip.scene().world.clock.time = NIGHT_END - 0.0001;
+            trip.live(1.);
+            assert!(says(&mut trip, "Там, где вчера стучали, что-то светится"));
+            let gift = ("E - взять подарок снизу".to_owned(), true);
+            assert_eq!(plate(&mut trip), gift);
+            let mut sketch = Canvas::default();
+            let scene = trip.scene();
+            scene.draw_knock_gift(&mut sketch, Thing::Bell.layer());
+            assert!(!sketch.list.is_empty());
+            look(&mut trip, "gift");
+            trip.press(Action::Use);
+            let world = &trip.scene().world;
+            assert_eq!(world.knock.stage, KnockStage::Done);
+            assert_eq!(world.bag.count_of(Item::LIGHT_BUD), 1);
+            assert!(says(&mut trip, "А громче всего стучат у Большого дерева"));
+            look(&mut trip, "taken");
+        }
+    }
+    wrong.dedup();
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// На рассвете мир записывается сам. Дневник, который котик читает, при этом не закрывается, а стопка под курсором
+/// остаётся в лапе: в рюкзак она ложится только в файле.
+#[test]
+fn the_dawn_closes_no_window() {
+    let mut trip = yard_at(DAY, "dawn-window", Device::Keys);
+    (trip.app.file, trip.app.first_write) = (trip.app.worlds.join("dawn.mgw"), true);
+    let dawn = |trip: &mut Trip| {
+        let scene = trip.scene();
+        (scene.touched, scene.world.clock.time) = (true, NIGHT_END - 0.0001);
+        trip.live(0.5);
+        let player = worlds::player(&trip.app.profile, Device::Keys);
+        let saved = worlds::open(&trip.app.file, player).unwrap();
+        assert_eq!(saved.clock.day, trip.scene().world.clock.day);
+        saved
+    };
+    trip.scene().open_journal();
+    dawn(&mut trip);
+    let scene = trip.scene();
+    assert!(scene.journal.is_some());
+
+    scene.close_window();
+    scene.open_window(None);
+    let held = Stack::new(Item::CRYSTAL, 7);
+    scene.world.hand = held;
+    let saved = dawn(&mut trip);
+    let scene = trip.scene();
+    assert!(scene.has_window() && scene.world.hand == held);
+    assert_eq!(scene.world.bag.count_of(held.item), 0);
+    assert_eq!(saved.bag.count_of(held.item), held.count);
 }
 
 /// Динамит — тоже ответ на стук: отгремело — и под лапами толкается свет, а в ленте написано, кто повторил «бум».

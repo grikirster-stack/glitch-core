@@ -1,18 +1,21 @@
 //! Главы «Первого рейса» глазами игрока: как их проходят, за что дают звёзды, что помнит путевой журнал и как в
 //! главе играют вдвоём. Покадрово главы сверяет examples/verify_campaign.rs, рисунки — verify_flight_art.rs.
 use mur_glitch_core::{
-    body::cell_of,
-    campaign::{Cargo, Chapter, Device, Dial, Station},
+    body::{cell_of, center},
+    campaign::{props, Cargo, Chapter, Device, Dial, Station},
+    canvas::Canvas,
     catalog::{Item, Tile},
     godot::ConfigFile,
+    hero::Keys,
     inventory::Stack,
+    math::Vec2,
     profile::Profile,
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
         save::{decode, encode},
         Command, Deed, GameWorld, Guest, Input, Mission, Outcome, Player, Purse, Reply, Sower,
-        Stop, STEP,
+        Stop, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -26,6 +29,7 @@ const PLAYER: Player = Player {
 const FRIEND: i64 = 77;
 /// Бабушка, Рыжик и Уголёк среди жителей Мурграда.
 const ELDER: usize = 0;
+const SMITH: usize = 1;
 const SCOUT: usize = 2;
 
 /// Какие кнопки доведут прибор до дела: самая короткая дорога от того, что на нём сейчас.
@@ -154,6 +158,34 @@ impl Flight {
             }
             self.live(0.3);
         }
+    }
+
+    /// Из столбца этой клетки держать в одну сторону и прыгать, пока не выйдет. Стоит котик сначала на самой клетке.
+    /// Сколько клеток прошёл и насколько близко подошёл к цели.
+    fn run(&mut self, floor: Cell, side: i32, goal: Vec2) -> (f64, f64) {
+        let world = &mut self.world;
+        let from = Vec2::new(
+            f64::from(floor.x) * 16. + 8.,
+            f64::from(floor.y) * 16. - 14.,
+        );
+        world.hero.teleport(from);
+        let (mut far, mut near) = (0_f64, f64::MAX);
+        for step in 0..900 {
+            let keys = Keys {
+                right: side > 0,
+                left: side < 0,
+                jump: step % 40 < 24,
+                ..Keys::default()
+            };
+            world.play(Input {
+                keys,
+                ..Input::default()
+            });
+            let here = world.hero.position;
+            far = far.max((here.x() - from.x()) * f64::from(side) / 16.);
+            near = near.min(here.distance_to(goal) / 16.);
+        }
+        (far, near)
     }
 
     fn stars(&self) -> usize {
@@ -347,6 +379,112 @@ fn villagers_wait_at_their_stations_and_the_scout_is_away() {
     assert!(!world.is_story());
 }
 
+/// Рыжик рассказал о лампах и ушёл к себе: второго такого же у почты не остаётся.
+#[test]
+fn a_villager_who_went_home_leaves_no_double() {
+    let doubles = |flight: &Flight| {
+        let cats = props::draw(&mut Canvas::default(), &flight.world, 0.);
+        cats.iter().any(|cat| cat.station == Station::Ryzh)
+    };
+    let mut flight = Flight::begin(Chapter::Radio);
+    assert!(!doubles(&flight), "у почты стоит сам Рыжик");
+    flight.visit(Station::Ryzh);
+    flight.world.villagers[SMITH].body.at.x += 300.;
+    assert!(!doubles(&flight), "Рыжик уже в другом месте");
+}
+
+/// Новичок не спешит: пока лампа не зажглась, горелка её двора горит. А если он её выключил, карточка просит
+/// включить: без луча зеркала не настроить.
+#[test]
+fn a_mail_burner_waits_for_its_lamp() {
+    let mut flight = Flight::begin(Chapter::Radio);
+    flight.visit(Station::Ryzh);
+    flight.visit(Station::Probe);
+    let (x, y) = cell_of(flight.mission().place(Station::Workshop).unwrap());
+    let cell = Cell { x: x - 3, y };
+    let burner = flight.world.building_at(cell).expect("горелка двора");
+    // Угля, который в неё положили сначала, хватает на три минуты.
+    flight.live(200.);
+    let work = &flight.world.buildings[burner].work;
+    assert!(matches!(work, Work::Burner(burner) if burner.left > 0.));
+    flight.come(Stop::Station(Station::Workshop));
+    let hint = flight.world.story_hint();
+    assert!(hint.starts_with("Щёлкни по зеркалу"), "{hint}");
+
+    flight.world.bag.selected = 9;
+    flight.world.hero.teleport(center((cell.x, cell.y)));
+    flight.world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    assert_eq!(flight.world.reply, Some(Reply::Switched(cell)));
+    let hint = flight.world.story_hint();
+    assert_eq!(
+        hint,
+        "Горелка выключена. Подойди к ней и нажми E пустой лапой."
+    );
+}
+
+/// Открытку взяли на островке, и к телескопу по лиане больше не зовут. А если её читали внизу, в кладовой, лезть
+/// ещё предстоит.
+#[test]
+fn the_telescope_is_near_for_the_cat_on_its_island() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    let mission = flight.mission_mut();
+    (mission.stage, mission.found) = (3, vec![Station::Vine, Station::Card]);
+    let [card, scope] = [Station::Card, Station::Scope].map(|station| mission.place(station).unwrap());
+    let ground = flight.world.land.surface[cell_of(scope).0 as usize];
+    let below = Vec2::new(scope.x(), f64::from(ground) * 16. - 14.);
+    for (at, words) in [
+        (card, "Телескоп рядом"),
+        (below, "Телескоп стоит на островке в небе"),
+    ] {
+        flight.world.hero.teleport(at);
+        let hint = flight.world.story_hint();
+        assert!(hint.starts_with(words), "{hint}");
+    }
+}
+
+/// На лагерь встала стартовая площадка. Терминалов под ней не видно, и E о них молчит.
+#[test]
+fn the_launch_pad_leaves_no_terminal_of_the_camp() {
+    let world = &mut Flight::begin(Chapter::Launch).world;
+    let mut covered = 0;
+    for terminal in world.land.terminals.clone() {
+        let cell @ Cell { x, y } = terminal.cell;
+        if world.space().tile(x, y) == Tile::TERMINAL {
+            continue;
+        }
+        covered += 1;
+        world.hero.teleport(center((x, y)));
+        let target = world.target(cell);
+        assert!(target.is_none_or(|target| target.deed != Deed::Read));
+    }
+    assert!(covered > 0);
+}
+
+/// Сундук лагеря стоит в четвёртой главе у самой дверцы котолёта. Пока глава в котолёт не зовёт, E открывает сундук, а
+/// с полным баком — дверцу. И второй ночи с тенями бак не ждёт.
+#[test]
+fn a_fueled_rocket_opens_its_hatch_and_not_the_chest_beside_it() {
+    let mut flight = Flight::begin(Chapter::Launch);
+    let rocket = flight.world.voyage.rocket.as_ref().expect("котолёт").cell;
+    let deeds = |flight: &mut Flight| {
+        [-34., 0., 34.].map(|aside| {
+            let at = center((rocket.x, rocket.y)).offset(aside, -4.);
+            flight.world.hero.teleport(at);
+            flight.world.target(rocket).map(|target| target.deed)
+        })
+    };
+    assert_eq!(deeds(&mut flight)[1], Some(Deed::Open));
+    flight.mission_mut().stage = 3;
+    flight.world.voyage.rocket.as_mut().expect("котолёт").fuel = 1.;
+    flight.world.clock.time = 0.3;
+    flight.live(200.);
+    assert!((flight.world.clock.time - 0.32).abs() < 0.01);
+    assert_eq!(deeds(&mut flight), [Some(Deed::Enter); 3]);
+}
+
 #[test]
 fn the_sun_waits_and_nothing_else_calls() {
     let mut flight = Flight::begin(Chapter::Postcard);
@@ -461,4 +599,85 @@ fn the_profile_opens_chapters_one_by_one() {
     }
     assert_eq!(profile.next_chapter(), None);
     assert!(profile.has_passed(Chapter::Snow));
+}
+
+/// Оступился — и из ямы на дороге выбираются в обе стороны, шагом и прыжком.
+#[test]
+fn a_pit_on_the_road_lets_the_cat_out() {
+    for chapter in [Chapter::Cargo, Chapter::Snow] {
+        for pit in 0..2 {
+            for side in [-1, 1] {
+                let mut flight = Flight::begin(chapter);
+                let x = flight.mission().pits()[pit];
+                let top = i32::from(flight.world.land.surface[x as usize]);
+                let mut rows = (top..top + 6).rev();
+                let is_open = |&y: &i32| !flight.world.space().def(x, y).solid;
+                let y = rows.find(is_open).expect("яма") + 1;
+                let (far, _) = flight.run(Cell { x, y }, side, Vec2::default());
+                assert!(far >= 4., "{chapter:?}, яма {pit}, {side}: {far:.1}");
+            }
+        }
+    }
+}
+
+/// Котолёт стоит посреди лагеря. Чего за его стабилизаторами не видно, во что котик и не упрётся.
+#[test]
+fn nothing_hides_behind_the_rocket() {
+    let world = Flight::begin(Chapter::Snow).world;
+    let Cell { x, y } = world.voyage.rocket.as_ref().expect("котолёт").cell;
+    for x in x - 2..=x + 2 {
+        assert!(!world.space().def(x, y).solid, "{x}");
+        assert!(world.space().def(x, y + 1).solid, "{x}");
+    }
+}
+
+/// Из-под лестницы выходят к началу главы шагом и прыжком, копать не надо. И по ней самой забираются так же.
+#[test]
+fn nobody_is_locked_under_the_stairs() {
+    /// То же самое от земли в этом столбце.
+    fn run(flight: &mut Flight, column: i32, side: i32, goal: Vec2) -> (f64, f64) {
+        let row = i32::from(flight.world.land.surface[column as usize]);
+        flight.run(Cell { x: column, y: row }, side, goal)
+    }
+
+    let mut wrong = Vec::new();
+    for chapter in Chapter::ALL {
+        let mut flight = Flight::begin(chapter);
+        let book = chapter.book();
+        if chapter == Chapter::Snow {
+            // Последние лестницы вырастают, когда до них дошло дело.
+            for stage in 0..book.episodes.len() {
+                flight.mission_mut().stage = stage;
+                flight.live(0.1);
+            }
+        }
+        let start = flight.mission().place(book.spots[0].station).unwrap();
+        for spot in book.spots.iter().filter(|spot| spot.height > 0) {
+            // К островку звезды ведёт само Большое дерево.
+            if matches!(spot.station, Station::Vine | Station::Card | Station::Scope) {
+                continue;
+            }
+            let place = flight.mission().place(spot.station).unwrap();
+            let (column, _) = cell_of(place);
+            let side = if place.x() < start.x() { 1 } else { -1 };
+            for shift in [-3, 0, 3] {
+                let (far, _) = run(&mut flight, column + shift, side, place);
+                if far < 20. {
+                    wrong.push(format!(
+                        "{:?} под ней от {shift}: вышел на {far:.1}",
+                        spot.station
+                    ));
+                }
+            }
+            // Нижняя ступень этих двух лежит прямо на земле, и бревно над подходом к ней снято.
+            if matches!(spot.station, Station::Roof | Station::Eaves) {
+                let foot = column + side * (spot.height * 3 / 2 + 10);
+                let (_, near) = run(&mut flight, foot, -side, place);
+                if near > 3. {
+                    wrong.push(format!("{:?}: до станции осталось {near:.1}", spot.station));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

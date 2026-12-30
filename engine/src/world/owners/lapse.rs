@@ -9,6 +9,7 @@
 use super::{Owners, Padlock};
 use crate::{
     catalog::{balance::FARM_LAPSE_DAYS, Item},
+    drops::Heirs,
     godot::{Dictionary, Variant},
     state::State,
     terrain::{HEIGHT, WIDTH},
@@ -183,6 +184,11 @@ impl GameWorld {
         self.owners.lapse.days = days.clamp(*FARM_TERM.start(), *FARM_TERM.end());
     }
 
+    /// Срок тот же, что в другом краю вселенной.
+    pub(in crate::world) fn keep_farm_term(&mut self, other: &Self) {
+        self.owners.lapse.days = other.owners.lapse.days;
+    }
+
     /// Чьи постройки и пруды тут есть. `true` — есть и то, у чего бывает хозяин: сундук, копилка, место, нора.
     fn masters(&self) -> BTreeMap<i64, bool> {
         let mut masters = BTreeMap::new();
@@ -344,7 +350,7 @@ impl GameWorld {
         if count == 0 {
             return;
         }
-        self.free_loot(uid);
+        self.drops.release(uid);
         let who: String = who.trim().chars().take(NICK).collect();
         let lapse = &mut self.owners.lapse;
         let freed = Freed {
@@ -409,30 +415,25 @@ impl GameWorld {
         }
     }
 
-    /// Кому отдаст вещи мешок котика `owner`, а с `is_kept` — вещь, которая его ждёт: её возьмут и друзья хозяйства, а
-    /// вышел его срок — любой. `None` — любому.
-    pub(in crate::world) fn loot_owners(&self, owner: i64, is_kept: bool) -> Option<Vec<i64>> {
-        if !is_kept || !self.is_served() {
-            return Some(Vec::from([owner]));
+    /// О хозяине мир ничего не знал: его срок — с этой минуты.
+    pub(super) fn count_from_now(&mut self, uid: i64) {
+        if self.unix > 0 {
+            self.owners.lapse.seen.entry(uid).or_insert(self.unix);
         }
-        self.keeps(owner).then(|| {
-            let friends = self.owners.friends_of(owner).iter().copied();
-            core::iter::once(owner).chain(friends).collect()
-        })
     }
 
-    /// Вещи, что ждали его на земле, больше никого не ждут.
-    fn free_loot(&mut self, uid: i64) {
-        for mut thing in take(&mut self.loot) {
-            if thing.kept_for == uid {
-                thing.kept_for = 0;
-            }
-            if thing.kept_for == 0 && thing.bag.is_empty() {
-                self.drops.restore(thing.drop);
-            } else {
-                self.loot.push(thing);
+    /// Кому отдадут вещи на земле, которые кого-то ждут: ему и друзьям его хозяйства, а вышел его срок — любому.
+    pub(in crate::world) fn heirs(&self) -> Vec<Heirs> {
+        let mut heirs: Vec<Heirs> = Vec::new();
+        let awaited = self.drops.list.iter().map(|drop| drop.kept_for);
+        for uid in awaited.filter(|&uid| uid != 0) {
+            if heirs.iter().all(|&(known, _)| known != uid) {
+                let friends = self.owners.friends_of(uid).iter().copied();
+                let all = core::iter::once(uid).chain(friends).collect();
+                heirs.push((uid, self.keeps(uid).then_some(all)));
             }
         }
+        heirs
     }
 
     /// Чьи хозяйства стали общими с прошлого вопроса и сколько в них построек. Для журнала сервера.

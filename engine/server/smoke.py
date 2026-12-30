@@ -1,6 +1,6 @@
-"""Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом. Потом — разговор:
-реплики читает настоящая служба tools/server/moderator.py, подставная у неё только модель. В конце — набор для наших
-миров (kit_smoke.py).
+"""Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом. Потом — тот же мир
+домом вселенной. Потом — разговор: реплики читает настоящая служба tools/server/moderator.py, подставная у неё только
+модель. В конце — набор для наших миров (kit_smoke.py).
 
     python3 -B engine/server/smoke.py <mur-server> <visitors>
 
@@ -32,13 +32,13 @@ HEALTH = r"^СЕРВЕР: игроков \d+/8 · такт ср .* · такто
 class Server:
     """Сервер в своей папке. Журнал читаем из файла: так видно и то, что сказано в последний миг."""
 
-    def __init__(self, program, folder):
+    def __init__(self, program, folder, *flags):
         self.log = folder / "журнал.txt"
         self.output = self.log.open("a", encoding="utf-8")
         self.from_byte = self.log.stat().st_size
         self.process = subprocess.Popen(
             [program, f"--server={PORT}", "--mp-bind=127.0.0.1", "--name=Проба", "--max=8", "--seed=31337",
-             f"--folder={folder}", "--server-stats=2"],
+             f"--folder={folder}", "--server-stats=2", *flags],
             stdout=self.output, stderr=subprocess.STDOUT)
         self.wait(READY)
 
@@ -105,6 +105,22 @@ def talk(program, visitors):
         assert not any(words in server.text() for words in said), server.text()
 
 
+def universe(program, visitors):
+    """Мир обычного сервера становится домом вселенной и остаётся им после перезапуска."""
+    asleep = r"^ВСЕЛЕННАЯ: в крае «Мурград» никого, он стоит до первого котика$"
+    with tempfile.TemporaryDirectory() as folder:
+        folder = pathlib.Path(folder)
+        for flags in [], ["--universe"], ["--universe"]:
+            server = Server(program, folder, *flags)
+            subprocess.run([visitors, f"127.0.0.1:{PORT}", "2", "4"], check=True, timeout=60)
+            if flags:
+                server.wait(r"^ВСЕЛЕННАЯ: края — «Мурград»$")
+                server.wait(asleep)
+            server.finish((folder / "server_stop").touch)
+            print(server.text())
+        assert "СЕРВЕР: продолжаю мир" in server.text(), server.text()
+
+
 def main():
     program, visitors = sys.argv[1:3]
     with tempfile.TemporaryDirectory() as folder:
@@ -143,6 +159,7 @@ def main():
         server.finish((folder / "server_stop").touch)
         assert world.stat().st_mtime > gone + 86_400, "сроки сдвинулись, а мир не записан"
         assert rate >= 50, f"сервер отстаёт: {rate} тактов в секунду"
+    universe(program, visitors)
     talk(program, visitors)
     kit_smoke.main(program)
 

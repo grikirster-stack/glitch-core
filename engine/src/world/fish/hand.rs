@@ -121,12 +121,15 @@ impl GameWorld {
             ));
         };
         let pond = &mut self.waters.list[n];
-        // Кто оживил пустой пруд, тот ему и хозяин, но хозяева у прудов бывают только в сети.
+        let was_empty = pond.fish <= 0.;
         if !pond.release(1) {
             let words = stock(pond.count(), pond.cap);
             return self
                 .said
                 .push(format!("В этом водоёме рыбе уже тесно: {words}."));
+        }
+        if was_empty {
+            self.claim_pond(n);
         }
         if let Some((x, y)) = pours {
             self.pour(x, y, WATER_FULL.into());

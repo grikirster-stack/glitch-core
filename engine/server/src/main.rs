@@ -49,6 +49,8 @@ struct Raised {
     since: i64,
     /// Сроки хозяев сдвинулись, или чей-то вышел. Мир пишем сразу: после второй остановки подряд первой уже не узнать.
     is_changed: bool,
+    /// Сколько секунд сервер стоял.
+    stood: i64,
 }
 
 /// Мир сервера: свой, а если его ещё нет — из `--load` или новый. `file` — файл мира из `--world`: новый мир строится по
@@ -130,18 +132,22 @@ fn raise(
     world.set_rental_rules(flags.rentals, flags.rent_minutes);
     world.open_to_guests(flags.chat);
     let stood = if alive > 0 { now - alive } else { 0 };
+    println!(
+        "СЕРВЕР: заброшенная ферма — {}",
+        farms::term(flags.farm_lapse)
+    );
     let is_changed = settle_owners(&mut world, flags.farm_lapse, stood);
     Ok(Raised {
         world,
         since,
         is_changed,
+        stood,
     })
 }
 
 /// Сроки хозяев после запуска. Пока сервер стоял, войти не мог никто, и эти секунды в срок не идут. `true` — мир от
 /// этого изменился.
 fn settle_owners(world: &mut GameWorld, days: i64, stood: i64) -> bool {
-    println!("СЕРВЕР: заброшенная ферма — {}", farms::term(days));
     world.set_farm_lapse(days);
     let is_shifted = world.excuse_absence(stood);
     if is_shifted {
@@ -216,7 +222,8 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let Raised {
         world,
         since,
-        is_changed,
+        mut is_changed,
+        stood,
     } = raise(&flags, file.as_ref(), &vault, unix(started))?;
     // Ни нехватка порта, ни неподходящий файл для импорта не отодвигают рабочий мир.
     if flags.is_new && vault.path().exists() {
@@ -234,6 +241,13 @@ fn run(args: Vec<String>) -> Result<(), String> {
     }
     let room = host.room();
     let mut hall = Hall::new(world, host, since);
+    if flags.is_universe {
+        let lands = hall.open_universe()?;
+        println!("ВСЕЛЕННАЯ: края — «{}»", lands.join("», «"));
+        for land in hall.lands_mut() {
+            is_changed |= settle_owners(land, flags.farm_lapse, stood);
+        }
+    }
     // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.
     let locks_path = locks::path(vault.path());
     let known =
@@ -346,7 +360,8 @@ fn doorway(flags: &Flags) -> &'static str {
 
 /// Познакомить мир с соседними серверами. Без общей папки соседей у него нет.
 fn constellation(flags: &Flags, common: &Path, hall: &Hall, port: u16, now: i64) -> Option<Links> {
-    flags.links.as_ref()?;
+    // Общая папка бывает и у вселенной: модератор и запреты входа.
+    flags.links.as_ref().filter(|_| !flags.is_universe)?;
     let Some(id) = flags.link_id.as_deref().and_then(WorldId::named) else {
         println!("СОЗВЕЗДИЕ: рейсов к соседям не будет — дайте миру имя: --link-id=имя латиницей");
         return None;
@@ -487,6 +502,7 @@ fn live(
                 News::Freed(who, count) => {
                     println!("СЕРВЕР: {}", farms::freed(who, *count, flags.farm_lapse))
                 }
+                News::Universe(line) => println!("ВСЕЛЕННАЯ: {line}"),
                 News::Played(played) => diary
                     .write(played)
                     .iter()
@@ -548,13 +564,13 @@ fn live(
         last = began;
         let period = Duration::from_secs(flags.report.into());
         if !period.is_zero() && line.elapsed() >= period {
-            let world = hall.world();
+            let count = |what: fn(&GameWorld) -> usize| hall.worlds().map(what).sum();
             let sight = Sight {
                 players: hall.players(),
                 room,
-                phantoms: world.phantoms.len(),
-                machines: world.buildings.len(),
-                day: world.clock.day,
+                phantoms: count(|world| world.phantoms.len()),
+                machines: count(|world| world.buildings.len()),
+                day: hall.world().clock.day,
             };
             println!(
                 "{}",

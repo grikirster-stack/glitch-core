@@ -174,9 +174,9 @@ fn every_menu_button_holds_its_words_in_every_language() {
     }
 }
 
-/// Между стрелками две строки: как зовётся место и ждёт ли там история.
+/// Между стрелками две строки: как зовётся место и когда там начнётся история.
 #[test]
-fn every_place_says_where_the_story_is() {
+fn every_place_says_when_the_story_begins() {
     let (_, (_, _, wide, tall)) = ITEMS.into_iter().find(|item| item.0 == Land).unwrap();
     for code in ["ru"].into_iter().chain(LANGUAGES) {
         let lang = Lang::from_code(code);
@@ -191,7 +191,7 @@ fn every_place_says_where_the_story_is() {
     let tales = [0, 1, 8].map(|step| Start::default().turn(step).tale()[0]);
     assert_eq!(
         tales,
-        ["история здесь", "история в Мурграде", "своя история"]
+        ["история — вечером", "история — вечером", "своя история"]
     );
 }
 
@@ -272,6 +272,18 @@ fn frames_for_proofreading() {
         trip.app.menu.as_mut().unwrap().clear();
         trip.app.open_lobby(None);
         save(&trip.app, "rules");
+        // «Наши миры» с пустым паспортом, а потом со штампами и звёздочкой.
+        trip.app.profile.knows_rules = true;
+        for name in ["worlds", "worlds-stamped"] {
+            trip.app.open_lobby(None);
+            let lobby = trip.app.menu.as_mut().unwrap().lobby.as_mut().unwrap();
+            lobby.press(lobby::Spot::OurWorlds);
+            save(&trip.app, name);
+            let passport = &mut trip.app.profile.passport;
+            passport.stamp("murgrad", 1_798_400_000);
+            passport.stamp("kosmosklon", 1_798_500_000);
+            passport.help("kosmosklon", 1_798_600_000);
+        }
         trip.app.menu.as_mut().unwrap().clear();
         // Первая глава: лента, карточка и подсказка, потом окно Бабушки.
         trip.app

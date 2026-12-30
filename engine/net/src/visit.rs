@@ -12,7 +12,10 @@ use crate::{
     wire::{Post, Traffic, Wire},
     write, Next, BUILD, CHECK, SECOND,
 };
-use mur_glitch_core::world::{Command, GameWorld, Guest, Input};
+use mur_glitch_core::{
+    hero::Keys,
+    world::{Command, GameWorld, Guest, Input},
+};
 use std::{collections::VecDeque, net::SocketAddr};
 
 /// Стучимся раз в столько шагов и ждём ответа не дольше стольких.
@@ -57,8 +60,8 @@ enum Stage {
 }
 
 enum Arrival {
-    /// Номер последнего хода, который этот мир уже сыграл.
-    World(u64, Vec<u8>),
+    /// Номер последнего хода, который этот мир уже сыграл. `true` — это мир другого края, и ходы в нём свои.
+    World(u64, Vec<u8>, bool),
     Turn(Move),
 }
 
@@ -88,6 +91,11 @@ pub struct Visit {
     /// Сколько ходов сыграл мир, и сколько ввода ушло на последний.
     turn: u64,
     eaten: Option<Vec<u64>>,
+    /// Что держит котик у хозяина и сколько ходов подряд тот повторял это, не дождавшись нового ввода.
+    keys: Keys,
+    owed: usize,
+    /// Сколько своего ввода мы сочли сыгранным раньше, чем об этом сказал хозяин.
+    early: usize,
 }
 
 /// Тайна профиля для мира `realm`. По ней не узнать ни саму тайну, ни ту, что для другого мира.
@@ -124,6 +132,9 @@ impl Visit {
             cushion: Cushion::default(),
             turn: 0,
             eaten: None,
+            keys: Keys::default(),
+            owed: 0,
+            early: 0,
         }
     }
 
@@ -145,6 +156,7 @@ impl Visit {
         (self.pipe, self.past, self.last) = Default::default();
         (self.ahead, self.line) = Default::default();
         (self.cushion, self.eaten) = Default::default();
+        (self.keys, self.owed, self.early) = Default::default();
     }
 
     pub fn step(&mut self, input: Input, deeds: Vec<Command>) {
@@ -253,11 +265,11 @@ impl Visit {
         for (kind, body) in self.pipe.heard(LONGEST)? {
             let arrival = match kind {
                 kind::TURN => Arrival::Turn(self.past.decode(&body)?),
-                kind::WORLD => {
+                kind::WORLD | kind::LAND => {
                     let mut body = &body[..];
                     let turn = u64::read(&mut body)?;
                     self.past = Past::read(&mut body)?;
-                    Arrival::World(turn, unsqueeze(body)?)
+                    Arrival::World(turn, unsqueeze(body)?, kind == kind::LAND)
                 }
                 _ => return None,
             };
@@ -279,6 +291,23 @@ impl Visit {
         }
         self.last = press;
         self.ahead.push_back(press.into());
+        self.make_up();
+    }
+
+    /// Хозяин не дождался ввода, и котик делал то же, что раньше. Такой же ввод, который придёт следом, он сочтёт
+    /// сыгранным ([`Friend::act`](crate::host)), поэтому и мы второй раз его не играем.
+    fn make_up(&mut self) {
+        while self.owed > 0 {
+            match self.ahead.front() {
+                Some(next) if next.keys == self.keys => {
+                    self.ahead.pop_front();
+                    self.owed -= 1;
+                    self.early += 1;
+                }
+                Some(_) => self.owed = 0,
+                None => break,
+            }
+        }
     }
 
     /// Пожаловаться серверу. Пока мира нет, жаловаться не на что.
@@ -298,8 +327,9 @@ impl Visit {
         };
         1 + match left {
             40.. => 7,
-            6.. => 1,
-            _ => self.cushion.spare(left),
+            // Меньше оставить — и на слабом Wi-Fi мир замирал бы трижды в секунду.
+            10.. => 1,
+            _ => self.cushion.spare(left, 1),
         }
     }
 
@@ -308,8 +338,15 @@ impl Visit {
             return None;
         }
         Some(match self.line.pop_front()? {
-            Arrival::World(turn, bytes) => {
+            Arrival::World(turn, bytes, is_moved) => {
                 (self.turn, self.stage) = (turn, Stage::Playing);
+                if is_moved {
+                    // Что нажато в прежнем краю, хозяин выбросил. Новое он ждёт с этого места.
+                    (self.eaten, self.cushion) = Default::default();
+                    (self.keys, self.owed, self.early) = Default::default();
+                    self.ahead.clear();
+                    self.pipe.tell(kind::SETTLED, &[]);
+                }
                 Next::World(bytes)
             }
             Arrival::Turn(Move { turn, eaten }) => {
@@ -328,7 +365,17 @@ impl Visit {
         let seat = world.seat_of(self.me.uid);
         let eaten = seat.and_then(|seat| eaten.get(seat)).copied();
         let eaten = usize::try_from(eaten.unwrap_or(0)).unwrap_or(usize::MAX);
-        self.ahead.drain(..eaten.min(self.ahead.len()));
+        self.owed = match eaten {
+            0 => self.owed + 1,
+            _ => 0,
+        };
+        let early = eaten.min(self.early);
+        self.early -= early;
+        let fresh = (eaten - early).min(self.ahead.len());
+        if let Some(last) = self.ahead.drain(..fresh).next_back() {
+            self.keys = last.keys;
+        }
+        self.make_up();
         if self.turn.is_multiple_of(CHECK) {
             world.share_turn();
             let check = (self.turn, world.digest());

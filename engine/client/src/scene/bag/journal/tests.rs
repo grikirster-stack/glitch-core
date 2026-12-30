@@ -5,6 +5,7 @@ use super::*;
 use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
 use mur_glitch_core::{
     catalog::balance::BLUEPRINT_ORDER,
+    chat::Mode,
     godot::{ConfigFile, Variant},
     inventory::Stack,
     profile::Profile,
@@ -76,7 +77,7 @@ fn check(scene: &Scene) {
         assert!(letters.all(text::knows), "{words}");
     };
     // Длинное имя обрывается между словами: целиком оно стоит на самой странице.
-    for (name, _) in scene.journal_rows(journal) {
+    for Row { words: name, .. } in scene.journal_rows(journal) {
         let shown = text::cut_words(&name, plan.letters());
         let rest = name.strip_prefix(shown.trim_end_matches('…')).unwrap();
         assert!(rest.is_empty() || rest.starts_with(' '), "{shown}");
@@ -145,10 +146,10 @@ fn every_shelf_fits_and_the_frame_walks_all_over_it() {
                 scene.open_shelf(shelf);
                 check(&scene);
                 reach(&mut scene);
-                for row in 0..scene.journal_rows(journal(&scene)).len() {
-                    if let Some(area) = place(&scene, Spot::Row(row)) {
+                for Row { id, .. } in scene.journal_rows(journal(&scene)) {
+                    if let Some(area) = place(&scene, Spot::Row(id)) {
                         click(&mut scene, area);
-                        assert_eq!(journal(&scene).row, Some(row));
+                        assert_eq!(journal(&scene).row, Some(id));
                         check(&scene);
                     }
                 }
@@ -177,7 +178,8 @@ fn whoever_answered_the_core_has_a_star_in_the_list_of_letters() {
         let mut scene = reader(&pages, 0, device);
         scene.choose(Action::Journal);
         scene.open_shelf(Shelf::Letters);
-        let words = |scene: &Scene, row: usize| scene.journal_rows(journal(scene))[row].0.clone();
+        let words =
+            |scene: &Scene, row: usize| scene.journal_rows(journal(scene))[row].words.clone();
         assert_eq!(words(&scene, 6), format!("{} · 3/3", letter_land(6)));
         let before = scene.shot();
         scene.world.rainbow.sends = 1;
@@ -187,7 +189,7 @@ fn whoever_answered_the_core_has_a_star_in_the_list_of_letters() {
         assert_eq!(words(&scene, 0), format!("{} · 2/3", letter_land(0)));
         let (plan, (left, top)) = (scene.shelves(), scene.shape.stage());
         for row in 0..CREW {
-            let Area(x, y, wide, tall) = plan.row(row);
+            let Area(x, y, wide, tall) = plan.row(row, CREW + 1);
             let middle = (x + wide - STAR.0 * plan.big, y + tall / 2);
             let dot = ((top + middle.1) * scene.shape.size.0 + left + middle.0) as usize;
             let is_lit = row > 0;
@@ -388,8 +390,8 @@ fn it_opens_on_the_last_page_and_any_way_closes_it() {
     scene.choose(Action::Journal);
     assert_eq!(journal(&scene).shelf, Shelf::Diary);
     assert_eq!(journal(&scene).row, Some(2));
-    // Непрочитанную главу не открыть, а на соседней полке ждёт письмо.
-    let locked = scene.shelves().row(0);
+    // Непрочитанную главу не открыть, а на соседней полке ждёт письмо. Над главами стоит история.
+    let locked = scene.shelves().row(1, 1 + TALE);
     click(&mut scene, locked);
     assert_eq!(journal(&scene).row, Some(2));
     let letters = place(&scene, Spot::Shelf(Shelf::Letters)).unwrap();
@@ -489,6 +491,14 @@ fn a_letter_shows_its_parts_and_where_the_rest_is() {
     let words: Vec<_> = lines.iter().map(|line| &line.words).collect();
     assert!(words.contains(&&hint.to_string()), "{words:?}");
 
+    // С сервера в Снег не летают: журнал не зовёт туда, где не побывать.
+    scene.world.open_to_guests(Mode::Phrases);
+    let lines = leaf(&scene);
+    let hint = "Это письмо само залетит в окно котолёта. Собери груз и лети!";
+    let told = lines.iter().map(|line| line.words.as_str());
+    assert_eq!(told.collect::<Vec<_>>().join(" ").matches(hint).count(), 1);
+    assert!(!lines.iter().any(|line| line.words.contains("терминале")));
+
     // Сложенное письмо подписано, а в шапке его считают.
     let all = [0, 2, 1].map(|part| Page::Letter { land: 0, part });
     let mut scene = reader(&all, 0, Device::Keys);
@@ -508,7 +518,7 @@ fn the_selected_letter_has_the_same_mint_marker_with_a_mouse_and_a_finger() {
         scene.choose(Action::Journal);
         let letters = place(&scene, Spot::Shelf(Shelf::Letters)).unwrap();
         click(&mut scene, letters);
-        let crew = scene.shelves().row(CREW);
+        let crew = scene.shelves().row(CREW, CREW + 1);
         click(&mut scene, crew);
         assert_eq!(journal(&scene).row, Some(CREW));
 
@@ -520,7 +530,7 @@ fn the_selected_letter_has_the_same_mint_marker_with_a_mouse_and_a_finger() {
         let mint = 0xff000000 | crate::title::MINT;
         assert_eq!(color(crew, 2 * size - 1), mint);
         assert_eq!(color(crew, 2 * size), 0xff000000 | crate::title::CHOSEN);
-        assert_ne!(color(scene.shelves().row(3), 0), mint);
+        assert_ne!(color(scene.shelves().row(3, CREW + 1), 0), mint);
     }
 }
 
@@ -643,4 +653,194 @@ fn the_finds_speak_every_language() {
         }
     }
     proof.done();
+}
+
+/// Прибавились страницы — журнал откроется на новой. А нового нет — на истории: по ней видно, что делать дальше.
+#[test]
+fn it_opens_on_the_story_when_there_is_nothing_new_to_read() {
+    let open = |scene: &mut Scene| {
+        scene.choose(Action::Journal);
+        let journal = journal(scene);
+        (journal.shelf, journal.row)
+    };
+    let lines = |scene: &Scene| -> Vec<String> {
+        let leaf = scene.journal_leaf(journal(scene), 200).into_iter();
+        leaf.map(|line| line.words).collect()
+    };
+    for device in [Device::Keys, Device::Touch] {
+        let mut scene = reader(&[], 0, device);
+        assert_eq!(open(&mut scene), (Shelf::Diary, Some(TALE)));
+        assert_eq!(
+            lines(&scene)[..4],
+            [
+                "История «Отзовись!»",
+                "",
+                "Кто стучит?",
+                "  → Дождись вечера"
+            ]
+        );
+        let rows = scene.journal_rows(journal(&scene));
+        assert_eq!((rows.len(), rows[0].words.as_str()), (10, "История"));
+        check(&scene);
+        reach(&mut scene);
+
+        let mut scene = reader(&[Page::Chapter(2)], 0, device);
+        assert_eq!(open(&mut scene), (Shelf::Diary, Some(2)));
+        scene.close_window();
+        assert_eq!(open(&mut scene), (Shelf::Diary, Some(TALE)));
+        // До главы — одно нажатие, и обратно тоже.
+        for row in [2, TALE] {
+            let area = place(&scene, Spot::Row(row)).unwrap();
+            click(&mut scene, area);
+            assert_eq!(journal(&scene).row, Some(row));
+        }
+    }
+
+    // В мастерской истории нет, и журнал там прежний.
+    let mut scene = reader(&[], 0, Device::Keys);
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
+    scene.world = GameWorld::new_workshop(31337, Biome::Meadow, player, 1);
+    assert_eq!(open(&mut scene), (Shelf::Diary, None));
+    assert_eq!(lines(&scene)[0], "Страниц пока нет");
+    assert_eq!(scene.journal_rows(journal(&scene)).len(), 9);
+}
+
+/// Всё, что умеет сказать страница истории, есть в словаре каждого языка. Слова со вставками проверяет соседний тест.
+#[test]
+fn every_word_of_the_story_is_translated() {
+    use crate::{
+        scene::tests::language::{is_russian, LANGUAGES},
+        tr::Lang,
+    };
+    let source = include_str!("../../../../../src/world/now/farm/story/page.rs");
+    let code = source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"));
+    let words = code.flat_map(|line| line.split('"').skip(1).step_by(2));
+    let words: Vec<_> = words
+        .filter(|words| is_russian(words) && !words.contains('{'))
+        .collect();
+    assert!(words.len() > 30, "{}", words.len());
+    for code in LANGUAGES {
+        let lang = Lang::from_code(code);
+        let left = words.iter().filter(|words| is_russian(&lang.shown(words)));
+        let left: Vec<_> = left.collect();
+        assert!(left.is_empty(), "{code}: {left:?}");
+    }
+}
+
+/// Страница истории на каждом языке и за каждым экраном: от первого утра до звёзд.
+#[test]
+fn the_story_speaks_every_language() {
+    use crate::scene::tests::proof::{proofread, Proof};
+    use mur_glitch_core::{
+        afar::Name,
+        echo::song::{Shape, Song, SCALE},
+        world::{petal, KnockStage, PawShore, StarPhase},
+        worldgen::Cell,
+    };
+    fn sing(world: &mut GameWorld, names: usize) {
+        let mut song = Song::default();
+        (song.color, song.beats) = (SCALE[0], 2);
+        (song.awake, song.fallen) = (true, true);
+        for (i, shape) in Shape::ALL.into_iter().enumerate().take(names + 1).skip(1) {
+            song.remember(shape);
+            assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
+        }
+        world.echo.song = song;
+    }
+    fn light(world: &mut GameWorld) {
+        world.rainbow.cell = Some(world.land.camp);
+        world.rainbow.arcs = 0x3f;
+    }
+    fn flood(world: &mut GameWorld) {
+        let bank = world.land.camp;
+        let palm = Cell {
+            x: bank.x + 2,
+            ..bank
+        };
+        world.echo.shore = Some(PawShore { bank, palm });
+    }
+    fn pick(world: &mut GameWorld) {
+        world.bag.slots[0] = Stack::new(petal(SCALE[1]), 1);
+    }
+    type Step = (&'static str, fn(&mut GameWorld));
+    // Первый день: журнал ещё пустой.
+    let dawn: [Step; 1] = [("dawn", |_| ())];
+    // Сложено одно письмо, и впереди почти всё.
+    let morning: [Step; 10] = [
+        ("first", |_| ()),
+        ("called", |world| world.knock.stage = KnockStage::Called),
+        ("taken", |world| {
+            world.knock.stage = KnockStage::Done;
+            world.bag.slots.fill(Stack::EMPTY);
+        }),
+        ("bloomed", |world| world.echo.song.awake = true),
+        ("grove", |world| sing(world, 0)),
+        ("lake", flood),
+        ("deed", pick),
+        ("petal", |world| {
+            assert!(world.echo.song.remember(Shape::Lake))
+        }),
+        ("shut", |world| world.voyage.visited.push(Biome::Snow)),
+        ("signal", light),
+    ];
+    // Сложены три письма из семи, лепесток в лапках, и ядро ждёт сигнала.
+    let noon: [Step; 1] = [("noon", |world| {
+        world.knock.stage = KnockStage::Done;
+        world.voyage.visited.extend([Biome::Snow, Biome::Mushroom]);
+        sing(world, 0);
+        flood(world);
+        pick(world);
+        light(world);
+        assert!(world.echo.song.remember(Shape::Lake));
+    })];
+    // Сложены все письма, и семеро уже отозвались.
+    let evening: [Step; 4] = [
+        ("names", |world| {
+            world.knock.stage = KnockStage::Done;
+            sing(world, 0);
+            light(world);
+            (world.rainbow.sends, world.rainbow.heard) = (1, 0x7f);
+        }),
+        ("meeting", |world| {
+            sing(world, 6);
+            world.rainbow.heard = 0xff;
+        }),
+        ("stars", |world| assert!(world.echo.song.plant(SCALE[2]))),
+        ("named", |world| {
+            world.befriend_star(Name::numbered(77).unwrap());
+            world.afar.phase = StarPhase::Named;
+        }),
+    ];
+    let one: Vec<Page> = (0..PARTS)
+        .map(|part| Page::Letter { land: 0, part })
+        .collect();
+    let all: Vec<Page> = Page::all().collect();
+    let is_known = |page: &&Page| {
+        !matches!(
+            page,
+            Page::Letter {
+                land: 2..=4 | 6,
+                ..
+            }
+        )
+    };
+    let some: Vec<Page> = all.iter().filter(is_known).copied().collect();
+    let days = [
+        (Vec::new(), &dawn[..]),
+        (one, &morning[..]),
+        (some, &noon[..]),
+        (all, &evening[..]),
+    ];
+    for (pages, steps) in days {
+        let begin = || reader(&pages, 0, Device::Keys);
+        proofread(Proof::new("story"), begin, |scene, look| {
+            for (name, change) in steps {
+                change(&mut scene.world);
+                scene.open_tale();
+                look(scene, name);
+            }
+        });
+    }
 }

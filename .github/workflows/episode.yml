@@ -578,6 +578,10 @@ jobs:
           for url in $(python3 -c 'import json; print(*(f["url"] for f in json.load(open("rust.json"))["files"].values()))'); do
             curl -fsSLI --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null "$url"
           done
+          # Пока шла сборка, наш мир мог переехать: список берём из main, а не из коммита выпуска.
+          git fetch --depth 1 origin main
+          git checkout FETCH_HEAD -- engine/release/worlds.json
+          python3 -B engine/release/release.py worlds --channel rust.json
           if ! gh release view "$CHANNEL_TAG" > /dev/null 2>&1; then
             gh release create "$CHANNEL_TAG" --target main --prerelease --latest=false \
               --title "Служебное: какая версия Rust последняя" \

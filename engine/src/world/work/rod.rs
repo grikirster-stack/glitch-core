@@ -66,6 +66,8 @@ pub enum Cast {
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Rod {
     pub cast: Cast,
+    /// Номер котика, который её закинул.
+    angler: i64,
     /// Где поплавок, в клетках от удочки. Ноль — воды рядом нет.
     pub water: (i32, i32),
     /// Сколько рыбы в водоёме и сколько её там живёт самое большее. Ноль — мелко.
@@ -192,18 +194,29 @@ impl GameWorld {
         (0, 0)
     }
 
-    /// Водоём, где стоит поплавок. `None` — рядом сухо или это лужица.
-    fn rod_pond(&mut self, i: usize) -> Option<&mut Water> {
+    /// Место в [`Waters::list`](crate::world::fish::Waters::list) у водоёма, где стоит поплавок. `None` — рядом сухо
+    /// или это лужица.
+    fn rod_water(&mut self, i: usize) -> Option<usize> {
         let water = self.rod(i)?.water;
         if water == (0, 0) {
             return None;
         }
         let Cell { x, y } = self.buildings[i].cell;
-        let n = self.water_body(Cell {
+        self.water_body(Cell {
             x: x + water.0,
             y: y + water.1,
-        })?;
+        })
+    }
+
+    fn rod_pond(&mut self, i: usize) -> Option<&mut Water> {
+        let n = self.rod_water(i)?;
         Some(&mut self.waters.list[n])
+    }
+
+    /// Чей это пруд, если он закрыт для этого рыбака.
+    fn rod_keeper(&mut self, i: usize, fisher: Option<i64>) -> Option<i64> {
+        let pond = *self.rod_pond(i)?;
+        self.pond_keeper(&pond, fisher)
     }
 
     /// Где вода и сколько в ней рыбы.
@@ -228,10 +241,8 @@ impl GameWorld {
             return Some(Why::NoSource);
         }
         let owner = self.place(i).owner;
-        let pond = self.rod_pond(i);
-        let (is_locked, bites) =
-            pond.map_or((false, false), |pond| (pond.is_locked(owner), pond.bites()));
-        if is_locked {
+        let bites = self.rod_pond(i).is_some_and(|pond| pond.bites());
+        if self.rod_keeper(i, owner).is_some() {
             Some(Why::Locked)
         } else if rod.cast != Cast::Idle || !bites {
             Some(Why::Nothing)
@@ -268,8 +279,8 @@ impl GameWorld {
         if self.rod(i).is_some_and(|rod| rod.carries) {
             return;
         }
-        let pond = self.rod_pond(i);
-        if !pond.is_some_and(|pond| !pond.is_locked(owner) && pond.catch()) {
+        let is_shut = self.rod_keeper(i, owner).is_some();
+        if is_shut || !self.rod_pond(i).is_some_and(Water::catch) {
             return;
         }
         let rod = self.rod_mut(i);
@@ -317,7 +328,7 @@ impl GameWorld {
         if self.on_paper || is_neighbor || !self.rod_pond(i).is_some_and(hungry) {
             return;
         }
-        let near = self.own_chests(i).into_iter();
+        let near = self.shelves(i).into_iter();
         let mut stores = near.flat_map(|n| FEED.map(|item| (n, item)));
         let Some((n, item)) = stores.find(|&(n, item)| self.buildings[n].count_of(item) >= 2)
         else {
@@ -365,9 +376,16 @@ impl GameWorld {
             rod.look = LOOKS;
             self.look_at_water(i);
         }
+        if self.rod(i).is_none_or(|rod| rod.cast == Cast::Idle) {
+            return;
+        }
         let Cell { x, y } = self.buildings[i].cell;
-        let away = self.hero.position.distance_to(center((x, y)));
-        let is_gone = self.hero.is_dead() || away > f64::from(ROD_HERO_CELLS) * TILE;
+        let angler = self.rod(i).map(|rod| rod.angler);
+        let hero = angler.and_then(|uid| self.seat_of(uid));
+        let is_near = hero.map(|who| self.cat(who)).is_some_and(|hero| {
+            let away = hero.position.distance_to(center((x, y)));
+            !hero.is_dead() && away <= f64::from(ROD_HERO_CELLS) * TILE
+        });
         let is_hired = self.place(i).worker.is_some();
         let rod = self.rod_mut(i);
         let left = match &mut rod.cast {
@@ -375,7 +393,7 @@ impl GameWorld {
             Cast::Waits(left) | Cast::Bites(left) => left,
         };
         // Наняли работника или герой отошёл — леска смотана.
-        if is_hired || is_gone {
+        if is_hired || !is_near {
             rod.cast = Cast::Idle;
             return;
         }
@@ -389,7 +407,7 @@ impl GameWorld {
         } else {
             rod.cast = Cast::Idle;
             let words = "Сорвалась! Жми [E] сразу, как поплавок нырнёт.";
-            self.said.push(words.into());
+            self.tell(angler, words.into());
         }
     }
 
@@ -429,8 +447,11 @@ impl GameWorld {
                 "Тут мелко: рыбе нужно хотя бы {POND_MIN_CELLS} клеток воды."
             ));
         }
+        if rod.cast != Cast::Idle && rod.angler != self.uid {
+            return Some("Удочка занята: рыбачит другой котик.".into());
+        }
         let pond = *self.rod_pond(i)?;
-        let is_locked = pond.is_locked(Some(self.uid));
+        let keeper = self.pond_keeper(&pond, Some(self.uid));
         match rod.cast {
             Cast::Waits(_) => {
                 self.rod_mut(i).cast = Cast::Idle;
@@ -438,8 +459,8 @@ impl GameWorld {
             }
             Cast::Bites(_) => {
                 self.rod_mut(i).cast = Cast::Idle;
-                if is_locked {
-                    return Some(NOT_YOURS.into());
+                if keeper.is_some() {
+                    return Some(self.pond_words(keeper));
                 }
                 let is_caught = self.rod_pond(i).is_some_and(Water::catch);
                 self.look_at_water(i);
@@ -449,7 +470,7 @@ impl GameWorld {
                     "Сорвалась!".into()
                 })
             }
-            Cast::Idle if is_locked => Some(NOT_YOURS.into()),
+            Cast::Idle if keeper.is_some() => Some(self.pond_words(keeper)),
             Cast::Idle if rod.fish < 1 => Some(self.restock(i)),
             Cast::Idle if !pond.bites() => Some(format!(
                 "Не клюёт: {}. Дай ей подрасти — рыба размножается сама, а в пустом озере некому.",
@@ -457,7 +478,10 @@ impl GameWorld {
             )),
             Cast::Idle => {
                 let luck = self.rng.randf().into();
-                self.rod_mut(i).cast = Cast::Waits(bite_time(pond.fish, luck));
+                let cast = Cast::Waits(bite_time(pond.fish, luck));
+                let angler = self.uid;
+                let rod = self.rod_mut(i);
+                (rod.cast, rod.angler) = (cast, angler);
                 self.hear_place(i, Sound::Place, -10., 1.3);
                 let is_new = !replace(&mut self.lessons.farm.rod, true);
                 let words = "Удочка заброшена! Жди: поплавок нырнёт — сразу жми [E].";
@@ -485,9 +509,9 @@ impl GameWorld {
     /// Выпустить в пустую воду двух рыбок — из копилки, а нет — из кошелька. Ловить их обратно
     /// невыгодно: последние не клюют.
     fn restock(&mut self, i: usize) -> String {
-        let me = Some(self.uid);
-        if self.rod_pond(i).is_some_and(|pond| pond.is_locked(me)) {
-            return NOT_YOURS.into();
+        let keeper = self.rod_keeper(i, Some(self.uid));
+        if keeper.is_some() {
+            return self.pond_words(keeper);
         }
         let owner = self.place(i).owner.filter(|&owner| owner == self.uid);
         let pail = owner.and_then(|_| self.linked_pail(i));
@@ -495,8 +519,9 @@ impl GameWorld {
         if !from_pail && !self.purse.spend(FISH_RESTOCK, Cause::Pond) {
             return STOCK_HOW.into();
         }
-        if let Some(pond) = self.rod_pond(i) {
-            pond.release(FISH_RESTOCK);
+        if let Some(n) = self.rod_water(i) {
+            self.waters.list[n].release(FISH_RESTOCK);
+            self.claim_pond(n);
         }
         self.rod_mut(i).splash = SPLASH;
         self.hear_place(i, Sound::Place, -8., 1.3);
@@ -562,7 +587,6 @@ impl GameWorld {
     }
 }
 
-const NOT_YOURS: &str = "Этот пруд доступен только хозяину и его друзьям.";
 /// Как завести рыбу в пустой воде, когда рыбок для неё нет.
 const STOCK_HOW: &str =
     "Рыбы в воде нет. Положи в копилку рядом две рыбки и нажми [E] у удочки: они \

@@ -63,6 +63,7 @@ fn goal(text: &str, have: u32, need: u32) -> Card {
         letter: false,
         at: None,
         make: None,
+        paw: None,
         send: false,
         aim: None,
         desk: None,
@@ -540,9 +541,9 @@ fn the_record_says_how_far_the_story_went() {
 
     let workshop = GameWorld::new_workshop(1, Biome::Meadow, PLAYER, 1);
     assert_eq!(Record::tale(&workshop), None);
-    // Игру начали в другом краю: истории там нет, и взрослый увидит почему.
+    // Игру начали в другом краю: стучат и там.
     let mut snow = GameWorld::new(31337, Biome::Snow, PLAYER);
-    assert_eq!(tale(&snow), "ждёт в Мурграде, а котик там ещё не был");
+    assert_eq!(tale(&snow), "снизу ещё не стучали");
     // Прилетел в дальний край: о стуке снизу помнит дом, а песня летит с котиком.
     snow.voyage.visited.push(Biome::Meadow);
     assert_eq!(Record::tale(&snow), None);

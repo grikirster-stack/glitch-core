@@ -140,6 +140,21 @@ pub(crate) struct Gallery {
     pub(super) echo: echo::Art,
 }
 
+/// Замочек в углу вещи, которая ждёт другого котика (`ItemEntity._draw_padlock`). Такой же висит на чужом сундуке.
+fn draw_lock(sketch: &mut canvas::Canvas) {
+    let shade = Rgba::rgb(0.05, 0.06, 0.09).alpha(0.8);
+    sketch.rect(Rect::new(1., -1., 6., 8.), shade);
+    let parts = [
+        (3., 0., 2., 1.),
+        (2., 1., 1., 2.),
+        (5., 1., 1., 2.),
+        (2., 3., 4., 3.),
+    ];
+    for (x, y, wide, tall) in parts {
+        sketch.rect(Rect::new(x, y, wide, tall), machines::LOCKED);
+    }
+}
+
 impl Gallery {
     #[cfg(test)]
     pub fn new() -> Self {
@@ -733,15 +748,13 @@ impl Scene {
                 Some(cell) => self.gallery.pins.draw(&mut sketch, cell, alpha),
                 None => self.gallery.draw_thing(&mut sketch, item, count, alpha),
             }
-        }
-        for loot in &world.loot {
-            sketch.move_to(loot.drop.position);
-            let Stack { item, count, .. } = loot.drop.stack;
-            if loot.bag.is_empty() {
-                self.gallery.draw_thing(&mut sketch, item, count, 0.95);
-            } else {
-                self.gallery.draw_sack(&mut sketch, item);
+            if world.is_kept(drop) {
+                draw_lock(&mut sketch);
             }
+        }
+        for sack in &world.loot {
+            sketch.move_to(sack.drop.position);
+            self.gallery.draw_sack(&mut sketch, sack.drop.stack.item);
         }
         sketch.move_to(Vec2::default());
         self.draw_wilds(&mut sketch, frame);
@@ -1022,7 +1035,7 @@ impl Scene {
         light.seen.clear();
         if editor.is_some() {
             self.draw_editor(canvas);
-        } else if !self.has_finale() {
+        } else if self.strip_top().is_none() && !self.has_finale() {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }

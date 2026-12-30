@@ -348,7 +348,6 @@ impl Loot {
         let mut file = save_drop(&self.drop);
         file.set("bag", list(self.bag.iter().map(save_stack)));
         file.set_or_drop("bag_owner", self.bag_owner.filter(|&owner| owner != 0));
-        file.set_or_drop("kept_for", Some(self.kept_for).filter(|&owner| owner != 0));
         file
     }
 }
@@ -369,6 +368,7 @@ fn save_drop(drop: &Drop) -> Variant {
     file.set("bag", Variant::Array(Vec::new()));
     file.set_or_drop("dna", Some(dna).filter(|&dna| dna != 0));
     file.set_or_drop("dropped", drop.thrown.then_some(true));
+    file.set_or_drop("kept_for", Some(drop.kept_for).filter(|&uid| uid != 0));
     file
 }
 

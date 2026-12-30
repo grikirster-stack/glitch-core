@@ -10,15 +10,19 @@ use super::{
     talk::Talk,
     GameWorld,
 };
+use crate::state::State;
 use crate::{
     chat::Mode,
     godot::{Dictionary, Variant},
     skills::Perks,
+    terrain::Biome,
 };
 use alloc::vec::Vec;
 
 /// Раздел файла с теми, кто здесь уже играл.
 const PLAYERS: &str = "players";
+/// В записи котика, который улетел в другой край вселенной: в какой. Рюкзака в ней нет.
+const FLOWN: &str = "flown";
 /// Ближе стольких точек к лагерю котик, считай, и не ходил.
 const IDLE: f64 = 32.0;
 /// Пробыл в мире столько секунд — хроника запишет, что он тут играл.
@@ -71,10 +75,41 @@ impl GameWorld {
     /// Друг пришёл. Возвращает его место. Кто здесь уже бывал, получает своего котика, а новичок встаёт у
     /// лагеря с тем же набором, с каким начинают игру.
     pub fn join(&mut self, guest: Guest) -> usize {
-        let uid = guest.uid;
-        if let Some(who) = self.seat_of(uid) {
+        if let Some(who) = self.seat_of(guest.uid) {
             return who;
         }
+        let (who, known) = self.seat(guest);
+        self.as_cat(who, |world| world.step_in(known));
+        // Пока мир спал, проверить сроки было некому.
+        self.sweep_farms();
+        who
+    }
+
+    /// Котик прилетел из другого края вселенной: он здесь со всеми вещами, а двор свой найдёт таким, каким оставил.
+    /// `cat` — что вернул [`GameWorld::copy_cat`]. `None` — байты испорчены или он уже тут.
+    pub(super) fn land_cat(&mut self, uid: i64, mut cat: &[u8]) -> Option<usize> {
+        let mut cat = Mate::read(&mut cat)?;
+        if self.seat_of(uid).is_some() {
+            return None;
+        }
+        let hums = self.ear.of_guest();
+        let (who, known) = self.seat(Guest::blank(uid, self.player()));
+        self.as_cat(who, |world| {
+            world.take_cat(&mut cat);
+            world.ear.move_to(&hums);
+            // Что было у его двора, помнит этот край, а о прежнем здесь говорить не о чем.
+            home::change_marks(&mut world.entry, known.as_ref());
+            world.welcome = world.welcome_back();
+            world.open_guest_purse();
+            world.return_to_yard();
+        });
+        self.sweep_farms();
+        Some(who)
+    }
+
+    /// Дать котику место. Второе — его запись: каким он отсюда ушёл.
+    fn seat(&mut self, guest: Guest) -> (usize, Option<Variant>) {
+        let uid = guest.uid;
         self.share_turn();
         self.open_to_friends(Mode::default());
         self.expect_owner(uid);
@@ -86,11 +121,7 @@ impl GameWorld {
         if matches!(self.warden, Warden::Alone) {
             self.relieve_warden();
         }
-        let who = self.mates.len() - 1;
-        self.as_cat(who, |world| world.step_in(known));
-        // Пока мир спал, проверить сроки было некому.
-        self.sweep_farms();
-        who
+        (self.mates.len() - 1, known)
     }
 
     /// С чем котик, чей ход, пришёл бы сюда снова.
@@ -110,6 +141,14 @@ impl GameWorld {
 
     fn step_in(&mut self, known: Option<Variant>) {
         match known {
+            // Рюкзак этого котика в другом краю, а туда отсюда уже не попасть: край вынули из вселенной. Он начинает
+            // заново, но свой двор узнаёт.
+            Some(mut entry) if entry.get(FLOWN).is_some() => {
+                entry.set_or_drop(FLOWN, None::<i64>);
+                self.entry = entry;
+                self.welcome = self.welcome_back();
+                self.give_starter_items();
+            }
             Some(entry) => {
                 let player = self.player();
                 self.read_cat(entry.get("state").unwrap_or(&Variant::Nil), player);
@@ -149,12 +188,17 @@ impl GameWorld {
             world.close_bag();
             world.drop_grave();
             world.leave_yard();
+            let flown = world.flown.as_ref().and_then(|flown| flown.to.land());
+            if let Some(to) = flown {
+                return Some(world.stub(to));
+            }
             // Друга хозяйства помним и такого: хозяину надо видеть, как его зовут.
             let is_kept = world.entry != Variant::Nil || world.is_befriended(uid);
             (is_kept || !world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
         self.see_owner(uid);
+        self.forget_waits(uid);
         // Новости этого шага называют котиков по местам, а места сдвинутся.
         self.forget_news();
         self.drops.events.clear();
@@ -169,11 +213,37 @@ impl GameWorld {
         };
         self.vacate(who);
         if let Some(entry) = entry {
-            let mut players = rows(self.rest.get(PLAYERS)).to_vec();
-            players.push((uid.into(), entry));
-            let players = Variant::Dictionary(Dictionary(players));
-            self.rest.set(PLAYERS, players);
+            self.park(uid, entry);
         }
+    }
+
+    /// Что остаётся от котика, чей ход, когда он улетел в другой край вселенной (`Universe.stub`): как его зовут и какой
+    /// у него тут двор. Рюкзака и места в записи нет, иначе здесь ждал бы второй.
+    fn stub(&self, to: Biome) -> Variant {
+        let whole = self.save_guest(self.seated());
+        home::stub(&whole, to.id())
+    }
+
+    /// Этот котик со всеми вещами ждёт в крае `to`, а здесь лежит его старая запись. Такое бывает в мире, где раньше
+    /// играли дома: друзья летали вместе с хозяином, а прежний край помнил их рюкзаки.
+    pub fn forget_twin(&mut self, uid: i64, to: Biome) {
+        if let Some(entry) = self.take_parked(uid) {
+            self.park(uid, home::stub(&entry, to.id()));
+        }
+    }
+
+    /// Кто ждёт здесь своего игрока вместе с рюкзаком. Улетевшие не в счёт.
+    pub(super) fn waiting_cats(&self) -> Vec<i64> {
+        let rows = rows(self.rest.get(PLAYERS)).iter();
+        let rows = rows.filter(|(_, entry)| entry.get(FLOWN).is_none());
+        rows.filter_map(|(uid, _)| uid.as_int()).collect()
+    }
+
+    fn park(&mut self, uid: i64, entry: Variant) {
+        let mut players = rows(self.rest.get(PLAYERS)).to_vec();
+        players.push((uid.into(), entry));
+        let players = Variant::Dictionary(Dictionary(players));
+        self.rest.set(PLAYERS, players);
     }
 
     /// Он ничего тут не сделал: ни разу не погиб, стоит, где появился, и с тем же набором. Такого мир не

@@ -160,10 +160,12 @@ pub use knock::{Knock, Stage as KnockStage};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
-pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
+pub use mission::{
+    look_of, name_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
+};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help};
+pub use now::{Calls, Card, Desk, Help, StoryAct};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -196,9 +198,9 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    lot, Answer, Arrival, Barter, Departure, Guide, Hitch, Letter, Line, Load, Pay, Port, Rocket,
-    Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Voyage, VoyageEvent,
-    Watch, WorldId, ASKS, FLIGHT, GIVES,
+    lot, Answer, Arrival, Barter, Common, Departure, Guide, Hitch, Letter, Line, Load, Park, Pay,
+    Port, Rocket, Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Traveler,
+    Voyage, VoyageEvent, Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
 pub use way::Warmth;
 pub use wild::Wild;
@@ -304,16 +306,13 @@ pub struct Input {
     pub busy: bool,
 }
 
-/// Мешок погибшего героя или вещь, которая на сервере ждала одного игрока. Кучек они не
-/// образуют, а в остальном это обычные вещи.
+/// Мешок погибшего героя. Кучек мешки не образуют, а в остальном это обычные вещи.
 #[derive(Clone, Debug, PartialEq, State)]
 pub struct Loot {
     pub drop: Drop,
     /// Что в мешке и чей он. Первые минуты он ждёт хозяина, а потом и без хозяина отдаст всё любому.
     pub bag: Vec<Stack>,
     pub bag_owner: Option<i64>,
-    /// Ждёт этого игрока. 0 — берёт любой.
-    pub kept_for: i64,
 }
 
 impl Loot {
@@ -327,20 +326,19 @@ impl Loot {
         drop.keeps = !saved.flag("despawn", true);
         drop.delay = saved.float("pickup_delay", 0.0);
         (drop.thrown, drop.thrower) = (saved.flag("dropped", false), ANYONE);
+        drop.kept_for = number("kept_for").max(0);
         let bag = saved.list("bag").iter().map(self::stack);
         Self {
             drop,
             bag: bag.flat_map(factory::recycle).collect(),
             bag_owner: Some(number("bag_owner")).filter(|&owner| owner != 0),
-            kept_for: number("kept_for").max(0),
         }
     }
 
     /// Кому одному он сейчас отдаст вещи. `None` — любому.
     fn waits_for(&self) -> Option<i64> {
         let owner = self.bag_owner;
-        let owner = owner.filter(|_| self.drop.age < MP_BAG_OWNER_LOCK);
-        Some(self.kept_for).filter(|&uid| uid != 0).or(owner)
+        owner.filter(|_| self.drop.age < MP_BAG_OWNER_LOCK)
     }
 }
 
@@ -495,6 +493,8 @@ pub struct GameWorld {
     pub voyage: Voyage,
     /// Соседние миры созвездия, по алфавиту их имён. Список приносит сервер, в файл он не идёт.
     pub sisters: Vec<Sister>,
+    /// Этот мир — край вселенной: сервер держит и остальные, и котолёт летает туда. В файл не идёт, решает сервер.
+    pub is_universe: bool,
     /// Что за последний ход отправили в другие миры. Развозит это сервер, остальным оно ни к чему.
     #[state(skip)]
     pub outbox: Vec<(WorldId, Load)>,
@@ -553,8 +553,8 @@ pub struct GameWorld {
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
-    /// Снизу слышат один колокольчик, а не взрывы, и земля рядом с котиком не светится, а из чужого края в Мурград
-    /// дороги нет: так в игре на Godot, и сверки с ней это включают.
+    /// Снизу слышат один колокольчик, а не взрывы, и земля рядом с котиком не светится. В чужом краю молчат, и в
+    /// Мурград оттуда дороги нет: так в игре на Godot, и сверки с ней это включают.
     pub bell_only: bool,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
@@ -889,7 +889,7 @@ impl GameWorld {
                 let at = thing.drop.position.offset(4.0 * f64::from(i), 0.0);
                 world.drops.spill(part, at, thing.drop.keeps);
             }
-            let number = if thing.bag.is_empty() && thing.kept_for == 0 {
+            let number = if thing.bag.is_empty() {
                 world.drops.restore(thing.drop)
             } else {
                 world.drops.enroll(&mut thing.drop);
@@ -1115,6 +1115,7 @@ impl GameWorld {
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
             sisters: Vec::new(),
+            is_universe: false,
             outbox: Vec::new(),
             flown: None,
             welcome: Welcome::default(),
@@ -1345,6 +1346,7 @@ impl GameWorld {
     /// выпало на этом шаге.
     fn move_things(&mut self, lying: usize, sacks: usize) {
         let fresh = self.drops.list.split_off(lying);
+        let heirs = self.heirs();
         let Self {
             drops,
             catalog,
@@ -1362,8 +1364,12 @@ impl GameWorld {
             bag,
             traits,
         };
-        drops.step(catalog, cells, &mut mates::takers(own, mates), STEP);
+        let mut takers = mates::takers(own, mates);
+        let refused = drops.step(catalog, cells, &mut takers, &heirs, STEP);
         self.drops.list.extend(fresh);
+        for (who, owner) in refused {
+            self.tell_waiting(who, owner);
+        }
         self.each_cat(|world| {
             world.open_boxes();
             world.find_sky_note();
@@ -1548,6 +1554,7 @@ impl GameWorld {
         let soiled = self.rinse_cells();
         let yards = self.yards();
         let yard = |x, y| yards.owner(Cell { x, y }).is_some();
+        let (shut, waters, lakes) = (self.shut_ponds(), &self.waters, &self.land.lakes);
         let mut land = Land {
             workshop: self.is_workshop(),
             catalog: &self.catalog,
@@ -1559,6 +1566,7 @@ impl GameWorld {
             yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),
+            pond: &|cells, x, y| waters.keeper(&shut, lakes, cells, Cell { x, y }).is_some(),
         };
         let (hero, bag, paws) = (&mut self.hero, &mut self.bag, &mut self.paws);
         let done = act(&mut land, hero, bag, paws, &self.traits);
