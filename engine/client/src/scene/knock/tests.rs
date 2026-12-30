@@ -175,8 +175,8 @@ fn another_land_knocks_from_the_ground_and_leaves_the_gift_there() {
             let mut world = GameWorld::new(31337, Biome::Bones, player);
             world.clock.time = DUSK;
             trip.app.start_world(world, None);
-            let lang = Lang::from_code(code);
-            trip.scene().lang = lang;
+            trip.app.profile.language = code.into();
+            trip.scene().lang = Lang::from_code(code);
             let mut look = |trip: &mut Trip, step: &str| {
                 let size @ (wide, tall) = trip.app.frame.size;
                 let mut dots = vec![0; (wide * tall) as usize];
