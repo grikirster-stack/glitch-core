@@ -23,11 +23,19 @@ func _run() -> void:
 	_seconds = STALL_SECONDS
 	_prepare()
 	_open_farm()
+	_meet_worlds()
+	_play_rooms(MAIL_OUTPUT, "Почта")
+	_leave_worlds()
+
+
+func _meet_worlds() -> void:
 	_worlds = load("res://scripts/net/links.gd")
 	_mail = load("res://scripts/world/mail.gd")
 	_worlds.forced = true
 	_worlds.configure(WORLDS_FOLDER, "home")
-	_play_rooms(MAIL_OUTPUT, "Почта")
+
+
+func _leave_worlds() -> void:
 	print("Посылок в другие миры %d" % _sent)
 	_worlds.wipe()
 

@@ -45,12 +45,14 @@ func _run() -> void:
 			"is_instance_valid(_owner_hero())")
 	_prepare()
 	_open_farm()
+	_meet_worlds()
 	_fair_book = load("res://scripts/world/neighbor_fair.gd")
 	# Сосед ворчит не чаще раза в восемь секунд по часам процессора, а кадры здесь идут быстрее.
 	var splash: GDScript = load("res://scripts/entities/bird_splash.gd")
 	splash.source_code = splash.source_code.replace("Time.get_ticks_msec()", "int(Game.game_time * 1000.0)")
 	splash.reload()
 	_play_rooms(FAIR_OUTPUT, "Ярмарка соседей")
+	_leave_worlds()
 
 
 func _pay_hero(script_name: String, payment: String, paid: String) -> void:
