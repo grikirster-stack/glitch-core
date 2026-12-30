@@ -207,6 +207,7 @@ impl GameWorld {
             self.note_thing(["out", &nick, &name], 1);
         }
         self.voyage.is_return = false;
+        self.catch_letter();
         if self.is_port() {
             if let Some(rocket) = &mut self.voyage.rocket {
                 rocket.hold = None;

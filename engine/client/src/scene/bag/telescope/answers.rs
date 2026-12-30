@@ -284,6 +284,7 @@ impl Scene {
             }).into(),
             Line::SendAgain => lang.text(RESEND).into(),
             Line::Letter => lang.fill("В краю «{land}» есть письмо. Собери его по кусочкам.", &[("land", lang.text(author.unwrap().0))]),
+            Line::Lap if self.world.flies_out() => lang.text("Пока тихо: Первая семёрка далеко. Слетай на котолёте к соседям — вдруг в окно залетит её письмо!").into(),
             Line::Lap => lang.text("Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!").into(),
             Line::Unnamed => lang.text("Мой цвет ждёт имени у озера.").into(),
             Line::YourTurn => {
