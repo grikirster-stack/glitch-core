@@ -158,7 +158,7 @@ impl GameWorld {
     /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
     fn closed_land(&self) -> Option<Biome> {
         // С сервера в другой край не улететь, и открывать его незачем.
-        if self.takes_riders() {
+        if self.is_alone() {
             return None;
         }
         let voyage = &self.voyage;

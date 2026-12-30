@@ -256,7 +256,7 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     // Середина полёта: Мура в пути, а её котик стоит у дверцы. Пушок не летит и звёзд не видит.
     said.extend(live(&mut world, 0.3));
     let flown = Departure {
-        to: id("kosmosklon"),
+        to: id("kosmosklon").into(),
         is_paid: true,
         cargo: Vec::new(),
     };
@@ -513,7 +513,7 @@ fn a_rocket_lands_with_its_guest_where_there_is_no_port() {
     assert_eq!(letters.count(), 1, "{said:?}");
     assert!(world.diary.is_whole(0) && !world.diary.is_whole(1));
     let flown = Departure {
-        to: from,
+        to: from.into(),
         is_paid: false,
         cargo: Vec::new(),
     };

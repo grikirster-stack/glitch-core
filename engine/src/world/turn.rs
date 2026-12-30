@@ -2,7 +2,9 @@
 //! всех один. Своего котика клиент показывает впереди мира: ввод ещё в пути, а куда он приведёт, видно и
 //! сейчас.
 
-use super::{Arrival, Command, GameWorld, Guest, Input, Letter, Outcome, Sister, STEP};
+use super::{
+    Arrival, Command, Common, GameWorld, Guest, Input, Letter, Outcome, Sister, Traveler, STEP,
+};
 use crate::{
     hero::{Feats, Hero, Traits},
     math::Vec2,
@@ -35,12 +37,18 @@ pub enum Crossing {
     Arrive(i64, Arrival),
     /// Сюда прилетели груз, посылка или плата из другого мира. Груз мог и вернуться: там его никто не забрал.
     Letter(Letter),
+    /// Котик прилетел из другого края вселенной со всеми вещами.
+    Land(Box<Traveler>),
+    /// Что нашли в других краях вселенной.
+    Common(Box<Common>),
+    /// Котик с этим номером профиля играет в другом краю, и двор его здесь не заброшен.
+    Seen(i64),
 }
 
 impl Crossing {
     /// Сдвигаются ли от этого места в ходе. Остальное — только слова.
     pub fn moves_seats(&self) -> bool {
-        matches!(self, Self::Join(_) | Self::Part(_))
+        matches!(self, Self::Join(_) | Self::Part(_) | Self::Land(_))
     }
 }
 
@@ -79,7 +87,9 @@ impl GameWorld {
                 Crossing::Worlds(sisters) => self.sisters.clone_from(sisters),
                 Crossing::Arrive(uid, arrival) => self.meet_flight(*uid, arrival),
                 Crossing::Letter(letter) => self.open_letter(letter),
-                Crossing::Notice(_) | Crossing::Tell(..) => {}
+                Crossing::Land(traveler) => self.receive(traveler),
+                Crossing::Seen(uid) => self.see_elsewhere(*uid),
+                Crossing::Notice(_) | Crossing::Tell(..) | Crossing::Common(_) => {}
                 Crossing::Say(..) | Crossing::Mend(..) => {}
             }
         }
@@ -93,6 +103,8 @@ impl GameWorld {
                 Crossing::Notice(words) => self.tell_all(words),
                 Crossing::Tell(uid, words) => self.tell_one(*uid, words),
                 Crossing::Arrive(uid, arrival) => self.greet_flight(*uid, arrival),
+                Crossing::Land(traveler) => self.greet_traveler(traveler),
+                Crossing::Common(common) => self.share_common(common),
                 _ => {}
             }
         }

@@ -309,6 +309,20 @@ impl Song {
         self.color != 0 && self.words.len() == EXTRA
     }
 
+    /// Сложить с именами из другого края вселенной (`Universe._merge_song`): где их больше, там и новее. Дела двора
+    /// открывают места всем краям сразу, а семечко не теряется, где бы его ни посадили.
+    pub fn absorb(&mut self, other: &Self) {
+        let named = |song: &Self| song.words.len() + usize::from(song.color != 0);
+        let mine = self.clone();
+        if named(other) >= named(self) {
+            self.clone_from(other);
+        }
+        self.worked = mine.worked | other.worked;
+        self.fallen = mine.fallen || other.fallen;
+        self.awake = mine.awake || other.awake;
+        self.gift = mine.gift.max(other.gift);
+    }
+
     /// Посадить в новом мире семечко этого цвета. Оно одно на всю игру.
     pub fn plant(&mut self, color: u8) -> bool {
         let fits = self.gift == 0 && self.is_whole() && self.shape_of(color).is_some();

@@ -1,5 +1,6 @@
 //! Файл мира на диске и его копии за прошлые дни. Пишет его отдельный поток, чтобы мир не вздрагивал.
 
+use crate::Draft;
 use mur_glitch_core::{
     daily::Date,
     godot::Variant,
@@ -115,10 +116,11 @@ impl Vault {
     }
 
     /// Начать запись. Прошлая, если ещё идёт, сперва дойдёт до конца: ответ — о ней.
-    pub fn save(&mut self, world: Variant, unix: i64) -> io::Result<()> {
+    pub fn save(&mut self, world: impl Into<Draft>, unix: i64) -> io::Result<()> {
         let last = self.finish();
-        let path = self.path.clone();
-        self.job = Some(std::thread::spawn(move || write(&path, &world, unix)));
+        let (path, world) = (self.path.clone(), world.into());
+        let write = move || write(&path, &world.finish(), unix);
+        self.job = Some(std::thread::spawn(write));
         last
     }
 

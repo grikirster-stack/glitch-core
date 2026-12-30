@@ -285,7 +285,7 @@ impl GameWorld {
             return format!("Облетаем «{}»…", self.port_name(self.land.biome.into()));
         }
         let to = if let Some(flown) = &self.flown {
-            Some(flown.to.into())
+            Some(flown.to)
         } else if self.voyage.swapped && !self.flies_out() {
             Some(self.harbour())
         } else {
@@ -393,7 +393,7 @@ impl VoyageEvent {
             Self::Count(_) if world.laps() => {
                 "Облёт планеты! Кто в кабине — летит. 10… 9… 8…".into()
             }
-            Self::Count(to @ Port::World(_)) => format!(
+            Self::Count(to) if world.takes_riders() => format!(
                 "Рейс {}! Кто в кабине — летит. 10… 9… 8…",
                 world.port_way(to)
             ),

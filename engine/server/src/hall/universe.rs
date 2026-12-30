@@ -1,0 +1,214 @@
+//! Вселенная: один сервер держит все края одной игры (scripts/net/universe.gd, docs/server.md). Край — свой мир со своими
+//! ходами, а дверь, места и замки у них общие. Котолёт увёз котика — меняется только мир, в котором он сидит: связь та же,
+//! и новый край его игра получает без нового стука.
+//!
+//! Файл тоже один, как у одиночной игры: дом, а в нём остальные края. Пишутся они вместе, и котик записан ровно в одном:
+//! когда бы сервер ни упал, рюкзак его не пропадёт и не раздвоится.
+
+use super::{Hall, News, Room};
+use mur_glitch_core::{
+    godot::Variant,
+    terrain::Biome,
+    world::{save, Common, Crossing, GameWorld, Park},
+};
+use std::{cmp::Reverse, collections::BTreeMap, mem::take};
+
+/// Раз в столько шагов края рассказывают друг другу, что нашли.
+const SHARE: u32 = 60;
+
+/// Мир для файла. Остальные края вселенной упакует тот поток, который пишет файл: на восемь краёв уходит заметное время.
+#[derive(Clone)]
+pub struct Draft {
+    tree: Variant,
+    /// Как зовут край, его дерево и с какого часа в нём никого нет, секунды Unix.
+    lands: Vec<(String, Variant, i64)>,
+    /// Что лежало в файле и осталось закрытым.
+    attic: Vec<Park>,
+}
+
+impl From<Variant> for Draft {
+    fn from(tree: Variant) -> Self {
+        Self {
+            tree,
+            lands: Vec::new(),
+            attic: Vec::new(),
+        }
+    }
+}
+
+impl Draft {
+    /// Дерево, которое ложится в файл.
+    pub fn finish(self) -> Variant {
+        let Self {
+            mut tree,
+            lands,
+            attic,
+        } = self;
+        let lands = lands.into_iter().map(|(id, tree, left)| {
+            let file = save::encode(&tree);
+            Park { id, file, left }
+        });
+        Park::stow(attic.into_iter().chain(lands), &mut tree);
+        tree
+    }
+}
+
+fn name(world: &GameWorld) -> String {
+    world.port_name(world.land.biome.into())
+}
+
+/// Строки журнала о крае, где никого не осталось и куда снова прилетели.
+pub(super) fn slept(world: &GameWorld) -> String {
+    format!("в крае «{}» никого, он стоит до первого котика", name(world))
+}
+
+pub(super) fn woke(world: &GameWorld, slept: i64, lived: f64) -> String {
+    let (name, slept, lived) = (name(world), slept / 60, lived / 60.);
+    format!("край «{name}» спал {slept} мин, из них прожил {lived:.0}")
+}
+
+impl Hall {
+    /// Открыть вселенную: каждый край из файла игры живёт теперь сам. В ответе — как их зовут. `Err` — какой край не
+    /// открылся: лучше не подниматься вовсе, чем построить его заново.
+    pub fn open_universe(&mut self) -> Result<Vec<String>, String> {
+        self.home_mut().join_universe();
+        let mut parks = take(&mut self.attic);
+        // В крае, откуда улетели последними, и записи о котиках новее.
+        parks.sort_by_key(|park| Reverse(park.left));
+        for park in parks {
+            let home = self.world();
+            match park.land() {
+                // Край, в котором игру записали, лежит и среди прежних. Это его старая копия.
+                Some(land) if land == home.land.biome => {}
+                Some(land) => {
+                    let world = home.open_land(land, Some(&park.file)).map_err(|error| {
+                        let name = home.port_name(land.into());
+                        format!("край «{name}»: {}", crate::refusal(error))
+                    })?;
+                    self.add_room(world, park.left);
+                }
+                None => self.attic.push(park),
+            }
+        }
+        for room in &self.rooms {
+            self.common.absorb(&room.world.common());
+        }
+        self.find_homes();
+        Ok(self.worlds().map(name).collect())
+    }
+
+    fn add_room(&mut self, world: GameWorld, since: i64) -> usize {
+        self.rooms.push(Room::new(world, since));
+        self.host.add_world()
+    }
+
+    /// Где чей котик. Раньше тут могли играть дома, и друзья летали вместе с хозяином: прежние края помнят их рюкзаки.
+    /// Верим самой новой записи, а в остальных краях рюкзака больше нет.
+    fn find_homes(&mut self) {
+        let mut homes = BTreeMap::new();
+        for number in 0..self.rooms.len() {
+            for uid in self.rooms[number].world.residents() {
+                if let Some(&land) = homes.get(&uid) {
+                    self.rooms[number].world.forget_twin(uid, land);
+                    continue;
+                }
+                homes.insert(uid, self.rooms[number].world.land.biome);
+                self.host.settle(uid, number);
+            }
+        }
+    }
+
+    /// Остальные края: дом сервер настраивает до того, как открыть зал.
+    pub fn lands_mut(&mut self) -> impl Iterator<Item = &mut GameWorld> {
+        self.rooms.iter_mut().skip(1).map(|room| &mut room.world)
+    }
+
+    /// Котолёт увёз котика в другой край. В прежнем от него остаётся запись без рюкзака, а там он выйдет из котолёта.
+    pub(super) fn carry(&mut self, from: usize, uid: i64, unix: i64, news: &mut Vec<News>) {
+        let Some((to, traveler)) = self.rooms[from].world.traveler(uid) else {
+            return;
+        };
+        let room = self.reach(to, from, unix, news);
+        self.host.usher(uid, room, Crossing::Land(traveler.into()));
+        let there = name(&self.rooms[room].world);
+        if let Some(guest) = self.guests.iter_mut().find(|guest| guest.uid == uid) {
+            guest.room = room;
+            news.push(News::Universe(format!("{} летит в край «{there}»", guest.nick)));
+        }
+    }
+
+    /// Номер края, куда летят. Там ещё не были — край строится, спал — догоняет часы того, откуда летят.
+    fn reach(&mut self, to: Biome, from: usize, unix: i64, news: &mut Vec<News>) -> usize {
+        let mut rooms = self.rooms.iter();
+        let number = match rooms.position(|room| room.world.land.biome == to) {
+            Some(number) => number,
+            None => {
+                let world = self.rooms[from].world.open_land(to, None);
+                let world = world.expect("новый край строится без файла");
+                let (name, seed) = (name(&world), world.land.seed);
+                news.push(News::Universe(format!("новый край «{name}», сид {seed}")));
+                self.add_room(world, unix)
+            }
+        };
+        let rooms = self.rooms.get_disjoint_mut([number, from]);
+        let [there, here] = rooms.expect("в свой край не летают");
+        if there.slept.is_some() {
+            there.world.keep_time(&here.world);
+            there.day = there.world.clock.day;
+        }
+        number
+    }
+
+    /// Котика видели в одном краю — двор его не заброшен и в остальных.
+    pub(super) fn see(&mut self, uid: i64, here: usize, unix: i64) {
+        for (number, room) in self.rooms.iter_mut().enumerate() {
+            if number == here {
+                continue;
+            } else if room.slept.is_some() {
+                room.world.unix = unix;
+                room.world.see_elsewhere(uid);
+            } else {
+                self.host.cross_in(number, Crossing::Seen(uid));
+            }
+        }
+    }
+
+    /// Что нашли в одном краю, знают и в остальных: страницы дневника, письма, имена за озером, чертежи, дороги. Спящий
+    /// край узнает об этом, когда проснётся.
+    pub(super) fn share_finds(&mut self) {
+        self.look = (self.look + 1) % SHARE;
+        if self.look != 0 || self.rooms.len() < 2 {
+            return;
+        }
+        let rooms = self.rooms.iter().enumerate();
+        let awake = rooms.filter(|(_, room)| room.slept.is_none());
+        let known = awake.map(|(number, room)| (number, room.world.common()));
+        let known: Vec<(usize, Common)> = known.collect();
+        for (_, common) in &known {
+            self.common.absorb(common);
+        }
+        for (number, common) in known {
+            if common.lacks(&self.common) {
+                let news = Crossing::Common(self.common.clone().into());
+                self.host.cross_in(number, news);
+            }
+        }
+    }
+
+    /// Мир для файла. Дальше записей не ждут, пока кто-нибудь не поиграет ещё.
+    pub fn save(&mut self) -> Draft {
+        let mut trees = self.rooms.iter_mut().map(|room| {
+            room.unsaved = 0;
+            room.world.share_turn();
+            (room.world.harbour().id(), room.world.save(), room.slept, room.world.unix)
+        });
+        let (_, mut tree, slept, _) = trees.next().expect("дом есть всегда");
+        tree.set_or_drop(crate::vault::SLEPT, slept);
+        let lands = trees.map(|(id, tree, slept, now)| (id, tree, slept.unwrap_or(now)));
+        Draft {
+            tree,
+            lands: lands.collect(),
+            attic: self.attic.clone(),
+        }
+    }
+}
