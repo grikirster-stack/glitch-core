@@ -228,14 +228,13 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ПИСЬМА И ПЕРЕКЛИЧКА
 
-    /// Письма семёрки: по одному в каждом краю. За ними зовут, когда подарок снизу уже в лапах или котолёт уже летал.
+    /// Письма семёрки: по одному в каждом краю, а на сервере они сами залетают в окно котолёта. За ними зовут, когда
+    /// подарок снизу уже в лапах или котолёт уже летал.
     fn letters_act(&self) -> Option<StoryAct> {
         let whole = self.letters_whole();
         let has_flown = self.voyage.visited.len() > 1;
         let is_begun = self.knock.stage == Stage::Done || has_flown || self.diary.has_letters();
-        // Где летают к соседним мирам, писем нет, а на сервере с облётами они есть, только если он живёт на лугу.
-        let has_none = self.flies_out() || self.laps() && !self.has_mail();
-        if !is_begun || has_none {
+        if !is_begun {
             return None;
         }
         let next = if whole == SEVEN {
@@ -245,6 +244,9 @@ impl GameWorld {
         } else if self.laps() {
             let fly = "Каждый облёт приносит письмо: оно залетает прямо в окно";
             Some(todo("Облети планету на котолёте", fly))
+        } else if self.flies_out() {
+            let fly = "Каждый рейс приносит письмо: оно залетает прямо в окно";
+            Some(todo("Слетай на котолёте к соседям", fly))
         } else if self.longs_home() {
             let fly = "Туда возит котолёт. Под Большим деревом стучат громче всего";
             Some(todo("Лети в Мурград", fly))

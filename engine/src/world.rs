@@ -160,7 +160,9 @@ pub use knock::{Knock, Stage as KnockStage};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
-pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
+pub use mission::{
+    look_of, name_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
+};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk, Help, StoryAct};

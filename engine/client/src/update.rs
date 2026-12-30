@@ -29,6 +29,10 @@ const INSTEAD_OF_GODOT: &str = "android-game";
 /// Нажали «Обновить»: перед скачиванием спрашиваем ещё раз, вдруг вышла версия свежее. Ждём недолго — без ответа
 /// открываем ту, о которой уже знаем.
 const PATIENCE: u32 = 5_000;
+/// В главном меню спрашиваем и без кнопки, но не чаще раза в столько секунд. Сеть промолчала — в первый раз ждём
+/// [`RETRY`], потом каждый раз вдвое дольше.
+const AGAIN: i64 = 3_600;
+const RETRY: i64 = 20;
 
 static LAUNCH_VERSION: OnceLock<String> = OnceLock::new();
 static LAUNCH_CHANNEL: OnceLock<String> = OnceLock::new();
@@ -152,8 +156,8 @@ pub(crate) enum Load {
     Failed,
 }
 
-/// Что игра знает о новых версиях. Спрашивает один раз при запуске и ещё раз, когда нажали «Обновить», —
-/// больше ничего и никуда (docs/privacy.md).
+/// Что игра знает о новых версиях. Спрашивает при запуске, когда нажали «Обновить», и изредка в главном меню — больше
+/// ничего и никуда (docs/privacy.md).
 #[derive(Default)]
 pub(crate) struct Updates {
     /// Как зовут эту версию и эту систему.
@@ -163,6 +167,13 @@ pub(crate) struct Updates {
     build: &'static str,
     /// Вопрос, который система ещё не забрала.
     asking: bool,
+    /// Который час, секунды Unix, и когда спросили в последний раз.
+    now: i64,
+    asked: Option<i64>,
+    /// Ответа ещё ждём.
+    is_waiting: bool,
+    /// Сколько раз подряд сеть промолчала.
+    silences: u32,
     /// Нажали «Обновить»: столько ещё ждём ответа.
     patience: Option<u32>,
     found: Option<Release>,
@@ -220,16 +231,36 @@ impl Updates {
         self.patience.is_some()
     }
 
+    /// Открыто главное меню, а на часах столько секунд Unix. Прошлый ответ устарел — спрашиваем снова: при запуске сети
+    /// могло не быть, а телефон держит игру открытой неделями.
+    pub fn remind(&mut self, now: i64) {
+        self.now = now;
+        // Пока новая версия качается или уже лежит рядом, другую не ищем.
+        let is_free = matches!(self.load, Load::Idle | Load::Failed) && !self.is_busy();
+        let wait = match self.silences {
+            count if count > 0 && !self.is_waiting => (RETRY << (count - 1).min(8)).min(AGAIN),
+            _ => AGAIN,
+        };
+        // Часы могли и перевести назад.
+        let is_stale = |asked: i64| !(0..wait).contains(&(now - asked));
+        self.asking |= is_free && self.asked.is_some_and(is_stale);
+    }
+
     /// Адрес, по которому пора спросить. Ответ — в [`Updates::answered`].
     pub fn asks(&mut self) -> Option<&'static str> {
-        let channel = LAUNCH_CHANNEL.get().map_or(CHANNEL, String::as_str);
-        std::mem::take(&mut self.asking).then_some(channel)
+        if !std::mem::take(&mut self.asking) {
+            return None;
+        }
+        (self.asked, self.is_waiting) = (Some(self.now), true);
+        Some(LAUNCH_CHANNEL.get().map_or(CHANNEL, String::as_str))
     }
 
     /// Пришёл ответ, `None` — сети нет. `true` — «Обновить» его и ждало: пора открывать.
     pub fn answered(&mut self, body: Option<&[u8]>) -> bool {
         let text = body.and_then(|body| std::str::from_utf8(body).ok());
         let file = text.and_then(open);
+        self.is_waiting = false;
+        self.silences = if file.is_some() { 0 } else { self.silences + 1 };
         let release = file.as_ref().and_then(|file| read(file, self.build));
         // Свежее той, о которой уже знаем.
         let known = self.found.as_ref().map_or(&self.current, |f| &f.version);
@@ -508,11 +539,61 @@ mod tests {
         assert_eq!(updates.asks_link(), None, "без нажатия ничего не открываем");
     }
 
+    /// Меню открыто долго: спрашиваем снова — через час, а когда сети не было, то скорее, но каждый раз реже.
+    #[test]
+    fn an_open_menu_asks_again_and_a_silent_net_is_asked_less_and_less() {
+        let mut updates = Updates::of("0.94.0", "android");
+        let mut now = 1_000_000;
+        // Сколько секунд пройдёт до следующего вопроса.
+        let mut quiet = |updates: &mut Updates| {
+            let from = now;
+            loop {
+                updates.remind(now);
+                if updates.asks().is_some() {
+                    return now - from;
+                }
+                now += 1;
+            }
+        };
+        assert_eq!(quiet(&mut updates), 0, "при запуске");
+        for wait in [20, 40, 80, 160, 320, 640, 1280, 2560, 3600, 3600] {
+            updates.answered(None);
+            assert_eq!(quiet(&mut updates), wait);
+        }
+        updates.answered(Some(channel("0.94.0").as_bytes()));
+        assert_eq!(quiet(&mut updates), 3600);
+        // Ответ потерялся по дороге — это не повод спрашивать чаще.
+        assert_eq!(quiet(&mut updates), 3600);
+        updates.answered(None);
+        assert_eq!(quiet(&mut updates), 20);
+        updates.answered(Some(channel("0.94.1").as_bytes()));
+        assert_eq!(updates.found().unwrap().version, "0.94.1");
+
+        // Часы перевели назад: спрашиваем сразу, но один раз.
+        updates.remind(500);
+        assert!(updates.asks().is_some());
+        updates.answered(Some(channel("0.94.1").as_bytes()));
+        updates.remind(501);
+        assert!(updates.asks().is_none());
+        // Пока новая версия качается и ждёт перезапуска, другую не ищем.
+        updates.installs();
+        updates.launch();
+        updates.remind(9_000);
+        assert!(updates.asks().is_none());
+        updates.loaded(true);
+        updates.remind(90_000);
+        assert!(updates.asks().is_none());
+        updates.loaded(false);
+        updates.remind(90_000);
+        assert!(updates.asks().is_some());
+    }
+
     #[test]
     fn a_game_without_a_number_never_goes_to_the_net() {
         for version in ["", "№449", "dev"] {
             let mut updates = Updates::of(version, "windows");
             assert_eq!(updates.current(), None);
+            updates.remind(1_000_000);
             assert_eq!(updates.asks(), None);
             assert!(!updates.answered(Some(channel("9.9.9").as_bytes())));
             assert_eq!(updates.found(), None);

@@ -536,11 +536,16 @@ def test(adb):
     time.sleep(1)
 
     # Вышла новая версия: меню зовёт обновиться, спрашивает ещё раз и качает её само.
-    adb("shell", "am", "force-stop", PACKAGE)
-    offset = len(events())
     with news("9.9.9", NEXT) as (channel, link, asked, is_ready):
-        start("--es", "version", "0.0.1", "--es", "channel", channel)
-        check(numbers(wait("NEWS")).get("update") == 1, "Меню не узнало о новой версии")
+        # Сеть эмулятора просыпается не всегда вовремя. Если до компьютера не дошёл ни один запрос, открываем игру снова.
+        for _ in range(3):
+            adb("shell", "am", "force-stop", PACKAGE)
+            offset = len(events())
+            start("--es", "version", "0.0.1", "--es", "channel", channel)
+            menu = numbers(wait("NEWS"))
+            if asked:
+                break
+        check(menu.get("update") == 1, "Меню не узнало о новой версии")
         check(find("FETCH", 1) is None, "Новая версия качается без спроса")
         time.sleep(1)
         press(540, y=25)

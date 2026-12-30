@@ -132,10 +132,10 @@ impl GameWorld {
     }
 
     /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте, на звезде и в игре,
-    /// которая началась не в Мурграде.
+    /// которая началась не в Мурграде, пока котик там не побывал. С сервера туда не летают, и ждать этого незачем.
     pub(super) fn has_mail(&self) -> bool {
         let own = !self.has_pack() && !self.is_workshop() && !self.is_story() && !self.is_star();
-        own && self.voyage.visited.contains(&Biome::Meadow)
+        own && (self.voyage.visited.contains(&Biome::Meadow) || self.takes_riders())
     }
 
     /// Письмо этого края, считая от Снега. `None` — писем тут нет, и дома тоже.
@@ -206,7 +206,7 @@ impl GameWorld {
     }
 
     /// На облёте планеты в окно залетает письмо, которое ещё не сложено, — целиком и по порядку краёв
-    /// (`lap_letter`).
+    /// (`lap_letter`). На рейсе к соседям — тоже: в другие края отсюда всё равно не попасть.
     pub(super) fn catch_letter(&mut self) {
         let mut lands = (0..LETTER_COUNT).filter(|&land| !self.diary.is_whole(land));
         let Some(land) = lands.next().filter(|_| self.has_mail()) else {

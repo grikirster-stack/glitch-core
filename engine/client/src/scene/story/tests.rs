@@ -2,6 +2,7 @@
 use super::*;
 use crate::{Action, App, Button, Gamepad, Screen};
 use mur_glitch_core::{
+    campaign::Station,
     canvas::Canvas as Sketch,
     catalog::balance::NIGHT_END,
     world::{Alarm, Stop},

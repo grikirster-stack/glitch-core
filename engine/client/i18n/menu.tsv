@@ -1,7 +1,6 @@
 # Короткие подписи Rust-клиента. Пустая ячейка оставляет перевод из общего PO.
 ru	en	es	pt	id	tr
  · Можно стрелками на клавиатуре	 · Arrow keys work too	 · También con las flechas	 · Também com as setas	 · Bisa dengan tombol panah	 · Ok tuşları da olur
- Можно стрелками на клавиатуре.	 Arrow keys work too.	 También con las flechas del teclado.	 Também dá para usar as setas do teclado.	 Bisa juga dengan tombol panah.	 Ok tuşları da olur.
 A и D - идти, пробел - прыжок, E у метки	A and D - walk, space - jump, E at a marker	A y D - andar, espacio - saltar, E junto a la marca	A e D - andar, espaço - pular, E perto da marca	A dan D - jalan, spasi - lompat, E di dekat tanda	A ve D - yürü, boşluk - zıpla, işaretin yanında E
 E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fechar	E atau Esc - tutup	E veya Esc - kapat
 [E] — постучать в ответ	[E] — knock back	[E] — responder con golpes	[E] — bater em resposta	[E] — balas mengetuk	[E] — sen de tıkla

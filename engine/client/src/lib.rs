@@ -594,6 +594,9 @@ impl App {
     /// Адрес, по которому игра просит спросить в сети: не вышла ли новая версия. Систему она при этом не ждёт —
     /// ответ вернётся в [`App::web_answered`].
     pub fn asks_web(&mut self) -> Option<&'static str> {
+        if self.menu.is_some() {
+            self.updates.remind(worlds::unix_now());
+        }
         self.updates.asks()
     }
 
@@ -2284,6 +2287,7 @@ impl App {
                 Button::LeftShoulder => scene.turn_section(-1),
                 Button::RightShoulder => scene.turn_section(1),
                 Button::Start => scene.resume(),
+                Button::X if scene.strip_top().is_some() => scene.press_strip(),
                 Button::B | Button::X | Button::Y => scene.step_back(),
                 _ => return,
             }
