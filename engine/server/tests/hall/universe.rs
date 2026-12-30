@@ -1,8 +1,9 @@
 //! Вселенная: один сервер, одна дверь и все края сразу. Связь у котика одна, в каком бы краю он ни был.
 use super::*;
 use mur_glitch_core::{
+    afar::Name,
     lore::{Page, PARTS},
-    world::Park,
+    world::{Park, Port},
 };
 
 const SNOW: Biome = Biome::Snow;
@@ -20,7 +21,22 @@ fn open(tree: &Variant) -> GameWorld {
 
 /// Мурград, где новички появляются у готового котолёта: бак полон, в трюме груз для Снега.
 fn launchpad() -> GameWorld {
-    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    ready(GameWorld::new(31337, Biome::Meadow, PLAYER), SNOW.into())
+}
+
+/// То же, но звезде уже дали имя, и в трюме гостинцы для неё.
+fn star_pad(name: Name) -> GameWorld {
+    let mut file = GameWorld::new(31337, Biome::Meadow, PLAYER).save();
+    let mut afar = Variant::Nil;
+    afar.set("phase", 3);
+    afar.set("name", name.number());
+    file.get_mut("game").unwrap().set("afar", afar);
+    let file = save::decode(&save::encode(&file)).unwrap();
+    ready(GameWorld::open(file, PLAYER).unwrap(), Port::Star(name))
+}
+
+/// Построить здесь котолёт для этого рейса.
+fn ready(mut world: GameWorld, to: Port) -> GameWorld {
     world.unix = NOON;
     world.take_purse(Purse::default(), 7);
     let home = world.land.camp.x - 60;
@@ -34,6 +50,7 @@ fn launchpad() -> GameWorld {
     let ground = |x| Cell { x, y: floor - 1 };
     world.build(Machine::Storage, ground(home)).unwrap();
     world.build(Machine::Chest, ground(home + 1)).unwrap();
+    let _ = world.set_course(to);
     world.count_cargo();
     let chest = world.building_at(ground(home + 1)).unwrap();
     let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
@@ -235,6 +252,82 @@ fn a_cat_flies_to_another_land_over_the_same_wire() {
     assert_eq!((all.hall.players(), all.hall.repairs()), (3, 0));
 }
 
+/// К звезде улетают по той же связи, что и в край. Кто на ней вышел из игры, тот и после перезапуска проснётся там, а
+/// пустая звезда ждёт гостей в файле.
+#[test]
+fn a_star_is_open_while_someone_is_there() {
+    let name = Name::numbered(6).unwrap();
+    let title = name.title();
+    let (mut all, lands) = Universe::raise(star_pad(name), NOON);
+    assert_eq!(lands, ["Мурград"]);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    let mut pushok = Cat::new(&all.ether, 3, PUSHOK, "Пушок");
+    let still = Input::default();
+    all.live(&mut [&mut mura, &mut pushok], still, 120);
+    all.board(&mut [&mut mura, &mut pushok]);
+    all.journal();
+    all.live(&mut [&mut mura, &mut pushok], still, 14 * 60);
+    assert_eq!(mura.world().star_name(), Some(name));
+    assert_eq!(pushok.world().star_name(), None);
+    let journal = [
+        format!("новая звезда «{title}», сид {}", name.seed()),
+        format!("Мура летит к звезде «{title}»"),
+        format!("звезда «{title}» спала 0 мин, из них прожила 0"),
+    ];
+    assert_eq!(all.journal(), journal);
+    all.live(&mut [&mut mura, &mut pushok], still, 1300);
+    assert_eq!(all.hall.repairs(), 0);
+    mura.visit.leave();
+    all.live(&mut [&mut pushok], still, 60);
+    let sleeps = format!("на звезде «{title}» никого, она ждёт первого котика");
+    assert_eq!(all.journal(), [sleeps]);
+
+    // Перезапуск: Мура на звезде, и звезда открыта.
+    let file = all.hall.save().finish();
+    assert_eq!(entry(&file, MURA).unwrap().text("flown", ""), "star/6");
+    let (mut all, lands) = Universe::raise(open(&file), NOON);
+    assert_eq!(lands, ["Мурград", &title]);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    let mut pushok = Cat::new(&all.ether, 3, PUSHOK, "Пушок");
+    all.live(&mut [&mut mura, &mut pushok], still, 120);
+    assert_eq!(mura.world().star_name(), Some(name));
+
+    // Домой — тем же котолётом: он там всегда заправлен.
+    all.board(&mut [&mut mura, &mut pushok]);
+    all.live(&mut [&mut mura, &mut pushok], still, 14 * 60);
+    assert_eq!(mura.world().star_name(), None);
+    assert_eq!(mura.world().land.biome, Biome::Meadow);
+    assert_eq!((mura.world().players(), all.hall.repairs()), (2, 0));
+
+    // Больше на звезде никого: после перезапуска она лежит в файле, а не в памяти.
+    let file = all.hall.save().finish();
+    let (mut all, lands) = Universe::raise(open(&file), NOON);
+    assert_eq!(lands, ["Мурград"]);
+    let file = all.hall.save().finish();
+    assert!(file.get("parks").unwrap().get("star/6").is_some());
+}
+
+/// Игру записали на звезде: новичок всё равно начинает дома.
+#[test]
+fn a_game_saved_on_a_star_opens_at_home() {
+    let name = Name::numbered(6).unwrap();
+    let mut home = star_pad(name);
+    home.join_universe();
+    let star = home.open_land(Port::Star(name), None).unwrap();
+    let park = Park {
+        id: "meadow".into(),
+        file: save::encode(&home.save()),
+        left: NOON,
+    };
+    let mut file = star.save();
+    Park::stow([park], &mut file);
+    let (mut all, lands) = Universe::raise(open(&file), NOON);
+    assert_eq!(lands, ["Мурград", &name.title()]);
+    let (land, _) = all.visit(PUSHOK, "Пушок", NOON);
+    assert_eq!(land, Biome::Meadow);
+    assert!(!all.hall.world().is_star());
+}
+
 /// История у вселенной одна: последний кусочек письма нашли в Снегу, а сложено оно и дома.
 #[test]
 fn a_letter_folded_in_one_land_is_folded_in_all() {
@@ -310,7 +403,7 @@ fn a_farm_waits_while_its_cat_lives_in_another_land() {
     let cell = cell.expect("рядом есть место для сундука");
     home.hero.position = home.hero.position.offset(64., 0.);
     home.part(MURA);
-    home.forget_twin(MURA, SNOW);
+    home.forget_twin(MURA, SNOW.into());
     let mut snow = home.open_land(SNOW, None).unwrap();
     let who = snow.join(guest(MURA, "Мура"));
     snow.pass_turn(who);
