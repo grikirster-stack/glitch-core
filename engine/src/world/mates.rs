@@ -98,6 +98,7 @@ macro_rules! own {
             fireworks: _,
             voyage: _,
             sisters: _,
+            is_universe: _,
             outbox: _,
             woke: _,
             mission: _,
@@ -501,6 +502,23 @@ impl GameWorld {
             mates[who].trade_places(self);
         }
         self.mates = mates;
+    }
+
+    /// Забрать из мира котика, чей ход, со всем, что у него есть. На его месте остаётся пустышка.
+    pub(super) fn lift_cat(&mut self) -> Mate {
+        let blank = Guest::blank(self.uid, self.player());
+        let mut cat = Mate::new(blank, self.spawn);
+        cat.trade_places(self);
+        cat
+    }
+
+    /// Он же байтами, а сам остаётся на месте.
+    pub(super) fn copy_cat(&mut self) -> Vec<u8> {
+        let mut cat = self.lift_cat();
+        let mut bytes = Vec::new();
+        cat.write(&mut bytes);
+        cat.trade_places(self);
+        bytes
     }
 
     /// Убрать котика с этого места. Нулевое пустым не бывает: его занимает следующий.

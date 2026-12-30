@@ -820,7 +820,7 @@ impl GameWorld {
         self.jot(Memo::Story(StoryStep::Gift));
         let nick = self.shown_nick();
         // Дальше история идёт дома: там стучат громче.
-        let is_away = self.longs_home() && !self.takes_riders();
+        let is_away = self.longs_home() && !self.is_alone();
         self.said
             .push(if is_away { TAKEN_HERE } else { TAKEN }.into());
         self.tell_friends(&format!(

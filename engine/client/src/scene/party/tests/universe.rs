@@ -1,0 +1,230 @@
+//! Вселенная глазами двух игроков: Мура улетает в Снег, а Пушок остаётся дома. Связь у обоих та же, что и была.
+use super::*;
+use crate::scene::rocket::tests::launchpad;
+use mur_glitch_core::{
+    chat::Mode,
+    room::Fixture,
+    world::{Purse, Traveler},
+};
+
+const NOW: i64 = 1_900_000_000;
+const HOME: Air = Air {
+    delay: 1,
+    jitter: 1,
+    loss: 2,
+};
+/// Мир в сто килобайт едет по такой связи несколько секунд.
+const SLOW: Air = Air {
+    delay: 6,
+    jitter: 6,
+    loss: 12,
+};
+
+/// Сервер-вселенная, каким его держит `mur-server` (engine/server/src/hall/universe.rs), и оба игрока.
+struct Universe {
+    ether: Ether,
+    host: Host,
+    lands: Vec<GameWorld>,
+    mura: Player,
+    pushok: Player,
+}
+
+impl Universe {
+    /// Оба стоят у готового котолёта: бак полон, в трюме груз для Снега.
+    fn new(name: &str, air: Air) -> Self {
+        let mut home = launchpad().world;
+        home.unix = NOW;
+        home.take_purse(Purse::default(), 7);
+        let rocket = home.voyage.rocket.as_mut().unwrap();
+        rocket.fuel = 1.;
+        let pad = rocket.cell;
+        home.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
+        home.clock.time = 0.3;
+        home.open_to_guests(Mode::Text);
+        home.join_universe();
+        let ether = Ether::new(air);
+        let mut host = Host::serve(ether.wire(1), "Мурра", 8);
+        host.describe(&home);
+        let cat = |wire: u8, nick| {
+            let mut cat = Player::new(&format!("{name}-{wire}"), nick);
+            cat.app.knock_over(ether.wire(wire), Ether::address(1));
+            cat
+        };
+        let (mura, pushok) = (cat(2, "Мура"), cat(3, "Пушок"));
+        let mut all = Self {
+            ether,
+            host,
+            lands: vec![home],
+            mura,
+            pushok,
+        };
+        // По плохой связи мир едет дольше.
+        for _ in 0..200 {
+            let is_open = |cat: &Player| cat.app.scene.is_some();
+            if is_open(&all.mura) && is_open(&all.pushok) {
+                break;
+            }
+            all.live(10);
+        }
+        all.live(60);
+        all
+    }
+
+    fn live(&mut self, steps: u32) {
+        for _ in 0..steps {
+            self.host.step(Input::default(), Vec::new(), NOW);
+            for number in 0..self.lands.len() {
+                let Some(turn) = self.host.due_in(number) else {
+                    continue;
+                };
+                let land = &mut self.lands[number];
+                land.take_turn(&turn);
+                land.share_turn();
+                self.host.played_in(number, land);
+                let uids: Vec<i64> = (0..land.players()).map(|who| land.uid_of(who)).collect();
+                let travelers = uids.into_iter().filter_map(|uid| land.traveler(uid));
+                for (to, traveler) in travelers.collect::<Vec<_>>() {
+                    self.carry(number, to, traveler);
+                }
+            }
+            self.mura.app.advance(17);
+            self.pushok.app.advance(17);
+            self.ether.tick();
+        }
+    }
+
+    fn carry(&mut self, from: usize, to: Biome, traveler: Traveler) {
+        let known = self.lands.iter().position(|land| land.land.biome == to);
+        let number = known.unwrap_or_else(|| {
+            let land = self.lands[from].open_land(to, None).unwrap();
+            self.lands.push(land);
+            self.host.add_world()
+        });
+        let uid = traveler.uid;
+        self.host
+            .usher(uid, number, Crossing::Land(traveler.into()));
+    }
+
+    fn tap(&mut self, action: Action) {
+        self.mura.hold(action, true);
+        self.live(4);
+        self.mura.hold(action, false);
+        self.live(20);
+    }
+
+    /// Мура садится в кабину и жмёт красную кнопку.
+    fn press_the_button(&mut self) {
+        self.tap(Action::Use);
+        // По плохой связи она проскакивает мимо и возвращается.
+        for _ in 0..40 {
+            let world = &self.mura.scene().world;
+            let at = world.hero.position;
+            let room = world.room().expect("она в кабине");
+            let button = f64::from(room.corner.x) + 10.5 * 16.;
+            let thing = room.thing_near(at).map(|(thing, _)| thing.kind);
+            if thing == Some(Fixture::Button) && !room.leads_out(at) {
+                break;
+            }
+            let way = match at.x() < button {
+                true => Action::Right,
+                false => Action::Left,
+            };
+            let steps = ((at.x() - button).abs() / 3.).ceil().max(1.);
+            self.mura.hold(way, true);
+            self.live(steps as u32);
+            self.mura.hold(way, false);
+            self.live(60);
+        }
+        self.tap(Action::Use);
+        self.live(40);
+        let scene = self.mura.scene();
+        let words = scene.world.room_words();
+        assert!(scene.world.voyage.countdown.is_some(), "{words:?}");
+    }
+}
+
+/// На какой секунде полёт у этого игрока на экране. `None` — звёзд не видно.
+fn stars(player: &mut Player) -> Option<f64> {
+    let scene = player.scene();
+    let flight = scene.world.voyage.flight;
+    flight
+        .filter(|_| scene.world.is_in_flight())
+        .or(scene.descent)
+}
+
+#[test]
+fn stars_do_not_blink_while_the_next_land_is_on_its_way() {
+    for (name, air) in [("universe", HOME), ("universe-slow", SLOW)] {
+        let mut all = Universe::new(name, air);
+        all.press_the_button();
+        let start = "Рейс в «Снег»! Кто в кабине — летит. 10… 9… 8…";
+        assert!(said(&mut all.mura, start));
+        for _ in 0..12 * 60 {
+            if stars(&mut all.mura).is_some() {
+                break;
+            }
+            all.live(1);
+        }
+        // Звёзды идут вперёд, хотя край под ними меняется, и гаснут один раз. По плохой связи ходы приходят кучками,
+        // и за кадр их бывает много.
+        let mut last = stars(&mut all.mura).expect("котолёт взлетел");
+        let mut steps = 0;
+        while let Some(time) = stars(&mut all.mura) {
+            assert!(
+                (last..last + 0.5).contains(&time),
+                "{name}: {last} → {time}"
+            );
+            assert!(stars(&mut all.pushok).is_none(), "Пушок остался дома");
+            (last, steps) = (time, steps + 1);
+            assert!(steps < 20 * 60, "{name}: не сел");
+            all.live(1);
+        }
+        assert!(last > FLIGHT - 0.1, "{name}: звёзды погасли на {last}");
+        assert!((5 * 60..12 * 60).contains(&steps), "{name}: {steps}");
+
+        let scene = all.mura.scene();
+        assert_eq!(scene.world.land.biome, Biome::Snow);
+        assert!(scene.is_visiting() && scene.farewell().is_none());
+        assert!(said(&mut all.mura, "Посадка! Это «Снег»:"));
+        assert!(said(&mut all.pushok, "Мура летит в край «Снег»."));
+        assert!(!said(&mut all.pushok, "Посадка"));
+        assert!(!said(&mut all.pushok, "выходит из игры"));
+        assert_eq!(all.pushok.scene().world.land.biome, Biome::Meadow);
+
+        // Котик слушается в новом краю сразу, и миры у всех одни.
+        let from = all.mura.x();
+        all.mura.hold(Action::Right, true);
+        all.live(60);
+        all.mura.hold(Action::Right, false);
+        assert!((all.mura.x() - from).abs() > 16., "{name}");
+        all.live(700);
+        assert_eq!(all.host.repairs(), 0, "{name}");
+    }
+}
+
+/// Необязательные кадры для документации: рейс Муры и её друг, который остался дома.
+#[test]
+fn frames_of_a_universe() {
+    let Some(save) = hop::camera() else {
+        return;
+    };
+    let mut all = Universe::new("universe-shots", HOME);
+    all.live(200);
+    all.tap(Action::Use);
+    save(&mut all.mura, "universe-cabin");
+    save(&mut all.pushok, "universe-home");
+    all.tap(Action::Use);
+    all.live(60);
+    all.press_the_button();
+    all.live(6 * 60);
+    save(&mut all.mura, "universe-count");
+    all.live(7 * 60);
+    save(&mut all.mura, "universe-stars");
+    all.live(60);
+    save(&mut all.pushok, "universe-left");
+    for shot in 0..8 {
+        all.live(40);
+        save(&mut all.mura, &format!("universe-land-{shot}"));
+        save(&mut all.pushok, &format!("universe-stay-{shot}"));
+    }
+}

@@ -156,7 +156,7 @@ impl GameWorld {
                 0
             },
             together: self.heard_eighth(),
-            one_planet: self.takes_riders(),
+            one_planet: self.is_alone(),
             song: &self.echo.song,
         }
     }
@@ -354,7 +354,7 @@ impl GameWorld {
         };
         let is_bound = guide == Guide::Computer && self.destination() == Some(chosen);
         // С сервера в Город не слетать.
-        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.takes_riders() {
+        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.is_alone() {
             return self.rarity_words();
         }
         match guide {

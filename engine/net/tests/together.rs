@@ -9,7 +9,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, STEP},
+    world::{Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, Turn, STEP},
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -224,26 +224,7 @@ impl Seat {
                     Some(world) => assert!(world.renew(&bytes)),
                     None => self.world = GameWorld::from_snapshot(&bytes),
                 },
-                Next::Turn(turn) => {
-                    let world = self.world.as_mut().unwrap();
-                    world.take_turn(&turn);
-                    self.turns += 1;
-                    for (_, deed) in &turn.deeds {
-                        if let Command::Say(words) = deed {
-                            self.spoken.push(matches!(words, Words::Phrase(_)));
-                        }
-                    }
-                    for crossing in &turn.crossings {
-                        if let Crossing::Say(uid, _, words) = crossing {
-                            self.let_through.push((*uid, words.clone()));
-                        }
-                    }
-                    let time = (world.clock.seconds / STEP).round() as u64;
-                    if time.is_multiple_of(100) {
-                        world.share_turn();
-                        self.digests.insert(time, world.digest());
-                    }
-                }
+                Next::Turn(turn) => self.take_turn(&turn),
             }
             self.link.played(self.world.as_mut().unwrap());
             let uid = self.link.uid();
@@ -251,6 +232,27 @@ impl Seat {
             if let Some(seat) = world.seat_of(uid) {
                 world.pass_turn(seat);
             }
+        }
+    }
+
+    fn take_turn(&mut self, turn: &Turn) {
+        let world = self.world.as_mut().unwrap();
+        world.take_turn(turn);
+        self.turns += 1;
+        for (_, deed) in &turn.deeds {
+            if let Command::Say(words) = deed {
+                self.spoken.push(matches!(words, Words::Phrase(_)));
+            }
+        }
+        for crossing in &turn.crossings {
+            if let Crossing::Say(uid, _, words) = crossing {
+                self.let_through.push((*uid, words.clone()));
+            }
+        }
+        let time = (world.clock.seconds / STEP).round() as u64;
+        if time.is_multiple_of(100) {
+            world.share_turn();
+            self.digests.insert(time, world.digest());
         }
     }
 
@@ -307,6 +309,83 @@ fn everyone_plays_in_the_same_world() {
             unreachable!()
         };
         assert_eq!(host.repairs(), 0);
+    }
+}
+
+/// За одной дверью два мира, как края у вселенной. Гостя переводят в другой, пока он бежит и жмёт на всё подряд: связь
+/// та же, стучаться заново не надо, а кнопки и дела из прежнего мира в новый не попадают.
+#[test]
+fn a_guest_moves_to_the_next_world_without_knocking_again() {
+    const LANDS: [Biome; 2] = [Biome::Meadow, Biome::Snow];
+    for air in [HOME, AWFUL] {
+        let ether = Ether::new(air);
+        let mut host = Host::serve(ether.wire(1), "Мурра", 8);
+        assert_eq!(host.add_world(), 1);
+        let mut worlds = LANDS.map(|land| {
+            let mut world = GameWorld::new(31337, land, PLAYER);
+            world.open_to_guests(Mode::Text);
+            Seat {
+                world: Some(world),
+                ..Seat::guest(ether.wire(9), 9, "Сервер")
+            }
+        });
+        let mut stays = Seat::guest(ether.wire(2), 77, "Пушок");
+        let mut goes = Seat::guest(ether.wire(3), 78, "Мура");
+        for tick in 0..2400 {
+            host.step(Input::default(), Vec::new(), 1_800_000_000);
+            for (number, seat) in worlds.iter_mut().enumerate() {
+                if let Some(turn) = host.due_in(number) {
+                    seat.take_turn(&turn);
+                    host.played_in(number, seat.world());
+                }
+            }
+            // Мура слетала в Снег и обратно.
+            for (at, to) in [(700, 1), (1600, 0)] {
+                if tick == at {
+                    let who = worlds[1 - to].world().seat_of(78).expect("она ещё тут");
+                    worlds[1 - to].world().pass_turn(who);
+                    let me = worlds[1 - to].world().guest();
+                    worlds[1 - to].world().share_turn();
+                    host.usher(78, to, Crossing::Join(me.into()));
+                }
+                // Мир в сто килобайт по плохой связи едет секунд пять.
+                if tick == at + 400 {
+                    assert_eq!(goes.world().land.biome, LANDS[to], "{air:?}");
+                    assert_eq!(goes.status(), Status::Playing);
+                    let count = |seat: &mut Seat| seat.world().players();
+                    assert_eq!([0, 1].map(|i| count(&mut worlds[i])), [2 - to, 1]);
+                    goes.digests.clear();
+                }
+                // Нажатого в прежнем мире здесь не ждут, и свой котик не убегает вперёд.
+                if tick == at + 780 {
+                    assert!(agree(&worlds[to], &goes) >= 2);
+                    assert!(goes.link.ahead().count() < 30);
+                }
+            }
+            stays.play();
+            goes.play();
+            ether.tick();
+        }
+        assert!(agree(&worlds[0], &stays) >= 18);
+        assert_eq!(host.repairs(), 0);
+        assert!(!host.is_idle(0) && host.is_idle(1), "в Снегу никого");
+
+        // Её котик ждёт там, где она вышла: туда она и постучится.
+        host.settle(78, 1);
+        goes.link.leave();
+        let mut back = Seat::guest(ether.wire(4), 78, "Мура");
+        for _ in 0..500 {
+            host.step(Input::default(), Vec::new(), 1_800_000_000);
+            for (number, seat) in worlds.iter_mut().enumerate() {
+                if let Some(turn) = host.due_in(number) {
+                    seat.take_turn(&turn);
+                    host.played_in(number, seat.world());
+                }
+            }
+            back.step(Input::default(), Vec::new());
+            ether.tick();
+        }
+        assert_eq!(back.world().land.biome, Biome::Snow);
     }
 }
 
