@@ -206,7 +206,7 @@ impl GameWorld {
     }
 
     /// На облёте планеты в окно залетает письмо, которое ещё не сложено, — целиком и по порядку краёв
-    /// (`lap_letter`).
+    /// (`lap_letter`). На рейсе к соседям — тоже: в другие края отсюда всё равно не попасть.
     pub(super) fn catch_letter(&mut self) {
         let mut lands = (0..LETTER_COUNT).filter(|&land| !self.diary.is_whole(land));
         let Some(land) = lands.next().filter(|_| self.has_mail()) else {
