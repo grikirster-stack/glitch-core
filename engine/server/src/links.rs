@@ -28,8 +28,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Раз в столько секунд пишем свою карточку и смотрим чужие. Карточка старше — тот мир спит.
-const BEAT: f64 = 3.0;
+/// Карточка старше стольких секунд — тот мир спит. Свою пишут раз в три ([`crate::Office`]).
 const STALE: i64 = 12;
 /// Рейс старше стольких секунд уже никто не ждёт. Чужие забытые стираем раз в минуту.
 const FLIGHT: i64 = 180;
@@ -64,8 +63,7 @@ pub struct Links {
     own: Own,
     /// Чего ждёт здешний сосед и чего у него в избытке, каким это видели в последний раз.
     trade: Trade,
-    /// Когда следующая карточка и уборка, секунды своих часов.
-    next: f64,
+    /// Когда следующая уборка, секунды своих часов.
     sweep: f64,
     /// Сколько записей этот сервер уже разослал.
     sent: u64,
@@ -141,7 +139,6 @@ impl Links {
             folder: common.join("rust"),
             own,
             trade: Trade::default(),
-            next: f64::NEG_INFINITY,
             sweep: f64::NEG_INFINITY,
             sent: 0,
             taken: BTreeSet::new(),
@@ -197,15 +194,10 @@ impl Links {
         write_atomic(&self.card(), &card.to_json())
     }
 
-    /// Пора ли заглянуть в общую папку: раз в три секунды. `clock` — секунды с запуска: часы системы переводят.
-    pub fn is_due(&self, clock: f64) -> bool {
-        clock >= self.next
-    }
-
     /// Обновить свою карточку и ответить, какие соседи есть, по алфавиту их имён, и что сюда прилетело или вернулось.
     /// `home` — котики, которые играют здесь и никуда не летят. `trade` — чего ждёт здешний сосед, если это сейчас видно.
+    /// `clock` — секунды с запуска: часы системы переводят.
     pub fn step(&mut self, home: &[i64], trade: Option<Trade>, now: i64, clock: f64) -> Beat {
-        self.next = clock + BEAT;
         if let Some(trade) = trade {
             self.trade = trade;
         }
@@ -255,29 +247,27 @@ impl Links {
         write_atomic(&self.flight(uid), &flight.to_json())
     }
 
-    /// Кто из входящих прилетел сюда рейсом. Рейс при этом использован.
-    pub fn arrivals(&self) -> impl FnMut(i64) -> Option<Arrival> + Send + 'static {
-        let (folder, here) = (self.folder.join("flights"), self.own.id);
-        move |uid| {
-            let path = folder.join(format!("{uid}.json"));
-            let flight = read_json(&path)?;
-            if flight.text("dest", "") != here.as_str() {
-                return None;
-            }
-            let _ = fs::remove_file(&path);
-            let since = crate::unix_now() - flight.int("t", 0);
-            let from = WorldId::named(flight.text("from", ""))?;
-            let name = cut(flight.text("name", ""), NAME);
-            (since <= FLIGHT).then(|| Arrival {
-                from,
-                name: if name.is_empty() {
-                    from.as_str().into()
-                } else {
-                    name
-                },
-                is_paid: flight.flag("ret", false),
-            })
-        }
+    /// Прилетел ли сюда рейсом котик, который стоит в дверях.
+    pub fn arrival(&self, uid: i64, now: i64) -> Option<Arrival> {
+        let flight = read_json(&self.flight(uid))?;
+        let is_here = flight.text("dest", "") == self.own.id.as_str();
+        let is_awaited = is_here && now - flight.int("t", 0) <= FLIGHT;
+        let from = WorldId::named(flight.text("from", "")).filter(|_| is_awaited)?;
+        let name = cut(flight.text("name", ""), NAME);
+        Some(Arrival {
+            from,
+            name: if name.is_empty() {
+                from.as_str().into()
+            } else {
+                name
+            },
+            is_paid: flight.flag("ret", false),
+        })
+    }
+
+    /// Он вошёл, и рейс использован.
+    pub fn land(&self, uid: i64) {
+        let _ = fs::remove_file(self.flight(uid));
     }
 
     /// Рейсы, которых давно никто не ждёт.
@@ -326,12 +316,10 @@ mod tests {
             asks: vec![(Item::RUBBER, 16), (Item::GLASS, 8)],
             gives: vec![(Item::COAL, 200)],
         };
-        assert!(home.is_due(0.));
         let first = home.step(&[1, 2], Some(trade.clone()), now, 0.);
         assert!(first.sisters.is_empty() && first.envelopes.is_empty());
         let mut snow =
             Links::open(&folder, own("snow", "Космосклон", Biome::Snow, 2), now).unwrap();
-        assert!(!home.is_due(1.) && home.is_due(3.));
 
         // Чего ждёт сосед, видно не каждый раз: пока не видно, карточка помнит прошлое.
         let seen = home.step(&[1, 2], None, now, 3.).sisters;
@@ -346,13 +334,15 @@ mod tests {
 
         // Рейс ждут только там, куда он летит, и один раз.
         home.send(77, there.id, true, now).unwrap();
-        assert_eq!((home.arrivals())(77), None);
-        let arrival = (snow.arrivals())(77).unwrap();
+        assert_eq!(home.arrival(77, now), None);
+        let arrival = snow.arrival(77, now).unwrap();
         assert_eq!((arrival.from.as_str(), &*arrival.name), ("home", "Мурград"));
-        assert!(arrival.is_paid && (snow.arrivals())(77).is_none());
+        assert!(arrival.is_paid);
+        snow.land(77);
+        assert_eq!(snow.arrival(77, now), None);
         // Прилетел слишком поздно — просто вошёл.
         home.send(77, there.id, true, now - FLIGHT - 5).unwrap();
-        assert_eq!((snow.arrivals())(77), None);
+        assert_eq!(snow.arrival(77, now), None);
         home.send(78, there.id, true, now - FLIGHT - 5).unwrap();
         home.forget(now);
         assert!(!home.flight(78).exists());

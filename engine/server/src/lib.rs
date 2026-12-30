@@ -2,11 +2,12 @@
 //!
 //! [`Hall`] держит мир и сеть и по шагу играет ходы. [`Vault`] пишет мир на диск, [`Diary`] — кто чем в нём занимался,
 //! [`Pulse`] раз в минуту говорит, хватает ли серверу сил, а [`Flags`] — как его подняли. С соседними серверами мир
-//! знакомит [`Links`]. Склеивает всё это и ждёт остановки `main.rs`. [`trial`] проверяет готовый мир: заходит в него
-//! гостем.
+//! знакомит [`Links`]. Всеми файлами ведает [`Office`], и ходы диска не ждут. Склеивает всё это и ждёт остановки
+//! `main.rs`. [`trial`] проверяет готовый мир: заходит в него гостем.
 
 mod bans;
 pub mod check;
+mod desk;
 mod diary;
 pub mod farms;
 mod flags;
@@ -15,6 +16,7 @@ mod head;
 pub mod links;
 pub mod locks;
 pub mod moderation;
+mod office;
 mod pulse;
 pub mod signals;
 pub mod trial;
@@ -22,13 +24,16 @@ mod vault;
 pub mod worlds;
 
 pub use bans::Bans;
+pub use desk::Desk;
 pub use diary::Diary;
 pub use flags::{Flags, HELP};
 pub use hall::{Complaint, Draft, Hall, News, Played};
+pub use head::Heads;
 pub use links::Links;
 pub use moderation::Moderation;
+pub use office::{Office, Papers, Reply, Round};
 pub use pulse::{Pulse, Sight};
-pub use vault::{refusal, Vault};
+pub use vault::{mark_alive, refusal, Vault};
 
 use mur_glitch_core::{skills::Skills, world::Player};
 use std::time::{SystemTime, UNIX_EPOCH};
