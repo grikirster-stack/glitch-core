@@ -1,9 +1,9 @@
 extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: сосед мира сервера (scripts/machines/keeper_post.gd). В наших пяти мирах он живёт шесть смен, а остальной
 ## мир стоит. Рядом ходит котик. Смену он шалит: ломает постройки соседа, ставит на них своё, крутит и бьёт машины, выносит
-## запас. Смену помогает: несёт, чего соседу не хватает, и тот строит на вырост. В engine/target/keeper.bin — файл каждого
-## мира, дела котика и что вышло: чем сосед занят, что говорит, где стоит, какие клетки сменились, его запись и сундук. То же
-## самое повторяет engine/examples/verify_keeper.rs.
+## запас. Смену помогает: несёт, чего соседу не хватает, и тот строит на вырост. Приходят и посылки из другого мира. В
+## engine/target/keeper.bin — файл каждого мира, дела котика и что вышло: чем сосед занят, что говорит, где стоит, какие
+## клетки сменились, его запись, сундук и чего он ждёт от других миров. То же самое повторяет engine/examples/verify_keeper.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/keeper_reference.gd --quit-after 2
 
@@ -20,6 +20,7 @@ const BLOCKS: Array[Array] = [[IDs.T.PLANKS, IDs.I.PLANKS], [IDs.T.STONE, IDs.I.
 		[IDs.T.SAND, IDs.I.SAND], [IDs.T.DIRT, IDs.I.CLAY], [IDs.T.LOG, IDs.I.LOG]]
 const THINGS: Array[int] = [IDs.I.STONE, IDs.I.GLASS, IDs.I.LOG, IDs.I.COAL, IDs.I.PLANKS, IDs.I.SAND, IDs.I.APPLE, IDs.I.FLOUR,
 	IDs.I.PANEL, IDs.I.RUBBER]
+const WORLDS_FOLDER := "user://keeper_reference/"
 
 var _post: Node2D
 ## Классы с автозагрузками внутри в режиме --script называть нельзя, поэтому load().
@@ -27,6 +28,8 @@ var _keeper: GDScript
 var _chronicle: GDScript
 var _bag: GDScript
 var _tr: GDScript
+var _mail: GDScript
+var _links: GDScript
 var _said: PackedStringArray = PackedStringArray()
 var _tiles: PackedByteArray
 var _count := 0
@@ -38,6 +41,9 @@ func _run() -> void:
 	_chronicle = load("res://scripts/world/chronicle.gd")
 	_bag = load("res://scripts/core/inventory.gd")
 	_tr = load("res://scripts/core/tr.gd")
+	_mail = load("res://scripts/world/mail.gd")
+	_links = load("res://scripts/net/links.gd")
+	_links.configure(WORLDS_FOLDER, "home")
 	load("res://scripts/net/net_chat.gd").solo_setting = 2   # чат в одиночной игре включён, со своим текстом
 	_game.connect("notification", func(text: String, _color: Color) -> void: _said.append(text))
 	var cases: Array = []
@@ -57,6 +63,7 @@ func _run() -> void:
 		case["plaques"] = _post.plaque_spots()
 		cases.append(case)
 	load("res://scripts/world/world_pack.gd").clear()
+	_links.wipe()
 	print("Соседи прожили %d шагов в %d мирах, строк о них %d" % [
 			cases.size() * SHIFTS * SCENES * STEPS, cases.size(), _count])
 	_finish(KEEPER_OUTPUT, {"worlds": cases})
@@ -108,8 +115,15 @@ func _neighbour() -> Array:
 				deeds.append(_mischief() if shift % 2 == 0 else _help())
 			_tiles = _world.tiles.duplicate()
 			life.append({"day": _game.day_number, "time": _game.game_time, "deeds": deeds, "log": "\n".join(_live_on()),
-					"record": _post.save_state(), "chest": _stock_line(_post.chest())})
+					"record": _post.save_state(), "chest": _stock_line(_post.chest()), "trade": _exchange()})
 	return life
+
+
+## Чего он ждёт от других миров и чего у него в избытке. Игра пересчитывает это не каждый раз.
+func _exchange() -> Array:
+	_post._world_orders_ms = -1000000
+	_post._world_gives_ms = -1000000
+	return [_post.world_orders(), _post.world_gives()]
 
 
 ## Сцена: строка — раз, когда у соседа что-то сменилось.
@@ -198,11 +212,13 @@ func _mischief() -> Array:
 
 
 func _help() -> Array:
-	match _rng.randi_range(0, 5):
+	match _rng.randi_range(0, 7):
 		0, 1:
 			return _walk()
 		2:
 			return _phrase()
+		3, 4:
+			return _parcel()
 		_:
 			if _post.asks.is_empty():
 				return ["idle"]
@@ -294,6 +310,27 @@ func _give(item: int, count: int) -> Array:
 	_bag.stack_into(chest.slots, item, count)
 	_post.note_put(_hero, before)
 	return ["give", item, count, _tr.shown(_post.chest_note(_hero))]
+
+
+## Посылка из другого мира. За неё сосед доплачивает излишком, а нет его — рыбками.
+func _parcel() -> Array:
+	var goods: Array = _mail.WORLD_GOODS.keys()
+	var item: int = goods[_rng.randi_range(0, goods.size() - 1)]
+	var stock: Array = _post.rules().get("stock", [])
+	if not _post.wanted().has(item) and stock.any(func(e: Array) -> bool: return int(e[0]) == item):
+		return ["idle"]   # бывшее в запасе ядро оставляет соседу всегда, а игра — только нужное постройкам
+	var count := _rng.randi_range(1, 30)
+	var back := {"uid": 5, "item": goods[_rng.randi_range(0, goods.size() - 1)], "n": _rng.randi_range(1, 25),
+			"fish": _rng.randi_range(1, 9)}
+	_post.receive_parcel("Полянка", "Мура", [[item, count]])
+	_post.send_back("glade", "Полянка", back)
+	var folder := WORLDS_FOLDER + "parcels/glade/"
+	var name := DirAccess.get_files_at(folder)[0]
+	var paid: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + name))
+	DirAccess.remove_absolute(folder + name)
+	var things: Array = _links.parse_items(paid["items"], true)
+	var pay: Array = things[0] if not things.is_empty() else [0, 0]
+	return ["parcel", item, count, back["item"], back["n"], back["fish"], pay[0], pay[1], int(paid["fish"])]
 
 
 func _take() -> Array:

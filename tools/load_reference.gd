@@ -1807,7 +1807,7 @@ func _pad(m: Node) -> Array[int]:
 	var out: Array[int] = [m.why, int(m.away), m.till, _bits(m._fly_t).to_int(), int(m._fly_up and m._fly_t > 0.0),
 			_bits(m._slow_t).to_int(), m._pail_t, m._stock_t, m._tell_i]
 	for o: Array in m.orders:
-		out.append_array([load("res://scripts/world/biomes.gd").ORDER.find(o[0]), o[1], o[2], o[3], int(o[4] & 1 != 0),
+		out.append_array([load("res://scripts/world/biomes.gd").ORDER.find(o[5]), o[1], o[2], o[3], int(o[4] & 1 != 0),
 				int(o[4] & 8 != 0), int(o[4] & 2 != 0) - int(o[4] & 4 != 0)])
 	return out
 

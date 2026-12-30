@@ -3,19 +3,40 @@ extends "res://tools/stall_reference.gd"
 ## поодаль, копилки, прилавок, сад с корзинами и работники. Рассвет наступает раз в несколько секунд: ракета
 ## возвращается с рыбками и письмом, берёт из сундуков заказанное и улетает. В сундуки кладут то, что просят
 ## края, — вдоволь, мало или без угля на старт, — и забирают. Котик освобождает ящик, спрашивает о заказах,
-## ставит и снимает площадки.
-## В engine/target/mail.bin — то же, что в work.bin. Повторяет это engine/examples/verify_mail.rs.
+## ставит и снимает площадки. У соседей по созвездию то одно, то другое в избытке или в нехватке: их заказы тоже висят на
+## доске, посылки улетают в их папку, а доплата приходит обратно.
+## В engine/target/mail.bin — то же, что в work.bin, и посылки. Повторяет это engine/examples/verify_mail.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/mail_reference.gd --quit-after 2
 
 const MAIL_OUTPUT := "res://engine/target/mail.bin"
+const WORLDS_FOLDER := "user://mail_reference/"
+## Миры созвездия: имя, название и край.
+const WORLDS: Array[Array] = [["glade", "Полянка", "forest"], ["kosmosklon", "Космосклон", "snow"], ["sonya", "Соня", "hell"]]
+
+var _worlds: GDScript
+var _mail: GDScript
+var _sent := 0
 
 
 func _run() -> void:
 	_seconds = STALL_SECONDS
 	_prepare()
 	_open_farm()
+	_worlds = load("res://scripts/net/links.gd")
+	_mail = load("res://scripts/world/mail.gd")
+	_worlds.forced = true
+	_worlds.configure(WORLDS_FOLDER, "home")
 	_play_rooms(MAIL_OUTPUT, "Почта")
+	print("Посылок в другие миры %d" % _sent)
+	_worlds.wipe()
+
+
+## Комната начинается без соседей.
+func _open(file: PackedByteArray) -> bool:
+	_worlds.wipe()
+	_worlds._ensure_dirs()
+	return super(file)
 
 
 func _pack_bag() -> void:
@@ -66,7 +87,11 @@ func _happen() -> Array:
 	if number < 0:
 		return super()
 	var pad: Node2D = _world.machines.values()[number]
-	match _rng.randi_range(0, 15):
+	match _rng.randi_range(0, 21):
+		16, 17, 18, 19:
+			return _change_worlds()
+		20, 21:
+			return _pay()
 		0, 1, 2, 3:
 			_game.time_of_day = [0.0395, 0.0395, 0.0395, 0.2, 0.655][_rng.randi_range(0, 4)]
 			return ["clock", _game.time_of_day]
@@ -88,3 +113,66 @@ func _happen() -> Array:
 				_mark = pad
 				return ["stand", at]
 	return super()
+
+
+# ------------------------------------------------------------------ СОЗВЕЗДИЕ
+
+## Чего ждут соседи других миров и чего у них в избытке. Кто-то из них спит.
+func _change_worlds() -> Array:
+	var worlds: Array = []
+	for world: Array in WORLDS:
+		var awake := _rng.randi_range(0, 4) > 0
+		var keeper: String = ["", "Иней", "Попрыгун"][_rng.randi_range(0, 2)]
+		var asks := _goods(3, 40)
+		var gives := _goods(2, 60)
+		var card := {"id": world[0], "name": world[1], "biome": world[2], "port": 1, "players": 0, "max": 8,
+				"proto": root.get_node("Net").PROTO, "t": Time.get_unix_time_from_system() + 1000000.0 if awake else 0.0,
+				"keeper": keeper, "orders": _keyed(asks), "gives": _keyed(gives)}
+		var file := FileAccess.open(WORLDS_FOLDER + "worlds/%s.json" % world[0], FileAccess.WRITE)
+		file.store_string(JSON.stringify(card))
+		file.close()
+		worlds.append([world[0], world[1], world[2], awake, keeper, asks, gives])
+	_worlds.neighbors(true)
+	return ["worlds", worlds]
+
+
+func _goods(most: int, count: int) -> Array:
+	var goods: Array = []
+	for i in _rng.randi_range(0, most):
+		var item: int = _mail.WORLD_GOODS.keys()[_rng.randi_range(0, _mail.WORLD_GOODS.size() - 1)]
+		if goods.all(func(row: Array) -> bool: return row[0] != item):
+			goods.append([item, _rng.randi_range(1, count)])
+	return goods
+
+
+func _keyed(goods: Array) -> Array:
+	return goods.map(func(row: Array) -> Array: return [IDs.I.keys()[row[0]], row[1]])
+
+
+## Сосед другого мира доплатил за посылку: вещами или рыбками.
+func _pay() -> Array:
+	var world: Array = WORLDS[_rng.randi_range(0, WORLDS.size() - 1)]
+	var goods := _goods(1, 120)
+	var fish := _rng.randi_range(1, 9) if goods.is_empty() else 0
+	_mail.receive_back(0, world[1], goods, fish)
+	return ["paid", world[0], world[1], goods, fish]
+
+
+## Посылки, которые улетели за эту секунду.
+func _noted() -> Dictionary:
+	var parcels: Array = []
+	for world: Array in WORLDS:
+		var folder := WORLDS_FOLDER + "parcels/%s/" % world[0]
+		if not DirAccess.dir_exists_absolute(folder):
+			continue
+		for name in DirAccess.get_files_at(folder):
+			var parcel: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + name))
+			var goods: Array = _worlds.parse_items(parcel["items"], true)
+			var row: Array = [world[0], parcel["nick"], goods[0][0], goods[0][1]]
+			var back: Dictionary = parcel.get("back", {})
+			if not back.is_empty():
+				row.append_array([int(back["uid"]), IDs.I.keys().find(back["item"]), int(back["n"]), int(back["fish"])])
+			parcels.append(row)
+			DirAccess.remove_absolute(folder + name)
+	_sent += parcels.size()
+	return super().merged({"parcels": parcels})

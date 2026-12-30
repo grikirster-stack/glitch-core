@@ -225,19 +225,17 @@ impl GameWorld {
             Ordering::Less => " ▼",
             Ordering::Equal => "",
         };
+        let extra = parcel.barter.map_or_else(String::new, |barter| {
+            format!(" + {}", self.order_words(barter.item, barter.count))
+        });
         let mark = if offer.is_ready {
             Mark::Works
         } else {
             Mark::Waits
         };
         Row {
-            count: format!("{}{price}", fishes(parcel.price)),
-            ..Row::new(
-                parcel.item,
-                to,
-                format!("{order} — {lies}{fuel}"),
-                mark,
-            )
+            count: format!("{}{price}{extra}", fishes(parcel.price)),
+            ..Row::new(parcel.item, to, format!("{order} — {lies}{fuel}"), mark)
         }
     }
 

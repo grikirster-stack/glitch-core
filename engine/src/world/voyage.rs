@@ -13,7 +13,7 @@ pub(super) mod words;
 mod worlds;
 
 pub use flight::{Hitch, FLIGHT};
-pub use post::{Barter, Letter, Load, Pay, Trade};
+pub use post::{lot, Barter, Letter, Load, Pay, Trade, ASKS, GIVES};
 pub use siege::{Siege, Watch};
 pub use sights::{Guide, Offer as SightOffer, Sighting, Spot};
 pub use worlds::{Arrival, Departure, Shut, Sister, WorldId};

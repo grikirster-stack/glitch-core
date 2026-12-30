@@ -94,11 +94,12 @@ impl GameWorld {
         [title, nick]: [&str; 2],
         (item, count): (Item, u32),
     ) {
-        if count == 0 || !self.catalog.can_order(item) {
+        if count == 0 || lot(item).is_none() {
             return;
         }
-        let print = self.keeper_print(keeper, post);
-        if print.wanted.contains(item) {
+        // В его запасе бывает и то, чего постройкам не нужно, а просит он и такое.
+        let is_kit = post.charter.stock.iter().any(|kit| kit.item == item);
+        if is_kit || self.keeper_print(keeper, post).wanted.contains(item) {
             self.keeper_stows(post, item, count);
         } else {
             self.lay_out(post, item, count, None);

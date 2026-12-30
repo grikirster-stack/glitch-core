@@ -18,6 +18,7 @@ use crate::{
     state::State,
     terrain::Biome,
     world::{
+        building::is_fair_neighbor,
         voyage::post::{lot, Barter, Load, Pay},
         Port, Sister, WorldId,
     },
@@ -121,7 +122,7 @@ impl GameWorld {
             };
             if self.sister(to).is_some() {
                 // У соседа по ярмарке почтового ящика нет.
-                let back = parcel.barter.filter(|_| owner > 0);
+                let back = parcel.barter.filter(|_| !is_fair_neighbor(owner));
                 let load = Load::Parcel {
                     nick: nick.into(),
                     goods: (parcel.item, parcel.count),
@@ -139,7 +140,7 @@ impl GameWorld {
     /// сундукам, а рыбки идут сразу в ящик.
     pub(in crate::world) fn take_payment(&mut self, owner: i64, title: &str, pay: Pay) {
         match pay {
-            Pay::Goods(item, count) if self.catalog.can_order(item) && count > 0 => {
+            Pay::Goods(item, count) if lot(item).is_some() && count > 0 => {
                 let words = format!(
                     "Мир «{title}» доплатил за посылку: {}. Ищи у почтовой площадки.",
                     self.order_words(item, count)

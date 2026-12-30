@@ -540,6 +540,7 @@ impl Lang {
             .or_else(|| self.listed(text, depth))
             .or_else(|| self.joined(text, depth, ", "))
             .or_else(|| self.joined(text, depth, " · "))
+            .or_else(|| self.joined(text, depth, " + "))
             .or_else(|| self.joined(text, depth, "    "))
             .or_else(|| self.keyed(text, depth))
             .or_else(|| self.bracketed(text, depth))

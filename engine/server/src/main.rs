@@ -6,7 +6,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    links::{Beat, Links, Load, Own},
+    links::{Beat, Envelope, Links, Own},
     locks, moderation, refusal, signals, trial, worlds, Bans, Diary, Flags, Hall, Moderation, News,
     Pulse, Sight, Vault, HELP, WARDEN,
 };
@@ -362,14 +362,16 @@ fn live(
     let mut checked = Instant::now();
     let locks_path = locks::path(vault.path());
     let mut ticks: u32 = 0;
-    // Груз с рейсов уже в трюме, но мир с ним ещё пишется.
-    let mut loads: Vec<Load> = Vec::new();
+    // Письма из других миров уже розданы, но мир с ними ещё пишется.
+    let mut opened: Vec<Envelope> = Vec::new();
     loop {
         let began = Instant::now();
         let now = unix(SystemTime::now());
         let clock = uptime.elapsed().as_secs_f64();
         let was_asleep = hall.is_asleep();
         let news = hall.step(now);
+        // Зачем писать мир на этом шаге.
+        let mut why: Option<&str> = None;
         for news in &news {
             match news {
                 News::Joined(nick, peer, players) => {
@@ -384,7 +386,7 @@ fn live(
                     lived / 60.
                 ),
                 News::Slept => println!("СЕРВЕР: никого нет, мир стоит до первого котика"),
-                News::Save(why) => record(hall, vault, why, now),
+                News::Save(reason) => why = Some(reason),
                 News::Heard(..) | News::Asks(..) => (),
                 // Слов в журнале нет, как и у реплик: они в файле жалоб рядом с окном разговора.
                 News::Report(complaint) => println!(
@@ -393,48 +395,45 @@ fn live(
                     complaint.on_nick,
                     complaint.reason.words()
                 ),
-                News::Flew(uid, nick, to) => {
-                    let there = hall.world().sister(to.to);
-                    let there = there.map_or(to.to.as_str(), |sister| &sister.name);
+                News::Flew(uid, nick, to, is_paid) => {
+                    let there = hall.world().port_name((*to).into());
                     println!("СОЗВЕЗДИЕ: {nick} летит в мир «{there}»");
-                    let Some(links) = links.as_deref() else {
-                        continue;
-                    };
-                    if let Err(error) = links.send(*uid, to, now) {
+                    let flight = links.as_deref();
+                    let flight = flight.map(|links| links.send(*uid, *to, *is_paid, now));
+                    if let Some(Err(error)) = flight {
                         println!("СОЗВЕЗДИЕ: рейс не записался: {error}");
                     }
-                    if to.cargo.is_empty() {
+                }
+                News::Posted(to, load) => {
+                    let Some(links) = links.as_deref_mut() else {
                         continue;
-                    }
-                    // Груз уже не в этом мире. Упади сервер до записи — он был бы и здесь, и там.
-                    match links.ship(*uid, to, now) {
-                        Ok(()) => record(hall, vault, "груз котолёта улетел", now),
+                    };
+                    // Это уже не в этом мире. Упади сервер до записи — было бы и здесь, и там.
+                    match links.dispatch(*to, load, now) {
+                        Ok(()) => why = Some("отправлено в другой мир"),
                         Err(error) => {
-                            println!("СОЗВЕЗДИЕ: груз остался в трюме: {error}");
-                            hall.stow(Load::stays(*uid, to.cargo.clone()));
+                            println!("СОЗВЕЗДИЕ: в другой мир не улетело: {error}");
+                            hall.take_back(*to, load.clone());
                         }
                     }
                 }
                 News::Landed(nick, from) => {
                     println!("СОЗВЕЗДИЕ: рейс из мира «{from}» — прилетел {nick}")
                 }
-                News::Stowed(load) => {
-                    if !load.from.is_empty() {
-                        let what = if load.is_back {
-                            "не забрали, он вернулся"
-                        } else {
-                            "в трюме"
-                        };
-                        println!("СОЗВЕЗДИЕ: груз из мира «{}» — {what}", load.from);
-                    }
-                    record(hall, vault, "груз котолёта пришёл", now);
-                    loads.push(load.clone());
+                News::Opened(envelope) => {
+                    let line = envelope.journal();
+                    line.iter().for_each(|line| println!("СОЗВЕЗДИЕ: {line}"));
+                    why = Some("пришло из другого мира");
+                    opened.push(envelope.clone());
                 }
                 News::Played(played) => diary
                     .write(played)
                     .iter()
                     .for_each(|line| println!("{line}")),
             }
+        }
+        if let Some(why) = why {
+            record(hall, vault, why, now);
         }
         if let Some(watch) = watch.as_deref_mut() {
             let journal = hall.consult(watch, &news, now, clock);
@@ -446,22 +445,25 @@ fn live(
             }
         }
         if let Some(links) = links.as_deref_mut() {
-            if let Some(Beat { sisters, loads }) = links.step(&hall.at_home(), now, clock) {
+            if links.is_due(clock) {
+                let (home, trade) = (hall.at_home(), hall.trade());
+                let Beat { sisters, envelopes } = links.step(&home, trade, now, clock);
                 hall.show_worlds(sisters);
-                loads.into_iter().for_each(|load| hall.stow(load));
+                let envelopes = envelopes.into_iter();
+                envelopes.for_each(|envelope| hall.deliver(envelope));
             }
-            // Мир с грузом записан — записи о грузе больше не нужны.
-            let written = if loads.is_empty() {
+            // Мир с письмами записан — записи о них больше не нужны.
+            let written = if opened.is_empty() {
                 None
             } else {
                 vault.written()
             };
             match written {
-                Some(Ok(())) => loads.drain(..).for_each(|load| links.done(&load)),
-                // Записи остаются: после перезапуска груз найдётся.
+                Some(Ok(())) => opened.drain(..).for_each(|envelope| links.done(&envelope)),
+                // Записи остаются: после перезапуска они найдутся.
                 Some(Err(error)) => {
-                    println!("СЕРВЕР: мир с грузом не записался: {error}");
-                    loads.clear();
+                    println!("СЕРВЕР: мир с письмами не записался: {error}");
+                    opened.clear();
                 }
                 None => {}
             }
@@ -515,8 +517,8 @@ fn live(
             if !hall.is_asleep() || hall.is_dirty() {
                 record(hall, vault, "остановка", now);
             }
-            if let Some(links) = links.filter(|_| !loads.is_empty() && vault.finish().is_ok()) {
-                loads.iter().for_each(|load| links.done(load));
+            if let Some(links) = links.filter(|_| !opened.is_empty() && vault.finish().is_ok()) {
+                opened.iter().for_each(|envelope| links.done(envelope));
             }
             return;
         }

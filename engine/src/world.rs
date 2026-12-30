@@ -193,9 +193,9 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Arrival, Barter, Departure, Guide, Hitch, Letter, Line, Load, Pay, Port, Rocket, Shut,
-    Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Voyage, VoyageEvent, Watch,
-    WorldId, FLIGHT,
+    lot, Answer, Arrival, Barter, Departure, Guide, Hitch, Letter, Line, Load, Pay, Port, Rocket,
+    Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Voyage, VoyageEvent,
+    Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
 pub use way::Warmth;
 pub use wild::Wild;

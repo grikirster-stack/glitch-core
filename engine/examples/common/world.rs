@@ -17,11 +17,12 @@ use mur_glitch_core::{
     night::Shadow,
     skills::Skills,
     sound::{Cue, Sound},
-    terrain::{Lands, WIDTH},
+    terrain::{Biome, Lands, WIDTH},
     world::{
         work::{Cast, Deal, Job, Order},
-        Building, ConsoleOp, FairAct, GameWorld, Guest, Loot, Omen, Plant, Player, Press,
-        PressState, Purse, RequestOp, Sower, Work, STEP,
+        Barter, Building, ConsoleOp, FairAct, GameWorld, Guest, Letter, Load, Loot, Omen, Pay,
+        Plant, Player, Press, PressState, Purse, RequestOp, Shut, Sister, Sower, Trade, Work,
+        WorldId, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
 };
@@ -607,12 +608,76 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             world.hero.velocity = Vec2::default();
         }
         "console" => command(world, act),
+        "worlds" => world.sisters = act[1].as_array().unwrap().iter().map(sister).collect(),
+        "paid" => {
+            let goods = goods(&act[3]);
+            let pay = goods.first().map(|&(item, count)| Pay::Goods(item, count));
+            world.open_letter(&Letter {
+                from: WorldId::named(act[1].as_str().unwrap()).unwrap(),
+                title: act[2].as_str().unwrap().into(),
+                load: Load::Payment(0, pay.unwrap_or(Pay::Fish(number(4) as i32))),
+            });
+        }
         "ball" => {
             let ball = &mut world.balls.list[number(1) as usize];
             (ball.position, ball.velocity) = (place(2), Vec2::default());
         }
         other => panic!("{other} неизвестно"),
     }
+}
+
+fn goods(rows: &Variant) -> Vec<(Item, u32)> {
+    let row = |row: &Variant| {
+        let row = row.as_array().unwrap();
+        let [item, count] = [0, 1].map(|i| row[i].as_int().unwrap());
+        (Item(item as u16), count as u32)
+    };
+    rows.as_array().unwrap().iter().map(row).collect()
+}
+
+/// Соседний мир, каким его написал mail_reference.gd.
+fn sister(row: &Variant) -> Sister {
+    let row = row.as_array().unwrap();
+    let words = |i: usize| row[i].as_str().unwrap();
+    let mut lands = Biome::ALL.into_iter();
+    Sister {
+        id: WorldId::named(words(0)).unwrap(),
+        name: words(1).into(),
+        biome: lands.find(|land| land.id() == words(2)).unwrap(),
+        hosts: Vec::new(),
+        port: 1,
+        players: 0,
+        seats: 8,
+        rests: (!matches!(row[3], Variant::Bool(true))).then_some(Shut::Asleep),
+        trade: Trade {
+            keeper: words(4).into(),
+            asks: goods(&row[5]),
+            gives: goods(&row[6]),
+        },
+    }
+}
+
+/// Посылки в другие миры за эту секунду. Счёт сошедшихся — второй.
+pub fn compare_parcels(when: &str, expected: &Variant, world: &mut GameWorld) -> (usize, usize) {
+    let sent = std::mem::take(&mut world.outbox).into_iter();
+    let sent = sent.map(|(to, load)| {
+        let Load::Parcel { nick, goods, back } = load else {
+            panic!("не посылка: {load:?}");
+        };
+        let mut row = vec![to.as_str().into(), nick.as_str().into()];
+        let mut numbers: Vec<i64> = vec![goods.0 .0.into(), goods.1.into()];
+        if let Some((uid, Barter { item, count, fish })) = back {
+            numbers.extend([uid, item.0.into(), count.into(), fish.into()]);
+        }
+        row.extend(numbers.into_iter().map(Variant::Int));
+        Variant::Array(row)
+    });
+    let sent: Vec<Variant> = sent.collect();
+    let godot = expected.list("parcels");
+    if godot != sent {
+        eprintln!("{when}, посылки\n  Godot {godot:?}\n  Rust  {sent:?}");
+    }
+    (usize::from(godot != sent), sent.len())
 }
 
 /// Команда из окна пульта и что на неё ответили (`_ask` в clockwork_reference.gd).
