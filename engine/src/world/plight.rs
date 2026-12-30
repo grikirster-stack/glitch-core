@@ -59,6 +59,9 @@ pub enum Plight {
     Fell,
     /// Проснулся дома.
     Home,
+    /// Удар свалил бы котика, но он на звезде, и она его подхватила. В Godot звёзд нет, а остальное там идёт по
+    /// номерам, поэтому это — последнее.
+    Caught,
 }
 
 /// Что котик успел за всю игру (`_base_stats` из scripts/main.gd).
@@ -256,12 +259,13 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГИБЕЛЬ
 
-    /// «Девять жизней» в этот день ещё не выручали.
+    /// Смертельный удар оставит котика на лапах: на звезде всегда, а «Девять жизней» выручают раз в день. Врагов на
+    /// звёздах нет, и засыпать там не от чего: упал в темноте с обрыва — и ищи котёнка дальше.
     pub(super) fn has_spare_life(&self) -> bool {
-        self.traits.lives && self.doze.life_day != self.clock.day
+        self.is_star() || self.traits.lives && self.doze.life_day != self.clock.day
     }
 
-    /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают «Девять
+    /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают звезда или «Девять
     /// жизней», а без них он гибнет.
     pub(super) fn check_life(&mut self) {
         if core::mem::take(&mut self.hero.startled) {
@@ -272,10 +276,14 @@ impl GameWorld {
         }
         let day = self.clock.day;
         if self.has_spare_life() {
-            self.doze.life_day = day;
             self.hero.hp = LIFE_HP.min(self.traits.max_hp);
             self.hero.invuln = LIFE_INVULN;
-            self.plight = Some(Plight::Spared);
+            self.plight = Some(if self.is_star() {
+                Plight::Caught
+            } else {
+                self.doze.life_day = day;
+                Plight::Spared
+            });
             self.hear(Sound::Pickup, -4.0, 0.7);
             return;
         }

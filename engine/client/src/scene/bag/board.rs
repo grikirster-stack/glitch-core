@@ -489,7 +489,14 @@ impl Scene {
             canvas.rows((story.0, under), hint.0, &hint.1, DIM);
         }
         let caption = self.lang.shown(caption);
-        self.draw_knob(canvas, sheet.button, caption.trim_matches(['!', '¡']), live);
+        let (big, words) = text::squeeze(caption.trim_matches(['!', '¡']), big, sheet.button.2 - 4);
+        // Груз собран — большая кнопка зовёт зелёным, как и всё главное.
+        let colors = if live {
+            (title::primary(false, false), title::MINT)
+        } else {
+            (SHUT, title::BORDER)
+        };
+        self.draw_push(canvas, (sheet.button, big), &words, colors, live);
     }
 
     /// Недоступное действие на доске показано серым.

@@ -328,7 +328,9 @@ impl Scene {
             Device::Gamepad => label.push_str(" ↑"),
             Device::Touch => {}
         }
-        self.reply_button(c, self.answer_entry(), &label, true, self.cursor());
+        // Пока семёрка ждёт на поляне, эта кнопка главная. Дальше к ней ходят петь, а зовут звёзды.
+        let is_awaited = self.world.echo.song.gift == 0;
+        self.reply_button(c, self.answer_entry(), &label, is_awaited, self.cursor());
     }
 
     pub(in crate::scene::bag) fn draw_answers(

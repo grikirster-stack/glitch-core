@@ -185,6 +185,46 @@ fn the_key_makes_friends_and_he_speaks_above_his_head() {
     }
 }
 
+/// Котёнок далеко за краем кадра: волна стука идёт от того края, где он. В комнате её не видно, а замолчал — и её нет.
+#[test]
+fn a_far_knock_ripples_from_his_edge_of_the_frame() {
+    let mut trip = Trip::new("pal-echo", Device::Touch);
+    let player = worlds::player(&trip.app.profile, Device::Touch);
+    trip.app
+        .start_world(landed(star(), Temper::Digger, player), None);
+    trip.live(0.1);
+    let scene = trip.scene();
+    let hero = scene.world.hero.position;
+    let frame = Rect::new(hero.x - 160., hero.y - 90., 320., 180.);
+    let way = scene.world.pal.as_ref().unwrap().at - hero;
+    assert!(way.x.abs() > 400., "котёнок далеко");
+    // Левый и правый край волны.
+    let ripple = |scene: &mut Scene, struck: f64| {
+        scene.world.pal.as_mut().unwrap().struck = struck;
+        let mut shine = Canvas::default();
+        scene.draw_pal_lights(&mut shine, frame);
+        let across = shine.list.iter().map(|draw| match draw {
+            Draw::Line { from, .. } => from.x,
+            draw => panic!("{draw:?}"),
+        });
+        let (low, high) = (f32::min, f32::max);
+        let ends = (across.clone().reduce(low), across.reduce(high));
+        ends.0.zip(ends.1)
+    };
+    let (left, right) = ripple(scene, 0.3).expect("волна видна");
+    let edge = if way.x > 0. { frame.right() } else { frame.x };
+    assert!(
+        ((left + right) / 2. - edge).abs() < 2.,
+        "{left} {right} {edge}"
+    );
+    // Дальше она расходится.
+    let (from, to) = ripple(scene, 0.6).unwrap();
+    assert!(from < left && to > right);
+    assert_eq!(ripple(scene, 5.), None);
+    scene.world.hero.indoors = true;
+    assert_eq!(ripple(scene, 0.3), None);
+}
+
 /// Стук светится сквозь землю и туман, а сам котёнок — только там, где уже видно.
 #[test]
 fn rings_shine_through_the_fog() {

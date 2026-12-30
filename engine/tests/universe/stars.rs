@@ -193,7 +193,7 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
     assert_eq!(treats, 12 + 2 + 4, "гостинцы ждут у котолёта");
     assert!(jump(&mut far, MURA) > 1.4, "причуда звезды");
     live(&mut far, 1.);
-    assert_eq!(card(&mut far, MURA), "Найди, кто стучит");
+    assert_eq!(card(&mut far, MURA), "Возьми гостинцы с собой");
 
     // Подружились. Колокольчик у Муры, и дома о нём ещё не знают.
     let guests = vec![join(&far, TIM, "Тим")];
@@ -210,6 +210,7 @@ fn a_star_is_one_for_all_and_a_rider_brings_its_bell_home() {
     let (to, mura) = far.traveler(MURA).unwrap();
     assert_eq!((to, mura.from), (HOME, Port::Star(name)));
     turn(&mut far, vec![Crossing::Part(MURA)], &[]);
+    assert_ne!(card(&mut far, TIM), "Котолёт в полёте", "летит не он");
     let age = far.pal.as_ref().unwrap().time;
     let said = live(&mut far, 3.2);
     let age = far.pal.as_ref().unwrap().time - age;
