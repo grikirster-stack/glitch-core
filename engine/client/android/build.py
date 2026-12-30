@@ -41,7 +41,7 @@ def native(tmp, ndk, target, abi, compiler):
     # Путь к объекту уникален для сборки. Cargo перелинкует библиотеку и при изменении JNI.
     run("cargo", "rustc", "--lib", "--release", "--target", target, "--offline",
         "--locked", "--target-dir", ENGINE / "target", "--",
-        "-C", f"link-arg={obj}", "-C", "link-arg=-Wl,-z,max-page-size=16384",
+        "-C", f"link-arg={obj}", "-C", "link-arg=-ljnigraphics", "-C", "link-arg=-Wl,-z,max-page-size=16384",
         "-C", "strip=symbols", cwd=HERE.parent, env={**os.environ, linker: str(clang)})
     return ENGINE / "target" / target / "release" / "libmur_episode.so"
 

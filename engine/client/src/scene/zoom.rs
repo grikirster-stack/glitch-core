@@ -379,11 +379,12 @@ mod tests {
             tests::{live, terrace},
             Press,
         },
-        screen::{Device, Screen, FARTHEST, LONGEST},
+        screen::{Device, Screen, LONGEST},
         worlds, Action, App,
     };
     use mur_glitch_core::{
-        body::cell_of, cat::Look, godot::ConfigFile, terrain::Biome, world::GameWorld,
+        body::cell_of, cat::Look, godot::ConfigFile, sky::FARTHEST, terrain::Biome,
+        world::GameWorld,
     };
     use std::rc::Rc;
 
@@ -636,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn the_farthest_view_of_the_longest_phone_fits_into_the_tables() {
+    fn the_sky_has_stars_for_the_farthest_view_of_the_longest_phone() {
         let mut scene = terrace();
         for size in [(4000, 360), (360, 4000)] {
             let screen = Screen {
@@ -646,7 +647,8 @@ mod tests {
             scene.fit(screen.frame(), Device::Touch);
             scene.zoom_by(-1.);
             settle(&mut scene, ENOUGH);
-            assert!(scene.field().0 as usize <= FARTHEST);
+            let (wide, tall) = scene.field();
+            assert!(wide <= FARTHEST.0 && tall <= FARTHEST.1);
             scene.settle();
             assert!(picture(&scene).iter().all(|dot| dot >> 24 == 0xff));
         }

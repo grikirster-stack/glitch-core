@@ -291,6 +291,10 @@ def test(adb):
     offset = len(events())
     open_menu()
     wait("SOUND")
+    # Название игры мятное. Поменяйся красный с синим местами, оно пожелтело бы, а игра ничего бы не заметила.
+    screen = adb("exec-out", "screencap", binary=True)
+    mint, yellow = (screen.count(bytes([*dot, 255])) for dot in [(0x61, 0xf5, 0xd2), (0xd2, 0xf5, 0x61)])
+    check(mint > 2000 and not yellow, f"Цвета кадра не те: мятных точек {mint}, жёлтых {yellow}")
     check(press(62, y=343).get("menu") == 1, "«Нашёл ошибку?» не оставило игру в главном меню")
     # Ответ Java должен дойти до Rust. Содержимое буфера у Android не читаем.
     deadline = time.monotonic() + 8

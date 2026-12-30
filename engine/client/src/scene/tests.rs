@@ -8,6 +8,7 @@ pub(super) mod language;
 pub(super) mod proof;
 mod recap;
 mod show;
+mod speed;
 mod statue;
 mod thread;
 
@@ -820,6 +821,9 @@ fn a_tap_on_the_clock_shows_how_long_a_frame_takes() {
     app.toggle_atlas();
     app.enter(None);
     let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+    // Первый кадр ещё не измерен, цифры есть со второго.
+    app.advance(17);
+    app.render(&mut pixels);
     let mut tap = || {
         let (x, y) = (crate::WIDTH as i32 / 2, 12);
         app.pointer(0, x, y, true);

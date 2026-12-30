@@ -2,7 +2,7 @@
 
 use super::{
     far::{DARK, HILL, LIGHT, ON_DARK, OWL, SLEEPY, SPARK},
-    hash, Hour, Sky,
+    hash, Hour, Sky, FARTHEST,
 };
 use crate::{
     art::pal,
@@ -10,7 +10,7 @@ use crate::{
     math::{floor, pow, sin, smooth},
     pixels::Image,
 };
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 use core::array::from_fn;
 
 /// Сторона клетки мира в пикселях.
@@ -52,12 +52,49 @@ pub(super) fn over(dot_below: &mut u32, color: Rgba, share: f32) {
     *dot_below = dot(below.lerp(color, share.into()));
 }
 
-pub(super) fn stars((width, height): (i32, i32)) -> Vec<(i32, i32, f32)> {
-    let places = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
-    places
-        .filter(|&(x, y)| chance(x, y, 5) < 0.0009)
-        .map(|(x, y)| (x, y, 0.35 + chance(x, y, 6) * 0.65))
-        .collect()
+/// Звёзды неба. Место каждой от размера кадра не зависит, поэтому ищем их раз и с запасом: пока камера едет, кадр
+/// меняется каждый миг.
+#[derive(Default)]
+pub(super) struct Stars {
+    /// Место звезды и её яркость, ряд за рядом.
+    all: Vec<(i32, i32, f32)>,
+    /// В каком кадре их искали.
+    size: (i32, i32),
+}
+
+/// У звезды число места меньше: 0,09 % точек.
+const RARE: u32 = 59;
+const BLOCK: usize = 16;
+
+impl Stars {
+    /// Найти звёзды кадра такого размера, если их ещё не искали.
+    pub fn cover(&mut self, (width, height): (i32, i32)) {
+        if width <= self.size.0 && height <= self.size.1 {
+            return;
+        }
+        // Кадр вырос — вырастет и ещё.
+        let spare = |side: i32, limit: i32| side.max((side * 2).min(limit));
+        self.size = (spare(width, FARTHEST.0), spare(height, FARTHEST.1));
+        self.all.clear();
+        for y in 0..self.size.1 {
+            for first in (0..self.size.0).step_by(BLOCK) {
+                // Звезда — одна точка из тысячи. Шестнадцать соседних процессор проверяет разом.
+                let near: [u32; BLOCK] = from_fn(|i| hash(first + i as i32, y, 5));
+                if near.iter().fold(u32::MAX, |low, &n| low.min(n)) >= RARE {
+                    continue;
+                }
+                let block = first..(first + BLOCK as i32).min(self.size.0);
+                let stars = block.filter(|&x| hash(x, y, 5) < RARE);
+                self.all
+                    .extend(stars.map(|x| (x, y, 0.35 + chance(x, y, 6) * 0.65)));
+            }
+        }
+    }
+
+    /// Звёзды кадра такой ширины, ряд за рядом.
+    fn of(&self, width: i32) -> impl Iterator<Item = &(i32, i32, f32)> {
+        self.all.iter().filter(move |star| star.0 < width)
+    }
 }
 
 impl Sky {
@@ -73,7 +110,7 @@ impl Sky {
         let (far, trees) = (self.far_tones(), self.tree_tones());
         let drift = |share: f32| floor((left * share).into());
         let rows = rows.clamp(0, height);
-        let mut stars = self.stars.iter().peekable();
+        let mut stars = self.stars.of(width).peekable();
         let mut round = self.round.iter().peekable();
         for y in 0..rows {
             let line = &mut pixels[(y * width) as usize..][..width as usize];
@@ -171,23 +208,28 @@ impl Sky {
         let columns: Vec<_> = columns.collect();
         let row = |row| {
             let v = place(row, middle[1]);
-            let mut cells = columns
+            // Круг выпуклый: его клетки в ряду идут подряд.
+            let inside = |(_, square, ..): &(i32, f32, f32, [u32; 3])| square + v * v <= 1.;
+            let Some(from) = columns.iter().position(inside) else {
+                return (0, Vec::new());
+            };
+            let to = columns
                 .iter()
-                .filter(|(_, square, ..)| square + v * v <= 1.)
-                .peekable();
-            let first = cells.peek().map_or(0, |(cell, ..)| cell * 2);
-            let dots = cells.flat_map(|(_, _, wave, colors)| {
+                .rposition(inside)
+                .map_or(from, |last| last + 1);
+            let mut dots = vec![0; (to - from) * 2];
+            let (pairs, _) = dots.as_chunks_mut::<2>();
+            for (pair, (_, _, wave, colors)) in pairs.iter_mut().zip(&columns[from..to]) {
                 let band = floor(((v + 1.) * 5. + wave).into());
                 let stripe = match band {
                     6 => 2,
                     _ => (band % 2 != 0) as usize,
                 };
-                [colors[stripe]; 2]
-            });
-            (
-                first as usize,
-                dots.take((self.size.0 - first) as usize).collect(),
-            )
+                *pair = [colors[stripe]; 2];
+            }
+            let first = columns[from].0 * 2;
+            dots.truncate((self.size.0 - first) as usize);
+            (first as usize, dots)
         };
         (0..(self.size.1 + 1) / 2).map(row).collect()
     }
