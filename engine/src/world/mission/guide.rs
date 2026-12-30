@@ -17,6 +17,8 @@ const YARD: f64 = 150.0;
 const TURN: &str =
     "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы.";
 const DARK: &str = "Горелка выключена. Подойди к ней и нажми E пустой лапой.";
+/// Так близко к телескопу котик уже на его островке.
+const ISLAND: f64 = 200.0;
 
 /// Как называется каждая дуга и что сделать с горелкой такого цвета: включить, положить топливо, выключить.
 const ARC_NAMES: [&str; ARCS.len()] = [
@@ -362,7 +364,15 @@ impl GameWorld {
 
     /// Подсказка по тому, что происходит в мире. Она важнее слов этапа.
     fn special_hint(&self, mission: &Mission) -> Option<String> {
+        let is_near = |station: Station, far: f64| {
+            let place = mission.place(station);
+            place.is_some_and(|at| at.distance_to(self.hero.position) < far)
+        };
         let words = match (mission.chapter, mission.stage) {
+            // Открытку взяли там же, наверху: лиана уже позади.
+            (Chapter::Postcard, 3) if is_near(Scope, ISLAND) => {
+                "Телескоп рядом, на этом же островке. Подойди к нему и нажми E."
+            }
             (Chapter::Cargo, 1) if mission.has(Timber) => {
                 "Балки у тебя. Иди за стрелкой к ямам и построй мост: нажми E."
             }

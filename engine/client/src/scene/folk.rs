@@ -218,7 +218,7 @@ pub(super) fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
 }
 
 /// Плашка имени вокруг середины котика.
-fn name_place(name: &str) -> Rect {
+pub(super) fn name_place(name: &str) -> Rect {
     let wide = text::width(name, 1);
     Rect::new(
         (-wide / 2 - 2) as f32,
