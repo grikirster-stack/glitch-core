@@ -190,21 +190,21 @@ fn another_land_knocks_from_the_ground_and_leaves_the_gift_there() {
             assert!(light(trip.scene()) > 0);
             look(&mut trip, "call");
             trip.live(5.);
-            let says = |trip: &Trip, words: &str| code != "ru" || trip.said(words);
-            assert!(says(&trip, "Под лапами кто-то стучит"));
-            assert!(says(&trip, "Постучи лапой там, где светится земля"));
+            let says = |trip: &mut Trip, words: &str| code != "ru" || trip.said(words);
+            assert!(says(&mut trip, "Под лапами кто-то стучит"));
+            assert!(says(&mut trip, "Постучи лапой там, где светится земля"));
             let answer = ("E - постучать в ответ".to_owned(), true);
             assert_eq!(plate(&mut trip), answer);
             look(&mut trip, "spot");
             trip.press(Action::Use);
             trip.live(8.);
-            assert!(says(&trip, "Тебя услышали!"));
-            assert!(says(&trip, "Про этот стук написано в дневнике"));
+            assert!(says(&mut trip, "Тебя услышали!"));
+            assert!(says(&mut trip, "Про этот стук написано в дневнике"));
             look(&mut trip, "reply");
 
             trip.scene().world.clock.time = NIGHT_END - 0.0001;
             trip.live(1.);
-            assert!(says(&trip, "Там, где вчера стучали, что-то светится"));
+            assert!(says(&mut trip, "Там, где вчера стучали, что-то светится"));
             let gift = ("E - взять подарок снизу".to_owned(), true);
             assert_eq!(plate(&mut trip), gift);
             let mut sketch = Canvas::default();
@@ -216,7 +216,7 @@ fn another_land_knocks_from_the_ground_and_leaves_the_gift_there() {
             let world = &trip.scene().world;
             assert_eq!(world.knock.stage, KnockStage::Done);
             assert_eq!(world.bag.count_of(Item::LIGHT_BUD), 1);
-            assert!(says(&trip, "А громче всего стучат у Большого дерева"));
+            assert!(says(&mut trip, "А громче всего стучат у Большого дерева"));
             look(&mut trip, "taken");
         }
     }
