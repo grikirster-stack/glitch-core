@@ -17,7 +17,7 @@ mod tables;
 
 pub use ids::Machine;
 pub(crate) use pack::Names;
-pub use pack::PackBlock;
+pub use pack::{PackBlock, Spot};
 
 use crate::{art::Style, state::State, terrain::Biome};
 use alloc::vec::Vec;

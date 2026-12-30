@@ -78,6 +78,8 @@ impl Biome {
             caves,
             trees,
             lava,
+            tunnels: 4,
+            ores: [1.; ORES.len()],
         }
     }
 
@@ -108,6 +110,31 @@ pub(crate) struct Relief {
     pub caves: f64,
     pub trees: f64,
     pub lava: f64,
+    /// Сколько длинных ходов прорыто под землёй.
+    pub tunnels: i32,
+    /// Во сколько раз больше жил каждой руды, по порядку [`ORES`]. Край богат рудой сам по себе, это — сверх того.
+    pub ores: [f64; ORES.len()],
+}
+
+/// Руды и как их зовут в файле мира. Порядок — приоритет при пересечении жил.
+pub(crate) const ORES: [(&str, u8); 6] = [
+    ("coal", COAL_ORE),
+    ("scrap", SCRAP_ORE),
+    ("copper", COPPER_ORE),
+    ("iron", IRON_ORE),
+    ("crystal", CRYSTAL_ORE),
+    ("sulfur", SULFUR_ORE),
+];
+/// Место кристаллов в [`ORES`].
+const CRYSTAL: usize = 4;
+
+/// Порог шума для жилы: её больше в `times` раз — порог ниже, а на нуле он выше любого шума (`World.ore_threshold`).
+fn threshold(usual: f64, times: f64, step: f64) -> f64 {
+    if times <= 0. {
+        2.
+    } else {
+        usual + (1. - times) * step
+    }
 }
 
 /// Набор краёв. По биту на край, в порядке [`Biome::ALL`].
@@ -177,8 +204,8 @@ impl Terrain {
         let mut rng = Rng::new(seed);
         map.rock(&mut rng, relief);
         if let Some(relief) = relief {
-            map.caves(&mut rng, relief.caves);
-            map.veins();
+            map.caves(&mut rng, relief);
+            map.veins(relief.ores);
         }
         // Песчаные карманы, глина и кости не зависят от богатства руд WorldPack.
         map.deposits();
@@ -223,7 +250,7 @@ impl Terrain {
             0
         };
         // Кристаллы расходуют общий ГСЧ даже у нижней границы и при нулевом шансе.
-        let chance = if relief.is_none() { 0.0 } else { 0.05 };
+        let chance = relief.map_or(0., |relief| 0.05 * relief.ores[CRYSTAL]);
         for (x, &row) in self.surface.iter().enumerate() {
             let top = usize::from(row);
             let rich = f64::from(crystal.line(x as f32)) > 0.34;
@@ -254,7 +281,7 @@ impl Terrain {
         }
     }
 
-    fn caves(&mut self, rng: &mut Rng, caves: f64) {
+    fn caves(&mut self, rng: &mut Rng, Relief { caves, tunnels, .. }: Relief) {
         let large = self.noise(23, 0.042, 3, true);
         let small = self.noise(37, 0.075, 2, false);
         let threshold = 0.40 + (1.0 - caves) * 0.25;
@@ -271,7 +298,7 @@ impl Terrain {
                 }
             }
         }
-        for tunnel in 0..4 {
+        for tunnel in 0..tunnels {
             let base = 92.0 + f64::from(tunnel) * 16.0 + f64::from(rng.range(-6., 6.));
             let freq = f64::from(rng.range(0.018, 0.032));
             let phase = f64::from(rng.range(0., 10.));
@@ -286,18 +313,19 @@ impl Terrain {
         }
     }
 
-    fn veins(&mut self) {
-        // Порядок — приоритет при пересечении жил. Лом лежит выше порога глубины.
+    fn veins(&mut self, times: [f64; ORES.len()]) {
+        // Лом лежит выше порога глубины.
         let layers = [
-            (COAL_ORE, 71, 0.13, 0.60, 0.03),
-            (SCRAP_ORE, 131, 0.11, 0.66, 0.35),
-            (COPPER_ORE, 83, 0.15, 0.63, 0.06),
-            (IRON_ORE, 97, 0.16, 0.66, 0.22),
-            (CRYSTAL_ORE, 109, 0.14, 0.70, 0.45),
-            (SULFUR_ORE, 163, 0.15, 0.66, 0.55),
-        ]
-        .map(|(ore, salt, freq, base, depth)| {
-            let threshold = base + (1.0 - self.biome.richness(ore)) * 0.07;
+            (71, 0.13, 0.60, 0.03),
+            (131, 0.11, 0.66, 0.35),
+            (83, 0.15, 0.63, 0.06),
+            (97, 0.16, 0.66, 0.22),
+            (109, 0.14, 0.70, 0.45),
+            (163, 0.15, 0.66, 0.55),
+        ];
+        let layers: [_; ORES.len()] = core::array::from_fn(|i| {
+            let ((_, ore), (salt, freq, base, depth)) = (ORES[i], layers[i]);
+            let threshold = threshold(base, times[i] * self.biome.richness(ore), 0.07);
             (ore, self.noise(salt, freq, 2, false), threshold, depth)
         });
         for (x, &row) in self.surface.iter().enumerate() {
@@ -330,7 +358,7 @@ impl Terrain {
             WATER
         };
         let lava = self.noise(149, 0.06, 2, false);
-        let threshold = 0.55 + (1.0 - amount) * 0.15;
+        let threshold = threshold(0.55, amount, 0.15);
         for (x, &row) in self.surface.iter().enumerate() {
             for y in SEA_LEVEL..usize::from(row) {
                 self.tiles[y * WIDTH + x] = sea;
