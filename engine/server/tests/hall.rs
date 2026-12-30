@@ -1,7 +1,7 @@
 //! Сервер от входа до перезапуска: мир спит без гостей, просыпается с первым и переживает остановку.
 use mur_glitch_core::{
     body::center,
-    catalog::Item,
+    catalog::{Item, Machine, Tile},
     chat::{purr, Line, Mode as Chat, Words},
     godot::Variant,
     hero::Keys,
@@ -10,16 +10,17 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
-        save, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Record, Slot, Sower,
-        WorldFile, WorldId,
+        save, Barter, Command, Crossing, GameWorld, Guest, GuestStory, Input, Load, Pay, Player,
+        Purse, Record, Sister, Slot, Sower, Trade, WorldFile, WorldId,
     },
+    worldgen::Cell,
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
     End, Host, Next, Reason, Report, Status, Visit,
 };
 use mur_server::{
-    links::{Links, Own},
+    links::{Beat, Links, Own},
     moderation::{Mode, NOTE_LINE},
     trial::Trial,
     Complaint, Diary, Hall, Moderation, News, Played, Vault,
@@ -369,9 +370,14 @@ fn a_restart_keeps_the_world_and_everyones_things() {
     let ether = Ether::new(Air::default());
     let mut new = hall(&ether, world, NOON);
     let mut cat = Cat::new(&ether, 2, 77, "Пушок");
-    live(&ether, &mut new, &mut [&mut cat], 200, NOON + 30);
+    live(&ether, &mut new, &mut [&mut cat], 200, NOON + HOUR);
     assert_eq!(cat.world().bag.slots[0], Stack::EMPTY);
     assert!(cat.world().hero.position.distance_to(place) < 200.);
+    // Сервер остановили при нём, и отметка ухода — с той минуты: карточка скажет, что его не было час.
+    let Some(GuestStory::Return(welcome)) = cat.world().guest_story() else {
+        panic!("{:?}", cat.world().guest_story());
+    };
+    assert!((HOUR..HOUR + 5).contains(&welcome.seconds), "{welcome:?}");
     drop(vault);
     std::fs::remove_dir_all(&folder).unwrap();
 }
@@ -690,10 +696,22 @@ struct Port {
     links: Links,
 }
 
+const MURGRAD: &str = include_str!("../../../worlds/murgrad.json");
+const SPACE: &str = include_str!("../../../worlds/kosmosklon.json");
+
+fn found(text: &str) -> GameWorld {
+    let mut world = WorldFile::read(text).unwrap().found(31337, PLAYER);
+    world.take_purse(Purse::default(), 7);
+    world
+}
+
 impl Port {
-    fn new(ether: &Ether, folder: &Path, wire: u8, id: &str, title: &str, text: &str) -> Self {
-        let mut world = WorldFile::read(text).unwrap().found(31337, PLAYER);
-        world.take_purse(Purse::default(), 7);
+    fn new(ether: &Ether, folder: &Path, wire: u8, id: &str, mut world: GameWorld) -> Self {
+        let title = if id == "murgrad" {
+            "Мурград"
+        } else {
+            "Космосклон"
+        };
         world.open_to_guests(Chat::Text);
         // Новички появляются у дверцы котолёта.
         let pad = world.voyage.rocket.as_ref().unwrap().cell;
@@ -716,12 +734,21 @@ impl Port {
     fn step(&mut self, clock: f64) -> Vec<News> {
         let news = self.hall.step(now());
         for item in &news {
-            if let News::Flew(uid, _, to) = item {
-                self.links.send(*uid, to, now()).unwrap();
+            match item {
+                News::Flew(uid, _, to, is_paid) => {
+                    self.links.send(*uid, *to, *is_paid, now()).unwrap();
+                }
+                News::Posted(to, load) => self.links.dispatch(*to, load, now()).unwrap(),
+                News::Opened(envelope) => self.links.done(envelope),
+                _ => {}
             }
         }
-        if let Some(sisters) = self.links.step(self.hall.players(), now(), clock) {
+        if self.links.is_due(clock) {
+            let (home, trade) = (self.hall.at_home(), self.hall.trade());
+            let Beat { sisters, envelopes } = self.links.step(&home, trade, now(), clock);
             self.hall.show_worlds(sisters);
+            let envelopes = envelopes.into_iter();
+            envelopes.for_each(|envelope| self.hall.deliver(envelope));
         }
         news
     }
@@ -738,10 +765,8 @@ fn a_cat_flies_from_one_server_to_another() {
     let folder = std::env::temp_dir().join(format!("mur-flight-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     let ether = Ether::new(Air::default());
-    let murgrad = include_str!("../../../worlds/murgrad.json");
-    let space = include_str!("../../../worlds/kosmosklon.json");
-    let mut home = Port::new(&ether, &folder, 1, "murgrad", "Мурград", murgrad);
-    let mut snow = Port::new(&ether, &folder, 9, "kosmosklon", "Космосклон", space);
+    let mut home = Port::new(&ether, &folder, 1, "murgrad", found(MURGRAD));
+    let mut snow = Port::new(&ether, &folder, 9, "kosmosklon", found(SPACE));
     let mut cat = Cat::new(&ether, 2, 77, "Мура");
     let mut clock = 0.;
     let mut live = |cat: &mut Cat, input: Input, deeds: &[Command], steps: u32| {
@@ -774,40 +799,51 @@ fn a_cat_flies_from_one_server_to_another() {
     };
     live(&mut cat, touch, &[], 6);
     live(&mut cat, still, &[], 30);
-    let right = Input {
+    let [left, right] = [true, false].map(|left| Input {
         keys: Keys {
-            right: true,
+            left,
+            right: !left,
             ..Keys::default()
         },
         ..still
+    });
+    let is_at = |world: &GameWorld, kind: Fixture| {
+        let (room, at) = (world.room().unwrap(), world.hero.position);
+        let thing = room.thing_near(at).filter(|_| !room.leads_out(at));
+        thing.is_some_and(|(thing, _)| thing.kind == kind)
     };
-    let is_there = |world: &GameWorld| {
-        let thing = world
-            .room()
-            .and_then(|room| room.thing_near(world.hero.position));
-        thing.is_some_and(|(thing, _)| thing.kind == Fixture::Button)
-    };
-    for _ in 0..400 {
-        if is_there(cat.world()) {
-            break;
+    // Уголь из рюкзака новичка — в трюм, он полетит следом.
+    let coal = |slot: &Stack| slot.item == Item::COAL;
+    let coal = cat.world().bag.slots.iter().position(coal);
+    let coal = coal.expect("в наборе новичка есть уголь");
+    let stack = cat.world().bag.slots[coal];
+    live(&mut cat, still, &[Command::Select(coal)], 10);
+    for (way, kind) in [(left, Fixture::Hold), (right, Fixture::Button)] {
+        for _ in 0..400 {
+            if is_at(cat.world(), kind) {
+                break;
+            }
+            live(&mut cat, way, &[], 1);
         }
-        live(&mut cat, right, &[], 1);
+        live(&mut cat, still, &[], 20);
+        live(&mut cat, touch, &[], 6);
     }
-    live(&mut cat, still, &[], 20);
-    live(&mut cat, touch, &[], 6);
+    assert_eq!(cat.world().voyage.hold_of(77), [stack]);
     let news = live(&mut cat, still, &[], 14 * 60);
     let flew = news.iter().find_map(|item| match item {
-        News::Flew(uid, nick, to) => Some((*uid, nick.as_str(), to.to.as_str())),
+        News::Flew(uid, nick, to, _) => Some((*uid, nick.as_str(), to.as_str())),
         _ => None,
     });
     assert_eq!(flew, Some((77, "Мура", "kosmosklon")));
     let flight = folder.join("rust").join("flights").join("77.json");
     assert!(flight.exists());
+    let has_cargo = news.iter().any(|item| matches!(item, News::Opened(_)));
+    assert!(has_cargo, "груз прилетел раньше котика и ждёт его в трюме");
 
     // Игра уходит с прежнего сервера и стучится в соседний.
     cat.visit.leave();
     let mut there = Cat::at(&ether, 3, 9, 77, "Мура");
-    let news = live(&mut there, still, &[], 120);
+    let news = live(&mut there, still, &[], 300);
     let landed = news.iter().find_map(|item| match item {
         News::Landed(nick, from) => Some((nick.as_str(), from.as_str())),
         _ => None,
@@ -816,5 +852,137 @@ fn a_cat_flies_from_one_server_to_another() {
     assert!(!flight.exists(), "рейс использован");
     let story = there.world().chronicle.pages("", true).next().unwrap().1;
     assert_eq!(story, ["Рейс из мира «Мурград»: Мура"]);
+    assert_eq!(there.world().voyage.hold_of(77), [stack]);
+    let mut said = there.said.iter();
+    assert!(said.any(|line| line.contains("твой груз: 1 стопка")));
+    let mut left = std::fs::read_dir(folder.join("rust/cargo/kosmosklon")).unwrap();
+    assert!(
+        left.next().is_none(),
+        "груз забрали, и записи о нём больше нет"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Сколько такой вещи лежит в сундуке на этой клетке.
+fn stock(world: &GameWorld, cell: Cell, item: Item) -> u32 {
+    let chest = world.building_at(cell).unwrap();
+    world.buildings[chest].count_of(item)
+}
+
+fn put(world: &mut GameWorld, cell: Cell, item: Item, count: u32) {
+    let chest = world.building_at(cell).unwrap();
+    let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+    let same = slots.iter_mut().filter(|slot| slot.item == item);
+    same.for_each(|slot| *slot = Stack::EMPTY);
+    let mut free = slots.iter_mut().filter(|slot| slot.is_empty());
+    *free.next().unwrap() = Stack::new(item, count);
+}
+
+/// Почтовая ракета одного сервера везёт посылку соседу другого, и тот доплачивает хозяину почты своим излишком.
+#[test]
+fn a_rocket_brings_a_parcel_to_another_server() {
+    let folder = std::env::temp_dir().join(format!("mur-post-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let ether = Ether::new(Air::default());
+
+    // У соседа «Космосклона» пропали огоньки, а угля с избытком.
+    let mut there = found(SPACE);
+    let mut cells = there.buildings.iter().map(|building| building.cell);
+    let post = cells.find(|&cell| there.is_keeper_post(cell)).unwrap();
+    let store = Cell {
+        x: post.x + 1,
+        ..post
+    };
+    put(&mut there, store, Item::EMBER, 0);
+    put(&mut there, store, Item::COAL, 70);
+    let trade = Trade {
+        keeper: "Иней".into(),
+        asks: vec![(Item::EMBER, 4)],
+        gives: vec![(Item::COAL, 30)],
+    };
+
+    // Почта Муры в небе над Мурградом. Заказ уже на доске, товар — в сундуке, скоро рассвет.
+    let mut here = found(MURGRAD);
+    (here.uid, here.sower.nick) = (77, "Мура".into());
+    let [pad, chest] = [100, 102].map(|x| Cell { x, y: 13 });
+    for x in 95..=105 {
+        for y in 8..14 {
+            here.set_tile(x, y, Tile::AIR.0);
+        }
+        here.set_tile(x, 14, Tile::STEEL.0);
+    }
+    here.build(Machine::Chest, chest).unwrap();
+    here.build(Machine::Mail, pad).unwrap();
+    here.sisters = vec![Sister {
+        id: WorldId::named("kosmosklon").unwrap(),
+        name: "Космосклон".into(),
+        biome: Biome::Snow,
+        hosts: Vec::new(),
+        port: 1,
+        players: 0,
+        seats: 8,
+        rests: None,
+        trade: trade.clone(),
+    }];
+    here.clock.time = 0.2;
+    for _ in 0..60 {
+        here.play(Input::default());
+    }
+    put(&mut here, chest, Item::EMBER, 3);
+    put(&mut here, chest, Item::COAL, 2);
+    here.clock.time = 0.03;
+    // Дальше за миром присматривает сторож, а Мура войдёт сама.
+    (here.uid, here.sower.nick) = (0, String::new());
+
+    let mut home = Port::new(&ether, &folder, 1, "murgrad", here);
+    let mut snow = Port::new(&ether, &folder, 9, "kosmosklon", there);
+    let mut cat = Cat::new(&ether, 2, 77, "Мура");
+    let mut clock = 0.;
+    let mut news = Vec::new();
+    let mut said = String::new();
+    while !said.contains("доплатил") {
+        clock += 1. / 60.;
+        assert!(clock < 60., "плата не пришла: {news:?}");
+        news.extend(home.step(clock));
+        news.extend(snow.step(clock));
+        cat.step(Input::default(), Vec::new());
+        said.extend(cat.said.drain(..));
+        ether.tick();
+    }
+    let barter = Barter {
+        item: Item::COAL,
+        count: 10,
+        fish: 2,
+    };
+    let sent = news.iter().filter_map(|item| match item {
+        News::Posted(to, load) => Some((to.as_str(), load)),
+        _ => None,
+    });
+    let parcel = Load::Parcel {
+        nick: "Мура".into(),
+        goods: (Item::EMBER, 3),
+        back: Some((77, barter)),
+    };
+    let payment = Load::Payment(77, Pay::Goods(Item::COAL, 10));
+    let sent: Vec<_> = sent.collect();
+    assert_eq!(sent, [("kosmosklon", &parcel), ("murgrad", &payment)]);
+    let words = "Мир «Космосклон» доплатил за посылку: Уголь × 10. Ищи у почтовой площадки.";
+    assert!(said.contains(words), "{said}");
+
+    let there = snow.hall.world();
+    assert_eq!(stock(there, store, Item::EMBER), 3);
+    assert_eq!(stock(there, store, Item::COAL), 60);
+    assert_eq!(stock(home.hall.world(), chest, Item::COAL), 10);
+    assert_eq!(home.hall.repairs(), 0, "мир гостьи сошёлся с сервером");
+    let left = Trade {
+        asks: vec![(Item::EMBER, 1)],
+        gives: vec![(Item::COAL, 20)],
+        ..trade
+    };
+    assert_eq!(snow.hall.trade(), Some(left));
+    for to in ["murgrad", "kosmosklon"] {
+        let mut left = std::fs::read_dir(folder.join("rust/parcels").join(to)).unwrap();
+        assert!(left.next().is_none(), "записи розданы и стёрты");
+    }
     let _ = std::fs::remove_dir_all(&folder);
 }

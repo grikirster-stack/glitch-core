@@ -53,6 +53,8 @@ pub(crate) struct Party {
     reports: Quota,
     /// Только вид уже показанной сводки, не её содержание. Для отчёта в этой сессии.
     pub(super) story_greeting: Option<&'static str>,
+    /// Котолёт ещё садится: сводку покажем, когда погаснут звёзды.
+    greets_later: bool,
     /// Рейс к соседям: связь с прежним сервером закрыта, а новой ещё нет.
     hop: Option<Box<Hop>>,
     /// Мир, в который котолёт прилетел. `true` — соседний, `false` — прежний.
@@ -105,6 +107,7 @@ impl Party {
             over: None,
             reports: Quota::default(),
             story_greeting: None,
+            greets_later: false,
             hop: None,
             landing: None,
             stays: false,
@@ -234,6 +237,7 @@ impl Scene {
         let to = self
             .world
             .flown
+            .as_ref()
             .filter(|_| party.hop.is_none() && !party.stays)?
             .to;
         self.world.sister(to).cloned()
@@ -269,14 +273,29 @@ impl Scene {
     pub(crate) fn touch_down(&mut self, came: bool) {
         self.descent = Some(CRUISE);
         self.steam.land();
-        let title = &self.world.title;
         if came {
-            self.say(&format!("Посадка! Это мир «{title}»."));
+            self.say(&format!("Посадка! Это мир «{}».", self.world.title));
+            // Всё вступление слышит тот, кто входит сюда сам: на посадке оно вытеснило бы саму «Посадку».
+            let first = self.world.host_intro();
+            if let Some(line) = first.and_then(|(_, told)| told.first().cloned()) {
+                self.say(&line);
+            }
             self.say(
                 "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
             );
+            if let Some(party) = &mut self.party {
+                party.greets_later = true;
+            }
         } else {
             self.say("Соседний мир не ответил — котолёт вернулся.");
+        }
+    }
+
+    /// Звёзды погасли. Прилетели туда, где уже бывали, — время рассказать, что было без котика.
+    pub(super) fn greet_landed(&mut self) {
+        let party = self.party.as_mut();
+        if party.is_some_and(|party| std::mem::take(&mut party.greets_later)) {
+            self.greet_guest_story();
         }
     }
 
@@ -475,7 +494,7 @@ impl Scene {
                 // Это мир скажет сам.
                 Crossing::Notice(_) | Crossing::Tell(..) => continue,
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
-                Crossing::Worlds(_) | Crossing::Arrive(..) => continue,
+                Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Letter(_) => continue,
             };
             self.say(&words);
         }

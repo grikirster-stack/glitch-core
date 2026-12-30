@@ -299,7 +299,7 @@
 | `RainBarrel.rest` | вода за время отдыха |
 | `PauseMenu.show_away`, `refresh` | карточка и строка в паузе |
 | `Game._flora_added` | новое растение не трогает плоды остальных |
-| `scripts/net/net_away.gd` | сетевой мир: отметка ухода (`mark`), строки карточки (`rows`, `lapse_rows`) |
+| `scripts/net/net_away.gd` | сетевой мир: отметка ухода (`mark`), строки карточки (`rows`, `lapse_rows`). В игре на Rust это [guests/home.rs](../engine/src/world/guests/home.rs) |
 | `scripts/net/net_lapse.gd` | заброшенная ферма: когда кого видели (`seen`, `touch`), замок на сундуках ушедшего (`locked`), замок от чужих построек (`keeper_of`, `locked_for`, `tell_refused`), признак для клиента и срок на замке (`away`, `days_left`, `soon_text`), хозяйство ушедшего работает на него (`gone`, `stranger_to`, `tell_skipped`, `hold`, `keeps`, `tell_waiting`, `settings_text`), срок (`sweep`, `sweep_before`, `release`), простой сервера (`beat`, `skip_downtime`), ничьи фермы для соседа (`spots`), запись в файл мира (`to_save`, `from_save`) |
 | `ItemEntity.kept_for`, `wait_for`, `kept_from`, `gives_to`, `NIF_KEPT` | вещь на земле ждёт хозяина: кто её берёт, какой кормушке она отдаётся, что о ней знает клиент; ставит `MachineBase.put_out` |
 | `Workplace.chests`, `Chest.settings_denied` | сундуки, с которыми место работает (без хозяина — только его и ничьи); почему гостю нельзя менять настройки запертого ящика |

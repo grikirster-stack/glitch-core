@@ -1,0 +1,15 @@
+# Слова игры с одной жизнью, которых нет в PO: выбор для нового мира, пауза и итог.
+# Переводы сделал Claude по словам, которые уже есть в PO; носитель языка их ещё не читал.
+ru	en	es	pt	id	tr
+Одна жизнь	One life	Una vida	Uma vida	Satu nyawa	Tek can
+Выбьешься из сил — и мир закончится	Get worn out and the world ends	Si te agotas, el mundo se acaba	Se ficar esgotado, o mundo acaba	Kalau kelelahan, dunia berakhir	Yorgun düşersen dünya sona erer
+Рекорд: день {day}	Record: day {day}	Récord: día {day}	Recorde: dia {day}	Rekor: hari {day}	Rekor: {day}. gün
+Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!	One life: get worn out and the world ends. Take care of your kitty!	Una vida: si te agotas, el mundo se acaba. ¡Cuida a tu gatito!	Uma vida: se ficar esgotado, o mundo acaba. Cuide do seu gatinho!	Satu nyawa: kalau kelelahan, dunia berakhir. Jaga kucingmu!	Tek can: yorgun düşersen dünya sona erer. Kedine iyi bak!
+Одна жизнь. Береги котика!	One life. Take care of your kitty!	Una vida. ¡Cuida a tu gatito!	Uma vida. Cuide do seu gatinho!	Satu nyawa. Jaga kucingmu!	Tek can. Kedine iyi bak!
+Этот мир закончился	This world has ended	Este mundo se acabó	Este mundo acabou	Dunia ini sudah berakhir	Bu dünya sona erdi
+С одной жизнью играют без друзей	With one life you play without friends	Con una vida se juega sin amigos	Com uma vida se joga sem amigos	Dengan satu nyawa main tanpa teman	Tek canla arkadaşsız oynanır
+Одна жизнь: вернуться назад нельзя.	One life: you can't go back.	Una vida: no se puede volver atrás.	Uma vida: não dá para voltar atrás.	Satu nyawa: tidak bisa kembali.	Tek can: geri dönemezsin.
+Приключение окончено	The adventure is over	La aventura terminó	A aventura acabou	Petualangan berakhir	Macera bitti
+Котик выбился из сил и свернулся клубочком.	Your kitty is worn out and has curled up.	Tu gatito está agotado y se hizo una bolita.	O gatinho está esgotado e virou uma bolinha.	Kucingmu kelelahan dan meringkuk.	Kedin yorgun düştü ve kıvrıldı.
+Сделано вещей: %d	Things made: %d	Cosas hechas: %d	Coisas feitas: %d	Barang dibuat: %d	Yapılan eşya: %d
+Заданий: %d из %d	Tasks: %d of %d	Tareas: %d de %d	Tarefas: %d de %d	Tugas: %d dari %d	Görev: %d / %d

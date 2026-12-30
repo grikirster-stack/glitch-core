@@ -2,20 +2,28 @@
 //! секунды пишет туда карточку своего мира и читает чужие, поэтому новый мир появляется у соседей сам. Котик улетел —
 //! его рейс ложится рядом, и по нему соседний мир узнаёт, что гость прилетел к нему, а не просто вошёл.
 //!
-//! - `rust/worlds/<имя>.json` — карточка мира: название, край, порт, внешние адреса, сколько в нём котиков;
-//! - `rust/flights/<номер профиля>.json` — рейс этого котика: откуда и куда.
+//! - `rust/worlds/<имя>.json` — карточка мира: название, край, порт, внешние адреса, сколько в нём котиков, чего ждёт его
+//!   сосед и чего у того в избытке;
+//! - `rust/flights/<номер профиля>.json` — рейс этого котика: откуда и куда;
+//! - `rust/cargo` и `rust/parcels` — груз котолётов и почта ([`post`]).
 //!
 //! Серверы на Godot держат свои карточки в этой же папке, в `worlds`. Их игра с нашей не играет, поэтому и миров друг
 //! друга они не показывают. Папка `moderation` с запретами входа у всех одна.
 
+mod post;
+
+pub use post::Envelope;
+
 use crate::moderation::{read_json, write_atomic};
 use mur_glitch_core::{
+    catalog::Item,
     godot::Variant,
     terrain::Biome,
-    world::{Arrival, Departure, Shut, Sister, WorldId},
+    world::{lot, Arrival, Shut, Sister, Trade, WorldId, ASKS, GIVES},
 };
 use mur_glitch_net::{Place, BUILD};
 use std::{
+    collections::BTreeSet,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -26,10 +34,11 @@ const STALE: i64 = 12;
 /// Рейс старше стольких секунд уже никто не ждёт. Чужие забытые стираем раз в минуту.
 const FLIGHT: i64 = 180;
 const SWEEP: f64 = 60.0;
-/// Соседей на доске, адресов в карточке и букв в названии — не больше.
+/// Соседей на доске, адресов в карточке, букв в названии и в имени соседа — не больше.
 const MOST: usize = 12;
 const HOSTS: usize = 4;
 const NAME: usize = 40;
+const KEEPER: usize = 24;
 
 /// Что сервер рассказывает о своём мире.
 #[derive(Clone, Debug)]
@@ -43,12 +52,25 @@ pub struct Own {
     pub seats: usize,
 }
 
+/// Что нашлось в общей папке за этот раз.
+#[derive(Default)]
+pub struct Beat {
+    pub sisters: Vec<Sister>,
+    pub envelopes: Vec<Envelope>,
+}
+
 pub struct Links {
     folder: PathBuf,
     own: Own,
+    /// Чего ждёт здешний сосед и чего у него в избытке, каким это видели в последний раз.
+    trade: Trade,
     /// Когда следующая карточка и уборка, секунды своих часов.
     next: f64,
     sweep: f64,
+    /// Сколько записей этот сервер уже разослал.
+    sent: u64,
+    /// Записи, которые уже отданы миру, но он с ними ещё не записан.
+    taken: BTreeSet<PathBuf>,
 }
 
 /// Адреса из `--link-addr`: `a.example.org:51164|10.0.0.5:24642`. `None` — среди них есть кривой.
@@ -73,6 +95,18 @@ fn count(card: &Variant, key: &str) -> u16 {
     card.int(key, 0).clamp(0, u16::MAX.into()) as u16
 }
 
+/// Вещи соседа в карточке. Их ключи, а не номера: в другой сборке номера могут быть другими.
+fn goods(card: &Variant, key: &str, most: usize) -> Vec<(Item, u32)> {
+    let row = |row: &Variant| {
+        let [item, count] = row.as_array()? else {
+            return None;
+        };
+        let item = Item::from_key(item.as_str()?).filter(|&item| lot(item).is_some())?;
+        Some((item, count.as_int()?.clamp(1, 255) as u32))
+    };
+    card.list(key).iter().filter_map(row).take(most).collect()
+}
+
 /// Карточка мира, если она цела: `file` — как зовётся её файл. Второе — когда её писали.
 fn read_card(path: &Path, file: &str) -> Option<(Sister, i64)> {
     let card = read_json(path)?;
@@ -91,6 +125,11 @@ fn read_card(path: &Path, file: &str) -> Option<(Sister, i64)> {
         players: count(&card, "players"),
         seats: count(&card, "max"),
         rests: (card.int("build", 0) != BUILD.into()).then_some(Shut::Updating),
+        trade: Trade {
+            keeper: cut(card.text("keeper", ""), KEEPER),
+            asks: goods(&card, "asks", ASKS),
+            gives: goods(&card, "gives", GIVES),
+        },
     };
     Some((sister, card.int("t", 0)))
 }
@@ -101,8 +140,11 @@ impl Links {
         let links = Self {
             folder: common.join("rust"),
             own,
+            trade: Trade::default(),
             next: f64::NEG_INFINITY,
             sweep: f64::NEG_INFINITY,
+            sent: 0,
+            taken: BTreeSet::new(),
         };
         let show = |error: io::Error| format!("{}: {error}", links.folder.display());
         fs::create_dir_all(links.folder.join("worlds")).map_err(show)?;
@@ -147,24 +189,36 @@ impl Links {
         card.set("players", players as i64);
         card.set("max", own.seats as i64);
         card.set("build", i64::from(BUILD));
+        card.set("keeper", self.trade.keeper.as_str());
+        let rows = |goods: &[(Item, u32)]| -> Variant { goods.iter().map(post::row).collect() };
+        card.set("asks", rows(&self.trade.asks));
+        card.set("gives", rows(&self.trade.gives));
         card.set("t", now);
         write_atomic(&self.card(), &card.to_json())
     }
 
-    /// Прошёл шаг. Раз в три секунды — своя карточка и ответ, какие соседи есть, по алфавиту их имён. `clock` — секунды с
-    /// запуска: часы системы переводят.
-    pub fn step(&mut self, players: usize, now: i64, clock: f64) -> Option<Vec<Sister>> {
-        if clock < self.next {
-            return None;
-        }
+    /// Пора ли заглянуть в общую папку: раз в три секунды. `clock` — секунды с запуска: часы системы переводят.
+    pub fn is_due(&self, clock: f64) -> bool {
+        clock >= self.next
+    }
+
+    /// Обновить свою карточку и ответить, какие соседи есть, по алфавиту их имён, и что сюда прилетело или вернулось.
+    /// `home` — котики, которые играют здесь и никуда не летят. `trade` — чего ждёт здешний сосед, если это сейчас видно.
+    pub fn step(&mut self, home: &[i64], trade: Option<Trade>, now: i64, clock: f64) -> Beat {
         self.next = clock + BEAT;
+        if let Some(trade) = trade {
+            self.trade = trade;
+        }
         // Не записалось — попробуем в следующий раз, а соседи пока решат, что мир уснул.
-        let _ = self.write(players, now);
+        let _ = self.write(home.len(), now);
         if clock >= self.sweep {
             self.sweep = clock + SWEEP;
             self.forget(now);
         }
-        Some(self.neighbours(now))
+        Beat {
+            sisters: self.neighbours(now),
+            envelopes: self.collect(home, now),
+        }
     }
 
     pub fn neighbours(&self, now: i64) -> Vec<Sister> {
@@ -190,13 +244,13 @@ impl Links {
         sisters.take(MOST).collect()
     }
 
-    /// Котик улетел: записать его рейс, пока он стучится к соседям.
-    pub fn send(&self, uid: i64, departure: &Departure, now: i64) -> io::Result<()> {
+    /// Котик улетел: записать его рейс, пока он стучится к соседям. `is_paid` — рейс оплачен туда и обратно.
+    pub fn send(&self, uid: i64, to: WorldId, is_paid: bool, now: i64) -> io::Result<()> {
         let mut flight = Variant::Dictionary(Default::default());
-        flight.set("dest", departure.to.as_str());
+        flight.set("dest", to.as_str());
         flight.set("from", self.own.id.as_str());
         flight.set("name", self.own.name.as_str());
-        flight.set("ret", departure.is_paid);
+        flight.set("ret", is_paid);
         flight.set("t", now);
         write_atomic(&self.flight(uid), &flight.to_json())
     }
@@ -267,34 +321,39 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         let now = crate::unix_now();
         let mut home = Links::open(&folder, own("home", "Мурград", Biome::Meadow, 1), now).unwrap();
-        assert_eq!(home.step(2, now, 0.), Some(Vec::new()));
+        let trade = Trade {
+            keeper: "Пломбир".into(),
+            asks: vec![(Item::RUBBER, 16), (Item::GLASS, 8)],
+            gives: vec![(Item::COAL, 200)],
+        };
+        assert!(home.is_due(0.));
+        let first = home.step(&[1, 2], Some(trade.clone()), now, 0.);
+        assert!(first.sisters.is_empty() && first.envelopes.is_empty());
         let mut snow =
             Links::open(&folder, own("snow", "Космосклон", Biome::Snow, 2), now).unwrap();
-        assert_eq!(home.step(2, now, 1.), None, "ещё рано");
+        assert!(!home.is_due(1.) && home.is_due(3.));
 
-        let seen = home.step(2, now, 3.).unwrap();
+        // Чего ждёт сосед, видно не каждый раз: пока не видно, карточка помнит прошлое.
+        let seen = home.step(&[1, 2], None, now, 3.).sisters;
         assert_eq!(seen.len(), 1);
         let there = &seen[0];
         assert_eq!((there.id.as_str(), &*there.name), ("snow", "Космосклон"));
         assert_eq!((there.biome, there.port, there.seats), (Biome::Snow, 2, 8));
         assert_eq!(there.hosts, ["snow.example.org:51164"]);
-        assert_eq!(there.shut(1), None);
-        assert_eq!(snow.step(0, now, 0.).unwrap()[0].players, 2);
+        assert_eq!((there.shut(1), &there.trade), (None, &Trade::default()));
+        let murgrad = snow.step(&[], None, now, 0.).sisters.remove(0);
+        assert_eq!((murgrad.players, murgrad.trade), (2, trade));
 
         // Рейс ждут только там, куда он летит, и один раз.
-        let to_snow = Departure {
-            to: there.id,
-            is_paid: true,
-        };
-        home.send(77, &to_snow, now).unwrap();
+        home.send(77, there.id, true, now).unwrap();
         assert_eq!((home.arrivals())(77), None);
         let arrival = (snow.arrivals())(77).unwrap();
         assert_eq!((arrival.from.as_str(), &*arrival.name), ("home", "Мурград"));
         assert!(arrival.is_paid && (snow.arrivals())(77).is_none());
         // Прилетел слишком поздно — просто вошёл.
-        home.send(77, &to_snow, now - FLIGHT - 5).unwrap();
+        home.send(77, there.id, true, now - FLIGHT - 5).unwrap();
         assert_eq!((snow.arrivals())(77), None);
-        home.send(78, &to_snow, now - FLIGHT - 5).unwrap();
+        home.send(78, there.id, true, now - FLIGHT - 5).unwrap();
         home.forget(now);
         assert!(!home.flight(78).exists());
 

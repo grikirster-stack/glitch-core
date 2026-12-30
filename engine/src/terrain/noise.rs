@@ -10,7 +10,7 @@ const SKEW: f32 = (SQRT_3 - 1.0) * 0.5;
 const G: f32 = (3.0 - SQRT_3) / 6.0;
 const DIAGONAL: f32 = 1.0 - 2.0 * G;
 
-pub(super) struct Noise {
+pub(crate) struct Noise {
     seed: i32,
     frequency: f32,
     octaves: u8,
@@ -19,7 +19,7 @@ pub(super) struct Noise {
 }
 
 impl Noise {
-    pub(super) fn new(seed: i32, frequency: f32, octaves: u8, smooth: bool) -> Self {
+    pub(crate) fn new(seed: i32, frequency: f32, octaves: u8, smooth: bool) -> Self {
         let mut total = 1.0;
         let mut gain = 0.5;
         for _ in 1..octaves {
@@ -35,11 +35,11 @@ impl Noise {
         }
     }
 
-    pub(super) fn line(&self, x: f32) -> f32 {
+    pub(crate) fn line(&self, x: f32) -> f32 {
         self.at(x, 0.0)
     }
 
-    pub(super) fn at(&self, x: f32, y: f32) -> f32 {
+    pub(crate) fn at(&self, x: f32, y: f32) -> f32 {
         // FastNoiseLite преобразует координаты один раз, до сложения октав.
         let mut x = x * self.frequency;
         let mut y = y * self.frequency;

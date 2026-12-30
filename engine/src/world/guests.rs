@@ -2,6 +2,7 @@
 //! вышедшего ждут его по номеру профиля в том же разделе `players`, что и у игры на Godot, а навыки, рыбки и
 //! книги он приносит с собой.
 
+pub(super) mod home;
 pub(super) mod story;
 
 use super::{
@@ -77,7 +78,7 @@ impl GameWorld {
         self.open_to_friends(Mode::default());
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
-        mate.traits.world_fall_damage = self.rules.fall;
+        mate.traits = self.rules.change(mate.traits);
         mate.ear = self.ear.of_guest();
         self.mates.push(mate);
         if matches!(self.warden, Warden::Alone) {
@@ -120,6 +121,7 @@ impl GameWorld {
                     self.close_bag();
                 }
                 self.entry = entry;
+                self.welcome = self.welcome_back();
             }
             None => self.give_starter_items(),
         }
@@ -198,9 +200,14 @@ impl GameWorld {
         entry.map_or("", |(_, entry)| entry.text("nick", ""))
     }
 
-    /// Кто ждёт своего игрока, летит в новый край вместе со всеми.
+    /// Кто ждёт своего игрока, летит в новый край вместе со всеми. Его двор остаётся в прежнем.
     pub(super) fn carry_parked(&mut self, old: &Self) {
-        let players = old.rest.get(PLAYERS).cloned();
+        let mut players = old.rest.get(PLAYERS).cloned();
+        if let Some(Variant::Dictionary(rows)) = &mut players {
+            rows.0
+                .iter_mut()
+                .for_each(|(_, entry)| home::forget_farm(entry));
+        }
         self.rest.set_or_drop(PLAYERS, players);
     }
 

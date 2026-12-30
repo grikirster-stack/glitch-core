@@ -13,7 +13,7 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Port, Purse,
-        Reply, Rocket, Tap, VoyageEvent, STEP,
+        Reply, Rocket, Tap, VoyageEvent, WorldFile, STEP,
     },
     worldgen::Cell,
 };
@@ -537,9 +537,12 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     let drank = Some(Reply::Fountain(FountainReply::Drank));
     assert_eq!(drink(&mut world), drank);
     beside_the_hatch(&mut world);
+    world.set_one_life();
     fly(&mut world);
     assert!(world.gifts.waits, "подарок рассвета ждёт котика, а не край");
     assert_eq!(world.land.biome, Biome::Snow);
+    // Одна жизнь летит с ним и помнит, откуда всё началось.
+    assert_eq!(world.one_life(), Some(Biome::Meadow));
     assert_ne!(world.land.seed, home);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert!(world.clock.seconds > seconds + 16.0);
@@ -765,6 +768,26 @@ fn flat_ground_and_the_home_canvas_travel_both_ways() {
     assert_eq!(world.land.biome, Biome::Meadow);
     assert_eq!(world.save().text("world_pack", ""), profile);
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
+}
+
+/// Мир со своим файлом остаётся собой и в другом краю: те же жители, рецепты и правила.
+#[test]
+fn a_world_with_a_file_of_its_own_takes_it_along() {
+    let file = WorldFile::read(include_str!("../../worlds/star_garden.json")).unwrap();
+    let mut world = pack(prepare_yard(file.found(4242, PLAYER)));
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    let own = |world: &GameWorld| {
+        let names = [0, 2, 4].map(|npc| world.npc_name(npc).to_owned());
+        let looks = [0, 2, 4].map(|npc| world.villagers[npc].body.look);
+        let recipes = world.catalog.recipes().to_vec();
+        (names, looks, recipes, world.rules(), world.traits)
+    };
+    let home = own(&world);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Snow);
+    assert_eq!(own(&world), home);
 }
 
 #[test]

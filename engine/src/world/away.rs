@@ -10,6 +10,7 @@ mod light;
 mod words;
 
 pub use light::Blooms;
+pub(super) use words::news;
 pub use words::News;
 
 use super::{
@@ -86,6 +87,10 @@ impl GameWorld {
         self.clock = clock;
         home.flew = flew;
         home.news = self.away_news(&home);
+        if self.is_served() {
+            // Хозяина у мира нет: что выросло, узнает первый вошедший, у кого тут хозяйство.
+            self.woke = (self.unix, self.land_news(&home));
+        }
         Some(home)
     }
 
@@ -166,7 +171,7 @@ impl GameWorld {
     /// Плоды вдали от хозяйства созрели за весь отдых разом. Часы мира вернутся к началу отдыха, поэтому
     /// всё, что посажено, посажено теперь раньше.
     fn ripen_wild(&mut self, seconds: f64, start: f64, farm: &Paper) {
-        let now = self.clock.seconds;
+        let (now, regrow) = (self.clock.seconds, self.rules.regrow);
         for (i, plant) in self.plants.iter_mut().enumerate() {
             if !plant.alive {
                 continue;
@@ -179,7 +184,7 @@ impl GameWorld {
                     (now - plant.born - breed.grows).clamp(0., seconds)
                 };
                 let room = i32::from(breed.full) - i32::from(plant.fruit);
-                let more = floor(adult / breed.ripens.max(1.)).min(room);
+                let more = floor(adult * regrow / breed.ripens.max(1.)).min(room);
                 plant.fruit += more.max(0) as u8;
             }
             if plant.born >= 0. {

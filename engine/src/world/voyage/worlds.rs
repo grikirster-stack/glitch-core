@@ -4,8 +4,8 @@
 //! Между собой миры не говорят. Котик остаётся здесь со всеми вещами и ждёт своего игрока, а рейс записывает сервер
 //! (engine/server/src/links.rs): по записи соседний мир узнает, что к нему прилетели ([`Arrival`]).
 
-use super::{GameWorld, Port, Rocket, VoyageEvent};
-use crate::{body::cell_of, catalog::Item, state::State, terrain::Biome};
+use super::{GameWorld, Port, Rocket, Trade, VoyageEvent};
+use crate::{body::cell_of, catalog::Item, inventory::Stack, state::State, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
 use core::fmt;
 
@@ -60,6 +60,8 @@ pub struct Sister {
     pub seats: u16,
     /// Почему туда нельзя, даже когда место есть.
     pub rests: Option<Shut>,
+    /// Чего ждёт сосед того мира и чем он расплатится за почту.
+    pub trade: Trade,
 }
 
 /// Почему рейса сейчас нет.
@@ -92,11 +94,13 @@ impl Sister {
 }
 
 /// Котик улетел к соседям, но связь с ним ещё не закрыта.
-#[derive(Clone, Copy, Debug, PartialEq, State)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Departure {
     pub to: WorldId,
     /// Рейс оплачен туда и обратно.
     pub is_paid: bool,
+    /// Его отсек трюма летит с ним.
+    pub cargo: Vec<Stack>,
 }
 
 /// Котик прилетел от соседей. Это знает только сервер: сам гость сказать такого не может.
@@ -169,11 +173,11 @@ impl GameWorld {
     }
 
     /// Куда улетел котик на этом месте. `None` — он здесь.
-    pub fn departure_of(&self, who: usize) -> Option<Departure> {
+    pub fn departure_of(&self, who: usize) -> Option<&Departure> {
         if who == self.seated() {
-            self.flown
+            self.flown.as_ref()
         } else {
-            self.mates[who].flown
+            self.mates[who].flown.as_ref()
         }
     }
 
@@ -196,7 +200,8 @@ impl GameWorld {
             let nick = self.as_cat(who, |world| {
                 world.close_bag();
                 world.leave_room();
-                world.flown = Some(Departure { to, is_paid });
+                let cargo = world.voyage.holds.ship(world.uid);
+                world.flown = Some(Departure { to, is_paid, cargo });
                 world.shown_nick()
             });
             self.note_thing(["out", &nick, &name], 1);

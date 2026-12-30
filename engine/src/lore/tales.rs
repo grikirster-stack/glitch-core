@@ -5,7 +5,7 @@
 use super::{pages, pick_seven, quoted, Cat, Lore, Tongue, ROLES, RUSSIAN, SALT};
 use crate::state::State;
 use crate::{rng::Rng, world::work::words::plural};
-use alloc::{format, string::String, vec::Vec};
+use alloc::{borrow::Cow, format, string::String, vec::Vec};
 
 /// Терминалов лагеря: первые главы читают там, остальные — в мастерских.
 pub const CAMP: usize = 2;
@@ -52,7 +52,8 @@ impl Page {
 }
 
 pub struct Chapter {
-    pub title: &'static str,
+    /// По-русски: на язык игрока название переводит тот, кто показывает.
+    pub title: Cow<'static, str>,
     pub text: String,
     /// Кто писал и где, если читать дома.
     pub author: usize,
@@ -208,7 +209,7 @@ impl Lore {
             valley: &self.crystal,
         };
         Chapter {
-            title: draft.title,
+            title: draft.title.into(),
             text: phrases.map(|phrase| voice.say(phrase)).join(" "),
             author,
             place: place.into(),

@@ -83,7 +83,9 @@ impl GameWorld {
         let lot = &self.land.houses[house];
         let feet = self.hero.position.y() + self.hero.size().y() * 0.5;
         let is_low = feet > lot.floor().y() - HIGH;
-        let Some(owner) = lot.house.kind.owner().filter(|_| !is_low) else {
+        // Житель, которого описал автор мира, чужих слов не говорит.
+        let is_ours = |owner: &usize| !is_low && !self.tale.locals[*owner].is_own;
+        let Some(owner) = lot.house.kind.owner().filter(is_ours) else {
             return;
         };
         let (Some(lines), Some(host)) = (lines(owner), self.villagers.get_mut(owner)) else {

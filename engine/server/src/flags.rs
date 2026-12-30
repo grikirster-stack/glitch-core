@@ -25,8 +25,8 @@ pub const HELP: &str = "\
   --max=N              сколько котиков помещается, от 1 до 40 (4)
   --seed=N             число, по которому построят новый мир (случайное)
   --biome=КРАЙ         край нового мира: meadow, snow, mushroom, city, mountains, hell, forest, bones
-  --world=МИР          мир по своему файлу: murgrad, kosmosklon, rubber_forest, clockwork_yard, keeper_glade или путь
-                       к файлу. Мир уже живёт — он возьмёт из файла соседа, постройки и правила
+  --world=МИР          мир по своему файлу: murgrad, kosmosklon, rubber_forest, clockwork_yard, keeper_glade,
+                       star_garden или путь к файлу. Мир уже живёт — он возьмёт из файла соседа, постройки и правила
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры

@@ -7,8 +7,9 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::Biome,
     world::{
-        work::{Pad, Service},
-        GameWorld, Input, Player, Purse, STEP,
+        work::{Address, Pad, Parcel, Service},
+        Barter, GameWorld, Input, Letter, Load, Pay, Player, Purse, Shut, Sister, Trade, WorldFile,
+        WorldId, STEP,
     },
     worldgen::Cell,
 };
@@ -205,4 +206,208 @@ fn the_spare_pad_opens_when_the_first_is_gone() {
     assert_eq!(world.purse.fish, Some(3 + 2 * 3 + 12));
     live(&mut world, 1.);
     assert_eq!(spare(&world), Service::Works);
+}
+
+fn id(name: &str) -> WorldId {
+    WorldId::named(name).unwrap()
+}
+
+/// «Космосклон» с соседом по имени Иней: ему не хватает резины, а угля у него в избытке.
+fn space(rests: Option<Shut>) -> Sister {
+    Sister {
+        id: id("kosmosklon"),
+        name: "Космосклон".into(),
+        biome: Biome::Snow,
+        hosts: Vec::new(),
+        port: 24652,
+        players: 0,
+        seats: 8,
+        rests,
+        trade: Trade {
+            keeper: "Иней".into(),
+            asks: vec![(Item::RUBBER, 8)],
+            gives: vec![(Item::COAL, 30)],
+        },
+    }
+}
+
+const BARTER: Barter = Barter {
+    item: Item::COAL,
+    count: 5,
+    fish: 1,
+};
+
+fn letter(load: Load) -> Letter {
+    Letter {
+        from: id("kosmosklon"),
+        title: "Космосклон".into(),
+        load,
+    }
+}
+
+fn stock(world: &GameWorld) -> Vec<Stack> {
+    let chest = world.building_at(at(4)).unwrap();
+    let slots = world.buildings[chest].chest.as_ref().unwrap().slots.iter();
+    slots.filter(|slot| !slot.is_empty()).copied().collect()
+}
+
+/// Последний заказ на доске — от соседа другого мира. Посылка улетает туда, а доплата возвращается почтой.
+#[test]
+fn a_parcel_flies_to_another_world() {
+    let mut world = yard();
+    world.sisters = vec![space(Some(Shut::Asleep))];
+    dawn(&mut world);
+    let is_far = |world: &GameWorld| {
+        let board = &pad(world).board;
+        let last = board.last().unwrap().parcel.to;
+        (board.len(), matches!(last, Address::World(_)))
+    };
+    assert_eq!(is_far(&world), (3, false), "тот мир спит");
+    world.sisters = vec![space(None)];
+    dawn(&mut world);
+    assert_eq!(is_far(&world), (3, true));
+    let offer = *pad(&world).board.last().unwrap();
+    let parcel = Parcel {
+        to: Address::World(id("kosmosklon")),
+        item: Item::RUBBER,
+        count: 8,
+        price: 2,
+        barter: Some(BARTER),
+    };
+    assert_eq!((offer.parcel, offer.land), (parcel, Biome::Snow));
+    let told = (0..3).map(|_| press_e(&mut world));
+    let told: Vec<_> = told.filter(|said| said[0].contains("Миру")).collect();
+    assert_eq!(
+        told,
+        [[
+            "Миру «Космосклон» нужно: Резиновый блок × 8 — заплатят 2 рыбки, положи в сундук рядом.",
+            "Это настоящий мир: посылку получит его сосед — Иней.",
+            "И ещё пришлют из его излишков: Уголь × 5.",
+        ]]
+    );
+
+    // Файл помнит и сам заказ, и чем за него доплатят.
+    let purse = world.purse.clone();
+    let mut world = GameWorld::open(LegacySave { data: world.save() }, PLAYER).unwrap();
+    world.take_purse(purse, 9);
+    world.is_idle = true;
+    world.sisters = vec![space(None)];
+    live(&mut world, 1.);
+    assert_eq!(pad(&world).board.last().unwrap().parcel, parcel);
+
+    let chest = world.building_at(at(4)).unwrap();
+    let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+    (slots[0], slots[1]) = (Stack::new(Item::RUBBER, 8), Stack::new(Item::COAL, 2));
+    let said = dawn(&mut world);
+    let words =
+        "Ракета улетела: Миру «Космосклон» — Резиновый блок × 8. Вернётся на рассвете с рыбками.";
+    assert_eq!(said[0], words, "отметок в книге товаров за миры нет");
+    assert!(stock(&world).is_empty());
+    let sent = std::mem::take(&mut world.outbox);
+    let [(to, Load::Parcel { goods, back, .. })] = &sent[..] else {
+        panic!("{sent:?}");
+    };
+    assert_eq!((*to, *goods), (id("kosmosklon"), (Item::RUBBER, 8)));
+    assert_eq!(*back, Some((world.uid, BARTER)));
+
+    // Доплата пришла: вещи — в сундук у площадки, а чего в почте не бывает, того не берут.
+    let uid = world.uid;
+    let coal = letter(Load::Payment(uid, Pay::Goods(Item::COAL, 5)));
+    world.open_letter(&coal);
+    world.open_letter(&letter(Load::Payment(uid, Pay::Goods(Item::CRYSTAL, 50))));
+    world.open_letter(&letter(Load::Payment(uid, Pay::Fish(1))));
+    assert!(stock(&world).is_empty(), "раскладывает сама площадка");
+    let said = live(&mut world, 1.);
+    assert_eq!(
+        said,
+        [
+            "Мир «Космосклон» доплатил за посылку: Уголь × 5. Ищи у почтовой площадки.",
+            "Мир «Космосклон» доплатил за посылку рыбками: 1 рыбка — излишка у соседа не нашлось.",
+        ]
+    );
+    assert_eq!(stock(&world), [Stack::new(Item::COAL, 5)]);
+    assert_eq!(pad(&world).till, 1);
+    let said = dawn(&mut world);
+    let words = "Почтовая ракета вернулась: 2 рыбки. Письмо из мира «Космосклон»: «Иней: спасибо! \
+                 Посылка уже в деле.»";
+    assert!(said[0].starts_with(words), "{said:?}");
+}
+
+/// Мира, которому везли посылку, рядом больше нет: доплатить некому, и всю цену привозит ракета.
+#[test]
+fn a_lost_world_leaves_the_whole_price_to_the_rocket() {
+    let mut world = yard();
+    world.sisters = vec![space(None)];
+    dawn(&mut world);
+    pack(&mut world, 2);
+    let board = pad(&world).board.iter();
+    let fish: i32 = board.map(|offer| offer.parcel.price).sum();
+    world.sisters.clear();
+    dawn(&mut world);
+    assert!(pad(&world).away && world.outbox.is_empty());
+    let said = dawn(&mut world);
+    let words = format!("Почтовая ракета вернулась: {} рыбок.", fish + BARTER.fish);
+    assert!(said[0].starts_with(&words), "{said:?}");
+}
+
+/// Чего сосед мира ждёт от других миров, видно по его сундуку. Посылку он кладёт туда же и доплачивает за неё.
+#[test]
+fn the_keeper_takes_the_parcel_and_pays_with_what_he_can_spare() {
+    let text = include_str!("../../worlds/kosmosklon.json");
+    let mut world = WorldFile::read(text).unwrap().found(31337, PLAYER);
+    world.take_purse(Purse::default(), 7);
+    let mut trade = Trade {
+        keeper: "Иней".into(),
+        ..Trade::default()
+    };
+    assert_eq!(world.keeper_trade(true).unwrap(), trade, "его запас цел");
+
+    let mut cells = world.buildings.iter().map(|building| building.cell);
+    let post = cells.find(|&cell| world.is_keeper_post(cell)).unwrap();
+    let beside = Cell {
+        x: post.x + 1,
+        ..post
+    };
+    let chest = world.building_at(beside).unwrap();
+    let count = |world: &GameWorld, item| world.buildings[chest].count_of(item);
+    let put = |world: &mut GameWorld, item: Item, count: u32| {
+        let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+        let same = slots.iter_mut().filter(|slot| slot.item == item);
+        same.for_each(|slot| *slot = Stack::EMPTY);
+        let mut free = slots.iter_mut().filter(|slot| slot.is_empty());
+        *free.next().unwrap() = Stack::new(item, count);
+    };
+    put(&mut world, Item::LAMP, 1);
+    put(&mut world, Item::COAL, 70);
+    trade.asks = vec![(Item::LAMP, 4)];
+    trade.gives = vec![(Item::COAL, 30)];
+    assert_eq!(world.keeper_trade(true).unwrap(), trade);
+
+    let parcel = |goods| Letter {
+        from: id("murgrad"),
+        title: "Мурград".into(),
+        load: Load::Parcel {
+            nick: "Мура".into(),
+            goods,
+            back: Some((11, BARTER)),
+        },
+    };
+    let paid = |world: &mut GameWorld, pay| {
+        let sent = std::mem::take(&mut world.outbox);
+        assert_eq!(sent, [(id("murgrad"), Load::Payment(11, pay))]);
+    };
+    world.open_letter(&parcel((Item::LAMP, 4)));
+    assert_eq!(count(&world, Item::LAMP), 5);
+    assert_eq!(count(&world, Item::COAL), 65);
+    paid(&mut world, Pay::Goods(Item::COAL, 5));
+
+    // Лишнего угля больше нет, а резина ему не нужна: она ждёт у таблички, а доплатит он рыбками.
+    put(&mut world, Item::COAL, 41);
+    let lying = world.drops.list.len();
+    world.open_letter(&parcel((Item::RUBBER, 6)));
+    assert_eq!(count(&world, Item::RUBBER), 0);
+    assert_eq!(world.drops.list.len(), lying + 1);
+    paid(&mut world, Pay::Fish(1));
+    let story = world.chronicle.pages("Иней", true).next().unwrap().1;
+    assert_eq!(story, ["Посылки почтой из мира «Мурград»: Мура — 10"]);
 }

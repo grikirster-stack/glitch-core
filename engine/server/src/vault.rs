@@ -94,6 +94,12 @@ impl Vault {
         last
     }
 
+    /// Записался ли мир. `None` — ещё пишется.
+    pub fn written(&mut self) -> Option<io::Result<()>> {
+        let is_done = self.job.as_ref().is_none_or(JoinHandle::is_finished);
+        is_done.then(|| self.finish())
+    }
+
     /// Дождаться записи.
     pub fn finish(&mut self) -> io::Result<()> {
         let done = self.job.take().map(JoinHandle::join);

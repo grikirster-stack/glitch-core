@@ -52,8 +52,12 @@ impl Scene {
             Some(look) => self.steam.step(&look),
             None => self.steam = Steam::new(0),
         }
-        let descent = self.descent.map(|time| time + STEP);
-        self.descent = descent.filter(|time| *time < FLIGHT);
+        if let Some(time) = self.descent.map(|time| time + STEP) {
+            self.descent = Some(time).filter(|time| *time < FLIGHT);
+            if self.descent.is_none() {
+                self.greet_landed();
+            }
+        }
     }
 
     pub(super) fn draw_rocket(&self, sketch: &mut canvas::Canvas) {

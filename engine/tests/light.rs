@@ -45,6 +45,7 @@ fn own_block_as_bright_as_lava_is_not_lava() {
         bouncy: false,
         slippery: false,
         style: Style::default(),
+        spread: None,
     };
     let catalog = Catalog::with_pack(Biome::Hell, &[block], &[]);
     let mut lights = Lights::new(&catalog, &vec![AIR; WIDTH * HEIGHT], &[], []);

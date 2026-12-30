@@ -7,7 +7,7 @@ extends "res://tools/load_reference.gd"
 ##     python3 -B tools/ci_tool.py res://tools/pack_reference.gd --quit-after 2
 
 const PACK_OUTPUT := "res://engine/target/pack.bin"
-const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade", "kosmosklon"]
+const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade", "kosmosklon", "star_garden"]
 const LANDS := [31337, 4242, 12345]
 
 var _pack: GDScript
@@ -69,12 +69,29 @@ func _found(text: String, land: int) -> void:
 	load("res://scripts/world/chronicle.gd").reset()
 
 
-## Что вышло: постройки, клетки и где стоит котолёт.
+## Что вышло: постройки, клетки, где стоит котолёт и что о мире рассказал автор.
 func _look(case: Dictionary) -> Dictionary:
 	case["machines"] = _save.gather()["machines"]
 	case["tiles"] = _world.tiles.duplicate()
 	case["rocket"] = _game.voyage.rocket_cell
+	case["told"] = _told()
 	return case
+
+
+## Вступление, имена и вид жителей, свои рецепты и журнал.
+func _told() -> String:
+	var village: GDScript = load("res://scripts/world/village.gd")
+	var lore := root.get_node("Lore")
+	var out := PackedStringArray([_pack.title()] + _pack.intro())
+	for i in _world.village_npcs.size():
+		out.append("житель %s, %d" % [village.npc_name(i), _world.village_npcs[i].look])
+	for rec: Dictionary in root.get_node("DB").recipes:
+		if rec.get("pack", false):
+			var parts: Array = rec["in"].keys().map(func(id: int) -> String: return "%d×%d" % [id, rec["in"][id]])
+			out.append("рецепт %d×%d: %s" % [rec["out"], rec["amount"], " ".join(parts)])
+	for i in lore.chapter_count():
+		out.append("глава %s: %s" % [lore.chapter_title(i), lore.chapter(i)])
+	return "\n".join(out)
 
 
 ## Котик пожил: правее лагеря стоят его дом, сундук и столб, а земля там перекопана.
@@ -105,8 +122,9 @@ func _older(text: String) -> String:
 	var file: Dictionary = JSON.parse_string(text)
 	if not file.get("structures", []).is_empty():
 		file["structures"][-1]["x"] = float(file["structures"][-1].get("x", 40)) + 9.0
-	file["keeper"].erase("port")
-	file["keeper"]["stock"] = [["STONE", 5]]
+	if file.has("keeper"):
+		file["keeper"].erase("port")
+		file["keeper"]["stock"] = [["STONE", 5]]
 	file["rules"] = {"day_length": 2.0}
 	return JSON.stringify(file)
 

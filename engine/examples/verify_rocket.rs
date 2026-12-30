@@ -68,7 +68,7 @@ fn clock(value: f64) -> Option<f64> {
 fn cabins(recording: &mut Recording) -> (u16, usize) {
     let mut canvas = Canvas::default();
     let mut commands = 0;
-    let room = Room::cabin(Cell { x: 0, y: 0 });
+    let room = Room::cabin(Cell { x: 0, y: 0 }, false);
     let interior = Interior::new(&room);
     let pictures = recording.u16();
     for number in 0..pictures {
@@ -94,6 +94,7 @@ fn cabins(recording: &mut Recording) -> (u16, usize) {
             target: target.checked_sub(1).and_then(land),
             open: std::array::from_fn(|i| open >> i & 1 == 1),
             worlds: Vec::new(),
+            hold: Vec::new(),
         };
         canvas.clear();
         interior.draw(&mut canvas, &dials, &flashes);

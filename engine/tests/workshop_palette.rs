@@ -118,6 +118,7 @@ fn custom_tile_goes_before_the_three_backings_in_its_own_world() {
         bouncy: false,
         slippery: false,
         style: Style::default(),
+        spread: None,
     };
     let catalog = Catalog::with_pack(Biome::Meadow, &[block], &[]);
     let pal = Palette::new(&catalog, vec![]);

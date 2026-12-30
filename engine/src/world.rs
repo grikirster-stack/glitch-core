@@ -143,7 +143,10 @@ pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
-pub use guests::story::{GuestStory, MissedStory};
+pub use guests::{
+    home::Welcome,
+    story::{GuestStory, MissedStory},
+};
 pub use hear::Ear;
 pub use keeper::{
     Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
@@ -166,7 +169,7 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
 pub use playtest::{Chart, Record, Sight};
-pub use plight::Plight;
+pub use plight::{Plight, Results};
 pub use potion::{
     words::{blend_halves, blend_name, cure_name},
     Potion,
@@ -193,8 +196,9 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Arrival, Departure, Guide, Hitch, Line, Port, Rocket, Shut, Siege, SightOffer,
-    Sighting, Sister, Spot as SightSpot, Voyage, VoyageEvent, Watch, WorldId, FLIGHT,
+    lot, Answer, Arrival, Barter, Departure, Guide, Hitch, Letter, Line, Load, Pay, Port, Rocket,
+    Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Voyage, VoyageEvent,
+    Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
 pub use way::Warmth;
 pub use wild::Wild;
@@ -212,7 +216,7 @@ use ninja::Squad;
 use now::Focus;
 pub use pack::{Rules, WorldFile};
 
-use pack::Pack;
+use pack::{Pack, Tale};
 use phantom::Glimpse;
 use plight::Doze;
 use potion::Nose;
@@ -470,9 +474,10 @@ pub struct GameWorld {
     /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
     pub cards: Vec<cards::Card>,
     pub schemes: Vec<Scheme>,
-    /// Карты хозяина и правила из файла мира.
+    /// Карты хозяина, правила и рассказ о мире из его файла.
     pub host_cards: Vec<cards::Card>,
     rules: Rules,
+    tale: Tale,
     /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
     pub solved: Solved,
     /// Поручения города.
@@ -490,8 +495,15 @@ pub struct GameWorld {
     pub voyage: Voyage,
     /// Соседние миры созвездия, по алфавиту их имён. Список приносит сервер, в файл он не идёт.
     pub sisters: Vec<Sister>,
+    /// Что за последний ход отправили в другие миры. Развозит это сервер, остальным оно ни к чему.
+    #[state(skip)]
+    pub outbox: Vec<(WorldId, Load)>,
     /// Котик улетел к соседям, а связь с ним ещё не закрыта.
     pub flown: Option<Departure>,
+    /// Что рассказать котику, который вернулся.
+    welcome: Welcome,
+    /// Что выросло, пока мир сервера спал, и когда он проснулся, секунды Unix.
+    woke: (i64, Vec<News>),
     /// Глава кампании. `None` — обычная игра.
     pub mission: Option<Mission>,
     /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
@@ -541,8 +553,8 @@ pub struct GameWorld {
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
-    /// Снизу слышат один колокольчик, а земля рядом с котиком не светится: так в игре на Godot, и сверки с ней
-    /// это включают.
+    /// Снизу слышат один колокольчик, а не взрывы, и земля рядом с котиком не светится: так в игре на Godot, и
+    /// сверки с ней это включают.
     #[state(skip)]
     pub bell_only: bool,
     /// Горожане на улицах Города котиков.
@@ -707,18 +719,22 @@ impl GameWorld {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
         // Земля и правила у всех краёв мира те, что назвал его файл.
-        let land = match pack::profile(&self.rest) {
-            Ok(Some(Pack::Town(town))) => World::visit_town(town.shape, seed, biome),
-            _ => {
-                let refuge = Some(Place::Surface);
-                World::planned(Plan::Flat, self.home, seed, biome, refuge)
-            }
+        let town = match pack::profile(&self.rest) {
+            Ok(Some(Pack::Town(town))) => Some(town),
+            _ => None,
+        };
+        let land = if let Some(town) = &town {
+            World::visit_town(town.shape.clone(), seed, biome)
+        } else {
+            let refuge = Some(Place::Surface);
+            World::planned(Plan::Flat, self.home, seed, biome, refuge)
         };
         let mut next = Self::start(land, player);
         next.rest
             .set("world_pack", self.rest.text("world_pack", ""));
-        next.set_rules(self.rules);
-        next.host_cards.clone_from(&self.host_cards);
+        if let Some(town) = &town {
+            next.adopt(town);
+        }
         next
     }
 
@@ -793,15 +809,16 @@ impl GameWorld {
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
-        let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
+        let mut host = None;
         let mut catalog = Catalog::new(biome);
         let plan = match (&story, pack, &pal) {
             (Some(_), ..) => Plan::Story,
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
             (None, Some(Pack::Town(town)), _) => {
-                (rules, host_cards) = (town.rules, town.cards);
                 catalog = Catalog::with_pack(biome, &town.shape.blocks, &[]);
-                Plan::Town(town.shape.into())
+                let shape = town.shape.clone();
+                host = Some(town);
+                Plan::Town(shape.into())
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
@@ -839,8 +856,9 @@ impl GameWorld {
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
-        world.set_rules(rules);
-        world.host_cards = host_cards;
+        if let Some(host) = &host {
+            world.adopt(host);
+        }
         world.home = summary.home_seed;
         world.title = summary.title;
         world.ores = ores;
@@ -950,10 +968,10 @@ impl GameWorld {
     fn read_cat(&mut self, saved: &Variant, player: Player) {
         self.gifts = Gifts::read(saved);
         self.rentals = rental::Rentals::read(saved);
+        let traits = Traits::of(player.skills, self.gifts.worn);
         self.traits = Traits {
             auto_step: player.auto_step,
-            world_fall_damage: self.rules.fall,
-            ..Traits::of(player.skills, self.gifts.worn)
+            ..self.rules.change(traits)
         };
         self.hero = read_hero(saved, self.spawn, &self.traits);
         self.doze.life_day = saved.int("life_day", -1);
@@ -1097,7 +1115,10 @@ impl GameWorld {
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
             sisters: Vec::new(),
+            outbox: Vec::new(),
             flown: None,
+            welcome: Welcome::default(),
+            woke: Default::default(),
             mission: None,
             laurels: Default::default(),
             diary: Diary::default(),
@@ -1138,6 +1159,7 @@ impl GameWorld {
             cards: Vec::new(),
             schemes: Vec::new(),
             host_cards: Vec::new(),
+            tale: Tale::default(),
             rules: Rules::default(),
             solved: Solved::default(),
             city: CityHall::default(),

@@ -1,6 +1,6 @@
 //! Что бывает с самим котиком: устаёт, спит, гибнет и просыпается дома (`_tick_fatigue`,
 //! `sleep_on_bed`, `_die`, `respawn_at` из scripts/entities/player.gd, `_respawn` из
-//! scripts/main.gd).
+//! scripts/main.gd). А в игре с одной жизнью мир на этом заканчивается (`--hardcore`).
 
 use super::{clock::STEP, effort::Effort, mates::takers, GameWorld, Loot, Pace};
 use crate::{
@@ -12,6 +12,7 @@ use crate::{
     math::Vec2,
     sound::Sound,
     state::State,
+    terrain::Biome,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -58,6 +59,19 @@ pub enum Plight {
     Fell,
     /// Проснулся дома.
     Home,
+}
+
+/// Что котик успел за всю игру (`_base_stats` из scripts/main.gd).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Results {
+    /// Который день он встретил.
+    pub day: i64,
+    pub mined: i64,
+    pub crafted: i64,
+    pub shades: i64,
+    /// Сколько заданий терминалов выполнено и сколько их всего.
+    pub tasks: [i64; 2],
+    pub seconds: f64,
 }
 
 /// Память сна и гибели.
@@ -107,7 +121,7 @@ impl GameWorld {
 
     /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`).
     pub fn fatigue_on(&self) -> bool {
-        self.tires && !self.is_workshop() && !self.is_story()
+        self.tires && self.rules.weariness > 0. && !self.is_workshop() && !self.is_story()
     }
 
     /// Усталость копится, пока котик не спит, а во сне проходит.
@@ -164,7 +178,7 @@ impl GameWorld {
             gain *= FATIGUE_NIGHT_K;
         }
         let hero = &mut self.hero;
-        let more = gain * self.traits.weariness * STEP;
+        let more = gain * self.rules.weariness * self.traits.weariness * STEP;
         hero.fatigue = (hero.fatigue + more).min(FATIGUE_MAX);
         let (fatigue, told) = (hero.fatigue, &mut self.doze.told);
         if fatigue < FATIGUE_TIRED - 10.0 {
@@ -391,6 +405,9 @@ impl GameWorld {
     /// Погибший просыпается дома сразу. Без этого мир, который пишут в файл, пока он ещё лежит,
     /// открылся бы с погибшим котиком.
     pub fn wake_home(&mut self) {
+        if self.is_over() {
+            return;
+        }
         let Some(lost) = self.doze.lost.take() else {
             return;
         };
@@ -406,6 +423,40 @@ impl GameWorld {
             self.together(|world| world.dawn(false));
         } else {
             self.clock.time = NIGHT_END;
+        }
+    }
+
+    // ------------------------------------------------------------------ ОДНА ЖИЗНЬ
+
+    /// Дать котику одну жизнь: выбьется из сил — и мир закончится. Решают это один раз, для нового мира.
+    /// Правило летит с котиком в другие края вместе с остальным общим.
+    pub fn set_one_life(&mut self) {
+        let home = self.land.biome.id();
+        self.set_game("one_life", home.into());
+    }
+
+    /// Край, с которого началась игра с одной жизнью. `None` — игра обычная.
+    ///
+    /// С друзьями жизней сколько угодно: котиков в таком мире много, и закончить его за всех некому.
+    pub fn one_life(&self) -> Option<Biome> {
+        let game = self.rest.get("game").filter(|_| self.mates.is_empty())?;
+        let home = game.text("one_life", "");
+        Biome::ALL.into_iter().find(|land| land.id() == home)
+    }
+
+    /// Котик с одной жизнью выбился из сил: этот мир закончился, и дома он уже не проснётся.
+    pub fn is_over(&self) -> bool {
+        self.doze.lost.is_some() && self.one_life().is_some()
+    }
+
+    pub fn results(&self) -> Results {
+        Results {
+            day: self.clock.day,
+            mined: self.tally("stats_mined"),
+            crafted: self.tally("stats_crafted"),
+            shades: self.tally("stats_kills"),
+            tasks: ["tasks_done", "tasks_total"].map(|key| self.tally(key)),
+            seconds: self.clock.seconds,
         }
     }
 

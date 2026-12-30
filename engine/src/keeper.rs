@@ -217,7 +217,7 @@ fn number(saved: &Variant, key: &str, usual: f64, (least, most): (f64, f64)) -> 
 }
 
 /// Окрас, голова, одёжка и что за спиной.
-fn look(saved: &Variant) -> Look {
+pub(crate) fn look(saved: &Variant) -> Look {
     let parts: Vec<i64> = saved
         .list("look")
         .iter()

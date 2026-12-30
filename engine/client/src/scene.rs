@@ -317,6 +317,8 @@ pub(crate) struct Scene {
     /// Места, записки и подсказки писем семёрки на языке игрока: ими заменяют русские в строках ядра.
     lore_words: lore_words::LoreWords,
     respite: Option<Respite>,
+    /// До какого дня котик дожил в лучшей из прежних игр с одной жизнью.
+    lived_best: i64,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
     /// О чём телескоп уже рассказал.
@@ -537,6 +539,7 @@ impl Scene {
             comfort,
             lore_words: Default::default(),
             respite: None,
+            lived_best: 0,
             told_night: false,
             heard: Heard::default(),
             has_ridden: false,
@@ -857,13 +860,14 @@ impl Scene {
         }
     }
 
-    /// У перелёта, сетевой игры и пробуждения после гибели нет местной копии рассвета.
+    /// У перелёта, сетевой игры, одной жизни и пробуждения после гибели нет местной копии рассвета.
     pub(crate) fn history_day(&self) -> Option<i64> {
         let world = self.world();
         (world.clock.day > self.day.1
             && world.land.seed == self.day.0
             && !world.is_story()
             && !self.is_shared()
+            && world.one_life().is_none()
             && !world.hero.is_dead())
         .then_some(world.clock.day)
     }
@@ -1025,8 +1029,17 @@ impl Scene {
         self.arrange_notes();
     }
 
-    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре.
+    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
+    /// автор, и тогда больше ничего.
     pub fn introduce(&mut self, about: Vec<String>) {
+        if let Some((title, told)) = self.world.host_intro() {
+            let (title, told) = (format!("Мир «{title}»"), told.to_vec());
+            self.say_with_ink(&title, Some(0xffe68c));
+            return told.iter().for_each(|line| self.say(line));
+        }
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
+        }
         about.iter().for_each(|line| self.say(line));
         self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
         self.say(
@@ -1044,6 +1057,9 @@ impl Scene {
         }
         let day = self.world.clock.day;
         self.say(&format!("Забег загружен: день {day}."));
+        if self.world.one_life().is_some() {
+            self.say("Одна жизнь. Береги котика!");
+        }
         if let Some(line) = self.world.daily_line() {
             self.say(&line);
         }
@@ -1053,8 +1069,14 @@ impl Scene {
     }
 
     fn arrange_notes(&mut self) {
-        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше.
-        let rows = if self.by_touch() { 4 } else { 6 };
+        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше. А перед стартом под полом
+        // кабины стоят ещё и крупные секунды.
+        let is_leaving = self.indoors.is_some() && self.world.voyage.countdown.is_some();
+        let rows = match self.by_touch() {
+            _ if is_leaving => 3,
+            true => 4,
+            false => 6,
+        };
         self.lines = self.notes.layout(self.letters(), rows, FULL_ROWS);
     }
 

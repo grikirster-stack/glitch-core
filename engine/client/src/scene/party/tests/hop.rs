@@ -1,10 +1,11 @@
 //! Два сервера одного созвездия и котик, который летает между ними.
 use super::*;
+use crate::scene::Shelf;
 use mur_glitch_core::{
     chat::Mode,
     room::Fixture,
     skills::Skills,
-    world::{Arrival, Departure, Purse, Shut, WorldFile, WorldId},
+    world::{Arrival, Departure, Purse, Shut, Trade, WorldFile, WorldId},
 };
 use std::sync::{Arc, Mutex};
 
@@ -30,8 +31,8 @@ fn free(text: &str) -> String {
     format!("{}[]{}", &text[..from], &text[to.unwrap()..])
 }
 
-/// Мир по этому файлу, открытый на сервере. Новички появляются у дверцы котолёта.
-fn served(text: &str, title: &str) -> GameWorld {
+/// Мир по этому файлу, пока без гостей.
+pub(super) fn found(text: &str, title: &str) -> GameWorld {
     let warden = mur_glitch_core::world::Player {
         hotbar: 10,
         skills: Skills(0),
@@ -40,6 +41,11 @@ fn served(text: &str, title: &str) -> GameWorld {
     let mut world = WorldFile::read(text).unwrap().found(31337, warden);
     world.take_purse(Purse::default(), 7);
     world.title = title.into();
+    world
+}
+
+/// Открыть мир гостям. Новички появляются у дверцы котолёта.
+fn served(mut world: GameWorld) -> GameWorld {
     world.open_to_guests(Mode::Text);
     let pad = world.voyage.rocket.as_ref().unwrap().cell;
     world.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
@@ -66,7 +72,7 @@ pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
     } else {
         MURGRAD.into()
     };
-    let mut world = served(&text, "Мурград");
+    let mut world = served(found(&text, "Мурград"));
     let lands = Biome::ALL.into_iter().cycle();
     let mut sisters: Vec<Sister> = WORLDS
         .into_iter()
@@ -92,21 +98,23 @@ pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
     world
 }
 
-struct Server {
-    world: GameWorld,
+pub(super) struct Server {
+    pub world: GameWorld,
     host: Host,
+    /// Который час у этого сервера, секунды Unix.
+    unix: i64,
 }
 
 impl Server {
-    fn new(ether: &Ether, number: u8, text: &str, title: &str) -> Self {
-        let world = served(text, title);
-        let mut host = Host::serve(ether.wire(number), title, 8);
+    pub fn new(ether: &Ether, number: u8, world: GameWorld) -> Self {
+        let mut host = Host::serve(ether.wire(number), &world.title, 8);
         host.describe(&world);
-        Self { world, host }
+        let unix = world.unix;
+        Self { world, host, unix }
     }
 
-    fn step(&mut self) {
-        self.host.step(Input::default(), Vec::new(), 0);
+    pub fn step(&mut self) {
+        self.host.step(Input::default(), Vec::new(), self.unix);
         while let Some(Next::Turn(turn)) = self.host.due() {
             self.world.take_turn(&turn);
             self.world.share_turn();
@@ -134,23 +142,24 @@ fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
         players: 0,
         seats: 8,
         rests: None,
+        trade: Trade::default(),
     }
 }
 
 impl Constellation {
     /// Рейсы из Мурграда даром, чтобы не носить билет.
     fn new(name: &str) -> Self {
-        Self::at(name, &free(MURGRAD))
+        Self::at(name, served(found(&free(MURGRAD), "Мурград")))
     }
 
-    fn at(name: &str, home: &str) -> Self {
+    fn at(name: &str, home: GameWorld) -> Self {
         let ether = Ether::new(Air {
             delay: 1,
             jitter: 1,
             loss: 2,
         });
-        let home = Server::new(&ether, HOME, home, "Мурград");
-        let mut snow = Server::new(&ether, SNOW, SPACE, "Космосклон");
+        let home = Server::new(&ether, HOME, home);
+        let mut snow = Server::new(&ether, SNOW, served(found(SPACE, "Космосклон")));
         let flights: Arc<Mutex<Vec<(i64, Arrival)>>> = Arc::default();
         let known = flights.clone();
         snow.host.meet(move |uid| {
@@ -170,6 +179,8 @@ impl Constellation {
         all.live(120);
         let snow = sister("kosmosklon", "Космосклон", Biome::Snow, SNOW);
         all.home.host.cross(Crossing::Worlds(vec![snow]));
+        let home = sister("murgrad", "Мурград", Biome::Meadow, HOME);
+        all.snow.world.sisters = vec![home];
         // У игры для каждого стука свой провод.
         let ether = all.ether.clone();
         let mut number = 20;
@@ -188,8 +199,10 @@ impl Constellation {
                 let flown = self.home.world.departure_of(guest);
                 let uid = self.home.world.uid_of(guest);
                 let mut flights = self.flights.lock().unwrap();
-                if let Some(Departure { is_paid, .. }) = flown {
+                if let Some(Departure { is_paid, cargo, .. }) = flown.cloned() {
                     if flights.iter().all(|(who, _)| *who != uid) {
+                        // Там сейчас никого, и груз ложится в трюм сразу.
+                        self.snow.world.stow_cargo(uid, &cargo);
                         let from = WorldId::named("murgrad").unwrap();
                         let name = "Мурград".into();
                         flights.push((
@@ -209,28 +222,54 @@ impl Constellation {
         }
     }
 
-    /// Войти в кабину, дойти до красной кнопки и нажать.
-    fn press_the_button(&mut self) {
-        self.tap(Action::Use);
-        let at_button = |cat: &mut Player| {
+    /// Дойти в кабине до этой вещи.
+    fn walk_to(&mut self, kind: Fixture, way: Action) {
+        let is_there = |cat: &mut Player| {
             let world = &cat.scene().world;
-            let thing = world
-                .room()
-                .and_then(|room| room.thing_near(world.hero.position));
-            thing.is_some_and(|(thing, _)| thing.kind == Fixture::Button)
+            let at = world.hero.position;
+            let room = world.room().filter(|room| !room.leads_out(at));
+            let thing = room.and_then(|room| room.thing_near(at));
+            thing.is_some_and(|(thing, _)| thing.kind == kind)
         };
-        self.cat.hold(Action::Right, true);
+        self.cat.hold(way, true);
         for _ in 0..400 {
-            if at_button(&mut self.cat) {
+            if is_there(&mut self.cat) {
                 break;
             }
             self.live(1);
         }
-        self.cat.hold(Action::Right, false);
+        self.cat.hold(way, false);
         self.live(10);
-        assert!(at_button(&mut self.cat), "до кнопки не дошёл");
+        assert!(is_there(&mut self.cat), "не дошёл до {kind:?}");
+    }
+
+    fn enter_the_cabin(&mut self) {
+        if self.cat.scene().world.room().is_none() {
+            self.tap(Action::Use);
+        }
+    }
+
+    /// Дойти в кабине до красной кнопки и нажать.
+    fn press_the_button(&mut self) {
+        self.enter_the_cabin();
+        self.walk_to(Fixture::Button, Action::Right);
         self.tap(Action::Use);
         assert!(self.cat.scene().world.voyage.countdown.is_some());
+    }
+
+    /// Сложить в трюм первые стопки рюкзака. В ответе — что уложили.
+    fn load_the_hold(&mut self, stacks: usize) -> Vec<Stack> {
+        self.enter_the_cabin();
+        self.walk_to(Fixture::Hold, Action::Left);
+        let bag = self.cat.scene().world.bag.slots[..10].iter().enumerate();
+        let goods = bag.filter(|(_, stack)| stack.count > 1).take(stacks);
+        let goods: Vec<(usize, Stack)> = goods.map(|(i, stack)| (i, *stack)).collect();
+        for &(slot, _) in &goods {
+            self.cat.scene().ask(Command::Select(slot));
+            self.live(20);
+            self.tap(Action::Use);
+        }
+        goods.into_iter().map(|(_, stack)| stack).collect()
     }
 
     fn tap(&mut self, action: Action) {
@@ -247,6 +286,8 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     assert!(all.cat.scene().world.is_port());
     let uid = all.cat.scene().world.uid;
     let fish = all.cat.scene().world.purse.fish;
+    let cargo = all.load_the_hold(2);
+    assert_eq!(all.cat.scene().world.voyage.hold_of(uid), cargo);
     all.press_the_button();
     assert!(said(
         &mut all.cat,
@@ -260,6 +301,7 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     assert!(all.home.world.players() == 1 && all.home.world.seat_of(uid).is_none());
     assert!(all.snow.world.seat_of(uid).is_some());
     assert!(said(&mut all.cat, "Посадка! Это мир «Космосклон»."));
+    assert!(said(&mut all.cat, "Старт на верхнем правом краю карты."));
     assert!(said(&mut all.cat, "Рюкзак тут свой"));
     // Остальным о ней сказал мир, а хроника это запомнила.
     let story = all.snow.world.chronicle.pages("", true).next().unwrap().1;
@@ -273,6 +315,40 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     let rocket = scene.world.voyage.rocket.as_ref().unwrap().cell;
     let away = (scene.world.hero.position.x() - f64::from(rocket.x * 16 + 8)).abs();
     assert!(away < 24., "котик у дверцы: {away}");
+    // А груз ждёт её в трюме.
+    assert_eq!(scene.world.voyage.hold_of(uid), cargo);
+    all.live(60);
+    assert!(said(&mut all.cat, "В трюме котолёта твой груз: 2 стопки."));
+    assert_eq!(all.snow.host.repairs(), 0);
+}
+
+/// Прилетели туда, где котика уже знают: карточка ждёт, пока погаснут звёзды.
+#[test]
+fn a_cat_that_lands_where_it_is_known_hears_what_was_there_without_it() {
+    const NOW: i64 = 1_900_000_000;
+    let mut all = Constellation::new("hop-known");
+    let me = all.cat.app.me();
+    let uid = me.uid;
+    let snow = &mut all.snow.world;
+    snow.unix = NOW - 7200;
+    let who = snow.join(me);
+    snow.pass_turn(who);
+    snow.hero.position = snow.spawn.offset(80., 0.);
+    snow.part(uid);
+    snow.chronicle.meet(snow.clock.day, "Тим");
+    (snow.unix, all.snow.unix) = (NOW, NOW);
+    all.press_the_button();
+    all.live(13 * 60 + 60);
+    let scene = all.cat.scene();
+    assert_eq!(scene.world.title, "Космосклон");
+    assert!(scene.descent.is_some() && !scene.is_paused());
+    all.live(90);
+    let scene = all.cat.scene();
+    assert!(scene.descent.is_none() && scene.is_paused());
+    assert!(said(&mut all.cat, "С возвращением! Тебя не было 2 ч."));
+    all.cat.press(Action::Close);
+    all.live(30);
+    assert!(!all.cat.scene().is_paused());
     assert_eq!(all.snow.host.repairs(), 0);
 }
 
@@ -309,12 +385,9 @@ fn a_flight_with_no_worlds_left_ends_in_the_menu() {
 }
 
 /// Необязательные кадры для документации — из штатного рендера. Без явного каталога тест не пишет файлы.
-#[test]
-fn frames_of_a_flight() {
-    let Some(folder) = std::env::var_os("MUR_HOP_SHOTS") else {
-        return;
-    };
-    let save = |cat: &mut Player, label: &str| {
+pub(super) fn camera() -> Option<impl Fn(&mut Player, &str)> {
+    let folder = std::env::var_os("MUR_HOP_SHOTS")?;
+    Some(move |cat: &mut Player, label: &str| {
         let dots = cat.scene().shot();
         let (w, h) = cat.scene().shape.size;
         let mut data = [w as u32, h as u32].map(u32::to_le_bytes).concat();
@@ -324,6 +397,68 @@ fn frames_of_a_flight() {
         data.extend(colors);
         let path = std::path::Path::new(&folder).join(format!("{label}.rgb"));
         fs::write(path, data).unwrap();
+    })
+}
+
+#[test]
+fn frames_of_the_mail() {
+    let Some(save) = camera() else {
+        return;
+    };
+    let mut space = sister("kosmosklon", "Космосклон", Biome::Snow, SNOW);
+    space.trade = Trade {
+        keeper: "Иней".into(),
+        asks: vec![(Item::EMBER, 4), (Item::LAMP, 5)],
+        gives: vec![(Item::COAL, 30)],
+    };
+    let mut yard = sister("clockwork_yard", "Заводной двор", Biome::Mountains, 30);
+    yard.trade = Trade {
+        keeper: "Винтик".into(),
+        asks: vec![(Item::PLATE, 14)],
+        gives: Vec::new(),
+    };
+    // Площадка с сундуком у порта. Заказы на доске уже есть, один — от «Космосклона».
+    let mut world = found(&free(MURGRAD), "Мурград");
+    world.uid = 5;
+    world.sisters = vec![space.clone()];
+    world.clock.time = 0.3;
+    let dock = world.voyage.rocket.as_ref().unwrap().cell;
+    let mut place = |kind, from: i32| {
+        let columns = (from..from + 40).map(|away| dock.x + away);
+        let mut cells = columns.flat_map(|x| (dock.y - 9..dock.y + 9).map(move |y| Cell { x, y }));
+        let mut fits = |cell: Cell| {
+            let under = Tile(world.cells.tile(cell.x, cell.y + 1));
+            world.catalog.tile(under).solid && world.build(kind, cell).is_ok()
+        };
+        cells.find(|&cell| fits(cell)).unwrap()
+    };
+    let pad = place(Machine::Mail, 6);
+    place(Machine::Chest, pad.x - dock.x + 3);
+    for _ in 0..60 {
+        world.step();
+    }
+    world.uid = 0;
+    let mut world = served(world);
+    world.spawn = mur_glitch_core::body::center((pad.x - 1, pad.y)).offset(0., -4.);
+    let mut all = Constellation::at("hop-mail", world);
+    all.home.host.cross(Crossing::Worlds(vec![yard, space]));
+    all.live(120);
+    // О каждом заказе площадка рассказывает по нажатию, о дальнем — в последнюю очередь.
+    for _ in 0..3 {
+        all.tap(Action::Use);
+        all.live(30);
+    }
+    save(&mut all.cat, "mail-pad");
+    all.cat.scene().shelf = Shelf::World;
+    all.cat.scene().open_journal();
+    all.live(20);
+    save(&mut all.cat, "mail-journal");
+}
+
+#[test]
+fn frames_of_a_flight() {
+    let Some(save) = camera() else {
+        return;
     };
     let mut asleep = sister("rubber_forest", "Резиновый лес", Biome::Mushroom, 31);
     asleep.rests = Some(mur_glitch_core::world::Shut::Asleep);
@@ -333,7 +468,8 @@ fn frames_of_a_flight() {
         asleep,
     ];
     for (label, home) in [("ticket", MURGRAD.to_owned()), ("free", free(MURGRAD))] {
-        let mut all = Constellation::at(&format!("hop-shot-{label}"), &home);
+        let home = served(found(&home, "Мурград"));
+        let mut all = Constellation::at(&format!("hop-shot-{label}"), home);
         all.home.host.cross(Crossing::Worlds(worlds.clone()));
         all.live(60);
         save(&mut all.cat, &format!("{label}-port"));
@@ -361,6 +497,11 @@ fn frames_of_a_flight() {
         if label == "ticket" {
             continue;
         }
+        all.load_the_hold(1);
+        save(&mut all.cat, "hold-one");
+        all.load_the_hold(3);
+        all.live(30);
+        save(&mut all.cat, "hold");
         all.press_the_button();
         all.live(5 * 60);
         save(&mut all.cat, "cabin");
@@ -372,5 +513,8 @@ fn frames_of_a_flight() {
         }
         all.live(240);
         save(&mut all.cat, "there");
+        all.enter_the_cabin();
+        all.walk_to(Fixture::Hold, Action::Left);
+        save(&mut all.cat, "hold-there");
     }
 }

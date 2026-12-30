@@ -36,7 +36,7 @@ pub(super) use crew::Taught;
 pub use guard::{Guard, RING};
 pub use household::Household;
 pub use lumber::Lumber;
-pub use mail::{Offer, Pad, Parcel, Service};
+pub use mail::{Address, Offer, Pad, Parcel, Service};
 pub use market::{halves, stars, Ware, STARS};
 pub(super) use needs::{Lack, Need};
 pub use orders::{Order, Orders};

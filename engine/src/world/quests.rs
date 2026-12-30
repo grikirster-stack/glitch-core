@@ -18,7 +18,7 @@ use crate::{
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec, vec::Vec};
 
 /// Что и сколько.
-type Parcel = (Item, u32);
+pub(super) type Parcel = (Item, u32);
 
 /// Житель: как зовут, как выглядит, о чём просит по кругу и чем за это благодарит.
 pub struct Npc {
@@ -218,17 +218,6 @@ const MOST: i64 = 60;
 /// Садовница за споры сажает у своего дома столько грибов, не дальше стольких столбцов.
 const GARDEN: (usize, i32) = (3, 40);
 
-/// Задание этого уровня. На каждом круге просят на половину первого раза больше.
-pub(super) fn quest(npc: usize, level: i64, biome: Biome) -> (Item, i64) {
-    let first = level % 4 == 0;
-    let custom = custom(biome, npc).filter(|_| first);
-    let (item, count) = custom
-        .and_then(|custom| custom.quest)
-        .unwrap_or(NPCS[npc].quests[(level % 4) as usize]);
-    let need = (i64::from(count) * (2 + level / 4) + 1) / 2;
-    (local(item, biome), need.min(MOST))
-}
-
 /// Плод, который в этом краю не растёт, задания и груз котолёта меняют на местный.
 pub(super) fn local(item: Item, biome: Biome) -> Item {
     if !matches!(item, Item::CHERRY | Item::APPLE | Item::COCONUT) {
@@ -303,10 +292,52 @@ const DOOR_NEAR: i32 = 16;
 const LEVER_NEAR: i32 = 14;
 
 impl GameWorld {
+    /// О чём житель просит по кругу: своё или то, что назвал автор мира.
+    fn wishes(&self, npc: usize) -> &[Parcel] {
+        match &self.tale.locals[npc].wishes[..] {
+            [] => &NPCS[npc].quests,
+            own => own,
+        }
+    }
+
+    /// Чем в этом краю отличается задание этого уровня. Просьбы автора мира край не меняет.
+    fn custom(&self, npc: usize, level: i64) -> Option<&'static Custom> {
+        let is_first = level % self.wishes(npc).len() as i64 == 0;
+        let is_own = !self.tale.locals[npc].wishes.is_empty();
+        custom(self.land.biome, npc).filter(|_| is_first && !is_own)
+    }
+
+    /// Задание этого уровня. На каждом круге просят на половину первого раза больше.
+    pub(super) fn quest(&self, npc: usize, level: i64) -> (Item, i64) {
+        let wishes = self.wishes(npc);
+        let circle = wishes.len() as i64;
+        let own = self.custom(npc, level).and_then(|custom| custom.quest);
+        let (item, count) = own.unwrap_or(wishes[(level % circle) as usize]);
+        let need = (i64::from(count) * (2 + level / circle) + 1) / 2;
+        (local(item, self.land.biome), need.min(MOST))
+    }
+
+    /// Награда за задание этого уровня.
+    fn reward(&self, npc: usize, level: i64) -> Parcel {
+        let own = &self.tale.locals[npc].rewards[..];
+        if let [_, ..] = own {
+            return own[(level % own.len() as i64) as usize];
+        }
+        let custom = custom(self.land.biome, npc).filter(|_| level % 4 == 0);
+        let custom = custom.and_then(|custom| custom.reward);
+        custom.unwrap_or(NPCS[npc].rewards[(level % 4) as usize])
+    }
+
+    fn thanks(&self, npc: usize, level: i64) -> &str {
+        let custom = self.custom(npc, level).and_then(|custom| custom.thanks);
+        let own = self.tale.locals[npc].thanks.as_deref();
+        custom.or(own).unwrap_or(NPCS[npc].thanks)
+    }
+
     /// Метка над жителем для рюкзака этого котика.
     pub(super) fn mark(&self, npc: usize) -> Mark {
         let Favor { level, brought } = self.favors[npc];
-        let (item, need) = quest(npc, level, self.land.biome);
+        let (item, need) = self.quest(npc, level);
         if i64::from(self.bag.count_of(item)) >= need - brought {
             Mark::Ready
         } else if brought > 0 {
@@ -318,7 +349,7 @@ impl GameWorld {
 
     /// Принёс ли котик хоть что-то из того, о чём житель просит.
     pub(super) fn brings(&self, npc: usize) -> bool {
-        let (item, _) = quest(npc, self.favors[npc].level, self.land.biome);
+        let (item, _) = self.quest(npc, self.favors[npc].level);
         self.bag.count_of(item) > 0
     }
 
@@ -340,12 +371,13 @@ impl GameWorld {
             return (words, talk);
         }
         let Favor { level, brought } = self.favors[npc];
-        let biome = self.land.biome;
-        let (item, need) = quest(npc, level, biome);
+        let (item, need) = self.quest(npc, level);
         let have = i64::from(self.bag.count_of(item));
         if have == 0 {
-            let hello = greet(npc, self.favors[npc], biome, self.rainbow.sent);
-            return (format!("{hello} {}", self.ask(npc)), talk);
+            return (
+                format!("{} {}", self.villager_hello(npc), self.ask(npc)),
+                talk,
+            );
         }
         let give = have.min((need - brought).max(0));
         self.bag.remove(item, give as u32);
@@ -359,26 +391,26 @@ impl GameWorld {
             brought: 0,
         };
         self.note_task(Goal::Quest);
-        let first = level % 4 == 0;
-        let custom = custom(biome, npc).filter(|_| first);
-        let reward = custom.and_then(|custom| custom.reward);
-        let (item, count) = reward.unwrap_or(NPCS[npc].rewards[(level % 4) as usize]);
-        let thanks = custom.and_then(|custom| custom.thanks);
+        let (item, count) = self.reward(npc, level);
         let words = format!(
             "{} {} × {count}. Новое задание — {}",
-            thanks.unwrap_or(NPCS[npc].thanks),
-            self.catalog.item(item).name,
+            self.thanks(npc, level),
+            self.catalog.item_name(item),
             self.ask(npc)
         );
         self.hand_over(Stack::new(item, count));
-        let gift = (npc == GARDENER && level == 0).then_some(Item::LIGHT_BUD);
+        // У садовницы со своими просьбами и подарки свои.
+        let is_usual = self.tale.locals[npc].wishes.is_empty();
+        let gift = npc == GARDENER && level == 0 && is_usual;
+        let gift = gift.then_some(Item::LIGHT_BUD);
         if let Some(gift) = gift {
             self.hand_over(Stack::new(gift, 1));
         }
-        if npc == GARDENER && biome == Biome::Mushroom && first {
+        let is_first = self.custom(npc, level).is_some();
+        if npc == GARDENER && self.land.biome == Biome::Mushroom && is_first {
             self.plant_garden();
         }
-        let lap = level / NPCS[npc].rewards.len() as i64;
+        let lap = level / self.wishes(npc).len() as i64;
         self.pay_quest(npc, level + 1, Self::quest_price(lap));
         self.hero.feats.cheered = true;
         self.share_quest(npc, level + 1);
@@ -394,10 +426,11 @@ impl GameWorld {
         (words, talk)
     }
 
-    /// Каждый житель радуется сигналу один раз. Принесли, что он просил, — сначала задание.
+    /// Каждый житель радуется сигналу один раз. Принесли, что он просил, — сначала задание. Житель, которого описал автор
+    /// мира, чужих слов не говорит.
     fn cheer(&mut self, npc: usize) -> Option<String> {
         let told = self.cheered & (1 << npc) != 0;
-        if !self.rainbow.sent || told || self.brings(npc) {
+        if !self.rainbow.sent || told || self.brings(npc) || self.tale.locals[npc].is_own {
             return None;
         }
         self.cheered |= 1 << npc;
@@ -407,8 +440,8 @@ impl GameWorld {
     /// «Принеси: Камень × 20».
     fn ask(&self, npc: usize) -> String {
         let Favor { level, brought } = self.favors[npc];
-        let (item, need) = quest(npc, level, self.land.biome);
-        let name = self.catalog.item(item).name;
+        let (item, need) = self.quest(npc, level);
+        let name = self.catalog.item_name(item);
         if brought > 0 {
             let left = (need - brought).max(0);
             format!("Принеси ещё: {name} × {left} (из {need})")
@@ -464,7 +497,7 @@ impl GameWorld {
         self.secret.hinted = true;
         let (seed, biome) = (self.land.seed, self.land.biome);
         let gift = self.catalog.item(self.recipe()[0]).name;
-        let who = NPCS[brew::librarian(seed, biome)].name;
+        let who = self.npc_name(brew::librarian(seed, biome));
         let words = "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: {gift}. Второй записан в старой книжке — она на полке в доме, где живёт {who}. Третий подскажет котёл: считай искорки над ним!";
         let words = words.replace("{gift}", &gift.to_lowercase());
         Some(words.replace("{who}", who))
@@ -580,30 +613,30 @@ impl GameWorld {
     }
 }
 
-/// Как житель здоровается с тем, кто ничего не принёс.
-fn greet(npc: usize, favor: Favor, biome: Biome, sent: bool) -> String {
-    let Npc { hello, lessons, .. } = NPCS[npc];
-    let hello = if sent && npc == GREENIE {
-        SENT_HELLO
-    } else {
-        hello
-    };
-    match favor {
-        Favor {
-            level: 0,
-            brought: 0,
-        } => custom(biome, npc)
-            .map_or(hello, |custom| custom.hello)
-            .to_owned(),
-        Favor { brought: 0, .. } => {
-            let skill = if lessons.len() > 1 {
-                "навыкам"
-            } else {
-                "навыку"
-            };
-            let lessons = lessons.join("» и «");
-            format!("Мяу! А ещё я учу {skill} «{lessons}» — загляни в «Навыки котика».")
+impl GameWorld {
+    /// Как житель здоровается с тем, кто ничего не принёс.
+    fn villager_hello(&self, npc: usize) -> String {
+        let Npc { hello, lessons, .. } = NPCS[npc];
+        match self.favors[npc] {
+            Favor {
+                level: 0,
+                brought: 0,
+            } => {
+                let custom = custom(self.land.biome, npc).map(|custom| custom.hello);
+                let sent = (self.rainbow.sent && npc == GREENIE).then_some(SENT_HELLO);
+                let own = self.tale.locals[npc].hello.as_deref();
+                own.or(custom).or(sent).unwrap_or(hello).to_owned()
+            }
+            Favor { brought: 0, .. } => {
+                let skill = if lessons.len() > 1 {
+                    "навыкам"
+                } else {
+                    "навыку"
+                };
+                let lessons = lessons.join("» и «");
+                format!("Мяу! А ещё я учу {skill} «{lessons}» — загляни в «Навыки котика».")
+            }
+            _ => "Мяу!".to_owned(),
         }
-        _ => "Мяу!".to_owned(),
     }
 }

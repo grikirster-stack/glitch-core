@@ -13,6 +13,14 @@ use mur_glitch_core::{
     terrain::Biome,
 };
 
+/// Сколько звёзд прибавилось к лучшему результату главы.
+fn fresh(scene: &Scene) -> u8 {
+    match &scene.story.finale.as_ref().expect("итог").about {
+        About::Chapter(passed) => passed.fresh,
+        About::Life(_) => panic!("это итог одной жизни"),
+    }
+}
+
 /// Кнопки итога по порядку.
 fn buttons(scene: &Scene) -> Vec<Choice> {
     let finale = scene.story.finale.as_ref().expect("итог");
@@ -130,7 +138,7 @@ fn a_frame_and_a_finger_choose_what_is_next() {
     assert_eq!(trip.scene().world.purse.fish, Some(15));
     let scene = trip.scene();
     let finale = scene.story.finale.as_ref().unwrap();
-    assert_eq!(finale.fresh, 0);
+    assert_eq!(fresh(scene), 0);
     let (_, [x, y, wide, tall]) = scene.choices(finale)[2];
     trip.tap((x + wide / 2, y + tall / 2));
     assert!(trip.app.in_menu());

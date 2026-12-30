@@ -2,13 +2,15 @@
 //! других краёв. На рассвете ракета берёт заказанное из сундуков рядом и улетает, а на следующем
 //! возвращается с рыбками и письмом. Спрос живой: что возят, то дешевеет, остальное дорожает.
 //!
-//! Миры созвездия присылают свои заказы по сети. Пока её нет, эти заказы ядро пропускает.
+//! Один из заказов приходит из соседнего мира, и посылка улетает туда на самом деле ([`worlds`]).
 
 mod dawn;
 mod pad;
 mod words;
+mod worlds;
 
 pub use pad::{Offer, Pad, Service};
+pub use worlds::Address;
 
 use super::{
     household::{table, NOWHERE},
@@ -29,7 +31,7 @@ use crate::{
     rng::Rng,
     state::State,
     terrain::Biome,
-    world::{building::is_fair_neighbor, quests::local},
+    world::{building::is_fair_neighbor, quests::local, voyage::post::Barter},
 };
 use alloc::{string::String, vec::Vec};
 
@@ -55,13 +57,14 @@ fn wants(land: Biome) -> [(Item, u32); 3] {
     }
 }
 
-/// Заказ: какому краю, что, сколько и за сколько рыбок.
+/// Заказ: кому, что, сколько и за сколько рыбок. Сосед другого мира часть цены платит своим излишком.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Parcel {
-    pub to: Biome,
+    pub to: Address,
     pub item: Item,
     pub count: u32,
     pub price: i32,
+    pub barter: Option<Barter>,
 }
 
 /// Почта хозяйства, одна на все площадки (`Mail.state`).
@@ -73,20 +76,23 @@ pub(super) struct Mail {
     /// Ракета в пути, и столько рыбок она привезёт.
     away: bool,
     due: i32,
-    /// Края рейса: первый пришлёт письмо.
-    from: Vec<Biome>,
+    /// Куда летит рейс: первый из этих адресов пришлёт письмо.
+    from: Vec<Address>,
     /// Она везёт зелье, и письмо будет о нём.
     brewed: bool,
-    /// Рыбки в почтовом ящике и те, что ждут места в нём.
+    /// Рыбки в почтовом ящике и те, что ждут места в нём: с рейсов и от соседей других миров.
     till: i32,
     waiting: i32,
     bartered: i32,
+    /// Чем ещё расплатились другие миры и что об этом сказать хозяину.
+    inbox: Vec<(Item, u32)>,
+    news: Vec<String>,
     /// Почта соседа по ярмарке зачисляет заработанное не разом: столько ещё можно в эту смену.
     drip: i32,
     /// Во сколько раз дороже или дешевле обычного платят за каждую вещь.
     demand: Vec<(Item, f64)>,
-    /// Сколько заказов края уже улетело. По именам из файла: там бывают и миры созвездия.
-    trust: Vec<(String, i64)>,
+    /// Сколько заказов уже улетело по этому адресу.
+    trust: Vec<(Address, i64)>,
     /// Площадка, которая работает. Остальные площадки хозяина — запасные.
     cell: Option<Cell>,
     flights: i64,
@@ -122,20 +128,32 @@ impl Parcel {
     fn read(row: &Variant) -> Option<Self> {
         let row = row.as_array()?;
         let number = |i: usize| row.get(i)?.as_int();
-        let to = Biome::ALL.into_iter();
-        let mut to = to.filter(|land| row.first().and_then(Variant::as_str) == Some(land.id()));
+        let item = |i| Some(super::super::item(number(i)?)).filter(|&item| item != Item::NONE);
+        let barter = || {
+            Some(Barter {
+                item: item(4)?,
+                count: number(5)?.clamp(1, 255) as u32,
+                fish: number(6)?.clamp(1, 99) as i32,
+            })
+        };
         Some(Self {
-            to: to.next()?,
-            item: Some(super::super::item(number(1)?)).filter(|&item| item != Item::NONE)?,
+            to: Address::read(row.first()?.as_str()?)?,
+            item: item(1)?,
             count: number(2)?.clamp(1, 99) as u32,
             price: number(3)?.clamp(0, 99) as i32,
+            barter: barter(),
         })
     }
 
     fn save(&self) -> Variant {
-        let numbers = [self.item.0.into(), i64::from(self.count), self.price.into()];
-        let numbers = numbers.map(Variant::Int).into_iter();
-        [self.to.id().into()].into_iter().chain(numbers).collect()
+        let order = [self.item.0.into(), i64::from(self.count), self.price.into()];
+        let barter = self.barter.map(|barter| {
+            let Barter { item, count, fish } = barter;
+            [item.0.into(), i64::from(count), fish.into()]
+        });
+        let numbers = order.into_iter().chain(barter.into_iter().flatten());
+        let to = [Variant::from(&*self.to.id())].into_iter();
+        to.chain(numbers.map(Variant::Int)).collect()
     }
 }
 
@@ -151,10 +169,6 @@ impl Default for Mail {
     }
 }
 
-fn land_of(name: &str) -> Option<Biome> {
-    Biome::ALL.into_iter().find(|land| land.id() == name)
-}
-
 impl Mail {
     pub(super) fn read(saved: &Variant) -> Self {
         let number = |key, most: i32| saved.int(key, 0).clamp(0, most.into()) as i32;
@@ -166,22 +180,34 @@ impl Mail {
             let demand = demand.as_float()?.clamp(MAIL_DEMAND_MIN, MAIL_DEMAND_MAX);
             Some((super::super::item(item.as_int()?), demand))
         });
-        let trust = pairs("trust").filter_map(|(land, count)| {
+        let trust = pairs("trust").filter_map(|(to, count)| {
             let count = count.as_int()?.clamp(0, 9999);
-            Some((land.as_str()?.into(), count))
+            Some((Address::read(to.as_str()?)?, count))
         });
         let from = saved.list("from").iter().filter_map(Variant::as_str);
         let parcels = saved.list("orders").iter().filter_map(Parcel::read);
+        let inbox = saved.list("inbox").iter().filter_map(|row| {
+            let [item, count] = row.as_array()? else {
+                return None;
+            };
+            let count = count.as_int()?.clamp(1, worlds::INBOX.into());
+            Some((super::super::item(item.as_int()?), count as u32))
+        });
+        // Игра на Godot складывает сюда свёртки для перевода, а не слова. Их не прочесть.
+        let news = saved.list("news").iter().filter_map(Variant::as_str);
+        let news = news.filter(|words| !words.starts_with(char::is_control));
         Self {
             day: saved.int("day", -1),
             parcels: parcels.take(BOARD).collect(),
             away: saved.flag("away", false),
             due: number("due", 999),
-            from: from.filter_map(land_of).collect(),
+            from: from.filter_map(Address::read).collect(),
             brewed: saved.flag("brewed", false),
             till: number("till", MAIL_TILL),
             waiting: number("waiting", i32::MAX),
             bartered: number("barter_waiting", i32::MAX),
+            inbox: inbox.filter(|&(item, _)| item != Item::NONE).collect(),
+            news: news.map(Into::into).collect(),
             drip: number("drip_left", 999),
             demand: demand.collect(),
             trust: trust.collect(),
@@ -196,7 +222,13 @@ impl Mail {
         let demand = self.demand.iter();
         let demand = demand.map(|&(item, demand)| (i64::from(item.0).into(), demand.into()));
         let trust = self.trust.iter();
-        let trust = trust.map(|(land, count)| (land.as_str().into(), (*count).into()));
+        let trust = trust.map(|(to, count)| (Variant::from(&*to.id()), (*count).into()));
+        let from = self.from.iter().map(|to| Variant::from(&*to.id()));
+        let inbox = self.inbox.iter().map(|&(item, count)| -> Variant {
+            let row = [i64::from(item.0), count.into()];
+            row.into_iter().map(Variant::Int).collect()
+        });
+        let news = self.news.iter().map(|words| Variant::from(&**words));
         let mut file = self.rest.clone();
         file.set("day", self.day);
         file.set(
@@ -205,14 +237,13 @@ impl Mail {
         );
         file.set("away", self.away);
         file.set("due", self.due);
-        file.set(
-            "from",
-            self.from.iter().map(|land| land.id()).collect::<Variant>(),
-        );
+        file.set("from", from.collect::<Variant>());
         file.set("brewed", self.brewed);
         file.set("till", self.till);
         file.set("waiting", self.waiting);
         file.set("barter_waiting", self.bartered);
+        file.set("inbox", inbox.collect::<Variant>());
+        file.set("news", news.collect::<Variant>());
         file.set_or_drop("drip_left", Some(self.drip).filter(|&drip| drip > 0));
         file.set("demand", Variant::Dictionary(Dictionary(demand.collect())));
         file.set("trust", Variant::Dictionary(Dictionary(trust.collect())));
@@ -262,26 +293,27 @@ impl Mail {
         }
     }
 
-    /// Сколько заказов этого края уже улетело. `None` — ни одного.
-    fn trust(&self, land: Biome) -> Option<i64> {
+    /// Сколько заказов по этому адресу уже улетело. `None` — ни одного.
+    fn trust(&self, to: Address) -> Option<i64> {
         let mut known = self.trust.iter();
-        known.find_map(|(name, count)| (name == land.id()).then_some(*count))
+        known.find_map(|&(known, count)| (known == to).then_some(count))
     }
 
     /// Улетала ли в этот край хоть одна посылка.
     pub(super) fn has_sent(&self, land: Biome) -> bool {
-        self.trust(land).is_some_and(|count| count > 0)
+        self.trust(Address::Land(land))
+            .is_some_and(|count| count > 0)
     }
 
-    /// Посылка краю улетела. Возвращает, была ли она первой.
-    fn note_parcel(&mut self, land: Biome) -> bool {
-        match self.trust.iter_mut().find(|(name, _)| name == land.id()) {
+    /// Посылка улетела. Возвращает, была ли она по этому адресу первой.
+    fn note_parcel(&mut self, to: Address) -> bool {
+        match self.trust.iter_mut().find(|(known, _)| *known == to) {
             Some((_, count)) => {
                 *count += 1;
                 *count == 1
             }
             None => {
-                self.trust.push((land.id().into(), 1));
+                self.trust.push((to, 1));
                 true
             }
         }
@@ -336,13 +368,15 @@ impl Mail {
                 let (item, count) = wants[(start + k) % wants.len()];
                 (local(item, home), count)
             });
-            let growth = growth(self.trust(land).unwrap_or(0));
+            let to = Address::Land(land);
+            let growth = growth(self.trust(to).unwrap_or(0));
             let ware = wares.find(|(item, _)| parcels.iter().all(|other| other.item != *item));
             parcels.extend(ware.map(|(item, count)| Parcel {
-                to: land,
+                to,
                 item,
                 count: ceil(f64::from(count) * growth) as u32,
                 price: floor(PAY * growth),
+                barter: None,
             }));
         }
         parcels

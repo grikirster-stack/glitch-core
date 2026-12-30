@@ -38,6 +38,15 @@ pub(in crate::scene) fn hush(scene: &mut Scene) {
     scene.arrange_notes();
 }
 
+/// Положить кадр в папку из `MUR_PROOF`. Без неё ничего не делает.
+pub(in crate::scene) fn keep(place: &str, dots: &[u32], (wide, tall): (i32, i32)) {
+    if let Some(folder) = std::env::var_os("MUR_PROOF") {
+        let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        let file = format!("{place}-{wide}x{tall}.bgra");
+        std::fs::write(Path::new(&folder).join(file), bytes).unwrap();
+    }
+}
+
 /// Замечания к одному окну. Собираем все сразу, чтобы не чинить по одному.
 pub(in crate::scene) struct Proof {
     window: &'static str,
@@ -75,9 +84,9 @@ impl Proof {
 
     /// Прочитать, что нарисовано сейчас.
     pub fn read(&mut self, scene: &mut Scene, step: &str) {
-        let (lang, folder) = (scene.lang, std::env::var_os("MUR_PROOF"));
+        let (lang, keeps) = (scene.lang, std::env::var_os("MUR_PROOF").is_some());
         let is_ours = lang == Lang::default();
-        if is_ours && folder.is_none() {
+        if is_ours && !keeps {
             return;
         }
         let place = format!("{}-{}-{:?}-{step}", self.window, lang.code(), scene.device);
@@ -87,11 +96,9 @@ impl Proof {
         let start = dots.as_ptr() as usize;
         let mut canvas = Paper::new(&mut dots, size);
         canvas.lang = lang;
-        if let Some(folder) = folder {
+        if keeps {
             scene.draw(&mut canvas);
-            let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
-            let file = format!("{place}-{wide}x{tall}.bgra");
-            std::fs::write(Path::new(&folder).join(file), bytes).unwrap();
+            keep(&place, &dots, size);
             if is_ours {
                 return;
             }

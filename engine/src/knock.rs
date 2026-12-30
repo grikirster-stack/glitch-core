@@ -58,7 +58,7 @@ pub const CALL: [Hit; 3] = [hit(0.0, false), hit(0.46, false), hit(0.92, true)];
 /// Котик молчит столько секунд или ударил столько раз — снизу повторяют чуть погодя, а свой позывной, если он
 /// нужен, стучат ещё позже.
 const LISTEN: f64 = 1.0;
-const TAPS: usize = 8;
+pub(crate) const TAPS: usize = 8;
 const ECHO: f64 = 0.35;
 const SIGN: f64 = 1.3;
 /// Сколько секунд тускнеет удар, короткий и длинный, и сколько после последнего ждать слов.
@@ -140,6 +140,8 @@ pub enum Caller {
     Lamp(Vec2),
     /// Лапе, которая стучит здесь по земле.
     Paw(Vec2),
+    /// Взрывам: отвечают под каждым котиком, который был рядом.
+    Boom,
 }
 
 /// Звон, пока он не отзвучал.
@@ -213,6 +215,20 @@ impl Chime {
             caller: Caller::Lamp(at),
             ..Self::default()
         }
+    }
+
+    /// Отгремело: взрывы `booms`, хотя бы один, секунды от первого, слушатель повторяет с теми же промежутками
+    /// и подписывается стуком `sign`.
+    pub fn boom(booms: Vec<f64>, listener: Listener, sign: Vec<Hit>) -> Self {
+        let mut chime = Self {
+            caller: Caller::Boom,
+            taps: booms,
+            listener,
+            sign,
+            ..Self::default()
+        };
+        chime.answer();
+        chime
     }
 
     /// Котик звонит, а снизу слушают: следующий удар ляжет в ту же фразу.

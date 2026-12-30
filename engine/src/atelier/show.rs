@@ -25,10 +25,6 @@ pub fn praise(index: i64) -> &'static str {
     PRAISE[index.rem_euclid(PRAISE.len() as i64) as usize]
 }
 
-pub fn shown_name(index: i64) -> &'static str {
-    NPCS[index.clamp(0, NPCS.len() as i64 - 1) as usize].name
-}
-
 pub fn thanks_note(name: &str, seen: usize, all: usize) -> String {
     if seen >= all {
         format!("{name}: «Спасибо!» Наряд видел весь Мурград")

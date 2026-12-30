@@ -698,7 +698,7 @@ mod tests {
     pub(super) fn by_the_map(time: f64) -> Scene {
         let mut scene = launchpad();
         let rocket = scene.world.voyage.rocket.as_ref().unwrap();
-        scene.world.hero.position = Room::cabin(rocket.cell).threshold();
+        scene.world.hero.position = Room::cabin(rocket.cell, false).threshold();
         press(&mut scene, Action::Use);
         // Карта — в девятом столбце комнаты.
         let corner = scene.world.room().unwrap().corner;

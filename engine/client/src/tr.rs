@@ -540,6 +540,7 @@ impl Lang {
             .or_else(|| self.listed(text, depth))
             .or_else(|| self.joined(text, depth, ", "))
             .or_else(|| self.joined(text, depth, " · "))
+            .or_else(|| self.joined(text, depth, " + "))
             .or_else(|| self.joined(text, depth, "    "))
             .or_else(|| self.keyed(text, depth))
             .or_else(|| self.bracketed(text, depth))
@@ -1454,6 +1455,7 @@ mod tests {
             include_str!("../i18n/things.tsv"),
             include_str!("../i18n/windows.tsv"),
             include_str!("../i18n/yard.tsv"),
+            include_str!("../i18n/one_life.tsv"),
         ];
         for line in tables.into_iter().flat_map(rows) {
             let cells: Vec<_> = line.split('\t').collect();

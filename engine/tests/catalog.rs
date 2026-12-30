@@ -153,6 +153,7 @@ fn server_pack_adds_blocks_and_recipes_to_its_own_world() {
         bouncy: true,
         slippery: false,
         style,
+        spread: None,
     };
     let bake = Recipe::new(Item::CUSTOM_0, 2, &[(Item::WHEAT, 1)], Reveal::Always);
     let world = Catalog::with_pack(Biome::Snow, &[gingerbread], &[bake]);

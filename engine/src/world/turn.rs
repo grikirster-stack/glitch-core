@@ -2,7 +2,7 @@
 //! всех один. Своего котика клиент показывает впереди мира: ввод ещё в пути, а куда он приведёт, видно и
 //! сейчас.
 
-use super::{Arrival, Command, GameWorld, Guest, Input, Outcome, Sister, STEP};
+use super::{Arrival, Command, GameWorld, Guest, Input, Letter, Outcome, Sister, STEP};
 use crate::{
     hero::{Feats, Hero, Traits},
     math::Vec2,
@@ -33,6 +33,8 @@ pub enum Crossing {
     Worlds(Vec<Sister>),
     /// Котик с этим номером только что вошёл, и прилетел он от соседей. Говорит это сервер, а не гость.
     Arrive(i64, Arrival),
+    /// Сюда прилетели груз, посылка или плата из другого мира. Груз мог и вернуться: там его никто не забрал.
+    Letter(Letter),
 }
 
 impl Crossing {
@@ -66,6 +68,7 @@ impl GameWorld {
     /// Сыграть ход. В ответе — чем кончились дела.
     pub fn take_turn(&mut self, turn: &Turn) -> Vec<(usize, Command, Outcome)> {
         self.unix = turn.unix;
+        self.outbox.clear();
         for crossing in &turn.crossings {
             match crossing {
                 Crossing::Join(guest) => drop(self.join(Guest::clone(guest))),
@@ -73,6 +76,7 @@ impl GameWorld {
                 Crossing::Rest(rests) => self.talk.rests = *rests,
                 Crossing::Worlds(sisters) => self.sisters.clone_from(sisters),
                 Crossing::Arrive(uid, arrival) => self.meet_flight(*uid, arrival),
+                Crossing::Letter(letter) => self.open_letter(letter),
                 Crossing::Notice(_) | Crossing::Tell(..) => {}
                 Crossing::Say(..) | Crossing::Mend(..) => {}
             }
@@ -90,6 +94,7 @@ impl GameWorld {
                 _ => {}
             }
         }
+        self.tell_cargo();
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
         let deeds = turn.deeds.iter().filter(|(who, _)| *who < self.players());
         let deeds: Vec<_> = deeds.cloned().collect();

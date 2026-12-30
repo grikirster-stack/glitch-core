@@ -259,6 +259,34 @@ fn nine_lives_save_the_cat_once_a_day() {
     assert_eq!(world.plight, Some(Plight::Spared));
 }
 
+/// «Одна жизнь»: погиб — и дома уже не проснётся, сколько ни жди. Правило помнит файл мира.
+#[test]
+fn the_only_life_ends_the_world() {
+    let mut world = terrace();
+    assert!(world.one_life().is_none() && !world.is_over());
+    world.set_one_life();
+    let file = encode(&world.save());
+    let mut world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    assert_eq!(world.one_life(), Some(Biome::Meadow));
+    assert!(!world.is_over());
+
+    // «Девять жизней» выручают и здесь: их котик заслужил сам.
+    world.traits.lives = true;
+    world.hero.strike(500.0, Vec2::default(), Hurt::Shadow);
+    world.play(Input::default());
+    assert_eq!(world.plight, Some(Plight::Spared));
+    assert!(!world.is_over());
+
+    kill(&mut world);
+    assert!(world.is_over() && world.hero.is_dead());
+    assert_eq!(live(&mut world, Input::default(), 5.0), []);
+    world.wake_home();
+    assert!(world.is_over() && world.hero.is_dead());
+    let results = world.results();
+    assert_eq!((results.day, results.mined), (1, 0));
+    assert!(results.tasks[1] > 0 && results.seconds > 5.0);
+}
+
 #[test]
 fn a_walled_up_home_lets_the_cat_in_beside() {
     let mut world = terrace();

@@ -4,7 +4,7 @@
 //! Место на рисунке считаем от левого края комнаты и от её пола, вверх — минус.
 
 use crate::{
-    canvas::Canvas,
+    canvas::{Canvas, Rect},
     catalog::Rgba,
     globe::emblem,
     machines::DIGITS,
@@ -24,6 +24,10 @@ const DAY: Rgba = Rgba::opaque(0x529ED4);
 const CLOUD: Rgba = Rgba::opaque(0xE9FCFF);
 const STAR: Rgba = Rgba::opaque(0xFFE7A0);
 const SPARK: Rgba = Rgba::opaque(0xFFF200);
+const OUT: Rgba = Rgba::opaque(0x2A1E24);
+const WOOD: Rgba = Rgba::opaque(0xB08258);
+const METAL: Rgba = Rgba::opaque(0x7E7668);
+const SCREEN: Rgba = Rgba::opaque(0x1E2A3A);
 /// Шерсть Мурры: тень и свет.
 const FUR: [Rgba; 2] = [Rgba::opaque(0x2F6E66), Rgba::opaque(0x3F8A7C)];
 /// Чёрточка над краем, где котолёт сейчас.
@@ -62,9 +66,11 @@ pub struct Dials {
     pub open: [bool; 8],
     /// Соседние миры вместо краёв: на что похож, пускают ли туда сейчас и туда ли летим.
     pub worlds: Vec<(Biome, bool, bool)>,
+    /// Картинки того, что лежит в отсеке трюма.
+    pub hold: Vec<Rc<Image>>,
 }
 
-/// Вещь отозвалась: звёздочки у кресла, огонёк над картой и кнопкой.
+/// Вещь отозвалась: звёздочки у кресла и ящика, огонёк над картой и кнопкой.
 #[derive(Clone, Copy, Debug)]
 pub struct Flash {
     thing: Fixture,
@@ -79,6 +85,7 @@ impl Flash {
             Fixture::Seat => (12.0, 0.8),
             Fixture::Map => (30.0, 1.0),
             Fixture::Button => (20.0, 0.6),
+            Fixture::Hold => (14.0, 0.8),
             _ => return None,
         };
         let at = room.middle(thing).offset(0.0, -up);
@@ -97,7 +104,7 @@ impl Flash {
             let at = self.at + by;
             canvas.bars((round(at.x()), round(at.y())), &[(0, 0, size, size, color)]);
         };
-        if self.thing != Fixture::Seat {
+        if !matches!(self.thing, Fixture::Seat | Fixture::Hold) {
             return spot(Vec2::new(0.0, (self.left - 1.0) * 16.0), 3, SPARK);
         }
         for i in 0..6 {
@@ -147,6 +154,7 @@ impl Interior {
                     canvas.bars(at, &[(5, -18 - full, 6, full.max(1), color)]);
                 }
                 Fixture::Button => button(canvas, at, dials),
+                Fixture::Hold => hold(canvas, at, &dials.hold),
                 _ => {}
             }
         }
@@ -235,6 +243,35 @@ fn map(canvas: &mut Canvas, (x, y): (i32, i32), dials: &Dials) {
         let dot = [(-1, -2, 3, 3, color), (-1, -4, 3, 1, HERE)];
         let shown = if land == dials.here { 2 } else { 1 };
         canvas.bars((x + dx, y + dy), &dot[..shown]);
+    }
+}
+
+/// Ящик «Трюм» у дверцы и табло над ним: что в отсеке, видно и когда котик заслонил ящик.
+fn hold(canvas: &mut Canvas, at: (i32, i32), stacks: &[Rc<Image>]) {
+    let chest = [
+        (1, -14, 14, 14, OUT),
+        (2, -13, 12, 12, WOOD),
+        (2, -9, 12, 2, HAZARD),
+        (2, -13, 12, 1, WOOD.lightened(0.25)),
+        (-1, -53, 18, 20, OUT),
+        (0, -52, 16, 18, SCREEN),
+    ];
+    canvas.bars(at, &chest);
+    if stacks.is_empty() {
+        // Пустая рамка: сюда что-то положат.
+        let frame = [
+            (5, -46, 6, 1),
+            (5, -41, 6, 1),
+            (5, -45, 1, 4),
+            (10, -45, 1, 4),
+        ];
+        canvas.bars(at, &frame.map(|(x, y, w, h)| (x, y, w, h, METAL)));
+    }
+    for (i, image) in (0..4).zip(stacks) {
+        let (x, y) = (at.0 + i % 2 * 8, at.1 - 51 + i / 2 * 8);
+        let to = Rect::new(x as f32, y as f32, 8., 8.);
+        let whole = Rect::new(0., 0., image.width as f32, image.height as f32);
+        canvas.region(image, to, whole, Rgba::WHITE);
     }
 }
 
