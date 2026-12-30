@@ -9,6 +9,7 @@ mod gamepad;
 mod keys;
 mod meter;
 mod pad;
+mod passport;
 mod problem;
 mod record;
 mod reload;
@@ -231,6 +232,8 @@ pub struct App {
     updates: update::Updates,
     /// Зов на телефон. На компьютере его нет.
     calls: Option<calls::Calls>,
+    /// Где котик ещё может заработать звёздочку в паспорт.
+    chance: Option<passport::Chance>,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -341,6 +344,7 @@ impl App {
             folder: None,
             updates: update::Updates::new(problem::build().0),
             calls: None,
+            chance: None,
             refusal: None,
             gallery: None,
             slot,
@@ -1276,6 +1280,7 @@ impl App {
                 None => scene.introduce(scene.world().daily_hello()),
             }
         }
+        self.stamp_passport();
     }
 
     /// Котик улетел к соседям, и игра летит за ним. Рыбки и навыки она везёт из профиля, поэтому сначала их запись.
@@ -1302,6 +1307,7 @@ impl App {
             scene.join(visit);
             scene.touch_down(came);
         }
+        self.stamp_passport();
     }
 
     /// Открыть свой мир друзьям.
@@ -1325,6 +1331,7 @@ impl App {
         self.close_diary("вышел из мира");
         self.flight = flights::mark(&world);
         self.pending_pass = false;
+        self.chance = None;
         self.voice.set_level(self.profile.sound);
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
@@ -2850,6 +2857,7 @@ impl App {
             }
             scene.settle();
             self.finish_show(&mut scene);
+            self.thank_helper(&mut scene);
             if busy || scene.has_window() {
                 self.reload.cancel();
             }

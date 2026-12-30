@@ -115,6 +115,8 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
     profile.skills = learnt.best(Skills(profile.skills)).0;
     profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
     profile.add_chapters(&legacy);
+    // И штампы: в «Наши миры» летали и на Godot.
+    profile.passport.join(legacy.passport);
     profile
 }
 

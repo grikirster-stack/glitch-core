@@ -999,6 +999,17 @@ impl Scene {
         self.say(&text);
     }
 
+    /// Радость одного котика, а не всего мира: золотые слова в ленте и фанфара.
+    pub(crate) fn celebrate(&mut self, words: &str) {
+        self.say_with_ink(words, Some(0xffe699));
+        self.cues.push(Cue {
+            sound: Sound::Fanfare,
+            at: None,
+            volume: -6.,
+            pitch: 1.0.into(),
+        });
+    }
+
     /// Как подписывать клавиши.
     fn labels(&self) -> Labels {
         Labels {

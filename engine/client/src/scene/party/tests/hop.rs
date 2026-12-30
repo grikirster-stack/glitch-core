@@ -1,4 +1,6 @@
 //! Два сервера одного созвездия и котик, который летает между ними.
+mod stamps;
+
 use super::*;
 use crate::scene::Shelf;
 use mur_glitch_core::{
