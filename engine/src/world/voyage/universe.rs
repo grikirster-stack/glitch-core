@@ -6,18 +6,24 @@
 //! Котик во вселенной один. В краю, откуда он улетел, помнят, как его зовут, какой у него двор и куда он делся, а рюкзака
 //! там нет: иначе дома ждал бы второй. Файл у вселенной тоже один, и он такой же, как у одиночной игры: дом, а в нём
 //! остальные края. Поэтому любой мир годится для сервера, а мир с сервера открывает обычная игра.
+//!
+//! К [звёздам](crate::world::afar) летают так же. Котолёт там ждёт всегда: тому, кто остался на звезде, строить новый не из
+//! чего. А колокольчик, который подарил котёнок, везёт домой тот, кто оттуда летит.
 
-use super::{flight::LUGGAGE, Departure, GameWorld, Port, Rocket};
+use super::{cargo::treats, flight::LUGGAGE, Departure, GameWorld, Port, Rocket};
 use crate::{
+    afar::Name,
     catalog::{Item, ItemSet},
     echo::song::Song,
     godot::{Dictionary, Variant},
+    inventory::Stack,
     legacy_save::Error,
     state::State,
     terrain::Biome,
-    world::{clock::elapsed, save, Diary, Purse},
+    world::{afar::Stars, clock::elapsed, save, Diary, Memo, Purse, StoryStep},
 };
 use alloc::{format, string::String, vec::Vec};
+use core::mem::take;
 
 /// Разделы файла, где ждут края, из которых улетели: имя края — его файл и когда тот записан, секунды Unix.
 pub(super) const PARKS: &str = "parks";
@@ -36,9 +42,9 @@ pub struct Park {
 }
 
 impl Park {
-    /// Какой это край. `None` — звезда: к ним с сервера не летают.
-    pub fn land(&self) -> Option<Biome> {
-        Port::read(&self.id)?.land()
+    /// Край это или звезда. `None` — эта сборка такого места не знает.
+    pub fn port(&self) -> Option<Port> {
+        Port::read(&self.id)
     }
 
     /// Положить края обратно в файл игры.
@@ -57,12 +63,16 @@ impl Park {
 #[derive(Clone, Debug, State)]
 pub struct Traveler {
     pub uid: i64,
-    pub from: Biome,
+    pub from: Port,
     cat: Vec<u8>,
+    /// Гостинцы котёнку звезды. На весь рейс они одни и летят с первым, кто сел.
+    treats: Vec<Stack>,
+    /// Колокольчик, который котёнок подарил.
+    bell: Option<Name>,
 }
 
 /// Что у всех краёв вселенной одно: куда уже летали, что прочли, кому дали имя, кого слышали на перекличке
-/// (`Universe._share_story`) и какие чертежи нашли. Здесь всё только прибавляется.
+/// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Common {
     visited: Vec<Biome>,
@@ -71,6 +81,7 @@ pub struct Common {
     signals: i64,
     heard: u8,
     plans: ItemSet,
+    stars: Stars,
 }
 
 impl Common {
@@ -88,6 +99,7 @@ impl Common {
         for plan in other.plans.iter() {
             self.plans.insert(plan);
         }
+        self.stars.absorb(&other.stars);
     }
 
     /// Не знает ли этот край чего-нибудь из общего.
@@ -123,10 +135,10 @@ impl GameWorld {
         files.into_iter().filter_map(park).collect()
     }
 
-    /// Открыть край вселенной: где уже были — из его файла, а новый строится сейчас. Правила, часы и всё, что у игры одно,
-    /// он берёт у этого мира. Котиков в нём пока нет.
-    pub fn open_land(&self, to: Biome, file: Option<&[u8]>) -> Result<Self, Error> {
-        let player = self.player();
+    /// Открыть край вселенной или звезду: где уже были — из файла, а новое место строится сейчас. Правила, часы и всё, что у
+    /// игры одно, оно берёт у этого мира. Котиков там пока нет.
+    pub fn open_land(&self, to: impl Into<Port>, file: Option<&[u8]>) -> Result<Self, Error> {
+        let (to, player) = (to.into(), self.player());
         let mut land = match file {
             Some(file) => {
                 let save = save::read(file)?;
@@ -135,13 +147,21 @@ impl GameWorld {
                     return Err(Error::Foreign);
                 }
                 let land = Self::open(save, player)?;
-                if (land.home, land.land.biome) != (self.home, to) {
+                if (land.home, land.harbour()) != (self.home, to) {
                     return Err(Error::Foreign);
                 }
                 land
             }
             None => {
-                let mut land = self.discover(to, player);
+                let mut land = match to {
+                    Port::Land(to) => self.discover(to, player),
+                    Port::Star(name) => self.discover_star(name, player),
+                    Port::World(_) => return Err(Error::Foreign),
+                };
+                // Звезда — не край Мурры, и дорогу в край, у которого взяла землю, она не открывает.
+                if land.is_star() {
+                    land.voyage.visited.clear();
+                }
                 let known = self.rest.get("game");
                 for key in LUGGAGE {
                     if let Some(value) = known.and_then(|known| known.get(key)) {
@@ -164,11 +184,14 @@ impl GameWorld {
         land.open_to_guests(self.talk.mode);
         land.join_universe();
         land.keep_time(self);
+        land.settle_quirk();
         land.share_common(&self.common());
+        land.greet_friend();
         Ok(land)
     }
 
-    /// Догнать часы края, откуда сюда летят. Пока в этом краю никого не было, время в нём стояло, а у котика прошли дни.
+    /// Догнать часы края, откуда сюда летят. Пока в этом краю никого не было, время в нём стояло, а у котика прошли дни, и
+    /// кто-то из друзей со звёзд успел у него погостить.
     pub fn keep_time(&mut self, other: &Self) {
         let ours = (self.clock.day, elapsed(self.clock.time));
         let theirs = (other.clock.day, elapsed(other.clock.time));
@@ -178,6 +201,7 @@ impl GameWorld {
         }
         self.clock.seconds = self.clock.seconds.max(other.clock.seconds);
         self.clock.length = self.rules.day;
+        self.recall_guest(other);
     }
 
     // ------------------------------------------------------------------ ОБЩЕЕ
@@ -191,6 +215,7 @@ impl GameWorld {
             signals: self.rainbow.sends,
             heard: self.rainbow.heard,
             plans: self.team.blueprints,
+            stars: self.known_stars(),
         }
     }
 
@@ -213,6 +238,7 @@ impl GameWorld {
         self.rainbow.sent |= signals > 0;
         let plans: Vec<Item> = plans.iter().collect();
         plans.into_iter().for_each(|plan| self.learn_plan(plan));
+        self.follow_stars(&all.stars);
     }
 
     /// Этот котик сейчас играет в другом краю: двор его здесь не заброшен.
@@ -223,46 +249,64 @@ impl GameWorld {
     // ------------------------------------------------------------------ КОТИК В ДОРОГЕ
 
     /// Середина полёта: кто в кабине, тот уже в пути, а котолёт, построенный здесь, улетает вместе с ними
-    /// (`Voyage._hop_aboard`).
-    pub(super) fn send_to_land(&mut self, to: Biome) {
+    /// (`Voyage._hop_aboard`). На звезде он всегда ждёт следующего.
+    pub(super) fn send_aboard(&mut self, to: Port) {
         let riders = (0..self.players()).filter(|&who| self.is_aboard(who));
         let riders: Vec<usize> = riders.collect();
         if riders.is_empty() {
             return;
         }
+        let treats = match to {
+            Port::Star(_) => treats(self.land.biome),
+            _ => Vec::new(),
+        };
+        let treats = treats.into_iter();
+        let mut cargo = treats
+            .map(|(item, count)| Stack::new(item, count))
+            .collect();
         for who in riders {
             self.as_cat(who, |world| {
                 world.close_bag();
                 world.leave_room();
                 world.flown = Some(Departure {
-                    to: to.into(),
+                    to,
                     is_paid: false,
-                    cargo: Vec::new(),
+                    cargo: take(&mut cargo),
                 });
             });
         }
-        if !self.voyage.visited.contains(&to) {
-            self.voyage.visited.push(to);
+        if let Port::Land(to) = to {
+            if !self.voyage.visited.contains(&to) {
+                self.voyage.visited.push(to);
+            }
         }
-        (self.voyage.rocket, self.voyage.target) = (None, None);
+        self.voyage.target = None;
         (self.voyage.siege.fuels, self.voyage.siege.paused) = (false, false);
-        self.count_cargo();
+        if self.is_star() {
+            self.ready_for_home();
+        } else {
+            self.voyage.rocket = None;
+            self.count_cargo();
+        }
     }
 
-    /// Котик, который только что улетел отсюда в другой край. Там он будет таким же, а здесь его больше нет.
-    pub fn traveler(&mut self, uid: i64) -> Option<(Biome, Traveler)> {
+    /// Котик, который только что улетел отсюда в другой край или к звезде. Там он будет таким же, а здесь его больше нет.
+    pub fn traveler(&mut self, uid: i64) -> Option<(Port, Traveler)> {
         let who = self.seat_of(uid)?;
-        let to = self.departure_of(who)?.to.land()?;
+        let Departure { to, cargo, .. } = self.departure_of(who)?;
+        let to = Some(*to).filter(|to| !matches!(to, Port::World(_)))?;
         let traveler = Traveler {
             uid,
-            from: self.land.biome,
+            from: self.harbour(),
+            treats: cargo.clone(),
+            bell: self.carried_bell(),
             cat: self.as_cat(who, Self::copy_cat),
         };
         Some((to, traveler))
     }
 
     /// Котик прилетел и выходит из котолёта, который здесь стоит. Не стоит — садится прилетевший, бак у него пуст
-    /// (`Voyage.land_for_universe`).
+    /// (`Voyage.land_for_universe`), а на звезде он сразу готов в обратный путь.
     pub(in crate::world) fn receive(&mut self, traveler: &Traveler) {
         let Some(who) = self.land_cat(traveler.uid, &traveler.cat) else {
             return;
@@ -270,6 +314,14 @@ impl GameWorld {
         if self.voyage.rocket.is_none() {
             self.land_rocket();
             self.count_cargo();
+        }
+        if self.is_star() {
+            self.ready_for_home();
+            self.unload_treats(&traveler.treats);
+            self.as_cat(who, |world| world.jot(Memo::Story(StoryStep::AfarVisit)));
+        }
+        if let Some(bell) = traveler.bell {
+            self.bring_bell(bell);
         }
         let porch = self.voyage.rocket.as_ref().map(Rocket::porch);
         self.as_cat(who, |world| {
@@ -284,10 +336,14 @@ impl GameWorld {
             return;
         };
         self.find_lost_letter();
-        let from = self.port_name(traveler.from.into());
+        let name = self.port_name(traveler.from);
+        let from = match traveler.from {
+            Port::Star(_) => format!("со звезды «{name}»"),
+            _ => format!("из края «{name}»"),
+        };
         self.as_cat(who, |world| {
             let nick = world.shown_nick();
-            world.tell_friends(&format!("{nick} прилетает из края «{from}»!"));
+            world.tell_friends(&format!("{nick} прилетает {from}!"));
         });
     }
 

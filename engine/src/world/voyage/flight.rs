@@ -199,7 +199,7 @@ impl GameWorld {
             self.voyage.swapped = true;
             match self.course().filter(|_| !self.laps()) {
                 Some(Port::World(to)) => self.send_off(to),
-                Some(Port::Land(to)) if self.takes_riders() => self.send_to_land(to),
+                Some(to) if self.takes_riders() => self.send_aboard(to),
                 Some(to) => self.travel(to),
                 None => {}
             }
@@ -478,10 +478,12 @@ impl GameWorld {
     fn touch_down(&mut self) {
         self.land_rocket();
         if self.is_star() {
-            if let Some(rocket) = &mut self.voyage.rocket {
-                (rocket.fuel, rocket.hold) = (1.0, Some(Biome::Meadow.into()));
-            }
-            self.unload_treats();
+            self.ready_for_home();
+            let treats = treats(Biome::Meadow).into_iter();
+            let treats: Vec<Stack> = treats
+                .map(|(item, count)| Stack::new(item, count))
+                .collect();
+            self.unload_treats(&treats);
             self.greet_friend();
         }
         let Some(porch) = self.voyage.rocket.as_ref().map(Rocket::porch) else {
@@ -493,8 +495,18 @@ impl GameWorld {
         });
     }
 
+    /// Бак полон, а трюм считается загруженным: со звезды летят только домой.
+    pub(super) fn ready_for_home(&mut self) {
+        if let Some(rocket) = &mut self.voyage.rocket {
+            (rocket.fuel, rocket.hold) = (1.0, Some(Biome::Meadow.into()));
+        }
+    }
+
     /// Гостинцы из трюма ждут в сундуке у котолёта. Он остаётся на звезде: прилетели снова — в нём прибавилось.
-    fn unload_treats(&mut self) {
+    pub(super) fn unload_treats(&mut self, treats: &[Stack]) {
+        if treats.is_empty() {
+            return;
+        }
         let rocket = self.voyage.rocket.as_ref();
         let Some((Cell { x, y }, porch)) = rocket.map(|rocket| (rocket.cell, rocket.porch()))
         else {
@@ -511,8 +523,7 @@ impl GameWorld {
             let lot = lots.find(|&cell| self.is_free(cell, (0, 0)))?;
             self.build_unowned(Kind::Chest, lot).ok()
         });
-        for (item, count) in treats(Biome::Meadow) {
-            let parcel = Stack::new(item, count);
+        for &parcel in treats {
             let left = match chest {
                 Some(chest) => self.buildings[chest].stow(&self.catalog, parcel),
                 None => parcel,

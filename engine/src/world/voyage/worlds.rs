@@ -220,12 +220,12 @@ impl GameWorld {
     }
 
     /// Рейс к соседям закончен, и котолёт порта снова на площадке. Кто после этого ещё здесь, тот никуда не улетел. А из
-    /// вселенной котолёт обратно не прилетает.
+    /// вселенной котолёт обратно не прилетает, и на звезде о нём молчат.
     pub(super) fn finish_flight(&mut self) {
         (self.voyage.flight, self.voyage.swapped) = (None, false);
         self.each_cat(|world| world.flown = None);
         self.count_cargo();
-        if self.voyage.rocket.is_some() {
+        if self.voyage.rocket.is_some() && !self.is_star() {
             self.voyage.events.push(VoyageEvent::Landed);
             self.hear(crate::sound::Sound::Place, -2.0, 0.6);
         }

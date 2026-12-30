@@ -1,7 +1,14 @@
-//! Вселенная глазами двух игроков: Мура улетает в Снег, а Пушок остаётся дома. Связь у обоих та же, что и была.
+//! Вселенная глазами двух игроков: Мура улетает в Снег или к звезде, а Пушок остаётся дома. Связь у обоих та же, что и была.
 use super::*;
-use crate::scene::rocket::tests::launchpad;
+use crate::{
+    scene::{
+        pal::tests::{pad, star},
+        rocket::tests::{launchpad, PLAYER},
+    },
+    tr::Lang,
+};
 use mur_glitch_core::{
+    afar::Temper,
     chat::Mode,
     room::Fixture,
     world::{Purse, Traveler},
@@ -30,9 +37,8 @@ struct Universe {
 }
 
 impl Universe {
-    /// Оба стоят у готового котолёта: бак полон, в трюме груз для Снега.
-    fn new(name: &str, air: Air) -> Self {
-        let mut home = launchpad().world;
+    /// Оба стоят у готового котолёта: бак полон, груз в трюме.
+    fn new(name: &str, air: Air, mut home: GameWorld) -> Self {
         home.unix = NOW;
         home.take_purse(Purse::default(), 7);
         let rocket = home.voyage.rocket.as_mut().unwrap();
@@ -93,8 +99,8 @@ impl Universe {
         }
     }
 
-    fn carry(&mut self, from: usize, to: Biome, traveler: Traveler) {
-        let known = self.lands.iter().position(|land| land.land.biome == to);
+    fn carry(&mut self, from: usize, to: Port, traveler: Traveler) {
+        let known = self.lands.iter().position(|land| land.harbour() == to);
         let number = known.unwrap_or_else(|| {
             let land = self.lands[from].open_land(to, None).unwrap();
             self.lands.push(land);
@@ -142,6 +148,31 @@ impl Universe {
         let words = scene.world.room_words();
         assert!(scene.world.voyage.countdown.is_some(), "{words:?}");
     }
+
+    /// Мура летит до самой посадки. Звёзды идут вперёд, хотя край под ними меняется, и гаснут один раз. По плохой связи ходы
+    /// приходят кучками, и за кадр их бывает много.
+    fn fly(&mut self, name: &str) {
+        for _ in 0..12 * 60 {
+            if stars(&mut self.mura).is_some() {
+                break;
+            }
+            self.live(1);
+        }
+        let mut last = stars(&mut self.mura).expect("котолёт взлетел");
+        let mut steps = 0;
+        while let Some(time) = stars(&mut self.mura) {
+            assert!(
+                (last..last + 0.5).contains(&time),
+                "{name}: {last} → {time}"
+            );
+            assert!(stars(&mut self.pushok).is_none(), "Пушок остался дома");
+            (last, steps) = (time, steps + 1);
+            assert!(steps < 20 * 60, "{name}: не сел");
+            self.live(1);
+        }
+        assert!(last > FLIGHT - 0.1, "{name}: звёзды погасли на {last}");
+        assert!((5 * 60..12 * 60).contains(&steps), "{name}: {steps}");
+    }
 }
 
 /// На какой секунде полёт у этого игрока на экране. `None` — звёзд не видно.
@@ -156,33 +187,11 @@ fn stars(player: &mut Player) -> Option<f64> {
 #[test]
 fn stars_do_not_blink_while_the_next_land_is_on_its_way() {
     for (name, air) in [("universe", HOME), ("universe-slow", SLOW)] {
-        let mut all = Universe::new(name, air);
+        let mut all = Universe::new(name, air, launchpad().world);
         all.press_the_button();
         let start = "Рейс в «Снег»! Кто в кабине — летит. 10… 9… 8…";
         assert!(said(&mut all.mura, start));
-        for _ in 0..12 * 60 {
-            if stars(&mut all.mura).is_some() {
-                break;
-            }
-            all.live(1);
-        }
-        // Звёзды идут вперёд, хотя край под ними меняется, и гаснут один раз. По плохой связи ходы приходят кучками,
-        // и за кадр их бывает много.
-        let mut last = stars(&mut all.mura).expect("котолёт взлетел");
-        let mut steps = 0;
-        while let Some(time) = stars(&mut all.mura) {
-            assert!(
-                (last..last + 0.5).contains(&time),
-                "{name}: {last} → {time}"
-            );
-            assert!(stars(&mut all.pushok).is_none(), "Пушок остался дома");
-            (last, steps) = (time, steps + 1);
-            assert!(steps < 20 * 60, "{name}: не сел");
-            all.live(1);
-        }
-        assert!(last > FLIGHT - 0.1, "{name}: звёзды погасли на {last}");
-        assert!((5 * 60..12 * 60).contains(&steps), "{name}: {steps}");
-
+        all.fly(name);
         let scene = all.mura.scene();
         assert_eq!(scene.world.land.biome, Biome::Snow);
         assert!(scene.is_visiting() && scene.farewell().is_none());
@@ -203,13 +212,66 @@ fn stars_do_not_blink_while_the_next_land_is_on_its_way() {
     }
 }
 
+/// К звезде улетают так же, а котёнок на ней ждёт одного гостя, как ждал бы целую игру.
+#[test]
+fn a_star_is_a_flight_away_for_whoever_boards() {
+    let home = pad(star(), Temper::Digger, PLAYER);
+    let mut all = Universe::new("universe-star", HOME, home);
+    all.press_the_button();
+    all.fly("universe-star");
+    let title = star().title();
+    let scene = all.mura.scene();
+    assert_eq!(scene.world.star_name(), Some(star()));
+    assert!(scene.is_visiting() && scene.farewell().is_none());
+    assert!(said(
+        &mut all.mura,
+        &format!("Посадка! Это звезда «{title}».")
+    ));
+    assert!(!said(&mut all.mura, "каски"), "одёжка гор тут ни при чём");
+    assert!(said(
+        &mut all.pushok,
+        &format!("Мура летит к звезде «{title}».")
+    ));
+    assert_eq!(all.pushok.scene().world.star_name(), None);
+    all.live(700);
+    let card = all.mura.scene().now.card.clone().unwrap();
+    assert_eq!(card.text, "Найди, кто стучит");
+
+    // Котолёт на звезде всегда готов в обратный путь.
+    all.press_the_button();
+    all.fly("universe-star-home");
+    assert_eq!(all.mura.scene().world.harbour(), Biome::Meadow.into());
+    assert!(said(&mut all.mura, "Посадка! Это «Мурград»:"));
+    let comes = format!("Мура прилетает со звезды «{title}»!");
+    assert!(said(&mut all.pushok, &comes));
+    assert_eq!(all.host.repairs(), 0);
+}
+
+/// Кто куда летит, друзья читают на своём языке.
+#[test]
+fn flights_are_told_in_every_language() {
+    let lines = [
+        "Mura летит в край «Снег».",
+        "Mura прилетает из края «Снег»!",
+        "Рейс в «Снег»! Кто в кабине — летит. 10… 9… 8…",
+    ];
+    for code in ["en", "es", "pt", "id", "tr"] {
+        for line in lines {
+            let shown = Lang::from_code(code).shown(line);
+            let is_russian = |letter: char| matches!(letter, 'А'..='я' | 'Ё' | 'ё');
+            assert!(!shown.contains(is_russian), "{code}: {line} → {shown}");
+            assert!(shown.contains("Mura") || !line.contains("Mura"), "{shown}");
+        }
+    }
+}
+
 /// Необязательные кадры для документации: рейс Муры и её друг, который остался дома.
 #[test]
 fn frames_of_a_universe() {
     let Some(save) = hop::camera() else {
         return;
     };
-    let mut all = Universe::new("universe-shots", HOME);
+    let mut all = Universe::new("universe-shots", HOME, launchpad().world);
     all.live(200);
     all.tap(Action::Use);
     save(&mut all.mura, "universe-cabin");
