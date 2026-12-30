@@ -85,11 +85,8 @@ impl Record {
         let (friends, name) = (world.afar.count(), world.afar.name());
         let is_there = name.is_some() && world.star_name() == name;
         let parts = [
-            // Стучат снизу только дома, и помнят об этом там же.
+            // Стучат снизу дома или в краю, с которого начали, и помнят об этом там же.
             world.has_prologue().then(|| knock.into()),
-            world
-                .longs_home()
-                .then(|| "ждёт в Мурграде, а котик там ещё не был".into()),
             world.has_bloomed().then(|| "цветок раскрылся".into()),
             names.map(|count| format!("имён за озером {count} из {}", EXTRA + 1)),
             letters.map(|count| format!("писем семёрки {count} из {LETTER_COUNT}")),

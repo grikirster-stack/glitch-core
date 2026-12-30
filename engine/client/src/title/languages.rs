@@ -174,9 +174,9 @@ fn every_menu_button_holds_its_words_in_every_language() {
     }
 }
 
-/// Между стрелками две строки: как зовётся место и ждёт ли там история.
+/// Между стрелками две строки: как зовётся место и когда там начнётся история.
 #[test]
-fn every_place_says_where_the_story_is() {
+fn every_place_says_when_the_story_begins() {
     let (_, (_, _, wide, tall)) = ITEMS.into_iter().find(|item| item.0 == Land).unwrap();
     for code in ["ru"].into_iter().chain(LANGUAGES) {
         let lang = Lang::from_code(code);
@@ -191,7 +191,7 @@ fn every_place_says_where_the_story_is() {
     let tales = [0, 1, 8].map(|step| Start::default().turn(step).tale()[0]);
     assert_eq!(
         tales,
-        ["история здесь", "история в Мурграде", "своя история"]
+        ["история — вечером", "история — вечером", "своя история"]
     );
 }
 

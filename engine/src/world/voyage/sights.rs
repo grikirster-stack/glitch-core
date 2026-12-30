@@ -262,7 +262,7 @@ impl GameWorld {
         } else if self.voyage.visited.contains(&to) {
             format!("Уже были: {blurb}. Обратно — за четверть груза")
         } else if to == Biome::Meadow && self.longs_home() && self.has_saga() && opens {
-            "Открыт! По вечерам там кто-то стучит из-под земли".into()
+            "Открыт! Там Большое дерево: под ним стучат громче всего".into()
         } else if opens {
             format!("Открыт! Там {blurb}")
         } else {

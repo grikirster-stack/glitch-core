@@ -388,6 +388,11 @@ impl GameWorld {
 
     /// Взять из прежнего мира котиков и всё, что у игры одно на все края.
     fn take_over(&mut self, old: &mut Self) {
+        // Кто начал не дома, услышал стук там. Пока он до дома не добрался, история летит с ним: иначе в каждом
+        // краю она начиналась бы заново.
+        if old.longs_home() {
+            self.knock = take(&mut old.knock).fly_along();
+        }
         self.seat_as(old);
         self.warden = take(&mut old.warden);
         let hums = self.ear.of_guest();
