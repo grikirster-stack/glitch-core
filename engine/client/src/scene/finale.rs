@@ -38,6 +38,8 @@ const GUARD: f64 = 1.2;
 /// Радиус звезды и просвет между их серединами.
 const STAR: f64 = 20.;
 const STEP_X: i32 = 150;
+/// Чем кончилась глава, пишут крупно: ради этого её и проходили.
+const BIG: i32 = 2;
 
 /// Золото звезды и подпись той, что не досталась.
 const STARLIGHT: u32 = 0xffd640;
@@ -354,8 +356,6 @@ impl Scene {
             stars,
             ..
         } = passed;
-        let big = if self.phone { 2 } else { 1 };
-        let line = 7 * big + 4;
         let middle = STAGE.size.0 / 2;
         let number = chapter.number();
         let lang = self.lang;
@@ -398,12 +398,12 @@ impl Scene {
             center(canvas, middle, y, 1, &words, GOLD);
         }
         y += 14;
-        let letters = text::fit(600 / big);
+        let letters = text::fit(600 / BIG);
         for part in outro.split('\n') {
             let part = self.translated(part).unwrap_or_else(|| part.to_owned());
             for row in wrap(&part, letters) {
-                center(canvas, middle, y, big, &row, TEXT);
-                y += line;
+                center(canvas, middle, y, BIG, &row, TEXT);
+                y += 7 * BIG + 4;
             }
             y += 3;
         }
@@ -415,7 +415,7 @@ impl Scene {
                 .replace("%d", &deaths.to_string());
             format!("{}   {rests}", timed("Время главы: %d:%02d", *took))
         };
-        center(canvas, middle, y + 5, big, &stats, LIGHT);
+        center(canvas, middle, y + 5, BIG, &stats, LIGHT);
     }
 
     /// Кнопки под итогом: первая — главная.

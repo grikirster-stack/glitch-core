@@ -1,8 +1,9 @@
 //! Главы «Первого рейса» глазами игрока: как их проходят, за что дают звёзды, что помнит путевой журнал и как в
 //! главе играют вдвоём. Покадрово главы сверяет examples/verify_campaign.rs, рисунки — verify_flight_art.rs.
 use mur_glitch_core::{
-    body::cell_of,
-    campaign::{Cargo, Chapter, Device, Dial, Station},
+    body::{cell_of, center},
+    campaign::{props, Cargo, Chapter, Device, Dial, Station},
+    canvas::Canvas,
     catalog::{Item, Tile},
     godot::ConfigFile,
     hero::Keys,
@@ -14,7 +15,7 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         Command, Deed, GameWorld, Guest, Input, Mission, Outcome, Player, Purse, Reply, Sower,
-        Stop, STEP,
+        Stop, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -28,6 +29,7 @@ const PLAYER: Player = Player {
 const FRIEND: i64 = 77;
 /// Бабушка, Рыжик и Уголёк среди жителей Мурграда.
 const ELDER: usize = 0;
+const SMITH: usize = 1;
 const SCOUT: usize = 2;
 
 /// Какие кнопки доведут прибор до дела: самая короткая дорога от того, что на нём сейчас.
@@ -349,6 +351,52 @@ fn villagers_wait_at_their_stations_and_the_scout_is_away() {
     assert!(!world.is_story());
 }
 
+/// Рыжик рассказал о лампах и ушёл к себе: второго такого же у почты не остаётся.
+#[test]
+fn a_villager_who_went_home_leaves_no_double() {
+    let doubles = |flight: &Flight| {
+        let cats = props::draw(&mut Canvas::default(), &flight.world, 0.);
+        cats.iter().any(|cat| cat.station == Station::Ryzh)
+    };
+    let mut flight = Flight::begin(Chapter::Radio);
+    assert!(!doubles(&flight), "у почты стоит сам Рыжик");
+    flight.visit(Station::Ryzh);
+    flight.world.villagers[SMITH].body.at.x += 300.;
+    assert!(!doubles(&flight), "Рыжик уже в другом месте");
+}
+
+/// Новичок не спешит: пока лампа не зажглась, горелка её двора горит. А если он её выключил, карточка просит
+/// включить: без луча зеркала не настроить.
+#[test]
+fn a_mail_burner_waits_for_its_lamp() {
+    let mut flight = Flight::begin(Chapter::Radio);
+    flight.visit(Station::Ryzh);
+    flight.visit(Station::Probe);
+    let (x, y) = cell_of(flight.mission().place(Station::Workshop).unwrap());
+    let cell = Cell { x: x - 3, y };
+    let burner = flight.world.building_at(cell).expect("горелка двора");
+    // Угля, который в неё положили сначала, хватает на три минуты.
+    flight.live(200.);
+    let work = &flight.world.buildings[burner].work;
+    assert!(matches!(work, Work::Burner(burner) if burner.left > 0.));
+    flight.come(Stop::Station(Station::Workshop));
+    let hint = flight.world.story_hint();
+    assert!(hint.starts_with("Щёлкни по зеркалу"), "{hint}");
+
+    flight.world.bag.selected = 9;
+    flight.world.hero.teleport(center((cell.x, cell.y)));
+    flight.world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    assert_eq!(flight.world.reply, Some(Reply::Switched(cell)));
+    let hint = flight.world.story_hint();
+    assert_eq!(
+        hint,
+        "Горелка выключена. Подойди к ней и нажми E пустой лапой."
+    );
+}
+
 #[test]
 fn the_sun_waits_and_nothing_else_calls() {
     let mut flight = Flight::begin(Chapter::Postcard);
@@ -516,7 +564,10 @@ fn nobody_is_locked_under_the_stairs() {
             for shift in [-3, 0, 3] {
                 let (far, _) = run(&mut flight, column + shift, side, place);
                 if far < 20. {
-                    wrong.push(format!("{:?} под ней от {shift}: вышел на {far:.1}", spot.station));
+                    wrong.push(format!(
+                        "{:?} под ней от {shift}: вышел на {far:.1}",
+                        spot.station
+                    ));
                 }
             }
             // Нижняя ступень этих двух лежит прямо на земле, и бревно над подходом к ней снято.

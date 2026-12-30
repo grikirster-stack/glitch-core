@@ -13,7 +13,7 @@ pub(super) use journal::Log;
 use super::{
     clock::STEP,
     quests::{ELDER, GARDENER, NPCS, SCOUT, SMITH},
-    Cause, GameWorld, Pace, Player,
+    Cause, GameWorld, Pace, Player, Work,
 };
 use crate::{
     body::{cell_of, center, TILE},
@@ -58,8 +58,9 @@ const RAIDS: [f64; 2] = [0.35, 0.72];
 /// Доля суток, на которой в главах стоит солнце. Ночная начинается перед самыми сумерками.
 const NOON: f64 = 0.32;
 const EVENING: f64 = DUSK_START - 0.015;
-/// Сколько угля кладут в каждую горелку световой почты.
+/// Сколько угля кладут в каждую горелку световой почты. Догорает последний — за столько секунд подложат ещё.
 const EMBERS: u32 = 8;
+const LAST_EMBER: f64 = 1.0;
 /// Рыбок за каждую новую звезду.
 const FISH: i32 = 5;
 /// Жители, которые в главе ждут у своих станций, и на сколько пикселей левее метки они стоят.
@@ -431,18 +432,16 @@ impl GameWorld {
         }
     }
 
-    /// Стоит ли у этой станции житель деревни. Тогда второго такого же котика там не рисуют.
+    /// Играет ли эту станцию житель деревни: стоит у неё или уже всё рассказал и ушёл к себе. Тогда второго такого
+    /// же котика там не рисуют.
     pub fn is_played(&self, station: Station) -> bool {
         let part = CAST.iter().find(|(own, ..)| *own == station);
         let actor = part.and_then(|&(_, npc, _)| self.villagers.get(npc));
-        let place = self
-            .mission
-            .as_ref()
-            .and_then(|mission| mission.place(station));
-        let away = actor
-            .zip(place)
-            .map(|(actor, at)| actor.body.at.distance_to(at));
-        away.is_some_and(|away| away < BESIDE)
+        let (Some(actor), Some(mission)) = (actor, &self.mission) else {
+            return false;
+        };
+        let place = mission.place(station);
+        mission.has(station) || place.is_some_and(|at| actor.body.at.distance_to(at) < BESIDE)
     }
 
     /// Идёт глава кампании, пройденная она или нет.
@@ -524,7 +523,8 @@ impl GameWorld {
         }
     }
 
-    /// Световая почта: горелки разжигают вместе с этапом, а дело видно по лучу у лампы.
+    /// Световая почта: горелки разжигают вместе с этапом, а дело видно по лучу у лампы. Пока лампа не зажглась,
+    /// горелка её двора не гаснет: без луча зеркала не настроить.
     fn tend_radio(&mut self) {
         let Some(mission) = self.mission.as_mut().filter(|mission| mission.stage == 1) else {
             return;
@@ -532,8 +532,12 @@ impl GameWorld {
         let yards = [Station::Eaves, Station::Workshop, Station::Receive];
         let kindle = !core::mem::replace(&mut mission.kindled, true);
         let yards = yards.map(|station| (station, mission.cell_of(station)));
-        for &(_, yard) in yards.iter().filter(|_| kindle) {
-            if let Some(i) = yard.and_then(|yard| self.building_at(base::burner(yard))) {
+        let waits = yards.map(|(station, _)| !mission.has(station));
+        for ((_, yard), waits) in yards.into_iter().zip(waits) {
+            let Some(i) = yard.and_then(|yard| self.building_at(base::burner(yard))) else {
+                continue;
+            };
+            if kindle || waits && self.burns_out(i) {
                 self.feed(i, Stack::new(Item::COAL, EMBERS));
             }
         }
@@ -562,6 +566,12 @@ impl GameWorld {
                 self.complete(station);
             }
         }
+    }
+
+    /// Догорает ли в этой горелке последний уголёк.
+    fn burns_out(&self, i: usize) -> bool {
+        matches!(&self.buildings[i].work, Work::Burner(burner)
+            if burner.fuel.is_empty() && burner.left < LAST_EMBER)
     }
 
     /// Есть ли эта вещь хоть у одного живого котика.
