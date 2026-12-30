@@ -12,8 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Port, Purse,
-        Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
+        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, KnockStage, Player,
+        Port, Purse, Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
     },
     worldgen::{Cell, World},
 };
@@ -834,12 +834,38 @@ fn a_game_from_another_land_finds_its_way_to_the_story() {
         let mut world = GameWorld::new(4242, land, PLAYER);
         assert_eq!((world.course(), world.can_fly(home)), (Some(home), true));
         let seen = world.sighting(Biome::Meadow);
-        assert!(seen.is_known && seen.story.contains("кто-то стучит"));
+        assert!(seen.is_known && seen.story.contains("Там Большое дерево"));
         world.bell_only = true;
         assert!(!world.can_fly(home), "в Godot её нет");
     }
+    let mut world = from_bones(Biome::Meadow, KnockStage::Quiet);
+    assert!(world.land.has_yard);
+    let call = "Колокольчик у Большого дерева зазвонил сам";
+    let told = first_evening(&mut world);
+    assert!(told.iter().any(|line| line.starts_with(call)), "{told:?}");
+    // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
+    let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
+    assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
+}
+
+/// Игру начали в Костяном краю, дошли там до этого места истории — и улетели.
+fn from_bones(to: Biome, stage: KnockStage) -> GameWorld {
     let mut world = prepare_yard(GameWorld::new(4242, Biome::Bones, PLAYER));
-    assert_eq!(world.course_words()[0], "Летим в «Мурград»");
+    if to == Biome::Meadow {
+        assert_eq!(world.course_words()[0], "Летим в «Мурград»");
+    } else {
+        // Здесь котик уже бывал, а дома ещё нет.
+        world.voyage.visited.push(to);
+        world.set_course(to);
+    }
+    if stage > KnockStage::Quiet {
+        // Первый вечер прошёл ещё в Костяном краю.
+        let is_call = |line: &String| line.starts_with("Под лапами кто-то стучит");
+        assert!(first_evening(&mut world).iter().any(is_call));
+        assert_eq!(world.knock.stage, KnockStage::Called);
+        (world.clock.day, world.clock.time) = (world.clock.day + 1, 0.3);
+        world.knock.stage = stage;
+    }
     let store = chest(&mut world, 1);
     let list = world.voyage.cargo.iter().map(|line| (line.item, line.need));
     let list: Vec<_> = list.collect();
@@ -851,20 +877,45 @@ fn a_game_from_another_land_finds_its_way_to_the_story() {
     live(&mut world, 4.1);
     beside_the_hatch(&mut world);
     fly(&mut world);
-    assert_eq!(world.land.biome, Biome::Meadow);
-    assert!(world.land.has_yard && world.voyage.visited.contains(&Biome::Bones));
+    assert_eq!(world.land.biome, to);
+    assert!(world.voyage.visited.contains(&Biome::Bones));
+    world
+}
 
+/// Что говорит первый вечер.
+fn first_evening(world: &mut GameWorld) -> Vec<String> {
     world.clock.time = DUSK_START;
     let mut told = Vec::new();
     for _ in 0..180 {
-        live(&mut world, STEP);
+        live(world, STEP);
         told.append(&mut world.said);
     }
-    let call = "Колокольчик у Большого дерева зазвонил сам";
-    assert!(told.iter().any(|line| line.starts_with(call)), "{told:?}");
-    // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
-    let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
-    assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
+    told
+}
+
+/// Стук услышали в другом краю, а дома история идёт дальше: зовёт уже колокольчик, и подарок ждёт под ним.
+#[test]
+fn the_story_goes_on_at_home_from_the_same_place() {
+    let mut called = from_bones(Biome::Meadow, KnockStage::Called);
+    let told = first_evening(&mut called);
+    let again = "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик";
+    assert!(told.iter().any(|line| line.starts_with(again)), "{told:?}");
+    assert_eq!(called.bell_hint(), Some("[E] — ответить на стук"));
+
+    let mut gift = from_bones(Biome::Meadow, KnockStage::Gift);
+    assert!(!gift.clock.is_night());
+    live(&mut gift, 1.);
+    assert_eq!(gift.knock.stage, KnockStage::Gift);
+    assert_eq!(gift.bell_hint(), Some("[E] — взять подарок снизу"));
+
+    // Росток уже взят — второго не будет ни дома, ни в другом краю.
+    for land in [Biome::Meadow, Biome::Snow] {
+        let mut done = from_bones(land, KnockStage::Done);
+        let told = first_evening(&mut done);
+        let is_quiet = told.iter().all(|line| !line.contains("стуч"));
+        assert!(is_quiet, "{told:?}");
+        assert_eq!(done.knock.stage, KnockStage::Done);
+    }
 }
 
 #[test]

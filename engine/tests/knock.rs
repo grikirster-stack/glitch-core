@@ -48,18 +48,23 @@ struct Evening {
 impl Evening {
     /// Котик у колокольчика, до сумерек секунда.
     fn new() -> Self {
-        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        let mut evening = Self::in_land(Biome::Meadow);
+        evening.come_to_bell();
+        evening
+    }
+
+    /// Игру начали в этом краю, и котик ещё там, где вышел.
+    fn in_land(land: Biome) -> Self {
+        let mut world = GameWorld::new(31337, land, PLAYER);
         world.sower.nick = "Мура".into();
         world.bag.slots.fill(Stack::EMPTY);
         world.clock.time = DUSK_START - 0.0001;
-        let mut evening = Self {
+        Self {
             world,
             said: Vec::new(),
             heard: Vec::new(),
             sways: 0,
-        };
-        evening.come_to_bell();
-        evening
+        }
     }
 
     fn come_to_bell(&mut self) {
@@ -324,37 +329,136 @@ fn a_cat_far_from_home_hears_the_knock_under_its_paws() {
     assert!(at.distance_to(yard::bell_center(camp)) > 1000.);
 }
 
-/// Игру начали не в Мурграде. Стучат не здесь, и первые вечера котик слышит где.
+/// Игру начали не в Мурграде. Двора с колокольчиком здесь нет, а история та же: стучат из-под земли, отвечают лапой, и
+/// подарок ждёт там, где отвечали.
 #[test]
-fn another_land_says_where_the_story_is() {
-    let words = "А в краю «Мурград» кто-то стучит";
-    let mut evening = Evening::new();
-    evening.world = GameWorld::new(31337, Biome::Bones, PLAYER);
-    evening.world.clock.time = DUSK_START - 0.0001;
-    evening.live(9.);
-    assert_eq!(evening.times(words), 1);
-    evening.next_evening();
-    assert_eq!(evening.times(words), 1);
-    // Сколько раз сказали, мир помнит и после загрузки.
-    let data = evening.world.save();
-    evening.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
-    for times in [1, 0, 0] {
-        evening.next_evening();
-        assert_eq!(evening.times(words), times);
-    }
-    assert!(evening.heard.is_empty() && evening.world.knock.stage == Stage::Quiet);
+fn the_knock_comes_to_whatever_land_the_game_started_in() {
+    for land in Biome::ALL.into_iter().skip(1) {
+        let at = land.id();
+        let mut evening = Evening::in_land(land);
+        evening.live(6.);
+        assert_eq!(evening.world.knock.stage, Stage::Called, "{at}");
+        let bell = [Sound::KnockDing, Sound::KnockDong].map(|sound| evening.count(sound));
+        let below = [Sound::KnockDeep, Sound::KnockPurr].map(|sound| evening.count(sound));
+        assert_eq!((bell, below), ([0, 0], [2, 1]), "{at}: звенеть нечему");
+        assert!(evening.has("Под лапами кто-то стучит"), "{at}");
+        assert_eq!(
+            evening.times("Постучи лапой там, где светится земля"),
+            1,
+            "{at}"
+        );
+        let spot = evening.world.knock_spot().expect(at);
+        assert_eq!(evening.world.spot_hint(), "[E] — постучать в ответ", "{at}");
+        let card = evening.world.now(false).unwrap();
+        let place = Some(center((spot.x, spot.y)));
+        assert_eq!((card.text.as_str(), card.at), ("Ответь на стук", place));
 
-    // В Godot об этом молчат. Молчим и мы, если котик в Мурграде уже был или спит глубоко в шахте.
+        evening.forget();
+        assert_eq!(evening.press(), None);
+        evening.live(8.);
+        assert_eq!(evening.world.knock.stage, Stage::Answered, "{at}");
+        // Соседа здесь нет: куда идти дальше, говорит сама лента.
+        assert!(evening.has("Тебя услышали!"), "{at}");
+        assert!(evening.has("Про этот стук написано в дневнике"), "{at}");
+        assert_eq!(evening.sways, 0, "{at}");
+        assert!(evening.world.diary_terminal().is_some(), "{at}");
+        assert!(evening.talk(ELDER).starts_with("Две короткие"), "{at}");
+
+        evening.dawn();
+        assert!(
+            evening.has("Там, где вчера стучали, что-то светится"),
+            "{at}"
+        );
+        assert_eq!(evening.world.knock_spot(), Some(spot), "{at}");
+        assert_eq!(evening.world.spot_hint(), "[E] — взять подарок снизу");
+        assert!(evening.world.has_knock_gift() && evening.world.knock_waits());
+        evening.world.hero.teleport(center((spot.x, spot.y)));
+        evening.press();
+        assert_eq!(evening.world.bag.count_of(Item::LIGHT_BUD), 1, "{at}");
+        assert_eq!(evening.world.knock.stage, Stage::Done, "{at}");
+        assert!(evening.has("громче всего стучат у Большого дерева"), "{at}");
+        assert!(!evening.world.has_knock_gift() && evening.world.knock_spot().is_none());
+
+        // Дальше по вечерам стучат тихонько и молча.
+        evening.next_evening();
+        assert_eq!((evening.count(Sound::KnockPurr), evening.sways), (1, 0));
+        assert!(!evening.has("стучит") && !evening.has("стучат"), "{at}");
+    }
+}
+
+/// В Godot в чужом краю молчат. Молчим и мы, если котик дома уже был или спит глубоко в шахте.
+#[test]
+fn another_land_is_quiet_when_the_story_lives_elsewhere() {
     let quiet: [fn(&mut Evening); 3] = [
         |evening| evening.world.bell_only = true,
         |evening| evening.world.voyage.visited.push(Biome::Meadow),
         |evening| evening.go_down(20),
     ];
     for prepare in quiet {
-        evening.world = GameWorld::new(31337, Biome::Bones, PLAYER);
+        let mut evening = Evening::in_land(Biome::Bones);
         prepare(&mut evening);
         evening.next_evening();
-        assert!(!evening.has("стучит"));
+        assert!(evening.heard.is_empty() && evening.said.is_empty());
+        assert_eq!(evening.world.knock.stage, Stage::Quiet);
+    }
+}
+
+/// За ночь на месте ответа поставили сундук, а потом вырыли яму: подарок ждёт рядом, на твёрдой земле. Где он, помнит
+/// и файл.
+#[test]
+fn the_gift_finds_itself_a_free_place() {
+    let mut evening = Evening::in_land(Biome::Bones);
+    evening.live(6.);
+    let spot = evening.world.knock_spot().unwrap();
+    evening.press();
+    evening.live(8.);
+    let data = evening.world.save();
+    evening.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+    evening.world.build(Machine::Chest, spot).unwrap();
+    evening.dawn();
+    evening.live(1.);
+    let beside = evening.world.knock_spot().unwrap();
+    assert!(beside != spot && (beside.x - spot.x).abs() <= 3 && beside.y == spot.y);
+
+    for down in 1..=3 {
+        evening
+            .world
+            .set_tile(beside.x, beside.y + down, Tile::AIR.0);
+    }
+    evening.live(1.);
+    let deeper = evening.world.knock_spot().unwrap();
+    assert_eq!((deeper.x, deeper.y), (beside.x, beside.y + 3));
+    evening.world.hero.teleport(center((deeper.x, deeper.y)));
+    evening.press();
+    assert_eq!(evening.world.bag.count_of(Item::LIGHT_BUD), 1);
+}
+
+/// Большое дерево разобрали, и колокольчика больше нет, а снизу стучат всё равно. В Godot без двора молчат.
+#[test]
+fn without_the_big_tree_they_knock_from_the_ground() {
+    for is_godot in [false, true] {
+        let mut evening = Evening::new();
+        let Cell { x, y } = evening.world.land.camp;
+        for (right, up) in (-16..=20).flat_map(|right| (1..=24).map(move |up| (right, up))) {
+            evening.world.set_tile(x + right, y - up, Tile::AIR.0);
+        }
+        assert!(!evening.world.yard_stands());
+        evening.world.bell_only = is_godot;
+        evening.live(6.);
+        if is_godot {
+            assert_eq!(evening.world.knock.stage, Stage::Quiet);
+            continue;
+        }
+        assert!(evening.has("Под лапами кто-то стучит") && evening.count(Sound::KnockDing) == 0);
+        let spot = evening.world.knock_spot().unwrap();
+        evening.press();
+        evening.live(8.);
+        evening.dawn();
+        assert_eq!(evening.world.knock_spot(), Some(spot));
+        evening.world.hero.teleport(center((spot.x, spot.y)));
+        evening.forget();
+        evening.press();
+        assert!(evening.has("Кому-то там понравилось"), "дом уже здесь");
     }
 }
 

@@ -69,7 +69,7 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
     match step {
         StoryStep::Knock => "услышал стук снизу",
         StoryStep::Answer => "ответил на стук",
-        StoryStep::Gift => "взял росток из-под колокольчика",
+        StoryStep::Gift => "взял росток, подарок снизу",
         StoryStep::Lamp => "мигнул лампой — и снизу ответили",
         StoryStep::Boom => "бабахнул — и снизу повторили",
         StoryStep::Glint => "посветил на озеро — лапа ловила зайчика",

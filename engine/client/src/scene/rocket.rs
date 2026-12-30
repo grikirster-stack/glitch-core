@@ -97,6 +97,8 @@ pub(super) mod tests {
     /// Загруженный котолёт на ровном дворе, рядом ядро со всеми дугами, котик у корпуса.
     pub(in crate::scene) fn launchpad() -> Scene {
         let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        // Двор с Большим деревом срыт, и в ту же ночь стучали бы из-под земли. Сценарий не о стуке.
+        world.bell_only = true;
         let floor = i32::from(world.land.surface[HOME as usize]);
         for x in HOME - 30..=HOME + 30 {
             for y in 0..floor {
