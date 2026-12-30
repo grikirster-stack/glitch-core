@@ -342,6 +342,11 @@ impl GameWorld {
     pub(super) fn step_loot(&mut self, count: usize) {
         // Вещь, что ждала другого игрока сервера, в своей игре берёт любой.
         let is_shared = self.players() > 1;
+        let owners = self.loot[..count].iter().map(|thing| {
+            let owner = thing.waits_for().filter(|_| is_shared)?;
+            self.loot_owners(owner, thing.kept_for != 0)
+        });
+        let owners: Vec<Option<Vec<i64>>> = owners.collect();
         let Self {
             loot,
             drops,
@@ -361,8 +366,7 @@ impl GameWorld {
             traits,
         };
         let mut takers = takers(own, mates);
-        for thing in &mut loot[..count] {
-            let owner = thing.waits_for().filter(|_| is_shared);
+        for (thing, owners) in loot[..count].iter_mut().zip(&owners) {
             let lone = thing.bag.is_empty();
             let mut sack = core::mem::take(&mut thing.bag);
             if lone {
@@ -371,7 +375,7 @@ impl GameWorld {
             drops.step_sack(
                 &mut thing.drop,
                 &mut sack,
-                owner,
+                owners.as_deref(),
                 catalog,
                 cells,
                 &mut takers,

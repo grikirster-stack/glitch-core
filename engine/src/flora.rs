@@ -4,6 +4,7 @@
 //! Рисунок и цвет опадающих лепестков зависят от ДНК посадившего.
 
 mod fir;
+mod hold;
 mod palm;
 mod petals;
 mod squirrel;
@@ -56,6 +57,8 @@ pub struct Flora {
     bush: Rc<Image>,
     palm: palm::Palm,
     vines: [Rc<Image>; 3],
+    /// Лапы елей до лиан, со сдвигом лианы от ствола. Рисуем, когда такую ель увидели.
+    paws: RefCell<Vec<(Tree, i32, Rc<Image>)>>,
 }
 
 /// Растение, которое рисуем. Корень — в начале координат холста.
@@ -119,6 +122,7 @@ impl Flora {
             palm: palm::Palm::new(atlas),
             vines: [tree::Vine::Flower, tree::Vine::Orange, tree::Vine::Leaf]
                 .map(|kind| Rc::new(tree::vine(kind))),
+            paws: RefCell::default(),
         }
     }
 
@@ -157,7 +161,7 @@ impl Flora {
             Stage::Grown => (),
         }
         match plant.kind {
-            Palm => self.palm.draw(canvas, plant),
+            Palm => self.palm.draw(canvas, plant, false),
             Bush => self.draw_bush(canvas, plant),
             Wheat => wheat(canvas, plant),
             Nest => nest(canvas, plant),
@@ -176,7 +180,7 @@ impl Flora {
         shadow(canvas, plant, width(plant.kind) * 14. * size);
         let wood;
         let (corner, trunk, crown, bare) = if plant.kind == PlantKind::Palm {
-            let (corner, trunk, crown) = self.palm.parts(plant.dna);
+            let (corner, trunk, crown) = self.palm.parts(plant.dna, false);
             (corner, trunk, crown, trunk.height)
         } else {
             wood = self.wood(Tree::of(plant), plant.dna);
@@ -314,10 +318,19 @@ impl Flora {
         }
     }
 
-    /// Лиана от верхней точки вниз на `cells` клеток. Низ чуть качается.
-    pub fn vine(&self, canvas: &mut Canvas, top: Vec2, cells: i32, number: usize, time: f64) {
+    /// Лиана от верхней точки вниз на `cells` клеток. С дерева она начинается на `rise` точек выше, у самой
+    /// [кроны](Self::hold). Низ чуть качается.
+    pub fn vine(
+        &self,
+        canvas: &mut Canvas,
+        top: Vec2,
+        (rise, cells): (f64, i32),
+        number: usize,
+        time: f64,
+    ) {
         let image = &self.vines[number % self.vines.len()];
-        let length = f64::from(cells) * 16. - 2.;
+        let top = top.offset(0., -rise);
+        let length = rise + f64::from(cells) * 16. - 2.;
         let swing = sin(time * 1.6 + number as f64);
         let mut y = 0.;
         while y < length {

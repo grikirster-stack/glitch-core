@@ -51,6 +51,7 @@ impl GameWorld {
         self.open_to_friends(chat);
         self.warden = Warden::Alone;
         self.adopt_chests();
+        self.adopt_owners();
     }
 
     /// Больше никого не ждём: кто ещё играл, уходит.
@@ -76,6 +77,7 @@ impl GameWorld {
         }
         self.share_turn();
         self.open_to_friends(Mode::default());
+        self.expect_owner(uid);
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
         mate.traits = self.rules.change(mate.traits);
@@ -86,6 +88,8 @@ impl GameWorld {
         }
         let who = self.mates.len() - 1;
         self.as_cat(who, |world| world.step_in(known));
+        // Пока мир спал, проверить сроки было некому.
+        self.sweep_farms();
         who
     }
 
@@ -150,6 +154,7 @@ impl GameWorld {
             (is_kept || !world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
+        self.see_owner(uid);
         // Новости этого шага называют котиков по местам, а места сдвинутся.
         self.forget_news();
         self.drops.events.clear();
@@ -191,13 +196,21 @@ impl GameWorld {
         Some(entry)
     }
 
-    /// Как зовут котика, который ждёт своего игрока. Пусто — такого нет.
+    /// Запись котика, который ждёт своего игрока.
+    fn parked(&self, uid: i64) -> Option<&Variant> {
+        let mut players = rows(self.rest.get(PLAYERS)).iter();
+        let found = players.find(|(key, _)| key.as_int() == Some(uid));
+        found.map(|(_, entry)| entry)
+    }
+
+    /// Как его зовут. Пусто — такого нет.
     pub(super) fn parked_nick(&self, uid: i64) -> &str {
-        let players = rows(self.rest.get(PLAYERS)).iter();
-        let entry = players
-            .into_iter()
-            .find(|(key, _)| key.as_int() == Some(uid));
-        entry.map_or("", |(_, entry)| entry.text("nick", ""))
+        self.parked(uid).map_or("", |entry| entry.text("nick", ""))
+    }
+
+    /// Когда он ушёл, секунды Unix. `None` — такого нет, или отметки ещё не ставили.
+    pub(super) fn left_at(&self, uid: i64) -> Option<i64> {
+        self.parked(uid).map(home::left).filter(|&at| at > 0)
     }
 
     /// Кто ждёт своего игрока, летит в новый край вместе со всеми. Его двор остаётся в прежнем.

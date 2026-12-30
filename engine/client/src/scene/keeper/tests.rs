@@ -374,6 +374,7 @@ fn he_speaks_the_players_language_in_every_world() {
         "копает в своей шахте",
         "рубит дерево",
         "засевает гелем пустоты своей шахты",
+        "берёт блоки из ничьего сундука",
         "чинит и строит",
         "несёт находки в сундук",
         "ждёт блоки: нужных в сундуке нет",
@@ -400,6 +401,8 @@ fn he_speaks_the_players_language_in_every_world() {
         event("own", "", 2),
         event("mine", "", 2),
         event("gift", "Tim", 12),
+        event("free", "Tim", 3),
+        event("free", "", 3),
     ];
     span.set("ev", events.into_iter().collect::<Variant>());
     let mut file = Variant::Nil;
@@ -407,7 +410,7 @@ fn he_speaks_the_players_language_in_every_world() {
     let chronicle = Chronicle::read(Some(&file));
     let pages: Vec<_> = chronicle.pages("Пончик", false).collect();
     assert_eq!(pages.len(), 1);
-    assert_eq!(pages[0].1.len(), 5, "{pages:?}");
+    assert_eq!(pages[0].1.len(), 7, "{pages:?}");
     said.extend(pages.into_iter().flat_map(|(_, events)| events));
 
     for code in LANGUAGES {

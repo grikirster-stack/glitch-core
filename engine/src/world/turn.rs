@@ -69,6 +69,8 @@ impl GameWorld {
     pub fn take_turn(&mut self, turn: &Turn) -> Vec<(usize, Command, Outcome)> {
         self.unix = turn.unix;
         self.outbox.clear();
+        // О том, что узнали на этом ходу, скажем на следующем: вошедший слышит мир только с него.
+        let freed = self.take_untold();
         for crossing in &turn.crossings {
             match crossing {
                 Crossing::Join(guest) => drop(self.join(Guest::clone(guest))),
@@ -94,6 +96,7 @@ impl GameWorld {
                 _ => {}
             }
         }
+        self.tell_freed(freed);
         self.tell_cargo();
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
         let deeds = turn.deeds.iter().filter(|(who, _)| *who < self.players());

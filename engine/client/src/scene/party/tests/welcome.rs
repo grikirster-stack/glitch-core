@@ -27,12 +27,12 @@ fn place(world: &mut GameWorld, kind: Machine) {
     assert!(stands, "{kind:?} не поставить");
 }
 
-/// «Резиновый лес», где котик `me` построил двор и ушёл, каким он стал через сутки.
-fn forest(me: mur_glitch_core::world::Guest) -> GameWorld {
+/// «Резиновый лес», где котик `me` построил двор и ушёл, каким он стал через столько дней.
+fn forest(me: mur_glitch_core::world::Guest, days: i64) -> GameWorld {
     let player = me.player;
     let uid = me.uid;
     let mut world = found(FOREST, "Резиновый лес");
-    world.unix = NOW - DAY;
+    world.unix = NOW - days * DAY;
     world.open_to_guests(Mode::Text);
     let who = world.join(me);
     world.pass_turn(who);
@@ -76,7 +76,7 @@ fn forest(me: mur_glitch_core::world::Guest) -> GameWorld {
     world.title = "Резиновый лес".into();
     world.unix = NOW;
     world.open_to_guests(Mode::Text);
-    world.come_back(DAY as f64, false).unwrap();
+    world.come_back((days * DAY) as f64, false).unwrap();
     world
 }
 
@@ -89,15 +89,16 @@ struct Return {
 
 impl Return {
     fn new(name: &str) -> Self {
-        Self::with(name, |_| ())
+        Self::with(name, 1, |_| ())
     }
 
-    fn with(name: &str, set_up: impl FnOnce(&mut App)) -> Self {
+    /// Он вернулся через столько дней.
+    fn with(name: &str, days: i64, set_up: impl FnOnce(&mut App)) -> Self {
         let ether = Ether::new(Air::default());
         let mut cat = Player::new(name, "Мура");
         set_up(&mut cat.app);
         let me = cat.app.me();
-        let server = Server::new(&ether, HOME, forest(me));
+        let server = Server::new(&ether, HOME, forest(me, days));
         cat.app.knock_over(ether.wire(2), Ether::address(HOME));
         let mut all = Self { ether, server, cat };
         all.live(120);
@@ -165,21 +166,43 @@ fn the_card_speaks_the_language_of_the_one_who_came_back() {
     };
     let screens = [(Device::Keys, desk), (Device::Touch, phone)];
     let languages = ["en", "es", "pt", "id", "tr"].into_iter();
-    for (code, (device, screen)) in languages.zip(screens.into_iter().cycle()) {
-        let mut all = Return::with("welcome-words", |app| {
+    // Через день — о том, что наработал двор, а через сто один — о том, что он стал общим.
+    let farms = [(1, "125"), (101, "100")];
+    let looks = languages.zip(screens.into_iter().cycle());
+    for ((code, (device, screen)), (days, number)) in
+        looks.flat_map(|look| farms.map(|farm| (look, farm)))
+    {
+        let mut all = Return::with("welcome-words", days, |app| {
             app.profile.language = code.into();
             app.home = device;
             app.fit(screen);
             app.play_with(device);
         });
-        let hello = gone(Lang::from_code(code), DAY);
+        let hello = gone(Lang::from_code(code), days * DAY);
         let shown = all.shown();
         // Карточка рисуется поверх игры, поэтому её строки — последние.
         let card = shown.iter().rposition(|line| hello.contains(line.as_str()));
         let card = shown[card.expect("приветствие")..].join(" ");
         let is_russian = |letter: char| matches!(letter, 'А'..='я' | 'Ё' | 'ё');
         assert!(!card.contains(is_russian), "{code} {device:?}: {card}");
-        assert!(card.contains("125") && card.contains('9'), "{code}: {card}");
+        assert!(card.contains(number), "{code}: {card}");
+    }
+}
+
+#[test]
+fn a_cat_back_too_late_reads_that_its_farm_is_everyones_now() {
+    let mut all = Return::with("welcome-late", 101, |_| ());
+    let label = all.shown().join(" ");
+    for words in [
+        "Тебя не было 101 дн.",
+        "твоё хозяйство стало общим",
+        "Герой и рюкзак — на месте.",
+    ] {
+        assert!(label.contains(words), "{words}: {label}");
+    }
+    assert!(!label.contains("В сундуках прибавилось"), "{label}");
+    if let Some(save) = camera() {
+        save(&mut all.cat, "welcome-late");
     }
 }
 
@@ -200,7 +223,7 @@ fn frames_of_the_return() {
 fn a_newcomer_on_the_same_server_sees_no_card() {
     let ether = Ether::new(Air::default());
     let mut owner = Player::new("welcome-owner", "Мура");
-    let world = forest(owner.app.me());
+    let world = forest(owner.app.me(), 1);
     let mut server = Server::new(&ether, HOME, world);
     let mut cat = Player::new("welcome-new", "Пушок");
     assert_eq!(cat.app.me().player.skills, Skills(0));
