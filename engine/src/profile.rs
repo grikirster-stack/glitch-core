@@ -17,6 +17,7 @@ use crate::{
     echo::song::Song,
     godot::{ConfigFile, Variant},
     keymap::Keymap,
+    passport::Passport,
     scheme::{self, Scheme},
     terrain::{Biome, Lands},
     world::FirstRuns,
@@ -124,6 +125,8 @@ pub struct Profile {
     pub grove: Song,
     /// Роща из своего мира. Рощу друга, у которого котик был в гостях, помним, только пока своей нет.
     pub grove_home: bool,
+    /// Штампы миров на серверах и звёздочки за помощь их соседям.
+    pub passport: Passport,
 }
 
 impl Profile {
@@ -347,6 +350,7 @@ impl Profile {
             grove_home: config
                 .get("story", "grove")
                 .is_some_and(|grove| grove.flag("home", false)),
+            passport: Passport::read(config),
         }
     }
 }

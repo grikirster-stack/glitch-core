@@ -19,8 +19,8 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
-pub(crate) use worlds_list::remember as remember_worlds;
 use worlds_list::Worlds;
+pub(crate) use worlds_list::{our_worlds, remember as remember_worlds};
 
 /// Миров на странице. Дома столько разом и не откроют.
 const ROWS: usize = 4;
@@ -112,6 +112,8 @@ pub(crate) struct Lobby {
     remainder: u32,
     /// Тайна профиля: с ней стучимся, чтобы хозяин мира узнал своего котика.
     pub secret: u64,
+    /// Паспорт котика: где он уже был, видно на карточках «Наших миров».
+    pub pass: worlds_list::Pass,
 }
 
 /// Почему в мир не попали или больше в нём не играем.
@@ -231,7 +233,7 @@ impl Lobby {
             let mut spots: Vec<_> = worlds
                 .range()
                 .enumerate()
-                .map(|(row, i)| (Spot::Card(i), (38, 60 + row as i32 * 55, 564, 52), ""))
+                .map(|(row, i)| (Spot::Card(i), (38, 66 + row as i32 * 55, 564, 52), ""))
                 .collect();
             spots.push((Spot::ServerAddress, (16, 15, 145, 28), "По адресу"));
             if worlds.page > 0 {
@@ -635,6 +637,8 @@ impl Lobby {
                 let page = format!("{} / {}", worlds.page + 1, worlds.pages());
                 c.label(543, 32, 1, &page, LIGHT);
             }
+            let line = worlds.passport_line(&self.pass);
+            tell(c, 47, &lang.shown(&line), GOLD);
         } else if found.is_empty() {
             const WAITING: [&str; 6] = [
                 "Ищем миры рядом. Нужна одна сеть Wi-Fi на всех.",
@@ -674,7 +678,7 @@ impl Lobby {
             match spot {
                 Spot::Card(i) => {
                     if let Some(worlds) = &self.worlds {
-                        worlds.draw_card(i, c, rect, on, held);
+                        worlds.draw_card(i, c, rect, &self.pass, on, held);
                     }
                 }
                 Spot::World(i) => {

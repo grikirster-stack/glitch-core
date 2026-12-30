@@ -198,7 +198,7 @@ fn cards_follow_the_rules_fit_the_screen_and_give_back_the_lobby() {
     lobby.draw(&mut Canvas::new(&mut dots, (640, 360)), false, None, false);
     // Жёлтая нитка-солнце на первой открытке, ряд 1, столбец 25.
     assert_eq!(
-        dots[(60 + 5 + 3) * 640 + 38 + 7 + 25 * 3] & 0xffffff,
+        dots[(66 + 5 + 3) * 640 + 38 + 7 + 25 * 3] & 0xffffff,
         0xf2d03b
     );
     assert_eq!(lobby.press(Spot::Back), None);
@@ -364,6 +364,7 @@ fn a_list_postcard_accepts_only_fourteen_rows_of_palette_dots() {
     card.draw(
         &mut Canvas::new(&mut pixels, (640, 360)),
         (38, 60, 564, 52),
+        &Pass::default(),
         false,
         false,
     );
@@ -418,6 +419,76 @@ fn the_postcard_page_translates_status_but_leaves_names_alone() {
             assert!(text::width(lang.text(key), 1) < wide - 6, "{code}: {key}");
         }
     }
+}
+
+/// Где котик был, на карточке штемпель, а помог соседу — на нём звёздочка. Слова до штемпеля не доходят ни на одном
+/// языке, и строка паспорта помещается над карточками.
+#[test]
+fn a_visited_world_has_a_stamp_on_its_card() {
+    let day = 1_798_502_400; // 29 декабря, полночь по Гринвичу.
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    let draw = |lobby: &Lobby, code: &str| {
+        let mut dots = vec![0; 640 * 360];
+        let mut canvas = Canvas::new(&mut dots, (640, 360));
+        canvas.lang = Lang::from_code(code);
+        let words = text::shown(|| lobby.draw(&mut canvas, false, None, false));
+        (dots, words)
+    };
+    let (empty, words) = draw(&lobby, "ru");
+    assert!(words.iter().any(|line| line.starts_with("Паспорт пуст")));
+
+    lobby.pass.zone = -3600;
+    let passport = &mut lobby.pass.passport;
+    assert!(passport.stamp("murgrad", day) && passport.stamp("kosmosklon", day));
+    assert!(passport.help("kosmosklon", day));
+    let (stamped, words) = draw(&lobby, "ru");
+    let line = "Паспорт: штампов 2 из 4. Облети все миры!";
+    assert!(words.iter().any(|known| known == line), "{words:?}");
+    // День на штемпеле — по часам устройства: к западу от Гринвича ещё двадцать восьмое.
+    let letters: String = words
+        .iter()
+        .filter(|word| word.len() == 1)
+        .cloned()
+        .collect();
+    assert_eq!(letters, "28.1228.12");
+    let changed = |row: i32| {
+        let (left, top) = (602 - stamp::WIDE, 66 + row * 55);
+        let dots = (top..top + 52).flat_map(|y| (left..602).map(move |x| (y * 640 + x) as usize));
+        dots.filter(|&i| empty[i] != stamped[i]).count()
+    };
+    assert!(changed(0) > 800 && changed(1) > changed(0));
+    assert_eq!([2, 3].map(changed), [0, 0], "там котик ещё не был");
+    for code in crate::title::languages::LANGUAGES {
+        let (_, words) = draw(&lobby, code);
+        let line = words
+            .iter()
+            .find(|line| line.contains('2') && line.contains('4'));
+        let line = line.unwrap_or_else(|| panic!("{code}: {words:?}"));
+        assert!(!crate::title::languages::russian(line), "{code}: {line}");
+        assert!(text::width(line, 1) <= 636, "{code}: {line}");
+    }
+}
+
+/// Штампы собирают по тем мирам, что видно в меню: наши четыре, новые из файла канала или список взрослого.
+#[test]
+fn the_passport_counts_the_worlds_of_the_menu() {
+    let folder = std::env::temp_dir().join(format!("mur-stamps-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let ids = |folder: &Path| our_worlds(folder).into_iter().map(|(id, _)| id);
+    let ours = ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"];
+    assert!(ids(&folder).eq(ours));
+    let nova = r#"[{"id": "nova", "title": "Нова", "addr": "127.0.0.1:7"}]"#;
+    let news = Variant::from_json(nova).unwrap();
+    remember(&folder, news.as_array().unwrap()).unwrap();
+    assert!(ids(&folder).eq(ours.into_iter().chain(["nova"])));
+    let own = format!(r#"{{"format": "{FORMAT}", "worlds": {nova}}}"#);
+    fs::write(folder.join(LIST), own).unwrap();
+    assert_eq!(our_worlds(&folder), [("nova".into(), "Нова".into())]);
+    fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

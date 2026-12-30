@@ -23,7 +23,7 @@ use crate::{
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
-pub(crate) use lobby::remember_worlds;
+pub(crate) use lobby::{our_worlds, remember_worlds};
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,
@@ -922,6 +922,8 @@ impl App {
         let recent = self.profile.recent_ips.first().cloned();
         let mut lobby = Lobby::open(end, recent, &self.worlds);
         lobby.knows_rules = self.profile.knows_rules;
+        lobby.pass.passport = self.profile.passport.clone();
+        lobby.pass.zone = self.zone;
         if let Some(menu) = &mut self.menu {
             (menu.lobby, menu.warning) = (Some(lobby), None);
         }

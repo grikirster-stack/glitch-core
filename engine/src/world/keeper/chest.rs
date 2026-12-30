@@ -324,6 +324,12 @@ impl GameWorld {
         }
     }
 
+    /// Сколько нужных блоков принёс соседу этот котик, если верить хронике. Прибавилось — звёздочка в
+    /// [паспорт](crate::passport).
+    pub fn gifts_to_keeper(&self) -> i64 {
+        self.chronicle.gifts_of(&self.sower.nick)
+    }
+
     /// Котик, чей ход, поставил на последнем шаге блоки. На клетках построек соседа тот запомнит, чьи они (`note_block`).
     pub fn note_blocks(&mut self) {
         let Some(i) = self.keeper_post() else {
