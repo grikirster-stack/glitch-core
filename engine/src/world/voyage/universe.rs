@@ -283,6 +283,7 @@ impl GameWorld {
         let Some(who) = self.seat_of(traveler.uid) else {
             return;
         };
+        self.find_lost_letter();
         let from = self.port_name(traveler.from.into());
         self.as_cat(who, |world| {
             let nick = world.shown_nick();

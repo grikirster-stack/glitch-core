@@ -223,10 +223,17 @@ impl GameWorld {
                 self.voyage.events.push(VoyageEvent::Dressed);
             }
             self.find_lost_letter();
-            if let Some(Page::Letter { land, .. }) = self.next_letter() {
-                self.voyage.events.push(VoyageEvent::Letter(land));
-            }
+            let letter = self.letter_event();
+            self.voyage.events.extend(letter);
             self.hear(Sound::Place, -2.0, 0.6);
+        }
+    }
+
+    /// Ждёт ли в этом краю письмо Первой семёрки: о нём говорят на посадке.
+    pub fn letter_event(&self) -> Option<VoyageEvent> {
+        match self.next_letter()? {
+            Page::Letter { land, .. } => Some(VoyageEvent::Letter(land)),
+            Page::Chapter(_) => None,
         }
     }
 
