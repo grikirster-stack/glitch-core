@@ -322,6 +322,15 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 (Deed::Load, Work::Press(_)) => Some("положить волокно"),
                 (Deed::Load, _) => Some("положить"),
                 (_, Work::Oven(_) | Work::Cauldron(_)) => kitchen::deed(world, building),
+                (_, Work::Burner(burner)) => {
+                    let feeds = burner.burns(world.bag.selected_stack().item);
+                    let kindles = burner.is_out() && world.bag.count_of(Item::COAL) > 0;
+                    match (feeds, burner.is_out()) {
+                        (true, false) => Some("подбросить"),
+                        _ if feeds || kindles => Some("растопить"),
+                        _ => None,
+                    }
+                }
                 _ if building.kind == Machine::Pylon => cable::deed(world, target.cell),
                 _ => farm::deed(world, i),
             }
@@ -422,6 +431,9 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
             });
         }
         _ => (),
+    }
+    if let Work::Burner(burner) = &world.buildings[i].work {
+        return burner.is_out().then(|| "Горелка ждёт топлива".into());
     }
     let farm = farm::status(world, i).or_else(|| crew::status(world, i));
     let farm = farm.or_else(|| super::echo::piano(world, i));

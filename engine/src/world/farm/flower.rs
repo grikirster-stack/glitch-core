@@ -186,8 +186,12 @@ impl GameWorld {
             return;
         }
         if bud.bloom == 0 {
+            let is_new = bud.grow <= 0.0;
             if self.shine_on(i, bud, STEP) {
                 self.hear_at(cell, Sound::Pickup, -8.0, 1.5);
+            }
+            if is_new && bud.grow > 0.0 {
+                self.greet_sprout(i);
             }
         } else if !bud.seen && tick(&mut bud.wait, GUEST_PERIOD) {
             let owner = self.owner(i);

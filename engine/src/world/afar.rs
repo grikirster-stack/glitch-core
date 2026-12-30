@@ -65,6 +65,8 @@ const REPLIED: &str = "Звезда повторила твой стук! Теп
 const NEIGHBOUR_CALLS: &str = "Это не снизу! Гляди, звезда мигает в такт. Она тоже стучит!";
 const NEIGHBOUR_HEARS: &str =
     "Она тебя слышит! А имени у неё нет. Загляни ночью в телескоп и придумай!";
+/// То же самое тому, кто от Пушка далеко.
+const NAMELESS: &str = "А имени у этой звезды нет. Загляни ночью в телескоп и придумай!";
 /// Слова того, кто живёт далеко от двора, — место, где отвечают лапой.
 pub(super) const INVITES: &str =
     "До колокольчика далеко? Постучи лапой там, где светится земля: звезда увидит!";
@@ -437,7 +439,7 @@ impl GameWorld {
         match (self.afar.count(), self.afar.calls) {
             (0, 1) => {
                 self.tell_all(FIRST);
-                self.quote_neighbour(NEIGHBOUR_CALLS);
+                self.quote_neighbour(NEIGHBOUR_CALLS, "");
             }
             (_, 1) => {
                 let sound = self.star_temper().sound();
@@ -483,7 +485,7 @@ impl GameWorld {
     pub(super) fn finish_star(&mut self) {
         if take(&mut self.afar.is_replying) {
             self.tell_all(REPLIED);
-            self.quote_neighbour(NEIGHBOUR_HEARS);
+            self.quote_neighbour(NEIGHBOUR_HEARS, NAMELESS);
         }
     }
 
