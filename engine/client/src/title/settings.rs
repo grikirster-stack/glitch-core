@@ -43,8 +43,9 @@ const GAP: i32 = 6;
 /// Поля у названия и у значения.
 const PAD: i32 = 8;
 const BACK: Rect = (450, 312, 160, 34);
-/// «Звать на телефон» стоит в нижнем ряду, как и в игре на Godot: пятой паре настроек места нет.
-const CALLS: Rect = (30, 312, 410, TALL);
+/// Нижний ряд, рядом с «Назад»: пятой паре настроек места нет. На телефоне здесь «Звать на телефон», как и в игре на
+/// Godot, а с клавиатурой — «Ступеньки».
+const LOW: Rect = (30, 312, 410, TALL);
 
 /// Что настраивают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -83,7 +84,7 @@ pub(super) enum Plea {
 
 pub(super) struct Page {
     lang: Lang,
-    /// Чем играют: на телефоне ещё и «Ступеньки», а с мышью — «Колесо».
+    /// Чем играют: с мышью есть ещё и «Колесо».
     device: Device,
     /// Включён ли зов уведомлением. `None` — это устройство звать не умеет.
     pub calls: Option<bool>,
@@ -192,13 +193,14 @@ impl Page {
     /// Пары настроек, сверху вниз.
     fn pairs(&self) -> Vec<Vec<Spot>> {
         let mut pairs = vec![vec![Sound, Calm], vec![Fatigue, Marks], vec![Hotbar, Chat]];
-        let own = if self.device == Device::Touch {
-            Steps
-        } else {
-            Wheel
-        };
+        let own = if self.has_steps_low() { Wheel } else { Steps };
         pairs.push(vec![Rentals, own]);
         pairs
+    }
+
+    /// Стоят ли «Ступеньки» в нижнем ряду, а их место в паре занимает «Колесо».
+    fn has_steps_low(&self) -> bool {
+        self.device != Device::Touch && self.calls.is_none()
     }
 
     fn cells(&self, profile: &Profile) -> Vec<Cell> {
@@ -222,7 +224,12 @@ impl Page {
             y += TALL + 4 + most as i32 * LINE + GAP;
             cells.extend(row);
         }
-        cells.extend(self.calls.map(|_| cell(Calls, CALLS)));
+        let low = if self.has_steps_low() {
+            Some(Steps)
+        } else {
+            self.calls.map(|_| Calls)
+        };
+        cells.extend(low.map(|spot| cell(spot, LOW)));
         cells.push(cell(Back, BACK));
         cells
     }
@@ -377,8 +384,7 @@ mod tests {
                     let calls = (device == Device::Touch).then_some(on);
                     let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    let count = if device == Device::Touch { 10 } else { 9 };
-                    assert_eq!(cells.len(), count, "{code} {device:?}");
+                    assert_eq!(cells.len(), 10, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
                         let words = &cell.label;
@@ -390,10 +396,8 @@ mod tests {
                             assert!(code == "ru" || !russian(words), "{code}: {words}");
                         }
                         let low = y + tall + 4 + cell.note.len() as i32 * LINE;
-                        let most = match cell.spot {
-                            Back | Calls => HEIGHT as i32,
-                            _ => BOTTOM,
-                        };
+                        let is_low = cell.spot == Back || cell.rect == LOW;
+                        let most = if is_low { HEIGHT as i32 } else { BOTTOM };
                         assert!(low <= most, "{code}: {:?} до {low}", cell.spot);
                         for other in &cells[i + 1..] {
                             let (u, v, across, down) = other.rect;
@@ -412,8 +416,8 @@ mod tests {
     fn the_frame_reaches_every_setting() {
         let profile = Profile::read(&ConfigFile::default());
         for (device, calls, hidden) in [
-            (Device::Touch, Some(false), [Wheel, Wheel]),
-            (Device::Keys, None, [Steps, Calls]),
+            (Device::Touch, Some(false), Wheel),
+            (Device::Keys, None, Calls),
         ] {
             let mut page = Page::new(Lang::default(), device, calls);
             let mut seen = vec![page.focus];
@@ -434,8 +438,7 @@ mod tests {
                 seen.push(page.focus);
             }
             for spot in Spot::ALL.into_iter().chain([Back]) {
-                let is_hidden = hidden.contains(&spot);
-                assert_eq!(seen.contains(&spot), !is_hidden, "{spot:?}: {seen:?}");
+                assert_eq!(seen.contains(&spot), spot != hidden, "{spot:?}: {seen:?}");
             }
         }
     }

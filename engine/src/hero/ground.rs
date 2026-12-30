@@ -29,6 +29,11 @@ pub trait Ground {
         None
     }
 
+    /// Перешагивает ли котик сам и в воде: вброд и по дну.
+    fn wades(&self) -> bool {
+        false
+    }
+
     /// В клетке висит лиана.
     fn has_liana(&self, _x: i32, _y: i32) -> bool {
         false

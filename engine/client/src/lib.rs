@@ -1146,8 +1146,12 @@ impl App {
         self.file = worlds::target(&self.worlds, None, &world);
         self.version = None;
         self.first_write = true;
+        let is_first = self.own.is_empty() && self.profile.campaign_done.is_empty();
         self.start_world(world, cell);
         if let Some(scene) = &mut self.scene {
+            if is_first {
+                scene.teach_keys();
+            }
             scene.introduce(scene.world().daily_start());
             // Начали не в лагере, а у места на карте — двора там не видно.
             if self.shows_yard && cell.is_none() {

@@ -117,6 +117,11 @@ impl Ground for GameWorld {
         }
     }
 
+    /// Лужа у лагеря — корытце между двумя вещами: без этого котик, который идёт сам, остался бы в ней.
+    fn wades(&self) -> bool {
+        !self.bell_only
+    }
+
     /// Лианы не перекрываются, в клетке бывает только одна.
     fn has_liana(&self, x: i32, y: i32) -> bool {
         let row = |liana: &Liana| y - liana.top.y;

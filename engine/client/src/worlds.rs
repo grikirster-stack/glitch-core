@@ -236,7 +236,7 @@ pub(crate) fn player(profile: &Profile, device: Device) -> Player {
             chosen => chosen.into(),
         },
         skills: Skills(profile.skills),
-        auto_step: touch && profile.auto_step,
+        auto_step: profile.auto_step,
     }
 }
 
