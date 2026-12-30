@@ -9,7 +9,7 @@ use crate::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Chest, Denial, Guest, GuestStory, Loot, Player, Sign, Welcome, Worm,
+        Chest, Denial, Guest, GuestStory, Player, Sign, Welcome, Worm,
     },
 };
 use alloc::vec;
@@ -371,18 +371,19 @@ fn the_last_days_of_the_term_are_counted_in_words() {
 #[test]
 fn things_that_waited_for_the_owner_are_anyones_too() {
     let mut world = farm();
-    let mut thing = Loot::read(&Variant::Nil);
-    thing.kept_for = ANYA;
-    world.loot.push(thing);
-    assert_eq!(world.loot_owners(ANYA, true), Some(vec![ANYA]));
+    assert_eq!(world.heirs(), []);
+    world.spill(Stack::new(Item::APPLE, 1), center((103, 10)), false);
+    world.drops.hold_last(ANYA);
+    assert_eq!(world.heirs(), [(ANYA, Some(vec![ANYA]))]);
     world.owners.friends = vec![(ANYA, vec![BORIS])];
-    assert_eq!(world.loot_owners(ANYA, true), Some(vec![ANYA, BORIS]));
-    // Мешок погибшего ждёт только его самого.
-    assert_eq!(world.loot_owners(ANYA, false), Some(vec![ANYA]));
+    assert_eq!(world.heirs(), [(ANYA, Some(vec![ANYA, BORIS]))]);
     world.unix = NOW + 101 * DAY;
-    assert_eq!(world.loot_owners(ANYA, true), None);
-    let lying = world.drops.list.len();
+    assert_eq!(world.heirs(), [(ANYA, None)]);
     sweep(&mut world, 101);
-    assert!(world.loot.is_empty());
-    assert_eq!(world.drops.list.len(), lying + 1);
+    assert_eq!(world.heirs(), []);
+    assert!(world
+        .drops
+        .list
+        .iter()
+        .any(|drop| drop.stack.item == Item::APPLE));
 }

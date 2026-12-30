@@ -643,6 +643,13 @@ impl Scene {
         }
         for event in &world.paws.events {
             let words = match *event {
+                paws::Event::Refused {
+                    cell: (x, y),
+                    why: paws::Refusal::Pond,
+                } => {
+                    add(world.foreign_pond_words(Cell { x, y }));
+                    None
+                }
                 paws::Event::Refused { why, .. } => {
                     let has_flask = world.bag.selected_stack().item == Item::FLASK;
                     Some(if has_flask {

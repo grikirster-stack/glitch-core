@@ -340,7 +340,6 @@ pub fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
                 drop,
                 bag,
                 bag_owner: None,
-                kept_for: 0,
             });
         }
         "day" => world.clock.day = int(1),

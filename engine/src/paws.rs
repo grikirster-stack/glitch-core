@@ -69,6 +69,8 @@ pub enum Refusal {
     Full,
     /// Лапа упёрлась в другую клетку.
     Blocked,
+    /// В клетке вода чужого пруда: её саму, дно и стенки лапы не трогают. Чей он, знает мир.
+    Pond,
 }
 
 /// Что случилось за шаг. По событиям играют звук и искры, кладут вещи на землю
@@ -139,6 +141,8 @@ pub struct Land<'a> {
     pub vent: &'a dyn Fn(i32, i32) -> bool,
     /// Ждёт ли здесь воды клякса.
     pub soiled: &'a dyn Fn(i32, i32) -> bool,
+    /// Чужой ли тут пруд.
+    pub pond: &'a dyn Fn(&Cells, i32, i32) -> bool,
 }
 
 impl Land<'_> {
@@ -171,9 +175,24 @@ impl Land<'_> {
         self.can_dig(hit).then_some(hit)
     }
 
-    /// Можно ли занять клетку вещью из лапы.
+    /// Можно ли занять клетку вещью из лапы. Чужой пруд не засыпать.
     fn vacant(&self, hero: &Hero, cell: Cell) -> Result<(), Refusal> {
-        vacant(&self.space(), hero, cell, self.built)
+        vacant(&self.space(), hero, cell, self.built)?;
+        if self.is_shut(cell) {
+            return Err(Refusal::Pond);
+        }
+        Ok(())
+    }
+
+    /// Чужой ли пруд в этой клетке.
+    fn is_shut(&self, (x, y): Cell) -> bool {
+        (self.pond)(self.cells, x, y)
+    }
+
+    /// Вода чужого пруда, которую держит эта клетка: она его дно или стенка. Клетки над водой ничьи.
+    fn shut_beside(&self, (x, y): Cell) -> Option<Cell> {
+        let sides = [(x, y - 1), (x - 1, y), (x + 1, y)];
+        sides.into_iter().find(|&side| self.is_shut(side))
     }
 
     /// Роняет стебли и шляпки, оставшиеся без опоры. Возвращает клетки стеблей:
@@ -418,6 +437,9 @@ impl Paws {
     }
 
     fn shatter(&mut self, land: &mut Land, cell: Cell, tile: Tile) {
+        if let Some(water) = land.shut_beside(cell) {
+            return self.refuse(water, Refusal::Pond);
+        }
         let loot = land.catalog.drop(tile);
         land.set(cell, Tile::AIR);
         for log in land.fell(cell, tile) {
@@ -560,6 +582,7 @@ fn scoop(land: &mut Land, hero: &Hero, cell: Cell, amount: i32) -> Result<(), Re
     }
     match land.tile(cell) {
         Tile::LAVA => Err(Refusal::Lava),
+        Tile::WATER if land.is_shut(cell) => Err(Refusal::Pond),
         Tile::WATER if land.cells.scoop(cell.0, cell.1, amount) > 0 => Ok(()),
         Tile::WATER => Err(Refusal::Shallow),
         _ => Err(Refusal::NotWater),

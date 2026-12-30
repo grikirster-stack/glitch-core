@@ -9,7 +9,12 @@ use mur_glitch_core::{
     },
 };
 
-fn share(world: &mut GameWorld, who: usize, with: usize, shares: bool) -> Result<String, String> {
+pub(super) fn share(
+    world: &mut GameWorld,
+    who: usize,
+    with: usize,
+    shares: bool,
+) -> Result<String, String> {
     let command = Command::ShareFarm {
         with: UIDS[with],
         shares,
@@ -44,7 +49,7 @@ fn hire(world: &mut GameWorld) -> usize {
 }
 
 /// Подойти с вещью в лапе и нажать E.
-fn press_e(world: &mut GameWorld, who: usize, cell: Cell, item: Item) -> Option<Reply> {
+pub(super) fn press_e(world: &mut GameWorld, who: usize, cell: Cell, item: Item) -> Option<Reply> {
     as_cat(world, who, |world| {
         world
             .hero

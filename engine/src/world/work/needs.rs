@@ -94,7 +94,7 @@ impl GameWorld {
     fn is_pond_locked(&self, rod: &Rod) -> bool {
         let is_its = |water: &&Water| Some(water.cell) == rod.pond;
         let pond = self.waters.list.iter().find(is_its);
-        pond.is_some_and(|pond| pond.is_locked(Some(self.uid)))
+        pond.is_some_and(|pond| self.pond_keeper(pond, Some(self.uid)).is_some())
     }
 
     /// Своя свободная удочка у другой воды, где клюёт, — ближайшая к этой.

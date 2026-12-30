@@ -20,7 +20,7 @@ mod work;
 
 pub use building::Album;
 pub use clockwork::{Clockwork, ROW as TAPE_ROW};
-pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
+pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm, LOCKED};
 pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub(crate) use light::{LEAF, PALE, STEM, STEM_D};

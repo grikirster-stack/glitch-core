@@ -345,7 +345,8 @@ impl GameWorld {
         let mut best = None;
         let mut least = GROUND * GROUND;
         let drops = self.drops.list.iter();
-        for drop in drops.filter(|drop| items.contains(&drop.stack.item)) {
+        let drops = drops.filter(|drop| items.contains(&drop.stack.item) && !self.is_kept(drop));
+        for drop in drops {
             let away = self.hero.position.distance_squared_to(drop.position);
             if away <= least {
                 (best, least) = (Some((drop.position, drop.stack.item)), away);
