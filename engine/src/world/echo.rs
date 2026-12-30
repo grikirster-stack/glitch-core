@@ -517,11 +517,15 @@ impl GameWorld {
 
     /// Роща уже поёт: лапа зовёт её, даёт послушать любой голос и примеряет имя новому месту.
     fn press_choir(&mut self, shore: Shore) {
+        let pointed = self.pick_voice(self.singer.pointer);
+        let fresh = self.petal_to_show();
+        if pointed.is_none() && fresh != 0 {
+            self.bag.grab(petal(fresh));
+        }
         let held = held_petal(&self.bag);
         if self.singer.trial.is_some_and(|trial| trial.color != held) {
             self.singer.trial = None;
         }
-        let pointed = self.pick_voice(self.singer.pointer);
         let song = &self.echo.song;
         let Some(mut trial) = self.singer.trial else {
             let color = match pointed {
@@ -624,6 +628,18 @@ impl GameWorld {
             .unwrap_or(0)
     }
 
+    /// Новый лепесток, который котик сам достанет из рюкзака: места за озером хватает, а в лапке не то. Ноль — доставать
+    /// нечего. В Godot лапа только просила взять его, а в шести ячейках телефона его ещё надо найти.
+    fn petal_to_show(&self) -> u8 {
+        let song = &self.echo.song;
+        let held = held_petal(&self.bag);
+        let is_shown = self.singer.trial.is_some() || held != 0 && song.shape_of(held).is_none();
+        if self.bell_only || is_shown || song.next_shape(Shape::Grove).is_none() {
+            return 0;
+        }
+        self.new_petal()
+    }
+
     /// Новый лепесток есть, а места для него нет: какое дело двора его откроет.
     pub(super) fn paw_wants(&self) -> &'static str {
         if self.echo.song.knows(Shape::Lake) {
@@ -703,9 +719,10 @@ impl GameWorld {
                 None => format!("[E] {} «{name}» · выбери голос над лапой", shape.name()),
             };
         }
-        let color = match pointed {
-            Some(Pick::Voice(voice)) => voice,
-            _ => held_petal(&self.bag),
+        let color = match (pointed, self.petal_to_show()) {
+            (Some(Pick::Voice(voice)), _) => voice,
+            (_, 0) => held_petal(&self.bag),
+            (_, fresh) => fresh,
         };
         match (song.shape_of(color), song.next_shape(Shape::Grove)) {
             (Some(shape), _) if shape != Shape::Grove => {

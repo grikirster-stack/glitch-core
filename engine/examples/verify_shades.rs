@@ -49,6 +49,7 @@ fn main() {
             phase,
             life,
             called,
+            listens: false,
             scarf: spy.checked_sub(1).map(|spy| Bot::ALL[spy].scarf()),
         };
         let pose = Pose {

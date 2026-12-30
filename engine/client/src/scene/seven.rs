@@ -7,8 +7,12 @@ use crate::tr::Lang;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     hero,
+    math::Vec2,
     world::Speech,
 };
+
+/// Искорки чар над ниндзя кончаются на такой высоте от его середины.
+const SPARKS: f64 = 34.;
 
 const ONE: &str = "Держи E у Радужного ядра — отзовётся «{name}»!";
 const MANY: &str = "Держи E у Радужного ядра — новых голосов будет {n}!";
@@ -34,6 +38,9 @@ impl Scene {
             hero.position.offset(0., -hero::SIZE.y() * 0.5 - over)
         });
         show.draw(sketch, shine, self.less_glitch, heads);
+        if world.song_at().is_some() {
+            show.draw_notes(sketch, self.less_glitch, self.listeners());
+        }
         if let Some((words, at, age, left)) = show.speech() {
             let speech = Speech {
                 text: self.seven_bubble(words),
@@ -44,6 +51,17 @@ impl Scene {
             let bubble = Bubble::told(&speech, &speech.text, width, 0, self.lang);
             sketch.aside(at, |sketch| bubble.draw(sketch, at, frame));
         }
+    }
+
+    /// Точки над головами тех, кто слушает: теней и заколдованных ниндзя. У ниндзя там ещё и искорки чар.
+    fn listeners(&self) -> impl Iterator<Item = Vec2> + '_ {
+        let shades = self.world.phantoms.iter().map(|shade| {
+            let head = shade.size().y() * 0.5;
+            shade.position.offset(0., -head - 6.)
+        });
+        let ninjas = self.world.ninjas.iter();
+        let ninjas = ninjas.filter(|ninja| ninja.is_spelled());
+        shades.chain(ninjas.map(|ninja| ninja.position.offset(0., -SPARKS)))
     }
 
     /// Сначала надпись и клавиша, потом позывной: позывной не может превратиться в кнопку стика.

@@ -18,6 +18,16 @@ const SKY: f64 = 230.;
 const RELAY: Rgba = Rgba::rgb(0.4, 1., 0.8);
 const WARM: Rgba = Rgba::rgb(1., 0.82, 0.5);
 const SILVER: Rgba = Rgba::rgb(0.72, 0.78, 0.94);
+/// Нотка над слушателем всплывает столько секунд и на столько точек.
+const NOTE: f64 = 2.4;
+const FLOATS: f64 = 10.;
+/// Нотка: головка, ножка и хвостик.
+const SPRITE: [Rect; 4] = [
+    Rect::new(-2., -2., 3., 2.),
+    Rect::new(0., -7., 1., 5.),
+    Rect::new(1., -7., 2., 1.),
+    Rect::new(2., -6., 1., 2.),
+];
 
 impl Concert {
     pub(crate) fn seat(&self, k: u8, calm: bool) -> Vec2 {
@@ -56,6 +66,38 @@ impl Concert {
             return Some((seat.offset(0., -SKY * way * way * way).rounded(), 1. - way));
         }
         Some((seat, 1. - 0.65 * hush))
+    }
+
+    /// Каким цветом звучит то, что слышно сейчас. `None` — пока стучат позывной и в тишине перед песней.
+    fn sounds(&self) -> Option<Rgba> {
+        let &(_, beat) = self.score[..self.struck].last()?;
+        Some(match beat {
+            Beat::Call(_) | Beat::Hush => return None,
+            Beat::Seat(k) | Beat::Twin(k) => tone(SCALE[usize::from(k)]),
+            Beat::Sing(k) | Beat::Join(k) => tone(self.tune[usize::from(k)]),
+            _ => WARM,
+        })
+    }
+
+    /// Нотки над теми, кто слушает: `heads` — точки над их головами. Всплывают они вразнобой, а в тихом режиме висят.
+    pub fn draw_notes(&self, canvas: &mut Canvas, calm: bool, heads: impl Iterator<Item = Vec2>) {
+        let Some(ink) = self.sounds() else {
+            return;
+        };
+        for (i, head) in heads.enumerate() {
+            let turn = (self.time / NOTE + 0.37 * i as f64) % 1.;
+            let (up, aside, light) = if calm {
+                (0.5 * FLOATS, 0., 0.7)
+            } else {
+                let light = (1. - turn).min(4. * turn);
+                (FLOATS * turn, 1.6 * sin(turn * 9.), light)
+            };
+            canvas.move_to(head.offset(aside, -up).rounded());
+            for part in SPRITE {
+                canvas.rect(part, ink.alpha(light * self.fades()));
+            }
+        }
+        canvas.move_to(Vec2::default());
     }
 
     /// Цвета и паузы одинаковы для мыши, пальца и геймпада. Тихий режим убирает качание, вспышки и кольца.

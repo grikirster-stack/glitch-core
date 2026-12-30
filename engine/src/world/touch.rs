@@ -922,7 +922,10 @@ impl GameWorld {
                 return None;
             }
             (Deed::Launch, _) => {
-                if self.rainbow.hold.is_none() && self.rainbow.next_arc().is_some() {
+                if self.song_at().is_some() {
+                    key.used = true;
+                    return None;
+                } else if self.rainbow.hold.is_none() && self.rainbow.next_arc().is_some() {
                     key.used = true;
                     return fresh.then_some(Reply::Dim);
                 }

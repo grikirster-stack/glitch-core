@@ -815,6 +815,7 @@ impl Scene {
         }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
+            Deed::Launch => self.world.core_waits(),
             // О гондоле, дверце котолёта, вещах в комнате и лапе из озера говорит плашка.
             Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) | Deed::Paw => false,
             _ => true,

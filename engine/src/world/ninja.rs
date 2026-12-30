@@ -288,7 +288,16 @@ impl Ninja {
         self.walk(world, way);
     }
 
-    fn vanish(&mut self, world: &mut GameWorld) {
+    /// Слушает песню у ядра: стоит к ней лицом, и ни звёздочек, ни дыма.
+    fn heed(&mut self, world: &GameWorld, song: Vec2) {
+        self.breath += STEP;
+        self.hurt = (self.hurt - STEP).max(0.0);
+        (self.act, self.grip.up) = (Act::Runs, false);
+        self.facing = if song.x() >= self.position.x() { 1 } else { -1 };
+        self.walk(world, 0.0);
+    }
+
+    pub(super) fn vanish(&mut self, world: &mut GameWorld) {
         self.gone = true;
         let at = self.position;
         world.omens.push(Omen::Puff { at });
@@ -444,7 +453,10 @@ impl GameWorld {
         for i in 0..squad.len() {
             let (before, rest) = squad.split_at_mut(i);
             let (ninja, after) = rest.split_first_mut().expect("ниндзя на месте");
-            ninja.step(self, [before, after]);
+            match self.song_at().filter(|_| ninja.is_spelled()) {
+                Some(song) => ninja.heed(self, song),
+                None => ninja.step(self, [before, after]),
+            }
         }
         squad.retain(|ninja| !ninja.gone);
         self.ninjas = squad;
@@ -469,7 +481,8 @@ impl GameWorld {
     /// Раз за ночь решает, придёт ли отряд.
     pub(super) fn call_ninjas(&mut self) {
         let day = self.clock.day;
-        if !self.rules().ninjas || !self.clock.is_night() || self.squad.night == day {
+        let is_early = !self.clock.is_night() || self.song_at().is_some();
+        if !self.rules().ninjas || is_early || self.squad.night == day {
             return;
         }
         self.squad.night = day;
@@ -574,19 +587,47 @@ impl GameWorld {
     /// Котик, которого расколдовал герой, остаётся работать или убегает. Возвращает номер имени и
     /// столбец места.
     fn thank_hero(&mut self, at: Vec2) -> Option<(u8, f64)> {
+        let job = self.offer_job(at, true);
+        self.purse.earn(NINJA_FISH, Cause::Ninja);
+        job
+    }
+
+    /// Ниндзя вспомнил своё имя сам, под песню у ядра. Рыбок за него не дают, а работа найдётся: место ищет ближний
+    /// котик.
+    pub(super) fn remind_name(&mut self, ninja: &mut Ninja) {
+        ninja.act = Act::Freed;
+        ninja.time = 0.0;
+        let at = ninja.position;
+        self.omens.push(Omen::Puff { at });
+        self.omens.push(Omen::Freed { at, credit: None });
+        self.crew.freed += 1;
+        let Some(who) = self.cat_within(at, NOTICE) else {
+            return;
+        };
+        ninja.hired = self.as_cat(who, |world| {
+            let job = world.offer_job(at, false);
+            ninja.hire_owner = job.map(|_| world.uid);
+            job
+        });
+    }
+
+    /// Место для расколдованного котика: номер его имени и столбец. `is_told` — сказать и о том, что места нет.
+    fn offer_job(&mut self, at: Vec2, is_told: bool) -> Option<(u8, f64)> {
         let (place, words) = self.hire(at);
         // Первый расколдованный открывает рецепты корзины и тележки.
         let first = self.bag.seen.insert(Item::WORK_BASKET);
-        self.said.push(if place.is_some() {
-            format!("Котик-ниндзя вспомнил своё имя! {words}")
+        if place.is_some() {
+            let words = format!("Котик-ниндзя вспомнил своё имя! {words}");
+            self.said.push(words);
         } else if first {
-            "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и \
-             тележка: поставь — и следующий котик останется работать."
-                .to_owned()
-        } else {
-            format!("Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» {words}")
-        });
-        self.purse.earn(NINJA_FISH, Cause::Ninja);
+            let words =
+                "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и \
+                         тележка: поставь — и следующий котик останется работать.";
+            self.said.push(words.to_owned());
+        } else if is_told {
+            let words = format!("Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» {words}");
+            self.said.push(words);
+        }
         let i = place?;
         let name = self.workplace(i)?.worker?.name;
         let Cell { x, y } = self.buildings[i].cell;
