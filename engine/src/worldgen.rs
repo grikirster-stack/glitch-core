@@ -57,7 +57,7 @@ pub const VERSION: u32 = 1;
 const W: i32 = WIDTH as i32;
 const H: i32 = HEIGHT as i32;
 /// Столбец лагеря, середина карты.
-const CAMP: i32 = W / 2;
+pub(crate) const CAMP: i32 = W / 2;
 /// Ряд уровня моря.
 pub(crate) const SEA: i32 = 52;
 

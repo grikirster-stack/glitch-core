@@ -6,8 +6,11 @@
 //! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом, блоками и рецептами, а в файле ещё рассказ
 //! о нём и жители ([`tale`]), постройки и сосед ([`super::keeper`]). С файлом сервер и поднимают ([`WorldFile`]): новый мир
 //! строится по нему, а живому он заменяет прежнюю копию.
+mod check;
+mod report;
 mod tale;
 
+pub use check::Review;
 pub(super) use tale::Tale;
 
 use super::{building, cell, Biome, Error, GameWorld, Player, Variant, World};
@@ -162,6 +165,8 @@ const KIT: usize = 12;
 const EXTRA: usize = 8;
 /// И своих рецептов.
 const RECIPES: usize = 16;
+/// Чьи это файлы и какой в них порядок.
+const FORMAT: &str = "glitch-world/1";
 
 const AUTHOR: &str = r#"{"author":"#;
 const DESCRIPTION: &str = r#","description":"#;
@@ -246,7 +251,7 @@ impl Town {
     fn read(file: &Variant) -> Option<Self> {
         let part = |key| file.get(key).unwrap_or(&Variant::Nil);
         let (land, laws) = (part("world"), part("rules"));
-        (file.text("format", "") == "glitch-world/1").then_some(())?;
+        (file.text("format", "") == FORMAT).then_some(())?;
         let blocks = PackBlock::read_all(file)?;
         let names = Names(&blocks);
         HostKit::read(laws, names)?;
@@ -257,13 +262,6 @@ impl Town {
         let plants = land.get("plants").unwrap_or(&Variant::Nil);
         let kinds = plants.list("kinds").iter().filter_map(Variant::as_str);
         let wild: Vec<PlantKind> = kinds.filter_map(PlantKind::from_name).collect();
-        // Где растут ёлки и грибы, своя сакура, яблоня или пальма меняет ещё и просьбы о плодах, а они здесь смотрят
-        // только на край.
-        let is_home = matches!(land.text("biome", "meadow"), "meadow" | "city");
-        let fruit = [PlantKind::Sakura, PlantKind::Apple, PlantKind::Palm];
-        if !is_home && wild.iter().any(|kind| fruit.contains(kind)) {
-            return None;
-        }
         let shape = Shape {
             relief: relief(land),
             lakes: times(land, "lakes", 3.),

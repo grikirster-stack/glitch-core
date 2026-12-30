@@ -154,7 +154,7 @@ impl GameWorld {
             return own.to_vec();
         }
         let there = self.sister(to).map_or(Biome::Meadow, |sister| sister.biome);
-        super::cargo::list(there, true, self.land.biome)
+        super::cargo::list(there, true, self.fruits())
     }
 
     /// Почему в соседний мир, куда лежит курс, сейчас не улететь.

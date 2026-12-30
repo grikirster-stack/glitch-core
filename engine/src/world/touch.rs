@@ -587,7 +587,7 @@ impl GameWorld {
             (_, Work::Ember(_)) if held == Item::COAL && away >= REACH => {
                 return (away <= REPAIR_REACH).then_some(Deed::Load);
             }
-            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.land.biome) > 0 => {
+            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.fruits()) > 0 => {
                 return (away <= REPAIR_REACH).then_some(Deed::Load);
             }
             (_, Work::Pharos(pharos)) if held == Item::LENS && !pharos.lens => Deed::Use,
