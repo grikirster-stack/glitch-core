@@ -2951,8 +2951,7 @@ impl App {
                 if !scene.has_window() {
                     self.reload.draw(canvas, wide / 2, scene.editing(), start);
                 }
-                let mut meter = self.meter.borrow_mut();
-                meter.drawn(start.elapsed(), grain > 1);
+                let meter = self.meter.borrow();
                 if meter.shown {
                     meter.draw(canvas);
                 }
@@ -2962,6 +2961,8 @@ impl App {
             } else {
                 canvas.draw_coarse(&mut self.front.borrow_mut(), front);
             }
+            // Издалека время тратится и на то, чтобы положить плашки на холст покрупнее.
+            self.meter.borrow_mut().drawn(start.elapsed(), grain > 1);
             return;
         }
         if self.frame.size != STAGE.size {
