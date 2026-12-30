@@ -26,6 +26,7 @@ use super::{
 };
 use crate::{
     campaign::Chapter,
+    cat::patch::Sewn,
     clockwork::tasks::Solved,
     drops::{Event, Taker},
     godot::Variant,
@@ -203,6 +204,7 @@ own! {
     laurels: [u8; Chapter::ALL.len()],
     sower: Sower,
     statue_look: Option<u16>,
+    sewn: Sewn,
     chopping: Option<(usize, f64)>,
     chopped: i64,
     tended: Option<Tended>,
@@ -263,6 +265,8 @@ pub struct Guest {
     pub sower: Sower,
     /// Окрас для памятника.
     pub look: Option<u16>,
+    /// Что он вышил в Ателье.
+    pub sewn: Sewn,
 }
 
 impl Guest {
@@ -277,6 +281,7 @@ impl Guest {
             laurels: Default::default(),
             sower: Sower::default(),
             look: None,
+            sewn: Sewn::default(),
         }
     }
 }
@@ -292,6 +297,7 @@ impl Mate {
             laurels,
             sower,
             look,
+            sewn,
         } = guest;
         let traits = Traits {
             auto_step: player.auto_step,
@@ -334,6 +340,7 @@ impl Mate {
             laurels,
             sower,
             statue_look: look,
+            sewn,
             chopping: None,
             chopped: 0,
             tended: None,
@@ -643,6 +650,15 @@ impl GameWorld {
             self.mates[who].statue_look
         };
         look.unwrap_or(0)
+    }
+
+    /// Что вышил котик на этом месте.
+    pub fn sewn_of(&self, who: usize) -> &Sewn {
+        if who == self.seated() {
+            &self.sewn
+        } else {
+            &self.mates[who].sewn
+        }
     }
 
     /// Как котика, чей ход, назвать друзьям.

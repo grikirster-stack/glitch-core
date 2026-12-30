@@ -221,6 +221,8 @@ pub struct Host {
     repairs: u32,
     /// Следующий снимок мира — не раньше этого хода.
     fresh: u64,
+    /// Видно ли в этом мире, что котики вышили в Ателье.
+    shows_drawings: bool,
     /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
     reports: Vec<(i64, Report)>,
     /// Свой текст гостей идёт не в ход, а сюда: что из него услышат, решит сервер.
@@ -268,6 +270,7 @@ impl Host {
             astray: Vec::new(),
             repairs: 0,
             fresh: 0,
+            shows_drawings: true,
             reports: Vec::new(),
             keeps_text: false,
             lines: Vec::new(),
@@ -290,6 +293,11 @@ impl Host {
         host.seats.clear();
         host.past = Past::default();
         host
+    }
+
+    /// Рисунков в этом мире не будет ни на ком: гости входят без вышивки.
+    pub fn hide_drawings(&mut self) {
+        self.shows_drawings = false;
     }
 
     /// На сервере никого, и никто не входит: мир стоит, а ходов нет.
@@ -626,6 +634,9 @@ impl Host {
                 let friends = self.friends.iter().map(|friend| friend.nick.as_str());
                 let nick = polite(&guest.sower.nick, &own.chain(friends).collect::<Vec<_>>());
                 guest.sower.nick.clone_from(&nick);
+                if !self.shows_drawings {
+                    guest.sewn = Default::default();
+                }
                 self.crossings.push(Crossing::Join(guest.into()));
                 if let Some(arrival) = (self.arrivals)(uid) {
                     self.crossings.push(Crossing::Arrive(uid, arrival));

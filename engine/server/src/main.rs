@@ -187,7 +187,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
             .map_err(|error| error.to_string())?;
         println!("СЕРВЕР: прежний мир отложен в {}", aside.display());
     }
-    let host = Host::serve(Box::new(wire), &flags.title, flags.room);
+    let mut host = Host::serve(Box::new(wire), &flags.title, flags.room);
+    if !flags.drawings {
+        host.hide_drawings();
+    }
     let room = host.room();
     let mut hall = Hall::new(world, host, since);
     // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.

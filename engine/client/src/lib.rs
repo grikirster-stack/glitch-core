@@ -1188,6 +1188,7 @@ impl App {
             laurels: self.profile.laurels(),
             sower: worlds::sower(&self.profile),
             look: Some(self.profile.look),
+            sewn: self.profile.sewn(),
         }
     }
 
@@ -2752,7 +2753,7 @@ impl App {
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
                 self.keep_diary(&mut scene);
-                self.profile.light_threads |= scene.light_threads;
+                self.profile.light_threads |= scene.sewn.light;
                 if let Some(best) = scene.take_jump_record() {
                     // Рекорд батута свой у каждого устройства, как в Godot. Не записался — не беда.
                     let best_cells = Variant::Int(best.into());

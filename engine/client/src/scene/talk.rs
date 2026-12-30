@@ -10,6 +10,7 @@ use mur_glitch_core::{
     math::Vec2,
     world::{Command, Speech, STEP},
 };
+use std::collections::BTreeMap;
 
 /// Сколько последних сообщений помнит окно.
 const HISTORY: usize = 30;
@@ -299,13 +300,18 @@ impl Scene {
 
     /// Перестать слушать этого игрока или слушать снова. Запомнит это профиль.
     pub(super) fn turn_ear(&mut self, uid: i64, nick: &str) -> Wish {
-        let mut unheard = self.unheard.clone();
-        if unheard.remove(&uid).is_none() {
-            unheard.insert(uid, nick.into());
-        }
-        let rows = unheard.iter();
-        let rows = rows.map(|(&uid, nick)| (Variant::Int(uid), nick.as_str().into()));
-        let rows = Variant::Dictionary(Dictionary(rows.collect()));
-        Wish::Set("chat", "muted", rows)
+        Wish::Set("chat", "muted", toggled(&self.unheard, uid, nick))
     }
+}
+
+/// Список игроков для профиля: этого убрать, а если его там нет — вписать.
+pub(super) fn toggled(list: &BTreeMap<i64, String>, uid: i64, nick: &str) -> Variant {
+    let mut list = list.clone();
+    if list.remove(&uid).is_none() {
+        list.insert(uid, nick.into());
+    }
+    let rows = list
+        .iter()
+        .map(|(uid, nick)| (Variant::Int(*uid), nick.as_str().into()));
+    Variant::Dictionary(Dictionary(rows.collect()))
 }

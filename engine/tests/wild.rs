@@ -255,6 +255,7 @@ fn a_crowd_meets_a_stronger_worm() {
         laurels: [0; 5],
         sower: Sower::default(),
         look: None,
+        sewn: Default::default(),
     });
     world.pass_turn(who);
     let beside = stand(&world, 2);
