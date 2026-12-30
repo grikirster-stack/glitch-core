@@ -517,15 +517,17 @@ impl GameWorld {
 
     /// Роща уже поёт: лапа зовёт её, даёт послушать любой голос и примеряет имя новому месту.
     fn press_choir(&mut self, shore: Shore) {
+        let held = held_petal(&self.bag);
+        if self.singer.trial.is_some_and(|trial| trial.color != held) {
+            self.singer.trial = None;
+        }
+        // Без примерки над лапой только голоса, поэтому палец разбираем после неё.
         let pointed = self.pick_voice(self.singer.pointer);
         let fresh = self.petal_to_show();
         if pointed.is_none() && fresh != 0 {
             self.bag.grab(petal(fresh));
         }
         let held = held_petal(&self.bag);
-        if self.singer.trial.is_some_and(|trial| trial.color != held) {
-            self.singer.trial = None;
-        }
         let song = &self.echo.song;
         let Some(mut trial) = self.singer.trial else {
             let color = match pointed {
