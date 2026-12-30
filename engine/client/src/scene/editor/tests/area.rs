@@ -348,3 +348,73 @@ fn y_copies_the_pad_selection_and_b_cancels_only_the_rename() {
     assert_eq!(panel_value(&app, "undo"), 1);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Набросок на языке игрока: имя, которое альбом даёт сам, окошко имени и все ответы.
+#[test]
+fn a_sketch_is_named_and_answered_in_every_language() {
+    use crate::{
+        scene::{
+            editor::album::AlbumAction,
+            tests::{
+                language::LANGUAGES,
+                proof::{hush, Proof},
+            },
+        },
+        tr::Lang,
+    };
+    use mur_glitch_core::editor::palette::Brush;
+    let mut proof = Proof::new("sketch");
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        for device in [Device::Keys, Device::Touch, Device::Gamepad] {
+            let (mut app, dir) = workshop(&format!("sketch-{code}"), Device::Keys);
+            let mut look = |app: &mut App, step: &str| {
+                proof.read(app.scene.as_mut().unwrap(), step);
+            };
+            let scene = app.scene.as_mut().unwrap();
+            scene.lang = Lang::from_code(code);
+            hush(scene);
+            app.copy_sketch();
+            look(&mut app, "no-frame");
+            key(&mut app, b'G');
+            drag(&mut app, 0);
+            app.copy_sketch();
+            look(&mut app, "empty");
+            key(&mut app, 0x0d);
+            app.scene.as_mut().unwrap().play_with(device);
+            app.copy_sketch();
+            assert!(app.naming());
+            look(&mut app, "fresh");
+            app.type_name('\r');
+            look(&mut app, "kept");
+            let title = |app: &App| {
+                let entries = app.scene.as_ref().unwrap().sketches.entries();
+                entries[0].text("title", "").to_owned()
+            };
+            let first = [
+                "Набросок 1",
+                "Sketch 1",
+                "Boceto 1",
+                "Esboço 1",
+                "Sketsa 1",
+                "Eskiz 1",
+            ];
+            assert!(first.contains(&title(&app).as_str()), "{}", title(&app));
+            assert_eq!(title(&app) == first[0], code == "ru", "{code}");
+            let scene = app.scene.as_mut().unwrap();
+            let id = scene.sketches.entries()[0].int("id", 0);
+            let editor = scene.editor.as_mut().unwrap();
+            editor.panel.pick(Brush::Sketch(id));
+            app.album_action(AlbumAction::Rename);
+            look(&mut app, "rename");
+            "Casita\r".chars().for_each(|letter| app.type_name(letter));
+            assert_eq!(title(&app), "Casita");
+            look(&mut app, "renamed");
+            app.album_action(AlbumAction::Delete);
+            look(&mut app, "sure");
+            app.album_action(AlbumAction::Delete);
+            look(&mut app, "deleted");
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+    proof.done();
+}

@@ -107,6 +107,13 @@ impl<'a> Canvas<'a> {
         self.dots
     }
 
+    /// Где первая точка холста лежит в памяти и через сколько точек следующий ряд: так проверки узнают, какая это
+    /// часть кадра.
+    #[cfg(test)]
+    pub fn start(&self) -> (usize, usize) {
+        (self.dots.as_ptr() as usize, self.pitch)
+    }
+
     /// Прямоугольник кадра со своим началом. Он целиком внутри.
     pub fn part(&mut self, (x, y): (i32, i32), size: (i32, i32)) -> Canvas<'_> {
         debug_assert!(x >= 0 && y >= 0 && x + size.0 <= self.size.0 && y + size.1 <= self.size.1);
@@ -203,6 +210,8 @@ impl<'a> Canvas<'a> {
 
 impl Canvas<'_> {
     pub(super) fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        #[cfg(test)]
+        crate::text::Label::cover((self.start(), (x, y, w, h)));
         let left = x.max(0);
         let right = (x + w).min(self.size.0);
         if left >= right {

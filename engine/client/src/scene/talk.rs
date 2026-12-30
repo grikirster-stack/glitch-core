@@ -165,9 +165,10 @@ impl Scene {
 
     /// Кто-то из котиков, может быть и свой, сказал это вслух.
     pub(super) fn hear_talk(&mut self, who: usize, words: &Words, text: String) {
-        let least = match words {
-            Words::Phrase(_) => Mode::Phrases,
-            Words::Text(_) => Mode::Text,
+        let (least, text) = match words {
+            // По сети идёт номер готовой фразы, и каждый читает её на своём языке.
+            Words::Phrase(_) => (Mode::Phrases, self.lang.text(&text).to_owned()),
+            Words::Text(_) => (Mode::Text, text),
         };
         self.show_talk(who, least, 0, text);
     }

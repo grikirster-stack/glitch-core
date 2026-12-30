@@ -231,7 +231,8 @@ impl App {
             }
             Action::Save | Action::Down if card.can_create() => {
                 card.error = None;
-                card.entry = Some(Editor::workshop(&card.text));
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                card.entry = Some(Editor::workshop(&card.text, lang));
             }
             Action::Bag if card.can_create() => card.roll(),
             Action::Close | Action::Atlas | Action::Jump | Action::WorkshopClock => {

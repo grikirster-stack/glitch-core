@@ -3,7 +3,8 @@
 mod blast;
 mod fair;
 mod gamepad;
-mod language;
+pub(super) mod language;
+pub(super) mod proof;
 mod recap;
 mod show;
 mod statue;

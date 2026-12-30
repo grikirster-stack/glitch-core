@@ -64,7 +64,7 @@ fn a_built_scheme_is_remembered_named_and_sent_to_a_friend() {
         tap(&mut scene, Key::Rename);
         assert!(scene.is_naming());
         let name = |scene: &mut Scene, words: &str| {
-            let new = Name::new(words, ["", ""]);
+            let new = Name::new(words, ["", ""], Default::default());
             scene.schemes.as_mut().unwrap().name = Some(new);
         };
         name(&mut scene, " Дверь Рыжика ");

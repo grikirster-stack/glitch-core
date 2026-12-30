@@ -112,6 +112,22 @@ fn fingers_and_a_gamepad_talk_too() {
     assert_eq!(history(&mut duo.guest)[1], format!("Мура: {}", PHRASES[1]));
 }
 
+/// Русские буквы на клавишах — русскому игроку, латинские — всем остальным.
+#[test]
+fn the_keys_start_with_the_letters_of_the_player() {
+    let mut duo = Duo::new("letters");
+    (duo.guest.app.home, duo.guest.app.device) = (Device::Touch, Device::Touch);
+    duo.guest.scene().play_with(Device::Touch);
+    for (code, letter) in [("ru", 'А'), ("en", 'A'), ("tr", 'A')] {
+        duo.guest.scene().lang = crate::tr::Lang::from_code(code);
+        duo.guest.scene().open_chat();
+        tap(&mut duo.guest, Spot::Field);
+        let mut spots = duo.guest.scene().chat_spots().into_iter();
+        assert!(spots.any(|(spot, _)| spot == Spot::Key(letter)), "{code}");
+        duo.guest.scene().close_window();
+    }
+}
+
 #[test]
 fn a_muted_friend_is_silent_until_he_is_heard_again() {
     let mut duo = Duo::new("mute");
@@ -500,4 +516,53 @@ fn every_button_has_room() {
             assert!(text::width(words, plan.big) <= wide - 6, "{words}");
         }
     }
+}
+
+/// Окно чата — на языке игрока: готовые фразы, жалоба, набор пальцем и отдых цензора. Имена и сказанное остаются как
+/// есть.
+#[test]
+fn the_window_speaks_every_language() {
+    use crate::{
+        scene::tests::{
+            language::LANGUAGES,
+            proof::{hush, seats, Proof},
+        },
+        tr::Lang,
+    };
+    let mut served = Served::new("tongues");
+    served.cats[1].press(Action::Chat);
+    type_line(&mut served.cats[1], "мур\r");
+    served.live(24);
+    let cat = &mut served.cats[0];
+    cat.press(Action::Chat);
+    let scene = cat.scene();
+    let mut proof = Proof::typed("chat", &["Мура", "Пушок", "Мурград", "мур"]);
+    let accused = Accused {
+        uid: 100,
+        nick: "Пушок".into(),
+        text: "мур".into(),
+    };
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        for (screen, home, device) in seats() {
+            scene.fit(screen.frame(), home);
+            scene.play_with(device);
+            scene.lang = Lang::from_code(code);
+            hush(scene);
+            for (keys, accused, muted, step) in [
+                (None, None, 0, "open"),
+                (Some(false), None, 0, "keys"),
+                (Some(true), None, 1, "latin"),
+                (None, Some(accused.clone()), 5, "report"),
+            ] {
+                let names = (0..muted).map(|i| (200 + i, "Splendid-Kitty-1".into()));
+                scene.unheard = names.collect();
+                let panel = scene.chat_panel.as_mut().unwrap();
+                (panel.keys, panel.accused) = (keys, accused);
+                proof.read(scene, step);
+            }
+            let panel = scene.chat_panel.as_mut().unwrap();
+            (panel.keys, panel.accused) = (None, None);
+        }
+    }
+    proof.done();
 }

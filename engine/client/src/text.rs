@@ -4,6 +4,7 @@ use mur_glitch_core::{
     canvas::{self, Rect},
     catalog::Rgba,
 };
+use std::borrow::Cow;
 
 /// Ширина буквы вместе с пробелом до следующей, в точках при размере 1.
 pub(crate) const PITCH: i32 = 6;
@@ -33,7 +34,7 @@ pub(crate) fn write_in(
     color: Rgba,
 ) {
     #[cfg(test)]
-    SHOWN.with_borrow_mut(|shown| shown.iter_mut().for_each(|shown| shown.push(text.into())));
+    Label::note(text, None);
     for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
         for (row, bits) in glyph(ch).into_iter().enumerate() {
             for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
@@ -112,7 +113,74 @@ pub(crate) fn cut_words(text: &str, letters: usize) -> String {
     }
 }
 
+/// Каким размером написать строку в месте шириной `room` точек и что от неё там останется. Перевод бывает длиннее
+/// русских слов: не вошёл — пишем мельче, не вошёл и так — обрываем между словами.
+pub(crate) fn squeeze(text: &str, big: i32, room: i32) -> (i32, Cow<'_, str>) {
+    // За последней буквой пустая колонка: ей места не нужно.
+    let fits = |size: &i32| width(text, *size) - size <= room;
+    match (1..=big).rev().find(fits) {
+        Some(size) => (size, text.into()),
+        None => (1, cut_words(text, fit(room + 1)).into()),
+    }
+}
+
+/// Разбить на строки для места `(ширина, высота)` и подобрать размер букв, как [`squeeze`]. Строки стоят через
+/// четыре точки (`Canvas::rows`), а лишние обрываются многоточием.
+pub(crate) fn settle(text: &str, big: i32, (wide, tall): (i32, i32)) -> (i32, Vec<String>) {
+    let most = |size: i32| ((tall + 4) / (7 * size + 4)).max(1) as usize;
+    let lay = |size: i32| (size, wrap(text, fit(wide / size + 1)));
+    let mut laid = (1..=big).rev().map(lay);
+    if let Some(laid) = laid.find(|(size, rows)| rows.len() <= most(*size)) {
+        return laid;
+    }
+    let (_, mut rows) = lay(1);
+    let rest: Vec<String> = rows.drain(most(1) - 1..).collect();
+    rows.push(cut_words(&rest.join(" "), fit(wide + 1)));
+    (1, rows)
+}
+
+#[test]
+fn a_long_translation_is_written_smaller_and_then_cut_between_words() {
+    let word = "Скопировать";
+    assert_eq!(squeeze(word, 2, 2 * 66 - 2), (2, word.into()));
+    assert_eq!(squeeze(word, 2, 2 * 66 - 3), (1, word.into()));
+    assert_eq!(squeeze("Взять себе", 2, 40), (1, "Взять…".into()));
+    let hint = "один два три четыре пять";
+    let lines = |tall| {
+        let (size, rows) = settle(hint, 2, (108, tall));
+        (size, rows.join("/"))
+    };
+    assert_eq!(lines(68), (2, "один два/три/четыре/пять".into()));
+    assert_eq!(lines(67), (1, "один два три/четыре пять".into()));
+    assert_eq!(lines(10), (1, "один два три…".into()));
+}
+
 impl Canvas<'_> {
+    /// Слова окна на языке игрока, не шире `room` точек. Имена и всё, что набрал сам игрок, пишет [`Self::label`]:
+    /// сами по себе они не ключ словаря.
+    pub(crate) fn say(&mut self, (x, y): (i32, i32), big: i32, room: i32, words: &str, color: u32) {
+        let lang = self.lang;
+        let words = lang.shown(words);
+        let (size, words) = squeeze(&words, big, room);
+        self.label(x, y + (big - size) * 7 / 2, size, &words, color);
+    }
+
+    /// То же посередине места: надпись на кнопке.
+    pub(crate) fn say_in(
+        &mut self,
+        place: impl Into<(i32, i32, i32, i32)>,
+        big: i32,
+        words: &str,
+        color: u32,
+    ) {
+        let (x, y, wide, tall) = place.into();
+        let lang = self.lang;
+        let words = lang.shown(words);
+        let (size, words) = squeeze(&words, big, wide - 4);
+        let left = x + (wide - width(&words, size) + size) / 2;
+        self.label(left, y + (tall - 7 * size) / 2, size, &words, color);
+    }
+
     /// Рисунок по битам: `rows` — строки сверху вниз, по `w` клеток, клетка — `n` точек.
     pub fn symbol(&mut self, x: i32, y: i32, n: i32, rows: &[u8], w: i32, color: u32) {
         for (j, &mask) in rows.iter().enumerate() {
@@ -126,7 +194,10 @@ impl Canvas<'_> {
 
     pub fn label(&mut self, x: i32, y: i32, n: i32, text: &str, color: u32) {
         #[cfg(test)]
-        SHOWN.with_borrow_mut(|shown| shown.iter_mut().for_each(|shown| shown.push(text.into())));
+        Label::note(
+            text,
+            Some((self.start(), (x, y, width(text, n) - n, 7 * n))),
+        );
         let lang = self.lang;
         for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
             self.symbol(x + i as i32 * n * PITCH, y, n, &glyph(ch), 5, color);
@@ -140,7 +211,7 @@ impl Canvas<'_> {
             return;
         }
         #[cfg(test)]
-        SHOWN.with_borrow_mut(|shown| shown.iter_mut().for_each(|shown| shown.push(text.into())));
+        Label::note(text, Some((self.start(), (x, y, width(text, 1) - 1, 7))));
         let (wide, tall) = self.size;
         let lang = self.lang;
         for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
@@ -159,15 +230,100 @@ impl Canvas<'_> {
 
 #[cfg(test)]
 thread_local! {
-    static SHOWN: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+    static SHOWN: std::cell::RefCell<Option<Vec<Label>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Место на холсте: где в памяти его первая точка и через сколько точек следующий ряд, а потом угол и размер.
+#[cfg(test)]
+type Place = ((usize, usize), (i32, i32, i32, i32));
+
+/// Надпись, которую нарисовали: слова и место букв. У надписи в мире места в кадре ещё нет.
+#[cfg(test)]
+pub(crate) struct Label {
+    /// Пусто — это не надпись, а плашка: она закрыла то, что под ней.
+    pub words: String,
+    place: Option<Place>,
+}
+
+#[cfg(test)]
+impl Label {
+    fn note(words: &str, place: Option<Place>) {
+        SHOWN.with_borrow_mut(|shown| {
+            if let Some(shown) = shown {
+                let words = words.to_owned();
+                shown.push(Self { words, place });
+            }
+        });
+    }
+
+    /// Закрасили прямоугольник, под которым целиком прячется хотя бы буква.
+    pub fn cover(place: Place) {
+        let (_, (_, _, wide, tall)) = place;
+        if wide >= PITCH && tall >= 7 {
+            Self::note("", Some(place));
+        }
+    }
+
+    /// Место букв в кадре, первая точка которого лежит по адресу `start`: надпись писали на его части.
+    pub fn place(&self, start: usize) -> Option<(i32, i32, i32, i32)> {
+        let ((from, pitch), (x, y, wide, tall)) = self.place?;
+        let skipped = (from - start) / size_of::<u32>();
+        let (left, top) = ((skipped % pitch) as i32, (skipped / pitch) as i32);
+        Some((left + x, top + y, wide, tall))
+    }
+}
+
+/// Чем надписи мешают друг другу в кадре такого размера, первая точка которого лежит по адресу `start`: какая
+/// вылезла за край и какая легла на другую.
+#[cfg(test)]
+pub(crate) fn clashes(labels: &[Label], start: usize, (wide, tall): (i32, i32)) -> Vec<String> {
+    let seen: Vec<_> = labels
+        .iter()
+        .filter_map(|label| Some((label.words.trim(), label.place(start)?)))
+        .collect();
+    let common = |(x, y, w, h): (i32, i32, i32, i32), (a, b, c, d)| {
+        let (left, top) = (x.max(a), y.max(b));
+        let (right, low) = ((x + w).min(a + c), (y + h).min(b + d));
+        (left, top, right - left, low - top)
+    };
+    let mut wrong = Vec::new();
+    for (i, &(words, place @ (x, y, w, h))) in seen.iter().enumerate() {
+        if words.is_empty() {
+            continue;
+        }
+        if x < 0 || y < 0 || x + w > wide || y + h > tall {
+            wrong.push(format!("за краем «{words}»"));
+        }
+        for (j, &(other, below)) in seen[..i].iter().enumerate() {
+            let shared @ (_, _, across, down) = common(place, below);
+            // Обводка пишет одно и то же несколько раз, а горящие звёздочки ложатся на погасшие.
+            let is_same = other.is_empty() || other.starts_with(words);
+            if is_same || across <= 0 || down <= 0 {
+                continue;
+            }
+            // Между ними могли положить плашку: подсказка закрывает то, что под ней.
+            let mut plates = seen[j..i].iter().filter(|(words, _)| words.is_empty());
+            if !plates.any(|&(_, plate)| common(plate, shared) == shared) {
+                wrong.push(format!("«{words}» поверх «{other}»"));
+            }
+        }
+    }
+    wrong
 }
 
 /// Надписи, которые нарисовали за это время: так проверки читают кадр словами.
 #[cfg(test)]
-pub(crate) fn shown(draw: impl FnOnce()) -> Vec<String> {
+pub(crate) fn labels(draw: impl FnOnce()) -> Vec<Label> {
     SHOWN.with_borrow_mut(|shown| *shown = Some(Vec::new()));
     draw();
     SHOWN.with_borrow_mut(Option::take).unwrap_or_default()
+}
+
+/// То же без мест.
+#[cfg(test)]
+pub(crate) fn shown(draw: impl FnOnce()) -> Vec<String> {
+    let words = labels(draw).into_iter().map(|label| label.words);
+    words.filter(|words| !words.is_empty()).collect()
 }
 
 /// Есть ли у нас такая буква.
@@ -291,6 +447,8 @@ fn glyph(ch: char) -> [u8; 7] {
         '↑' => [4, 14, 21, 4, 4, 4, 0],
         '↓' => [0, 4, 4, 4, 21, 14, 4],
         '★' => [4, 4, 31, 14, 14, 27, 17],
+        '▲' => [0, 4, 4, 14, 14, 31, 0],
+        '▼' => [0, 31, 14, 14, 4, 4, 0],
         '↻' => [13, 19, 23, 16, 17, 14, 0],
         '%' => [24, 25, 2, 4, 8, 19, 3],
         '№' => [19, 27, 22, 18, 18, 0, 31],

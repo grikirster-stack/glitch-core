@@ -1,0 +1,266 @@
+# Слова окон, которых нет в PO: нейрон, доска склада, экран, пульт, ящики, чат, доска двора, имя и мастерская. Окна в
+# Rust говорят короче, чем в Godot. Знаки «{…}» и «%d» — вставки, «{#one|many}» — слово по числу.
+# Переводы сделал Claude по словам, которые уже есть в PO; носитель языка их ещё не читал.
+ru	en	es	pt	id	tr
+# Нейрон.
+Нейрон — перцептрон Розенблатта	Neuron — Rosenblatt's perceptron	Neurona: el perceptrón de Rosenblatt	Neurônio — o perceptron de Rosenblatt	Neuron — perseptron Rosenblatt	Nöron — Rosenblatt perseptronu
+✓ Надо: гореть	✓ Should: be on	✓ Debe: brillar	✓ Precisa: brilhar	✓ Harus: nyala	✓ Gereken: yanmak
+× Надо: не гореть	× Should: be off	× Debe: no brillar	× Precisa: não brilhar	× Harus: mati	× Gereken: yanmamak
+Ошибся нейрон? Нажми, как было надо. Веса горящих входов и порог сдвинутся на 1.	Did the neuron get it wrong? Press what it should have done. The lit inputs' weights and the threshold move by 1.	¿La neurona se equivocó? Pulsa lo que debería haber hecho. Los pesos de las entradas encendidas y el umbral se mueven 1.	O neurônio errou? Aperte o que devia ter sido. Os pesos das entradas acesas e o limiar mudam 1.	Neuron salah? Tekan yang seharusnya. Bobot masukan yang menyala dan ambangnya bergeser 1.	Nöron yanıldı mı? Gerekeni bas. Yanan girişlerin ağırlıkları ve eşik 1 kayar.
+Сумма весов горящих входов	Sum of lit inputs' weights	Pesos de entradas encendidas	Pesos das entradas acesas	Bobot masukan menyala	Yanan girişlerin ağırlıkları
+Порог	Threshold	Umbral	Limiar	Ambang	Eşik
+Уроков	Lessons	Lecciones	Lições	Pelajaran	Ders
+Ошибок	Mistakes	Errores	Erros	Kesalahan	Hata
+выход	output	salida	saída	keluaran	çıkış
+Слева	Left	Izquierda	Esquerda	Kiri	Sol
+Справа	Right	Derecha	Direita	Kanan	Sağ
+Сверху	Top	Arriba	Acima	Atas	Üst
+Снизу	Bottom	Abajo	Abaixo	Bawah	Alt
+# Кнопки под окном: что нажать.
+ЛКМ по кнопкам	Click the buttons	Clic en los botones	Clique nos botões	Klik tombol	Düğmelere tıkla
+Тап по кнопкам	Tap the buttons	Toca los botones	Toque nos botões	Ketuk tombol	Düğmelere dokun
+Крестовина — выбрать	D-pad — choose	Cruceta — elegir	Direcional — escolher	D-pad — pilih	Yön tuşları — seç
+Крестовина - листать.	D-pad - scroll.	Cruceta - desplazar.	Direcional - rolar.	D-pad - gulir.	Yön tuşları - kaydır.
+Крестовина	D-pad	Cruceta	Direcional	D-pad	Yön tuşları
+Колесо	Wheel	Rueda	Roda	Roda	Tekerlek
+листать	scroll	desplazar	rolar	gulir	kaydır
+выбрать	choose	elegir	escolher	pilih	seç
+в очередь или из неё	add or remove from the queue	a la cola o fuera de ella	pôr ou tirar da fila	masuk atau keluar antrean	sıraya ekle ya da çıkar
+курсор перед клеткой	cursor before the cell	cursor antes de la casilla	cursor antes da casa	kursor di depan kotak	imleç hücrenin önüne
+# Доска склада.
+Склад	Storage	Almacén	Armazém	Gudang	Depo
+Склад - груз для котолёта	Storage - cargo for the catcopter	Almacén - carga para el gatocóptero	Armazém - carga para o gatocóptero	Gudang - muatan kucingkopter	Depo - kedikopter yükü
+ЛКМ по стрелкам - куда летим.	Click the arrows - where to fly.	Clic en las flechas - adónde volamos.	Clique nas setas - para onde voamos.	Klik panah - ke mana terbang.	Oklara tıkla - nereye uçuyoruz.
+в трюме	in the hold	en la bodega	no porão	di palka	ambarda
+Летим в	Flying to	Volamos a	Voamos para	Terbang ke	Uçuyoruz
+# Экран.
+Экран — пиши и рисуй	Screen — write and draw	Pantalla — escribe y dibuja	Tela — escreva e desenhe	Layar — tulis dan gambar	Ekran — yaz ve çiz
+Цвет табло	Color board	Color panel	Cor da tela	Warna papan	Tablo rengi
+Знака нет. Нарисуй его точками.	No such sign. Draw it with dots.	No hay ese signo. Dibújalo con puntos.	Não há esse sinal. Desenhe com pontos.	Tandanya tidak ada. Gambarlah dengan titik.	Böyle işaret yok. Noktalarla çiz.
+Рисуй мышью или пальцем по обеим сеткам	Draw on either grid with the mouse or a finger	Dibuja en ambas cuadrículas con ratón o dedo	Desenhe nas duas grades com mouse ou dedo	Gambar di kedua kisi pakai mouse atau jari	İki ızgaraya da fareyle ya da parmakla çiz
+Выбери место и напиши букву	Pick a spot and write a letter	Elige un sitio y escribe una letra	Escolha um lugar e escreva uma letra	Pilih tempat lalu tulis huruf	Bir yer seç ve harf yaz
+# Чат.
+Enter - сказать, Esc - закрыть	Enter - say it, Esc - close	Enter - decir, Esc - cerrar	Enter - dizer, Esc - fechar	Enter - kirim, Esc - tutup	Enter - söyle, Esc - kapat
+Друзей пока нет	No friends here yet	Aún no hay amigos	Ainda não há amigos	Belum ada teman	Henüz arkadaş yok
+Сказать	Say	Decir	Dizer	Kirim	Söyle
+Фразы	Phrases	Frases	Frases	Kalimat	Cümleler
+выспрашивает личное	asks personal things	pregunta cosas personales	faz perguntas pessoais	tanya hal pribadi	özel şeyler soruyor
+# Пульт заводного котика и перфокарты.
+Пульт — лента заводного котика	Console — the clockwork kitty's tape	Consola: la cinta del gatito de cuerda	Console — fita do gatinho de corda	Konsol — pita kucing mekanis	Konsol — kurmalı kedinin şeridi
+пуск	run	arrancar	iniciar	jalan	başlat
+стоп	stop	parar	parar	stop	dur
+медленно	slow	lento	devagar	pelan	yavaş
+на место	home	a su sitio	ao início	ke awal	başa
+берёт: любое	takes: any	lleva: todo	leva: tudo	bawa: semua	alır: hepsi
+берёт: {name}	takes: {name}	lleva: {name}	leva: {name}	bawa: {name}	alır: {name}
+Перфокарты	Punch cards	Tarjetas perforadas	Cartões	Kartu berlubang	Delikli kartlar
+мои	mine	mías	meus	milikku	benim
+этого мира	this world's	de este mundo	deste mundo	dunia ini	bu dünyanın
+записать ленту	save tape	grabar cinta	gravar fita	rekam pita	şeridi kaydet
+вставить код	paste code	pegar código	colar código	tempel kode	kod yapıştır
+на ленту	to tape	a la cinta	na fita	ke pita	şeride
+взять себе	take it	quedármela	guardar	ambil	al
+Отправь код карты другу: у него — «вставить код».	Send the card code to a friend: they tap “paste code”.	Envía el código de la tarjeta a un amigo: que pulse «pegar código».	Mande o código do cartão para um amigo: ele aperta “colar código”.	Kirim kode kartu ke teman: ia menekan “tempel kode”.	Kart kodunu arkadaşına gönder: o “kod yapıştır”a basar.
+# Список вещей у верстака и ящика заказа.
+Верстак - что делать мастеру	Workbench - what the crafter makes	Mesa de trabajo - qué hace el manitas	Bancada - o que o mestre faz	Meja kerja - apa yang dibuat perajin	Çalışma masası - usta ne yapsın
+Ящик заказа - что держать	Order box - what to keep	Caja de pedidos - qué guardar	Caixa de pedidos - o que guardar	Kotak pesanan - apa yang disimpan	Sipariş kutusu - ne tutulsun
+Ячейка пуста: выбери вещь - закажется {n}, число поменяешь «-» и «+».	The slot is empty: pick an item - {n} will be ordered, change the number with “-” and “+”.	El hueco está vacío: elige una cosa - se pedirán {n}, cambia el número con «-» y «+».	O espaço está vazio: escolha uma coisa - serão pedidas {n}, mude o número com “-” e “+”.	Slot kosong: pilih barang - {n} akan dipesan, ubah angkanya dengan “-” dan “+”.	Yuva boş: bir eşya seç - {n} tane istenir, sayıyı “-” ve “+” ile değiştir.
+# Ящик заказа.
+{name}: строку дописал сам ящик - мастеру рядом не хватает. «-» и «+» сделают её твоей.	{name}: the box added this line itself - the crafter nearby is short of it. “-” and “+” make it yours.	{name}: esta línea la añadió la caja - al manitas de al lado le falta. «-» y «+» la hacen tuya.	{name}: a caixa pôs esta linha sozinha - falta ao mestre ao lado. “-” e “+” fazem dela sua.	{name}: baris ini ditambah kotak sendiri - perajin di dekatnya kekurangan. “-” dan “+” menjadikannya milikmu.	{name}: bu satırı kutu kendi ekledi - yandaki ustanın eksiği. “-” ve “+” onu senin yapar.
+{name}: есть {n} из {count}. Число меняют «-» и «+».	{name}: {n} of {count} here. Change the number with “-” and “+”.	{name}: hay {n} de {count}. Cambia el número con «-» y «+».	{name}: há {n} de {count}. Mude o número com “-” e “+”.	{name}: ada {n} dari {count}. Ubah angkanya dengan “-” dan “+”.	{name}: {count} taneden {n} var. Sayıyı “-” ve “+” ile değiştir.
+мастеру {n} из {count}	crafter: {n} of {count}	manitas: {n} de {count}	mestre: {n} de {count}	perajin: {n}/{count}	usta: {n} / {count}
+Нажми на ячейку	Tap a slot	Toca un hueco	Toque num espaço	Ketuk slot	Bir yuvaya dokun
+выбери вещь	pick an item	elige una cosa	escolha uma coisa	pilih barang	bir eşya seç
+Нажми, выбери	Click, pick	Pulsa, elige	Clique, pegue	Klik, pilih	Tıkla, seç
+вещь	an item	una cosa	uma coisa	barang	bir eşya
+Что держать	What to keep	Qué guardar	O que guardar	Yang disimpan	Ne tutulsun
+«-» и «+» сделают строку твоей	“-” and “+” make this line yours	«-» y «+» hacen tuya esta línea	“-” e “+” fazem desta linha sua	“-” dan “+” menjadikan baris ini milikmu	“-” ve “+” bu satırı senin yapar
+{key} - выбрать; «-» и «+» меняют число	{key} - select; “-” and “+” change the number	{key} - elegir; «-» y «+» cambian el número	{key} - escolher; “-” e “+” mudam o número	{key} - pilih; “-” dan “+” mengubah angka	{key} - seç; “-” ve “+” sayıyı değiştirir
+# Ящик червя.
+Что носить червю	What the worm carries	Qué lleva el gusano	O que a minhoca leva	Yang dibawa cacing	Solucan ne taşısın
+{name} - держать {what}	{name} - keep {what}	{name} - guardar {what}	{name} - guardar {what}	{name} - simpan {what}	{name} - tut: {what}
+Держать {what}	Keep {what}	Guardar {what}	Guardar {what}	Simpan {what}	Tut: {what}
+Число меняют «-» и «+», ещё раз - снять.	“-” and “+” change the number, once more - remove.	«-» y «+» cambian el número, otra vez - quitar.	“-” e “+” mudam o número, de novo - tirar.	“-” dan “+” mengubah angka, sekali lagi - lepas.	“-” ve “+” sayıyı değiştirir, bir daha - kaldır.
+{key} - выделить, «-» и «+» меняют число	{key} - select, “-” and “+” change the number	{key} - marcar, «-» y «+» cambian el número	{key} - marcar, “-” e “+” mudam o número	{key} - pilih, “-” dan “+” mengubah angka	{key} - seç, “-” ve “+” sayıyı değiştirir
+Один груз остаётся всегда. Сначала выбери другой	One cargo always stays. Pick another first	Siempre queda una carga. Elige otra primero	Uma carga sempre fica. Escolha outra antes	Satu muatan selalu tersisa. Pilih yang lain dulu	Bir yük hep kalır. Önce başkasını seç
+{key} - пусть носит и это. Несколько грузов носит по очереди	{key} - carry this too. Several cargoes take turns	{key} - que lleve esto también. Varias cargas van por turno	{key} - que leve isto também. Várias cargas vão em rodízio	{key} - bawa ini juga. Beberapa muatan dibawa bergiliran	{key} - bunu da taşısın. Birkaç yük sırayla taşınır
+Меньше. После 10 - без предела	Less. After 10 - no limit	Menos. Después de 10 - sin límite	Menos. Depois de 10 - sem limite	Kurangi. Setelah 10 - tanpa batas	Azalt. 10'dan sonra - sınırsız
+# Журнал: находки.
+чертежей {n} из {all}	blueprints {n} of {all}	planos {n} de {all}	projetos {n} de {all}	rancangan {n} dari {all}	plan {n} / {all}
+# Команда, загрузка по F9 и имя.
+Команда	Team	Equipo	Equipe	Tim	Takım
+Перекличка: {n} с. G - я тут	Roll call: {n} s. G - I'm here	Lista: {n} s. G - aquí estoy	Chamada: {n} s. G - estou aqui	Absen: {n} dtk. G - hadir	Yoklama: {n} sn. G - buradayım
+Перекличка: {n} с	Roll call: {n} s	Lista: {n} s	Chamada: {n} s	Absen: {n} dtk	Yoklama: {n} sn
+Загрузить сохранение?	Load the save?	¿Cargar la partida?	Carregar o jogo salvo?	Muat simpanan?	Kayıt yüklensin mi?
+Изменения после записи пропадут	Everything after the save will be lost	Se perderá lo hecho después de guardar	O que veio depois de salvar vai sumir	Yang sesudah simpanan akan hilang	Kayıttan sonrası kaybolur
+Нажми F9 ещё раз	Press F9 again	Pulsa F9 otra vez	Aperte F9 de novo	Tekan F9 sekali lagi	F9'a bir daha bas
+В главе кампании загрузка недоступна.	You can't load in a campaign chapter.	En un capítulo de la campaña no se puede cargar.	Num capítulo da campanha não dá para carregar.	Di bab kampanye tidak bisa memuat.	Hikâye bölümünde kayıt yüklenemez.
+В сети загрузка — из меню при создании игры.	Online, load from the menu when you create a game.	En red se carga desde el menú al crear la partida.	Em rede, carregue pelo menu ao criar o jogo.	Saat online, muat dari menu ketika membuat permainan.	Çevrimiçiyken kayıt, oyun kurarken menüden yüklenir.
+Загрузить нельзя. Сохранения нет.	Can't load. There is no save.	No se puede cargar. No hay partida guardada.	Não dá para carregar. Não há jogo salvo.	Tidak bisa memuat. Belum ada simpanan.	Yüklenemez. Kayıt yok.
+Кошелёк не записался. Сохрани игру.	The purse wasn't saved. Save the game.	El monedero no se guardó. Guarda la partida.	A carteira não foi salva. Salve o jogo.	Dompet tidak tersimpan. Simpan permainannya.	Kese kaydedilmedi. Oyunu kaydet.
+Сохрани мир, чтобы не потерять покупку.	Save the world so you don't lose your purchase.	Guarda el mundo para no perder la compra.	Salve o mundo para não perder a compra.	Simpan dunia agar belanjaanmu tidak hilang.	Aldığın kaybolmasın diye dünyayı kaydet.
+Мир изменился. Открой его через меню.	The world has changed. Open it from the menu.	El mundo cambió. Ábrelo desde el menú.	O mundo mudou. Abra-o pelo menu.	Dunia sudah berubah. Buka lewat menu.	Dünya değişti. Onu menüden aç.
+Файл не открылся. Игра продолжится.	The file didn't open. The game goes on.	El archivo no se abrió. El juego sigue.	O arquivo não abriu. O jogo continua.	Berkas tidak terbuka. Permainan berlanjut.	Dosya açılmadı. Oyun sürüyor.
+Название мира (до 24 букв)	World name (up to 24 letters)	Nombre del mundo (hasta 24 letras)	Nome do mundo (até 24 letras)	Nama dunia (sampai 24 huruf)	Dünyanın adı (en fazla 24 harf)
+Название мира	World name	Nombre del mundo	Nome do mundo	Nama dunia	Dünyanın adı
+Заменить мир с этим именем?	Replace the world with this name?	¿Reemplazar el mundo con ese nombre?	Substituir o mundo com esse nome?	Ganti dunia yang bernama ini?	Bu addaki dünya değiştirilsin mi?
+Заменить мир?	Replace the world?	¿Reemplazar el mundo?	Substituir o mundo?	Ganti dunianya?	Dünya değişsin mi?
+Имя занято мастерской	The workshop uses this name	Ese nombre es del taller	Esse nome é da oficina	Nama ini dipakai bengkel	Bu ad atölyenin
+Выбери другое имя	Choose another name	Elige otro nombre	Escolha outro nome	Pilih nama lain	Başka bir ad seç
+Заменить	Replace	Reemplazar	Substituir	Ganti	Değiştir
+Номер или слово. Пусто — случайный мир	Number or word. Empty — a random world	Número o palabra. Vacío: mundo al azar	Número ou palavra. Vazio — mundo aleatório	Angka atau kata. Kosong — dunia acak	Sayı ya da kelime. Boş — rastgele dünya
+Нужно хотя бы два знака	At least two characters	Al menos dos caracteres	Pelo menos dois caracteres	Minimal dua karakter	En az iki karakter
+По краям нужны буквы или цифры	Start and end with a letter or number	Empieza y acaba con letra o número	Comece e termine com letra ou número	Awali dan akhiri dengan huruf atau angka	Harf ya da rakamla başlasın, bitsin
+Такое имя не подойдёт. Придумай другое	That name won't do. Think of another	Ese nombre no sirve. Inventa otro	Esse nome não serve. Invente outro	Nama itu tidak bisa. Cari yang lain	Bu ad olmaz. Başka bir tane düşün
+Начни с буквы или цифры	Start with a letter or number	Empieza con letra o número	Comece com letra ou número	Awali dengan huruf atau angka	Harf ya da rakamla başla
+В номере до 12 знаков	Up to 12 characters	Hasta 12 caracteres	Até 12 caracteres	Sampai 12 karakter	En fazla 12 karakter
+В имени до 16 знаков	A name has up to 16 letters	Un nombre tiene hasta 16 letras	Um nome tem até 16 letras	Nama sampai 16 huruf	Adda en fazla 16 harf olur
+# Мастерская: кнопки обзора и палитры.
+Пройтись котиком (C)	Walk as the kitty (C)	Pasear como gatito (C)	Passear como gatinho (C)	Jalan sebagai kucing (C)	Kediyle gez (C)
+Отдалить (-)	Zoom out (-)	Alejar (-)	Afastar (-)	Perkecil (-)	Uzaklaştır (-)
+Приблизить (+)	Zoom in (+)	Acercar (+)	Aproximar (+)	Perbesar (+)	Yakınlaştır (+)
+Сменить время суток (T)	Change the time of day (T)	Cambiar la hora del día (T)	Mudar a hora do dia (T)	Ganti waktu (T)	Günün saatini değiştir (T)
+Открыть меню (Esc)	Open the menu (Esc)	Abrir el menú (Esc)	Abrir o menu (Esc)	Buka menu (Esc)	Menüyü aç (Esc)
+Кисть (B)	Brush (B)	Pincel (B)	Pincel (B)	Kuas (B)	Fırça (B)
+Ластик (X)	Eraser (X)	Goma (X)	Borracha (X)	Penghapus (X)	Silgi (X)
+Рука (H)	Hand (H)	Mano (H)	Mão (H)	Tangan (H)	El (H)
+Выделить область (G)	Select an area (G)	Marcar un área (G)	Marcar uma área (G)	Pilih area (G)	Alan seç (G)
+Сеятель (V)	Seeder (V)	Sembrador (V)	Semeador (V)	Penabur (V)	Ekici (V)
+Ещё раз для смены густоты	Again to change the density	Otra vez para cambiar la densidad	De novo para mudar a densidade	Sekali lagi untuk ganti kerapatan	Sıklığı değiştirmek için bir daha
+Уменьшить кисть ( [ )	Smaller brush ( [ )	Pincel más pequeño ( [ )	Pincel menor ( [ )	Kuas lebih kecil ( [ )	Küçük fırça ( [ )
+Увеличить кисть ( ] )	Bigger brush ( ] )	Pincel más grande ( ] )	Pincel maior ( ] )	Kuas lebih besar ( ] )	Büyük fırça ( ] )
+Взять последний набросок (Ctrl+V)	Take the latest sketch (Ctrl+V)	Tomar el último boceto (Ctrl+V)	Pegar o último esboço (Ctrl+V)	Ambil sketsa terakhir (Ctrl+V)	Son eskizi al (Ctrl+V)
+Показать или свернуть палитру (P)	Show or hide the palette (P)	Mostrar u ocultar la paleta (P)	Mostrar ou recolher a paleta (P)	Tampilkan atau sembunyikan palet (P)	Paleti göster ya da gizle (P)
+Взять кисть с карты (Q)	Pick a brush from the map (Q)	Tomar un pincel del mapa (Q)	Pegar um pincel do mapa (Q)	Ambil kuas dari peta (Q)	Haritadan fırça al (Q)
+Заполнить рамку выбранной кистью (Enter)	Fill the frame with the chosen brush (Enter)	Rellenar el marco con el pincel elegido (Enter)	Preencher o quadro com o pincel escolhido (Enter)	Isi bingkai dengan kuas terpilih (Enter)	Çerçeveyi seçili fırçayla doldur (Enter)
+Стереть всё внутри рамки (Delete)	Erase everything in the frame (Delete)	Borrar todo dentro del marco (Delete)	Apagar tudo dentro do quadro (Delete)	Hapus semua di dalam bingkai (Delete)	Çerçevenin içini sil (Delete)
+Скопировать область в наброски (Ctrl+C)	Copy the area to sketches (Ctrl+C)	Copiar el área a bocetos (Ctrl+C)	Copiar a área para esboços (Ctrl+C)	Salin area ke sketsa (Ctrl+C)	Alanı eskizlere kopyala (Ctrl+C)
+Рамка	Frame	Marco	Quadro	Bingkai	Çerçeve
+Отразить	Flip	Espejo	Espelhar	Cermin	Aynala
+Свежий	Latest	Último	Último	Terbaru	Yeni
+Меньше	Less	Menos	Menos	Kurangi	Azalt
+Повтор	Redo	Rehacer	Refazer	Ulangi	Yinele
+Пипетка	Pick	Gotero	Pipeta	Pipet	Damlalık
+Альбом пуст	The album is empty	El álbum está vacío	O álbum está vazio	Album kosong	Albüm boş
+обзор	view	vista	visão	pandang	görünüm
+# Мастерская: подсказки под палитрой. Клавиша и дело лежат порознь.
+Коснись блока на карте	Touch a block on the map	Toca un bloque del mapa	Toque num bloco do mapa	Sentuh balok di peta	Haritada bir bloğa dokun
+Взять	Take	Tomar	Pegar	Ambil	Al
+Выбор	Choose	Elegir	Escolher	Pilih	Seç
+Раздел	Tab	Pestaña	Aba	Tab	Sekme
+Выделить	Select	Marcar	Marcar	Pilih	Seç
+Протяни рамку по карте	Drag a frame on the map	Arrastra un marco por el mapa	Arraste um quadro no mapa	Tarik bingkai di peta	Haritada çerçeve sürükle
+Сеять	Sow	Sembrar	Semear	Tabur	Ek
+Густота	Density	Densidad	Densidade	Kerapatan	Sıklık
+Ещё раз на сеятель — сменить густоту	Seeder again — change the density	Otra vez el sembrador: cambiar la densidad	Semeador de novo — mudar a densidade	Penabur sekali lagi — ganti kerapatan	Ekiciye bir daha — sıklığı değiştir
+Последний	Latest	Último	Último	Terakhir	Sonuncu
+Перетащи и отпусти, чтобы вставить	Drag and let go to place	Arrastra y suelta para poner	Arraste e solte para pôr	Geser lalu lepas untuk memasang	Koymak için sürükle ve bırak
+Вид	View	Vista	Vista	Pandangan	Görünüm
+Запись	Save	Guardar	Salvar	Simpan	Kaydet
+Масштаб	Zoom	Zoom	Zoom	Zoom	Yakınlık
+клетка {x}, {y}	cell {x}, {y}	casilla {x}, {y}	casa {x}, {y}	kotak {x}, {y}	hücre {x}, {y}
+# Мастерская: ответы кисти и альбома.
+Нажми «Удалить» ещё раз — набросок «{title}» уйдёт из альбома.	Press “Delete” again and the sketch “{title}” leaves the album.	Pulsa «Eliminar» otra vez y el boceto «{title}» saldrá del álbum.	Aperte “Excluir” de novo e o esboço “{title}” sai do álbum.	Tekan “Hapus” sekali lagi dan sketsa “{title}” keluar dari album.	“Sil”e bir daha bas, “{title}” eskizi albümden çıkar.
+Альбом не записался.	The album wasn't saved.	El álbum no se guardó.	O álbum não foi salvo.	Album tidak tersimpan.	Albüm kaydedilmedi.
+Набросок остался на месте.	The sketch is still there.	El boceto sigue en su sitio.	O esboço continua no lugar.	Sketsanya tetap di tempat.	Eskiz yerinde duruyor.
+Рамка осталась на карте.	The frame is still on the map.	El marco sigue en el mapa.	O quadro continua no mapa.	Bingkainya tetap di peta.	Çerçeve haritada duruyor.
+Имя не записалось. В альбоме осталось прежнее.	The name wasn't saved. The album keeps the old one.	El nombre no se guardó. En el álbum sigue el anterior.	O nome não foi salvo. O álbum guarda o antigo.	Nama tidak tersimpan. Album memakai yang lama.	Ad kaydedilmedi. Albümde eskisi kaldı.
+Выбери его и нажми RT — встанет.	Pick it and press RT to place it.	Elígelo y pulsa RT para ponerlo.	Escolha e aperte RT para pôr.	Pilih lalu tekan RT untuk memasangnya.	Seç ve yerleştirmek için RT'ye bas.
+Набросок «{title}» — в палитре, во вкладке «Наброски».	The sketch “{title}” is in the palette, on the “Sketches” tab.	El boceto «{title}» está en la paleta, en la pestaña «Bocetos».	O esboço “{title}” está na paleta, na aba “Esboços”.	Sketsa “{title}” ada di palet, di tab “Sketsa”.	“{title}” eskizi palette, “Eskizler” sekmesinde.
+Здесь пусто	Nothing here	Aquí no hay nada	Aqui não há nada	Di sini kosong	Burası boş
+Ещё раз — сменить густоту.	Again — change the density.	Otra vez: cambiar la densidad.	De novo — mudar a densidade.	Sekali lagi — ganti kerapatan.	Bir daha — sıklığı değiştir.
+Не отменить: место постройки занято или изменилось.	Can't undo: the building's spot is taken or has changed.	No se puede deshacer: el sitio está ocupado o cambió.	Não dá para desfazer: o lugar está ocupado ou mudou.	Tak bisa dibatalkan: tempatnya terisi atau berubah.	Geri alınamaz: yapının yeri dolu ya da değişmiş.
+Не повторить: место постройки занято или изменилось.	Can't redo: the building's spot is taken or has changed.	No se puede rehacer: el sitio está ocupado o cambió.	Não dá para refazer: o lugar está ocupado ou mudou.	Tak bisa diulangi: tempatnya terisi atau berubah.	Yinelenemez: yapının yeri dolu ya da değişmiş.
+Выбери кисть, ластик или руку.	Pick the brush, eraser or hand.	Elige el pincel, la goma o la mano.	Escolha o pincel, a borracha ou a mão.	Pilih kuas, penghapus, atau tangan.	Fırçayı, silgiyi ya da eli seç.
+Эту кисть ещё не перенесли.	This brush isn't ready yet.	Este pincel aún no está listo.	Este pincel ainda não está pronto.	Kuas ini belum siap.	Bu fırça henüz hazır değil.
+Заряд стоит. Нажми на него — загорится фитиль. Взрыв можно отменить.	The charge is set. Press it to light the fuse. The blast can be undone.	La carga está puesta. Púlsala para encender la mecha. La explosión se puede deshacer.	A carga está no lugar. Toque nela para acender o pavio. Dá para desfazer a explosão.	Bahan peledak terpasang. Tekan untuk menyalakan sumbunya. Ledakannya bisa dibatalkan.	Patlayıcı kuruldu. Fitili yakmak için ona bas. Patlama geri alınabilir.
+Не удалось прочитать набросок.	Couldn't read the sketch.	No se pudo leer el boceto.	Não deu para ler o esboço.	Sketsa tidak bisa dibaca.	Eskiz okunamadı.
+В наброске есть постройка, которую пока нельзя перенести. Карта не изменилась.	The sketch has a building that can't be placed yet. The map hasn't changed.	El boceto tiene una construcción que aún no se puede poner. El mapa no cambió.	O esboço tem uma construção que ainda não dá para pôr. O mapa não mudou.	Sketsa memuat bangunan yang belum bisa dipasang. Peta tidak berubah.	Eskizde henüz konamayan bir yapı var. Harita değişmedi.
+В наброске есть нора с червём. Скопируй нору без жильца.	The sketch has a burrow with a worm. Copy the burrow without it.	El boceto tiene una madriguera con gusano. Copia la madriguera vacía.	O esboço tem uma toca com minhoca. Copie a toca vazia.	Sketsa memuat liang berisi cacing. Salin liangnya tanpa penghuni.	Eskizde solucanlı bir yuva var. Yuvayı boşken kopyala.
+Дождись, пока гондола освободится от груза или пассажира.	Wait until the gondola is free of cargo and riders.	Espera a que la góndola quede sin carga ni pasajeros.	Espere a gôndola ficar sem carga e sem passageiro.	Tunggu sampai gondola kosong dari muatan dan penumpang.	Gondolda yük ya da yolcu kalmayana kadar bekle.
+В этой норе живёт червь. Сначала пересели его.	A worm lives in this burrow. Move it out first.	En esta madriguera vive un gusano. Múdalo antes.	Nesta toca mora uma minhoca. Mude-a antes.	Ada cacing di liang ini. Pindahkan dulu.	Bu yuvada bir solucan yaşıyor. Önce onu taşı.
+На этом канате гондола с грузом или пассажиром. Дождись, пока она освободится.	A gondola on this cable has cargo or a rider. Wait until it's free.	En este cable hay una góndola con carga o pasajero. Espera a que quede libre.	Neste cabo há uma gôndola com carga ou passageiro. Espere ela ficar livre.	Gondola di kabel ini membawa muatan atau penumpang. Tunggu sampai kosong.	Bu halattaki gondolda yük ya da yolcu var. Boşalmasını bekle.
+Ластик пока не снимает эту постройку.	The eraser can't remove this building yet.	La goma aún no quita esta construcción.	A borracha ainda não tira esta construção.	Penghapus belum bisa mengangkat bangunan ini.	Silgi bu yapıyı henüz kaldıramıyor.
+Дай работнику отнести ношу.	Let the worker deliver the load first.	Deja que el trabajador lleve su carga.	Deixe o trabalhador entregar a carga.	Biarkan pekerja mengantar bawaannya dulu.	Bırak çalışan önce yükünü götürsün.
+# Что не записалось и куда делась проба карты.
+Мир изменился.	The world has changed.	El mundo cambió.	O mundo mudou.	Dunia sudah berubah.	Dünya değişti.
+Игра записана отдельно.	The game was saved separately.	La partida se guardó aparte.	O jogo foi salvo à parte.	Permainan disimpan terpisah.	Oyun ayrı kaydedildi.
+Путевой журнал не записался	The travel journal wasn't saved	El diario de viaje no se guardó	O diário de viagem não foi salvo	Jurnal perjalanan tidak tersimpan	Yol günlüğü kaydedilmedi
+Новый цвет не записался	The new color wasn't saved	El color nuevo no se guardó	A cor nova não foi salva	Warna baru tidak tersimpan	Yeni renk kaydedilmedi
+Кошелёк не записался	The purse wasn't saved	El monedero no se guardó	A carteira não foi salva	Dompet tidak tersimpan	Kese kaydedilmedi
+Карты, задачки и схемы не записались	Cards, puzzles and blueprints weren't saved	Tarjetas, retos y planos no se guardaron	Cartões, desafios e projetos não foram salvos	Kartu, teka-teki, dan rancangan tidak tersimpan	Kartlar, bilmeceler ve planlar kaydedilmedi
+Смена ярмарки не записалась	The fair shift wasn't saved	El turno de la feria no se guardó	O turno da feira não foi salvo	Giliran bazar tidak tersimpan	Panayır günü kaydedilmedi
+Профиль не записался	The profile wasn't saved	El perfil no se guardó	O perfil não foi salvo	Profil tidak tersimpan	Profil kaydedilmedi
+Мастерская не записалась	The workshop wasn't saved	El taller no se guardó	A oficina não foi salva	Bengkel tidak tersimpan	Atölye kaydedilmedi
+Мастерская изменилась. Игра продолжится	The workshop has changed. The game goes on	El taller cambió. El juego sigue	A oficina mudou. O jogo continua	Bengkel sudah berubah. Permainan berlanjut	Atölye değişti. Oyun sürüyor
+Карта не открылась	The map didn't open	El mapa no se abrió	O mapa não abriu	Peta tidak terbuka	Harita açılmadı
+«Меню» — там «В мастерскую».	“Menu” has “To the workshop”.	En «Menú» está «Al taller».	Em “Menu” há “Para a oficina”.	Di “Menu” ada “Ke bengkel”.	“Menü”de “Atölyeye” var.
+Start — пауза. Там кнопка «В мастерскую».	Start — pause. It has “To the workshop”.	Start — pausa. Allí está «Al taller».	Start — pausa. Lá há “Para a oficina”.	Start — jeda. Di sana ada “Ke bengkel”.	Start — duraklat. Orada “Atölyeye” var.
+Esc — пауза. Там кнопка «В мастерскую».	Esc — pause. It has “To the workshop”.	Esc — pausa. Allí está «Al taller».	Esc — pausa. Lá há “Para a oficina”.	Esc — jeda. Di sana ada “Ke bengkel”.	Esc — duraklat. Orada “Atölyeye” var.
+Сохрани игру — она останется в списке.	Save the game and it stays on the list.	Guarda la partida y quedará en la lista.	Salve o jogo e ele fica na lista.	Simpan permainannya agar tetap di daftar.	Oyunu kaydet, listede kalsın.
+Сохрани игру (F5) — она останется в списке.	Save the game (F5) and it stays on the list.	Guarda la partida (F5) y quedará en la lista.	Salve o jogo (F5) e ele fica na lista.	Simpan permainannya (F5) agar tetap di daftar.	Oyunu kaydet (F5), listede kalsın.
+Нет игры	No game	No hay partida	Não há jogo	Tidak ada permainan	Oyun yok
+Это не игра из мастерской	This game isn't from the workshop	Esta partida no es del taller	Este jogo não é da oficina	Permainan ini bukan dari bengkel	Bu oyun atölyeden değil
+Не удалось вернуться	Couldn't go back	No se pudo volver	Não deu para voltar	Tidak bisa kembali	Geri dönülemedi
+На этом месте другая игра	Another game is in this place	En ese lugar hay otra partida	Neste lugar há outro jogo	Di tempat ini ada permainan lain	Bu yerde başka bir oyun var
+«{title}» осталась в атласе.	“{title}” stays in the atlas.	«{title}» sigue en el atlas.	“{title}” continua no atlas.	“{title}” tetap di atlas.	“{title}” atlasta kaldı.
+Проба без сохранения удалена.	The unsaved trial is gone.	La prueba sin guardar se borró.	O teste sem salvar foi apagado.	Uji coba yang tak disimpan dihapus.	Kaydedilmemiş deneme silindi.
+Файл пробы не изменён.	The trial file is unchanged.	El archivo de la prueba no cambió.	O arquivo do teste não mudou.	Berkas uji coba tidak berubah.	Deneme dosyası değişmedi.
+Снова в мастерской.	Back in the workshop.	De vuelta en el taller.	De volta à oficina.	Kembali di bengkel.	Yine atölyede.
+Мир сервера пока не открывается	A server world can't be opened yet	El mundo de un servidor aún no se abre	O mundo de servidor ainda não abre	Dunia server belum bisa dibuka	Sunucu dünyası henüz açılmıyor
+Покупка не записалась. Попробуй ещё раз.	The purchase wasn't saved. Try again.	La compra no se guardó. Prueba otra vez.	A compra não foi salva. Tente de novo.	Pembelian tidak tersimpan. Coba lagi.	Alışveriş kaydedilmedi. Tekrar dene.
+Покупки изменились. Открой ателье ещё раз.	The purchases have changed. Open Sewing again.	Las compras cambiaron. Abre el costurero otra vez.	As compras mudaram. Abra o ateliê de novo.	Pembelian berubah. Buka butik sekali lagi.	Alışverişler değişti. Terzihaneyi yeniden aç.
+# Слова по числу: Godot вставляет их в шаблон отдельно от числа, «%d %s».
+рыбки	fish	peces	peixes	ikan	balık
+рыбок	fish	peces	peixes	ikan	balık
+шаг	step	paso	passo	langkah	adım
+шага	steps	pasos	passos	langkah	adım
+шагов	steps	pasos	passos	langkah	adım
+смену	day	día	dia	hari	gün
+смены	days	días	dias	hari	gün
+смен	days	días	dias	hari	gün
+сердечка	hearts	corazones	corações	hati	kalp
+сердечек	hearts	corazones	corações	hati	kalp
+клетка	block	bloque	quadrado	petak	kare
+клетки	blocks	bloques	quadrados	petak	kare
+клеток	blocks	bloques	quadrados	petak	kare
+покупатель	shopper	cliente	freguês	pembeli	müşteri
+покупателя	shoppers	clientes	fregueses	pembeli	müşteri
+покупателей	shoppers	clientes	fregueses	pembeli	müşteri
+работник	worker	trabajador	trabalhador	pekerja	çalışan
+работника	workers	trabajadores	trabalhadores	pekerja	çalışan
+работников	workers	trabajadores	trabalhadores	pekerja	çalışan
+# Доска двора.
+на {n} смену	for {n} {#day|days}	para {n} {#día|días}	para {n} {#dia|dias}	untuk {n} hari	{n} gün yeter
+на {n} смены	for {n} {#day|days}	para {n} {#día|días}	para {n} {#dia|dias}	untuk {n} hari	{n} gün yeter
+на {n} смен	for {n} {#day|days}	para {n} {#día|días}	para {n} {#dia|dias}	untuk {n} hari	{n} gün yeter
+в {n} сундуке	in {n} {#chest|chests}	en {n} {#cofre|cofres}	em {n} {#baú|baús}	di {n} peti	{n} sandıkta
+в {n} сундуках	in {n} {#chest|chests}	en {n} {#cofre|cofres}	em {n} {#baú|baús}	di {n} peti	{n} sandıkta
+В копилках {fish}	In the banks: {fish}	En las alcancías: {fish}	Nos cofrinhos: {fish}	Di celengan: {fish}	Kumbaralarda: {fish}
+лежит в рюкзаке, а урожай копится — поставь его у этого ящика	it's in your backpack while the harvest piles up — place it by this box	está en tu mochila y la cosecha se acumula — ponlo junto a esta caja	está na sua mochila e a colheita se acumula — ponha-a perto desta caixa	ada di ransel, sementara panen menumpuk — pasang di dekat kotak ini	çantanda duruyor, ürün birikiyor — onu bu kutunun yanına koy
+Прилавок у тебя в рюкзаке: поставь его не дальше {n} клеток от сундука с товаром — и горожане придут за покупками.	There's a stall in your backpack: place it within {n} squares of a chest with goods — and townscats will come to shop.	Tienes un puesto en la mochila: ponlo a menos de {n} casillas de un cofre con mercancía — y los gatos del pueblo vendrán a comprar.	Tem uma barraca na sua mochila: ponha a até {n} quadrados de um baú com mercadoria — e os gatos da cidade virão comprar.	Ada lapak di ranselmu: pasang dalam {n} petak dari peti berisi barang — dan warga kota akan datang berbelanja.	Çantanda bir tezgâh var: mal dolu bir sandıktan en fazla {n} kare uzağa koy — kasabalılar alışverişe gelsin.
+Рецепт прилавка уже открыт: сделай прилавок и поставь не дальше {n} клеток от сундука с товаром — и горожане придут за покупками.	The stall recipe is open: craft a stall and place it within {n} squares of a chest with goods — and townscats will come to shop.	La receta del puesto ya está abierta: haz un puesto y ponlo a menos de {n} casillas de un cofre con mercancía — y los gatos del pueblo vendrán a comprar.	A receita da barraca já está aberta: faça uma barraca e ponha a até {n} quadrados de um baú com mercadoria — e os gatos da cidade virão comprar.	Resep lapak sudah terbuka: buat lapak dan pasang dalam {n} petak dari peti berisi barang — dan warga kota akan datang berbelanja.	Tezgâh tarifi açıldı: bir tezgâh yap ve mal dolu bir sandıktan en fazla {n} kare uzağa koy — kasabalılar alışverişe gelsin.
+# Плашка у пульта и ящика заказа
+лента	tape	cinta	fita	pita	şerit
+лента и пуск	tape and run	cinta y arranque	fita e iniciar	pita dan jalan	şerit ve başlat
+поправить	fix it	arreglarla	arrumar	perbaiki	düzelt
+не понимаю ленту	don't understand the tape	no entiendo la cinta	não entendo a fita	tidak paham pitanya	şeridi anlamadım
+Ящик заказа: выбери, что держать	Order box: choose what to keep	Caja de pedidos: elige qué guardar	Caixa de pedidos: escolha o que guardar	Kotak pesanan: pilih apa yang disimpan	Sipariş kutusu: ne tutulacağını seç
+# Слова, у которых в PO есть контекст: сюда они попадают без него
+Залить	Fill	Rellenar	Preencher	Isi	Doldur
+Очистить	Clear	Vaciar	Limpar	Kosongkan	Temizle
+В наброски	To sketches	A bocetos	Para esboços	Ke sketsa	Eskizlere
+Снять	Remove	Quitar	Tirar	Lepas	Kaldır
+Имя	Name	Nombre	Nome	Nama	Ad
+Открыть	Open	Abrir	Abrir	Buka	Aç
+с	s	s	s	dtk	sn
+# Журнал: карточка находки
+Как пользоваться	How to use it	Cómo usarlo	Como usar	Cara pakai	Nasıl kullanılır
+Где взять	Where to get it	Dónde conseguirlo	Onde conseguir	Didapat dari	Nereden bulunur
+Нужен для	Needed for	Sirve para	Serve para	Dipakai untuk	Ne için gerekli
+Гербарий света: %d из %d	Light herbarium: %d of %d	Herbario de luz: %d de %d	Herbário de luz: %d de %d	Herbarium cahaya: %d dari %d	Işık herbaryumu: %d / %d
+Птичий альбом: %d из %d	Bird album: %d of %d	Álbum de pájaros: %d de %d	Álbum de pássaros: %d de %d	Album burung: %d dari %d	Kuş albümü: %d / %d
+Книга рецептов: %d из %d	Recipe book: %d of %d	Libro de recetas: %d de %d	Livro de receitas: %d de %d	Buku resep: %d dari %d	Tarif kitabı: %d / %d
+Задачки котика: %d из %d	Kitty puzzles: %d of %d	Acertijos del gatito: %d de %d	Desafios do gatinho: %d de %d	Teka-teki kucing: %d dari %d	Kedi bulmacaları: %d / %d
+# Свободное место работника
+место свободно	free spot	sitio libre	lugar livre	tempat kosong	yer boş
