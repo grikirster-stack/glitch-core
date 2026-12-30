@@ -310,9 +310,7 @@ impl GameWorld {
             }
             self.lay_step(near, far, row, side);
         }
-        if deck {
-            self.open_porches(Cell { x, y }, side);
-        }
+        self.open_porches(Cell { x, y }, side);
     }
 
     /// Одна ступень вместе с зазором до следующей: оступился — упал на две клетки, а не до земли.
@@ -344,7 +342,8 @@ impl GameWorld {
             if !(2..=W - 3).contains(&inner) || tile(self, gap, row) != LOG {
                 return;
             }
-            let hangs = tile(self, gap, row + 1) != LOG;
+            // Под висящей ступенью проходят, а лежит она и на крыльце, и прямо на земле.
+            let hangs = !self.is_solid(gap, row + 1);
             if hangs || self.is_solid(inner, row - 1) {
                 continue;
             }

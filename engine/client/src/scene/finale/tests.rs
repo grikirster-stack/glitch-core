@@ -9,9 +9,11 @@ use crate::{
     Action, Button, Device,
 };
 use mur_glitch_core::{
-    campaign::{Cargo, Station},
+    campaign::{Cargo, Device as Console, Dial, Station},
     terrain::Biome,
+    world::{Command, Stop},
 };
+use std::collections::{BTreeSet, VecDeque};
 
 /// Сколько звёзд прибавилось к лучшему результату главы.
 fn fresh(scene: &Scene) -> u8 {
@@ -103,6 +105,65 @@ fn a_win_is_written_at_once_and_leads_on() {
     assert_eq!((mission.chapter, mission.stage), (Chapter::Launch, 0));
     // Ящик, который выбрали в главе 3, летит и в главу 4.
     assert_eq!(mission.cargo, Cargo::Light);
+}
+
+/// Какие кнопки доведут прибор до дела.
+fn solution(device: Console) -> Vec<usize> {
+    let mut seen = BTreeSet::new();
+    let mut ways = VecDeque::from([(Dial::default(), Vec::new())]);
+    while let Some((dial, way)) = ways.pop_front() {
+        for button in 0..device.options().len() {
+            let (mut next, mut way) = (dial.clone(), way.clone());
+            way.push(button);
+            if next.press(device, button) {
+                return way;
+            }
+            if seen.insert(format!("{:?}", next.hands)) {
+                ways.push_back((next, way));
+            }
+        }
+    }
+    panic!("прибор {device:?} не решается");
+}
+
+/// Последнее дело главы — кнопка в окне станции: итог открывается так же, как после дела в самом мире.
+#[test]
+fn the_last_press_in_a_window_opens_the_totals() {
+    for (chapter, last) in [
+        (Chapter::Postcard, Station::Scope),
+        (Chapter::Radio, Station::Manifest),
+        (Chapter::Cargo, Station::Hull),
+        (Chapter::Snow, Station::Reply),
+    ] {
+        let mut trip = Trip::new(&format!("last-{}", chapter.id()), Device::Keys);
+        trip.app.begin_flight(chapter);
+        trip.live(0.1);
+        let episodes = chapter.book().episodes;
+        let tasks = episodes.last().unwrap().tasks.iter();
+        let done: Vec<_> = tasks.map(|task| task[0]).filter(|&task| task != last).collect();
+        trip.skip_to(episodes.len() - 1, &done);
+        trip.come(last);
+        let stop = Stop::Station(last);
+        trip.scene().open_station(stop);
+        let device = trip.scene().world.mission.as_ref().unwrap().device(stop);
+        for button in solution(device) {
+            let scene = trip.scene();
+            assert!(!scene.has_finale(), "{chapter:?}");
+            let mission = scene.world.mission.as_ref().unwrap();
+            scene.ask(Command::Operate {
+                stop,
+                button,
+                version: mission.version(stop),
+                stage: mission.stage,
+            });
+        }
+        assert!(trip.scene().has_finale(), "{chapter:?}");
+        assert!(trip.scene().station.is_none(), "{chapter:?}");
+        trip.live(0.1);
+        assert!(trip.has(last) && !trip.app.pending_pass, "{chapter:?}");
+        let laurels = crate::worlds::profile(&trip.app.worlds, None).laurels();
+        assert_eq!(laurels[chapter as usize], 3, "{chapter:?}");
+    }
 }
 
 #[test]

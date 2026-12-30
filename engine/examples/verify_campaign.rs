@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     body::cell_of,
     campaign::{Cargo, Chapter, Device, Dial, Station},
-    catalog::{Item, Machine},
+    catalog::{Item, Machine, Tile},
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
@@ -515,14 +515,21 @@ impl Check {
         }
         if let Some(tiles) = saved.get("tiles").and_then(Variant::as_bytes) {
             let ours = world.cells.tiles();
-            let wrong = tiles
-                .iter()
-                .zip(ours)
-                .position(|(godot, rust)| godot != rust);
-            let place = |i: usize| {
-                let wide = mur_glitch_core::terrain::WIDTH;
-                (i % wide, i / wide, tiles[i], ours[i])
+            let wide = mur_glitch_core::terrain::WIDTH;
+            // Нижняя ступень лежит прямо на земле: бревно над подходом к ней Rust снимает, а в Godot из-под такой
+            // лестницы выбирались только копкой.
+            let is_freed = |i: usize| {
+                let is_log = |i: usize| Tile(ours[i]) == Tile::LOG;
+                let is_bottom = |step: usize| is_log(step) && !is_log(step + wide);
+                let steps = [i + 2 * wide - 1, i + 2 * wide + 1];
+                Tile(tiles[i]) == Tile::LOG
+                    && Tile(ours[i]) == Tile::AIR
+                    && steps.into_iter().any(is_bottom)
             };
+            let mut pairs = tiles.iter().zip(ours).enumerate();
+            let wrong = pairs.find(|&(i, (godot, rust))| godot != rust && !is_freed(i));
+            let wrong = wrong.map(|(i, _)| i);
+            let place = |i: usize| (i % wide, i / wide, tiles[i], ours[i]);
             self.same(when, "клетка, Godot и Rust", None, wrong.map(place));
         }
         if !exact {
