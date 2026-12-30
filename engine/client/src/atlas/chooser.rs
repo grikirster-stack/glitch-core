@@ -109,17 +109,12 @@ pub(crate) fn draw(
     }
 }
 
-/// Над «Играть» сказано, ждёт ли в этом мире история. С геймпадом рядом стоят подписи его кнопок.
+/// Над «Играть» сказано, когда в этом мире начнётся история. С геймпадом рядом стоят подписи его кнопок.
 fn story(c: &mut Canvas<'_>, start: Start, gamepad: bool) {
     let words = c.lang.text(start.tale()[1]);
     let room = if gamepad { 260 } else { 392 };
     let size = if text::width(words, 2) <= room { 2 } else { 1 };
-    let ink = if start == Start::default() {
-        GOLD
-    } else {
-        LIGHT
-    };
-    centered(c, 320, 284 - 7 * size / 2, size, words, ink);
+    centered(c, 320, 284 - 7 * size / 2, size, words, GOLD);
 }
 
 /// Правила нового мира по бокам от «Играть» (`_fair_button` и `hardcore_box` из scripts/ui/main_menu.gd).

@@ -1,6 +1,7 @@
 //! «Кто стучит?» на экране (scripts/entities/knock_fx.gd, yard_bell.gd, hud.gd): колокольчик качается в такт,
 //! под лапами толкается тёплый свет, под колокольчиком светится подарок, а плашка говорит, чего там ждут.
-//! Далеко от двора светится и земля рядом с котиком: в ответ стучат прямо по ней.
+//! Далеко от двора светится и земля рядом с котиком: в ответ стучат прямо по ней. В краю, где двора нет, там же
+//! ждёт и подарок.
 #[cfg(test)]
 pub(super) mod tests;
 
@@ -107,8 +108,11 @@ impl Scene {
 
     /// Росток света, который ждёт под колокольчиком. Лежит он в одном слое с ним.
     pub(super) fn draw_knock_gift(&self, sketch: &mut Canvas, layer: i32) {
-        if layer == Thing::Bell.layer() && self.world.has_knock_gift() {
-            sketch.move_to(yard::bell_pos(self.world.land.camp));
+        if layer != Thing::Bell.layer() {
+            return;
+        }
+        if let Some(at) = self.world.knock_gift() {
+            sketch.move_to(at);
             street::gift(sketch, self.world.clock.seconds);
             sketch.move_to(Vec2::default());
         }
