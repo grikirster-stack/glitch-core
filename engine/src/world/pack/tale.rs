@@ -5,7 +5,7 @@ use super::{
         quests::{Npc, Parcel},
         NPCS,
     },
-    cut, stacks, GameWorld, Names, Stack, State, Variant,
+    cut, ground, stacks, Biome, GameWorld, Names, Stack, State, Variant,
 };
 use crate::{cat::Look, keeper};
 use alloc::{string::String, vec::Vec};
@@ -18,6 +18,8 @@ const WISHES: usize = 6;
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub(in crate::world) struct Tale {
     title: String,
+    /// Край, который автор построил. `None` — мир без файла.
+    land: Option<Biome>,
     intro: Vec<String>,
     /// Название и текст каждой главы. Пусто — она обычная.
     chapters: Vec<(String, String)>,
@@ -74,6 +76,7 @@ impl Tale {
         });
         let mut tale = Self {
             title: cut(file.text("title", ""), 80),
+            land: Some(ground(file)),
             intro: intro.collect(),
             chapters: chapters.collect(),
             locals: Default::default(),
@@ -84,9 +87,36 @@ impl Tale {
         }
         Some(tale)
     }
+
+    /// Этот ли край построил автор.
+    pub fn is_about(&self, land: Biome) -> bool {
+        self.land == Some(land)
+    }
+
+    /// Что помнит о доме котик, который улетел в обычный край. Жители там говорят своими словами, а главы в журнале
+    /// остаются прежними.
+    pub fn abroad(&self) -> Self {
+        Self {
+            intro: Vec::new(),
+            locals: Default::default(),
+            ..self.clone()
+        }
+    }
 }
 
 impl GameWorld {
+    /// Как мир назвал автор файла.
+    pub fn host_title(&self) -> Option<&str> {
+        Some(&*self.tale.title).filter(|title| !title.is_empty())
+    }
+
+    /// Как этот край зовут иначе, чем на карте Мурры: в «Звёздном саду» луг и есть сад. Мир переименовали — и край зовётся
+    /// по-старому.
+    pub(in crate::world) fn host_land(&self, land: Biome) -> Option<&str> {
+        let title = self.host_title().filter(|_| self.tale.is_about(land));
+        title.filter(|title| *title == self.title)
+    }
+
     /// Как мир назвал автор и что он говорит тому, кто пришёл впервые. `None` — рассказать о Мурре, как всегда.
     pub fn host_intro(&self) -> Option<(&str, &[String])> {
         let Tale { title, intro, .. } = &self.tale;

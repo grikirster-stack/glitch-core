@@ -33,8 +33,8 @@ pub use ruins::Ruin;
 pub use ski::Resort;
 pub use sky::SkyCache;
 pub use star::Den;
-pub(crate) use village::{LANTERN, STREET};
 pub use village::{Lamp, Liana, Lot, Village};
+pub(crate) use village::{LANTERN, STREET};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
 
@@ -267,7 +267,7 @@ pub struct World {
 
 impl World {
     /// Каталог этого мира: его край и свои блоки.
-    pub(crate) fn catalog(&self) -> Catalog {
+    pub fn catalog(&self) -> Catalog {
         Catalog::with_pack(self.biome, &self.blocks, &[])
     }
 

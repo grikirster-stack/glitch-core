@@ -403,6 +403,7 @@ impl GameWorld {
         self.home = old.home;
         self.recap = take(&mut old.recap);
         (self.clock, self.unix, self.tires) = (old.clock, old.unix, old.tires);
+        self.clock.length = self.rules.day;
         self.rent_rules = old.rent_rules;
         self.title = take(&mut old.title);
         self.crew.freed = old.crew.freed;

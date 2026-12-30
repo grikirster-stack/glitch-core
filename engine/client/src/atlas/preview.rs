@@ -24,9 +24,10 @@ impl Page {
     pub fn toggle_fog(&mut self) {
         if let Self::New(map, view) = self {
             if view.take().is_none() {
+                let land = &map.land;
                 let mut start = Preview::default();
                 let x = WIDTH / 2;
-                start.visit(map, (x as i32, i32::from(map.surface[x]) - 1));
+                start.visit(land, (x as i32, i32::from(land.surface[x]) - 1));
                 *view = Some(start);
             }
         }

@@ -139,6 +139,27 @@ fn once_more_is_the_same_world_from_the_beginning() {
     assert!(trip.app.in_menu() && trip.app.own.is_empty());
 }
 
+/// Жизнь, которую начали в «Звёздном саду», и заново начинается в нём, а не на лугу.
+#[test]
+fn once_more_in_the_garden_is_the_garden() {
+    let mut trip = page("life-garden", Device::Keys);
+    trip.press(Action::Left);
+    trip.tap(SWITCH);
+    trip.press(Action::Enter);
+    trip.live(0.1);
+    assert!(trip.said("Одна жизнь") && trip.said("Мир «Звёздный сад»"));
+    trip.scene().world.clock.day = 2;
+    perish(&mut trip.scene().world);
+    trip.live(1.5);
+    trip.press(Action::Enter);
+    trip.live(0.1);
+    assert!(trip.said("Мир «Звёздный сад»"));
+    let world = &trip.scene().world;
+    assert_eq!((&*world.title, world.clock.day), ("Звёздный сад", 1));
+    assert_eq!(world.host_title(), Some("Звёздный сад"));
+    assert!(world.one_life().is_some() && !world.hero.is_dead());
+}
+
 /// Назад дороги нет: ни прежних копий, ни «Сохранить как», ни F9. И друзей в такой мир не зовут.
 #[test]
 fn there_is_no_way_back_and_no_friends() {

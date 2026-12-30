@@ -170,7 +170,7 @@ impl App {
         let Some(page) = &self.page else { return };
         let (seed, biome) = page
             .map()
-            .map(|map| (map.seed, map.biome))
+            .map(|map| (map.land.seed, map.land.biome))
             .unwrap_or((SEEDS[0], Biome::Meadow));
         // Сняли палец с карты, но ждём отпускания клавиши, открывшей окно.
         self.controller.mute_all();

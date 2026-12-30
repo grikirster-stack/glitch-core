@@ -360,6 +360,7 @@ def test(adb):
         check(settings.get("access", "color_marks", fallback=None) == expected,
               f"В настройках не сохранилось color_marks={expected}")
     check(press(198, y=270) == atlas, "Закрытие карточки знаков цвета изменило атлас")
+    check(press(38)["biome"] == 8, "Не открылся Звёздный сад")
     check(press(38)["biome"] == 7, "Не открылся Костяной край")
     check(press(542) == {"seed": 4242, "biome": 7}, "Смена сида сбросила биом")
     saved = home()
@@ -372,8 +373,8 @@ def test(adb):
         check("own" not in page and page.get("seed") == 31337,
               f"Вместо нового края открылась другая карта. {page}")
         biome = page["biome"]
-        for _ in range((4 - biome) % 8):
-            biome = (biome + 1) % 8
+        for _ in range((4 - biome) % 9):
+            biome = (biome + 1) % 9
             check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
         world = press(300, y=120)
         check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")

@@ -36,7 +36,8 @@ fn atlas_pauses_game_and_isolates_touches_until_release() {
     app.pointer(2, 230, 60, false);
     app.key(Action::Dig, true);
     app.key(Action::Left, true);
-    assert_eq!(app.summary(), "seed=31337 biome=7");
+    // Слева от первого края — последнее место списка, «Звёздный сад».
+    assert_eq!(app.summary(), "seed=31337 biome=8");
     app.render(&mut pixels);
     assert_ne!(
         &pixels[90 * WIDTH..270 * WIDTH],

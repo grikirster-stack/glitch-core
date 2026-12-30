@@ -1103,7 +1103,7 @@ impl App {
         match &self.page {
             Some(Page::New(map, _)) => {
                 let player = worlds::player(&self.profile, self.home);
-                self.begin(GameWorld::new(map.seed, map.biome, player), cell);
+                self.begin(map.start.found(map.land.seed, player), cell);
             }
             Some(Page::Own(own)) => {
                 self.reopen(own.number);
@@ -1142,14 +1142,17 @@ impl App {
             return;
         };
         let Some(land) = world.one_life() else { return };
-        let (seed, fair) = (world.home, world.fair_rule() != FairRule::Off);
+        let player = worlds::player(&self.profile, self.home);
+        let (fresh, fair) = (
+            world.again(land, player),
+            world.fair_rule() != FairRule::Off,
+        );
         if !self.save_before_exit() {
             return;
         }
-        let player = worlds::player(&self.profile, self.home);
         let usual = std::mem::replace(&mut self.fair, fair);
         self.one_life = true;
-        self.begin(GameWorld::new(seed, land, player), None);
+        self.begin(fresh, None);
         self.fair = usual;
     }
 
@@ -1781,7 +1784,7 @@ impl App {
     /// Сначала избранное и свежие миры, а когда их нет — первый край.
     fn first_page(&self) -> Page {
         if self.own.is_empty() {
-            Page::new(SEEDS[0], Biome::Meadow)
+            Page::new(SEEDS[0], atlas::Start::default())
         } else {
             self.own_page(self.order.at(0))
         }
@@ -1796,7 +1799,7 @@ impl App {
         )
     }
 
-    /// Стрелки листают края этого сида или миры игрока, «Сид» — сиды, а за последним свои миры.
+    /// Стрелки листают края этого сида, а за ними сад, или миры игрока, «Сид» — сиды, а за последним свои миры.
     fn turn_page(&self, action: Action) -> Option<Page> {
         let step = match action {
             Action::Left => -1,
@@ -1806,20 +1809,17 @@ impl App {
         };
         let turn = |at: usize, count: usize| (at as i32 + step).rem_euclid(count as i32) as usize;
         Some(match (self.page.as_ref()?, step) {
-            (Page::Own(_), 0) => Page::new(SEEDS[0], Biome::Meadow),
+            (Page::Own(_), 0) => Page::new(SEEDS[0], atlas::Start::default()),
             (Page::Own(own), _) => self.own_page(self.order.at(turn(own.place, self.own.len()))),
             (Page::New(map, _), 0) => {
-                let next = SEEDS.iter().skip_while(|&&seed| seed != map.seed).nth(1);
-                match next {
-                    Some(&seed) => Page::new(seed, map.biome),
-                    None if self.own.is_empty() => Page::new(SEEDS[0], map.biome),
+                let next = SEEDS.iter().skip_while(|&&seed| seed != map.land.seed);
+                match next.clone().nth(1) {
+                    Some(&seed) => Page::new(seed, map.start),
+                    None if self.own.is_empty() => Page::new(SEEDS[0], map.start),
                     None => self.first_page(),
                 }
             }
-            (Page::New(map, _), _) => {
-                let all = Biome::ALL;
-                Page::new(map.seed, all[turn(map.biome as usize, all.len())])
-            }
+            (Page::New(map, _), _) => Page::new(map.land.seed, map.start.turn(step)),
         })
     }
 
@@ -2703,7 +2703,7 @@ impl App {
             if let (Some(Page::New(map, Some(view))), Some(row)) =
                 (&mut self.page, atlas::row_at(y).filter(|_| in_view))
             {
-                view.drag(map, x, row);
+                view.drag(&map.land, x, row);
             }
             return;
         }
@@ -2744,7 +2744,7 @@ impl App {
                     } else {
                         self.touches.insert(id, Touch::Explore);
                         self.refusal = None;
-                        view.visit(map, (x, row));
+                        view.visit(&map.land, (x, row));
                     }
                 } else {
                     self.enter(Some((x, row)));
