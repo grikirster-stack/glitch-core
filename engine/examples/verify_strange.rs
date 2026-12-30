@@ -77,6 +77,7 @@ fn open(file: &Variant) -> GameWorld {
         auto_step: false,
     };
     let mut world = GameWorld::open(save, player).expect("мир открывается");
+    world.bell_only = true;
     world.clock.time = 0.3;
     world.hero.indoors = false;
     world

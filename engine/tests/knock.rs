@@ -327,7 +327,7 @@ fn a_cat_far_from_home_hears_the_knock_under_its_paws() {
 /// Игру начали не в Мурграде. Стучат не здесь, и первые вечера котик слышит где.
 #[test]
 fn another_land_says_where_the_story_is() {
-    let words = "А в Мурграде кто-то стучит";
+    let words = "А в краю «Мурград» кто-то стучит";
     let mut evening = Evening::new();
     evening.world = GameWorld::new(31337, Biome::Bones, PLAYER);
     evening.world.clock.time = DUSK_START - 0.0001;

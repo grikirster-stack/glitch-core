@@ -47,6 +47,7 @@ fn main() {
             auto_step: false,
         };
         let mut world = GameWorld::new(seed, biome, player);
+        world.bell_only = true;
         let mut map = Minimap::new(&world);
         for (i, frame) in frames.iter().enumerate() {
             if i == 1 {

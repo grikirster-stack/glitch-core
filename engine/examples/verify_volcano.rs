@@ -31,6 +31,7 @@ fn main() {
             auto_step: false,
         };
         let mut world = GameWorld::new(seed, Biome::Hell, player);
+        world.bell_only = true;
         let Some(Variant::Rect2i(area)) = case.get("area") else {
             panic!("Сид {seed}, нет области вулкана");
         };
