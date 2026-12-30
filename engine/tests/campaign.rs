@@ -544,7 +544,9 @@ fn a_burner_of_the_core_takes_the_fuel_of_the_next_arc() {
             touch: true,
             ..Input::default()
         });
-        flight.world.reply.take()
+        let reply = flight.world.reply.take();
+        flight.world.play(Input::default());
+        reply
     };
     let [red, green] = burners;
     assert_eq!(touch(&mut flight, red), Some(Reply::Loaded(red)));
