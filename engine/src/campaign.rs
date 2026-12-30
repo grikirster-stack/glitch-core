@@ -6,10 +6,12 @@ pub mod chart;
 pub mod crossing;
 pub mod device;
 pub mod picture;
+pub mod poke;
 pub mod props;
 pub mod scenery;
 pub mod scope;
 mod sketch;
+mod things;
 
 pub use book::{Book, Episode, Spot};
 pub use device::{Device, Dial, Hands};

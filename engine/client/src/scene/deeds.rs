@@ -17,6 +17,7 @@ impl Scene {
             self.touched |= self.world.hand != hand || self.world.bag != bag;
         }
         self.heed(command, outcome);
+        self.hear_answer();
         self.discover(bag.seen);
         // Последнее дело главы делают и в окне станции, между шагами мира.
         self.meet_win(best);

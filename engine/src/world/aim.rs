@@ -125,6 +125,13 @@ impl GameWorld {
         best.map(|(_, (x, y))| Aim::at(Cell { x, y }))
     }
 
+    /// Враг у пальца: его бьют, что бы ни было в лапе. Рядом с птицей строят как обычно.
+    pub fn aim_to_strike(&self, tap: Vec2) -> Option<Aim> {
+        let foe = self.foe_near(tap)?;
+        let is_bird = self.birds.iter().any(|bird| bird.position == foe);
+        (!is_bird).then(|| Aim::point(foe, Goal::Foe))
+    }
+
     /// Куда встанет вещь из лапы, если палец в точке `tap`: в клетку под ним, а занята она или
     /// далеко — в последнюю свободную по лучу. Постройка, которая крутится, повернётся.
     pub fn aim_to_place(&self, tap: Vec2) -> Option<Aim> {

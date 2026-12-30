@@ -122,6 +122,8 @@ impl Scene {
         let what = ["Луч упёрся в стену", "Свет не дотянулся"][end];
         match sink {
             Some(name) => Some(format!("{what}. {name} теряет свет")),
+            // Луч почты и ядра в главе доводят по карточке: пока не довели, он всегда куда-нибудь да упёрся.
+            None if world.is_story() => None,
             None if std::mem::replace(&mut self.cuts.plain[end], true) => None,
             None => Some(what.into()),
         }

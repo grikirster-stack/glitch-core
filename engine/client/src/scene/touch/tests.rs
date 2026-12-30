@@ -5,14 +5,16 @@ use super::super::{
     *,
 };
 use super::*;
-use crate::{pad::Round, screen::Screen, worlds, App, HEIGHT, WIDTH};
+use crate::{pad::Round, scene::Trip, screen::Screen, worlds, App, HEIGHT, WIDTH};
 use mur_glitch_core::{
     beams::Device as Part,
+    campaign::{Chapter, Station},
     catalog::{Item, Machine, Tile},
     godot::ConfigFile,
     inventory::Stack,
+    night::Shadow,
     profile::Profile,
-    world::ARCS,
+    world::{Building, Stop, ARCS},
 };
 
 /// Телефон 20:9 с вырезом слева.
@@ -412,6 +414,138 @@ fn a_finger_never_turns_an_empty_burner_from_afar() {
     assert_eq!(scene.world.bag.count_of(Item::COAL), 3);
     let mut notes = scene.notes.notes().iter();
     assert!(notes.any(|note| note.original().contains("Подойди ближе")));
+}
+
+/// До горелки почты не дотянуться. Котика зовут подойти, а не говорят, что её не трогают.
+#[test]
+fn a_far_switch_of_the_base_calls_the_cat_closer() {
+    let mut trip = Trip::new("switch", Device::Touch);
+    trip.app.begin_flight(Chapter::Radio);
+    let world = &mut trip.scene().world;
+    let is_burner = |building: &&Building| matches!(building.work, Work::Burner(_));
+    let cell = world.buildings.iter().find(is_burner).unwrap().cell;
+    let beside = center((cell.x + 6, cell.y)).offset(0., -3.);
+    world.hero.teleport(beside);
+    trip.live(0.2);
+    let at = over(trip.scene(), cell);
+    tap(trip.scene(), at);
+    trip.live(0.2);
+    assert!(trip.said("Подойди ближе") && !trip.said("постройка базы"));
+}
+
+/// Первые минуты игры: ставню закрывают, тронув окно кузницы. Фонарь, который лежит в лапе, котик туда не вешает.
+#[test]
+fn a_finger_on_the_smithy_window_opens_the_shutter() {
+    let mut trip = Trip::new("smithy", Device::Touch);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.skip_to(0, &[Station::Table]);
+    trip.come(Station::Shutter);
+    trip.live(0.5);
+    let scene = trip.scene();
+    assert!(scene.tool == Tool::Dig, "карточка ставить ничего не просит");
+    let place = scene.world.stop_place(Stop::Station(Station::Shutter));
+    let (x, y) = cell_of(place.unwrap());
+    let window = over(scene, Cell { x, y: y - 1 });
+    let lamps = scene.world.bag.count_of(Item::LAMP);
+    tap(scene, window);
+    live(scene, 0.2);
+    assert!(scene.station.is_some());
+    assert_eq!(scene.world.bag.count_of(Item::LAMP), lamps);
+}
+
+/// До Рыжика несколько шагов. Палец на нём зовёт подойти, а не копает и не строит у него под лапами.
+#[test]
+fn a_far_station_calls_the_cat_closer() {
+    let mut trip = Trip::new("station", Device::Touch);
+    trip.app.begin_flight(Chapter::Radio);
+    let world = &mut trip.scene().world;
+    world.bag.slots[0] = Stack::new(Item::STONE, 5);
+    let at = world.stop_place(Stop::Station(Station::Ryzh)).unwrap();
+    for (tool, away) in [(Tool::Dig, 64.), (Tool::Build, 64.), (Tool::Dig, 24.)] {
+        let scene = trip.scene();
+        scene.world.hero.teleport(at.offset(away, -3.));
+        scene.tool = tool;
+        live(scene, 0.2);
+        let (x, y) = cell_of(at);
+        let finger = over(scene, Cell { x, y });
+        tap(scene, finger);
+        live(scene, 0.2);
+        let is_near = away < 48.;
+        assert_eq!(scene.station.is_some(), is_near);
+        assert_eq!(scene.world.bag.slots[0].count, 5);
+    }
+    assert!(trip.said("Подойди ближе"));
+}
+
+/// Карточка просит зеркало, а в лапе другое: палец в её рамке достаёт его из рюкзака и ставит.
+#[test]
+fn a_finger_in_the_frame_of_the_card_puts_what_it_asks_for() {
+    use Station::{Eaves, Forge, Glass, Probe, Receive, Ryzh};
+    let mut trip = Trip::new("frame", Device::Touch);
+    trip.app.begin_flight(Chapter::Radio);
+    trip.skip_to(1, &[Ryzh, Probe, Eaves, Glass, Forge]);
+    let world = &mut trip.scene().world;
+    let at = world.stop_place(Stop::Station(Receive)).unwrap();
+    let (x, y) = cell_of(at);
+    let socket = Cell { x, y };
+    world.bag.slots[6] = Stack::new(Item::MIRROR, 1);
+    world.hero.teleport(at.offset(-32., -3.));
+    trip.live(0.5);
+    let scene = trip.scene();
+    assert!(scene.tool == Tool::Dig && scene.world.building_at(socket).is_none());
+    let finger = over(scene, socket);
+    tap(scene, finger);
+    trip.live(0.3);
+    let world = &trip.scene().world;
+    let stands = world.building_at(socket).map(|i| world.buildings[i].kind);
+    assert_eq!(stands, Some(Machine::Mirror));
+}
+
+/// Цель карточки закрыла кнопка пульта. Рамки под ней не видно, и к цели ведёт стрелка.
+#[test]
+fn a_goal_under_a_button_is_not_seen() {
+    let scene = phone();
+    let covered = scene.under(middle(scene.pad.key(Key::Use)));
+    assert_eq!(scene.seen_at(covered), None);
+    assert!(scene.seen_at(scene.world.hero.position).is_some());
+}
+
+/// Тень подошла, а в лапе стена: палец на тени бьёт, а не строит.
+#[test]
+fn a_finger_strikes_a_shade_with_a_wall_in_the_paw() {
+    let mut scene = phone();
+    scene.world.bag.slots[0] = Stack::new(Item::STEEL_WALL, 5);
+    scene.world.bag.selected = 0;
+    scene.tool = Tool::Build;
+    let cell = beside(&scene, 2, 0);
+    scene.world.beckon(beside(&scene, 5, 0), Shadow::Echo);
+    live(&mut scene, 2.1);
+    let shade = &mut scene.world.phantoms[0];
+    (shade.position, shade.stun) = (center((cell.x, cell.y)), 9.);
+    let hp = shade.hp;
+    let at = over(&scene, cell);
+    scene.put_finger(1, at);
+    live(&mut scene, 1.);
+    scene.lift_finger(1);
+    let shade = scene.world.phantoms.first();
+    assert!(shade.is_none_or(|shade| shade.hp < hp));
+    assert_eq!(scene.world.bag.slots[0].count, 5);
+}
+
+/// Крона заслонила зеркало. Палец крутит его, а дерево не рубит.
+#[test]
+fn a_mirror_behind_a_tree_still_turns() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::Mirror, cell).unwrap();
+    scene.world.plants[0].root = center((cell.x, cell.y)).offset(0., 8.);
+    let at = over(&scene, cell);
+    let point = scene.under(at);
+    assert!(scene.world.chop_target(point).is_some());
+    assert_eq!(scene.direction(cell), Some(0));
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    assert_eq!(scene.direction(cell), Some(1));
 }
 
 #[test]

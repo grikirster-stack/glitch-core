@@ -23,7 +23,7 @@ pub use calls::Calls;
 pub use farm::StoryAct;
 pub use guide::Help;
 
-use super::{voyage::siege::Foe, Chest, GameWorld};
+use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{
     body::{cell_of, center},
     catalog::{Item, Machine as Kind},
@@ -209,7 +209,8 @@ impl GameWorld {
             count += usize::from(word != "·");
             count <= WORDS
         });
-        let puts = PUTS.iter().any(|word| card.text.starts_with(word));
+        // Глава сама знает, что нужно лапе: «Закрой ставню кузницы» — не про фонарь с рисунка.
+        let puts = !self.is_story() && PUTS.iter().any(|word| card.text.starts_with(word));
         let paw = card.paw.or(puts.then_some(card.icon));
         Card {
             text: words.collect::<Vec<_>>().join(" "),
@@ -236,13 +237,28 @@ impl GameWorld {
             return Some(Card::new(&words, Item::RAINBOW_CORE, None).titled(title));
         }
         let tasks = self.tasks();
-        let task = tasks
-            .iter()
-            .find(|task| !task.is_done())
-            .or(tasks.first())?;
+        let first = tasks.iter().position(|task| !task.is_done()).unwrap_or(0);
+        let (task, way) = (tasks.get(first)?, mission.episode()?.tasks[first]);
         let stages = mission.chapter.book().episodes.len();
         let title = format!("Шаг {} из {stages}", mission.stage + 1);
-        let card = Card::new(task.text, task.icon, task.at).titled(&title);
+        let make = self.story_craft(way);
+        // Есть из чего сделать — делают тут же, в рюкзаке, и к сундуку с медью не зовут.
+        let at = task.at.filter(|_| make.is_none());
+        let at = at.map(|at| {
+            let step = self.land.way_to_star(self.here(), cell_at(at));
+            step.map_or(at, middle)
+        });
+        let picture = self.story_picture(way);
+        let icon = match picture {
+            Some(Picture::Thing(item)) => item,
+            _ => task.icon,
+        };
+        let card = Card {
+            make,
+            paw: self.story_paw(way),
+            letter: picture == Some(Picture::Letter),
+            ..Card::new(task.text, icon, at).titled(&title)
+        };
         let (have, need) = (task.have.max(0) as u32, task.need.max(0) as u32);
         Some(card.told(self.story_hint()).counted(have, need))
     }

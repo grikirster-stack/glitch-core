@@ -732,9 +732,10 @@ impl Scene {
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
+        // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
+        self.draw_props(&mut sketch);
         self.draw_folk(&mut sketch, frame);
         self.draw_resident(&mut sketch, frame);
-        self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
         self.draw_strange(&mut sketch);
