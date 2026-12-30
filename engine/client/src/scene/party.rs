@@ -365,10 +365,10 @@ impl Scene {
         self.party.as_ref()?.over
     }
 
-    /// Мир для файла, пока играют друзья, идёт глава или в окне держат вещь. Перед записью вещи из окон кладут в рюкзак и
-    /// будят погибших, а трогать настоящий мир нельзя: у остальных он остался бы прежним, а главу записывают посреди
-    /// дела. `None` — игра обычная.
-    pub(crate) fn copy_to_save(&mut self) -> Option<GameWorld> {
+    /// Снимок мира для файла, пока играют друзья, идёт глава или в окне держат вещь. Перед записью вещи из окон кладут в
+    /// рюкзак и будят погибших, а трогать настоящий мир нельзя: у остальных он остался бы прежним, а главу записывают
+    /// посреди дела. Поэтому пишут копию из снимка ([`crate::worlds::clerk::copy`]). `None` — игра обычная.
+    pub(crate) fn shot_to_save(&mut self) -> Option<Vec<u8>> {
         // Вещь под курсором в файл не попала бы, а окно на рассвете не закрывают: пишем копию, где она уже в рюкзаке.
         let is_simple = self.world.hand.is_empty() || self.map_start.is_some();
         if self.party.is_none() && !self.world.is_story() && is_simple {
@@ -376,14 +376,9 @@ impl Scene {
         }
         self.recall();
         self.world.share_turn();
-        let copy = GameWorld::from_snapshot(&self.world.snapshot());
+        let shot = self.world.snapshot();
         self.take_seat();
-        let mut copy = copy?;
-        // Друзья из копии уходят со всем, что держат. Иначе стопка у них под курсором в файл не попала бы.
-        copy.close_to_friends();
-        copy.close_bag();
-        copy.wake_home();
-        Some(copy)
+        Some(shot)
     }
 
     /// Что сказать, пока хозяина не слышно.

@@ -21,7 +21,7 @@ mod store;
 
 pub use calls::Calls;
 pub use farm::StoryAct;
-pub use guide::Help;
+pub use guide::{Help, ScreenNotes};
 
 use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{

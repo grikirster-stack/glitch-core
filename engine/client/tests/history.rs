@@ -48,6 +48,12 @@ fn atlas(dir: &Path) -> App {
     app
 }
 
+/// Рассвело, и мир уже на диске.
+fn greet_dawn(app: &mut App) {
+    app.advance(100);
+    app.settle();
+}
+
 fn enter(app: &mut App) {
     press(app, Action::Enter);
     assert!(app.summary().starts_with("world="), "{}", app.summary());
@@ -77,7 +83,7 @@ fn entry_keeps_original_bytes_and_dawn_keeps_the_successful_save() {
     let mut app = atlas(&dir);
     enter(&mut app);
     assert_eq!(fs::metadata(&entry).unwrap().modified().unwrap(), earlier);
-    app.advance(100);
+    greet_dawn(&mut app);
     let dawn = fs::read(dir.join(SLOT)).unwrap();
     assert_eq!(decode(&dawn).unwrap().summary().day, 2);
     assert!(fs::read(history.join("d2.mgw")).unwrap() == dawn);
@@ -100,14 +106,14 @@ fn only_the_first_window_can_save_the_new_day() {
     let mut second = atlas(&dir);
     enter(&mut first);
     enter(&mut second);
-    first.advance(100);
+    greet_dawn(&mut first);
     let dawn = fs::read(dir.join(SLOT)).unwrap();
     assert_eq!(decode(&dawn).unwrap().summary().day, 2);
     first.advance(200);
     first.pause().unwrap();
     let current = fs::read(dir.join(SLOT)).unwrap();
     assert!(current != dawn);
-    second.advance(100);
+    greet_dawn(&mut second);
     assert!(second.pause().is_err());
     assert!(fs::read(dir.join(SLOT)).unwrap() == current);
     assert!(fs::read(dir.join(HISTORY).join("d2.mgw")).unwrap() == dawn);
@@ -122,7 +128,7 @@ fn an_interrupted_save_cannot_block_a_new_dawn_or_be_overwritten() {
     enter(&mut app);
     let old_temp = dir.join(SLOT).with_extension("tmp");
     fs::write(&old_temp, b"unfinished").unwrap();
-    app.advance(100);
+    greet_dawn(&mut app);
     let dawn = fs::read(dir.join(SLOT)).unwrap();
     assert_eq!(decode(&dawn).unwrap().summary().day, 2);
     assert!(fs::read(dir.join(HISTORY).join("d2.mgw")).unwrap() == dawn);
@@ -139,7 +145,7 @@ fn failed_dawn_does_not_publish_a_snapshot() {
     // Вместо временного файла лежит каталог. Подменить основной файл не выйдет.
     let temp = dir.join(SLOT).with_extension("tmp");
     fs::create_dir(&temp).unwrap();
-    app.advance(100);
+    greet_dawn(&mut app);
     assert!(fs::read(dir.join(SLOT)).unwrap() == original);
     assert!(!dir.join(HISTORY).join("d2.mgw").exists());
     fs::remove_dir(temp).unwrap();
