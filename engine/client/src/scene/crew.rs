@@ -174,13 +174,25 @@ impl Scene {
                 format!("+{earned} — всего {fish}")
             });
         }
+        self.pass_news(news);
+        if earned && self.world.purse.map.is_none() {
+            self.hint_skill();
+        }
+    }
+
+    /// Мир ответил на дело из окна и сказал, что из этого вышло. По сети дела идут за шагом мира, и слова доживают до
+    /// [`Self::hear_crew`], а в одиночной игре следующий шаг их уже забыл бы.
+    pub(super) fn hear_answer(&mut self) {
+        self.cues.append(&mut self.world.ear.cues);
+        let news = std::mem::take(&mut self.world.said);
+        self.pass_news(news);
+    }
+
+    fn pass_news(&mut self, news: Vec<String>) {
         for words in news {
             self.touched = true;
             let ink = self.paw_ink(&words);
             self.say_with_ink(&words, ink);
-        }
-        if earned && self.world.purse.map.is_none() {
-            self.hint_skill();
         }
     }
 

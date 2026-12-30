@@ -411,7 +411,8 @@ impl Scene {
         let kindles = self.kindles(point);
         let builds = self.tool == Tool::Build && !kindles;
         let mut used = self.use_at(point, builds);
-        if used.is_none() && (kindles || self.is_far_switch(point)) {
+        let is_far = self.is_far_switch(point) || self.world.is_far_stop(point);
+        if used.is_none() && (kindles || is_far) {
             self.say("Подойди ближе");
             used = Some(point);
         } else if kindles {

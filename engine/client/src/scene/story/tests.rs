@@ -247,6 +247,21 @@ fn a_chapter_greets_the_morning_without_the_totals_of_the_day() {
     assert!(scene.world.day_report().is_none() && scene.recap_area().is_none());
 }
 
+/// Дело на станции делают в окне, между шагами мира. Что из него вышло, рассказчик говорит вслух.
+#[test]
+fn the_storyteller_is_heard_after_a_deed_in_a_window() {
+    let mut trip = Trip::new("teller", Device::Keys);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.skip_to(0, &[Station::Table]);
+    trip.come(Station::Shutter);
+    trip.press(Action::Use);
+    trip.live(1.);
+    trip.press(Action::Use);
+    trip.live(0.2);
+    assert!(trip.has(Station::Shutter));
+    assert!(trip.said("Рыжий свет погас. А белый огонёк всё мигает"));
+}
+
 /// В главе говорит она сама: рассказ о каждой новой вещи вытеснил бы её слова из ленты.
 #[test]
 fn a_chapter_tells_no_tales_about_every_thing() {

@@ -756,6 +756,45 @@ fn a_pit_on_the_road_lets_the_cat_out() {
     }
 }
 
+/// Переход достроили, пока друг сидел в яме. Он стоит на досках, а не под ними.
+#[test]
+fn a_road_over_the_pit_lifts_the_cat_who_fell_into_it() {
+    for (chapter, stations) in [
+        (Chapter::Cargo, &[Station::Bridge][..]),
+        (Chapter::Snow, &[Station::Cross1, Station::Cross2]),
+    ] {
+        for cargo in [Cargo::Bridge, Cargo::Light] {
+            let world = GameWorld::begin_chapter(chapter, PLAYER, cargo, false);
+            let mut flight = Flight::of(world);
+            flight.world.uid = 1;
+            assert_eq!(flight.world.join(guest("Пушок")), 1);
+            while !flight.mission().is_open(stations[0]) {
+                let station = flight.open()[0];
+                flight.visit(station);
+            }
+            let pits = flight.mission().pits();
+            for (&station, x) in stations.iter().zip(pits) {
+                let top = i32::from(flight.world.land.surface[x as usize]);
+                let is_open = |&y: &i32| !flight.world.space().def(x, y).solid;
+                let bottom = (top..top + 6).rev().find(is_open).expect("яма");
+                flight.world.pass_turn(1);
+                flight
+                    .world
+                    .hero
+                    .teleport(center((x, bottom)).offset(0., -3.));
+                flight.world.share_turn();
+                flight.visit(station);
+                flight.world.pass_turn(1);
+                let (x, y) = cell_of(flight.world.hero.position);
+                let space = flight.world.space();
+                assert!(space.def(x, y + 1).solid, "{chapter:?} {cargo:?}");
+                assert!((y - 6..=y).all(|y| !space.def(x, y).solid), "{station:?}");
+                flight.world.share_turn();
+            }
+        }
+    }
+}
+
 /// Котолёт стоит посреди лагеря. Чего за его стабилизаторами не видно, во что котик и не упрётся.
 #[test]
 fn nothing_hides_behind_the_rocket() {

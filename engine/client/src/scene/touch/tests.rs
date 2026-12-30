@@ -433,6 +433,30 @@ fn a_far_switch_of_the_base_calls_the_cat_closer() {
     assert!(trip.said("Подойди ближе") && !trip.said("постройка базы"));
 }
 
+/// До Рыжика несколько шагов. Палец на нём зовёт подойти, а не копает и не строит у него под лапами.
+#[test]
+fn a_far_station_calls_the_cat_closer() {
+    let mut trip = Trip::new("station", Device::Touch);
+    trip.app.begin_flight(Chapter::Radio);
+    let world = &mut trip.scene().world;
+    world.bag.slots[0] = Stack::new(Item::STONE, 5);
+    let at = world.stop_place(Stop::Station(Station::Ryzh)).unwrap();
+    for (tool, away) in [(Tool::Dig, 64.), (Tool::Build, 64.), (Tool::Dig, 24.)] {
+        let scene = trip.scene();
+        scene.world.hero.teleport(at.offset(away, -3.));
+        scene.tool = tool;
+        live(scene, 0.2);
+        let (x, y) = cell_of(at);
+        let finger = over(scene, Cell { x, y });
+        tap(scene, finger);
+        live(scene, 0.2);
+        let is_near = away < 48.;
+        assert_eq!(scene.station.is_some(), is_near);
+        assert_eq!(scene.world.bag.slots[0].count, 5);
+    }
+    assert!(trip.said("Подойди ближе"));
+}
+
 /// Карточка просит зеркало, а в лапе другое: палец в её рамке достаёт его из рюкзака и ставит.
 #[test]
 fn a_finger_in_the_frame_of_the_card_puts_what_it_asks_for() {

@@ -487,9 +487,11 @@ impl Scene {
         }
     }
 
-    /// Тронули сам рисунок: он нажмёт кнопки за палец.
+    /// Тронули сам рисунок: он нажмёт кнопки за палец. Полосу, которую открыл тот же палец, сначала читают.
     fn poke_picture(&mut self, Area(x, y, wide, tall): Area, at: (i32, i32)) {
-        let Some((_, device, dial)) = self.dial() else {
+        let is_read = |open: &Station| open.sheet.beside.is_none() || open.age >= LISTEN;
+        let is_read = self.station.as_ref().is_some_and(is_read);
+        let Some((_, device, dial)) = self.dial().filter(|_| is_read) else {
             return;
         };
         let size = Vec2::new(wide.into(), tall.into());

@@ -77,11 +77,16 @@ fn a_picture_presses_the_buttons_beside_it() {
             assert!(known.iter().all(|&button| button < count), "{device:?}");
         }
     }
-    // Сигнал слушают глазами, а в разговоре трогать нечего.
-    for device in [Device::Observe, Device::Signal, Device::Cat, Device::Crew] {
-        let frame = FRAMES[0];
+    // Сигнал слушают глазами, а в разговоре трогать нечего. Где кнопка одна, там она — весь рисунок.
+    let whole = |device: Device, ways: &[usize]| {
         let dial = Dial::default();
-        assert!(points(frame).all(|at| presses(device, &dial, frame, at).is_empty()));
+        points(FRAMES[0]).all(|at| presses(device, &dial, FRAMES[0], at) == ways)
+    };
+    for device in [Device::Observe, Device::Signal, Device::Cat, Device::Crew] {
+        assert!(whole(device, &[]), "{device:?}");
+    }
+    for device in [Device::Read, Device::Shutter, Device::Load, Device::Sled] {
+        assert!(whole(device, &[0]), "{device:?}");
     }
     assert_eq!(CALL.len(), 3);
 }

@@ -306,6 +306,29 @@ fn a_finger_presses_buttons_and_misses_do_nothing() {
     assert!(trip.scene().station.is_none());
 }
 
+/// Ставню закрывают, тронув саму ставню. А мордочка в разговоре слов не перебивает.
+#[test]
+fn a_finger_on_the_thing_itself_does_the_only_deed() {
+    let mut trip = Trip::new("thing", Hand::Touch);
+    trip.app.begin_flight(Chapter::Postcard);
+    for (done, station) in [(&[][..], Place::Table), (&[Place::Table], Place::Shutter)] {
+        trip.skip_to(0, done);
+        trip.come(station);
+        let scene = trip.scene();
+        scene.open_station(Stop::Station(station));
+        let places = scene.station_places(scene.station.as_ref().unwrap());
+        let picture = places.unwrap().picture.middle();
+        for wait in [0.1, 1.] {
+            assert!(!trip.has(station), "второй тап вдогонку ничего не нажмёт");
+            trip.tap(picture);
+            trip.live(wait);
+        }
+        trip.tap(picture);
+        trip.live(0.1);
+        assert_eq!(trip.has(station), station == Place::Shutter);
+    }
+}
+
 /// Рисунок слушается и сам: кружок идёт по карте туда, куда показали, шаг за шагом. Кнопка его останавливает.
 #[test]
 fn a_finger_on_the_map_walks_there_step_by_step() {

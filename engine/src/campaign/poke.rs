@@ -52,6 +52,8 @@ pub fn presses(device: Device, hands: &Hands, size: Vec2, at: Vec2) -> Vec<usize
         Device::Probe | Device::Guard => row(&LAMPS, 0.0, (30.0, 30.0)),
         // Открытку переворачивают.
         Device::Card => row(&[0.0], 0.0, (101.0, 47.0)),
+        // Дело одно: ящик открывают, тронув сам ящик. А мордочку в разговоре трогают просто так.
+        _ if device.options().len() == 1 && device != Device::Cat => vec![0],
         _ => Vec::new(),
     }
 }
@@ -59,7 +61,9 @@ pub fn presses(device: Device, hands: &Hands, size: Vec2, at: Vec2) -> Vec<usize
 /// Дорога по карте к клетке под пальцем. Ящик рядом с тележкой толкают, а на себе смотрят отсюда.
 fn walk(device: Device, hands: &Hands, size: Vec2, at: Vec2) -> Vec<usize> {
     let initial;
-    let Walk { at: from, boxes, .. } = match hands {
+    let Walk {
+        at: from, boxes, ..
+    } = match hands {
         Hands::Walk(walk) => walk,
         _ => {
             initial = chart::initial(device);

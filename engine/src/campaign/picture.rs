@@ -190,7 +190,8 @@ impl Picture<'_> {
                         at: Vec2::new(middle.0, middle.1),
                         words: NAMES[flag],
                         tall: unit * 0.8,
-                        ink: MARK,
+                        // На самом кружке жёлтой буквы не видно.
+                        ink: if walk.at == cell { SCREEN } else { MARK },
                     }),
                     Ground::Ring => pen.arc(middle, unit * 0.37, (0.0, TAU), 16, bold, RING),
                     Ground::Floor | Ground::Wall => {}
