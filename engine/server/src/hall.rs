@@ -4,7 +4,9 @@ use crate::Moderation;
 use mur_glitch_core::{
     chat::{Line, Words},
     godot::Variant,
-    world::{Command, Crossing, GameWorld, Input, Outcome, Record, Sight},
+    world::{
+        Arrival, Command, Crossing, Departure, GameWorld, Input, Outcome, Record, Sight, Sister,
+    },
 };
 use mur_glitch_net::{Host, Locks, Next, Quota, Reason, Report, Traffic, Verdict};
 use std::collections::VecDeque;
@@ -39,6 +41,10 @@ pub enum News {
     Report(Complaint),
     /// Котик вышел, и его дневник можно записать.
     Played(Box<Played>),
+    /// Котик с этим номером профиля и ником улетел в соседний мир. Его игра уже стучится туда.
+    Flew(i64, String, Departure),
+    /// Котик прилетел: ник и как зовут мир, откуда он.
+    Landed(String, String),
 }
 
 /// Сессия одного котика, от входа до выхода.
@@ -90,6 +96,8 @@ struct Visitor {
     since: i64,
     /// Что он делает. `None` — дневников не ведут или его первого хода ещё не было.
     record: Option<Record>,
+    /// Куда он улетел, пока связь с ним ещё не закрыта.
+    flown: Option<Departure>,
 }
 
 impl Visitor {
@@ -189,6 +197,7 @@ impl Hall {
             }
             self.watch_guests();
             self.world.share_turn();
+            self.watch_flights(&mut news);
             self.host.played(&mut self.world);
             self.unsaved += 1;
         }
@@ -225,6 +234,35 @@ impl Hall {
                 None => guest.record = Some(Record::brief(&mut self.world)),
             }
         }
+    }
+
+    /// Кто за этот ход улетел к соседям.
+    fn watch_flights(&mut self, news: &mut Vec<News>) {
+        for guest in &mut self.guests {
+            let seat = self.world.seat_of(guest.uid);
+            let flown = seat.and_then(|seat| self.world.departure_of(seat));
+            if let Some(to) = flown.filter(|_| guest.flown != flown) {
+                news.push(News::Flew(guest.uid, guest.nick.clone(), to));
+            }
+            guest.flown = flown;
+        }
+    }
+
+    /// Рассказать миру, какие у него соседи. Пока в нём никого, он узнаёт это сразу, а гостям расскажет ход.
+    pub fn show_worlds(&mut self, sisters: Vec<Sister>) {
+        if self.world.sisters == sisters {
+            return;
+        }
+        if self.host.is_asleep() {
+            self.world.sisters = sisters;
+        } else {
+            self.host.cross(Crossing::Worlds(sisters));
+        }
+    }
+
+    /// Кто из входящих прилетел котолётом, скажет `arrivals` по номеру профиля.
+    pub fn meet(&mut self, arrivals: impl FnMut(i64) -> Option<Arrival> + Send + 'static) {
+        self.host.meet(arrivals);
     }
 
     /// Сервер выключают: дневники тех, кто ещё играет.
@@ -352,6 +390,7 @@ impl Hall {
                         nick: nick.clone(),
                         since: unix,
                         record: None,
+                        flown: None,
                     });
                     news.push(News::Joined(
                         nick.clone(),
@@ -389,7 +428,14 @@ impl Hall {
                         });
                     }
                 }
-                Crossing::Notice(_) | Crossing::Tell(..) | Crossing::Rest(_) => (),
+                Crossing::Arrive(uid, arrival) => {
+                    let guest = self.guests.iter().find(|guest| guest.uid == *uid);
+                    let nick = guest.map(|guest| guest.nick.clone());
+                    let from = arrival.name.clone();
+                    news.extend(nick.map(|nick| News::Landed(nick, from)));
+                }
+                Crossing::Notice(_) | Crossing::Tell(..) => (),
+                Crossing::Rest(_) | Crossing::Worlds(_) => (),
             }
         }
     }

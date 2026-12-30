@@ -288,9 +288,9 @@ fn home_lines(player: Player) -> Vec<String> {
     lines.push(world.set_course(to).words(&world));
     lines.extend(world.course_words());
     for guide in [Guide::Computer, Guide::Stargazer] {
-        lines.push(world.guide_words(guide, SightSpot::from(to)));
+        lines.push(world.guide_words(guide, SightSpot::Star(Some(star()))));
     }
-    let sighting = world.sighting(SightSpot::from(to));
+    let sighting = world.sighting(SightSpot::Star(Some(star())));
     lines.extend([sighting.name, sighting.story, sighting.cargo]);
     let name = star().title();
     for line in [

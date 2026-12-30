@@ -86,7 +86,7 @@ impl GameWorld {
         }
         let to = self.course();
         let title = to.map_or("Котолёт".into(), |to| {
-            format!("Котолёт → «{}»", to.name())
+            format!("Котолёт → «{}»", self.port_name(to))
         });
         let title = if self.laps() {
             "Котолёт: облёт планеты".into()
@@ -158,7 +158,7 @@ impl GameWorld {
     /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
     fn closed_land(&self) -> Option<Biome> {
         // С сервера в другой край не улететь, и открывать его незачем.
-        if self.laps() {
+        if self.takes_riders() {
             return None;
         }
         let voyage = &self.voyage;
@@ -204,6 +204,11 @@ impl GameWorld {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
                 card.told("Убери блоки над носом котолёта")
+            } else if let Some((to, why)) = to.zip(self.shut_course()) {
+                let (name, why) = (self.port_name(to), why.words());
+                let detail =
+                    format!("мир «{name}» сейчас {why} · выбери другой на доске склада");
+                Card::new("Рейса пока нет", Item::STORAGE, Some(door)).told(detail)
             } else if self.is_aboard(self.seated()) {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
@@ -405,7 +410,8 @@ impl GameWorld {
         if self.store_chests().is_empty() {
             return self.station_card(Item::CHEST, at);
         }
-        let goal = self.pick_cargo();
+        let is_port = self.is_port();
+        let goal = if is_port { None } else { self.pick_cargo() };
         if let Some(item) = goal.filter(|_| !self.is_carry_due(board)) {
             let lines = self.voyage.cargo.iter();
             let done: u32 = lines
@@ -428,7 +434,7 @@ impl GameWorld {
                 let parcel = self.parcel_card(item, still, at);
                 return parcel.unwrap_or_else(|| self.load_card(item));
             }
-        } else if let Some(card) = self.send_card(board) {
+        } else if let Some(card) = self.send_card(board).filter(|_| !is_port) {
             return card;
         }
         let packed = self.packed_words(None);
@@ -437,10 +443,19 @@ impl GameWorld {
             let line = self.cargo_line(item);
             let name = self.catalog.item_name(item);
             format!("В сундук · {name} {}/{}", line.have, line.need)
+        } else if is_port {
+            format!("В сундук · {packed}")
         } else {
             format!("Открой доску · {packed}")
         };
-        self.count_cargo_lines(Card::new("Неси груз на склад", item, Some(at)).told(detail))
+        // В порту котолёт уже готов, нужен только билет на него.
+        let (text, counter) = if is_port {
+            ("Неси билет в сундук порта", "Билет")
+        } else {
+            ("Неси груз на склад", "Груз")
+        };
+        let card = self.count_cargo_lines(Card::new(text, item, Some(at)).told(detail));
+        Card { counter, ..card }
     }
 
     /// Считать на карточке, сколько строк списка уже на складе.

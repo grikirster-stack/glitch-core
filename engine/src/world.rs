@@ -193,8 +193,8 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Guide, Hitch, Line, Port, Rocket, Siege, SightOffer, Sighting, Spot as SightSpot,
-    Voyage, VoyageEvent, Watch, FLIGHT,
+    Answer, Arrival, Departure, Guide, Hitch, Line, Port, Rocket, Shut, Siege, SightOffer, Sighting,
+    Sister, Spot as SightSpot, Voyage, VoyageEvent, Watch, WorldId, FLIGHT,
 };
 pub use way::Warmth;
 pub use wild::Wild;
@@ -487,6 +487,10 @@ pub struct GameWorld {
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Соседние миры созвездия, по алфавиту их имён. Список приносит сервер, в файл он не идёт.
+    pub sisters: Vec<Sister>,
+    /// Котик улетел к соседям, а связь с ним ещё не закрыта.
+    pub flown: Option<Departure>,
     /// Глава кампании. `None` — обычная игра.
     pub mission: Option<Mission>,
     /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
@@ -1088,6 +1092,8 @@ impl GameWorld {
             rentals: rental::Rentals::default(),
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
+            sisters: Vec::new(),
+            flown: None,
             mission: None,
             laurels: Default::default(),
             diary: Diary::default(),

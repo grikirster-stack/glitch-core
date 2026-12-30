@@ -59,7 +59,8 @@ impl Scene {
         let voyage = &self.world.voyage;
         let (wide, tall) = canvas.size;
         let base = tall * 28 / 100;
-        if let Some(time) = voyage.flight.filter(|_| self.world.is_in_flight()) {
+        let flight = voyage.flight.filter(|_| self.world.is_in_flight());
+        if let Some(time) = flight.or(self.descent) {
             let mut sketch = canvas::Canvas::default();
             let size = Vec2::new(wide.into(), tall.into());
             self.space.draw(&mut sketch, size, time);
@@ -68,7 +69,11 @@ impl Scene {
             // Прозрачных букв нет: подпись гаснет, пока за ней ещё темно.
             if shade > 0.5 {
                 let ink = blend(VOID, LINE, (shade * 256.) as i32);
-                canvas.headline(tall * 85 / 100 - 14, 2, &self.world.flight_words(), ink);
+                let words = match flight {
+                    Some(_) => self.hop_words().unwrap_or_else(|| self.world.flight_words()),
+                    None => "Садимся…".into(),
+                };
+                canvas.headline(tall * 85 / 100 - 14, 2, &words, ink);
             }
             if time < CHEER {
                 canvas.headline(base - 28, 4, "Поехали!", SUNNY);

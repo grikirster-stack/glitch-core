@@ -1,6 +1,6 @@
 //! Как подняли сервер. Понятна часть флагов прежней службы; с незнакомыми условиями мир не поднимаем.
 
-use crate::moderation;
+use crate::{links, moderation};
 use mur_glitch_core::{chat::Mode, terrain::Biome, world::FairRule};
 use mur_glitch_net::{SERVER, SERVER_SEATS};
 use std::{
@@ -31,7 +31,9 @@ pub const HELP: &str = "\
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
   --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
+                       С --link-id котолёт летает из мира в мир
   --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
+  --link-addr=АДРЕСА   где этот мир в интернете: узел:порт, несколько — через «|». По ним сюда прилетают от соседей
   --chat=text          чем говорят: text — фразы и свой текст с фильтром, phrases — только фразы, off — ничем
   --fair, --no-fair    есть ли в новом мире ярмарка с соседями
   --rentals=N          сколько прокатов курорта можно поставить (1)
@@ -64,6 +66,8 @@ pub struct Flags {
     /// Папка, общая с соседними серверами, и имя этого мира в ней.
     pub links: Option<PathBuf>,
     pub link_id: Option<String>,
+    /// Внешние адреса этого мира, «узел:порт».
+    pub link_hosts: Vec<String>,
     pub chat: Mode,
     pub fair: Option<FairRule>,
     pub rentals: i32,
@@ -94,6 +98,7 @@ impl Flags {
             folder: home.into(),
             links: None,
             link_id: None,
+            link_hosts: Vec::new(),
             chat: Mode::Text,
             fair: None,
             rentals: 1,
@@ -135,6 +140,7 @@ impl Flags {
                 "--folder" if !value.is_empty() => flags.folder = value.into(),
                 "--links" if !value.is_empty() => flags.links = Some(value.into()),
                 "--link-id" if is_link(value) => flags.link_id = Some(value.into()),
+                "--link-addr" => flags.link_hosts = links::hosts(value).ok_or_else(wrong)?,
                 "--chat" => {
                     flags.chat = match value {
                         "text" => Mode::Text,
@@ -258,6 +264,9 @@ mod tests {
             assert!(read(&format!("--link-id={name}")).is_err(), "{name}");
         }
         assert!(read("--links=").is_err());
+        let flags = read("--link-addr=a.example.org:51164|10.0.0.5:24642").unwrap();
+        assert_eq!(flags.link_hosts, ["a.example.org:51164", "10.0.0.5:24642"]);
+        assert!(read("--link-addr=example.org").is_err());
     }
 
     #[test]

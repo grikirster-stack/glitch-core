@@ -15,7 +15,7 @@ use crate::{
     terrain::Biome,
     world::STEP,
 };
-use alloc::{rc::Rc, string::ToString};
+use alloc::{rc::Rc, string::ToString, vec::Vec};
 use core::f64::consts::TAU;
 
 const RED: Rgba = Rgba::opaque(0xE8483A);
@@ -41,9 +41,11 @@ const LANDS: [(i32, i32); 8] = [
 ];
 /// Сторона клетки.
 const SIDE: i32 = 16;
+/// Столько соседних миров помещается на карте.
+const DOTS: usize = 6;
 
 /// Что сейчас на приборах и за стеклом.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Dials {
     /// Часы рисунка.
     pub time: f64,
@@ -58,6 +60,8 @@ pub struct Dials {
     pub target: Option<Biome>,
     /// Куда уже летают, по порядку [`Biome::ALL`].
     pub open: [bool; 8],
+    /// Соседние миры вместо краёв: на что похож, пускают ли туда сейчас и туда ли летим.
+    pub worlds: Vec<(Biome, bool, bool)>,
 }
 
 /// Вещь отозвалась: звёздочки у кресла, огонёк над картой и кнопкой.
@@ -196,8 +200,23 @@ fn lights(canvas: &mut Canvas, moving: bool, left: Option<f64>) {
     }
 }
 
-/// Карта: Мурра одним мохнатым шаром, края точками вокруг серединки. Цель мигает.
+/// Карта: Мурра одним мохнатым шаром, края точками вокруг серединки. Цель мигает. А где летают к соседям — точка на
+/// каждый их мир, спящий серый.
 fn map(canvas: &mut Canvas, (x, y): (i32, i32), dials: &Dials) {
+    if !dials.worlds.is_empty() {
+        for (i, &(land, open, target)) in dials.worlds.iter().take(DOTS).enumerate() {
+            let color = if target && dials.time % 0.8 < 0.4 {
+                Rgba::WHITE
+            } else if open {
+                Rgba::opaque(emblem(land).0)
+            } else {
+                Rgba::rgb(0.3, 0.32, 0.38)
+            };
+            let (column, row) = (i as i32 % 3, i as i32 / 3);
+            canvas.bars((x + 7 * column - 9, y + 10 * row - 7), &[(0, 0, 4, 4, color)]);
+        }
+        return;
+    }
     let middle = Vec2::new(x.into(), y.into());
     canvas.circle(middle, 10.0, FUR[0]);
     canvas.circle(middle.offset(-1.0, -1.0), 9.0, FUR[1]);

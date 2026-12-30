@@ -5,7 +5,7 @@
 use crate::{
     atelier::guides::{self, cells_of_guide},
     cat::Look,
-    catalog::{Names, Tile},
+    catalog::{Item, Names, Tile},
     dna::Patch,
     godot::Variant,
     hash,
@@ -32,6 +32,8 @@ const PATCHES: usize = 12;
 const PALETTE: usize = 10;
 const STOCK: usize = 22;
 const SITES: i64 = 6;
+/// Строк в билете порта: список должен помещаться на доске.
+const TICKET: usize = 6;
 
 /// Случай, на который у соседа есть слова. Порядок — как у `WorldPack.KEEPER_CASES`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -190,6 +192,23 @@ pub(crate) struct Port {
     pub at: Option<Cell>,
     pub x: Option<i32>,
     pub board: Option<Cell>,
+    /// Билет на рейс к соседям. Пустой — даром, `None` — хозяин порта его не назвал.
+    pub ticket: Option<Vec<(Item, u32)>>,
+}
+
+/// Билет порта. Одна вещь названа дважды — считаем вместе. `None` — такого предмета нет.
+fn ticket(port: &Variant, names: Names) -> Option<Option<Vec<(Item, u32)>>> {
+    if port.get("ticket").and_then(Variant::as_array).is_none() {
+        return Some(None);
+    }
+    let mut lines: Vec<(Item, u32)> = Vec::new();
+    for stack in stacks(port.list("ticket"), TICKET, names)? {
+        match lines.iter_mut().find(|(item, _)| *item == stack.item) {
+            Some((_, count)) => *count += stack.count,
+            None => lines.push((stack.item, stack.count)),
+        }
+    }
+    Some(Some(lines))
 }
 
 /// Число файла в этих пределах.
@@ -317,6 +336,15 @@ impl Charter {
         let port = saved
             .get("port")
             .filter(|port| port.as_dictionary().is_some());
+        let port = match port {
+            Some(port) => Some(Port {
+                at: exact(port, "at"),
+                x: aside(port),
+                board: exact(port, "board"),
+                ticket: ticket(port, names)?,
+            }),
+            None => None,
+        };
         let (mut keeps, library) = (own("keeps")?, own("library")?);
         if !keeps.is_empty() {
             let later = library.iter().filter(|name| !keeps.contains(name));
@@ -352,11 +380,7 @@ impl Charter {
             carry: number(saved, "carry", 8.0, (1.0, 24.0)) as u32,
             stock: stacks(saved.list("stock"), STOCK, names)?,
             kit: whole(saved, "kit", 0, (0, 99)).into(),
-            port: port.map(|port| Port {
-                at: exact(port, "at"),
-                x: aside(port),
-                board: exact(port, "board"),
-            }),
+            port,
             palette,
             patches: patches(saved, &name),
             sites: sites(saved),

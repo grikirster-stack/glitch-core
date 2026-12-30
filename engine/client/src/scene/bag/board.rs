@@ -316,10 +316,11 @@ impl Scene {
         let sheet = self.desk();
         let Area(x, y, wide, tall) = sheet.frame;
         title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
-        let (title, close) = if self.phone {
-            ("Склад", "Закрыть")
-        } else {
-            ("Склад - груз для котолёта", "×")
+        let (title, close) = match (self.phone, self.world.is_port()) {
+            (true, false) => ("Склад", "Закрыть"),
+            (true, true) => ("Порт", "Закрыть"),
+            (false, false) => ("Склад - груз для котолёта", "×"),
+            (false, true) => ("Порт - билет на котолёт", "×"),
         };
         canvas.label(x + 8, y + 10, sheet.big, title, title::MINT);
         self.draw_knob(canvas, sheet.close, close, true);
@@ -436,6 +437,13 @@ impl Scene {
                 let color = ink(tone(name.notes()[0]));
                 canvas.rect(start + 4, first - 2, 3, 11, color);
                 canvas.rect(start, first + 2, 11, 3, color);
+            }
+            // Соседний мир — цветом своего края, а пока туда не пускают — серым.
+            Some(Port::World(id)) => {
+                let sister = world.sister(id);
+                let open = sister.filter(|_| world.shut_course().is_none());
+                let color = open.map_or(SHUT, |sister| emblem(sister.biome).0);
+                canvas.rect(start, first - 2, 10, 10, color);
             }
             None => {}
         }

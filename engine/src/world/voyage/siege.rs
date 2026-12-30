@@ -174,10 +174,21 @@ impl GameWorld {
             let siege = &mut self.voyage.siege;
             (siege.wait, siege.fort, siege.rank) = (COUNT, fort, rank.unwrap_or(0));
         }
+        if self.is_port() {
+            // Котолёт порта заправлен всегда, и ночью никто к нему не бежит.
+            if let Some(rocket) = &mut self.voyage.rocket {
+                (rocket.fuel, rocket.hp) = (1.0, SHIELD);
+            }
+            let siege = &mut self.voyage.siege;
+            (siege.fuels, siege.paused, siege.foes) = (false, false, 0);
+            return;
+        }
         let to = self.course();
         let is_star = matches!(to, Some(Port::Star(_)));
         let known = match to {
             Some(Port::Land(to)) => self.voyage.visited.contains(&to),
+            // Рейс к соседям — как в знакомый край.
+            Some(Port::World(_)) => true,
             _ => is_star,
         };
         let core = self.rainbow.cell.is_some_and(|cell| {

@@ -369,6 +369,8 @@ pub(crate) struct Scene {
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
+    /// Котолёт прилетел от соседей, и звёзды ещё гаснут: которая это секунда полёта.
+    descent: Option<f64>,
     /// Пар вокруг котолёта.
     steam: Steam,
     /// Карточка «Сейчас» и что по ней показывает камера.
@@ -564,6 +566,7 @@ impl Scene {
             squirrels: BTreeMap::new(),
             indoors: None,
             space: Stars::default(),
+            descent: None,
             steam: Steam::new(0),
             now: Now::default(),
             stones: Stones::default(),
