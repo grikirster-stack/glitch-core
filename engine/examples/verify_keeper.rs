@@ -12,7 +12,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::Event,
     terrain::WIDTH,
-    world::{Command, GameWorld, Outcome, Slot},
+    world::{Barter, Command, GameWorld, Letter, Load, Outcome, Pay, Slot, Trade, WorldId},
     worldgen::{Cell, PlantKind},
 };
 use std::time::{Duration, Instant};
@@ -88,7 +88,8 @@ fn replay(case: &Variant) -> (usize, usize, GameWorld) {
         if !agree(&when, &godot, &rust, scene) {
             return (1, lines, world);
         }
-        let failures = compare_scene(&when, scene, &world);
+        let failures =
+            compare_scene(&when, scene, &world) + compare_trade(&when, scene, &mut world);
         if failures > 0 {
             return (failures, lines, world);
         }
@@ -161,6 +162,29 @@ fn act(world: &mut GameWorld, deed: &[Variant]) -> Result<(), String> {
             let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
             for i in deed[1].as_array().unwrap() {
                 slots[i.as_int().unwrap() as usize] = Stack::EMPTY;
+            }
+        }
+        "parcel" => {
+            let from = WorldId::named("glade").unwrap();
+            let barter = Barter {
+                item: Item(number(3) as u16),
+                count: number(4) as u32,
+                fish: number(5) as i32,
+            };
+            let load = Load::Parcel {
+                nick: "Мура".into(),
+                goods: (Item(number(1) as u16), number(2) as u32),
+                back: Some((5, barter)),
+            };
+            let title = "Полянка".into();
+            world.open_letter(&Letter { from, title, load });
+            let paid = match number(8) {
+                0 => Pay::Goods(Item(number(6) as u16), number(7) as u32),
+                fish => Pay::Fish(fish as i32),
+            };
+            let sent = std::mem::take(&mut world.outbox);
+            if sent != [(from, Load::Payment(5, paid))] {
+                return Err(format!("Godot {paid:?}\n  Rust  {sent:?}"));
             }
         }
         "idle" => {}
@@ -304,6 +328,23 @@ fn compare_scene(when: &str, scene: &Variant, world: &GameWorld) -> usize {
         eprintln!("{when}, сундук\n  Godot {godot:?}\n  Rust  {slots:?}");
     }
     failures + usize::from(!is_same)
+}
+
+/// Чего он ждёт от других миров и чего у него в избытке.
+fn compare_trade(when: &str, scene: &Variant, world: &mut GameWorld) -> usize {
+    let Trade { asks, gives, .. } = world.keeper_trade(false).unwrap();
+    let rows = |goods: Vec<(Item, u32)>| -> Variant {
+        let row = |(item, count): (Item, u32)| -> Variant {
+            let row = [i64::from(item.0), count.into()];
+            row.into_iter().map(Variant::Int).collect()
+        };
+        goods.into_iter().map(row).collect()
+    };
+    let (godot, rust) = (scene.list("trade"), [rows(asks), rows(gives)]);
+    if godot != rust {
+        eprintln!("{when}, торговля\n  Godot {godot:?}\n  Rust  {rust:?}");
+    }
+    usize::from(godot != rust)
 }
 
 /// Все машины мира, хроника и таблички помощников.

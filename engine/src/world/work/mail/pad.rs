@@ -5,13 +5,14 @@ use super::{
     super::{
         gap, household::MAIL, market::Shelf, nick_of, owner_of, save_owner, GameWorld, Variant,
     },
-    launch_fuel, payout, words, Parcel,
+    launch_fuel, payout, words, Address, Parcel,
 };
 use crate::{
     catalog::balance::{MAIL_FLY_TIME, MAIL_STOCK_CELLS, MAIL_TILL},
     fair::Lane,
     sound::Sound,
     state::State,
+    terrain::Biome,
     world::{
         building::{is_fair_neighbor, Chest},
         power::tick,
@@ -42,6 +43,8 @@ pub enum Service {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Offer {
     pub parcel: Parcel,
+    /// Чей значок на доске: у заказа из другого мира это край, где тот мир лежит.
+    pub land: Biome,
     /// Уже лежит в сундуках рядом.
     pub is_ready: bool,
     /// Лежит в сундуках хозяйства, но дальше: осталось донести.
@@ -125,7 +128,7 @@ impl Pad {
         ];
         let rows = self.board.iter().flat_map(|row| {
             [
-                row.parcel.to as i64,
+                row.land as i64,
                 row.parcel.item.0.into(),
                 row.parcel.count.into(),
                 row.parcel.price.into(),
@@ -198,6 +201,7 @@ impl GameWorld {
             if countdown(&mut self.pad_mut(i).banks) {
                 self.empty_till(i, owner);
             }
+            self.unload_inbox(i, owner, &chests);
             board = self.read_board(i, owner, &chests);
         }
         let mail = self.mail_mut(owner);
@@ -219,9 +223,15 @@ impl GameWorld {
             self.pad_mut(i).stock = stock;
         }
         let stock = self.pad_mut(i).stock.clone();
+        let land = |parcel: &Parcel| match parcel.to {
+            Address::Land(land) => land,
+            Address::World(id) => self.sister(id).map_or(Biome::Meadow, |sister| sister.biome),
+        };
+        let lands: Vec<Biome> = parcels.iter().map(land).collect();
         let mail = self.mail_mut(owner);
         let mut spent = launch_fuel();
-        let rows = parcels.into_iter().zip(ready).map(|(parcel, is_ready)| {
+        let rows = parcels.into_iter().zip(lands).zip(ready);
+        let rows = rows.map(|((parcel, land), is_ready)| {
             let Parcel { item, count, .. } = parcel;
             let demand = mail.demand(item);
             let enough = stock.count(item) - spent.count(item) >= count.into();
@@ -233,6 +243,7 @@ impl GameWorld {
                     price: payout(parcel.price, demand),
                     ..parcel
                 },
+                land,
                 is_ready,
                 is_stored: enough && !is_ready,
                 price: match demand {

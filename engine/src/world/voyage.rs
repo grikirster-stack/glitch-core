@@ -5,6 +5,7 @@
 mod cargo;
 pub(super) mod flight;
 mod hold;
+pub(super) mod post;
 mod shop;
 pub(super) mod siege;
 pub(super) mod sights;
@@ -12,6 +13,7 @@ pub(super) mod words;
 mod worlds;
 
 pub use flight::{Hitch, FLIGHT};
+pub use post::{lot, Barter, Letter, Load, Pay, Trade, ASKS, GIVES};
 pub use siege::{Siege, Watch};
 pub use sights::{Guide, Offer as SightOffer, Sighting, Spot};
 pub use worlds::{Arrival, Departure, Shut, Sister, WorldId};
@@ -96,7 +98,7 @@ impl Port {
         star.map(Self::Star).or_else(|| here().map(Self::Land))
     }
 
-    fn read(id: &str) -> Option<Self> {
+    pub(super) fn read(id: &str) -> Option<Self> {
         if let Some(number) = id.strip_prefix(STAR) {
             Name::numbered(number.parse().ok()?).map(Self::Star)
         } else if let Some(id) = id.strip_prefix(WORLD) {
