@@ -716,6 +716,8 @@ python3 -B tools/engine_check.py climb
 [Цены и покупки](src/atelier/shop.rs) сверяются через `python3 -B tools/engine_check.py atelier_shop`.
 [Схемы вышивки](src/atelier/guides.rs), их порядок в меню и оставшиеся клетки сверяются через
 `python3 -B tools/engine_check.py atelier_guides`.
+Другу рисунок отправляют [кодом](src/atelier/gifts.rs) `murcopy1:`. Нашивки читают обе версии игры: строку,
+которую написал Godot, держит тест рядом с кодом.
 Выбор наряда для хозяйства, фартуки и флаги — `python3 -B tools/engine_check.py atelier_crew`.
 В общий мир вышивка приезжает вместе с котиком гостя: сам мир её не считает, только показывает. Так же, как
 сервер Godot, [`--patterns=off`](../docs/server.md) не пускает рисунки в мир, а хозяин домашнего мира закрывает их

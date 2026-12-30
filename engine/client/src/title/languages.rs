@@ -239,6 +239,11 @@ fn frames_for_proofreading() {
             save(&trip.app, name);
         }
         trip.app.menu.as_mut().unwrap().clear();
+        trip.app.menu_pick(Sew, 1);
+        // Ателье перечитало профиль с диска.
+        trip.app.profile.language = code.into();
+        atelier::tests::visit(&mut trip.app, save);
+        trip.app.menu.as_mut().unwrap().clear();
         trip.app.open_lobby(None);
         save(&trip.app, "rules");
         trip.app.menu.as_mut().unwrap().clear();
