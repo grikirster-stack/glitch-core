@@ -74,6 +74,14 @@ extern "system" fn Java_com_glitchcore_episode_Episode_locale(env: Java, _: Java
     }
 }
 
+/// Какой это телефон: «Xiaomi 2201117TY, Android 13». Слова идут только в отчёт и запись прогона.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_machine(env: Java, _: Java, name: Java) {
+    if let Some(name) = word(env, name) {
+        crate::problem::set_machine(&name);
+    }
+}
+
 /// Короткое слово из Java.
 fn word(env: Java, bytes: Java) -> Option<String> {
     let mut buf = [0; 256];

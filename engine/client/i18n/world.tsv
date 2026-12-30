@@ -244,6 +244,9 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 {n} рыбку	{n} fish	{n} {#pez|peces}	{n} {#peixe|peixes}	{n} ikan	{n} balık
 {n} рыбки	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
 {n} рыбок	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
+стопка	stack	montón	pilha	tumpukan	yığın
+стопки	stacks	montones	pilhas	tumpukan	yığın
+стопок	stacks	montones	pilhas	tumpukan	yığın
 +{earned} — всего {fish}	+{earned} — {fish} in total	+{earned} — {fish} en total	+{earned} — {fish} no total	+{earned} — total {fish}	+{earned} — toplam {fish}
 +{earned} — на этой карте {fish}	+{earned} — {fish} on this map	+{earned} — {fish} en este mapa	+{earned} — {fish} neste mapa	+{earned} — {fish} di peta ini	+{earned} — bu haritada {fish}
 # Журнал: полки, пустые страницы, подсказки и счёт.

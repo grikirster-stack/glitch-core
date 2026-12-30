@@ -705,8 +705,11 @@ impl App {
         }
     }
 
-    /// Легли ли адреса со страницы «Взрослым» в буфер обмена.
+    /// Лёг ли в буфер обмена узор из ателье или адреса со страницы «Взрослым».
     pub(super) fn menu_shared(&mut self, done: bool) {
+        if self.pattern_shared(done) {
+            return;
+        }
         let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
         if let Some(about) = about {
             about.told = if done {
@@ -1013,6 +1016,7 @@ impl App {
 
     /// Дать меню то, что игрок скопировал.
     pub(super) fn paste_code(&mut self, text: &str) {
+        self.accept_pattern(text);
         let menu = self.menu.as_mut();
         if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
             lobby.paste(text);

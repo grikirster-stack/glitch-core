@@ -504,7 +504,7 @@ pub(super) fn paint(sheet: &mut Sheet, thing: &Thing, room: &Room, trim: &Trim) 
             );
         }
         // Клубок катается, его рисуют каждый кадр. Кресла и приборы стоят в кабине котолёта.
-        Yarn | Seat | Map | Gauge | Button => {}
+        Yarn | Seat | Map | Gauge | Button | Hold => {}
     }
 }
 

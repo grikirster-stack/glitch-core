@@ -1063,8 +1063,14 @@ impl Scene {
     }
 
     fn arrange_notes(&mut self) {
-        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше.
-        let rows = if self.by_touch() { 4 } else { 6 };
+        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше. А перед стартом под полом
+        // кабины стоят ещё и крупные секунды.
+        let is_leaving = self.indoors.is_some() && self.world.voyage.countdown.is_some();
+        let rows = match self.by_touch() {
+            _ if is_leaving => 3,
+            true => 4,
+            false => 6,
+        };
         self.lines = self.notes.layout(self.letters(), rows, FULL_ROWS);
     }
 

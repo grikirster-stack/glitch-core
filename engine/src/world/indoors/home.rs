@@ -88,7 +88,7 @@ fn deed(thing: Fixture) -> &'static str {
         Board => "почитать объявления",
         Flagpole => "помахать флагом города",
         Gears => "посмотреть, как идут часы на башне",
-        Seat | Map | Gauge | Button | Counter(_) | Crates => "посмотреть",
+        Seat | Map | Gauge | Button | Hold | Counter(_) | Crates => "посмотреть",
     }
 }
 
@@ -266,7 +266,7 @@ impl GameWorld {
             }
             ToyShelf => "На полке кубики, мишка и маленький котолёт. Вжух — полетел!",
             Flagpole => "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!",
-            Seat | Map | Gauge | Button | Telescope => "",
+            Seat | Map | Gauge | Button | Hold | Telescope => "",
         };
         words.to_owned()
     }

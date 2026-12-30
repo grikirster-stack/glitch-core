@@ -45,6 +45,8 @@ pub(crate) struct Diary {
     still: f64,
     /// Рисовать ли карты пути. С телефона уходит один текст, там они ни к чему.
     has_maps: bool,
+    /// Как быстро рисовались кадры. Считают их с запуска игры.
+    speed: String,
     /// Ссылки на карты, которые уже нарисованы.
     path: String,
 }
@@ -62,6 +64,7 @@ impl Diary {
             left: None,
             still: 0.,
             has_maps,
+            speed: String::new(),
             path: String::new(),
         }
     }
@@ -129,7 +132,7 @@ impl Diary {
         let _ = self.write(world, draws && self.has_maps);
     }
 
-    /// Дописать новые строки, а под ними — сводку и ссылки на карты.
+    /// Дописать новые строки, а под ними — сводку, скорость и ссылки на карты.
     fn write(&mut self, world: &GameWorld, draws: bool) -> io::Result<()> {
         let file = match &mut self.file {
             Some(file) => file,
@@ -140,7 +143,8 @@ impl Diary {
         }
         let summary = self.record.summary(world);
         file.seek(SeekFrom::Start(self.end))?;
-        file.write_all(format!("{}\n{summary}\n{}", self.rows, self.path).as_bytes())?;
+        let tail = [self.speed.as_str(), &self.path].concat();
+        file.write_all(format!("{}\n{summary}\n{tail}", self.rows).as_bytes())?;
         // Прежняя сводка могла быть длиннее.
         let end = file.stream_position()?;
         file.set_len(end)?;
@@ -277,16 +281,13 @@ impl App {
             (false, false) => "",
         };
         let tale = Record::tale(world).map(|tale| format!("- история: {tale}\n"));
-        let hands = match self.device {
-            Device::Keys => "клавиатурой и мышью",
-            Device::Touch => "пальцами",
-            Device::Gamepad => "геймпадом",
-        };
+        let hands = self.hands();
         let (stamp, (wide, tall)) = (stamp(worlds::unix_now() + self.zone), self.frame.size);
         let head = [
             format!("# Прогон {stamp}\n\n"),
             format!("- игра: {}; {place}\n", problem::version()),
             format!("- режим: {mode}{net}\n"),
+            format!("- на чём играют: {}\n", problem::machine()),
             format!("- экран: кадр {wide}×{tall}; играет {hands}\n"),
             tale.unwrap_or_default(),
             "- ниже — что происходило по минутам, в конце — сводка\n\n".into(),
@@ -306,7 +307,9 @@ impl App {
     /// Окно ушло из-под рук или игру закрывают. `is_hidden` — игрок её больше не видит. Дальше систему могут
     /// и выключить, так что пишем сразу.
     pub(crate) fn rest_diary(&mut self, is_hidden: bool) {
+        let speed = self.speed();
         if let (Some(diary), Some(scene)) = (&mut self.diary, &self.scene) {
+            diary.speed = speed;
             if is_hidden {
                 diary.leave();
             }
@@ -316,8 +319,18 @@ impl App {
 
     /// Мир закрывается: последняя строка и сводка.
     pub(crate) fn close_diary(&mut self, words: &str) {
-        if let (Some(diary), Some(scene)) = (self.diary.take(), &self.scene) {
+        let speed = self.speed();
+        if let (Some(mut diary), Some(scene)) = (self.diary.take(), &self.scene) {
+            diary.speed = speed;
             diary.finish(words, scene.world());
+        }
+    }
+
+    /// Раздел записи о том, как быстро рисовались кадры.
+    fn speed(&self) -> String {
+        match &self.meter.borrow().summary()[..] {
+            [] => String::new(),
+            [head, rows @ ..] => format!("\n{head}\n\n- {}\n", rows.join("\n- ")),
         }
     }
 }

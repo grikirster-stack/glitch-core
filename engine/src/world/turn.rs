@@ -5,6 +5,7 @@
 use super::{Arrival, Command, GameWorld, Guest, Input, Outcome, Sister, STEP};
 use crate::{
     hero::{Feats, Hero, Traits},
+    inventory::Stack,
     math::Vec2,
     paws,
     state::State,
@@ -33,6 +34,8 @@ pub enum Crossing {
     Worlds(Vec<Sister>),
     /// Котик с этим номером только что вошёл, и прилетел он от соседей. Говорит это сервер, а не гость.
     Arrive(i64, Arrival),
+    /// Груз этого котика прилетел от соседей или вернулся: у них его никто не забрал.
+    Cargo(i64, Vec<Stack>),
 }
 
 impl Crossing {
@@ -73,6 +76,7 @@ impl GameWorld {
                 Crossing::Rest(rests) => self.talk.rests = *rests,
                 Crossing::Worlds(sisters) => self.sisters.clone_from(sisters),
                 Crossing::Arrive(uid, arrival) => self.meet_flight(*uid, arrival),
+                Crossing::Cargo(uid, cargo) => self.stow_cargo(*uid, cargo),
                 Crossing::Notice(_) | Crossing::Tell(..) => {}
                 Crossing::Say(..) | Crossing::Mend(..) => {}
             }
@@ -90,6 +94,7 @@ impl GameWorld {
                 _ => {}
             }
         }
+        self.tell_cargo();
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
         let deeds = turn.deeds.iter().filter(|(who, _)| *who < self.players());
         let deeds: Vec<_> = deeds.cloned().collect();

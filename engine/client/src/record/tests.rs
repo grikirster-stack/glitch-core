@@ -63,6 +63,7 @@ fn a_run_becomes_a_file_only_when_an_adult_asks() {
         "\n- игра: ",
         "номер 31337",
         "\n- режим: ",
+        "\n- на чём играют: ",
         "\n- экран: кадр 640×360; играет клавиатурой и мышью\n",
         "\n- история: снизу ещё не стучали\n",
     ];
@@ -80,6 +81,42 @@ fn a_run_becomes_a_file_only_when_an_adult_asks() {
     enter(&mut trip);
     enter(&mut trip);
     assert_eq!(files(&trip).len(), 3);
+}
+
+/// По записи с телефона видно, хватает ли ему скорости: под сводкой — за сколько рисовались кадры.
+#[test]
+fn the_run_tells_how_fast_the_frames_were_drawn() {
+    let mut trip = watched("record-speed", Device::Keys);
+    enter(&mut trip);
+    let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+    for _ in 0..20 {
+        trip.live(0.05);
+        trip.app.render(&mut pixels);
+    }
+    trip.app.exit_scene();
+    let page = page(&trip);
+    let (_, below) = page.split_once("\nИтог: ").unwrap();
+    let (_, speed) = below
+        .split_once("\nСкорость, кадров 20:\n\n- От кадра до кадра: обычно до ")
+        .expect("скорость под сводкой");
+    for row in [
+        "\n- Шаг мира: обычно ",
+        "\n- Рисунок: обычно ",
+        ", 95 из ста ",
+    ] {
+        assert!(speed.contains(row), "{speed}");
+    }
+    // Те же цифры — в отчёте «Нашёл ошибку?», и язык в нём назван, даже если его не выбирали.
+    trip.app.ask_report();
+    let report = trip.app.asks_report().unwrap();
+    assert!(
+        report.contains("\nСкорость, кадров 20:\nОт кадра до кадра: "),
+        "{report}"
+    );
+    assert!(
+        report.contains("; играет клавиатурой и мышью; язык ru\n"),
+        "{report}"
+    );
 }
 
 /// Мира, где не пробыли и секунды, в записях нет: ребёнок ткнул не туда и сразу вышел.
