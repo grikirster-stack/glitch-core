@@ -3,6 +3,7 @@
 
 use super::{
     add, count_of,
+    head::Idea,
     rules::{cells_of, Want},
     Keeper, Library, Own, Post, SCAN,
 };
@@ -210,19 +211,13 @@ impl GameWorld {
     pub(super) fn finish_works(&mut self, keeper: &mut Keeper) {
         for i in 0..keeper.works.len() {
             let own = &keeper.works[i];
-            let mut cells = own
-                .is_busy
-                .then(|| self.own_cells(own))
-                .into_iter()
-                .flatten();
-            let is_whole = cells.all(|(cell, want)| match want {
-                Want::Tile(tile) => self.is_in_place(cell, tile),
-                Want::Machine(_) => true,
-            });
-            if !own.is_busy || !is_whole {
+            let tiles = || self.own_tiles(own).into_iter();
+            if !own.is_busy || !tiles().all(|(cell, tile)| self.is_in_place(cell, tile)) {
                 continue;
             }
             let name = own.name.clone();
+            let ends = Idea::Ends(name.clone(), own.size());
+            keeper.head.news.push(ends);
             keeper.works[i].is_busy = false;
             (keeper.rest, keeper.stall) = (0.0, 0.0);
             self.note("own", &self.shown_work(&name), 1);
@@ -269,6 +264,8 @@ impl GameWorld {
                 *row = kept.collect();
             }
             own.is_busy = false;
+            let trims = Idea::Trims(name.clone(), own.size());
+            keeper.head.news.push(trims);
             if stands.contains(&true) {
                 self.note("own", &self.shown_work(&name), 1);
             }

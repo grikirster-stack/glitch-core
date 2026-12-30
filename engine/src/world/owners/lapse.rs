@@ -46,6 +46,11 @@ const DOWN: i64 = 3600;
 const NICK: usize = 16;
 /// О стольких хозяйствах говорим вслух. Остальные — в хронике.
 const TOLD: usize = 3;
+/// Ничьи постройки ближе стольких клеток — одно хозяйство. Соседу мира рассказываем о стольких хозяйствах и о стольких
+/// видах построек в каждом.
+const YARD: i32 = 24;
+const SPOTS: usize = 4;
+const KINDS: usize = 4;
 
 /// Хозяйство стало общим, пока хозяина не было. Вернётся — прочтёт об этом один раз.
 #[derive(Clone, Copy, Debug, PartialEq, State)]
@@ -144,6 +149,24 @@ impl Lapse {
         file.set_or_drop("freed", dictionary(freed));
         let cells: Vec<i32> = self.cells.iter().map(|&cell| index(cell) as i32).collect();
         file.set_or_drop("cells", (!cells.is_empty()).then_some(cells));
+    }
+}
+
+/// «40 кл. вправо, 6 кл. вверх от поста» (`KeeperHead.where_text`).
+fn place_words((right, down): (i32, i32)) -> String {
+    let side = |far: i32, [less, more]: [&str; 2]| {
+        let way = if far > 0 { more } else { less };
+        (far != 0).then(|| format!("{} кл. {way}", far.abs()))
+    };
+    let sides = [
+        side(right, ["влево", "вправо"]),
+        side(down, ["вверх", "вниз"]),
+    ];
+    let sides: Vec<String> = sides.into_iter().flatten().collect();
+    if sides.is_empty() {
+        "у самого поста".into()
+    } else {
+        format!("{} от поста", sides.join(", "))
     }
 }
 
@@ -267,6 +290,78 @@ impl GameWorld {
         let days = self.days_left(self.owner(i).filter(|_| self.is_foreign_chest(i))?)?;
         let days_word = plural(days, ["день", "дня", "дней"]);
         Some(format!("через {days} {days_word} станет общим"))
+    }
+
+    // ------------------------------------------------------------------ ЧТО ОСТАЛОСЬ
+
+    /// Ничьи хозяйства, ближние к этой клетке первыми: что там стоит и где это от неё. Их читает служба, которая
+    /// придумывает соседу постройки, поэтому имён хозяев тут нет (`NetLapse.spots`, `KeeperHead.free_farms`).
+    pub(in crate::world) fn free_spots(&self, from: Cell) -> Variant {
+        let cells = self.owners.lapse.cells.iter().copied();
+        let mut cells: Vec<Cell> = cells
+            .filter(|&cell| {
+                self.building_at(cell)
+                    .is_some_and(|i| self.owner(i).is_none())
+            })
+            .collect();
+        cells.sort_unstable_by_key(|cell| (cell.x, cell.y));
+        // Левый верхний угол хозяйства и его размер.
+        let mut yards: Vec<(Cell, (i32, i32), Vec<Cell>)> = Vec::new();
+        for cell in cells {
+            let near = yards.iter_mut().find(|(corner, (wide, tall), _)| {
+                let across = corner.x - YARD..corner.x + wide + YARD;
+                let down = corner.y - YARD..corner.y + tall + YARD;
+                across.contains(&cell.x) && down.contains(&cell.y)
+            });
+            let Some((corner, size, known)) = near else {
+                yards.push((cell, (1, 1), Vec::from([cell])));
+                continue;
+            };
+            let end = (corner.x + size.0, corner.y + size.1);
+            *corner = Cell {
+                x: corner.x.min(cell.x),
+                y: corner.y.min(cell.y),
+            };
+            *size = (end.0.max(cell.x) - corner.x, end.1.max(cell.y) - corner.y);
+            known.push(cell);
+        }
+        let away = |(corner, (wide, tall), _): &(Cell, (i32, i32), Vec<Cell>)| {
+            (corner.x + wide / 2 - from.x, corner.y + tall / 2 - from.y)
+        };
+        yards.sort_by_key(|yard| {
+            let (right, down) = away(yard);
+            right.abs() + down.abs()
+        });
+        let spots = yards.iter().take(SPOTS).map(|yard| {
+            let mut spot = Variant::Nil;
+            spot.set("what", self.yard_words(&yard.2).as_str());
+            spot.set("where", place_words(away(yard)).as_str());
+            spot.set("n", yard.2.len() as i64);
+            spot
+        });
+        spots.collect()
+    }
+
+    /// «сундук ×3, копилка» — чего больше, то первым.
+    fn yard_words(&self, cells: &[Cell]) -> String {
+        let mut counts: BTreeMap<String, i32> = BTreeMap::new();
+        for i in cells.iter().filter_map(|&cell| self.building_at(cell)) {
+            let item = self.buildings[i].kind.item();
+            let name = item.map(|item| self.catalog.item_name(item).to_lowercase());
+            *counts.entry(name.unwrap_or_default()).or_default() += 1;
+        }
+        let mut counts: Vec<(String, i32)> = counts.into_iter().collect();
+        counts.sort_by_key(|&(_, count)| core::cmp::Reverse(count));
+        let words = counts.iter().take(KINDS).map(|(name, count)| match count {
+            1 => name.clone(),
+            _ => format!("{name} ×{count}"),
+        });
+        let words = words.collect::<Vec<_>>().join(", ");
+        if counts.len() > KINDS {
+            format!("{words} и другое")
+        } else {
+            words
+        }
     }
 
     // ------------------------------------------------------------------ СРОК ВЫШЕЛ

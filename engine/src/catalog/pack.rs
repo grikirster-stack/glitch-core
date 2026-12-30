@@ -125,6 +125,15 @@ impl Names<'_> {
         own.or_else(|| Tile::from_key(name))
     }
 
+    /// Как эту клетку зовут в файле мира (`KeeperHead.tile_key`).
+    pub fn key(self, tile: Tile) -> String {
+        let slot = tile.0.checked_sub(Tile::CUSTOM_0.0);
+        match slot.and_then(|slot| self.0.get(usize::from(slot))) {
+            Some(block) => alloc::format!("custom:{}", block.key),
+            None => tile.key().into(),
+        }
+    }
+
     pub fn item(self, name: &str) -> Option<Item> {
         let own = self
             .slot(name)

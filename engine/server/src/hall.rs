@@ -620,6 +620,7 @@ impl Hall {
                 Crossing::Notice(_) | Crossing::Tell(..) => (),
                 Crossing::Rest(_) | Crossing::Worlds(_) => (),
                 Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => (),
+                Crossing::Plan(_) => (),
             }
         }
     }
