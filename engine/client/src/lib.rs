@@ -272,6 +272,8 @@ pub struct App {
     lights: atlas::Lights,
     /// Начинать ли новую игру с общего плана двора. Проверкам нужен сразу обычный кадр.
     shows_yard: bool,
+    /// Праздновать ли Новый год по часам устройства. Проверки в праздник не должны отличаться от будней.
+    holidays: bool,
     /// На сколько секунд местные часы впереди гринвичских.
     zone: i64,
 }
@@ -376,6 +378,7 @@ impl App {
             front: RefCell::default(),
             lights: Default::default(),
             shows_yard: !gate && !cfg!(test),
+            holidays: !cfg!(test),
             zone: 0,
         })
     }
@@ -2859,6 +2862,9 @@ impl App {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
             scene.tell_time(worlds::unix_now());
+            if self.holidays {
+                scene.tell_date(self.today());
+            }
             // Зажатая клавиша — тоже игра.
             let is_held = self.keys.contains(&true) || !self.touches.is_empty();
             self.quiet = if is_held {

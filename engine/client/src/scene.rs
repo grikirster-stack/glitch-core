@@ -44,6 +44,7 @@ mod links;
 mod lore_words;
 mod minimap;
 mod name;
+mod newyear;
 mod ninja;
 mod now;
 mod paint;
@@ -347,6 +348,8 @@ pub(crate) struct Scene {
     pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
+    /// О каком Новом годе и какому краю уже сказали.
+    new_year: Option<(i64, i64)>,
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
@@ -561,6 +564,7 @@ impl Scene {
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),
             seed_tip: std::cell::Cell::new(true),
+            new_year: None,
             shine: Canvas::default(),
             sparks: Sparks::new(0),
             atoms: atom::Atoms::default(),
