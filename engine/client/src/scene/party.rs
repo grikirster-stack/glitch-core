@@ -53,6 +53,8 @@ pub(crate) struct Party {
     reports: Quota,
     /// Только вид уже показанной сводки, не её содержание. Для отчёта в этой сессии.
     pub(super) story_greeting: Option<&'static str>,
+    /// Котолёт ещё садится: сводку покажем, когда погаснут звёзды.
+    greets_later: bool,
     /// Рейс к соседям: связь с прежним сервером закрыта, а новой ещё нет.
     hop: Option<Box<Hop>>,
     /// Мир, в который котолёт прилетел. `true` — соседний, `false` — прежний.
@@ -105,6 +107,7 @@ impl Party {
             over: None,
             reports: Quota::default(),
             story_greeting: None,
+            greets_later: false,
             hop: None,
             landing: None,
             stays: false,
@@ -276,8 +279,19 @@ impl Scene {
             self.say(
                 "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
             );
+            if let Some(party) = &mut self.party {
+                party.greets_later = true;
+            }
         } else {
             self.say("Соседний мир не ответил — котолёт вернулся.");
+        }
+    }
+
+    /// Звёзды погасли. Прилетели туда, где уже бывали, — время рассказать, что было без котика.
+    pub(super) fn greet_landed(&mut self) {
+        let party = self.party.as_mut();
+        if party.is_some_and(|party| std::mem::take(&mut party.greets_later)) {
+            self.greet_guest_story();
         }
     }
 

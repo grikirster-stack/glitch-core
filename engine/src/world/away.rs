@@ -10,6 +10,7 @@ mod light;
 mod words;
 
 pub use light::Blooms;
+pub(super) use words::news;
 pub use words::News;
 
 use super::{
@@ -86,6 +87,10 @@ impl GameWorld {
         self.clock = clock;
         home.flew = flew;
         home.news = self.away_news(&home);
+        if self.is_served() {
+            // Хозяина у мира нет: что выросло, узнает первый вошедший, у кого тут хозяйство.
+            self.woke = (self.unix, self.land_news(&home));
+        }
         Some(home)
     }
 

@@ -32,7 +32,7 @@ fn free(text: &str) -> String {
 }
 
 /// Мир по этому файлу, пока без гостей.
-fn found(text: &str, title: &str) -> GameWorld {
+pub(super) fn found(text: &str, title: &str) -> GameWorld {
     let warden = mur_glitch_core::world::Player {
         hotbar: 10,
         skills: Skills(0),
@@ -98,20 +98,23 @@ pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
     world
 }
 
-struct Server {
-    world: GameWorld,
+pub(super) struct Server {
+    pub world: GameWorld,
     host: Host,
+    /// Который час у этого сервера, секунды Unix.
+    unix: i64,
 }
 
 impl Server {
-    fn new(ether: &Ether, number: u8, world: GameWorld) -> Self {
+    pub fn new(ether: &Ether, number: u8, world: GameWorld) -> Self {
         let mut host = Host::serve(ether.wire(number), &world.title, 8);
         host.describe(&world);
-        Self { world, host }
+        let unix = world.unix;
+        Self { world, host, unix }
     }
 
-    fn step(&mut self) {
-        self.host.step(Input::default(), Vec::new(), 0);
+    pub fn step(&mut self) {
+        self.host.step(Input::default(), Vec::new(), self.unix);
         while let Some(Next::Turn(turn)) = self.host.due() {
             self.world.take_turn(&turn);
             self.world.share_turn();
@@ -318,6 +321,36 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     assert_eq!(all.snow.host.repairs(), 0);
 }
 
+/// Прилетели туда, где котика уже знают: карточка ждёт, пока погаснут звёзды.
+#[test]
+fn a_cat_that_lands_where_it_is_known_hears_what_was_there_without_it() {
+    const NOW: i64 = 1_900_000_000;
+    let mut all = Constellation::new("hop-known");
+    let me = all.cat.app.me();
+    let uid = me.uid;
+    let snow = &mut all.snow.world;
+    snow.unix = NOW - 7200;
+    let who = snow.join(me);
+    snow.pass_turn(who);
+    snow.hero.position = snow.spawn.offset(80., 0.);
+    snow.part(uid);
+    snow.chronicle.meet(snow.clock.day, "Тим");
+    (snow.unix, all.snow.unix) = (NOW, NOW);
+    all.press_the_button();
+    all.live(13 * 60 + 60);
+    let scene = all.cat.scene();
+    assert_eq!(scene.world.title, "Космосклон");
+    assert!(scene.descent.is_some() && !scene.is_paused());
+    all.live(90);
+    let scene = all.cat.scene();
+    assert!(scene.descent.is_none() && scene.is_paused());
+    assert!(said(&mut all.cat, "С возвращением! Тебя не было 2 ч."));
+    all.cat.press(Action::Close);
+    all.live(30);
+    assert!(!all.cat.scene().is_paused());
+    assert_eq!(all.snow.host.repairs(), 0);
+}
+
 #[test]
 fn a_silent_world_sends_the_rocket_back() {
     let mut all = Constellation::new("hop-back");
@@ -351,7 +384,7 @@ fn a_flight_with_no_worlds_left_ends_in_the_menu() {
 }
 
 /// Необязательные кадры для документации — из штатного рендера. Без явного каталога тест не пишет файлы.
-fn camera() -> Option<impl Fn(&mut Player, &str)> {
+pub(super) fn camera() -> Option<impl Fn(&mut Player, &str)> {
     let folder = std::env::var_os("MUR_HOP_SHOTS")?;
     Some(move |cat: &mut Player, label: &str| {
         let dots = cat.scene().shot();

@@ -1,10 +1,16 @@
 //! «Что было в мире?» — только факты для экрана вошедшего. Как NetAway.tale, биты писем
 //! идут по краям из SevenLetters.LANDS, а не по нотам переклички. Не запоминаем ники, текст или язык.
-use super::super::{GameWorld, KnockStage};
-use crate::{catalog::balance::AWAY_MIN, godot::Variant, lore::LETTER_COUNT, seven::SANG};
+use super::home::Welcome;
+use crate::{
+    godot::Variant,
+    lore::LETTER_COUNT,
+    seven::SANG,
+    state::State,
+    world::{GameWorld, KnockStage},
+};
 
 /// Что друзья успели сделать после ухода. Для рощи храним цвет и число слогов, не перевод имени.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct MissedStory {
     pub answered: bool,
     pub letters: u8,
@@ -14,22 +20,19 @@ pub struct MissedStory {
     pub planted: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GuestStory {
     /// Если ни писем, ни рощи ещё нет, друзья только ответили на стук. Финал новичку не рассказываем.
     First {
         letters: u8,
         grove: Option<(u8, u8)>,
     },
-    Return {
-        seconds: i64,
-        missed: MissedStory,
-    },
+    Return(Welcome),
 }
 
 /// Формат Godot: [маска писем, число имён вместе с рощей, котёнок спел, семя в земле, стук принят].
-#[derive(Clone, Copy)]
-struct Mark {
+#[derive(Clone, Copy, Default)]
+pub(super) struct Mark {
     letters: u8,
     names: u8,
     solo: bool,
@@ -38,7 +41,11 @@ struct Mark {
 }
 
 impl Mark {
-    fn now(world: &GameWorld) -> Self {
+    /// В наших мирах этой истории нет, и отметка там пустая.
+    pub(super) fn now(world: &GameWorld) -> Self {
+        if !world.has_seven() {
+            return Self::default();
+        }
         let song = &world.echo.song;
         let letters = (0..LETTER_COUNT).fold(0, |bits, land| {
             bits | (u8::from(world.diary.is_whole(land)) << land)
@@ -52,7 +59,7 @@ impl Mark {
         }
     }
 
-    fn save(self) -> Variant {
+    pub(super) fn save(self) -> Variant {
         Variant::from_iter([
             i64::from(self.letters),
             i64::from(self.names),
@@ -62,7 +69,7 @@ impl Mark {
         ])
     }
 
-    fn read(row: &Variant) -> Option<Self> {
+    pub(super) fn read(row: &Variant) -> Option<Self> {
         use Variant::Int;
         let [Int(letters @ 0..=127), Int(names @ 0..=7), Int(solo @ 0..=1), Int(planted @ 0..=1), Int(answered @ 0..=1)] =
             row.as_array()?
@@ -80,58 +87,36 @@ impl Mark {
 }
 
 impl GameWorld {
-    /// Пишется только в копию записи при сохранении/выходе, не в живое состояние игрока. Старые
-    /// поля игрока и отметки хозяйства не пропадают. На самом входе отметку не освежаем.
-    pub(in crate::world) fn mark_guest_story(&self, entry: &mut Variant) {
-        if self.unix <= 0 || !self.has_seven() {
-            return;
-        }
-        // Не обновляем время в Godot-away: деньги, сундуки и рейсы этой старой отметки
-        // могли быть посчитаны в другой день. У истории своя отметка времени.
-        let mut away = Variant::Nil;
-        away.set("at", self.unix);
-        away.set("tale", Mark::now(self).save());
-        entry.set("story_away", away);
-    }
-
-    /// Один раз при получении первого снимка, когда клиент уже выбрал собственное место.
-    /// Повторная синхронизация мира, вход соседа и обычное открытие слота не повод здороваться.
-    pub fn guest_story(&self) -> Option<GuestStory> {
-        if self.uid == 0 || !self.is_open_to_friends() || !self.has_seven() {
-            return None;
-        }
-        let now = Mark::now(self);
-        let song = &self.echo.song;
+    /// Что в истории нового с этой отметки.
+    pub(super) fn missed_since(&self, before: Mark) -> MissedStory {
+        let (now, song) = (Mark::now(self), &self.echo.song);
         let grove = (song.color != 0).then_some((song.color, song.beats));
-        if self.entry == Variant::Nil {
-            return (now.letters != 0 || grove.is_some() || now.answered).then(|| {
-                GuestStory::First {
-                    letters: now.letters.count_ones() as u8,
-                    grove,
-                }
-            });
-        }
-        let away = self
-            .entry
-            .get("story_away")
-            .or_else(|| self.entry.get("away"))?;
-        let Variant::Int(left) = away.get("at")? else {
-            return None;
-        };
-        let seconds = self.unix.checked_sub(*left)?;
-        if *left <= 0 || seconds < AWAY_MIN as i64 {
-            return None;
-        }
-        let before = Mark::read(away.get("tale")?)?;
-        let missed = MissedStory {
+        MissedStory {
             answered: now.answered && !before.answered,
             letters: now.letters & !before.letters,
-            grove: grove.filter(|_| before.names == 0),
+            grove: grove.filter(|_| before.names == 0 && now.names > 0),
             names: now.names.saturating_sub(before.names.max(1)),
             solo: now.solo && !before.solo,
             planted: now.planted && !before.planted,
-        };
-        (missed != MissedStory::default()).then_some(GuestStory::Return { seconds, missed })
+        }
+    }
+
+    /// Что рассказать котику, который только что вошёл. Спрашивают один раз, когда к нему пришёл первый снимок и его
+    /// место уже известно. Починка связи, вход соседа и обычное открытие слота — не повод здороваться.
+    pub fn guest_story(&self) -> Option<GuestStory> {
+        if self.uid == 0 || !self.is_open_to_friends() {
+            return None;
+        } else if self.entry != Variant::Nil {
+            let is_back = self.welcome.seconds > 0;
+            return is_back.then(|| GuestStory::Return(self.welcome.clone()));
+        }
+        let (now, song) = (Mark::now(self), &self.echo.song);
+        let grove = (song.color != 0 && self.has_seven()).then_some((song.color, song.beats));
+        let has_tale = now.letters != 0 || grove.is_some() || now.answered;
+        has_tale.then(|| GuestStory::First {
+            letters: now.letters.count_ones() as u8,
+            grove,
+        })
     }
 }
 
@@ -146,6 +131,14 @@ mod tests {
         terrain::Biome,
         world::{save, Diary, Guest, Player},
     };
+
+    fn returned(seconds: i64, missed: MissedStory) -> Option<GuestStory> {
+        Some(GuestStory::Return(Welcome {
+            seconds,
+            missed,
+            ..Welcome::default()
+        }))
+    }
 
     const NOW: i64 = 1_900_000_000;
     const PLAYER: Player = Player {
@@ -204,15 +197,13 @@ mod tests {
         disk.open_to_guests(Mode::Text);
         disk.unix = world.unix;
         join(&mut disk, 101);
-        let expected = Some(GuestStory::Return {
-            seconds: 779,
-            missed: MissedStory {
-                letters: 0b0000110,
-                grove: Some((1, 2)),
-                names: 1,
-                ..Default::default()
-            },
-        });
+        let missed = MissedStory {
+            letters: 0b0000110,
+            grove: Some((1, 2)),
+            names: 1,
+            ..Default::default()
+        };
+        let expected = returned(779, missed);
         assert_eq!(disk.guest_story(), expected);
         // Так гостю приходит его первый снимок — не новое открытие файла.
         disk.share_turn();
@@ -223,11 +214,11 @@ mod tests {
         disk.part(101);
         disk.unix += 1800;
         join(&mut disk, 101);
-        assert_eq!(disk.guest_story(), None);
+        assert_eq!(disk.guest_story(), returned(1800, MissedStory::default()));
         join(&mut disk, 102);
         assert_eq!(
             disk.guest_story(),
-            None,
+            returned(1800, MissedStory::default()),
             "автосохранение запомнило прогресс при втором игроке"
         );
         join(&mut disk, 103);
@@ -240,42 +231,59 @@ mod tests {
         );
     }
 
+    /// Котик вошёл с такой отметкой из файла.
+    fn enter_with(world: &mut GameWorld, away: Variant, unix: i64) -> Option<GuestStory> {
+        world.part(305);
+        world.unix = unix;
+        let mut entry = Variant::Nil;
+        entry.set("away", away);
+        entry.set("state", Variant::Nil);
+        let players = crate::godot::Dictionary([(305.into(), entry)].into());
+        world.rest.set("players", Variant::Dictionary(players));
+        join(world, 305);
+        world.guest_story()
+    }
+
     #[test]
-    fn guest_story_reads_godot_away_without_overwriting_the_farm_baseline() {
+    fn guest_story_reads_the_godot_mark_and_does_not_guess_from_a_bad_one() {
         let mut world = yard();
-        join(&mut world, 305);
         world.knock.stage = KnockStage::Done;
         world.rainbow.heard = 255;
-        let mut away = Variant::Nil;
-        away.set("at", NOW - 600);
-        away.set("fish", 17);
-        away.set("tale", Variant::from_iter([0_i64; 5]));
-        world.entry.set("away", away.clone());
-        let expected = Some(GuestStory::Return {
-            seconds: 600,
-            missed: MissedStory {
+        let mark = |tale: Variant| {
+            let mut away = Variant::Nil;
+            away.set("at", NOW - 600);
+            away.set("tale", tale);
+            away
+        };
+        let whole = || mark(Variant::from_iter([0_i64; 5]));
+        let expected = returned(
+            600,
+            MissedStory {
                 answered: true,
                 solo: true,
                 ..Default::default()
             },
-        });
-        assert_eq!(world.guest_story(), expected);
-        let saved = world.save_guest(world.seated());
-        assert_eq!(saved.get("away"), Some(&away));
-        assert_eq!(
-            saved.get("story_away").unwrap().list("tale"),
-            &[0, 0, 1, 0, 1].map(Variant::Int)
         );
+        assert_eq!(enter_with(&mut world, whole(), NOW), expected);
+        let saved = world.save_guest(world.seated());
+        let fresh = saved.get("away").unwrap();
+        assert_eq!(fresh.int("at", 0), NOW);
+        assert_eq!(fresh.list("tale"), &[0, 0, 1, 0, 1].map(Variant::Int));
         assert_eq!(
             world.guest_story(),
             expected,
             "автосохранение не редактирует игрока"
         );
-        world.unix = NOW - 1;
-        assert_eq!(world.guest_story(), None, "не было меньше десяти минут");
-        world.unix = NOW - 800;
-        assert_eq!(world.guest_story(), None, "часы вернулись назад");
-        world.unix = NOW;
+        assert_eq!(
+            enter_with(&mut world, whole(), NOW - 1),
+            None,
+            "не было меньше десяти минут"
+        );
+        assert_eq!(
+            enter_with(&mut world, whole(), NOW - 800),
+            None,
+            "часы вернулись назад"
+        );
         for bad in [
             Variant::Nil,
             Variant::from_iter([0, 0]),
@@ -284,15 +292,18 @@ mod tests {
             Variant::from_iter([-1, 0, 0, 0, 0]),
             Variant::from_iter([Variant::Bool(false), 0.into(), 0.into(), 0.into(), 0.into()]),
         ] {
-            world.entry.get_mut("away").unwrap().set("tale", bad);
             assert_eq!(
-                world.guest_story(),
-                None,
+                enter_with(&mut world, mark(bad), NOW),
+                returned(600, MissedStory::default()),
                 "по старой или неверной отметке не угадываем"
             );
         }
-        world.entry = Variant::Nil;
+        assert_eq!(enter_with(&mut world, Variant::Nil, NOW), None);
         world.voyage.visited.clear();
-        assert_eq!(world.guest_story(), None, "вне истории эта строка не нужна");
+        assert_eq!(
+            enter_with(&mut world, whole(), NOW),
+            returned(600, MissedStory::default()),
+            "вне истории эта строка не нужна"
+        );
     }
 }

@@ -772,7 +772,7 @@ impl Scene {
     // ---------------------------------------------------------------- РАСКЛАДКА
 
     /// Слова паузы на языке игрока. Чего нет в словаре — по-русски, как было.
-    fn in_lang(&self, words: &str) -> String {
+    pub(in crate::scene) fn in_lang(&self, words: &str) -> String {
         self.translated(words).unwrap_or_else(|| words.into())
     }
 
