@@ -13,7 +13,6 @@ use mur_glitch_core::{
     catalog::balance::RELAY_TIME,
     math::Vec2,
     rainbow,
-    world::RainbowEvent,
 };
 
 /// Полоска отсчёта и цвет, которым она полнится.
@@ -26,9 +25,6 @@ impl Scene {
         for event in self.world.rainbow.events.clone() {
             self.touched = true;
             self.announce(words::event(event));
-            if event == RainbowEvent::Launched && !self.world.rainbow.sent {
-                self.announce(words::HOLD_ON.into());
-            }
         }
     }
 
@@ -72,7 +68,7 @@ mod tests {
         catalog::Machine,
         skills::Skills,
         terrain::Biome,
-        world::{GameWorld, Player, Reply, ARCS},
+        world::{GameWorld, Player, RainbowEvent, Reply, ARCS},
         worldgen::Cell,
     };
     use std::rc::Rc;
@@ -134,7 +130,8 @@ mod tests {
             scene.step(hold, press);
         }
         assert!(scene.world.rainbow.hold.is_some());
-        scene.check_news("Ядро запущено! Держись 90 секунд", words::HOLD_ON);
+        let news = "Ядро запущено! Тени идут: держись рядом 90 секунд";
+        assert_eq!(scene.notes.notes().last().unwrap().original(), news);
         assert!(scene.touched);
         assert_eq!(words::countdown(89.2), "Держись у ядра 1:30");
         assert_eq!(words::countdown(-0.1), "Держись у ядра 0:00");

@@ -275,11 +275,14 @@ impl GameWorld {
     /// последними.
     pub(super) fn move_foes(&mut self, flying: Flying, editing: bool) {
         self.threat.steps += 1;
+        let song = self.song_at();
         let mut pack = core::mem::take(&mut self.phantoms);
         for i in 0..pack.len() {
             let (phantom, mut others) = apart(&mut pack, i);
-            if phantom.alive {
-                phantom.step(self, &mut others);
+            match song {
+                _ if !phantom.alive => {}
+                Some(song) => phantom.heed(self, song),
+                None => phantom.step(self, &mut others),
             }
         }
         self.share_turn();
@@ -296,7 +299,9 @@ impl GameWorld {
             self.move_splash();
         }
         let mut pack = core::mem::take(&mut self.phantoms);
-        self.fire_red(&mut pack);
+        if song.is_none() {
+            self.fire_red(&mut pack);
+        }
         pack.retain(|phantom| phantom.alive);
         self.phantoms = pack;
         self.forget_gone();
@@ -341,6 +346,10 @@ impl GameWorld {
     pub(super) fn watch_night(&mut self) {
         self.forget_gone();
         self.each_cat(Self::hear_dusk);
+        // Поёт семёрка: ночь ждёт, пока дослушают.
+        if self.song_at().is_some() {
+            return;
+        }
         let dark = self.clock.is_night();
         let tonight = self.tonight();
         let restless = dark || tonight.relay;
@@ -582,7 +591,7 @@ impl GameWorld {
 
     /// Копатели грызут решётки, до которых достают. Сломанная открывает вентиляцию.
     pub(super) fn gnaw_grates(&mut self) {
-        if self.grates.is_empty() {
+        if self.grates.is_empty() || self.song_at().is_some() {
             self.gnawed = 0.0;
             return;
         }

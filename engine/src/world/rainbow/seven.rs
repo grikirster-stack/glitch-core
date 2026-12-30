@@ -1,5 +1,5 @@
 //! Ответы на сигнал ядра. Не путать с [`super::super::muster`]: там перекликаются сами игроки.
-use super::super::{voyage::sights::SEATS, GameWorld, Memo, StoryStep, STEP};
+use super::super::{voyage::sights::SEATS, GameWorld, Memo, Phantom, StoryStep, STEP};
 use crate::{
     body::{center, TILE},
     catalog::Rgba,
@@ -13,6 +13,7 @@ use crate::{
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
+use core::mem::take;
 
 /// Цвет слов о перекличке (`RollCall.COLOR`), чем они начинаются и что поёт котёнок.
 const INK: Rgba = Rgba::rgb(1.0, 0.92, 0.62);
@@ -138,6 +139,10 @@ impl GameWorld {
         };
         let cell = self.rainbow.cell.unwrap_or(self.land.camp);
         self.stop_choir_light();
+        if !self.bell_only {
+            // Брошенные звёздочки гаснут вместе с ночными делами.
+            self.stars.retain(|star| star.golden);
+        }
         self.rainbow.concert = Some(Concert::new(
             center((cell.x, cell.y)),
             voices,
@@ -161,9 +166,67 @@ impl GameWorld {
         }
         if show.finished() {
             self.stop_choir_light();
+            self.lull_shadows();
         } else {
             self.rainbow.concert = Some(show);
         }
+    }
+
+    // ------------------------------------------------------------------ КТО СЛУШАЕТ
+
+    /// Где поёт семёрка, пока её слушают тени и ниндзя. Тени — сны того же котёнка, а ниндзя забыли свои имена: под
+    /// песню они стоят и никого не трогают. В Godot ночь шла своим чередом, и котика могли свалить посреди песни.
+    pub fn song_at(&self) -> Option<Vec2> {
+        let show = self.rainbow.concert.as_ref();
+        show.filter(|_| !self.bell_only).map(|show| show.at)
+    }
+
+    /// Слышно ли песню котику: дела подождут, пока она не кончится.
+    pub(in crate::world) fn hears_song(&self) -> bool {
+        let song = self.song_at();
+        song.is_some_and(|at| at.distance_to(self.hero.position) <= HEARING)
+    }
+
+    /// Насколько видны слушатели: допели — и тени тают, пока огоньки улетают к звёздам.
+    pub fn listeners(&self) -> f64 {
+        let show = self.rainbow.concert.as_ref();
+        show.filter(|_| !self.bell_only).map_or(1.0, Concert::fades)
+    }
+
+    /// Все дослушали: теней больше нет. Рыбок из копилки они оставляют, а лазутчик соседа идёт дальше по своим делам.
+    fn lull_shadows(&mut self) {
+        if self.bell_only {
+            return;
+        }
+        let mut pack = take(&mut self.phantoms);
+        if pack.iter().any(Phantom::is_raider) {
+            self.repel_raid();
+        }
+        for shade in pack.iter_mut().filter(|shade| !shade.is_spy()) {
+            shade.drop_fish(self);
+        }
+        pack.retain(Phantom::is_spy);
+        self.phantoms = pack;
+    }
+
+    /// Имена прозвучали — и ниндзя вспомнили свои. Остаётся тот, кому есть где работать, остальные расходятся. Никто не
+    /// отозвался — ниндзя уходят, как пришли, в облачке дыма.
+    fn free_ninjas(&mut self, has_names: bool) {
+        let mut squad = take(&mut self.ninjas);
+        match squad.iter().filter(|ninja| ninja.is_spelled()).count() {
+            _ if !has_names => {}
+            0 => {}
+            1 => self.tell_all("Ниндзя послушал семёрку — и вспомнил своё имя!"),
+            _ => self.tell_all("Ниндзя послушали семёрку — и вспомнили свои имена!"),
+        }
+        for ninja in squad.iter_mut().filter(|ninja| ninja.is_spelled()) {
+            if has_names {
+                self.remind_name(ninja);
+            } else {
+                ninja.vanish(self);
+            }
+        }
+        self.ninjas = squad;
     }
 
     fn stop_choir_light(&mut self) {
@@ -287,6 +350,9 @@ impl GameWorld {
                 self.jot_all(Memo::Story(StoryStep::Eighth));
             }
             Leave => {
+                if !self.bell_only {
+                    self.free_ninjas(show.voices != 0);
+                }
                 if show.invite {
                     if show.tune.is_empty() || !self.heard_eighth() {
                         self.tell_all("Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков.");

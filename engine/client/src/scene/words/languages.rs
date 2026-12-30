@@ -129,7 +129,6 @@ fn charges_and_the_core_speak_every_language() {
         blast::placed(false).into(),
         blast::placed(true).into(),
         blast::cushioned(12),
-        rainbow::HOLD_ON.into(),
         rainbow::countdown(65.),
         rainbow::status(world),
         rainbow::help(world),

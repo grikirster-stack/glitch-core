@@ -38,9 +38,6 @@ const NAMES: [(&str, &str, &str); ARCS.len()] = [
     ),
 ];
 
-/// Сигнал только что запустили.
-pub(in crate::scene) const HOLD_ON: &str = "Тени идут. Держись у ядра!";
-
 /// Первая строка плашки у ядра. Пока семёрка отвечает, её слушают.
 pub(super) fn status(world: &GameWorld) -> String {
     let rainbow = &world.rainbow;
@@ -89,7 +86,9 @@ pub(in crate::scene) fn event(event: RainbowEvent) -> String {
             let name = arc.map_or("", |arc| NAMES[arc].0);
             format!("{name} дуга зажглась: {count} из {}", ARCS.len())
         }
-        RainbowEvent::Launched => format!("Ядро запущено! Держись {RELAY_TIME:.0} секунд"),
+        RainbowEvent::Launched => {
+            format!("Ядро запущено! Тени идут: держись рядом {RELAY_TIME:.0} секунд")
+        }
         RainbowEvent::Left(seconds) => format!("Сигнал: осталось {seconds} с"),
         RainbowEvent::Sent(1) => "Сигнал ушёл к звёздам! База остаётся".into(),
         RainbowEvent::Sent(_) => "Ещё один сигнал! Он снова ушёл к звёздам".into(),
