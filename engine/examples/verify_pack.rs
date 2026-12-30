@@ -126,17 +126,16 @@ fn compare_map(title: &str, godot: &[u8], rust: &[[u8; 4]]) -> usize {
     usize::from(!wrong.is_empty())
 }
 
-/// «9.0» и «0.0..3.0» без лишних нулей: «9», «0..3».
+/// «9.0» и «0.0..0.3» без лишних нулей: «9», «0..0.3».
 fn plain(words: &str) -> String {
-    let mut parts = words.split(".0");
-    let mut out = String::from(parts.next().unwrap_or_default());
-    for part in parts {
-        if part.starts_with(|next: char| next.is_ascii_digit()) {
-            out += ".0";
-        }
-        out += part;
-    }
-    out
+    let signs: Vec<char> = words.chars().collect();
+    let is_digit = |i: usize| signs.get(i).is_some_and(char::is_ascii_digit);
+    // Точка и ноль сразу после числа, а за ними числа уже нет.
+    let is_tail = |i: usize| {
+        signs[i..].starts_with(&['.', '0']) && i > 0 && is_digit(i - 1) && !is_digit(i + 2)
+    };
+    let kept = (0..signs.len()).filter(|&i| !is_tail(i) && !(i > 0 && is_tail(i - 1)));
+    kept.map(|i| signs[i]).collect()
 }
 
 /// Что автор прочтёт о файле с ошибками. Целые числа Godot пишет с нулём после точки.
