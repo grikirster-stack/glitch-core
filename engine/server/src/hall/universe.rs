@@ -59,7 +59,10 @@ fn name(world: &GameWorld) -> String {
 
 /// Строки журнала о крае, где никого не осталось и куда снова прилетели.
 pub(super) fn slept(world: &GameWorld) -> String {
-    format!("в крае «{}» никого, он стоит до первого котика", name(world))
+    format!(
+        "в крае «{}» никого, он стоит до первого котика",
+        name(world)
+    )
 }
 
 pub(super) fn woke(world: &GameWorld, slept: i64, lived: f64) -> String {
@@ -133,7 +136,10 @@ impl Hall {
         let there = name(&self.rooms[room].world);
         if let Some(guest) = self.guests.iter_mut().find(|guest| guest.uid == uid) {
             guest.room = room;
-            news.push(News::Universe(format!("{} летит в край «{there}»", guest.nick)));
+            news.push(News::Universe(format!(
+                "{} летит в край «{there}»",
+                guest.nick
+            )));
         }
     }
 
@@ -200,7 +206,12 @@ impl Hall {
         let mut trees = self.rooms.iter_mut().map(|room| {
             room.unsaved = 0;
             room.world.share_turn();
-            (room.world.harbour().id(), room.world.save(), room.slept, room.world.unix)
+            (
+                room.world.harbour().id(),
+                room.world.save(),
+                room.slept,
+                room.world.unix,
+            )
         });
         let (_, mut tree, slept, _) = trees.next().expect("дом есть всегда");
         tree.set_or_drop(crate::vault::SLEPT, slept);

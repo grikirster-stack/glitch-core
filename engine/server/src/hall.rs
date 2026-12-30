@@ -323,7 +323,10 @@ impl Hall {
         for guest in self.guests.iter_mut().filter(|guest| guest.room == number) {
             let seat = world.seat_of(guest.uid);
             let flown = seat.and_then(|seat| world.departure_of(seat));
-            match flown.filter(|_| !guest.flies).map(|flown| (flown, flown.to)) {
+            match flown
+                .filter(|_| !guest.flies)
+                .map(|flown| (flown, flown.to))
+            {
                 Some((flown, Port::World(to))) => {
                     let (uid, nick) = (guest.uid, guest.nick.clone());
                     news.push(News::Flew(uid, nick, to, flown.is_paid));

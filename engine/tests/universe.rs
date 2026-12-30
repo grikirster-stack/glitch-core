@@ -11,7 +11,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Command, Common, Crossing, GameWorld, Input, Park, Player, Purse, Slot, Turn, STEP,
+        Command, Common, Crossing, GameWorld, Input, KnockStage, Park, Player, Purse, Slot, Turn,
+        STEP,
     },
     worldgen::Cell,
 };
@@ -157,22 +158,36 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
 
     // Середина полёта: Мура уже в пути, Пушок звёзд не видит, а котолёт улетел с ней.
     let (to, traveler) = home.traveler(MURA).expect("она летит");
-    assert_eq!((to, traveler.uid, traveler.from), (SNOW, MURA, Biome::Meadow));
+    assert_eq!(
+        (to, traveler.uid, traveler.from),
+        (SNOW, MURA, Biome::Meadow)
+    );
     let hp = as_cat(&mut home, MURA, |world| world.hero.hp);
     assert!(home.traveler(PUSHOK).is_none() && home.voyage.rocket.is_none());
     assert!(!as_cat(&mut home, PUSHOK, |world| world.is_in_flight()));
+    // Обратно этот котолёт не прилетит, и карточка Пушка его не ждёт, а Мурина — ждёт посадки.
+    let card = |world: &mut GameWorld| world.now(false).map(|card| card.text);
+    let flies = "Котолёт в полёте";
+    assert_eq!(as_cat(&mut home, MURA, card).as_deref(), Some(flies));
+    assert_ne!(as_cat(&mut home, PUSHOK, card).as_deref(), Some(flies));
     let day = home.clock;
     turn(&mut home, vec![Crossing::Part(MURA)], &[]);
     let said = live(&mut home, 3.2);
     assert!(home.voyage.flight.is_none() && home.players() == 1);
-    assert!(!said.iter().any(|line| line.contains("Посадка")), "{said:?}");
+    assert!(
+        !said.iter().any(|line| line.contains("Посадка")),
+        "{said:?}"
+    );
 
     // Дома помнят, как её зовут и куда она делась, а рюкзака там нет.
     let file = home.save();
     let players = file.get("players").unwrap().as_dictionary().unwrap();
     let entry = players.0.iter().find(|(uid, _)| uid.as_int() == Some(MURA));
     let entry = &entry.unwrap().1;
-    assert_eq!((entry.text("nick", ""), entry.text("flown", "")), ("Мура", "snow"));
+    assert_eq!(
+        (entry.text("nick", ""), entry.text("flown", "")),
+        ("Мура", "snow")
+    );
     assert!(entry.get("state").is_none() && entry.get("away").is_some());
     assert!(home.residents().is_empty());
 
@@ -184,7 +199,11 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
     assert_eq!((snow.clock.day, snow.unix), (day.day, NOW));
     let guests = vec![join(&snow, 13, "Клёпа")];
     turn(&mut snow, guests, &[]);
-    let said = turn(&mut snow, vec![Crossing::Land(traveler.clone().into())], &[]);
+    let said = turn(
+        &mut snow,
+        vec![Crossing::Land(traveler.clone().into())],
+        &[],
+    );
     assert_eq!(said[0], ["Мура прилетает из края «Мурград»!"]);
     assert!(said[1].is_empty(), "{said:?}");
     assert_eq!(bag(&mut snow, MURA, Item::BALL), 7);
@@ -194,7 +213,10 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
     as_cat(&mut snow, MURA, |world| {
         assert!(world.hero.position.distance_to(door) < 8.);
         assert!((hp..hp + 1.).contains(&world.hero.hp) && world.hero.invuln > 2.);
-        assert_eq!((world.sower.nick.as_str(), world.purse.fish), ("Мура", Some(10)));
+        assert_eq!(
+            (world.sower.nick.as_str(), world.purse.fish),
+            ("Мура", Some(10))
+        );
         assert!(world.flown.is_none() && !world.is_in_flight());
     });
     // Второй раз того же котика не впустят.
@@ -252,7 +274,10 @@ fn all_lands_lie_in_one_file() {
     back.join_universe();
     let mut land = back.open_land(SNOW, Some(&parks[0].file)).unwrap();
     assert_eq!(land.cells.tile(200, 5), Tile::STEEL.0);
-    assert_eq!((land.residents(), back.residents()), (vec![MURA], vec![PUSHOK]));
+    assert_eq!(
+        (land.residents(), back.residents()),
+        (vec![MURA], vec![PUSHOK])
+    );
     let guests = vec![join(&land, MURA, "Мура")];
     turn(&mut land, guests, &[]);
     assert_eq!(bag(&mut land, MURA, Item::BALL), 7);
@@ -291,6 +316,25 @@ fn an_old_backpack_in_another_land_is_forgotten() {
     let guests = vec![join(&world, MURA, "Мура")];
     turn(&mut world, guests, &[]);
     assert_eq!(bag(&mut world, MURA, Item::BALL), 0);
+}
+
+/// Письма ждут по краям, как в своей игре: страница истории зовёт в Снег, а там — к терминалу.
+#[test]
+fn the_story_calls_into_the_next_land() {
+    let letters = |world: &GameWorld| {
+        let mut acts = world.story_page().into_iter();
+        let act = acts.find(|act| act.title == "Письма Первой семёрки");
+        act.map(|mut act| act.todos.remove(0).text)
+    };
+    let mut home = launchpad();
+    assert_eq!(letters(&home), None, "внизу ещё не стучали");
+    home.knock.stage = KnockStage::Done;
+    assert_eq!(letters(&home).unwrap(), "Лети в край «Снег»");
+    launch(&mut home, MURA);
+    let (_, traveler) = home.traveler(MURA).unwrap();
+    let mut snow = home.open_land(SNOW, None).unwrap();
+    turn(&mut snow, vec![Crossing::Land(traveler.into())], &[]);
+    assert_eq!(letters(&snow).unwrap(), "Прочитай терминал · 0 из 3");
 }
 
 fn page(land: u8, part: u8) -> Page {

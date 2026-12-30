@@ -323,7 +323,11 @@ impl Scene {
         if lands {
             // Те же слова, что и там, где улетает вся игра.
             let letter = self.world.letter_event();
-            let events = [Some(VoyageEvent::Landed), Some(VoyageEvent::Dressed), letter];
+            let events = [
+                Some(VoyageEvent::Landed),
+                Some(VoyageEvent::Dressed),
+                letter,
+            ];
             for event in events.into_iter().flatten() {
                 let words = event.words(&self.world);
                 if !words.is_empty() {

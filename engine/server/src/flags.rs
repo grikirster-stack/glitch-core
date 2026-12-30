@@ -211,7 +211,9 @@ impl Flags {
             return Err("край мира называет его файл: уберите --biome или --world".into());
         }
         if flags.is_universe && flags.link_id.is_some() {
-            return Err("из вселенной к соседям не летают: уберите --universe или --link-id".into());
+            return Err(
+                "из вселенной к соседям не летают: уберите --universe или --link-id".into(),
+            );
         }
         Ok(flags)
     }

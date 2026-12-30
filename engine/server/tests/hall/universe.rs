@@ -165,9 +165,15 @@ fn a_cat_flies_to_another_land_over_the_same_wire() {
     all.board(&mut [&mut mura, &mut pushok]);
     all.journal();
     all.live(&mut [&mut mura, &mut pushok], still, 14 * 60);
-    assert_eq!((mura.visit.status(), mura.world().land.biome), (Status::Playing, SNOW));
+    assert_eq!(
+        (mura.visit.status(), mura.world().land.biome),
+        (Status::Playing, SNOW)
+    );
     assert_eq!((mura.world().players(), &mura.world().bag), (1, &bag));
-    assert!(mura.world().voyage.rocket.is_some(), "котолёт прилетел с ней");
+    assert!(
+        mura.world().voyage.rocket.is_some(),
+        "котолёт прилетел с ней"
+    );
     assert_eq!(pushok.world().land.biome, Biome::Meadow);
     assert!(pushok.world().players() == 1 && pushok.world().voyage.rocket.is_none());
     let left = all.news.iter().any(|news| matches!(news, News::Left(..)));
@@ -205,7 +211,10 @@ fn a_cat_flies_to_another_land_over_the_same_wire() {
     all.news.clear();
     mura.visit.leave();
     all.live(&mut [&mut pushok], still, 60);
-    assert_eq!(all.journal(), ["в крае «Снег» никого, он стоит до первого котика"]);
+    assert_eq!(
+        all.journal(),
+        ["в крае «Снег» никого, он стоит до первого котика"]
+    );
     let mut mura = Cat::new(&all.ether, 4, MURA, "Мура");
     all.live(&mut [&mut mura, &mut pushok], still, 120);
     assert_eq!((mura.world().land.biome, &mura.world().bag), (SNOW, &bag));
@@ -265,7 +274,10 @@ fn a_letter_folded_in_one_land_is_folded_in_all() {
     assert_eq!(pushok.world().land.biome, SNOW);
     assert_eq!(mura.world().land.biome, Biome::Meadow);
     // Два кусочка из файла Снега дома уже знают.
-    assert_eq!((mura.world().diary.parts(0), pushok.world().diary.parts(0)), (2, 2));
+    assert_eq!(
+        (mura.world().diary.parts(0), pushok.world().diary.parts(0)),
+        (2, 2)
+    );
 
     let read = Input {
         hands: Hands {
@@ -339,5 +351,8 @@ fn a_broken_land_stops_the_server() {
     };
     Park::stow([park], &mut file);
     let mut hall = hall(&Ether::new(Air::default()), open(&file), NOON);
-    assert_eq!(hall.open_universe(), Err("край «Снег»: файл повреждён".into()));
+    assert_eq!(
+        hall.open_universe(),
+        Err("край «Снег»: файл повреждён".into())
+    );
 }

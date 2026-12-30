@@ -47,8 +47,7 @@ impl Universe {
         host.describe(&home);
         let cat = |wire: u8, nick| {
             let mut cat = Player::new(&format!("{name}-{wire}"), nick);
-            cat.app
-                .knock_over(ether.wire(wire), Ether::address(1));
+            cat.app.knock_over(ether.wire(wire), Ether::address(1));
             cat
         };
         let (mura, pushok) = (cat(2, "Мура"), cat(3, "Пушок"));
@@ -102,7 +101,8 @@ impl Universe {
             self.host.add_world()
         });
         let uid = traveler.uid;
-        self.host.usher(uid, number, Crossing::Land(traveler.into()));
+        self.host
+            .usher(uid, number, Crossing::Land(traveler.into()));
     }
 
     fn tap(&mut self, action: Action) {
@@ -147,7 +147,9 @@ impl Universe {
 fn stars(player: &mut Player) -> Option<f64> {
     let scene = player.scene();
     let flight = scene.world.voyage.flight;
-    flight.filter(|_| scene.world.is_in_flight()).or(scene.descent)
+    flight
+        .filter(|_| scene.world.is_in_flight())
+        .or(scene.descent)
 }
 
 #[test]
@@ -168,7 +170,10 @@ fn stars_do_not_blink_while_the_next_land_is_on_its_way() {
         let mut last = stars(&mut all.mura).expect("котолёт взлетел");
         let mut steps = 0;
         while let Some(time) = stars(&mut all.mura) {
-            assert!((last..last + 0.5).contains(&time), "{name}: {last} → {time}");
+            assert!(
+                (last..last + 0.5).contains(&time),
+                "{name}: {last} → {time}"
+            );
             assert!(stars(&mut all.pushok).is_none(), "Пушок остался дома");
             (last, steps) = (time, steps + 1);
             assert!(steps < 20 * 60, "{name}: не сел");
