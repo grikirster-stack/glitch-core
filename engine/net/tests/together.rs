@@ -549,9 +549,13 @@ fn a_weak_link_jerks_neither_the_cat_nor_the_world() {
     runway(host.world());
     idle(&ether, &mut [&mut host, &mut friend], 300);
     // Тот же котик без сети.
-    let mut alone = GameWorld::from_snapshot(&friend.world().snapshot()).unwrap();
-    let seat = alone.seat_of(77).unwrap();
-    alone.pass_turn(seat);
+    let world = friend.world();
+    world.share_turn();
+    let mut alone = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    let seat = world.seat_of(77).unwrap();
+    for world in [world, &mut alone] {
+        world.pass_turn(seat);
+    }
     let mut dice = Paws::new(5);
     let (mut input, mut left) = (Input::default(), 0);
     let mut shift = Vec2::default();
