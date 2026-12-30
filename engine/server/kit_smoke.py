@@ -11,6 +11,7 @@ import io
 import json
 import os
 import pathlib
+import platform
 import re
 import subprocess
 import sys
@@ -60,7 +61,7 @@ def wake_systemd():
 def publish(shelf, version, program):
     """Выпуск, каким его выкладывает engine/release/release.py."""
     tag = f"v{version}"
-    name = f"mur-glitch-{tag}-server-linux-x86_64.tar.gz"
+    name = f"mur-glitch-{tag}-server-linux-{platform.machine()}.tar.gz"
     downloads = shelf / "github.com" / REPO / "releases" / "download"
     tags = shelf / "api.github.com" / "repos" / REPO / "releases" / "tags"
     for folder in (downloads / tag, downloads / "rust-channel", tags):
@@ -158,8 +159,8 @@ public = "example.org:2"
 
 
 def main(program):
-    if not os.environ.get("CI"):
-        print("Набор на systemd проверяем только в CI: он ставит службы в домашнюю папку")
+    if not os.environ.get("CI") or os.name == "nt":
+        print("Набор на systemd проверяем только в CI на Linux: он ставит службы в домашнюю папку")
         return
     wake_systemd()
     try:

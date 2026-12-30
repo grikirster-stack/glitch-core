@@ -15,8 +15,7 @@ mur-server --pack-check=worlds/my.json --pack-preview=my.png --seed=31337
 mur-server --pack-reference
 ```
 
-[`mur-server`](../engine/README.md#выделенный-сервер) для Linux лежит в каждом выпуске, а на Windows его собирают:
-`cargo build --release --manifest-path engine/Cargo.toml -p mur-server`.
+[`mur-server`](home-server.md) для Windows, Linux и Raspberry Pi лежит в каждом выпуске.
 
 **Проверка** называет все ошибки сразу и словами — раздел, постройка, вещь:
 
