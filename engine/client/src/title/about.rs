@@ -3,7 +3,7 @@
 //! Отсюда же взрослый включает «Запись прогона» и забирает записи.
 use super::{
     centered, page,
-    settings::{draw_setting, holds},
+    settings::{draw_setting, drawings_words, holds},
     shade, wide_button as button, Rect, GOLD, LIGHT, TEXT,
 };
 use crate::{problem, record::Records, render::Canvas, text, tr::Lang, Action};
@@ -22,8 +22,9 @@ const MIDDLE: Rect = (252, 312, 186, 34);
 /// Одна кнопка на месте этих двух.
 const BOTH: Rect = (60, 312, 378, 34);
 const BACK: Rect = (450, 312, 130, 34);
-/// «Взрослым»: к записям прогона. На листе записей: вести ли их.
-const RECORD: Rect = (60, 250, 520, 34);
+/// «Взрослым»: к записям прогона и видна ли чужая вышивка. На листе записей: вести ли их.
+const RECORD: Rect = (60, 208, 520, 34);
+const DRAWINGS: Rect = (60, 250, 520, 34);
 const SWITCH: Rect = (60, 200, 520, 34);
 
 /// Какой лист открыт.
@@ -46,6 +47,8 @@ pub(crate) enum Spot {
     Copy,
     /// К листу «Запись прогона».
     Record,
+    /// Показывать ли рисунки других котиков.
+    Drawings,
     /// Вести ли записи.
     Switch,
     /// Показать записи.
@@ -59,8 +62,8 @@ pub(crate) enum Spot {
 pub(super) enum Plea {
     Close,
     Copy(String),
-    /// Вести ли «Запись прогона».
-    Record(bool),
+    /// Запомнить в профиле: поле раздела `[access]` и значение.
+    Set(&'static str, bool),
     /// Показать записи.
     Files,
 }
@@ -72,6 +75,8 @@ pub(super) struct Page {
     from: Vec<Sheet>,
     focus: Spot,
     pub(super) records: Records,
+    /// Видны ли рисунки других котиков.
+    pub(super) drawings: bool,
     /// Ответ на последнее нажатие.
     pub(super) told: &'static str,
 }
@@ -93,14 +98,11 @@ impl Page {
             from: Vec::new(),
             focus: Spot::Back,
             records: Records::default(),
+            drawings: true,
             told: "",
         };
         page.focus = page.spots()[0].0;
         page
-    }
-
-    pub fn with_records(self, records: Records) -> Self {
-        Self { records, ..self }
     }
 
     #[cfg(test)]
@@ -191,7 +193,7 @@ impl Page {
     /// Сколько точек по высоте отдано строкам. Под ними «Взрослым» пишет адреса, а дальше идут кнопки.
     fn room(&self) -> i32 {
         match self.sheet {
-            Sheet::Adults => RECORD.1 - TOP - 40,
+            Sheet::Adults => RECORD.1 - TOP - 36,
             Sheet::Record => SWITCH.1 - TOP,
             _ => BOTTOM - TOP - 40,
         }
@@ -228,6 +230,7 @@ impl Page {
             ],
             Sheet::Adults => vec![
                 (Spot::Record, RECORD),
+                (Spot::Drawings, DRAWINGS),
                 (Spot::Copy, BOTH),
                 (Spot::Back, BACK),
             ],
@@ -253,6 +256,7 @@ impl Page {
             (Spot::Licenses, _) => "Лицензии",
             (Spot::Copy, _) => "Скопировать адреса",
             (Spot::Record, _) => "Запись прогона",
+            (Spot::Drawings, _) => drawings_words(self.drawings),
             (Spot::Switch, _) if self.records.is_on => "Запись прогона: да",
             (Spot::Switch, _) => "Запись прогона: нет",
             (Spot::Files, _) if self.records.is_phone => "Отправить последнюю запись",
@@ -282,7 +286,8 @@ impl Page {
             Spot::Adults => turn(self, Sheet::Adults),
             Spot::Licenses => turn(self, Sheet::Licenses(0)),
             Spot::Record => turn(self, Sheet::Record),
-            Spot::Switch => return Some(Plea::Record(!self.records.is_on)),
+            Spot::Drawings => return Some(Plea::Set("patterns", !self.drawings)),
+            Spot::Switch => return Some(Plea::Set("playtest", !self.records.is_on)),
             Spot::Files => return Some(Plea::Files),
             Spot::Next => {
                 if let Sheet::Licenses(i) = self.sheet {
@@ -383,7 +388,7 @@ impl Page {
                 pointed == Some(spot)
             };
             let label = lang.shown(self.label(spot));
-            if spot == Spot::Switch {
+            if matches!(spot, Spot::Drawings | Spot::Switch) {
                 let size = 1 + i32::from(holds(rect, &label, 2));
                 draw_setting(c, rect, &label, size, (on, held));
             } else {
@@ -492,6 +497,21 @@ mod tests {
         }
     }
 
+    /// Пока ребёнок ещё не в сети, взрослый решает, видны ли ему рисунки других котиков.
+    #[test]
+    fn an_adult_hides_drawings_before_the_first_game() {
+        let mut trip = Trip::new("about-drawings", Device::Touch);
+        trip.app.menu.as_mut().unwrap().clear();
+        trip.app.menu_pick(Pick::About, 1);
+        trip.tap(middle(LEFT));
+        for (is_seen, words) in [(false, "скрыты"), (true, "видны")] {
+            trip.tap(middle(DRAWINGS));
+            assert!(drawn(&trip.app).iter().any(|row| row == words), "{words}");
+            let again = App::game(&trip.folder).unwrap();
+            assert_eq!(again.profile.drawings, is_seen);
+        }
+    }
+
     /// То же клавишами и геймпадом: рамка ходит по всем кнопкам, а «Назад» возвращает по одному листу.
     #[test]
     fn the_frame_walks_over_the_record_sheet() {
@@ -499,9 +519,9 @@ mod tests {
         assert_eq!(page.key(Action::Enter), None);
         assert_eq!(page.key(Action::Enter), None);
         assert_eq!(page.sheet(), Sheet::Record);
-        assert_eq!(page.key(Action::Enter), Some(Plea::Record(true)));
+        assert_eq!(page.key(Action::Enter), Some(Plea::Set("playtest", true)));
         page.records.is_on = true;
-        assert_eq!(page.key(Action::Enter), Some(Plea::Record(false)));
+        assert_eq!(page.key(Action::Enter), Some(Plea::Set("playtest", false)));
         assert_eq!(page.key(Action::Down), None);
         assert_eq!(page.focus, Spot::Back, "записей ещё нет");
         page.records.last = Some("2026-12-29_18-02-11.md".into());
@@ -517,15 +537,26 @@ mod tests {
     /// Все листы на этом языке; у «Записи прогона» — оба положения переключателя и обе кнопки записей.
     fn sheets(lang: Lang) -> Vec<Page> {
         let record = |is_phone: bool| {
-            Page::open(lang, Sheet::Record).with_records(Records {
-                is_on: is_phone,
-                last: Some("2026-12-29_18-02-11_12.md".into()),
+            let last = Some("2026-12-29_18-02-11_12.md".into());
+            let is_on = is_phone;
+            let records = Records {
+                is_on,
+                last,
                 is_phone,
-            })
+            };
+            Page {
+                records,
+                ..Page::open(lang, Sheet::Record)
+            }
+        };
+        let hidden = Page {
+            drawings: false,
+            ..Page::adults(lang)
         };
         vec![
             Page::about(lang),
             Page::adults(lang),
+            hidden,
             Page::open(lang, Sheet::Record),
             record(false),
             record(true),
@@ -552,7 +583,7 @@ mod tests {
                 for (spot, rect) in page.spots() {
                     let label = lang.shown(page.label(spot));
                     let fits = match spot {
-                        Spot::Switch => holds(rect, &label, 2),
+                        Spot::Drawings | Spot::Switch => holds(rect, &label, 2),
                         Spot::Record | Spot::Files => text::width(&label, 2) < rect.2 - 6,
                         _ => text::width(&label, 1) < rect.2 - 6,
                     };

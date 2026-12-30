@@ -355,7 +355,7 @@ impl GameWorld {
         core::mem::swap(&mut self.bag, &mut old.bag);
         self.rentals = take(&mut old.rentals);
         self.sower = take(&mut old.sower);
-        self.statue_look = old.statue_look;
+        (self.statue_look, self.sewn) = (old.statue_look, old.sewn);
         (self.book, self.album, self.laurels) = (old.book, old.album, old.laurels);
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.lessons, self.effort) = (old.lessons, old.effort);

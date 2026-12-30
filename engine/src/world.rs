@@ -233,6 +233,7 @@ use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
     campaign::Chapter,
+    cat::patch::Sewn,
     catalog::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP,
@@ -606,6 +607,8 @@ pub struct GameWorld {
     pub sower: Sower,
     /// Окрас котика для его памятника. Пока профиль не подключён, памятник остаётся каким был в файле.
     pub statue_look: Option<u16>,
+    /// Что вышил котик. Мир этого не считает, только показывает друзьям.
+    pub sewn: Sewn,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -1008,6 +1011,7 @@ impl GameWorld {
             chopped: 0,
             sower: Sower::default(),
             statue_look: None,
+            sewn: Sewn::default(),
             tended: None,
             ores: Ores::default(),
             regrowth: None,

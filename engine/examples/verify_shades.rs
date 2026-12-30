@@ -65,7 +65,7 @@ fn main() {
             canvas.clear();
             shades::ground(&mut canvas, &space, kind, at, grounded);
             canvas.move_to(Vec2::default());
-            shades::draw_with_calm(&mut canvas, &shade, biome, (look, &pose), calm);
+            shades::draw_with_calm(&mut canvas, &shade, biome, (look, &pose, None), calm);
             commands += recording.check(&canvas, (shade, biome, look, pose, calm));
         }
         if steals || shade.scarf.is_some() {

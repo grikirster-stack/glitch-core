@@ -53,7 +53,8 @@ impl Scene {
         if self.world.is_workshop() || !self.has_local_hero() {
             return;
         }
-        let Some(cells) = self.chest_patch else {
+        // Где рисунки скрыты у всех, хвалить нечего.
+        let Some(cells) = self.own_sewn().chest else {
             return;
         };
         let hero = self.world.hero.position;

@@ -9,7 +9,7 @@ use super::{
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    cat::{Gait, Look},
+    cat::{patch::Sewn, Gait, Look},
     catalog::Rgba,
     hero::Hero,
     math::Vec2,
@@ -154,6 +154,26 @@ impl Scene {
         friends.filter(move |friend| friend.place == here && !friend.hero.is_dead())
     }
 
+    /// Вышивка своего котика. В общем мире — та, что пустил туда хозяин: без рисунков играют и без своего, иначе
+    /// казалось бы, что его видят все.
+    pub(super) fn own_sewn(&self) -> &Sewn {
+        if self.is_shared() {
+            &self.world.sewn
+        } else {
+            &self.sewn
+        }
+    }
+
+    /// Вышивка другого котика. `None` — его здесь нет или игрок не хочет её видеть.
+    pub(super) fn drawing_of(&self, uid: i64) -> Option<&Sewn> {
+        let is_seen = self.shows_drawings && !self.hidden.contains_key(&uid);
+        let seat = self
+            .world
+            .seat_of(uid)
+            .filter(|_| self.is_shared() && is_seen);
+        seat.map(|who| self.world.sewn_of(who))
+    }
+
     /// Где сейчас виден этот котик. `None` — погиб или в другой комнате.
     pub(super) fn whereabouts(&self, uid: i64) -> Option<Vec2> {
         let hero = &self.world.hero;
@@ -179,7 +199,8 @@ impl Scene {
             let at = friend.hero.position;
             if near.contains(at.x, at.y) {
                 sketch.move_to(Vec2::default());
-                self.draw_player(sketch, &friend.shown(), None, |_, _| {});
+                let stitch = self.drawing_of(friend.uid).map(Sewn::embroidery);
+                self.draw_player(sketch, &friend.shown(), stitch, |_, _| {});
             }
         }
         sketch.move_to(Vec2::default());
@@ -193,7 +214,7 @@ impl Scene {
             friends.map(|friend| (friend.hero.position, friend.nick.as_str(), friend.look));
         let outside = self.indoors.is_none().then_some(&self.world.phantoms);
         let fakes = outside.into_iter().flatten().filter_map(|shade| {
-            let (nick, look) = self.masked(shade)?;
+            let (nick, look, _) = self.masked(shade)?;
             Some((shade.position, nick, look))
         });
         sketch.move_to(Vec2::default());
@@ -212,13 +233,14 @@ impl Scene {
         }
     }
 
-    /// Чьим ником и видом прикрылся двойник. `None` — он один из котиков посёлка.
-    pub(super) fn masked(&self, shade: &Phantom) -> Option<(&str, Look)> {
+    /// Чьим ником, видом и вышивкой прикрылся двойник. `None` — он один из котиков посёлка.
+    pub(super) fn masked(&self, shade: &Phantom) -> Option<(&str, Look, Option<&Sewn>)> {
         let uid = shade.mask()?;
-        let party = self.party.as_ref()?;
-        let friend = party.friends.iter().find(|friend| friend.uid == uid);
-        let own = || (self.world.sower.nick.as_str(), self.look);
-        Some(friend.map_or_else(own, |friend| (friend.nick.as_str(), friend.look)))
+        let mut friends = self.party.as_ref()?.friends.iter();
+        Some(match friends.find(|friend| friend.uid == uid) {
+            Some(friend) => (&friend.nick, friend.look, self.drawing_of(uid)),
+            None => (&self.world.sower.nick, self.look, Some(self.own_sewn())),
+        })
     }
 
     /// Где на миникарте друзья и сосед мира и каким цветом. Кто зашёл в дом, того на карте нет.

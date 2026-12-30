@@ -197,7 +197,7 @@ impl Scene {
             }
             Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
             _ if self.world.editor_visit_place(i)
-                || self.world.editor_use_fixture(i, self.light_threads) =>
+                || self.world.editor_use_fixture(i, self.sewn.light) =>
             {
                 self.cues.extend(self.world.ear.cues.drain(cues..));
                 let mut lines = self.world.said.split_off(said);

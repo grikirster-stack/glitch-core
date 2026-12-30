@@ -46,6 +46,7 @@ fn guest(who: usize) -> Guest {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     }
 }
 

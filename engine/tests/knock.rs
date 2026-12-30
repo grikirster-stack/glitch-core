@@ -164,6 +164,7 @@ impl Evening {
                 ..Sower::default()
             },
             look: None,
+            sewn: Default::default(),
         })
     }
 

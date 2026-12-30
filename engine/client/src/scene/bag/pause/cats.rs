@@ -1,8 +1,9 @@
 //! «Котики в игре» на сервере: кто играет и с кем котик делит хозяйство (`PauseMenu.refresh_cats`). Что может друг —
 //! engine/src/world/owners/friends.rs.
-use super::{Area, Button, Page, Scene, Sheet, DIM, GOOD, STAGE, TEXT, WARN};
+use super::{Area, Button, Page, Scene, Sheet, Wish, DIM, GOOD, STAGE, TEXT, WARN};
 use crate::{
     render::Canvas,
+    scene::talk::toggled,
     text::{self, wrap},
     title,
 };
@@ -21,7 +22,9 @@ struct Leaf {
     count: usize,
     wide: i32,
     tall: i32,
+    /// Ширина кнопок «Делить хозяйство» и «Скрыть рисунок».
     button: i32,
+    art: i32,
     /// Столько строк держим под слова: ответ бывает длиннее, и котики от него не прыгают.
     speech: i32,
 }
@@ -31,13 +34,15 @@ static DESK: Leaf = Leaf {
     wide: 470,
     tall: 38,
     button: 170,
+    art: 130,
     speech: 3,
 };
 static THUMBS: Leaf = Leaf {
     count: 3,
     wide: 612,
     tall: 54,
-    button: 270,
+    button: 240,
+    art: 204,
     speech: 3,
 };
 
@@ -49,6 +54,8 @@ struct Kitty {
     look: Option<Look>,
     /// Общее ли с ним хозяйство.
     is_friend: bool,
+    /// Вышил ли он что-нибудь в Ателье.
+    has_art: bool,
 }
 
 /// Строка страницы, готовая к рисованию: где она, портрет и ник.
@@ -67,6 +74,7 @@ impl Scene {
                 nick: world.name_by(uid).into(),
                 look: Some(Look(world.face_of(who))),
                 is_friend: friends.contains(&uid),
+                has_art: world.sewn_of(who).is_any(),
             }
         });
         let away = friends.iter().filter(|&&uid| world.seat_of(uid).is_none());
@@ -80,6 +88,7 @@ impl Scene {
                 nick: self.lang.text("%s · не в игре").replace("%s", name),
                 look: None,
                 is_friend: true,
+                has_art: false,
             }
         });
         here.chain(away).collect()
@@ -130,8 +139,24 @@ impl Scene {
                 shares: !kitty.is_friend,
             };
             buttons.push((deed, button, words.into()));
-            let name = Area(row.0, row.1, plan.wide - plan.button - sizes.gap, row.3);
-            cats.push(Row(name, kitty.look, kitty.nick));
+            let mut room = plan.wide - plan.button - sizes.gap;
+            // Настройка «Рисунки других котиков» прячет сразу все, и тогда выбирать не из чего.
+            if kitty.has_art && self.shows_drawings {
+                let words = if self.hidden.contains_key(&kitty.uid) {
+                    "Показать рисунок"
+                } else {
+                    "Скрыть рисунок"
+                };
+                let place = Area(
+                    button.0 - sizes.gap - plan.art,
+                    button.1,
+                    plan.art,
+                    button.3,
+                );
+                buttons.push((Button::Drawing(kitty.uid), place, words.into()));
+                room -= plan.art + sizes.gap;
+            }
+            cats.push(Row(Area(row.0, row.1, room, row.3), kitty.look, kitty.nick));
         }
 
         let mut list = Vec::new();
@@ -160,6 +185,20 @@ impl Scene {
             cats,
             ..Sheet::default()
         }
+    }
+
+    /// Скрыть рисунок этого котика на своём экране или вернуть его. Запомнит это профиль.
+    pub(super) fn turn_eye(&mut self, uid: i64) -> Wish {
+        let nick = self.world.name_by(uid).to_owned();
+        let words = if self.hidden.contains_key(&uid) {
+            format!("Рисунок котика {nick} снова виден.")
+        } else {
+            format!("Рисунок котика {nick} скрыт — только у тебя на экране.")
+        };
+        if let Some(pause) = &mut self.pause {
+            pause.told = (words, true);
+        }
+        Wish::Set("access", "hidden", toggled(&self.hidden, uid, &nick))
     }
 
     /// Ответ мира на «Делить хозяйство».

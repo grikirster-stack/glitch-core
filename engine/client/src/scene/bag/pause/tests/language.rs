@@ -123,7 +123,7 @@ fn friends_far_away_read_the_way_in_their_language() {
                 Passage::Shut(Trouble::Shared),
             ] {
                 scene.open_door(|_| Door::known(passage));
-                for page in [Page::Friends, Page::Far, Page::Manual] {
+                for page in [Page::Friends, Page::Far, Page::Manual, Page::Settings] {
                     scene.turn_pause(page);
                     speaks(&mut scene, code);
                 }
