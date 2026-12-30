@@ -6,6 +6,7 @@
 //! гостем.
 
 mod bans;
+pub mod check;
 mod diary;
 pub mod farms;
 mod flags;

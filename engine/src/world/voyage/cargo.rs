@@ -1,6 +1,6 @@
 //! Груз на рейс в каждый край (scripts/world/biomes.gd).
 
-use super::super::quests::local;
+use super::super::Fruits;
 use crate::{catalog::Item, terrain::Biome};
 use alloc::vec::Vec;
 
@@ -81,17 +81,17 @@ fn full(land: Biome) -> &'static [(Item, u32)] {
 /// они ждут в сундуке у котолёта.
 const TREATS: [(Item, u32); 3] = [(Item::LOG, 12), (Item::LAMP, 2), (Item::APPLE, 4)];
 
-pub(super) fn treats(here: Biome) -> Vec<(Item, u32)> {
-    let treats = TREATS.map(|(item, count)| (local(item, here), count));
+pub(super) fn treats(here: Fruits) -> Vec<(Item, u32)> {
+    let treats = TREATS.map(|(item, count)| (here.local(item), count));
     treats.to_vec()
 }
 
 /// Список груза в край `to`. Собирают его здесь, поэтому плод, который тут не растёт, заменяет
 /// местный. `known` — там уже были.
-pub(super) fn list(to: Biome, known: bool, here: Biome) -> Vec<(Item, u32)> {
+pub(super) fn list(to: Biome, known: bool, here: Fruits) -> Vec<(Item, u32)> {
     let mut list: Vec<(Item, u32)> = Vec::new();
     for &(item, count) in full(to) {
-        let item = local(item, here);
+        let item = here.local(item);
         match list.iter_mut().find(|(other, _)| *other == item) {
             Some((_, total)) => *total += count,
             None => list.push((item, count)),

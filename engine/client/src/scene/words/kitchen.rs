@@ -53,15 +53,15 @@ pub(super) fn status(world: &GameWorld, building: &Building) -> Option<String> {
 
 /// Печка рассказывает о выпечке, которую выбрала вещь в лапе.
 fn baking(world: &GameWorld, oven: &Oven, percent: i32) -> String {
-    let biome = world.land.biome;
+    let land = world.fruits();
     let (bake, _) = world.oven_lacks(oven);
     if oven.job.is_none() || bake != oven.bake {
-        let parts = bake.parts(biome).into_iter();
+        let parts = bake.parts(land).into_iter();
         let parts = parts.map(|part| Stack::new(part.any[0], part.count));
         let bakes = world.catalog.item_name(bake.item());
         return format!("{bakes}: {}", list(world, parts));
     }
-    let full = if oven.sets(biome) >= OVEN_SETS as u32 {
+    let full = if oven.sets(land) >= OVEN_SETS as u32 {
         ". Печка полна"
     } else {
         ""
@@ -94,7 +94,7 @@ pub(super) fn deed(world: &GameWorld, building: &Building) -> Option<&'static st
         _ if building.broken => None,
         Work::Oven(oven) => {
             let (bake, _) = world.oven_lacks(oven);
-            let full = oven.sets(world.land.biome) >= OVEN_SETS as u32;
+            let full = oven.sets(world.fruits()) >= OVEN_SETS as u32;
             match (bake == oven.bake, full, oven.job) {
                 (true, true, _) => None,
                 (true, _, Some(_)) => Some("заложить ещё"),
@@ -151,7 +151,7 @@ pub(super) fn stocked(world: &GameWorld, oven: &Oven, returned: bool) -> String 
         let bakes = world.catalog.item_name(oven.inside.item());
         return format!("Заложено! {bakes} скоро будет готово{returned}");
     }
-    let sets = oven.sets(world.land.biome);
+    let sets = oven.sets(world.fruits());
     format!("Заложено! Закладок в запасе: {sets}{returned}")
 }
 

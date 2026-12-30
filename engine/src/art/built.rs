@@ -26,6 +26,12 @@ pub enum Pattern {
 }
 
 impl Pattern {
+    /// Как узоры зовут в файле мира.
+    pub(crate) const NAMES: [&str; 10] = [
+        "plain", "bricks", "stone", "planks", "crystal", "metal", "glow", "dots", "stripes",
+        "tiles",
+    ];
+
     /// Узор по имени из файла мира. Незнакомый — ровный.
     pub(crate) fn named(name: &str) -> Self {
         match name {

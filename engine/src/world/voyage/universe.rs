@@ -257,7 +257,7 @@ impl GameWorld {
             return;
         }
         let treats = match to {
-            Port::Star(_) => treats(self.land.biome),
+            Port::Star(_) => treats(self.fruits()),
             _ => Vec::new(),
         };
         let treats = treats.into_iter();

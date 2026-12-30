@@ -14,7 +14,7 @@ use alloc::{boxed::Box, format, vec, vec::Vec};
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 180;
-const SEA_LEVEL: usize = 52;
+pub(crate) const SEA_LEVEL: usize = 52;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Biome {
