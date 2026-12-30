@@ -13,7 +13,7 @@ impl Scene {
         let have = bag.count_of(item);
         self.sewing
             .repeat_hint(thread, have, self.by_touch())
-            .or_else(|| thread.hint(self.light_threads, have, self.by_touch()))
+            .or_else(|| thread.hint(self.sewn.light, have, self.by_touch()))
     }
 
     pub(super) fn play_solo(&mut self, input: Input, save: impl FnOnce(u8) -> std::io::Result<u8>) {
@@ -41,8 +41,8 @@ impl Scene {
                 let creative = world.is_workshop();
                 reply = Some(self.sewing.press(
                     &mut world.bag,
-                    &mut self.light_threads,
-                    self.chest_patch.as_ref(),
+                    &mut self.sewn.light,
+                    self.sewn.chest.as_ref(),
                     creative,
                     world.clock.seconds,
                     save,

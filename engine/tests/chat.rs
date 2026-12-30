@@ -29,6 +29,7 @@ fn meeting(chat: Mode) -> GameWorld {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     });
     world
 }

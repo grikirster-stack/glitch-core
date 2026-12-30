@@ -472,6 +472,7 @@ fn a_task_is_one_for_everyone() {
         laurels: [0; 5],
         sower: Sower::default(),
         look: None,
+        sewn: Default::default(),
     });
     world.play_turn(&[]);
     for who in [0, 1, 1] {

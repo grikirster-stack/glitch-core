@@ -73,7 +73,7 @@ fn thread_uses_two_fresh_presses_at_any_distance_but_first_turns_the_machine() {
         Ok(0)
     });
     assert_eq!(scene.world.bag.count_of(petal(1)), 1);
-    assert_eq!(scene.light_threads, 1);
+    assert_eq!(scene.sewn.light, 1);
     assert!(scene.cues.iter().any(|c| c.sound == Sound::Fanfare));
     assert!(scene.thread_hint().is_none());
     assert!(!scene
@@ -132,7 +132,7 @@ fn thread_is_paid_once_and_a_broken_profile_never_costs_petals() {
             click(&mut scene, 102, down, save)
         }
         assert_eq!(fs::read(block).unwrap(), broken);
-        assert_eq!(scene.light_threads, 0);
+        assert_eq!(scene.sewn.light, 0);
         assert_eq!(scene.world.bag.slots, before);
         assert!(scene.sewing.question().is_none());
         assert!(!scene.cues.iter().any(|c| c.sound == Sound::Fanfare));
@@ -142,7 +142,7 @@ fn thread_is_paid_once_and_a_broken_profile_never_costs_petals() {
         for down in [true, false, true, false] {
             click(s, 102, down, save)
         }
-        assert_eq!(s.light_threads, 1);
+        assert_eq!(s.sewn.light, 1);
         assert!(s.sewing.question().is_none());
     }
     assert_eq!(scene.world.bag.count_of(petal(1)), 1);

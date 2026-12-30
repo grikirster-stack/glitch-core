@@ -74,12 +74,12 @@ fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
     let mut patch = [0; 56];
     patch[0..4].fill(4);
     patch[4..8].fill(2);
-    scene.chest_patch = Some(patch);
+    scene.sewn.chest = Some(patch);
     let mut hat = [0; 32];
     hat[4..8].fill(4);
     hat[8..12].fill(2);
-    scene.hat_patch = Some(hat);
-    scene.light_threads = 1;
+    scene.sewn.hat = Some(hat);
+    scene.sewn.light = 1;
     for side in [1, -1] {
         scene.world.hero.facing = side;
         for lie in [0., 0.5, 1.] {
@@ -105,7 +105,7 @@ fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
             }
         }
     }
-    scene.light_threads = 0;
+    scene.sewn.light = 0;
     scene.draw_hero(&mut Canvas::default(), |_, _| {
         panic!("Обычная нить не светится")
     });
@@ -661,7 +661,7 @@ fn picking_a_flower_announces_both_the_collection_and_the_thread_at_harvest_time
     // Пополнения после нажатия E уже не меняют слова об этом сборе.
     scene.world.bag.slots[0] = Stack::new(Item::PETAL_R, 9);
     assert!(scene.news().iter().any(|s| s == progress));
-    scene.light_threads = 1;
+    scene.sewn.light = 1;
     assert!(!scene.news().iter().any(|s| s.contains("нитку света")));
     let first = scene.world.catalog.first_line(Item::PETAL_R);
     let mut lines = scene.notes.notes().iter().map(|n| n.original());

@@ -23,6 +23,15 @@ pub(crate) fn wheel_words(zooms: bool) -> &'static str {
     }
 }
 
+/// Кнопка «Рисунки других котиков» целиком: в паузе общей игры и на странице «Взрослым».
+pub(crate) fn drawings_words(are_seen: bool) -> &'static str {
+    if are_seen {
+        "Рисунки других котиков: видны"
+    } else {
+        "Рисунки других котиков: скрыты"
+    }
+}
+
 /// Первая строка кнопок и ширина колонки.
 const TOP: i32 = 56;
 const WIDE: i32 = 284;

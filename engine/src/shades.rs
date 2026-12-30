@@ -6,7 +6,7 @@ use crate::{
     beams::BLUE,
     body::Space,
     canvas::{Canvas, Draw, Rect},
-    cat::{self, Look, Outfit, Pose},
+    cat::{self, patch::Embroidery, Look, Outfit, Pose},
     catalog::Rgba,
     math::{round, sin, Vec2},
     night::Shadow,
@@ -14,6 +14,9 @@ use crate::{
     terrain::Biome,
 };
 use core::f64::consts::{FRAC_PI_2, TAU};
+
+/// Под кого маскируется двойник: вид, поза и вышивка героя.
+pub type Double<'a> = (Look, &'a Pose, Option<Embroidery<'a>>);
 
 /// Низ тела пешей тени от его середины.
 const FEET: f32 = 11.0;
@@ -165,15 +168,15 @@ pub fn ground(canvas: &mut Canvas, space: &Space, kind: Shadow, at: Vec2, ground
 
 /// Рисует тень вокруг начала координат. `hero` — вид и поза героя, под него маскируется двойник.
 pub fn draw(canvas: &mut Canvas, shade: &Shade, biome: Biome, hero: (Look, &Pose)) {
-    draw_with_calm(canvas, shade, biome, hero, false);
+    draw_with_calm(canvas, shade, biome, (hero.0, hero.1, None), false);
 }
 
-/// В спокойном режиме расслоение силуэта стоит на месте, как в Phantom._split_d.
+/// В спокойном режиме расслоение силуэта стоит на месте, как в Phantom._split_d. Двойник повторяет и вышивку героя.
 pub fn draw_with_calm(
     canvas: &mut Canvas,
     shade: &Shade,
     biome: Biome,
-    hero: (Look, &Pose),
+    hero: Double<'_>,
     calm: bool,
 ) {
     let mut brush = Brush {
@@ -444,7 +447,7 @@ impl Brush<'_> {
 
     /// Двойник повторяет позу героя, но смотрит в свою сторону. Выдают его глаза, а под взглядом
     /// он ещё и расслаивается.
-    fn doppel(&mut self, (look, pose): (Look, &Pose), outfit: &Outfit) -> f32 {
+    fn doppel(&mut self, (look, pose, stitch): Double<'_>, outfit: &Outfit) -> f32 {
         let Shade {
             phase,
             frozen,
@@ -466,7 +469,7 @@ impl Brush<'_> {
             impostor: Some(sin(phase * rate) > 0.1),
         };
         let mut copy = Canvas::default();
-        cat::draw(&mut copy, look, pose, &mood, outfit);
+        cat::draw_stitched(&mut copy, look, pose, &mood, outfit, stitch);
         if self.shade.called {
             cat::draw_lamp(&mut copy, pose, false);
         }

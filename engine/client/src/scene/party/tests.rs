@@ -10,6 +10,8 @@ use mur_glitch_core::{
     art::SIZE,
     canvas::{Draw, Rect},
     catalog::{Item, Machine, Rgba, Tile},
+    dna::PALETTE,
+    godot::Variant,
     inventory::Stack,
     terrain::Biome,
     world::Slot,
@@ -591,6 +593,85 @@ fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
     duo.guest.app.pointer(0, 330, 200, true);
     duo.live(24);
     assert_eq!((digs(&mut duo.host), digs(&mut duo.guest)), (1, 1));
+}
+
+/// Вышить котику всю грудку одной ниткой. Номер цвета — как в профиле, шестнадцатеричной цифрой.
+fn sew(player: &mut Player, thread: &str) {
+    let app = &mut player.app;
+    crate::worlds::set(
+        &app.worlds,
+        "atelier",
+        "chest",
+        thread.repeat(56).as_str().into(),
+    )
+    .unwrap();
+    let nick = app.profile.nick.take();
+    app.profile = crate::worlds::profile(&app.worlds, None);
+    app.profile.nick = nick;
+}
+
+/// Видны ли на экране красные нитки Муры и синие Пушка.
+fn stitches(player: &mut Player) -> [bool; 2] {
+    let scene = player.scene();
+    scene.settle();
+    [4, 11].map(|thread| {
+        let is_it = |draw: &Draw| matches!(draw, Draw::Rect(_, ink) if *ink == PALETTE[thread]);
+        scene.sketch.list.iter().any(is_it)
+    })
+}
+
+/// Мура и Пушок с рисунками из Ателье.
+fn dressed(name: &str, open: impl FnOnce(&mut Player, &mut Player)) -> Duo {
+    Duo::with_guest(name, |host, guest| {
+        sew(host, "4");
+        sew(guest, "b");
+        open(host, guest);
+        host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+        host.app.enter(None);
+    })
+}
+
+#[test]
+fn friends_see_what_a_kitty_has_sewn() {
+    let mut duo = dressed("sewn", |_, guest| {
+        guest.app.profile.crew_patch = Some([8; 56]);
+    });
+    assert_eq!(stitches(&mut duo.host), [true; 2]);
+    assert_eq!(stitches(&mut duo.guest), [true; 2]);
+    // И на фартуках работников друга — его рисунок, а не свой.
+    let uid = duo.guest.app.profile.uid;
+    let cloth = duo
+        .host
+        .scene()
+        .uniform(Some(uid))
+        .map(|cloth| *cloth.cells);
+    assert_eq!(cloth, Some([8; 56]));
+    assert!(duo.host.scene().uniform(Some(0)).is_none());
+
+    // Чужие рисунки можно скрыть у себя: свой остаётся, а друг видит всё как видел.
+    let hide = |player: &mut Player, on: bool| {
+        assert!(player
+            .app
+            .set_setting("access", "patterns", Variant::Bool(!on)));
+    };
+    hide(&mut duo.guest, true);
+    assert_eq!(stitches(&mut duo.guest), [false, true]);
+    assert_eq!(stitches(&mut duo.host), [true; 2]);
+    hide(&mut duo.guest, false);
+    assert_eq!(stitches(&mut duo.guest), [true; 2]);
+    // Друзья ушли — своя вышивка на месте.
+    duo.host.scene().part();
+    assert_eq!(stitches(&mut duo.host), [true, false]);
+}
+
+#[test]
+fn a_host_may_open_a_world_without_drawings() {
+    let mut duo = dressed("unsewn", |host, _| host.app.profile.drawings = false);
+    let words = "В этой игре рисунки на котиках выключены";
+    assert!(said(&mut duo.guest, words));
+    for player in [&mut duo.host, &mut duo.guest] {
+        assert_eq!(stitches(player), [false; 2]);
+    }
 }
 
 #[test]

@@ -7,6 +7,7 @@ pub(super) mod tests;
 
 use super::{friends::Friend, look_over, talk::Talks, Scene};
 use mur_glitch_core::{
+    cat::patch::Sewn,
     chat::Words,
     fog::Fog,
     minimap::Minimap,
@@ -130,14 +131,23 @@ impl Scene {
             title => title.into(),
         };
         let own = own_address().map(|own| spell((own, port).into()));
-        let link = Link::Host(Host::new(wire, &title, &nick));
-        self.party = Some(Party::new(link, port, own.unwrap_or_default()));
+        let mut host = Host::new(wire, &title, &nick);
+        world.sewn = if self.shows_drawings {
+            self.sewn
+        } else {
+            host.hide_drawings();
+            Sewn::default()
+        };
+        self.party = Some(Party::new(Link::Host(host), port, own.unwrap_or_default()));
         self.say("Мир открыт. Друзья жмут «Играть вместе»");
     }
 
     /// Мир из сети уже открыт, дальше его ведёт эта связь.
     pub(crate) fn join(&mut self, visit: Visit) {
         self.party = Some(Party::new(Link::Visit(visit), 0, String::new()));
+        if self.sewn.is_worn() && !self.world.sewn.is_worn() {
+            self.say("В этой игре рисунки на котиках выключены");
+        }
         self.meet_friends();
         self.greet_grove_later();
     }

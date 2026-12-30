@@ -444,6 +444,7 @@ fn friends_share_the_grove_and_everyone_tries_a_name_alone() {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     });
     lake.hold(1);
     lake.press(PALM);

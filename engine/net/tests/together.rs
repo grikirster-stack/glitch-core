@@ -1,6 +1,7 @@
 //! Несколько игроков на одном проводе: у всех один и тот же мир, какая бы ни была связь (ADR-041).
 use mur_glitch_core::{
     body::center,
+    cat::patch::Sewn,
     catalog::Tile,
     chat::{Line, Mode, Words},
     hero::Keys,
@@ -56,6 +57,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     }
 }
 
@@ -305,6 +307,44 @@ fn everyone_plays_in_the_same_world() {
             unreachable!()
         };
         assert_eq!(host.repairs(), 0);
+    }
+}
+
+/// Рисунок из Ателье котик приносит с собой, и видят его все. А где рисунки убрали, его нет ни у кого.
+#[test]
+fn drawings_come_with_the_guests_unless_the_world_hides_them() {
+    let sewn = Sewn {
+        chest: Some([4; 56]),
+        hat: Some([6; 32]),
+        crew: Some([9; 56]),
+        light: 1,
+        shine: 2,
+    };
+    for shows in [true, false] {
+        let ether = Ether::new(HOME);
+        let mut host = Seat::host(ether.wire(1));
+        if !shows {
+            host.hosting().hide_drawings();
+        }
+        let dressed = |wire, uid, nick| {
+            let guest = Guest {
+                sewn,
+                ..guest(uid, nick)
+            };
+            let visit = Visit::new(wire, Ether::address(1), guest);
+            Seat::new(Link::Visit(visit), uid as u32)
+        };
+        let mut early = dressed(ether.wire(2), 77, "Пушок");
+        let mut late = dressed(ether.wire(3), 78, "Рыжик");
+        idle(&ether, &mut [&mut host, &mut early, &mut late], 200);
+        let expected = if shows { sewn } else { Sewn::default() };
+        for seat in [&mut host, &mut early, &mut late] {
+            for uid in [77, 78] {
+                let world = seat.world();
+                let who = world.seat_of(uid).unwrap();
+                assert_eq!(*world.sewn_of(who), expected);
+            }
+        }
     }
 }
 
