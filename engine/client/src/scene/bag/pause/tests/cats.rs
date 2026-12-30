@@ -49,6 +49,13 @@ fn click(scene: &mut Scene, words: &str) {
     assert_eq!(scene.press_pause(), None);
 }
 
+/// Вышить рисунок котику на этом месте.
+fn sew(scene: &mut Scene, who: usize) {
+    scene.world.pass_turn(who);
+    scene.world.sewn.chest = Some([4; 56]);
+    scene.world.pass_turn(0);
+}
+
 fn told(scene: &Scene) -> (&str, bool) {
     let (words, is_good) = &scene.pause.as_ref().unwrap().told;
     (words, *is_good)
@@ -113,6 +120,49 @@ fn a_kitty_shares_the_farm_right_from_the_pause() {
 }
 
 #[test]
+fn a_drawing_of_one_kitty_can_be_hidden_and_shown_again() {
+    let mut scene = hall(Device::Keys, Device::Keys, 2);
+    scene.invite(Ether::new(Air::default()).wire(1), PORT);
+    sew(&mut scene, 1);
+    scene.turn_pause(Page::Cats(0));
+    let eyes = |scene: &Scene| {
+        let buttons = scene.pause_sheet().buttons.into_iter();
+        let eyes = buttons.filter(|button| matches!(button.0, Button::Drawing(_)));
+        eyes.collect::<Vec<_>>()
+    };
+    let press = |scene: &mut Scene, words: &str| {
+        let [(Button::Drawing(uid), area, label)] = &eyes(scene)[..] else {
+            panic!("рисунок только у Пушка");
+        };
+        assert_eq!((*uid, &**label), (OWN + 1, words));
+        scene.point_to(*area);
+        let wish = scene.press_pause();
+        let Some(Wish::Set("access", "hidden", list)) = wish else {
+            panic!("{wish:?}");
+        };
+        let list = list.as_dictionary().unwrap().0.clone();
+        // Ответ профиля: он запомнил список и вернул его миру.
+        scene.hidden = list
+            .iter()
+            .map(|(uid, nick)| (uid.as_int().unwrap(), nick.as_str().unwrap().into()))
+            .collect();
+    };
+    assert!(scene.drawing_of(OWN + 1).is_some());
+    press(&mut scene, "Скрыть рисунок");
+    let hidden = "Рисунок котика Pushok скрыт — только у тебя на экране.";
+    assert_eq!(told(&scene), (hidden, true));
+    assert!(scene.drawing_of(OWN + 1).is_none());
+    assert_eq!(scene.hidden[&(OWN + 1)], "Pushok");
+    press(&mut scene, "Показать рисунок");
+    assert_eq!(told(&scene), ("Рисунок котика Pushok снова виден.", true));
+    assert!(scene.drawing_of(OWN + 1).is_some() && scene.hidden.is_empty());
+    // Настройка прячет сразу все, и кнопок у котиков нет.
+    scene.shows_drawings = false;
+    assert!(scene.drawing_of(OWN + 1).is_none());
+    assert!(eyes(&scene).is_empty());
+}
+
+#[test]
 fn however_many_kitties_play_the_page_fits_and_turns() {
     for (home, device) in [
         (Device::Keys, Device::Keys),
@@ -130,6 +180,12 @@ fn however_many_kitties_play_the_page_fits_and_turns() {
                     with: OWN + with,
                     shares: true,
                 });
+            }
+            for who in (1..=guests).step_by(3) {
+                sew(&mut scene, who as usize);
+                if who % 2 == 0 {
+                    scene.hidden.insert(OWN + who, String::new());
+                }
             }
             let menu = scene.pause_sheet().buttons;
             let page = Button::Turn(Page::Cats(0));
@@ -173,6 +229,13 @@ fn the_page_and_its_answers_speak_the_players_language() {
                 speaks(&mut scene, code);
             }
             scene.world.part(OWN + 2);
+            speaks(&mut scene, code);
+            sew(&mut scene, 1);
+            for _ in 0..2 {
+                speaks(&mut scene, code);
+                let _ = scene.turn_eye(OWN + 1);
+                scene.hidden = [(OWN + 1, "Pushok".into())].into();
+            }
             speaks(&mut scene, code);
         }
     }
@@ -235,6 +298,7 @@ fn frames_of_the_page_for_the_manual() {
     for (home, label) in [(Device::Keys, "Keys"), (Device::Touch, "Touch")] {
         let nicks = ["Мура", "Пушок", "Рыжик", "Уголёк", "Снежок"].map(String::from);
         let mut scene = hall_of(home, home, &nicks);
+        sew(&mut scene, 1);
         scene.turn_pause(Page::Cats(0));
         click(&mut scene, "Делить хозяйство");
         frame(&mut scene, &format!("{label}-cats"));

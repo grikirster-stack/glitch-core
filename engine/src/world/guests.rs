@@ -99,6 +99,7 @@ impl GameWorld {
             laurels: self.laurels,
             sower: self.sower.clone(),
             look: self.statue_look,
+            sewn: self.sewn,
         }
     }
 

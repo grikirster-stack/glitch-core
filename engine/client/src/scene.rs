@@ -102,7 +102,7 @@ use mur_glitch_core::{
     art::{pal::BEAM, SIZE},
     body::{center, Space},
     canvas::{Canvas, Rect},
-    cat::{Gait, Look},
+    cat::{patch::Sewn, Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
     clockwork::{cards::Card, tasks::Solved},
     discovery::{Discovery, Mode},
@@ -296,11 +296,11 @@ pub(crate) struct Scene {
     /// Через сколько секунд в гостях сказать о своей роще. `None` — уже сказали или не в гостях.
     grove_hello: Option<f64>,
     interference: interference::Signals,
-    chest_patch: Option<mur_glitch_core::dna::Patch>,
-    crew_patch: Option<mur_glitch_core::dna::Patch>,
-    hat_patch: Option<mur_glitch_core::dna::HatPatch>,
-    shiny_threads: u8,
-    pub(crate) light_threads: u8,
+    /// Своё из Ателье. В общем мире на котике то, что пустил туда хозяин: [`Scene::own_sewn`].
+    pub(crate) sewn: Sewn,
+    /// Видна ли на этом экране чужая вышивка и чью игрок скрыл по одному.
+    shows_drawings: bool,
+    hidden: BTreeMap<i64, String>,
     sewing: mur_glitch_core::world::Sewing,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -369,6 +369,8 @@ pub(crate) struct Scene {
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
+    /// Котолёт прилетел от соседей, и звёзды ещё гаснут: которая это секунда полёта.
+    descent: Option<f64>,
     /// Пар вокруг котолёта.
     steam: Steam,
     /// Карточка «Сейчас» и что по ней показывает камера.
@@ -521,11 +523,9 @@ impl Scene {
             grove_news: None,
             grove_hello: None,
             interference: interference::Signals::default(),
-            chest_patch: None,
-            crew_patch: None,
-            hat_patch: None,
-            shiny_threads: 0,
-            light_threads: 0,
+            sewn: Sewn::default(),
+            shows_drawings: true,
+            hidden: BTreeMap::new(),
             sewing: Default::default(),
             beads: paint::Beads::default(),
             lines: Layout::default(),
@@ -564,6 +564,7 @@ impl Scene {
             squirrels: BTreeMap::new(),
             indoors: None,
             space: Stars::default(),
+            descent: None,
             steam: Steam::new(0),
             now: Now::default(),
             stones: Stones::default(),

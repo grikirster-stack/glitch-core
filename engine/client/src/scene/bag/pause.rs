@@ -20,7 +20,7 @@ use crate::{
     screen::{Device, STAGE},
     text::{self, wrap},
     title::{
-        settings::{wheel_words, CHATS, LOUDNESS},
+        settings::{drawings_words, wheel_words, CHATS, LOUDNESS},
         RULES,
     },
 };
@@ -155,6 +155,8 @@ enum Button {
         with: i64,
         shares: bool,
     },
+    /// Скрыть рисунок котика этого номера или вернуть его.
+    Drawing(i64),
     /// Спросить роутер ещё раз, вставить внешний адрес дома и отправить код.
     Door,
     Paste,
@@ -164,6 +166,8 @@ enum Button {
     Fatigue,
     Marks,
     Calm,
+    /// Показывать ли, что вышили другие котики.
+    Drawings,
     /// Чат по сети: всё, только фразы или ничего.
     Chat,
     Steps,
@@ -518,6 +522,7 @@ impl Scene {
                 self.call_friends();
             }
             Button::Farm { with, shares } => self.ask(Command::ShareFarm { with, shares }),
+            Button::Drawing(uid) => return Some(self.turn_eye(uid)),
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
@@ -543,6 +548,7 @@ impl Scene {
                 return set("color_marks", Variant::Bool(marks));
             }
             Button::Calm => return set("less_glitch", Variant::Bool(!self.less_glitch)),
+            Button::Drawings => return set("patterns", Variant::Bool(!self.shows_drawings)),
             Button::Chat => {
                 // От полного к пустому и снова по кругу.
                 let less = (self.chat as usize).checked_sub(1);
@@ -742,14 +748,12 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.obey_zoom(profile);
-        self.chest_patch = profile.chest;
-        self.crew_patch = profile.crew_patch;
-        self.hat_patch = profile.hat;
-        self.shiny_threads = profile.shiny_threads;
+        self.sewn = profile.sewn();
+        self.shows_drawings = profile.drawings;
+        self.hidden.clone_from(&profile.hidden);
         self.cards.clone_from(&profile.cards);
         self.solved = profile.solved;
         self.own_schemes.clone_from(&profile.schemes);
-        self.light_threads = profile.light_threads;
         (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
         self.unheard.clone_from(&profile.muted);
         self.own_grove.clone_from(&profile.grove);
@@ -1221,6 +1225,9 @@ impl Scene {
             ),
             (Button::Chat, format!("Чат: {}", CHATS[self.chat as usize])),
         ]);
+        if !alone {
+            list.push((Button::Drawings, drawings_words(self.shows_drawings).into()));
+        }
         if self.phone && alone {
             let steps = self.world.traits.auto_step;
             let how = if steps { "сам" } else { "кнопкой" };

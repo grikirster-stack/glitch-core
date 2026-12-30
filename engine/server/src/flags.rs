@@ -1,6 +1,6 @@
 //! Как подняли сервер. Понятна часть флагов прежней службы; с незнакомыми условиями мир не поднимаем.
 
-use crate::moderation;
+use crate::{links, moderation};
 use mur_glitch_core::{chat::Mode, terrain::Biome, world::FairRule};
 use mur_glitch_net::{SERVER, SERVER_SEATS};
 use std::{
@@ -31,12 +31,15 @@ pub const HELP: &str = "\
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
   --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
+                       С --link-id котолёт летает из мира в мир
   --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
+  --link-addr=АДРЕСА   где этот мир в интернете: узел:порт, несколько — через «|». По ним сюда прилетают от соседей
   --chat=text          чем говорят: text — фразы и свой текст с фильтром, phrases — только фразы, off — ничем
   --fair, --no-fair    есть ли в новом мире ярмарка с соседями
   --rentals=N          сколько прокатов курорта можно поставить (1)
   --rent-time=МИН      на сколько минут выдают лыжи (10)
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
+  --patterns=off       рисунков из Ателье на котиках нет ни у кого (on)
   --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
   --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
@@ -64,12 +67,16 @@ pub struct Flags {
     /// Папка, общая с соседними серверами, и имя этого мира в ней.
     pub links: Option<PathBuf>,
     pub link_id: Option<String>,
+    /// Внешние адреса этого мира, «узел:порт».
+    pub link_hosts: Vec<String>,
     pub chat: Mode,
     pub fair: Option<FairRule>,
     pub rentals: i32,
     pub rent_minutes: i32,
     /// Раз в столько секунд — строка здоровья. Ноль — никогда.
     pub report: u32,
+    /// Видно ли в мире, что котики вышили в Ателье.
+    pub drawings: bool,
     /// Записывать ли, что котики делали в мире.
     pub diary: bool,
     /// Что делать с решениями службы-модератора.
@@ -94,11 +101,13 @@ impl Flags {
             folder: home.into(),
             links: None,
             link_id: None,
+            link_hosts: Vec::new(),
             chat: Mode::Text,
             fair: None,
             rentals: 1,
             rent_minutes: 10,
             report: 60,
+            drawings: true,
             diary: true,
             moderator: moderation::Mode::Act,
             hold: HOLD,
@@ -135,6 +144,7 @@ impl Flags {
                 "--folder" if !value.is_empty() => flags.folder = value.into(),
                 "--links" if !value.is_empty() => flags.links = Some(value.into()),
                 "--link-id" if is_link(value) => flags.link_id = Some(value.into()),
+                "--link-addr" => flags.link_hosts = links::hosts(value).ok_or_else(wrong)?,
                 "--chat" => {
                     flags.chat = match value {
                         "text" => Mode::Text,
@@ -154,13 +164,8 @@ impl Flags {
                         .filter(|n| *n <= 3600)
                         .ok_or_else(wrong)?
                 }
-                "--diary" => {
-                    flags.diary = match value {
-                        "on" => true,
-                        "off" => false,
-                        _ => return Err(wrong()),
-                    }
-                }
+                "--patterns" => flags.drawings = switch(value).ok_or_else(wrong)?,
+                "--diary" => flags.diary = switch(value).ok_or_else(wrong)?,
                 "--moderator" => {
                     flags.moderator = moderation::Mode::read(value).ok_or_else(wrong)?
                 }
@@ -185,6 +190,14 @@ impl Flags {
             return Err("край мира называет его файл: уберите --biome или --world".into());
         }
         Ok(flags)
+    }
+}
+
+fn switch(value: &str) -> Option<bool> {
+    match value {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => None,
     }
 }
 
@@ -229,10 +242,12 @@ mod tests {
         );
         assert!(read("").unwrap().diary && read("--diary=on").unwrap().diary);
         assert!(!read("--diary=off").unwrap().diary);
+        assert!(read("").unwrap().drawings && !read("--patterns=off").unwrap().drawings);
         assert_eq!(read("").unwrap().hold, HOLD);
         assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
             "--diary=maybe",
+            "--patterns=",
             "--moderator=cat",
             "--moderator-hold=9",
             "--moderator-hold=NaN",
@@ -258,6 +273,9 @@ mod tests {
             assert!(read(&format!("--link-id={name}")).is_err(), "{name}");
         }
         assert!(read("--links=").is_err());
+        let flags = read("--link-addr=a.example.org:51164|10.0.0.5:24642").unwrap();
+        assert_eq!(flags.link_hosts, ["a.example.org:51164", "10.0.0.5:24642"]);
+        assert!(read("--link-addr=example.org").is_err());
     }
 
     #[test]

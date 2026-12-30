@@ -18,7 +18,7 @@ use super::{
     potion::Nose,
     rental::Rentals,
     roof::Roof,
-    voyage::Covered,
+    voyage::{Covered, Departure},
     wings::Fuse,
     work::{owner_of, Taught},
     Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Memo, Player, Plight,
@@ -26,6 +26,7 @@ use super::{
 };
 use crate::{
     campaign::Chapter,
+    cat::patch::Sewn,
     clockwork::tasks::Solved,
     drops::{Event, Taker},
     godot::Variant,
@@ -95,6 +96,7 @@ macro_rules! own {
             print: _,
             fireworks: _,
             voyage: _,
+            sisters: _,
             mission: _,
             diary: _,
             home: _,
@@ -202,6 +204,7 @@ own! {
     laurels: [u8; Chapter::ALL.len()],
     sower: Sower,
     statue_look: Option<u16>,
+    sewn: Sewn,
     chopping: Option<(usize, f64)>,
     chopped: i64,
     tended: Option<Tended>,
@@ -223,6 +226,7 @@ own! {
     guessed: f64,
     ghost: Option<Ghost>,
     lead: Lead,
+    flown: Option<Departure>,
     since: Option<f64>,
     entry: Variant,
     deaths: i64,
@@ -261,6 +265,8 @@ pub struct Guest {
     pub sower: Sower,
     /// Окрас для памятника.
     pub look: Option<u16>,
+    /// Что он вышил в Ателье.
+    pub sewn: Sewn,
 }
 
 impl Guest {
@@ -275,6 +281,7 @@ impl Guest {
             laurels: Default::default(),
             sower: Sower::default(),
             look: None,
+            sewn: Sewn::default(),
         }
     }
 }
@@ -290,6 +297,7 @@ impl Mate {
             laurels,
             sower,
             look,
+            sewn,
         } = guest;
         let traits = Traits {
             auto_step: player.auto_step,
@@ -332,6 +340,7 @@ impl Mate {
             laurels,
             sower,
             statue_look: look,
+            sewn,
             chopping: None,
             chopped: 0,
             tended: None,
@@ -353,6 +362,7 @@ impl Mate {
             guessed: f64::NEG_INFINITY,
             ghost: None,
             lead: Lead::default(),
+            flown: None,
             since: None,
             entry: Variant::Nil,
             deaths: 0,
@@ -640,6 +650,15 @@ impl GameWorld {
             self.mates[who].statue_look
         };
         look.unwrap_or(0)
+    }
+
+    /// Что вышил котик на этом месте.
+    pub fn sewn_of(&self, who: usize) -> &Sewn {
+        if who == self.seated() {
+            &self.sewn
+        } else {
+            &self.mates[who].sewn
+        }
     }
 
     /// Как котика, чей ход, назвать друзьям.

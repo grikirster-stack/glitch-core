@@ -612,7 +612,7 @@ impl Scene {
         }
         match world.reply {
             Some(Reply::Plucked(flower)) => {
-                let mut lines = flower.news(&world.catalog, self.light_threads);
+                let mut lines = flower.news(&world.catalog, self.sewn.light);
                 if flower.first_rocket {
                     self.rocket_lesson(&mut lines);
                 }

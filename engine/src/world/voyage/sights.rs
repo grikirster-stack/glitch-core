@@ -1,7 +1,7 @@
 //! Что видно в телескоп: какие края уже можно разглядеть, что о них написать под линзой, и желание
 //! на падающую звезду (scripts/ui/telescope_view.gd). Саму линзу рисует [`crate::telescope`].
 
-use super::{next, place, words::land, GameWorld, Hitch, Port, TASKS};
+use super::{next, place, words::land, GameWorld, Port, TASKS};
 use crate::{
     afar::Name,
     catalog::Rgba,
@@ -35,15 +35,6 @@ pub enum Spot {
 impl From<Biome> for Spot {
     fn from(land: Biome) -> Self {
         Self::Land(land)
-    }
-}
-
-impl From<Port> for Spot {
-    fn from(port: Port) -> Self {
-        match port {
-            Port::Land(land) => Self::Land(land),
-            Port::Star(name) => Self::Star(Some(name)),
-        }
     }
 }
 
@@ -166,7 +157,7 @@ impl GameWorld {
                 0
             },
             together: self.heard_eighth(),
-            one_planet: self.laps(),
+            one_planet: self.takes_riders(),
             song: &self.echo.song,
         }
     }
@@ -185,6 +176,19 @@ impl GameWorld {
         let nameless = self.can_name_star().then_some(Spot::Star(None));
         let stars = self.star_names().map(|name| Spot::Star(Some(name)));
         lands.chain(nameless).chain(stars).collect()
+    }
+
+    /// Место, куда летит котолёт, а некуда — этот край. Соседних миров в линзу не видно.
+    pub fn course_sight(&self) -> Spot {
+        let seen = |port: Port| match port {
+            Port::Land(land) => Some(Spot::Land(land)),
+            Port::Star(name) => Some(Spot::Star(Some(name))),
+            Port::World(_) => None,
+        };
+        let course = self.course().and_then(seen);
+        course
+            .or_else(|| seen(self.harbour()))
+            .unwrap_or(Spot::Land(self.land.biome))
     }
 
     /// Что покажет линза, если навести её сюда. `time` — часы рисунка.
@@ -220,6 +224,11 @@ impl GameWorld {
             "отсюда летают только домой".into()
         } else if to == Some(self.land.biome) {
             "мы здесь".into()
+        } else if self.flies_out() {
+            format!(
+                "отсюда котолёт летает в соседние миры: {}",
+                self.sister_names()
+            )
         } else if self.laps() {
             "этот сервер живёт в одном краю — котолёт летает над своей планетой".into()
         } else if next(voyage.frontier()) == to {
@@ -235,7 +244,8 @@ impl GameWorld {
         match to {
             Port::Land(to) => self.shut_words(Some(to)),
             to if to == self.harbour() => "мы здесь".into(),
-            Port::Star(_) => "к звёздам летают из Мурграда".into(),
+            Port::Star(_) if !self.flies_out() => "к звёздам летают из Мурграда".into(),
+            _ => self.shut_words(None),
         }
     }
 
@@ -343,7 +353,7 @@ impl GameWorld {
         };
         let is_bound = guide == Guide::Computer && self.destination() == Some(chosen);
         // С сервера в Город не слетать.
-        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.laps() {
+        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.takes_riders() {
             return self.rarity_words();
         }
         match guide {
@@ -379,11 +389,17 @@ impl GameWorld {
         let voyage = &self.voyage;
         let words = if !self.has_stars() && !self.has_wished() {
             "Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!"
+        } else if self.flies_out() {
+            return format!(
+                "Отсюда котолёт летает в соседние миры: {}. Куда — выбирают стрелками на доске склада у \
+                 котолёта.",
+                self.sister_names()
+            );
         } else if voyage.board.is_none() && self.laps() {
             "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску \
              склада и сундуки рядом!"
         } else if voyage.board.is_none() {
-            let way = self.course().unwrap_or(chosen.into()).way();
+            let way = self.port_way(self.course().unwrap_or(chosen.into()));
             return format!(
                 "Котолёт полетит {way}, если собрать груз. Поставь доску склада и сундуки рядом!"
             );
@@ -410,8 +426,8 @@ impl GameWorld {
             let why = self.shut_words(next(self.land.biome));
             return format!("Бип! Лететь пока некуда: {why}");
         };
-        let name = to.name();
-        let why = self.launch_hitch().map(Hitch::words);
+        let name = self.port_name(to);
+        let why = self.launch_hitch().map(|hitch| hitch.words(self));
         if self.laps() {
             let why = why.unwrap_or("Кто на борту — летит. Красная кнопка!".into());
             return format!("Курс — вокруг «{name}»! {why}");

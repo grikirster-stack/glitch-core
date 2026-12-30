@@ -549,7 +549,7 @@ fn a_page_for_far_friends_fits_whatever_the_router_says() {
             Passage::Shut(Trouble::Shared),
         ] {
             scene.open_door(|_| Door::known(passage));
-            for page in [Page::Friends, Page::Far, Page::Manual] {
+            for page in [Page::Friends, Page::Far, Page::Manual, Page::Settings] {
                 scene.turn_pause(page);
                 let sheet = scene.pause_sheet();
                 check(&sheet, scene.sizes().big);

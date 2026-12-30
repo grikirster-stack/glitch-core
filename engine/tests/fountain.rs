@@ -172,6 +172,7 @@ fn friends_drink_and_wish_each_for_himself() {
                 ..Sower::default()
             },
             look: None,
+            sewn: Default::default(),
         });
         as_cat(world, who, ready);
     };

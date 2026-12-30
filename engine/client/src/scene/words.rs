@@ -409,7 +409,12 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         Machine::RainbowCore => return Some(rainbow::status(world)),
         Machine::Storage => {
             let (done, all) = (world.cargo_done(), world.voyage.cargo.len());
-            return Some(format!("Склад: груз для котолёта {done}/{all}"));
+            // У порта билет на готовый рейс, а не стройка.
+            return Some(match world.is_port() && world.voyage.board == Some(cell) {
+                true if world.is_ticket_free() => "Порт: куда летит котолёт".into(),
+                true => format!("Порт: билет на котолёт {done}/{all}"),
+                false => format!("Склад: груз для котолёта {done}/{all}"),
+            });
         }
         _ => (),
     }

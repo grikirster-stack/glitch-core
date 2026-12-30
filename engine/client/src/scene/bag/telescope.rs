@@ -353,10 +353,10 @@ impl Scene {
         // Звезда ждёт имени — линза смотрит на неё.
         let nameless = SightSpot::Star(None);
         let is_waiting = world.sighting(nameless).offer.is_some() && world.can_name_star();
-        let course = world.course().unwrap_or(world.harbour());
+        let course = world.course_sight();
         let mut lookout = Lookout {
             guide,
-            chosen: if is_waiting { nameless } else { course.into() },
+            chosen: if is_waiting { nameless } else { course },
             knock: None,
             rest: 0.8,
             answers: None,
@@ -379,6 +379,8 @@ impl Scene {
     /// Прошёл шаг мира. Ночью падают звёзды, и на первую загадывают желание.
     pub(in crate::scene) fn step_telescope(&mut self) {
         match self.world.handled.map(|(thing, _)| thing.kind) {
+            // У сервера с соседями карта уже сменила курс сама: их миров в линзу не видно.
+            Some(Fixture::Map) if self.world.flies_out() => {}
             Some(Fixture::Map) => self.open_telescope(Guide::Computer),
             Some(Fixture::Telescope) => self.open_telescope(Guide::Stargazer),
             _ => {}
@@ -925,7 +927,7 @@ mod tests {
             Hitch::Dry(0, 6),
             Hitch::Empty(Biome::City.into()),
         ];
-        let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
+        let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words(&world)));
         for (here, visited) in Biome::ALL
             .into_iter()
             .flat_map(|here| [(here, 1), (here, 8)])

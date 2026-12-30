@@ -251,6 +251,7 @@ fn a_typed_server_address_is_checked_before_the_cat_goes_there() {
         laurels: Default::default(),
         sower: Sower::default(),
         look: None,
+        sewn: Default::default(),
     };
     let mut lobby = Lobby {
         knows_rules: true,

@@ -36,7 +36,7 @@ use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::scheme::Scheme;
 use mur_glitch_core::terrain::Biome;
-use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission};
+use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission, Sister};
 use mur_glitch_net::{Door, Udp, Visit};
 pub use problem::watch_crashes;
 use render::Canvas;
@@ -1188,6 +1188,7 @@ impl App {
             laurels: self.profile.laurels(),
             sower: worlds::sower(&self.profile),
             look: Some(self.profile.look),
+            sewn: self.profile.sewn(),
         }
     }
 
@@ -1209,6 +1210,32 @@ impl App {
                 None if scene.greet_guest_story() => (),
                 None => scene.introduce(scene.world().daily_hello()),
             }
+        }
+    }
+
+    /// Котик улетел к соседям, и игра летит за ним. Рыбки и навыки она везёт из профиля, поэтому сначала их запись.
+    fn depart(&mut self, to: &Sister) {
+        if self.purse_pending {
+            self.record_purse(true);
+        }
+        let is_ready = !self.purse_pending && !self.pending_pass;
+        let (me, secret) = (self.me(), self.profile.secret as u64);
+        let Some(scene) = &mut self.scene else { return };
+        if is_ready {
+            scene.depart(to, me, secret);
+        } else {
+            scene.stay("Кошелёк не записался — котолёт улетел без тебя");
+        }
+    }
+
+    /// Котолёт долетел до соседнего мира, а не ответил тот — вернулся.
+    fn land(&mut self, mut world: GameWorld, visit: Visit, came: bool) {
+        let seat = world.seat_of(visit.uid()).unwrap_or(0);
+        world.pass_turn(seat);
+        self.show_world(world, None, true);
+        if let Some(scene) = &mut self.scene {
+            scene.join(visit);
+            scene.touch_down(came);
         }
     }
 
@@ -2726,7 +2753,7 @@ impl App {
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
                 self.keep_diary(&mut scene);
-                self.profile.light_threads |= scene.light_threads;
+                self.profile.light_threads |= scene.sewn.light;
                 if let Some(best) = scene.take_jump_record() {
                     // Рекорд батута свой у каждого устройства, как в Godot. Не записался — не беда.
                     let best_cells = Variant::Int(best.into());
@@ -2791,6 +2818,13 @@ impl App {
             self.keep_cards();
             self.keep_shifts();
             self.keep_zoom();
+            let scene = self.scene.as_mut().unwrap();
+            if let Some(to) = scene.departure() {
+                self.depart(&to);
+            } else if let Some(landing) = scene.take_landing() {
+                let (world, visit, came) = *landing;
+                return self.land(world, visit, came);
+            }
             if dawned || autosave {
                 let written = self.store();
                 if let (Some(day), Ok(()), Some(file)) = (day, &written, &self.version) {

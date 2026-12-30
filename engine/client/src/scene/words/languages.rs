@@ -1,12 +1,19 @@
 //! Всё, что говорят вещи и постройки, переведено. Строки берём у тех же функций, что и экран, а слова, для которых
 //! нужен целый двор, записаны здесь такими, какими он их показывает.
 use super::*;
-use crate::{scene::tests::terrace, screen::Device, tr::Lang};
+use crate::{
+    scene::{
+        party::tests::hop::{port, WORLDS},
+        tests::terrace,
+    },
+    screen::Device,
+    tr::Lang,
+};
 use mur_glitch_core::{
     catalog::Form,
     hero::Plume,
     terrain::Biome,
-    world::{Best, Haven, Lift, RainbowEvent, Snag},
+    world::{Best, Haven, Lift, RainbowEvent, Shut, Snag},
 };
 
 const FORMS: [Form; 8] = [
@@ -372,4 +379,74 @@ fn the_yard_speaks_every_language() {
         "Мир котика Tim",
     ];
     check(lines.map(Into::into));
+}
+
+/// Рейсы к соседям. Имена миров придумали хозяева серверов: их словарь не знает, и они остаются, какими были.
+#[test]
+fn flights_between_worlds_speak_every_language() {
+    let mut lines: Vec<String> = [
+        "Кошелёк не записался — котолёт улетел без тебя",
+        "Рейсы",
+        "ПОРТ — билет на котолёт",
+        "Порт: куда летит котолёт",
+        "Порт: билет на котолёт 0/1",
+        "Посадка! Это мир «Snowhill».",
+        "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
+        "Соседний мир не ответил — котолёт вернулся.",
+        "Mia летит в мир «Snowhill».",
+        "Гость из мира «Harbour»: Mia!",
+        "Летим в мир «Snowhill»…",
+        "Возвращаемся в мир «Harbour»…",
+        "Садимся…",
+        "Котолёт → «Snowhill»",
+        "Рейса пока нет",
+        "Неси билет в сундук порта",
+        "В сундук · Бревно ×4",
+        "Отсюда котолёт летает в соседние миры: «Snowhill», «Harbour». Куда — выбирают стрелками на доске склада у котолёта.",
+        "БИЛЕТ НЕ НУЖЕН",
+        "БИЛЕТ В ТРЮМЕ",
+        "ОТДАТЬ БИЛЕТ!",
+        "Котолёт порта заправлен. Садись в кабину — и красная кнопка.",
+        "Билет — то, что в списке. Клади в сундук у доски: кто принёс, тот и везёт всех, кто в кабине.",
+        "Садитесь в кабину — улетят те, кто на борту.",
+        "Нужен билет до мира «Snowhill»: положи его в сундук у доски склада и загрузи котолёт.",
+        "Билет в трюме! Котолёт летит в мир «Snowhill»: садитесь в кабину — и красная кнопка.",
+        "Груз в трюме котолёта! Летим в мир «Snowhill».",
+        "Рейс в мир «Snowhill»! Кто в кабине — летит. 10… 9… 8…",
+        "Летим в мир «Snowhill»! Билет не нужен.",
+        "Летим в мир «Snowhill»! Билет: бревно 0/4.",
+        "[E] — другой мир (сейчас — «Snowhill»)",
+        "[E] — красная кнопка: летим в мир «Snowhill»!",
+        "Курс — мир «Snowhill». Других рейсов отсюда нет",
+        "Курс — мир «Snowhill». Других рейсов отсюда нет.",
+        "Бак: 100%. Трюм: груз для «Snowhill». Крепость: 12 — Палатка.",
+        "Рейс из мира «Harbour»: Mia",
+        "Рейс в мир «Snowhill»: Mia",
+    ]
+    .map(Into::into)
+    .into();
+    for why in [Shut::Asleep, Shut::Updating, Shut::Full].map(Shut::words) {
+        lines.extend([
+            format!("мир «Snowhill» сейчас {why} · выбери другой на доске склада"),
+            format!("Соседний мир сейчас {why} — рейса пока нет. Выбери другой стрелками или загляни позже."),
+            format!("Мир «Snowhill» сейчас {why} — рейса пока нет."),
+            format!("Мир «Snowhill» сейчас {why} — котолёт вернулся. Билет остался в трюме."),
+            format!("Летим в мир «Snowhill»! Билет не нужен. Сейчас он {why} — рейса пока нет."),
+            format!("Летим в мир «Snowhill»! Билет: бревно 0/4. Сейчас он {why} — рейса пока нет."),
+        ]);
+    }
+    let mut world = port(false);
+    world.pass_turn(0);
+    for _ in WORLDS {
+        let to = world.turn_course(1).unwrap();
+        lines.push(world.set_course(to).words(&world));
+        let [_, about] = world.course_words();
+        lines.push(about);
+    }
+    let latin = |line: String| {
+        WORLDS
+            .iter()
+            .fold(line, |line, name| line.replace(name, "Snowhill"))
+    };
+    check(lines.into_iter().map(latin));
 }

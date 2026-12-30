@@ -3,7 +3,7 @@
 
 use super::{
     siege::{FILL, RANKS},
-    Answer, GameWorld, Hitch, Port, Voyage, VoyageEvent, STORE,
+    Answer, GameWorld, Hitch, Port, Shut, Voyage, VoyageEvent, STORE,
 };
 use crate::{
     catalog::Item,
@@ -35,24 +35,6 @@ pub(in crate::world) fn land(land: Biome) -> [&'static str; 2] {
     }
 }
 
-impl Port {
-    /// Как место зовётся: «Снег», «Мур-ви-лу».
-    pub(in crate::world) fn name(self) -> String {
-        match self {
-            Self::Land(to) => land(to)[0].into(),
-            Self::Star(name) => name.title(),
-        }
-    }
-
-    /// Куда летим: «в «Снег»», «к звезде «Мур-ви-лу»».
-    pub(in crate::world) fn way(self) -> String {
-        match self {
-            Self::Land(to) => format!("в «{}»", land(to)[0]),
-            Self::Star(name) => format!("к звезде «{}»", name.title()),
-        }
-    }
-}
-
 /// Зачем котики этого края так одеты (`BiomeStyle.OUTFITS`). В Мурграде одёжка своя.
 pub(super) fn outfit(land: Biome) -> Option<&'static str> {
     Some(match land {
@@ -71,6 +53,44 @@ pub(super) fn outfit(land: Biome) -> Option<&'static str> {
 }
 
 impl GameWorld {
+    /// Как место зовётся: «Снег», «Мур-ви-лу», «Космосклон».
+    pub fn port_name(&self, to: Port) -> String {
+        match to {
+            Port::Land(to) => land(to)[0].into(),
+            Port::Star(name) => name.title(),
+            Port::World(id) => match self.sister(id) {
+                Some(sister) => sister.name.clone(),
+                None => id.as_str().into(),
+            },
+        }
+    }
+
+    /// Куда летим: «в «Снег»», «к звезде «Мур-ви-лу»», «в мир «Космосклон»».
+    pub(in crate::world) fn port_way(&self, to: Port) -> String {
+        let name = self.port_name(to);
+        match to {
+            Port::Land(_) => format!("в «{name}»"),
+            Port::Star(_) => format!("к звезде «{name}»"),
+            Port::World(_) => format!("в мир «{name}»"),
+        }
+    }
+
+    /// Что написано под стрелками доски о соседнем мире (`StoragePanel.world_blurb`).
+    fn sister_words(&self) -> String {
+        if let Some(why) = self.shut_course() {
+            let why = why.words();
+            return format!(
+                "Соседний мир сейчас {why} — рейса пока нет. Выбери другой стрелками или загляни позже."
+            );
+        }
+        let sister = match self.course() {
+            Some(Port::World(id)) => self.sister(id),
+            _ => None,
+        };
+        let blurb = sister.map_or("", |sister| land(sister.biome)[1]);
+        format!("Летим в соседний мир. Там: {blurb}. Летят те, кто в кабине; рюкзак там свой.")
+    }
+
     /// «Уголь ×20, Камень ×40».
     fn parcel_words(&self, parts: &[(Item, u32)]) -> String {
         let words = parts.iter().map(|&(item, count)| {
@@ -109,7 +129,11 @@ impl GameWorld {
             Some(Port::Land(to)) => to,
             Some(to @ Port::Star(_)) => {
                 let about = "Там кто-то стучит и ждёт гостей. Возьми гостинцы!";
-                return [capital(&to.way()), about.into()];
+                return [capital(&self.port_way(to)), about.into()];
+            }
+            // Названия миров длинные, поэтому «Летим» уходит под стрелки.
+            Some(to @ Port::World(_)) => {
+                return [format!("«{}»", self.port_name(to)), self.sister_words()];
             }
         };
         let [name, blurb] = land(to);
@@ -131,7 +155,16 @@ impl GameWorld {
     /// Большая кнопка: надпись, подсказка над ней и можно ли нажать.
     pub fn board_button(&self) -> (&'static str, String, bool) {
         let voyage = &self.voyage;
-        if self.is_loaded() {
+        let is_port = self.is_port();
+        if is_port && self.is_loaded() {
+            let caption = if self.is_ticket_free() {
+                "БИЛЕТ НЕ НУЖЕН"
+            } else {
+                "БИЛЕТ В ТРЮМЕ"
+            };
+            let hint = "Котолёт порта заправлен. Садись в кабину — и красная кнопка.";
+            return (caption, hint.into(), false);
+        } else if self.is_loaded() {
             let full = voyage
                 .rocket
                 .as_ref()
@@ -143,7 +176,9 @@ impl GameWorld {
             };
             return ("ГРУЗ В ТРЮМЕ", hint.into(), false);
         }
-        let caption = if voyage.rocket.is_some() {
+        let caption = if is_port {
+            "ОТДАТЬ БИЛЕТ!"
+        } else if voyage.rocket.is_some() {
             "ЗАГРУЗИТЬ КОТОЛЁТ!"
         } else {
             "ПОСТРОИТЬ КОТОЛЁТ!"
@@ -158,8 +193,12 @@ impl GameWorld {
             let hint = format!("Из рюкзака на склад: {packed}");
             return ("СЛОЖИТЬ ГРУЗ!", hint, true);
         }
-        let hint =
-            format!("Клади груз в сундуки рядом с доской (до {STORE} клеток). Носите вместе!");
+        let hint = if is_port {
+            "Билет — то, что в списке. Клади в сундук у доски: кто принёс, тот и везёт всех, кто в кабине."
+                .into()
+        } else {
+            format!("Клади груз в сундуки рядом с доской (до {STORE} клеток). Носите вместе!")
+        };
         (caption, hint, ready)
     }
 
@@ -181,19 +220,22 @@ impl GameWorld {
         Some(match room.thing_near(at)?.0.kind {
             Fixture::Seat => "[E] — сесть в кресло".into(),
             Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),
-            Fixture::Map => match to {
-                Some(to) => {
-                    let name = to.name();
-                    format!("[E] — карта Мурры: куда летим (сейчас — «{name}»)")
+            Fixture::Map => match to.map(|to| self.port_name(to)) {
+                Some(name) if self.flies_out() && self.sisters.len() < 2 => {
+                    format!("Курс — мир «{name}». Других рейсов отсюда нет")
                 }
+                Some(name) if self.flies_out() => {
+                    format!("[E] — другой мир (сейчас — «{name}»)")
+                }
+                Some(name) => format!("[E] — карта Мурры: куда летим (сейчас — «{name}»)"),
                 None => "[E] — карта Мурры: куда летим".into(),
             },
             Fixture::Button => match (left, self.start_hitch()) {
                 (Some(left), _) => format!("[E] — стоп! Отсчёт: {}", -floor(-left)),
-                (None, Some(hitch)) => hitch.words(),
+                (None, Some(hitch)) => hitch.words(self),
                 (None, None) if self.laps() => "[E] — красная кнопка: облёт планеты!".into(),
                 (None, None) => {
-                    let way = to.map(Port::way).unwrap_or_default();
+                    let way = to.map(|to| self.port_way(to)).unwrap_or_default();
                     format!("[E] — красная кнопка: летим {way}!")
                 }
             },
@@ -206,7 +248,7 @@ impl GameWorld {
         let voyage = &self.voyage;
         let hold = voyage.rocket.as_ref().and_then(|rocket| rocket.hold);
         let hold = hold.map_or("пусто".into(), |to| {
-            format!("груз для «{}»", to.name())
+            format!("груз для «{}»", self.port_name(to))
         });
         let (fort, rank) = (voyage.siege.fort, RANKS[voyage.siege.rank].name);
         let fuel = (voyage.fuel() * 100.0) as i32;
@@ -218,17 +260,27 @@ impl GameWorld {
         if self.laps() {
             return format!("Облетаем «{}»…", land(self.land.biome)[0]);
         }
-        let to = if self.voyage.swapped {
+        let to = if let Some(flown) = self.flown {
+            Some(flown.to.into())
+        } else if self.voyage.swapped && !self.flies_out() {
             Some(self.harbour())
         } else {
             self.course()
         };
-        format!("Летим {}…", to.map(Port::way).unwrap_or_default())
+        format!(
+            "Летим {}…",
+            to.map(|to| self.port_way(to)).unwrap_or_default()
+        )
     }
 }
 
+/// «Мир «Космосклон» сейчас спит».
+fn shut_words(world: &GameWorld, to: Port, why: Shut) -> String {
+    format!("Мир «{}» сейчас {}", world.port_name(to), why.words())
+}
+
 impl Hitch {
-    pub fn words(self) -> String {
+    pub fn words(self, world: &GameWorld) -> String {
         match self {
             Self::Early => "Экипаж готовит площадку к рейсу.".into(),
             Self::Flies => "Летим!".into(),
@@ -237,7 +289,7 @@ impl Hitch {
             Self::Covered => "Над котолётом нужно небо! Убери блоки над носом.".into(),
             Self::Empty(to) => format!(
                 "Трюм пуст! Собери груз для «{}» на складе и загрузи котолёт у доски.",
-                to.name()
+                world.port_name(to)
             ),
             Self::Fueling(share) => format!("Бак заправляется: {share}%. Защищай котолёт!"),
             Self::Dry(have, need) => format!(
@@ -250,7 +302,13 @@ impl Hitch {
             Self::Unladen => {
                 "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски.".into()
             }
-            Self::Vacant => "Садитесь в кабину — полетят те, кто на борту.".into(),
+            Self::Vacant(false) => "Садитесь в кабину — полетят те, кто на борту.".into(),
+            Self::Vacant(true) => "Садитесь в кабину — улетят те, кто на борту.".into(),
+            Self::Ticket(to) => format!(
+                "Нужен билет до мира «{}»: положи его в сундук у доски склада и загрузи котолёт.",
+                world.port_name(to)
+            ),
+            Self::Shut(to, why) => format!("{} — рейса пока нет.", shut_words(world, to, why)),
         }
     }
 }
@@ -284,7 +342,13 @@ impl VoyageEvent {
             Self::Loaded(_) if world.laps() => {
                 "Груз в трюме котолёта! Впереди облёт планеты.".into()
             }
-            Self::Loaded(to) => format!("Груз в трюме котолёта! Летим {}.", to.way()),
+            Self::Loaded(to) if world.is_port() => format!(
+                "Билет в трюме! Котолёт летит {}: садитесь в кабину — и красная кнопка.",
+                world.port_way(to)
+            ),
+            Self::Loaded(to) => {
+                format!("Груз в трюме котолёта! Летим {}.", world.port_way(to))
+            }
             Self::LastNight => {
                 let rank = RANKS[world.voyage.siege.rank].name;
                 format!(
@@ -305,7 +369,15 @@ impl VoyageEvent {
             Self::Count(_) if world.laps() => {
                 "Облёт планеты! Кто в кабине — летит. 10… 9… 8…".into()
             }
-            Self::Count(to) => format!("Летим {}! 10… 9… 8…", to.way()),
+            Self::Count(to @ Port::World(_)) => format!(
+                "Рейс {}! Кто в кабине — летит. 10… 9… 8…",
+                world.port_way(to)
+            ),
+            Self::Count(to) => format!("Летим {}! 10… 9… 8…", world.port_way(to)),
+            Self::Turned(to, why) => format!(
+                "{} — котолёт вернулся. Билет остался в трюме.",
+                shut_words(world, to, why)
+            ),
             Self::Stopped => "Отсчёт остановлен.".into(),
             Self::Bailed => "Отсчёт отменён: кто-то выскочил из котолёта.".into(),
             Self::Landed if world.laps() => {
@@ -374,8 +446,19 @@ impl Answer {
             Self::Course(_) if world.laps() => {
                 format!("Облёт планеты! Груз: {}.", world.cargo_words())
             }
-            Self::Course(to) => {
-                format!("Летим {}! Груз: {}.", to.way(), world.cargo_words())
+            &Self::Course(to @ Port::World(_)) => {
+                let late = world.shut_course().map_or(String::new(), |why| {
+                    format!(" Сейчас он {} — рейса пока нет.", why.words())
+                });
+                let ticket = match world.voyage.cargo.is_empty() {
+                    true => "Билет не нужен.".into(),
+                    false => format!("Билет: {}.", world.cargo_words()),
+                };
+                format!("Летим {}! {ticket}{late}", world.port_way(to))
+            }
+            &Self::Course(to) => {
+                let way = world.port_way(to);
+                format!("Летим {way}! Груз: {}.", world.cargo_words())
             }
         }
     }

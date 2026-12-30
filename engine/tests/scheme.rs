@@ -230,6 +230,7 @@ fn friends_build_one_scheme_together() {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     };
     assert_eq!(world.join(guest), 1);
     begin(&mut world, "Мигалка");

@@ -684,6 +684,7 @@ pub fn guest(case: &Variant) -> Guest {
         laurels: [0; 5],
         sower: sower(case),
         look: Some(case.int("look", 0) as u16),
+        sewn: Default::default(),
     }
 }
 

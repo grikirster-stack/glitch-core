@@ -93,6 +93,7 @@ fn cabins(recording: &mut Recording) -> (u16, usize) {
             here: land(here).unwrap(),
             target: target.checked_sub(1).and_then(land),
             open: std::array::from_fn(|i| open >> i & 1 == 1),
+            worlds: Vec::new(),
         };
         canvas.clear();
         interior.draw(&mut canvas, &dials, &flashes);

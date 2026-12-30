@@ -22,7 +22,7 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, Gait, Look, Outfit, Pose},
+    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     echo,
@@ -453,19 +453,13 @@ fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
 
 impl Scene {
     pub(super) fn uniform(&self, owner: Option<i64>) -> Option<cat::patch::Stitch<'_>> {
-        let local = self.crew_patch.as_ref().map(|cells| cat::patch::Stitch {
-            cells,
-            light: 0,
-            shine: self.shiny_threads,
-        });
-        // В сетевом профиле пока нет рисунка другого хозяина.
         mur_glitch_core::atelier::crew_for(
             owner,
             self.is_shared(),
             true,
             self.world.uid,
-            local,
-            |_| None,
+            self.own_sewn().uniform(),
+            |uid| self.drawing_of(uid)?.uniform(),
         )
     }
 
@@ -765,9 +759,10 @@ impl Scene {
                     called: world.roll_call > 0.,
                     ..shade.shade()
                 };
-                let look = mask.map_or(self.look, |(_, look)| look);
+                let own = (self.look, Some(self.own_sewn()));
+                let (look, sewn) = mask.map_or(own, |(_, look, sewn)| (look, sewn));
                 sketch.faded(shade.haze(), |sketch| {
-                    let hero = (look, &pose);
+                    let hero = (look, &pose, sewn.map(Sewn::embroidery));
                     shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
                 });
                 if mask.is_none() && shade.kind == Shadow::Doppel {
@@ -917,15 +912,7 @@ impl Scene {
         if self.editor_camera().is_some() {
             return own.gait.pose(own.hero, Default::default());
         }
-        // Пока участники не передают вышивку и согласие на её показ,
-        // в общей игре у всех остаётся обычный окрас.
-        let stitch = self.party.is_none().then_some(cat::patch::Embroidery {
-            chest: self.chest_patch.as_ref(),
-            hat: self.hat_patch.as_ref(),
-            light: self.light_threads,
-            shine: self.shiny_threads,
-        });
-        self.draw_player(sketch, &own, stitch, done)
+        self.draw_player(sketch, &own, Some(self.own_sewn().embroidery()), done)
     }
 
     pub(super) fn draw_player(

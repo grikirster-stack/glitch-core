@@ -7,7 +7,7 @@ use super::{
     is_sky,
     siege::SHIELD,
     words::{lap_words, outfit},
-    GameWorld, Port, Rocket, Voyage, VoyageEvent, SKY, STEP, TALL,
+    GameWorld, Port, Rocket, Shut, Voyage, VoyageEvent, SKY, STEP, TALL,
 };
 use crate::{
     body::cell_of,
@@ -59,9 +59,14 @@ pub enum Hitch {
         all: usize,
         nick: String,
     },
-    /// Облёт планеты: в трюме нет груза и на борту нет никого.
+    /// Облёт планеты: в трюме нет груза.
     Unladen,
-    Vacant,
+    /// На борту нет никого. `true` — летим к соседям.
+    Vacant(bool),
+    /// До соседнего мира нужен билет.
+    Ticket(Port),
+    /// Туда сейчас рейса нет.
+    Shut(Port, Shut),
 }
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
@@ -120,11 +125,15 @@ impl GameWorld {
         };
         if !self.has_sky(rocket.cell) {
             Some(Hitch::Covered)
+        } else if let Some(why) = self.shut_course() {
+            Some(Hitch::Shut(to, why))
         } else if !self.is_loaded() && self.laps() {
             Some(Hitch::Unladen)
+        } else if !self.is_loaded() && self.flies_out() {
+            Some(Hitch::Ticket(to))
         } else if !self.is_loaded() {
             Some(Hitch::Empty(to))
-        } else if rocket.fuel >= 1.0 {
+        } else if rocket.fuel >= 1.0 || self.is_port() {
             None
         } else if voyage.siege.fuels {
             Some(Hitch::Fueling((rocket.fuel * 100.0) as i32))
@@ -157,8 +166,8 @@ impl GameWorld {
     fn crew_hitch(&self) -> Option<Hitch> {
         let alive = (0..self.players()).filter(|&who| !self.cat(who).is_dead());
         let (on, off): (Vec<_>, Vec<_>) = alive.partition(|&who| self.is_aboard(who));
-        if self.laps() {
-            return on.is_empty().then_some(Hitch::Vacant);
+        if self.takes_riders() {
+            return on.is_empty().then_some(Hitch::Vacant(self.flies_out()));
         } else if off.is_empty() && !on.is_empty() {
             return None;
         }
@@ -190,13 +199,19 @@ impl GameWorld {
         self.keep_safe(FLIES);
         if time >= SWAP && !self.voyage.swapped {
             self.voyage.swapped = true;
-            if let Some(to) = self.course().filter(|_| !self.laps()) {
-                self.travel(to);
+            match self.course().filter(|_| !self.laps()) {
+                Some(Port::World(to)) => self.send_off(to),
+                Some(to) => self.travel(to),
+                None => {}
             }
         }
-        if time >= FLIGHT && self.laps() {
+        if time >= FLIGHT && self.takes_riders() {
             self.keep_safe(LANDS);
-            self.finish_lap();
+            if self.laps() {
+                self.finish_lap();
+            } else {
+                self.finish_flight();
+            }
         } else if time >= FLIGHT {
             (self.voyage.flight, self.voyage.swapped) = (None, false);
             self.keep_safe(LANDS);
@@ -219,7 +234,7 @@ impl GameWorld {
     /// Кто летит, того никто не ранит. Кто остался на земле, играет как играл.
     fn keep_safe(&mut self, seconds: f64) {
         self.each_cat(|world| {
-            if world.is_in_flight() || !world.laps() {
+            if world.is_in_flight() || !world.takes_riders() {
                 world.hero.invuln = world.hero.invuln.max(seconds);
             }
         });
@@ -296,6 +311,8 @@ impl GameWorld {
         let mut next = known.unwrap_or_else(|| match to {
             Port::Land(to) => self.discover(to, player),
             Port::Star(name) => self.discover_star(name, player),
+            // К соседям улетает не мир, а котики.
+            Port::World(_) => unreachable!("соседний мир у другого сервера"),
         });
         if is_known {
             next.night.keep_pace(&self.night);
@@ -355,7 +372,7 @@ impl GameWorld {
         core::mem::swap(&mut self.bag, &mut old.bag);
         self.rentals = take(&mut old.rentals);
         self.sower = take(&mut old.sower);
-        self.statue_look = old.statue_look;
+        (self.statue_look, self.sewn) = (old.statue_look, old.sewn);
         (self.book, self.album, self.laurels) = (old.book, old.album, old.laurels);
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.lessons, self.effort) = (old.lessons, old.effort);

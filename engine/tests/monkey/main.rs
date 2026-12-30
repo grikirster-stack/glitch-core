@@ -464,6 +464,7 @@ fn guest(dice: &mut Dice, uid: i64) -> Guest {
             ..Sower::default()
         },
         look: dice.once_in(2).then_some(dice.roll(500) as u16),
+        sewn: Default::default(),
     }
 }
 

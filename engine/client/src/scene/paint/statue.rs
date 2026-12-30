@@ -2,9 +2,12 @@
 use super::Scene;
 use mur_glitch_core::{
     canvas::{Canvas, Draw, Rect},
-    cat::{self, Look, Mood, Outfit, Pose, Stance},
+    cat::{
+        self,
+        patch::{Embroidery, Sewn},
+        Look, Mood, Outfit, Pose, Stance,
+    },
     catalog::Rgba,
-    dna::{Patch, PALETTE},
     hero,
     machines::Pen,
     math::Vec2,
@@ -22,7 +25,7 @@ fn brightness(c: Rgba) -> f32 {
 
 /// Команды котика временно занимают хвост того же холста. В отливке остаётся
 /// яркость только верхнего слоя, до округления цвета в байты.
-fn mold(canvas: &mut Canvas, look: Look, facing: i32, mut patch: Option<&Patch>) -> Mold {
+fn mold(canvas: &mut Canvas, look: Look, facing: i32, sewn: Option<&Sewn>) -> Mold {
     let pose = Pose {
         facing,
         walk: 0.,
@@ -33,28 +36,21 @@ fn mold(canvas: &mut Canvas, look: Look, facing: i32, mut patch: Option<&Patch>)
         crouch: false,
         stance: Stance::Free,
     };
+    // Металл не светится и не блестит чужим блеском: от ниток остаётся один цвет.
+    let stitch = sewn.map(|sewn| Embroidery {
+        light: 0,
+        shine: 0,
+        ..sewn.embroidery()
+    });
+    let (mood, outfit) = (Mood::default(), Outfit::default());
     let start = canvas.list.len();
     canvas.move_to(Vec2::default());
-    cat::draw(canvas, look, &pose, &Mood::default(), &Outfit::default());
+    cat::draw_stitched(canvas, look, &pose, &mood, &outfit, stitch);
     let mut mold = [[-1.; 24]; 36];
     for draw in canvas.list.drain(start..) {
         let Draw::Rect(rect, color) = draw else {
             continue;
         };
-        // Первая одиночная точка в верхнем ряду тела — начало ремня или бубенчик.
-        // Нашивка идёт после узора шерсти, но под ними (Atelier.run_rect).
-        if (rect.y, rect.w, rect.h) == (-5., 1., 1.) {
-            if let Some(chest) = patch.take() {
-                for (i, &thread) in chest.iter().enumerate() {
-                    if thread != 0 {
-                        let col = i as i32 % 8;
-                        let x = if facing < 0 { 3 - col } else { col - 4 };
-                        mold[(-3 - TOP) as usize + i / 8][(x - LEFT) as usize] =
-                            brightness(PALETTE[usize::from(thread & 15)]);
-                    }
-                }
-            }
-        }
         let rows = (rect.y as i32 - TOP) as usize..(rect.bottom() as i32 - TOP) as usize;
         let cols = (rect.x as i32 - LEFT) as usize..(rect.right() as i32 - LEFT) as usize;
         let value = brightness(color);
@@ -112,10 +108,10 @@ impl Scene {
         let Some(palette) = Pen::statue_metal(statue.level) else {
             return;
         };
-        let (look, patch) = if statue.is_of(self.world.uid) {
-            (self.look, self.chest_patch.as_ref())
+        let (look, sewn) = if statue.is_of(self.world.uid) {
+            (self.look, Some(self.own_sewn()))
         } else {
-            (Look(statue.look), None)
+            (Look(statue.look), self.drawing_of(statue.owner_uid))
         };
         let glow = match statue.level {
             3 => 0.45,
@@ -131,7 +127,7 @@ impl Scene {
             time: (self.world.clock.seconds % 3600.) as f32,
         };
         let scale = if statue.level == 1 { 1. } else { 2. };
-        let pixels = mold(canvas, look, if left { -1 } else { 1 }, patch);
+        let pixels = mold(canvas, look, if left { -1 } else { 1 }, sewn);
         canvas.move_to(at);
         for (y, row) in (TOP..).zip(pixels) {
             let colors: [_; 24] = std::array::from_fn(|i| {
@@ -155,7 +151,7 @@ impl Scene {
 mod tests {
     use super::*;
     use crate::scene::tests::terrace;
-    use mur_glitch_core::{catalog::Machine, worldgen::Cell};
+    use mur_glitch_core::{catalog::Machine, dna::PALETTE, worldgen::Cell};
 
     #[test]
     fn embroidery_mirrors_with_the_cat_and_stays_under_the_satchel_strap() {
@@ -163,15 +159,33 @@ mod tests {
         let mut patch = [0; 56];
         patch[11] = 1; // Под ремнём.
         patch[14] = 2;
+        let chest = Sewn {
+            chest: Some(patch),
+            ..Sewn::default()
+        };
         for facing in [-1, 1] {
             let bare = mold(&mut canvas, Look(0x1200), facing, None);
-            let sewn = mold(&mut canvas, Look(0x1200), facing, Some(&patch));
+            let sewn = mold(&mut canvas, Look(0x1200), facing, Some(&chest));
             let x = |p: i32| ((if facing < 0 { -p - 1 } else { p }) - LEFT) as usize;
             let y = (-2 - TOP) as usize;
             assert_eq!(sewn[y][x(-1)], bare[y][x(-1)]);
             assert_eq!(sewn[y][x(2)], brightness(PALETTE[2]));
             assert!(canvas.list.is_empty());
         }
+    }
+
+    #[test]
+    fn the_figure_wears_the_sewn_hat() {
+        let hat = Sewn {
+            hat: Some([2; 32]),
+            ..Sewn::default()
+        };
+        let red = |sewn: Option<&Sewn>| {
+            let figure = mold(&mut Canvas::default(), Look(0), 1, sewn);
+            let ink = brightness(PALETTE[2]);
+            figure.iter().flatten().filter(|&&dot| dot == ink).count()
+        };
+        assert_eq!((red(None), red(Some(&hat))), (0, 32));
     }
 
     #[test]

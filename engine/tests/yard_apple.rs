@@ -93,6 +93,7 @@ fn a_guest_can_finish_the_single_request_and_receives_the_reward() {
             ..Sower::default()
         },
         look: None,
+        sewn: Default::default(),
     };
     assert_eq!(w.join(guest), 1);
     w.pass_turn(1);
