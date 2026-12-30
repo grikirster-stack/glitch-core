@@ -537,9 +537,12 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     let drank = Some(Reply::Fountain(FountainReply::Drank));
     assert_eq!(drink(&mut world), drank);
     beside_the_hatch(&mut world);
+    world.set_one_life();
     fly(&mut world);
     assert!(world.gifts.waits, "подарок рассвета ждёт котика, а не край");
     assert_eq!(world.land.biome, Biome::Snow);
+    // Одна жизнь летит с ним и помнит, откуда всё началось.
+    assert_eq!(world.one_life(), Some(Biome::Meadow));
     assert_ne!(world.land.seed, home);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert!(world.clock.seconds > seconds + 16.0);

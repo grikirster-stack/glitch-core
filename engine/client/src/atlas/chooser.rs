@@ -1,9 +1,9 @@
 //! Выбор мира из главного меню. Карта и места нажатий общие с атласом.
 
-use super::{marks, workshop, Canvas, Page, CHOICE, PLAY, TOP};
+use super::{marks, workshop, Canvas, Page, Pointer, CHOICE, LIFE, PLAY, TOP};
 use crate::{
     text,
-    title::{centered, panel, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
+    title::{centered, panel, sky, toggle, Rect, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
 };
 
 pub(crate) fn draw(
@@ -13,7 +13,7 @@ pub(crate) fn draw(
     refusal: Option<&str>,
     phone: bool,
     gamepad: bool,
-    pointer: super::Pointer,
+    pointer: Pointer,
 ) {
     let lang = c.lang;
     sky(c);
@@ -102,22 +102,67 @@ pub(crate) fn draw(
     }
 }
 
-/// «Ярмарка с соседями: да» рядом с «Играть» (`_fair_button` из scripts/ui/main_menu.gd).
-pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool, pointer: super::Pointer) {
-    let (x, y, wide, _) = CHOICE;
-    let lang = c.lang;
-    let (ink, choice) = if is_on {
-        (TEXT, "с соседями: да")
-    } else {
-        (LIGHT, "с соседями: нет")
-    };
-    crate::title::toggle(c, CHOICE, is_on, pointer.over(CHOICE));
-    let middle = x + wide / 2;
-    centered(c, middle, y + 10, 1, lang.text("Ярмарка"), GOLD);
-    centered(c, middle, y + 24, 1, lang.text(choice), ink);
-    if gamepad {
-        centered(c, middle, y - 12, 1, "Back", LIGHT);
+/// Правила нового мира по бокам от «Играть» (`_fair_button` и `hardcore_box` из scripts/ui/main_menu.gd).
+/// Потом их не поменять.
+pub(crate) struct Rules {
+    pub fair: bool,
+    pub one_life: bool,
+    /// До какого дня котик дожил в лучшей игре с одной жизнью. Ноль — ещё не играл.
+    pub best: i64,
+}
+
+impl Rules {
+    pub(crate) fn draw(&self, c: &mut Canvas<'_>, gamepad: bool, pointer: Pointer) {
+        let fair = ["с соседями: нет", "с соседями: да"][usize::from(self.fair)];
+        switch(c, CHOICE, ["Ярмарка", fair], self.fair, pointer);
+        let life = ["нет", "да"][usize::from(self.one_life)];
+        switch(c, LIFE, ["Одна жизнь", life], self.one_life, pointer);
+        if gamepad {
+            centered(c, CHOICE.0 + CHOICE.2 / 2, CHOICE.1 - 12, 1, "Back", LIGHT);
+            let up = [0, 8, 28, 62, 8, 8, 8];
+            c.symbol(LIFE.0 + LIFE.2 / 2 - 3, LIFE.1 - 13, 1, &up, 7, LIGHT);
+        }
+        if self.one_life {
+            self.explain(c);
+        }
     }
+
+    /// Чем кончится такая игра и сколько дней уже удавалось прожить. Слова лежат на дне карты.
+    fn explain(&self, c: &mut Canvas<'_>) {
+        let lang = c.lang;
+        let end = lang.text("Выбьешься из сил — и мир закончится");
+        let mut lines = vec![(end.to_owned(), TEXT)];
+        if self.best > 0 {
+            let days = self.best.to_string();
+            let best = lang.fill("Рекорд: день {day}", &[("day", &days)]);
+            lines.push((best, GOLD));
+        }
+        let widths = lines.iter().map(|(words, _)| text::width(words, 2));
+        let wide = widths.max().unwrap_or(0) + 16;
+        let tall = 18 * lines.len() as i32 + 6;
+        let top = 360 - TOP as i32 - tall;
+        c.rect(320 - wide / 2, top, wide, tall, INK);
+        for (i, (words, ink)) in (0..).zip(&lines) {
+            centered(c, 320, top + 5 + 18 * i, 2, words, *ink);
+        }
+    }
+}
+
+/// Переключатель: что за правило и как оно выбрано.
+fn switch(
+    c: &mut Canvas<'_>,
+    area: Rect,
+    [rule, choice]: [&str; 2],
+    is_on: bool,
+    pointer: Pointer,
+) {
+    let (x, y, wide, _) = area;
+    let lang = c.lang;
+    toggle(c, area, is_on, pointer.over(area));
+    let middle = x + wide / 2;
+    centered(c, middle, y + 10, 1, lang.text(rule), GOLD);
+    let ink = if is_on { TEXT } else { LIGHT };
+    centered(c, middle, y + 24, 1, lang.text(choice), ink);
 }
 
 fn reason(why: &str) -> &str {
@@ -129,7 +174,7 @@ fn reason(why: &str) -> &str {
     }
 }
 
-fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer) {
+fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: Pointer) {
     let lang = c.lang;
     let [x, y, w, h] = workshop::OPEN;
     crate::title::control(c, (x, y, w, h), pointer.over(workshop::OPEN));
@@ -153,10 +198,16 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer
         }
         Page::Own(own) => {
             c.label(102, 15, 2, lang.text("Загрузить"), MINT);
-            let source = if own.godot { " · Godot" } else { "" };
+            let source = if own.godot {
+                " · Godot".into()
+            } else if own.one_life {
+                format!(" · {}", lang.text("Одна жизнь"))
+            } else {
+                String::new()
+            };
             let (n, all) = ((own.place + 1).to_string(), count.to_string());
             let place = lang.fill("Мир {n} из {count}", &[("n", &n), ("count", &all)]);
-            c.label(marks::LEFT, 15, 1, &(place + source), LIGHT);
+            c.label(marks::LEFT, 15, 1, &(place + &source), LIGHT);
             if own.map.is_ok() {
                 let day = lang.fill("День {day}", &[("day", &own.day.to_string())]);
                 let scale = if text::width(&day, 2) <= 112 { 2 } else { 1 };
@@ -174,7 +225,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer
     c.label(102, 59 - 7 * scale / 2, scale, &title, TEXT);
 }
 
-fn key(c: &mut Canvas<'_>, pointer: super::Pointer, x: i32, y: i32, color: u32, symbol: &[u8; 7]) {
+fn key(c: &mut Canvas<'_>, pointer: Pointer, x: i32, y: i32, color: u32, symbol: &[u8; 7]) {
     let area = super::key_area(x, y);
     crate::title::control(c, area, pointer.over(area));
     c.symbol(x - 10, y - 10, 3, symbol, 7, color);

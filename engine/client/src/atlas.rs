@@ -29,6 +29,8 @@ const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
 pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
 /// У нового мира включаем ярмарку, у записанного ставим звёздочку.
 const CHOICE: (i32, i32, i32, i32) = (418, 297, 98, 44);
+/// А по другую сторону от «Играть» у нового мира выбирают, одна ли жизнь у котика.
+const LIFE: (i32, i32, i32, i32) = (124, 297, 98, 44);
 
 pub(super) fn key_area(x: i32, y: i32) -> crate::title::Rect {
     (x - 22, y - 22, 44, 44)
@@ -40,6 +42,10 @@ pub(super) fn on_key(x: i32, y: i32, bx: i32, by: i32) -> bool {
 
 pub(crate) fn on_choice(x: i32, y: i32) -> bool {
     lights::holds(CHOICE, (x, y))
+}
+
+pub(crate) fn on_life(x: i32, y: i32) -> bool {
+    lights::holds(LIFE, (x, y))
 }
 
 /// Действие рядом со «Знаками» зависит от страницы атласа.
@@ -85,6 +91,8 @@ pub(crate) struct Own {
     /// Мир без своего названия зовётся по месту, где стоит котик: «Мурград», «Звезда «Мур-ви-лу»».
     is_place: bool,
     day: i64,
+    /// У котика здесь одна жизнь.
+    one_life: bool,
     copies: usize,
     /// Сохранение версии на Godot, в эту ещё не играли.
     godot: bool,
@@ -130,6 +138,7 @@ impl Page {
                 },
                 is_place: world.title.is_empty(),
                 day: world.clock.day,
+                one_life: world.one_life().is_some(),
                 copies: worlds::history::count(&files[number]),
                 godot: !worlds::is_own(&files[number]),
                 map: Ok(sketch(&world)),
@@ -141,6 +150,7 @@ impl Page {
                 name: worlds::name(&files[number]),
                 is_place: false,
                 day: 0,
+                one_life: false,
                 copies: 0,
                 godot: !worlds::is_own(&files[number]),
                 map: Err(why),
@@ -228,7 +238,7 @@ pub(crate) fn name(biome: Biome) -> &'static str {
     }
 }
 
-pub(crate) use chooser::{draw, draw_fair};
+pub(crate) use chooser::{draw, Rules};
 
 fn material(id: u8) -> Option<u32> {
     Some(match id {

@@ -170,8 +170,10 @@ pub struct App {
     menu: Option<title::Menu>,
     /// Открытая страница атласа.
     page: Option<Page>,
-    /// Будет ли в новом мире ярмарка соседей. Потом этого не поменять.
+    /// Будет ли в новом мире ярмарка соседей и одна ли жизнь у котика. Потом этого не поменять. Одну жизнь
+    /// выбирают каждому миру заново.
     fair: bool,
+    one_life: bool,
     marks: atlas::marks::Card,
     history: Option<atlas::history::Card>,
     parcel: Option<atlas::parcel::Card>,
@@ -302,6 +304,7 @@ impl App {
             menu: None,
             page: None,
             fair: true,
+            one_life: false,
             marks: atlas::marks::Card::Hidden,
             history: None,
             parcel: None,
@@ -769,8 +772,10 @@ impl App {
         self.retry_show();
         match &mut self.scene {
             // Мир друга хранит он сам, а рыбки и навыки у каждого свои. От пройденной главы остаются
-            // звёзды, они уже в профиле.
-            Some(scene) if scene.is_visiting() || scene.is_story_over() => {
+            // звёзды, они уже в профиле. А мир, где кончилась единственная жизнь, больше не пишется.
+            Some(scene)
+                if scene.is_visiting() || scene.is_story_over() || scene.world().is_over() =>
+            {
                 let online = scene.is_shared();
                 let purse = &mut scene.map_to_save().purse;
                 let result = self
@@ -900,6 +905,25 @@ impl App {
         if let Some(scene) = self.scene.as_mut().filter(|_| !is_kept) {
             scene.say("Путевой журнал не записался");
         }
+    }
+
+    /// Котик с одной жизнью выбился из сил. Рекорд остаётся в профиле, а файл мира уходит из списка.
+    fn end_life(&mut self) {
+        let scene = self.scene.as_ref();
+        let Some(scene) = scene.filter(|scene| scene.world().is_over()) else {
+            return;
+        };
+        let day = scene.world().clock.day;
+        if day > self.profile.one_life_best {
+            self.profile.one_life_best = day;
+            // Не записался — побьём его в следующий раз.
+            let _ = worlds::set(&self.worlds, "play", "one_life_best", day.into());
+        }
+        if let Some(file) = self.version.take() {
+            // Не вышло — мир останется в списке таким, каким его записали в последний раз.
+            let _ = worlds::lay_to_rest(&self.worlds, &file);
+        }
+        self.purse_ahead = false;
     }
 
     fn pass_chapter(&mut self) -> io::Result<()> {
@@ -1096,6 +1120,9 @@ impl App {
         } else {
             FairRule::Off
         });
+        if std::mem::take(&mut self.one_life) {
+            world.set_one_life();
+        }
         self.file = worlds::target(&self.worlds, None, &world);
         self.version = None;
         self.first_write = true;
@@ -1107,6 +1134,23 @@ impl App {
                 scene.show_yard();
             }
         }
+    }
+
+    /// Прожить ещё одну жизнь: тот же номер мира и край, с которого всё началось, и всё сначала.
+    fn live_again(&mut self) {
+        let Some(world) = self.scene.as_ref().map(|scene| scene.world()) else {
+            return;
+        };
+        let Some(land) = world.one_life() else { return };
+        let (seed, fair) = (world.home, world.fair_rule() != FairRule::Off);
+        if !self.save_before_exit() {
+            return;
+        }
+        let player = worlds::player(&self.profile, self.home);
+        let usual = std::mem::replace(&mut self.fair, fair);
+        self.one_life = true;
+        self.begin(GameWorld::new(seed, land, player), None);
+        self.fair = usual;
     }
 
     /// Открыть главу кампании: с того места, которое помнит путевой журнал, или с начала.
@@ -1134,8 +1178,9 @@ impl App {
         let Ok((mut world, file)) = worlds::open_file(path, player, None) else {
             return false;
         };
-        // Копируем проверенный файл до расчёта «Пока тебя не было».
-        if path.parent() == Some(&self.worlds) && worlds::is_own(path) {
+        // Копируем проверенный файл до расчёта «Пока тебя не было». У одной жизни прежних копий нет.
+        let is_kept = path.parent() == Some(&self.worlds) && worlds::is_own(path);
+        if is_kept && world.one_life().is_none() {
             let _ = worlds::history::entry(&self.worlds, path, world.clock.day, file.bytes());
         }
         let rested = world.come_back(worlds::waited(path), false);
@@ -1256,6 +1301,9 @@ impl App {
     fn invite(&mut self) {
         self.learn_rules();
         let Some(scene) = &mut self.scene else { return };
+        if scene.world().one_life().is_some() {
+            return scene.warn("С одной жизнью играют без друзей");
+        }
         match Udp::at_home() {
             Ok(wire) => {
                 let port = wire.port();
@@ -1553,6 +1601,7 @@ impl App {
                 }
             }
             Some(Wish::Fly(chapter)) => self.begin_flight(chapter),
+            Some(Wish::Again) => self.live_again(),
             Some(Wish::Restart(chapter)) => {
                 if flights::discard(&self.worlds, chapter, self.version.as_ref()).is_ok() {
                     self.begin_flight(chapter);
@@ -1645,6 +1694,7 @@ impl App {
 
     fn toggle_atlas(&mut self) {
         self.change_screen();
+        self.one_life = false;
         if self.page.take().is_none() {
             self.find_worlds();
             self.page = Some(self.first_page());
@@ -1855,7 +1905,8 @@ impl App {
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
                 Action::Rocket if self.offers_parcel() => self.open_parcel(),
-                Action::Journal if self.offers_fair() => self.fair = !self.fair,
+                Action::Journal if self.offers_rules() => self.fair = !self.fair,
+                Action::Skills if self.offers_rules() => self.one_life = !self.one_life,
                 Action::Journal if self.offers_favorite() => self.toggle_favorite(),
                 Action::Use => {
                     if let Some(page) = &mut self.page {
@@ -2163,7 +2214,8 @@ impl App {
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
                 Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
-                Button::Back if self.offers_fair() || self.offers_favorite() => Action::Journal,
+                Button::Back if self.offers_rules() || self.offers_favorite() => Action::Journal,
+                Button::Up if self.offers_rules() => Action::Skills,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
                 Button::Y => Action::Place,
@@ -2573,8 +2625,9 @@ impl App {
             && (y..y + h).contains(&(at.1 - top))
     }
 
-    /// Спрашивает ли сейчас атлас, будет ли в новом мире ярмарка. Лупа тумана занимает место этой кнопки.
-    fn offers_fair(&self) -> bool {
+    /// Спрашивает ли сейчас атлас о правилах нового мира: ярмарка в нём и одна ли жизнь у котика. Лупа тумана
+    /// занимает место этих кнопок.
+    fn offers_rules(&self) -> bool {
         self.workshop.is_none()
             && !self.marks.open()
             && matches!(self.page, Some(Page::New(_, None)))
@@ -2622,9 +2675,14 @@ impl App {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
-            if fresh && (self.offers_fair() || self.offers_favorite()) && atlas::on_choice(x, y) {
+            if fresh && (self.offers_rules() || self.offers_favorite()) && atlas::on_choice(x, y) {
                 self.touches.insert(id, Touch::Blocked);
                 self.trigger(Action::Journal);
+                return;
+            }
+            if fresh && self.offers_rules() && atlas::on_life(x, y) {
+                self.touches.insert(id, Touch::Blocked);
+                self.trigger(Action::Skills);
                 return;
             }
             if !self.marks.open() && self.tap_workshop(x, y, fresh) {
@@ -2822,6 +2880,7 @@ impl App {
                 self.keep_colors();
             }
             self.keep_flight();
+            self.end_life();
             // За новые звёзды платят один раз. Пока профиль не принял итог,
             // при перезапуске та же глава может завершиться повторно.
             if !self.pending_pass {
@@ -2921,13 +2980,13 @@ impl App {
                 self.hides_mouse(),
                 self.atlas_pointer(),
             );
-            if self.offers_fair() {
-                atlas::draw_fair(
-                    &mut stage,
-                    self.fair,
-                    self.hides_mouse(),
-                    self.atlas_pointer(),
-                );
+            if self.offers_rules() {
+                let rules = atlas::Rules {
+                    fair: self.fair,
+                    one_life: self.one_life,
+                    best: self.profile.one_life_best,
+                };
+                rules.draw(&mut stage, self.hides_mouse(), self.atlas_pointer());
             } else if self.offers_favorite() {
                 self.draw_favorite(&mut stage);
             }

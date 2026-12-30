@@ -53,6 +53,8 @@ pub(crate) enum Wish {
     /// Открыть главу кампании. Со вторым — с самого начала, даже если её уже ведёт путевой журнал.
     Fly(Chapter),
     Restart(Chapter),
+    /// Прожить ещё одну жизнь в таком же мире.
+    Again,
     /// Открыть мир друзьям и закрыть его.
     Invite,
     Part,
@@ -337,7 +339,7 @@ impl Scene {
     }
 
     pub(crate) fn ask_before_leaving(&mut self, paid: bool) -> bool {
-        if self.is_shared() || self.is_story_over() {
+        if self.is_shared() || self.is_story_over() || self.world.is_over() {
             return false;
         }
         let resting = self.world.hero.is_dead();
@@ -363,7 +365,7 @@ impl Scene {
             start.available = start.workshop.is_file();
         }
         // С друзьями мир без хозяина не растёт: он закрывается вместе с игрой.
-        let promise = if self.party.is_none() {
+        let promise = if self.party.is_none() && !self.world.is_over() {
             self.world.away_promise()
         } else {
             String::new()
@@ -759,6 +761,7 @@ impl Scene {
         self.own_grove.clone_from(&profile.grove);
         self.own_grove_home = profile.grove_home;
         self.hurts.best = profile.jump_best;
+        self.lived_best = profile.one_life_best;
         if self.party.is_none() {
             // Общий мир живёт по правилам хозяина, и менять его можно только ходами.
             self.world.tires = profile.fatigue;
@@ -936,6 +939,7 @@ impl Scene {
             list.push((Button::Turn(Page::Gift), words.into()));
         }
         let is_story = self.world.is_story();
+        let is_last = self.world.one_life().is_some();
         let journal = if is_story {
             "Путевой журнал"
         } else {
@@ -966,7 +970,7 @@ impl Scene {
                 (Page::Friends, format!("Друзья: {friends}"))
             };
             list.push((Button::Turn(page), words));
-        } else if !self.world.is_workshop() && self.map_start.is_none() {
+        } else if !self.world.is_workshop() && self.map_start.is_none() && !is_last {
             list.push((Button::Invite, "Позвать друзей".into()));
         }
         if is_story && self.party.is_none() {
@@ -976,14 +980,14 @@ impl Scene {
                 "Начать главу заново"
             };
             list.push((Button::Restart, label.into()));
-        } else if !self.is_visiting() && !self.is_story_over() {
+        } else if !self.is_visiting() && !self.is_story_over() && !self.world.is_over() {
             let words = if self.is_kept() {
                 "Сохранено ✓"
             } else {
                 "Сохранить"
             };
             list.push((Button::Save, words.into()));
-            if self.phone && !is_story && !self.is_shared() {
+            if self.phone && self.keeps_copies() {
                 list.push((Button::SaveAs, "Сохранить как...".into()));
             }
         }
@@ -1006,13 +1010,17 @@ impl Scene {
             "Друзья играют, и мир не ждёт"
         } else if is_story && !self.is_story_over() {
             "Путевой журнал запомнит это место"
+        } else if self.world.is_over() {
+            "Этот мир закончился"
+        } else if is_last {
+            "Одна жизнь. Береги котика!"
         } else {
             "Мир ждёт тебя"
         };
         let mut sheet = self.stack("Пауза", lead, list, half);
         // Как в PauseMenu: обе записи в одной строке, чтобы «В меню»
         // не съезжало за нижний край. На телефоне сохраняем крупные кнопки.
-        if !self.phone && !is_story && !self.is_shared() {
+        if !self.phone && self.keeps_copies() {
             if let Some(i) = sheet.buttons.iter().position(|b| b.0 == Button::Save) {
                 let Area(x, y, w, h) = sheet.buttons[i].1;
                 let gap = self.sizes().gap;
@@ -1026,6 +1034,11 @@ impl Scene {
         }
         self.pin_promise(&mut sheet);
         sheet
+    }
+
+    /// Записывают ли этот мир и под другим названием. Копия мира с одной жизнью стала бы второй жизнью.
+    fn keeps_copies(&self) -> bool {
+        !self.world.is_story() && !self.is_shared() && self.world.one_life().is_none()
     }
 
     /// Кто играет, как найти этот мир и как его закрыть.
