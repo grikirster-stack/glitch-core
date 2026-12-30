@@ -87,6 +87,11 @@ impl Tale {
 }
 
 impl GameWorld {
+    /// Как мир назвал автор файла.
+    pub fn host_title(&self) -> Option<&str> {
+        Some(&*self.tale.title).filter(|title| !title.is_empty())
+    }
+
     /// Как мир назвал автор и что он говорит тому, кто пришёл впервые. `None` — рассказать о Мурре, как всегда.
     pub fn host_intro(&self) -> Option<(&str, &[String])> {
         let Tale { title, intro, .. } = &self.tale;

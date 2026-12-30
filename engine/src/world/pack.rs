@@ -303,7 +303,8 @@ impl WorldFile {
         let biome = land.text("biome", "");
         let biome = Biome::ALL.into_iter().find(|land| land.id() == biome);
         Some(Self {
-            text: text.into(),
+            // Копию этого текста мир носит в сохранении, а под Windows те же строки кончаются иначе.
+            text: text.replace("\r\n", "\n"),
             title: cut(file.text("title", ""), 80),
             seed: Some(land.int("seed", -1)).filter(|&seed| seed >= 0),
             biome: biome.unwrap_or(Biome::Meadow),
@@ -311,10 +312,14 @@ impl WorldFile {
         })
     }
 
+    /// Земля и постройки этого мира, ещё без вещей и жителей.
+    pub fn land(&self, seed: i64) -> World {
+        World::visit_town(self.town.shape.clone(), seed, self.biome)
+    }
+
     /// Новый мир по этому файлу.
     pub fn found(&self, seed: i64, player: Player) -> GameWorld {
-        let land = World::visit_town(self.town.shape.clone(), seed, self.biome);
-        let mut world = GameWorld::start(land, player);
+        let mut world = GameWorld::start(self.land(seed), player);
         world.rest.set("world_pack", self.text.as_str());
         world.adopt(&self.town);
         world.count_cargo();
@@ -408,6 +413,16 @@ impl GameWorld {
 
     fn pack_file(&self) -> Option<Variant> {
         Variant::from_json(self.rest.text("world_pack", ""))
+    }
+
+    /// Такой же мир, но с самого начала: то же название, номер и край, а у мира с файлом — тот же файл.
+    pub fn again(&self, land: Biome, player: Player) -> Self {
+        let mut world = match WorldFile::read(self.rest.text("world_pack", "")) {
+            Some(file) => file.found(self.home, player),
+            None => Self::new(self.home, land, player),
+        };
+        world.title.clone_from(&self.title);
+        world
     }
 
     /// Чего бояться в этом мире. В мастерской (`WorldPack.peaceful`) и на звезде — некого.

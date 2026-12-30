@@ -25,7 +25,7 @@ pub(crate) fn draw(
             c.map(map);
             if let Page::New(_, Some(view)) = page {
                 // Лупа занимает место кнопки запуска, карта теперь открывает туман.
-                view.draw(c, map);
+                view.draw(c, &map.land);
                 if !phone && !gamepad {
                     c.rect(326, 306, 166, 42, INK);
                     c.label(330, 309, 2, lang.text("Нажми ещё раз"), TEXT);
@@ -179,7 +179,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: Pointer) {
     let [x, y, w, h] = workshop::OPEN;
     crate::title::control(c, (x, y, w, h), pointer.over(workshop::OPEN));
     if let Ok(map) = page.map() {
-        c.emblem(29, 20, 5, map.biome);
+        c.emblem(29, 20, 5, map.start);
     } else {
         // Мастерская доступна даже у мира без карты.
         c.symbol(29, 20, 5, &[28, 62, 127, 8, 8, 8, 8], 7, GOLD);
@@ -191,10 +191,10 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: Pointer) {
             crate::title::toggle(c, fog.into(), view.is_some(), pointer.over(fog));
             centered(c, fog[0] + fog[2] / 2, 52, 2, lang.text("Туман"), TEXT);
             centered(c, 569, 19, 1, lang.text("Номер"), LIGHT);
-            let seed = map.seed.to_string();
+            let seed = map.land.seed.to_string();
             let scale = if text::width(&seed, 2) <= 126 { 2 } else { 1 };
             centered(c, 569, 51, scale, &seed, GOLD);
-            crate::title::land_name(lang, map.biome)
+            map.start.name(lang)
         }
         Page::Own(own) => {
             c.label(102, 15, 2, lang.text("Загрузить"), MINT);

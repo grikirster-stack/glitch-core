@@ -14,7 +14,7 @@ mod update;
 mod waiting;
 
 use crate::{
-    atlas,
+    atlas::{self, Start},
     calls::{Calls, DENIED},
     render::Canvas,
     screen::STAGE,
@@ -222,7 +222,8 @@ fn hit(x: i32, y: i32) -> Option<Target> {
 pub(crate) struct Menu {
     focus: Pick,
     pub(super) steered: bool,
-    biome: Biome,
+    /// Где начнётся «Свободная игра».
+    start: Start,
     elapsed: u64,
     warning: Option<&'static str>,
     editor: Option<name::Editor>,
@@ -616,7 +617,7 @@ impl App {
         self.menu = Some(Menu {
             focus: Play,
             steered: false,
-            biome: Biome::Meadow,
+            start: Start::default(),
             elapsed: 0,
             warning: self.has_crash().then_some(CRASHED),
             editor: None,
@@ -1057,26 +1058,22 @@ impl App {
                 None => self.menu_pick(Free, 1),
             },
             Free => {
-                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.page = Some(Page::new(SEEDS[0], menu.start));
                 self.enter(None);
             }
-            Land => {
-                let all = Biome::ALL;
-                let next = (menu.biome as i32 + delta).rem_euclid(all.len() as i32);
-                (menu.biome, menu.focus) = (all[next as usize], pick);
-            }
+            Land => (menu.start, menu.focus) = (menu.start.turn(delta), pick),
             Chapters => self.open_chapters(),
             Resume if self.own.is_empty() => {
                 menu.warning = Some("Своих миров пока нет");
             }
             Daily => self.enter_today(),
             Workshop => {
-                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.page = Some(Page::new(SEEDS[0], menu.start));
                 self.change_screen();
                 self.open_workshop(true);
             }
             Resume | Worlds => {
-                let biome = menu.biome;
+                let start = menu.start;
                 self.find_worlds();
                 let last = if pick == Resume {
                     self.first_playable()
@@ -1091,7 +1088,7 @@ impl App {
                 self.refusal = None;
                 self.page = Some(match last {
                     Some(i) => self.own_page(i),
-                    None => Page::new(SEEDS[0], biome),
+                    None => Page::new(SEEDS[0], start),
                 });
                 if pick == Resume && last.is_some() {
                     self.enter(None);
@@ -1409,7 +1406,7 @@ impl App {
                         let room = if i == 0 { 102 } else { w - 2 * h - 4 };
                         part_label(lang.text(choices[pos]), pos, choices.len(), room)
                     } else {
-                        land_name(lang, menu.biome)
+                        menu.start.name(lang)
                     };
                     centered(c, x + w / 2, y + (h - 7) / 2, 1, &label, TEXT);
                     if pick == Part(0) {
