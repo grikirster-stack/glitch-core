@@ -611,11 +611,12 @@ impl GameWorld {
         });
     }
 
-    /// Место для расколдованного котика: номер его имени и столбец. `is_told` — сказать и о том, что места нет.
+    /// Место для расколдованного котика: номер его имени и столбец. `is_told` — рассказать, и если места нет. После песни
+    /// у ядра об этом молчат: там зовут к роще, а рецепты откроет тот, кого котик расколдует лапой.
     fn offer_job(&mut self, at: Vec2, is_told: bool) -> Option<(u8, f64)> {
         let (place, words) = self.hire(at);
         // Первый расколдованный открывает рецепты корзины и тележки.
-        let first = self.bag.seen.insert(Item::WORK_BASKET);
+        let first = is_told && self.bag.seen.insert(Item::WORK_BASKET);
         if place.is_some() {
             let words = format!("Котик-ниндзя вспомнил своё имя! {words}");
             self.said.push(words);

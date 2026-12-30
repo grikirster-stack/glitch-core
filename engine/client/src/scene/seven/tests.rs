@@ -8,8 +8,12 @@ use mur_glitch_core::{
     godot::Variant,
     legacy_save::LegacySave,
     lore::{Page, PARTS},
+    night::Shadow,
     terrain::Biome,
-    world::{GameWorld, STEP},
+    world::{
+        recap::{Marks, Report},
+        GameWorld, STEP,
+    },
     worldgen::Cell,
 };
 
@@ -141,11 +145,38 @@ fn a_hold_on_each_device_starts_the_promised_concert() {
             Device::Touch => trip.app.pointer(0, x, y, false),
             Device::Gamepad => trip.app.gamepad(Gamepad::default()),
         }
+        // Тени уже подошли, но под песню стоят и слушают.
+        let world = &mut trip.scene().world;
+        let core = world.rainbow.cell.unwrap();
+        for (right, kind) in [
+            (-6, Shadow::Swarm),
+            (-4, Shadow::Echo),
+            (4, Shadow::Shade),
+            (7, Shadow::Burrower),
+        ] {
+            let x = core.x + right;
+            let y = i32::from(world.land.surface[x as usize]) - 1;
+            world.beckon(Cell { x, y }, kind);
+        }
+        trip.live(2.1);
         trip.scene().world.rainbow.hold = Some(STEP * 0.5);
         trip.live(8.4);
-        let show = trip.scene().world.rainbow.concert.as_ref().unwrap();
+        let scene = trip.scene();
+        assert!(scene.listeners().count() > 3 && !scene.world.hero.is_dead());
+        let show = scene.world.rainbow.concert.as_ref().unwrap();
         assert_eq!(show.voices, 127);
         assert!(show.speech().is_some());
+        // Звать сейчас не к чему: ни клавиши над ядром, ни карточки, а итоги рассвета ждут конца песни.
+        let scene = trip.scene();
+        assert!(scene.marked().is_none() && scene.now.card.is_none());
+        let report = Report {
+            day: 12,
+            bonus: 3,
+            counts: Marks::default(),
+        };
+        scene.recap.begin(report, 0);
+        scene.age_recap(60.);
+        assert!(scene.recap_area().is_none());
         if device == Device::Touch {
             // Пока семёрка отвечает, плашка просит слушать, а не держать ядро снова.
             let (_, lines) = trip.scene().plate().expect("плашка под пальцем");
@@ -156,6 +187,10 @@ fn a_hold_on_each_device_starts_the_promised_concert() {
         frame(&mut trip, &format!("{label}-song"));
         trip.live(8.2);
         frame(&mut trip, &format!("{label}-eighth"));
+        trip.live(6.);
+        let scene = trip.scene();
+        assert!(scene.world.rainbow.concert.is_none() && scene.world.phantoms.is_empty());
+        assert!(scene.now.card.is_some() && scene.recap_area().is_some());
     }
 }
 

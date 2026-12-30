@@ -18,15 +18,16 @@ const SKY: f64 = 230.;
 const RELAY: Rgba = Rgba::rgb(0.4, 1., 0.8);
 const WARM: Rgba = Rgba::rgb(1., 0.82, 0.5);
 const SILVER: Rgba = Rgba::rgb(0.72, 0.78, 0.94);
-/// Нотка над слушателем всплывает столько секунд и на столько точек.
+/// Нотка у головы слушателя всплывает столько секунд и на столько точек, и всплывает сбоку от него.
 const NOTE: f64 = 2.4;
-const FLOATS: f64 = 10.;
+const FLOATS: f64 = 11.;
+const BESIDE: f64 = 11.;
 /// Нотка: головка, ножка и хвостик.
 const SPRITE: [Rect; 4] = [
-    Rect::new(-2., -2., 3., 2.),
-    Rect::new(0., -7., 1., 5.),
-    Rect::new(1., -7., 2., 1.),
-    Rect::new(2., -6., 1., 2.),
+    Rect::new(-2., -3., 4., 3.),
+    Rect::new(1., -9., 1., 6.),
+    Rect::new(2., -9., 3., 2.),
+    Rect::new(4., -7., 1., 2.),
 ];
 
 impl Concert {
@@ -79,22 +80,28 @@ impl Concert {
         })
     }
 
-    /// Нотки над теми, кто слушает: `heads` — точки над их головами. Всплывают они вразнобой, а в тихом режиме висят.
+    /// Нотки у тех, кто слушает: `heads` — середины их голов. Всплывают они вразнобой, а в тихом режиме висят.
     pub fn draw_notes(&self, canvas: &mut Canvas, calm: bool, heads: impl Iterator<Item = Vec2>) {
         let Some(ink) = self.sounds() else {
             return;
         };
         for (i, head) in heads.enumerate() {
             let turn = (self.time / NOTE + 0.37 * i as f64) % 1.;
-            let (up, aside, light) = if calm {
-                (0.5 * FLOATS, 0., 0.7)
+            let (up, sway, light) = if calm {
+                (0.5 * FLOATS, 0., 0.8)
             } else {
-                let light = (1. - turn).min(4. * turn);
+                let light = (1.6 * (1. - turn)).min(5. * turn).min(1.);
                 (FLOATS * turn, 1.6 * sin(turn * 9.), light)
             };
-            canvas.move_to(head.offset(aside, -up).rounded());
+            let side = if i % 2 == 0 { BESIDE } else { -BESIDE };
+            canvas.move_to(head.offset(side + sway, -up).rounded());
+            let light = light * self.fades();
+            // Обводка: нотку видно и на небе, и на светлом островке рощи.
             for part in SPRITE {
-                canvas.rect(part, ink.alpha(light * self.fades()));
+                canvas.rect(part.grow(1.), INK.alpha(0.6 * light));
+            }
+            for part in SPRITE {
+                canvas.rect(part, ink.alpha(light));
             }
         }
         canvas.move_to(Vec2::default());

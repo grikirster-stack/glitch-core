@@ -8,11 +8,8 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     hero,
     math::Vec2,
-    world::Speech,
+    world::{Phantom, Speech},
 };
-
-/// Искорки чар над ниндзя кончаются на такой высоте от его середины.
-const SPARKS: f64 = 34.;
 
 const ONE: &str = "Держи E у Радужного ядра — отзовётся «{name}»!";
 const MANY: &str = "Держи E у Радужного ядра — новых голосов будет {n}!";
@@ -53,15 +50,20 @@ impl Scene {
         }
     }
 
-    /// Точки над головами тех, кто слушает: теней и заколдованных ниндзя. У ниндзя там ещё и искорки чар.
+    /// Головы тех, кто слушает: теней и заколдованных ниндзя. Мотыльков в стае много, и нотка у них одна на всех.
     fn listeners(&self) -> impl Iterator<Item = Vec2> + '_ {
-        let shades = self.world.phantoms.iter().map(|shade| {
-            let head = shade.size().y() * 0.5;
-            shade.position.offset(0., -head - 6.)
-        });
+        let phantoms = &self.world.phantoms;
+        let leads = move |(i, shade): &(usize, &Phantom)| {
+            let mut others = phantoms[..*i].iter();
+            !shade.flies() || !others.any(|other| other.pack == shade.pack)
+        };
+        let shades = phantoms.iter().enumerate().filter(leads);
+        let shades = shades.map(|(_, shade)| (shade.position, shade.size().y()));
         let ninjas = self.world.ninjas.iter();
         let ninjas = ninjas.filter(|ninja| ninja.is_spelled());
-        shades.chain(ninjas.map(|ninja| ninja.position.offset(0., -SPARKS)))
+        let ninjas = ninjas.map(|ninja| (ninja.position, hero::SIZE.y()));
+        let heads = shades.chain(ninjas);
+        heads.map(|(at, tall)| at.offset(0., -0.5 * tall))
     }
 
     /// Сначала надпись и клавиша, потом позывной: позывной не может превратиться в кнопку стика.

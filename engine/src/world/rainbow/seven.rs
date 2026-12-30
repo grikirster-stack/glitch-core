@@ -181,6 +181,12 @@ impl GameWorld {
         show.filter(|_| !self.bell_only).map(|show| show.at)
     }
 
+    /// Слышно ли песню котику: дела подождут, пока она не кончится.
+    pub(in crate::world) fn hears_song(&self) -> bool {
+        let song = self.song_at();
+        song.is_some_and(|at| at.distance_to(self.hero.position) <= HEARING)
+    }
+
     /// Насколько видны слушатели: допели — и тени тают, пока огоньки улетают к звёздам.
     pub fn listeners(&self) -> f64 {
         let show = self.rainbow.concert.as_ref();
@@ -207,21 +213,20 @@ impl GameWorld {
     /// отозвался — ниндзя уходят, как пришли, в облачке дыма.
     fn free_ninjas(&mut self, has_names: bool) {
         let mut squad = take(&mut self.ninjas);
-        let mut freed = 0;
+        match squad.iter().filter(|ninja| ninja.is_spelled()).count() {
+            _ if !has_names => {}
+            0 => {}
+            1 => self.tell_all("Ниндзя послушал семёрку — и вспомнил своё имя!"),
+            _ => self.tell_all("Ниндзя послушали семёрку — и вспомнили свои имена!"),
+        }
         for ninja in squad.iter_mut().filter(|ninja| ninja.is_spelled()) {
             if has_names {
                 self.remind_name(ninja);
-                freed += 1;
             } else {
                 ninja.vanish(self);
             }
         }
         self.ninjas = squad;
-        match freed {
-            0 => {}
-            1 => self.tell_all("Ниндзя послушал семёрку — и вспомнил своё имя!"),
-            _ => self.tell_all("Ниндзя послушали семёрку — и вспомнили свои имена!"),
-        }
     }
 
     fn stop_choir_light(&mut self) {
