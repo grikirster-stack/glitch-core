@@ -58,7 +58,7 @@ fn pictures_keep_the_bytes_checked_against_godot() {
         }
     }
     for number in 0..3 {
-        flora.vine(&mut canvas, Vec2::default(), 4, number, 0.);
+        flora.vine(&mut canvas, Vec2::default(), (0., 4), number, 0.);
     }
     let images = pictures(&canvas);
     let bytes = images
@@ -158,6 +158,51 @@ fn picked_tree_has_no_fruit_and_petals_stay_off_the_ledge() {
         ..ripe
     };
     assert_eq!((count(ripe).1, count(floating).1), (3, 2));
+}
+
+/// Лианы Мурграда и деревья, что их держат: номер дерева и сдвиг лианы. К норе и островку они висят в двух клетках от
+/// ствола, у дороги в спрятанный Мурград — в одной.
+fn anchors() -> impl Iterator<Item = (Plant, Vec2)> {
+    use PlantKind::*;
+    let trees = [
+        (Sakura, Biome::Meadow),
+        (Spruce, Biome::Snow),
+        (Spruce, Biome::Forest),
+        (Mushroom, Biome::Hell),
+        (Palm, Biome::Bones),
+    ];
+    let places = [(0, -32.), (3, 32.)].into_iter();
+    let places = places.chain((27..30).flat_map(|number| [(number, -16.), (number, 16.)]));
+    let hooks: Vec<_> = places
+        .flat_map(|(number, x)| [(number, Vec2::new(x, -64.)), (number, Vec2::new(x, -80.))])
+        .collect();
+    trees.into_iter().flat_map(move |(kind, biome)| {
+        let hooks = hooks.clone().into_iter();
+        hooks.map(move |(number, hook)| (plant(kind, number, biome), hook))
+    })
+}
+
+#[test]
+fn every_vine_to_murgrad_starts_in_the_crown() {
+    let flora = flora();
+    for (tree, hook) in anchors() {
+        let mut canvas = Canvas::default();
+        let rise = flora.hold(&mut canvas, &tree, hook);
+        let is_leafy = |dx: i32| {
+            let (x, y) = (hook.x + dx as f32 + 0.5, hook.y - rise as f32 + 0.5);
+            let mut inks = canvas.list.iter().filter_map(|draw| draw.ink(x, y));
+            inks.any(|ink| ink.a > 0.5)
+        };
+        assert!((-2..2).any(is_leafy), "{tree:?} {hook:?} {rise}");
+        assert!((-8. ..30.).contains(&rise), "{tree:?} {hook:?} {rise}");
+        // Сакура держит её и так, рисунок у неё прежний.
+        if tree.kind == PlantKind::Sakura {
+            let mut usual = Canvas::default();
+            flora.draw(&mut usual, &tree);
+            assert_eq!(canvas.list, usual.list);
+            assert!(rise == 0. || hook.y < -64., "{tree:?} {hook:?} {rise}");
+        }
+    }
 }
 
 #[test]

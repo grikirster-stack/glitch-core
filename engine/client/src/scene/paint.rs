@@ -44,7 +44,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     volcanic, weather,
     world::{Grave, Phantom, Spot, Work},
-    worldgen::World,
+    worldgen::{Liana, World},
 };
 use std::ops::Range;
 use std::rc::Rc;
@@ -566,6 +566,8 @@ impl Scene {
             self.draw_lit_windows(&mut sketch, frame);
         }
         done(&sketch, Material::Lit);
+        // Деревья, с которых свисают лианы, и на сколько точек выше обычного те начинаются.
+        let mut rises: Vec<(usize, f64)> = Vec::new();
         for (number, plant) in world.plants.iter().enumerate() {
             let root = plant.root;
             let seen = across.contains(&(root.x as i32)) && down.contains(&(root.y as i32));
@@ -590,7 +592,15 @@ impl Scene {
                 time: petals.map_or(0., flora::Petals::time),
             };
             sketch.move_to(root);
-            self.gallery.flora.draw(&mut sketch, &look);
+            let flora = &self.gallery.flora;
+            let mut lianas = world.land.lianas.iter();
+            match lianas.find(|liana| plant.anchor && liana.anchor == Some(number)) {
+                Some(Liana { top, .. }) => {
+                    let hook = Vec2::new((top.x * SIZE + SIZE / 2).into(), (top.y * SIZE).into());
+                    rises.push((number, flora.hold(&mut sketch, &look, hook - root)));
+                }
+                None => flora.draw(&mut sketch, &look),
+            }
             if let Some(squirrel) = self
                 .squirrels
                 .get(&number)
@@ -616,10 +626,12 @@ impl Scene {
             if !across.contains(&x) || hangs.end < top || hangs.start > bottom {
                 continue;
             }
+            let rise = rises.iter().find(|(tree, _)| liana.anchor == Some(*tree));
             for (from, cells) in world.liana_runs(number) {
                 let hook = Vec2::new(x.into(), ((liana.top.y + from) * SIZE).into());
+                let rise = rise.filter(|_| from == 0).map_or(0., |(_, rise)| *rise);
                 let flora = &self.gallery.flora;
-                flora.vine(&mut sketch, hook, cells, number, time);
+                flora.vine(&mut sketch, hook, (rise, cells), number, time);
             }
         }
         self.draw_rocket(&mut sketch);

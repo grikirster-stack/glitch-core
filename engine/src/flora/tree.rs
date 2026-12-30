@@ -97,6 +97,9 @@ pub(super) const SPRUCE_TIERS: Tiers = Tiers {
 };
 /// Шпиль ели над верхним ярусом.
 const SPIRE: i32 = 4;
+/// Рядов в лапе, что держит лиану, и на сколько точек её конец ниже начала.
+pub(super) const PAW: i32 = 9;
+const SAG: i32 = 3;
 
 impl Tree {
     pub const ALL: [Self; 12] = [
@@ -168,6 +171,42 @@ impl Tree {
             half,
             taper,
         }
+    }
+
+    /// Лапа ели от ствола вправо или влево на `reach` точек, под лианой она провисла. Хвоя, снег и зубчики — как у
+    /// ярусов.
+    pub(super) fn paw(self, reach: i32, is_left: bool) -> Image {
+        let is_snowy = self == Self::Spruce;
+        let leaf = if is_snowy { &SPRUCE } else { &FIR };
+        let mut image = Image::new(reach + 3, PAW + SAG);
+        for row in 0..PAW {
+            let t = f64::from(row) / f64::from(PAW);
+            let tooth = if row / 2 % 2 == 0 { 2 } else { 0 };
+            let tip = round(f64::from(reach) * sqrt(1. - t * t)) + tooth;
+            let foot = if row < 3 { 2 } else { 0 };
+            for away in 0..=tip {
+                let x = if is_left { -away } else { away };
+                let across = 0.5 + f64::from(x) / f64::from(2 * reach);
+                let mut tone = ((across * 3.3) as i32 + foot).clamp(0, 5);
+                if noise(x, row, 60) < 0.1 {
+                    tone = (tone + 1).min(5);
+                }
+                if away == tip {
+                    tone = 5;
+                }
+                let mut color = leaf[tone as usize];
+                if is_snowy && (3..=5).contains(&row) && away * 2 > tip {
+                    color = SNOW[if row == 3 { 4 } else { 0 }];
+                }
+                let column = if is_left {
+                    image.width - 1 - away
+                } else {
+                    away
+                };
+                image.set(column, PAW - 1 - row + sag(reach, away), color);
+            }
+        }
+        image
     }
 
     pub(super) fn paint(self, dna: i64) -> Wood {
@@ -777,6 +816,12 @@ impl Tiers {
     fn top(&self) -> i32 {
         GY - self.trunk - (self.count - 1) * self.step - self.height
     }
+}
+
+/// На сколько точек лапа длиной `reach` провисла на таком расстоянии от ствола.
+pub(super) fn sag(reach: i32, away: i32) -> i32 {
+    let part = f64::from(away) / f64::from(reach);
+    round(f64::from(SAG) * part * part).min(SAG)
 }
 
 /// Края ряда вокруг середины картинки.

@@ -51,6 +51,15 @@ impl Image {
         turned
     }
 
+    /// Та же картинка, какой её видно в зеркале.
+    pub fn mirrored(&self) -> Self {
+        let rows = self.pixels.chunks(self.width as usize);
+        Self {
+            pixels: rows.flat_map(|row| row.iter().rev().copied()).collect(),
+            ..*self
+        }
+    }
+
     pub fn get(&self, x: i32, y: i32) -> Rgba {
         self.index(x, y)
             .map_or(Rgba::rgb(0., 0., 0.).alpha(0.), |i| {
