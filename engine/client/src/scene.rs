@@ -253,8 +253,9 @@ pub(crate) struct Scene {
     logbook: Option<Logbook>,
     story: Story,
     journal: Option<Journal>,
-    /// На какой полке журнал закрыли.
+    /// На какой полке журнал закрыли и сколько страниц в нём тогда было: прибавились — он откроется на новой.
     shelf: Shelf,
+    read_pages: usize,
     /// Тетрадь схем и страница, на которой её закрыли.
     schemes: Option<SchemeBook>,
     scheme_page: SchemePage,
@@ -453,6 +454,7 @@ impl Scene {
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             fauna: Fauna::new(&world),
+            read_pages: world.diary.pages().count(),
             world,
             party: None,
             show: Default::default(),
@@ -639,8 +641,12 @@ impl Scene {
         let axis = |middle: f64, frame: i32, (low, high): (i32, i32)| {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
-        let at = self.focus();
         let ((wide, tall), edge) = (self.field(), self.edge());
+        // Полоса станции закрывает низ кадра. Котик тогда стоит на трети от низа того, что над ней.
+        let down = self.strip_top().map_or(0., |top| {
+            f64::from(tall) / 2. - f64::from(top) / self.scale() * 2. / 3.
+        });
+        let at = self.focus().offset(0., down);
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }
@@ -747,6 +753,9 @@ impl Scene {
             Action::Use if self.lookout.is_some() && !self.is_paused() => {
                 self.close_window();
                 self.muted = true;
+            }
+            Action::Use | Action::Jump if self.strip_top().is_some() && !self.is_paused() => {
+                self.press_strip();
             }
             Action::Use if self.has_window() => {
                 self.step_back();
@@ -997,6 +1006,17 @@ impl Scene {
     /// Новости от нескольких событий за один шаг попадают в одну ленту.
     pub(super) fn announce(&mut self, text: String) {
         self.say(&text);
+    }
+
+    /// Радость одного котика, а не всего мира: золотые слова в ленте и фанфара.
+    pub(crate) fn celebrate(&mut self, words: &str) {
+        self.say_with_ink(words, Some(0xffe699));
+        self.cues.push(Cue {
+            sound: Sound::Fanfare,
+            at: None,
+            volume: -6.,
+            pitch: 1.0.into(),
+        });
     }
 
     /// Как подписывать клавиши.

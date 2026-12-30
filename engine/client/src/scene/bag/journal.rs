@@ -2,6 +2,8 @@
 //! найденные записки, [«Находки»](finds), [«Хозяйство»](farm) и [«Мир»](world). Слева список, справа —
 //! страница, которую в нём выбрали.
 //! Сами слова — engine/src/lore, а что уже прочитано — engine/src/world/diary.rs.
+//!
+//! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). Её в Godot нет.
 pub(in crate::scene) mod farm;
 mod finds;
 #[cfg(test)]
@@ -25,7 +27,7 @@ use farm::Part;
 use mur_glitch_core::{
     canvas,
     catalog::Item,
-    lore::{letter_title, note_words, Page, Tales, LETTER_COUNT, PARTS, ROLES},
+    lore::{letter_title, note_words, Page, Tales, CHAPTERS, LETTER_COUNT, PARTS, ROLES},
     math::Vec2,
     telescope,
     terrain::{Biome, Lands},
@@ -86,6 +88,10 @@ impl Shelf {
 
 /// Строка «Кто есть кто» — последняя в списке писем.
 const CREW: usize = LETTER_COUNT as usize;
+/// Строка «История» стоит над главами, а номер у неё — за последней из них.
+const TALE: usize = CHAPTERS as usize;
+/// Ниже списка до края окна остаётся столько точек.
+const FLOOR: i32 = 4;
 
 /// Что нажимают в журнале.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -93,7 +99,7 @@ enum Spot {
     Shelf(Shelf),
     /// Тетрадь схем — отдельное окно (`bag/schemes.rs`).
     Schemes,
-    /// Глава или письмо из списка, вещь из находок, строка доски хозяйства.
+    /// Глава, письмо или история из списка, вещь из находок, строка доски хозяйства.
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
@@ -147,10 +153,21 @@ impl Drag {
     }
 }
 
+/// Строка списка слева.
+struct Row {
+    /// Что она открывает: номер главы или письма, [`TALE`] или [`CREW`].
+    id: usize,
+    words: String,
+    /// Есть ли что по ней читать.
+    is_open: bool,
+}
+
 impl Journal {
-    /// Открывается на том, что прочли последним. Тексты семёрки — на языке игрока.
-    fn new(world: &GameWorld, lang: Lang) -> Self {
-        let last = world.diary.pages().next_back();
+    /// Прибавились страницы — открывается на той, что прочли последней, а нового нет — на истории. Тексты семёрки — на
+    /// языке игрока.
+    fn new(world: &GameWorld, lang: Lang, is_news: bool) -> Self {
+        let is_tale = !is_news && !world.story_page().is_empty();
+        let last = world.diary.pages().next_back().filter(|_| !is_tale);
         let mut journal = Self {
             tales: world.tales_in(lang.tongue()),
             shelf: match last {
@@ -164,6 +181,9 @@ impl Journal {
             told: None,
         };
         journal.choose_last(world);
+        if is_tale {
+            journal.row = Some(TALE);
+        }
         journal
     }
 
@@ -182,7 +202,8 @@ impl Journal {
         (first, farm::whole(lines, first..last))
     }
 
-    /// Выбрать на этой полке то, что прочли последним, а в находках — вещь из лапы.
+    /// Выбрать на этой полке то, что прочли последним, а в находках — вещь из лапы. Глав ещё не читали — на виду
+    /// история.
     fn choose_last(&mut self, world: &GameWorld) {
         let shelf = self.shelf;
         self.first = 0;
@@ -194,6 +215,9 @@ impl Journal {
                 _ => None,
             }),
         };
+        if shelf == Shelf::Diary && self.row.is_none() && !world.story_page().is_empty() {
+            self.row = Some(TALE);
+        }
     }
 }
 
@@ -382,9 +406,13 @@ impl Plan {
         }
     }
 
-    fn row(&self, row: usize) -> Area {
+    /// Строка списка на этом месте, а всего их столько. Все не влезли — они ниже и стоят теснее.
+    fn row(&self, place: usize, count: usize) -> Area {
         let Area(x, y, wide, tall) = self.row;
-        Area(x, y + row as i32 * self.step, wide, tall)
+        let gap = self.step - tall;
+        let room = self.frame.1 + self.frame.3 - FLOOR - y + gap;
+        let step = self.step.min(room / count as i32);
+        Area(x, y + place as i32 * step, wide, step - gap)
     }
 
     /// Букв в строке списка. После последней пробела нет.
@@ -421,8 +449,10 @@ impl Scene {
         }
         self.resume();
         self.end_touch();
-        self.journal = Some(Journal::new(&self.world, self.lang));
-        // Остальные полки открываются снова, а дневник — на том, что прочли последним.
+        let read = self.world.diary.pages().count();
+        let is_news = std::mem::replace(&mut self.read_pages, read) != read;
+        self.journal = Some(Journal::new(&self.world, self.lang, is_news));
+        // Остальные полки открываются снова, а дневник — на новой странице или на истории.
         if matches!(self.shelf, Shelf::Finds | Shelf::Farm | Shelf::World) {
             self.open_shelf(self.shelf);
         }
@@ -443,11 +473,23 @@ impl Scene {
         }
     }
 
-    /// Строки списка и есть ли что по ним читать.
-    fn journal_rows(&self, journal: &Journal) -> Vec<(String, bool)> {
+    /// Журнал на странице истории.
+    pub(in crate::scene) fn open_tale(&mut self) {
+        self.shelf = Shelf::Diary;
+        self.open_journal();
+        if let Some(journal) = &mut self.journal {
+            (journal.shelf, journal.row) = (Shelf::Diary, Some(TALE));
+        }
+    }
+
+    /// Строки списка.
+    fn journal_rows(&self, journal: &Journal) -> Vec<Row> {
         let diary = &self.world.diary;
+        let row = |id, words, is_open| Row { id, words, is_open };
         match journal.shelf {
             Shelf::Diary => {
+                let has_tale = !self.world.story_page().is_empty();
+                let tale = has_tale.then(|| row(TALE, self.lang.text("История").into(), true));
                 let chapters = (0..).zip(&journal.tales.chapters);
                 let chapters = chapters.map(|(i, chapter)| {
                     let is_read = diary.has(Page::Chapter(i));
@@ -456,22 +498,23 @@ impl Scene {
                     } else {
                         LOCKED
                     };
-                    (format!("{}. {title}", i + 1), is_read)
+                    row(i.into(), format!("{}. {title}", i + 1), is_read)
                 });
-                chapters.collect()
+                tale.into_iter().chain(chapters).collect()
             }
             Shelf::Letters => {
                 let lands = (0..LETTER_COUNT).map(|land| {
                     let place = land_word(self.lang, land);
-                    match diary.parts(land) {
+                    let (words, is_open) = match diary.parts(land) {
                         0 => (format!("{place} · {LOCKED}"), false),
                         // Автор уже отозвался у ядра: вместо счёта — его звёздочка.
-                        _ if self.world.letter_star(land).is_some() => (place.into(), true),
+                        _ if self.world.letter_star(land).is_some() => (place, true),
                         found => (format!("{place} · {found}/{PARTS}"), true),
-                    }
+                    };
+                    row(land.into(), words, is_open)
                 });
                 let crew = self.lang.text("Кто есть кто");
-                lands.chain([(crew.into(), true)]).collect()
+                lands.chain([row(CREW, crew.into(), true)]).collect()
             }
             Shelf::Notes | Shelf::Finds | Shelf::Farm | Shelf::World => Vec::new(),
         }
@@ -487,6 +530,7 @@ impl Scene {
         };
         let (diary, tales) = (&self.world.diary, &journal.tales);
         match (journal.shelf, journal.row) {
+            (Shelf::Diary, Some(TALE)) => self.lay_tale(&mut leaf),
             (Shelf::Diary, Some(row)) => {
                 let chapter = &tales.chapters[row];
                 let who = self.signature(tales, chapter.author);
@@ -537,6 +581,35 @@ impl Scene {
             (Shelf::World, _) => self.lay_world(&mut leaf),
         }
         leaf.lines
+    }
+
+    /// Страница истории: что делать сейчас, а ниже — главы, которые уже позади.
+    fn lay_tale(&self, leaf: &mut Leaf) {
+        leaf.say("История «Отзовись!»", GOLD);
+        leaf.gap();
+        let mut past = Vec::new();
+        for act in self.world.story_page() {
+            if act.todos.is_empty() {
+                past.push(act.title);
+                continue;
+            }
+            let title = match act.count {
+                Some((done, all)) => format!("{} · {done}/{all}", act.title),
+                None => act.title.into(),
+            };
+            leaf.say(&title, HEAD);
+            for todo in act.todos {
+                leaf.inset(&format!("→ {}", todo.text), STEP);
+                leaf.inset(&todo.detail, FACT);
+            }
+            leaf.gap();
+        }
+        if !past.is_empty() {
+            leaf.say("Уже позади", DIM);
+        }
+        for title in past {
+            leaf.inset(&format!("✓ {title}"), DIM);
+        }
     }
 
     /// Подпись автора: кличка, фамилия и роль на языке игрока.
@@ -606,8 +679,9 @@ impl Scene {
         let plan = self.shelves();
         let mut spots = plan.tabs(self.lang).0;
         let rows = self.journal_rows(journal);
-        let rows = rows.iter().enumerate().filter(|(_, (_, is_open))| *is_open);
-        spots.extend(rows.map(|(i, _)| (Spot::Row(i), plan.row(i))));
+        let count = rows.len();
+        let rows = rows.iter().enumerate().filter(|(_, row)| row.is_open);
+        spots.extend(rows.map(|(i, row)| (Spot::Row(row.id), plan.row(i, count))));
         if journal.shelf == Shelf::Finds {
             let cells = self.find_cells(journal).into_iter();
             spots.extend(cells.map(|(i, area)| (Spot::Row(i), area)));
@@ -812,6 +886,7 @@ impl Scene {
                 Shelf::Finds => "Журнал котика",
                 Shelf::Farm => "Доска хозяйства",
                 Shelf::World => "Хроника мира",
+                Shelf::Diary if journal.row == Some(TALE) => "Журнал котика",
                 _ => "Дневник Первой семёрки",
             };
             canvas.label(x + 8, y + 10, 1, self.lang.text(title), crate::title::MINT);
@@ -837,22 +912,26 @@ impl Scene {
         let mouse = self.cursor();
         let is_hot = |area: Area| self.is_hot() && area.holds(mouse);
         let rows = self.journal_rows(journal);
-        for (i, (words, is_open)) in rows.iter().enumerate() {
-            let area = plan.row(i);
+        for (i, row) in rows.iter().enumerate() {
+            let area = plan.row(i, rows.len());
             let Area(x, y, _, tall) = area;
             self.draw_list_row(
                 canvas,
                 area,
-                journal.row == Some(i),
-                *is_open && is_hot(area),
+                journal.row == Some(row.id),
+                row.is_open && is_hot(area),
             );
-            let ink = if *is_open { TEXT } else { DIM };
+            let ink = match row.id {
+                TALE if journal.shelf == Shelf::Diary => GOLD,
+                _ if row.is_open => TEXT,
+                _ => DIM,
+            };
             let line = y + (tall - 7 * plan.big) / 2;
             canvas.label(
                 x + 6,
                 line,
                 plan.big,
-                &text::cut_words(words, plan.letters()),
+                &text::cut_words(&row.words, plan.letters()),
                 ink,
             );
         }
@@ -910,7 +989,7 @@ impl Scene {
         let mut sketch = canvas::Canvas::default();
         for land in 0..LETTER_COUNT {
             if let Some(tone) = self.world.letter_star(land) {
-                let Area(x, y, wide, tall) = plan.row(land.into());
+                let Area(x, y, wide, tall) = plan.row(land.into(), CREW + 1);
                 let (right, arm) = (STAR.0 * plan.big, STAR.1 * plan.big);
                 let at = Vec2::new((x + wide - right).into(), (y + tall / 2).into());
                 telescope::star(&mut sketch, at, tone, arm.into(), 1.);

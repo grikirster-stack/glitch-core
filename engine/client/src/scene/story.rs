@@ -18,13 +18,13 @@ use crate::{
     text::{self, wrap},
 };
 use mur_glitch_core::{
-    campaign::{props, scenery, Chapter, Station},
+    campaign::{props, scenery, Chapter},
     canvas::{self, Rect},
     cat::{self, Mood, Outfit},
     math::Vec2,
     rocket::Hold,
     worker,
-    world::{look_of, Deed, Warning},
+    world::{look_of, name_of, Deed, Warning},
 };
 
 /// Котики в пути: за шаг в пиксель лапки проходят такую долю круга, а стоят они на столько пикселей выше
@@ -47,14 +47,6 @@ pub(super) struct Story {
     pub answer: Option<Answer>,
     /// Где котики в пути были шаг назад, куда смотрят и как переставляют лапки.
     party: Vec<(f64, i32, f64)>,
-}
-
-fn name(station: Station) -> &'static str {
-    match station {
-        Station::Ember => "Уголёк",
-        Station::Iva => "Ива",
-        _ => "Тиша",
-    }
 }
 
 impl Scene {
@@ -107,8 +99,8 @@ impl Scene {
             worker::shadow(sketch);
             let pose = pose(facing, stride, age + cat.station as i32 as f64);
             cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
-            if cat.is_led {
-                draw_name(sketch, &self.lang.shout(self.lang.text(name(cat.station))));
+            if let Some(name) = name_of(cat.station).filter(|_| cat.is_led) {
+                draw_name(sketch, &self.lang.shout(self.lang.text(name)));
             }
         }
         sketch.move_to(Vec2::default());
@@ -116,7 +108,8 @@ impl Scene {
 
     /// Стрелки «иди сюда». На имя, метку и облачко того, кто стоит у станции, они не ложатся.
     pub(super) fn draw_pins(&self, sketch: &mut canvas::Canvas, frame: Rect) {
-        if !self.world.is_story() {
+        // К станции, у которой открыта полоса, уже пришли.
+        if !self.world.is_story() || self.strip_top().is_some() {
             return;
         }
         let busy = self.headrooms(frame);

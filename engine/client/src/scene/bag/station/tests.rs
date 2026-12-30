@@ -72,16 +72,18 @@ fn every_window_fits_and_its_words_never_push_the_buttons() {
             let scene = trip.scene();
             for stop in stops(chapter) {
                 scene.open_station(stop);
-                let (sheet, station) = (scene.bench(), scene.station.as_ref().unwrap());
-                let places = scene.station_places(station).unwrap();
+                let station = scene.station.as_ref().unwrap();
+                let (sheet, places) = (station.sheet, scene.station_places(station).unwrap());
                 let least = if scene.phone { 32 } else { 18 };
-                let mut areas = vec![places.picture, sheet.close];
+                let mut areas = vec![places.picture];
+                areas.extend(sheet.close);
                 for (_, area) in &places.buttons {
                     assert!(area.3 >= least && area.2 >= 70, "{stop:?} {area:?}");
                     areas.push(*area);
                 }
                 let (Area(x, y, wide, tall), room) = (sheet.frame, places.picture.3);
-                assert!(room >= 120, "{stop:?}: рисунку мало места, {room}");
+                let enough = if sheet.beside.is_some() { 100 } else { 120 };
+                assert!(room >= enough, "{stop:?}: рисунку мало места, {room}");
                 for (i, area) in areas.iter().enumerate() {
                     let Area(left, top, w, h) = *area;
                     let is_inside =
@@ -156,6 +158,56 @@ fn keys_open_the_window_walk_the_map_and_close_it() {
     assert!(trip.has(Place::Ryzh) && trip.scene().station.is_none());
 }
 
+/// Полосу открывает и закрывает одна и та же E: «Понятно!» — и дело сделано.
+#[test]
+fn the_key_that_opens_a_strip_presses_its_button() {
+    for leave in [Action::Use, Action::Jump, Action::Close] {
+        let mut trip = Trip::new(&format!("hears-{leave:?}"), Hand::Keys);
+        trip.app.begin_flight(Chapter::Postcard);
+        trip.come(Place::Table);
+        trip.press(Action::Use);
+        trip.live(0.1);
+        // Второе нажатие подряд слов не проглотит.
+        trip.press(Action::Use);
+        assert!(trip.scene().station.is_some() && !trip.has(Place::Table));
+        trip.live(1.);
+        let scene = trip.scene();
+        let here = scene.world.hero.position;
+        let (_, paws) = scene.onto((here.x() as i32, here.y() as i32 + 12));
+        let top = scene.strip_top().unwrap();
+        assert!((top / 2..top).contains(&paws), "котик над полосой: {paws} из {top}");
+        // Что Бабушка сказала, то услышано, как бы разговор ни закончили.
+        trip.press(leave);
+        trip.live(0.1);
+        assert!(trip.has(Place::Table) && trip.scene().station.is_none());
+        assert!(!trip.scene().is_paused());
+    }
+
+    // От прибора можно и отойти, а сделать дело — та же E.
+    let mut trip = Trip::new("shutter", Hand::Keys);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.skip_to(0, &[Place::Table]);
+    trip.come(Place::Shutter);
+    for (leave, is_done) in [(Action::Close, false), (Action::Use, true)] {
+        trip.press(Action::Use);
+        trip.live(1.);
+        assert!(trip.scene().strip_top().is_some());
+        trip.press(leave);
+        trip.live(0.1);
+        assert_eq!(trip.has(Place::Shutter), is_done);
+        assert!(trip.scene().station.is_none());
+    }
+
+    // И у геймпада та же X.
+    trip.app.begin_flight(Chapter::Radio);
+    trip.come(Place::Ryzh);
+    trip.push(Pad::X);
+    trip.live(1.);
+    assert!(trip.scene().station.is_some());
+    trip.push(Pad::X);
+    assert!(trip.has(Place::Ryzh) && trip.scene().station.is_none());
+}
+
 #[test]
 fn a_gamepad_drives_the_telescope_without_a_frame() {
     let mut trip = Trip::new("pad", Hand::Keys);
@@ -213,8 +265,8 @@ fn a_finger_presses_buttons_and_misses_do_nothing() {
     assert!(trip.has(Place::Puddle) && trip.scene().station.is_none());
 
     trip.scene().open_station(Stop::Station(Place::Roof));
-    let close = trip.scene().bench().close.middle();
-    trip.tap(close);
+    let sheet = trip.scene().station.as_ref().unwrap().sheet;
+    trip.tap(sheet.close.unwrap().middle());
     assert!(trip.scene().station.is_none());
 }
 
@@ -249,6 +301,40 @@ fn the_logbook_replaces_the_journal_and_turns_its_pages() {
     assert!(trip.scene().logbook.is_some() && !trip.scene().is_paused());
 }
 
+/// Окна всех станций на каждом языке и за каждым экраном: по-русски в них ничего не осталось, надписи целиком видны и не
+/// налезают друг на друга.
+#[test]
+fn every_window_reads_well_on_every_screen() {
+    use crate::scene::tests::{
+        language::LANGUAGES,
+        proof::{hush, seats, Proof},
+    };
+    let seats = seats();
+    let mut proof = Proof::new("station");
+    let mut trip = Trip::new("reads", Hand::Keys);
+    for (turn, code) in ["ru"].into_iter().chain(LANGUAGES).enumerate() {
+        trip.app.profile.language = code.into();
+        for chapter in Chapter::ALL {
+            trip.app.begin_flight(chapter);
+            let scene = trip.scene();
+            for (seat, &(screen, home, device)) in seats.iter().enumerate() {
+                scene.fit(screen.frame(), home);
+                scene.play_with(device);
+                hush(scene);
+                for (number, stop) in stops(chapter).into_iter().enumerate() {
+                    // Станций много: на каждом следующем языке её читаем на следующем экране.
+                    if turn > 0 && (number + turn) % seats.len() != seat {
+                        continue;
+                    }
+                    scene.open_station(stop);
+                    proof.read(scene, &format!("{}-{number:02}", chapter.number()));
+                }
+            }
+        }
+    }
+    proof.done();
+}
+
 /// Окна всех станций на каждом языке: слова, кнопка и заголовок переведены, а рисунок и кнопки
 /// по-прежнему помещаются.
 #[test]
@@ -265,10 +351,11 @@ fn every_window_fits_in_every_language() {
             let scene = trip.scene();
             for stop in stops(chapter) {
                 scene.open_station(stop);
-                let (sheet, station) = (scene.bench(), scene.station.as_ref().unwrap());
-                let places = scene.station_places(station).unwrap();
+                let station = scene.station.as_ref().unwrap();
+                let (sheet, places) = (station.sheet, scene.station_places(station).unwrap());
+                let enough = if sheet.beside.is_some() { 100 } else { 120 };
                 assert!(
-                    places.picture.3 >= 120,
+                    places.picture.3 >= enough,
                     "{code} {stop:?}: {:?}",
                     places.picture
                 );
@@ -306,10 +393,7 @@ fn every_answer_of_every_window_is_translated() {
         line.chars()
             .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
     };
-    let mut said = BTreeSet::from([
-        " Можно стрелками на клавиатуре.".to_owned(),
-        " · Можно стрелками на клавиатуре".to_owned(),
-    ]);
+    let mut said = BTreeSet::from([" · Можно стрелками на клавиатуре".to_owned()]);
     let mut known: Vec<(Device, Vec<Dial>)> = Vec::new();
     let mut trip = Trip::new("answers", Hand::Keys);
     for chapter in Chapter::ALL {

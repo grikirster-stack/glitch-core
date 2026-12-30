@@ -448,6 +448,7 @@ impl Scene {
         if self.fold_answers() || self.fold_clockwork() || self.fold_schemes() {
             return;
         }
+        self.heed_talk();
         let list = self.sample.take_if(|sample| sample.is_over_box());
         if list.is_none() {
             self.close_window();
