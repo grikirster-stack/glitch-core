@@ -301,6 +301,7 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     assert!(all.home.world.players() == 1 && all.home.world.seat_of(uid).is_none());
     assert!(all.snow.world.seat_of(uid).is_some());
     assert!(said(&mut all.cat, "Посадка! Это мир «Космосклон»."));
+    assert!(said(&mut all.cat, "Старт на верхнем правом краю карты."));
     assert!(said(&mut all.cat, "Рюкзак тут свой"));
     // Остальным о ней сказал мир, а хроника это запомнила.
     let story = all.snow.world.chronicle.pages("", true).next().unwrap().1;

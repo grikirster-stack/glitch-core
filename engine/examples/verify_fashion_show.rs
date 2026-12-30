@@ -1,10 +1,14 @@
 //! Показ в Мурграде и награды за него по tools/fashion_show_reference.gd.
 use mur_glitch_core::{
-    atelier::show::{
-        praise, shown_name, thanks_note, wears, world_note, Score, Show, MIN_CELLS, SEE,
-    },
+    atelier::show::{praise, thanks_note, wears, world_note, Score, Show, MIN_CELLS, SEE},
     godot::{ConfigFile, Variant},
+    world::NPCS,
 };
+
+/// Номер вне списка — первый или последний житель.
+fn shown_name(index: i64) -> &'static str {
+    NPCS[index.clamp(0, NPCS.len() as i64 - 1) as usize].name
+}
 
 fn samples(data: &Variant) {
     assert_eq!(MIN_CELLS as i64, data.int("min_cells", -1));

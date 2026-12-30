@@ -20,7 +20,7 @@ use mur_glitch_core::{
     inventory::Stack,
     skills::{Perk, Skill},
     sound::{Cue, Sound},
-    world::{work::words::plural, Command, GiftNews, Unready, GIFT_LIFE, NPCS, STEP},
+    world::{work::words::plural, Command, GiftNews, Unready, GIFT_LIFE, STEP},
 };
 
 /// Столько секунд котик стоит спокойно, прежде чем окно подарка откроется само.
@@ -102,7 +102,7 @@ impl Scene {
                 );
                 text += &format!(" · {trips}");
             }
-            let teacher = lang.text(NPCS[skill.teacher()].name);
+            let teacher = lang.text(self.world.npc_name(skill.teacher()));
             let card = Card {
                 name: lang.text(skill.name()),
                 stars: Some(level),

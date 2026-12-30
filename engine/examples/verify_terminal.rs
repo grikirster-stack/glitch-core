@@ -147,7 +147,7 @@ fn write_in(tales: &Tales, lore: &Lore, tongue: &dyn Tongue) -> Vec<String> {
     let mut lines = Vec::new();
     for (i, chapter) in tales.chapters.iter().enumerate() {
         lines.extend([
-            tongue.word(chapter.title).into_owned(),
+            tongue.word(&chapter.title).into_owned(),
             chapter.text.clone(),
         ]);
         lines.extend([
@@ -237,7 +237,11 @@ fn write(tales: &Tales, lore: &Lore) -> Vec<String> {
     let mut lines = Vec::new();
     for (i, chapter) in tales.chapters.iter().enumerate() {
         let author = tales.crew()[chapter.author].name;
-        lines.extend([chapter.title.into(), chapter.text.clone(), author.into()]);
+        lines.extend([
+            chapter.title.to_string(),
+            chapter.text.clone(),
+            author.into(),
+        ]);
         lines.extend([chapter.place.clone(), lore.terminal_place(i).into()]);
     }
     for land in 0..LETTER_COUNT {

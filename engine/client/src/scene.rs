@@ -1029,8 +1029,14 @@ impl Scene {
         self.arrange_notes();
     }
 
-    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре.
+    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
+    /// автор, и тогда больше ничего.
     pub fn introduce(&mut self, about: Vec<String>) {
+        if let Some((title, told)) = self.world.host_intro() {
+            let (title, told) = (format!("Мир «{title}»"), told.to_vec());
+            self.say_with_ink(&title, Some(0xffe68c));
+            return told.iter().for_each(|line| self.say(line));
+        }
         if self.world.one_life().is_some() {
             self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
         }

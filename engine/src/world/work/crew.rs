@@ -554,7 +554,7 @@ impl GameWorld {
         self.hear_place(i, Sound::CatMeow, -8., 1.2);
     }
 
-    /// Имя, которого нет ни у одного работника хозяина. Имя жителя деревни достаётся последним:
+    /// Имя, которого нет ни у одного работника хозяина. Имя жителя деревни или соседа достаётся последним:
     /// по Мурграду ходили бы два Уголька, разведчик и грузчик.
     fn free_name(&self, seed: i64) -> i64 {
         let ours = self
@@ -570,7 +570,7 @@ impl GameWorld {
             .map(name)
             .filter(|&name| !taken.contains(&(name as u8)))
             .collect();
-        let stranger = free.iter().find(|&&name| !words::is_villager(name));
+        let stranger = free.iter().find(|&&name| !self.is_known_name(name));
         stranger.or(free.first()).copied().unwrap_or(name(0))
     }
 

@@ -9,8 +9,32 @@ use alloc::{string::String, vec::Vec};
 
 /// Ключ и имя блока не длиннее (`WorldPack._slug`, `_str`).
 const LETTERS: usize = 32;
-/// Где генератор может рассыпать такие блоки (`WorldPack.WHERE_OK`).
-const SCATTERED: [&str; 4] = ["surface", "ground", "cave", "deep"];
+/// Как часто генератор рассыпает свой блок, если автор не сказал, и чаще не бывает.
+const CHANCE: (f64, f64) = (0.02, 0.3);
+
+/// Где генератор рассыпает свой блок (`WorldPack.WHERE_OK`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+pub enum Spot {
+    /// На траве, как кочки.
+    Surface,
+    /// Пятнами вместо самой травы.
+    Ground,
+    /// Жилами на средней глубине и у самой лавы.
+    Cave,
+    Deep,
+}
+
+impl Spot {
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "surface" => Self::Surface,
+            "ground" => Self::Ground,
+            "cave" => Self::Cave,
+            "deep" => Self::Deep,
+            _ => return None,
+        })
+    }
+}
 
 /// Свой блок. Порядок в файле — номер слота.
 #[derive(Clone, Debug, PartialEq, State)]
@@ -24,6 +48,8 @@ pub struct PackBlock {
     pub bouncy: bool,
     pub slippery: bool,
     pub style: Style,
+    /// Где его рассыпает генератор и как часто. `None` — нигде, его только ставят.
+    pub spread: Option<(Spot, f64)>,
 }
 
 /// Ключ латиницей: пробел и дефис становятся подчёркиванием, остальное выпадает.
@@ -38,15 +64,17 @@ fn slug(text: &str) -> String {
 }
 
 impl PackBlock {
-    /// `None` — у блока нет ключа или цвета либо его рассыпает генератор, а он этого пока не умеет.
+    /// `None` — у блока нет ключа или цвета.
     fn read(saved: &Variant) -> Option<Self> {
         let key = slug(saved.text("key", ""));
-        let place = saved
-            .get("gen")
-            .map_or("", |spread| spread.text("where", ""));
-        if key.is_empty() || SCATTERED.contains(&place) {
+        if key.is_empty() {
             return None;
         }
+        let spread = saved.get("gen").and_then(|spread| {
+            let (usual, most) = CHANCE;
+            let chance = spread.float("chance", usual).clamp(0., most);
+            Some((Spot::named(spread.text("where", ""))?, chance))
+        });
         let colors = saved.list("colors").iter();
         let mut colors = colors.filter_map(|color| Rgba::named(color.as_str()?));
         let base = colors.next()?;
@@ -64,6 +92,7 @@ impl PackBlock {
                 pattern: Pattern::named(saved.text("pattern", "")),
                 colors: [base, shade, shine],
             },
+            spread,
             key,
         })
     }

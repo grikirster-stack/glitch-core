@@ -91,6 +91,7 @@ macro_rules! own {
             schemes: _,
             host_cards: _,
             rules: _,
+            tale: _,
             city: _,
             chronicle: _,
             print: _,

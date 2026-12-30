@@ -83,7 +83,7 @@ impl Scene {
             self.show.gain.add(1);
             let count = self.show.shown.seen_on(day);
             self.say_with_ink(
-                &show::thanks_note(show::shown_name(npc as i64), count, all),
+                &show::thanks_note(self.world.npc_name(npc), count, all),
                 Some(0xffd9f2),
             );
             if count >= all {

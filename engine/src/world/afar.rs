@@ -344,10 +344,7 @@ impl GameWorld {
 
     /// Навыки и подарки вместе с правилами мира и причудой звезды.
     pub(super) fn quirky(&self, traits: Traits) -> Traits {
-        let traits = Traits {
-            world_fall_damage: self.rules().fall,
-            ..traits
-        };
+        let traits = self.rules().change(traits);
         let name = self.star_name();
         name.map_or(traits, |name| name.quirk().change(traits))
     }

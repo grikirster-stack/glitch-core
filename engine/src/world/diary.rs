@@ -9,7 +9,7 @@ use crate::{
     catalog::{balance::BLACK_BOX_CRYSTALS, Item},
     godot::Variant,
     inventory::Stack,
-    lore::{letter_title, note_words, Page, Tales, Tongue, LETTER_COUNT, PARTS},
+    lore::{letter_title, note_words, Page, Tales, Tongue, LETTER_COUNT, PARTS, RUSSIAN},
     state::State,
     terrain::Biome,
 };
@@ -112,14 +112,23 @@ impl Diary {
 }
 
 impl GameWorld {
-    /// Тексты дневника, писем и записок этой игры.
+    /// Тексты дневника, писем и записок этой игры. Главы, которые написал автор мира, стоят на месте обычных.
     pub fn tales(&self) -> Tales {
-        Tales::new(self.home)
+        self.tales_in(&RUSSIAN)
     }
 
     /// Они же на языке игрока.
     pub fn tales_in(&self, tongue: &'static dyn Tongue) -> Tales {
-        Tales::new_in(self.home, tongue)
+        let mut tales = Tales::new_in(self.home, tongue);
+        for (chapter, (title, text)) in tales.chapters.iter_mut().zip(self.host_chapters()) {
+            if !title.is_empty() {
+                chapter.title = title.clone().into();
+            }
+            if !text.is_empty() {
+                chapter.text = tongue.word(text).into_owned();
+            }
+        }
+        tales
     }
 
     /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте, на звезде и в игре,
@@ -173,7 +182,7 @@ impl GameWorld {
         self.diary.read.push(page.number());
         let words = match page {
             Page::Chapter(chapter) => {
-                let title = self.tales().chapters[usize::from(chapter)].title;
+                let title = &self.tales().chapters[usize::from(chapter)].title;
                 format!("Журнал: глава «{title}» (J)")
             }
             Page::Letter { land, .. } if self.diary.is_whole(land) => {

@@ -17,7 +17,7 @@ mod tables;
 
 pub use ids::Machine;
 pub(crate) use pack::Names;
-pub use pack::PackBlock;
+pub use pack::{PackBlock, Spot};
 
 use crate::{art::Style, state::State, terrain::Biome};
 use alloc::vec::Vec;
@@ -253,6 +253,22 @@ impl Recipe {
     }
 }
 
+/// Пишем только рецепты из файла мира, а они открыты сразу. Обычные есть в каждом каталоге.
+impl State for Recipe {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.out.write(out);
+        self.amount.write(out);
+        self.inputs().to_vec().write(out);
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        let (out, amount) = (Item::read(input)?, u16::read(input)?);
+        let inputs = Vec::<(Item, u16)>::read(input)?;
+        let fits = inputs.len() <= Self::MAX_INPUTS;
+        fits.then(|| Self::new(out, amount, &inputs, Reveal::Always))
+    }
+}
+
 /// Раздел списка рецептов: для чего вещь, а не из чего она сделана.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Section {
@@ -398,13 +414,15 @@ impl State for Catalog {
     fn write(&self, out: &mut Vec<u8>) {
         self.biome.write(out);
         self.blocks.write(out);
+        self.recipes[tables::RECIPES.len()..].to_vec().write(out);
         self.has_guests.write(out);
     }
 
     fn read(input: &mut &[u8]) -> Option<Self> {
         let biome = Biome::read(input)?;
         let blocks = Vec::<PackBlock>::read(input)?;
-        let mut catalog = Self::with_pack(biome, &blocks, &[]);
+        let recipes = Vec::<Recipe>::read(input)?;
+        let mut catalog = Self::with_pack(biome, &blocks, &recipes);
         catalog.has_guests = bool::read(input)?;
         (catalog.blocks.len() == blocks.len()).then_some(catalog)
     }
@@ -440,8 +458,13 @@ impl Catalog {
             item.legacy = false;
             catalog.blocks.push(block.clone());
         }
-        catalog.recipes.extend_from_slice(recipes);
+        catalog.add_recipes(recipes);
         catalog
+    }
+
+    /// Рецепты хозяина мира: они идут за обычными.
+    pub(crate) fn add_recipes(&mut self, recipes: &[Recipe]) {
+        self.recipes.extend_from_slice(recipes);
     }
 
     /// Как рисовать свои блоки этого мира, по слотам.

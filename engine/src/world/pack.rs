@@ -3,18 +3,24 @@
 //! Ровная площадка мастерской — один конкретный текст Creative.canvas_text. Файл хранит JSON.stringify с сортировкой
 //! ключей. Могут отличаться три переводные строки и край, в котором начинали.
 //!
-//! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом и блоками, а в файле ещё рассказ о нём,
-//! постройки и сосед ([`super::keeper`]). Мир со своими рецептами или жителями не открываем: без них он был бы другим.
-//! С файлом сервер и поднимают ([`WorldFile`]): новый мир строится по нему, а живому он заменяет прежнюю копию.
+//! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом, блоками и рецептами, а в файле ещё рассказ
+//! о нём и жители ([`tale`]), постройки и сосед ([`super::keeper`]). С файлом сервер и поднимают ([`WorldFile`]): новый мир
+//! строится по нему, а живому он заменяет прежнюю копию.
+mod tale;
+
+pub(super) use tale::Tale;
+
 use super::{building, cell, Biome, Error, GameWorld, Player, Variant, World};
 use crate::{
-    catalog::{Item, Machine as Kind, Names, PackBlock},
+    catalog::{Item, Machine as Kind, Names, PackBlock, Recipe, Reveal},
     cells::Cells,
     clockwork::{cards::Card, Tape},
+    hero::Traits,
     inventory::Stack,
     legacy_save::LegacySave,
     sky::Dome,
     state::State,
+    terrain::{Relief, ORES},
     weather::Mode,
     worldgen::{
         town::{cut, stacks, Builds},
@@ -35,12 +41,14 @@ pub(super) enum Pack {
     Town(Box<Town>),
 }
 
-/// Мир сервера: какая в нём земля, какие правила и какие перфокарты оставил хозяин.
+/// Мир сервера: какая в нём земля, какие правила, что хозяин о нём рассказал и какие оставил перфокарты и рецепты.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Town {
     pub shape: Shape,
-    pub rules: Rules,
-    pub cards: Vec<Card>,
+    rules: Rules,
+    cards: Vec<Card>,
+    recipes: Vec<Recipe>,
+    tale: Tale,
 }
 
 /// Чего бояться в этом мире и как в нём идёт время. Обычный мир — [`Rules::default`].
@@ -52,6 +60,13 @@ pub struct Rules {
     pub danger: f64,
     /// Во сколько раз больнее падать.
     pub fall: f64,
+    /// Во сколько раз всё тяжелее, выше прыжок, быстрее зреют плоды и копится усталость. Ноль — не устают вовсе.
+    pub gravity: f64,
+    pub jump: f64,
+    pub regrow: f64,
+    pub weariness: f64,
+    /// Дарит ли рассвет подарки.
+    pub gifts: bool,
     pub ninjas: bool,
     pub worms: bool,
     pub birds: bool,
@@ -64,10 +79,50 @@ impl Default for Rules {
             day: 1.,
             danger: 1.,
             fall: 1.,
+            gravity: 1.,
+            jump: 1.,
+            regrow: 1.,
+            weariness: 1.,
+            gifts: true,
             ninjas: true,
             worms: true,
             birds: true,
             giant: true,
+        }
+    }
+}
+
+impl Rules {
+    fn read(laws: &Variant) -> Self {
+        let mobs = laws.get("mobs").unwrap_or(&Variant::Nil);
+        let within = |key, least, most| laws.float(key, 1.).clamp(least, most);
+        Self {
+            day: within("day_length", 0.25, 4.),
+            danger: if laws.flag("phantoms", true) {
+                times(laws, "night_danger", 3.)
+            } else {
+                0.
+            },
+            fall: times(laws, "fall_damage", 3.),
+            gravity: within("gravity", 0.3, 2.),
+            jump: within("jump", 0.5, 2.),
+            regrow: within("regrow", 0.25, 4.),
+            weariness: times(laws, "fatigue", 3.),
+            gifts: laws.flag("gifts", true),
+            ninjas: mobs.flag("ninja", true),
+            worms: mobs.flag("worm", true),
+            birds: mobs.flag("birds", true),
+            giant: mobs.flag("giant", true),
+        }
+    }
+
+    /// Навыки и подарки котика вместе с правилами мира.
+    pub(super) fn change(self, traits: Traits) -> Traits {
+        Traits {
+            world_fall_damage: self.fall,
+            world_gravity: self.gravity,
+            world_jump: self.jump,
+            ..traits
         }
     }
 }
@@ -100,25 +155,11 @@ impl HostKit {
     }
 }
 
-/// Разделы файла мира, которых здесь ещё нет.
-const FOREIGN: [&str; 2] = ["recipes", "npcs"];
-/// Числа, которые здесь ещё всегда обычные.
-const LAND: [(&str, f64); 4] = [
-    ("height", 44.),
-    ("tunnels", 4.),
-    ("lava", 1.),
-    ("trees", 1.),
-];
-const LAWS: [(&str, f64); 5] = [
-    ("gravity", 1.),
-    ("jump", 1.),
-    ("regrow", 1.),
-    ("fatigue", 1.),
-    ("gifts", 1.),
-];
 /// Вещей в своём стартовом наборе и в добавке к нему — не больше.
 const KIT: usize = 12;
 const EXTRA: usize = 8;
+/// И своих рецептов.
+const RECIPES: usize = 16;
 
 const AUTHOR: &str = r#"{"author":"#;
 const DESCRIPTION: &str = r#","description":"#;
@@ -161,42 +202,60 @@ fn times(part: &Variant, key: &str, most: f64) -> f64 {
     named.map_or(1., |times| times.clamp(0., most))
 }
 
-fn is_usual(part: &Variant, numbers: &[(&str, f64)]) -> bool {
-    let mut numbers = numbers.iter();
-    numbers.all(|&(key, usual)| part.float(key, usual) == usual)
+/// Рельеф из раздела `world`. Чего там нет, то как на лугу, какой бы ни был край.
+fn relief(land: &Variant) -> Relief {
+    let ores = land.get("ores").unwrap_or(&Variant::Nil);
+    let whole = |key, usual, (least, most)| land.float(key, usual).clamp(least, most) as i32;
+    Relief {
+        height: whole("height", 44., (24., 90.)).into(),
+        hills: times(land, "hills", 3.),
+        caves: times(land, "caves", 2.),
+        trees: times(land, "trees", 3.),
+        lava: times(land, "lava", 2.),
+        tunnels: whole("tunnels", 4., (0., 8.)),
+        ores: ORES.map(|(key, _)| times(ores, key, 3.)),
+    }
+}
+
+/// Рецепт хозяина мира: он открыт сразу. `None` — такой вещи нет.
+fn recipe(saved: &Variant, names: Names) -> Option<Recipe> {
+    let out = names.item(saved.text("out", ""))?;
+    let mut parts: Vec<(Item, u16)> = Vec::new();
+    for Stack { item, count, .. } in stacks(saved.list("in"), Recipe::MAX_INPUTS, names)? {
+        match parts.iter_mut().find(|(known, _)| *known == item) {
+            Some((_, total)) => *total += count as u16,
+            None => parts.push((item, count as u16)),
+        }
+    }
+    let amount = saved.int("count", 1).clamp(1, 99) as u16;
+    (!parts.is_empty()).then(|| Recipe::new(out, amount, &parts, Reveal::Always))
 }
 
 impl Town {
-    /// `None` — в этом мире есть то, чего здесь ещё нет.
+    /// `None` — в файле ошибка или то, чего здесь ещё нет.
     fn read(file: &Variant) -> Option<Self> {
         let part = |key| file.get(key).unwrap_or(&Variant::Nil);
         let (land, laws) = (part("world"), part("rules"));
-        let is_known = FOREIGN.iter().all(|key| file.list(key).is_empty())
-            && is_usual(land, &LAND)
-            && is_usual(laws, &LAWS);
-        (is_known && file.text("format", "") == "glitch-world/1").then_some(())?;
+        (file.text("format", "") == "glitch-world/1").then_some(())?;
         let blocks = PackBlock::read_all(file)?;
         let names = Names(&blocks);
         HostKit::read(laws, names)?;
-        let ores = land.get("ores").and_then(Variant::as_dictionary);
-        let mut ores = ores.into_iter().flat_map(|ores| &ores.0);
-        ores.all(|(_, share)| share.as_float() == Some(1.))
-            .then_some(())?;
-        let usual = Shape::default();
+        let recipes = file.list("recipes").iter().take(RECIPES);
+        let recipes = recipes.map(|saved| recipe(saved, names));
+        let recipes = recipes.collect::<Option<Vec<Recipe>>>()?;
+        let tale = Tale::read(file, names)?;
         let plants = land.get("plants").unwrap_or(&Variant::Nil);
         let kinds = plants.list("kinds").iter().filter_map(Variant::as_str);
         let wild: Vec<PlantKind> = kinds.filter_map(PlantKind::from_name).collect();
-        // Своя сакура, яблоня или пальма меняет ещё и просьбы о плодах, а они здесь смотрят только на край.
+        // Где растут ёлки и грибы, своя сакура, яблоня или пальма меняет ещё и просьбы о плодах, а они здесь смотрят
+        // только на край.
+        let is_home = matches!(land.text("biome", "meadow"), "meadow" | "city");
         let fruit = [PlantKind::Sakura, PlantKind::Apple, PlantKind::Palm];
-        if wild.iter().any(|kind| fruit.contains(kind)) {
+        if !is_home && wild.iter().any(|kind| fruit.contains(kind)) {
             return None;
         }
         let shape = Shape {
-            relief: crate::terrain::Relief {
-                hills: times(land, "hills", 3.),
-                caves: times(land, "caves", 2.),
-                ..usual.relief
-            },
+            relief: relief(land),
             lakes: times(land, "lakes", 3.),
             density: times(plants, "density", 3.),
             wild,
@@ -204,21 +263,6 @@ impl Town {
             dome: Dome::read(land),
             builds: Builds::read(file, names)?,
             blocks,
-        };
-        let mobs = laws.get("mobs").unwrap_or(&Variant::Nil);
-        let danger = if laws.flag("phantoms", true) {
-            times(laws, "night_danger", 3.)
-        } else {
-            0.
-        };
-        let rules = Rules {
-            day: laws.float("day_length", 1.).clamp(0.25, 4.),
-            danger,
-            fall: times(laws, "fall_damage", 3.),
-            ninjas: mobs.flag("ninja", true),
-            worms: mobs.flag("worm", true),
-            birds: mobs.flag("birds", true),
-            giant: mobs.flag("giant", true),
         };
         // Карту хозяин подписывает своим именем, а где соседа нет — автор мира.
         let keeper = shape.builds.charter.as_ref();
@@ -231,8 +275,10 @@ impl Town {
         let cards = cards.collect::<Option<Vec<Card>>>()?;
         Some(Self {
             shape,
-            rules,
+            rules: Rules::read(laws),
             cards,
+            recipes,
+            tale,
         })
     }
 }
@@ -270,8 +316,7 @@ impl WorldFile {
         let land = World::visit_town(self.town.shape.clone(), seed, self.biome);
         let mut world = GameWorld::start(land, player);
         world.rest.set("world_pack", self.text.as_str());
-        world.set_rules(self.town.rules);
-        world.host_cards.clone_from(&self.town.cards);
+        world.adopt(&self.town);
         world.count_cargo();
         world.settle_beams();
         world
@@ -387,11 +432,19 @@ impl GameWorld {
         rules.danger <= 0. && !rules.ninjas && !rules.birds
     }
 
-    /// Мир только что поднят: правила в нём такие.
-    pub(super) fn set_rules(&mut self, rules: Rules) {
+    /// Мир только что поднят: правила, рецепты, перфокарты и жители в нём такие.
+    pub(super) fn adopt(&mut self, town: &Town) {
+        self.set_rules(town.rules);
+        self.host_cards.clone_from(&town.cards);
+        self.catalog.add_recipes(&town.recipes);
+        self.tale.clone_from(&town.tale);
+        self.dress_villagers();
+    }
+
+    fn set_rules(&mut self, rules: Rules) {
         self.rules = rules;
         self.clock.length = rules.day;
-        self.traits.world_fall_damage = rules.fall;
+        self.traits = rules.change(self.traits);
         self.catalog.has_guests = self.has_guests();
     }
 
