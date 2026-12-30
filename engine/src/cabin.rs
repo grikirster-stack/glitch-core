@@ -213,7 +213,10 @@ fn map(canvas: &mut Canvas, (x, y): (i32, i32), dials: &Dials) {
                 Rgba::rgb(0.3, 0.32, 0.38)
             };
             let (column, row) = (i as i32 % 3, i as i32 / 3);
-            canvas.bars((x + 7 * column - 9, y + 10 * row - 7), &[(0, 0, 4, 4, color)]);
+            canvas.bars(
+                (x + 7 * column - 9, y + 10 * row - 7),
+                &[(0, 0, 4, 4, color)],
+            );
         }
         return;
     }

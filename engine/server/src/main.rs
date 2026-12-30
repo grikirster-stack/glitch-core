@@ -306,14 +306,23 @@ fn constellation(flags: &Flags, common: &Path, hall: &Hall, port: u16, now: i64)
         }
     };
     let folder = links.folder().display();
-    println!("СОЗВЕЗДИЕ: «{}» зовут {}, папка {folder}", flags.title, id.as_str());
+    println!(
+        "СОЗВЕЗДИЕ: «{}» зовут {}, папка {folder}",
+        flags.title,
+        id.as_str()
+    );
     let hosts = match flags.link_hosts.join(", ") {
-        hosts if hosts.is_empty() => format!("тот же компьютер, порт {port} (внешний — --link-addr)"),
+        hosts if hosts.is_empty() => {
+            format!("тот же компьютер, порт {port} (внешний — --link-addr)")
+        }
         hosts => hosts,
     };
     println!("СОЗВЕЗДИЕ: адреса для игроков — {hosts}");
     let names = links.neighbours(now);
-    let names: Vec<_> = names.iter().map(|sister| format!("«{}»", sister.name)).collect();
+    let names: Vec<_> = names
+        .iter()
+        .map(|sister| format!("«{}»", sister.name))
+        .collect();
     let names = match names.is_empty() {
         true => "пока никого".into(),
         false => names.join(", "),

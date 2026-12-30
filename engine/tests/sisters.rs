@@ -9,8 +9,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Arrival, Crossing, Departure, GameWorld, Hitch, Input, Player, Port, Purse, Shut, Sister, Turn,
-        VoyageEvent, WorldFile, WorldId, STEP,
+        Arrival, Crossing, Departure, GameWorld, Hitch, Input, Player, Port, Purse, Shut, Sister,
+        Turn, VoyageEvent, WorldFile, WorldId, STEP,
     },
 };
 
@@ -135,7 +135,12 @@ fn a_port_asks_for_a_ticket_to_the_next_world() {
     assert!(world.flies_out() && world.is_port() && !world.laps());
     // Билет называет файл мира, а доска и сундук — порта, а не чьего-нибудь склада.
     assert_eq!(world.course(), Some(id("kosmosklon").into()));
-    let cargo: Vec<_> = world.voyage.cargo.iter().map(|line| (line.item, line.need)).collect();
+    let cargo: Vec<_> = world
+        .voyage
+        .cargo
+        .iter()
+        .map(|line| (line.item, line.need))
+        .collect();
     assert_eq!(cargo, [(Item::LOG, 4)]);
     assert!(!world.can_fly(Biome::Snow) && !world.can_fly(Biome::Meadow));
     let [head, blurb] = world.course_words();
@@ -224,7 +229,10 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     assert!(world.voyage.countdown.is_some());
     said.extend(live(&mut world, 12.9));
     assert!(
-        has(&said, "Рейс в мир «Космосклон»! Кто в кабине — летит. 10… 9… 8…"),
+        has(
+            &said,
+            "Рейс в мир «Космосклон»! Кто в кабине — летит. 10… 9… 8…"
+        ),
         "{said:?}"
     );
     assert_eq!(world.departure_of(0), None);
@@ -252,7 +260,10 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     turn(&mut world, vec![Crossing::Part(MURA)], &[]);
     live(&mut world, 3.2);
     assert!(world.voyage.flight.is_none() && world.players() == 1);
-    assert_eq!(world.launch_hitch(), Some(Hitch::Ticket(id("kosmosklon").into())));
+    assert_eq!(
+        world.launch_hitch(),
+        Some(Hitch::Ticket(id("kosmosklon").into()))
+    );
 
     // Обратно она выходит из того же котолёта, и рюкзак её ждал.
     world.pass_turn(0);
@@ -273,8 +284,16 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     world.share_turn();
     let mut pages = world.chronicle.pages("Пончик", true);
     let story = pages.next().unwrap().1;
-    let flights = ["Рейс из мира «Космосклон»: Мура", "Рейс в мир «Космосклон»: Мура"];
-    assert!(flights.iter().all(|line| story.iter().any(|told| told == line)), "{story:?}");
+    let flights = [
+        "Рейс из мира «Космосклон»: Мура",
+        "Рейс в мир «Космосклон»: Мура",
+    ];
+    assert!(
+        flights
+            .iter()
+            .all(|line| story.iter().any(|told| told == line)),
+        "{story:?}"
+    );
 }
 
 #[test]

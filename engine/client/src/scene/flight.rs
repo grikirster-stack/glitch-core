@@ -70,7 +70,9 @@ impl Scene {
             if ink > 0. {
                 let ink = blend(VOID, LINE, (ink * 256.) as i32);
                 let words = match flight {
-                    Some(_) => self.hop_words().unwrap_or_else(|| self.world.flight_words()),
+                    Some(_) => self
+                        .hop_words()
+                        .unwrap_or_else(|| self.world.flight_words()),
                     None => "Садимся…".into(),
                 };
                 canvas.headline(tall * 85 / 100 - 14, 2, &words, ink);

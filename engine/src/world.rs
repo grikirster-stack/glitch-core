@@ -193,8 +193,8 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Arrival, Departure, Guide, Hitch, Line, Port, Rocket, Shut, Siege, SightOffer, Sighting,
-    Sister, Spot as SightSpot, Voyage, VoyageEvent, Watch, WorldId, FLIGHT,
+    Answer, Arrival, Departure, Guide, Hitch, Line, Port, Rocket, Shut, Siege, SightOffer,
+    Sighting, Sister, Spot as SightSpot, Voyage, VoyageEvent, Watch, WorldId, FLIGHT,
 };
 pub use way::Warmth;
 pub use wild::Wild;

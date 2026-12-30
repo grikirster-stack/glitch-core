@@ -37,10 +37,12 @@ impl Scene {
             build: voyage.rocket.as_ref()?.build,
             countdown: voyage.countdown,
             // С облёта и из порта котолёт возвращается на ту же площадку: с земли видно и взлёт, и посадку.
-            flight: voyage.flight.map(|time| match self.world.laps() || self.world.is_port() {
-                true => time.min(FLIGHT - time),
-                false => time,
-            }),
+            flight: voyage
+                .flight
+                .map(|time| match self.world.laps() || self.world.is_port() {
+                    true => time.min(FLIGHT - time),
+                    false => time,
+                }),
             time: self.world.clock.seconds,
         })
     }

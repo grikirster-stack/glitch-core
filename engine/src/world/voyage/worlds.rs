@@ -5,9 +5,7 @@
 //! (engine/server/src/links.rs): по записи соседний мир узнает, что к нему прилетели ([`Arrival`]).
 
 use super::{GameWorld, Port, Rocket, VoyageEvent};
-use crate::{
-    body::cell_of, catalog::Item, state::State, terrain::Biome,
-};
+use crate::{body::cell_of, catalog::Item, state::State, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
 use core::fmt;
 
@@ -151,9 +149,7 @@ impl GameWorld {
         if let Some(own) = self.own_ticket().filter(|_| self.is_port()) {
             return own.to_vec();
         }
-        let there = self
-            .sister(to)
-            .map_or(Biome::Meadow, |sister| sister.biome);
+        let there = self.sister(to).map_or(Biome::Meadow, |sister| sister.biome);
         super::cargo::list(there, true, self.land.biome)
     }
 

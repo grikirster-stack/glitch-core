@@ -206,8 +206,7 @@ impl GameWorld {
                 card.told("Убери блоки над носом котолёта")
             } else if let Some((to, why)) = to.zip(self.shut_course()) {
                 let (name, why) = (self.port_name(to), why.words());
-                let detail =
-                    format!("мир «{name}» сейчас {why} · выбери другой на доске склада");
+                let detail = format!("мир «{name}» сейчас {why} · выбери другой на доске склада");
                 Card::new("Рейса пока нет", Item::STORAGE, Some(door)).told(detail)
             } else if self.is_aboard(self.seated()) {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)

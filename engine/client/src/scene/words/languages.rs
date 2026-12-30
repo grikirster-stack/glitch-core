@@ -382,6 +382,10 @@ fn flights_between_worlds_speak_every_language() {
         let [_, about] = world.course_words();
         lines.push(about);
     }
-    let latin = |line: String| WORLDS.iter().fold(line, |line, name| line.replace(name, "Snowhill"));
+    let latin = |line: String| {
+        WORLDS
+            .iter()
+            .fold(line, |line, name| line.replace(name, "Snowhill"))
+    };
     check(lines.into_iter().map(latin));
 }

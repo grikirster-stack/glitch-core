@@ -10,8 +10,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
-        save, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Record, Slot, Sower, WorldFile,
-        WorldId,
+        save, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Record, Slot, Sower,
+        WorldFile, WorldId,
     },
 };
 use mur_glitch_net::{
@@ -781,7 +781,9 @@ fn a_cat_flies_from_one_server_to_another() {
         ..still
     };
     let is_there = |world: &GameWorld| {
-        let thing = world.room().and_then(|room| room.thing_near(world.hero.position));
+        let thing = world
+            .room()
+            .and_then(|room| room.thing_near(world.hero.position));
         thing.is_some_and(|(thing, _)| thing.kind == Fixture::Button)
     };
     for _ in 0..400 {

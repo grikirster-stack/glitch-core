@@ -39,7 +39,13 @@ pub(super) enum Landing {
 }
 
 impl Hop {
-    pub fn new(to: &Sister, from: String, home: SocketAddr, me: (Guest, u64), mut wires: Wires) -> Self {
+    pub fn new(
+        to: &Sister,
+        from: String,
+        home: SocketAddr,
+        me: (Guest, u64),
+        mut wires: Wires,
+    ) -> Self {
         let near = SocketAddr::new(home.ip(), to.port);
         let far = to.hosts.iter().filter_map(|host| Place::read(host));
         let places = std::iter::once(Place::At(near)).chain(far);
@@ -90,7 +96,9 @@ impl Hop {
                     // На том же порту мог подняться и другой мир.
                     Answer::Here(found) if found.is_same => {
                         let title = found.about.as_ref().map(|about| about.title.as_str());
-                        title.is_some_and(|title| title.starts_with(&self.to)).then_some(found.at)
+                        title
+                            .is_some_and(|title| title.starts_with(&self.to))
+                            .then_some(found.at)
                     }
                     _ => None,
                 };

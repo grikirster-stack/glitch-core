@@ -221,7 +221,11 @@ impl Scene {
     /// Куда улетел котик, а игра ещё нет.
     pub(crate) fn departure(&self) -> Option<Sister> {
         let party = self.party.as_ref()?;
-        let to = self.world.flown.filter(|_| party.hop.is_none() && !party.stays)?.to;
+        let to = self
+            .world
+            .flown
+            .filter(|_| party.hop.is_none() && !party.stays)?
+            .to;
         self.world.sister(to).cloned()
     }
 
@@ -258,7 +262,9 @@ impl Scene {
         let title = &self.world.title;
         if came {
             self.say(&format!("Посадка! Это мир «{title}»."));
-            self.say("Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.");
+            self.say(
+                "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
+            );
         } else {
             self.say("Соседний мир не ответил — котолёт вернулся.");
         }

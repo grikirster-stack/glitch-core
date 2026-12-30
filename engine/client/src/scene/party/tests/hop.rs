@@ -61,7 +61,11 @@ pub(in crate::scene) const WORLDS: [&str; 9] = [
 
 /// Мурград, в котором играет один гость. Все эти миры видно с доски порта.
 pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
-    let text = if is_free { free(MURGRAD) } else { MURGRAD.into() };
+    let text = if is_free {
+        free(MURGRAD)
+    } else {
+        MURGRAD.into()
+    };
     let mut world = served(&text, "Мурград");
     let lands = Biome::ALL.into_iter().cycle();
     let mut sisters: Vec<Sister> = WORLDS
@@ -71,7 +75,10 @@ pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
         .map(|(i, (title, land))| sister(&format!("world-{i}"), title, land, 30))
         .collect();
     let last = sisters.len() - 3;
-    for (sister, why) in sisters[last..].iter_mut().zip([Shut::Asleep, Shut::Updating, Shut::Full]) {
+    for (sister, why) in sisters[last..]
+        .iter_mut()
+        .zip([Shut::Asleep, Shut::Updating, Shut::Full])
+    {
         sister.rests = Some(why);
     }
     let mut guest = world.guest();
@@ -185,7 +192,14 @@ impl Constellation {
                     if flights.iter().all(|(who, _)| *who != uid) {
                         let from = WorldId::named("murgrad").unwrap();
                         let name = "Мурград".into();
-                        flights.push((uid, Arrival { from, name, is_paid }));
+                        flights.push((
+                            uid,
+                            Arrival {
+                                from,
+                                name,
+                                is_paid,
+                            },
+                        ));
                     }
                 }
             }
@@ -200,7 +214,9 @@ impl Constellation {
         self.tap(Action::Use);
         let at_button = |cat: &mut Player| {
             let world = &cat.scene().world;
-            let thing = world.room().and_then(|room| room.thing_near(world.hero.position));
+            let thing = world
+                .room()
+                .and_then(|room| room.thing_near(world.hero.position));
             thing.is_some_and(|(thing, _)| thing.kind == Fixture::Button)
         };
         self.cat.hold(Action::Right, true);
@@ -232,7 +248,10 @@ fn a_cat_flies_to_the_next_world_and_finds_itself_there() {
     let uid = all.cat.scene().world.uid;
     let fish = all.cat.scene().world.purse.fish;
     all.press_the_button();
-    assert!(said(&mut all.cat, "Рейс в мир «Космосклон»! Кто в кабине — летит."));
+    assert!(said(
+        &mut all.cat,
+        "Рейс в мир «Космосклон»! Кто в кабине — летит."
+    ));
     // Десять секунд отсчёта и три — до середины полёта. Дальше игра летит одна.
     all.live(13 * 60);
     assert!(all.cat.scene().is_visiting());
@@ -269,7 +288,10 @@ fn a_silent_world_sends_the_rocket_back() {
     assert!(scene.farewell().is_none() && scene.world.is_in_flight());
     all.live(7 * 60);
     assert_eq!(all.cat.scene().world.title, "Мурград");
-    assert!(said(&mut all.cat, "Соседний мир не ответил — котолёт вернулся."));
+    assert!(said(
+        &mut all.cat,
+        "Соседний мир не ответил — котолёт вернулся."
+    ));
     let uid = all.cat.scene().world.uid;
     assert!(all.home.world.seat_of(uid).is_some());
 }
@@ -296,7 +318,9 @@ fn frames_of_a_flight() {
         let dots = cat.scene().shot();
         let (w, h) = cat.scene().shape.size;
         let mut data = [w as u32, h as u32].map(u32::to_le_bytes).concat();
-        let colors = dots.iter().flat_map(|dot| dot.to_be_bytes().into_iter().skip(1));
+        let colors = dots
+            .iter()
+            .flat_map(|dot| dot.to_be_bytes().into_iter().skip(1));
         data.extend(colors);
         let path = std::path::Path::new(&folder).join(format!("{label}.rgb"));
         fs::write(path, data).unwrap();

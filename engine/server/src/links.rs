@@ -168,7 +168,9 @@ impl Links {
     }
 
     pub fn neighbours(&self, now: i64) -> Vec<Sister> {
-        let files = fs::read_dir(self.folder.join("worlds")).into_iter().flatten();
+        let files = fs::read_dir(self.folder.join("worlds"))
+            .into_iter()
+            .flatten();
         let mut names: Vec<String> = files
             .filter_map(|file| {
                 let name = file.ok()?.file_name().into_string().ok()?;
@@ -214,7 +216,11 @@ impl Links {
             let name = cut(flight.text("name", ""), NAME);
             (since <= FLIGHT).then(|| Arrival {
                 from,
-                name: if name.is_empty() { from.as_str().into() } else { name },
+                name: if name.is_empty() {
+                    from.as_str().into()
+                } else {
+                    name
+                },
                 is_paid: flight.flag("ret", false),
             })
         }
@@ -222,7 +228,9 @@ impl Links {
 
     /// Рейсы, которых давно никто не ждёт.
     fn forget(&self, now: i64) {
-        let files = fs::read_dir(self.folder.join("flights")).into_iter().flatten();
+        let files = fs::read_dir(self.folder.join("flights"))
+            .into_iter()
+            .flatten();
         for path in files.filter_map(|file| Some(file.ok()?.path())) {
             let is_flight = path.extension().is_some_and(|kind| kind == "json");
             let flown = read_json(&path).map_or(0, |flight| flight.int("t", 0));
@@ -260,7 +268,8 @@ mod tests {
         let now = crate::unix_now();
         let mut home = Links::open(&folder, own("home", "Мурград", Biome::Meadow, 1), now).unwrap();
         assert_eq!(home.step(2, now, 0.), Some(Vec::new()));
-        let mut snow = Links::open(&folder, own("snow", "Космосклон", Biome::Snow, 2), now).unwrap();
+        let mut snow =
+            Links::open(&folder, own("snow", "Космосклон", Biome::Snow, 2), now).unwrap();
         assert_eq!(home.step(2, now, 1.), None, "ещё рано");
 
         let seen = home.step(2, now, 3.).unwrap();
