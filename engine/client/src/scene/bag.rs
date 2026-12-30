@@ -455,6 +455,14 @@ impl Scene {
         }
     }
 
+    /// Перед записью пробы стопка под курсором ложится в рюкзак: в файле ей места нет. Обычный мир пишут копией
+    /// ([`Scene::copy_to_save`]), и окно остаётся открытым.
+    pub fn empty_hand(&mut self) {
+        if !self.world.hand.is_empty() {
+            self.close_window();
+        }
+    }
+
     pub fn close_window(&mut self) {
         (self.sample, self.board) = (None, None);
         (self.lookout, self.chant) = (None, None);

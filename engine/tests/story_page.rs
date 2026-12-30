@@ -275,6 +275,28 @@ fn the_core_waits_for_letters_and_then_for_names() {
 }
 
 /// Звёзды зовут без конца, и последнее слово на странице всегда за ними.
+/// Семёрка ждёт ночью, а ночь коротка. Карточка ведёт к телескопу сразу, не дожидаясь ни минуты без дела, ни утра. В
+/// Godot ночью к истории не зовут.
+#[test]
+fn the_card_leads_to_the_seven_in_the_same_night() {
+    let mut world = read(&world(Biome::Meadow), letters(0..LETTER_COUNT));
+    world.knock.stage = KnockStage::Done;
+    (world.rainbow.sends, world.rainbow.heard) = (1, 0xff);
+    world.echo.song = song(6);
+    let cases = [
+        (MORNING, false, false),
+        (NIGHT_START, false, true),
+        (NIGHT_START, true, false),
+    ];
+    for (time, is_godot, leads) in cases {
+        let mut world = reopened(&world, |_| ());
+        (world.clock.time, world.bell_only) = (time, is_godot);
+        let words = world.now(false).map(|card| card.text);
+        let calls = words.as_deref() == Some("Загляни в телескоп Звёздочки");
+        assert_eq!(calls, leads, "{time} {is_godot}: {words:?}");
+    }
+}
+
 #[test]
 fn the_stars_always_have_the_last_word() {
     let mut world = world(Biome::Meadow);

@@ -224,6 +224,37 @@ fn another_land_knocks_from_the_ground_and_leaves_the_gift_there() {
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
 
+/// На рассвете мир записывается сам. Дневник, который котик читает, при этом не закрывается, а стопка под курсором
+/// остаётся в лапе: в рюкзак она ложится только в файле.
+#[test]
+fn the_dawn_closes_no_window() {
+    let mut trip = yard_at(DAY, "dawn-window", Device::Keys);
+    (trip.app.file, trip.app.first_write) = (trip.app.worlds.join("dawn.mgw"), true);
+    let dawn = |trip: &mut Trip| {
+        let scene = trip.scene();
+        (scene.touched, scene.world.clock.time) = (true, NIGHT_END - 0.0001);
+        trip.live(0.5);
+        let player = worlds::player(&trip.app.profile, Device::Keys);
+        let saved = worlds::open(&trip.app.file, player).unwrap();
+        assert_eq!(saved.clock.day, trip.scene().world.clock.day);
+        saved
+    };
+    trip.scene().open_journal();
+    dawn(&mut trip);
+    let scene = trip.scene();
+    assert!(scene.journal.is_some());
+
+    scene.close_window();
+    scene.open_window(None);
+    let held = Stack::new(Item::CRYSTAL, 7);
+    scene.world.hand = held;
+    let saved = dawn(&mut trip);
+    let scene = trip.scene();
+    assert!(scene.has_window() && scene.world.hand == held);
+    assert_eq!(scene.world.bag.count_of(held.item), 0);
+    assert_eq!(saved.bag.count_of(held.item), held.count);
+}
+
 /// Динамит — тоже ответ на стук: отгремело — и под лапами толкается свет, а в ленте написано, кто повторил «бум».
 #[test]
 fn a_boom_is_answered_under_the_paws() {
