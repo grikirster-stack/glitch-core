@@ -264,7 +264,15 @@ def rust_args(config, world):
             f"--folder={home_spec(world.folder)}"]
     if world.seed is not None:
         args.append(f"--seed={world.seed}")
+    if world.world and knows_files(config):
+        args.append(f"--world={world.world}")
     return args + [f"--links={home_spec(config.links)}", f"--link-id={world.id}"]
+
+
+def knows_files(config):
+    """Умеет ли поставленный сервер на Rust --world. Если его ещё нет, поставится свежий, и он умеет."""
+    build = config.rust_root / "current"
+    return not (build / rust_worlds.BINARY).is_file() or rust_worlds.knows(build, "--world=")
 
 
 def quoted(args):
@@ -337,7 +345,7 @@ def rust_toml(config):
     for world in config.on_rust:
         lines += ["[[worlds]]", f'unit = "{world.unit}"', f'data = "{world.folder.as_posix()}"',
                   f'slot = "{world.title}"', f"port = {world.port}", f"places = {config.places}",
-                  f'bind = "{config.bind}"', ""]
+                  f'bind = "{config.bind}"', f'world = "{world.world}"', ""]
     return "\n".join(lines)
 
 
@@ -504,7 +512,7 @@ def plan(config, kit):
     if config.on_rust and not (config.rust_root / "current" / rust_worlds.BINARY).is_file():
         steps.append(("сервер", "сборка", f"скачать свежий сервер на Rust в {config.rust_root}"))
     for world in config.on_rust:
-        steps += move_plan(world)
+        steps += move_plan(world, knows_files(config))
     for world in config.worlds:
         unit_path = config.units / world.unit
         want = unit_text(config, world)
@@ -544,15 +552,15 @@ def plan(config, kit):
     return steps
 
 
-def move_plan(world):
+def move_plan(world, knows=True):
     """Мир на Rust берёт прежнее сохранение Godot один раз. Спорный случай решает человек."""
     if world.old_save:
         return [(world.id, "переезд", f"открыть копию {world.old_save} на сервере Rust и, если всё хорошо, перенести мир "
                                       f"в {world.save}. Само сохранение останется")]
     if not world.save.is_file():
-        if world.world:
-            return [(world.id, "стоп", f"сервер на Rust не строит миры из файла {world.world}, а сохранения "
-                                       f"{world.load or world.godot_save} нет")]
+        if world.world and not knows:
+            return [(world.id, "стоп", f"этот сервер на Rust ещё не строит миры из файла {world.world}, а сохранения "
+                                       f"{world.load or world.godot_save} нет: дождитесь его обновления")]
         return []
     if not world.load and world.godot_save.is_file() and world.godot_save.stat().st_mtime > world.save.stat().st_mtime:
         return [(world.id, "стоп", f"после переезда в мир снова играли на Godot: {world.godot_save} новее, чем {world.save}. "
@@ -750,7 +758,7 @@ def apply(config, kit, force=False):
             moving = world.old_save
             try:
                 if moving:
-                    rust_worlds.rehearse(rust_build, world.folder, world.title, moving, guest=False)
+                    rust_worlds.rehearse(rust_build, world.folder, world.title, moving, guest=False, world=world.world)
                 unit_path.write_text(want, encoding="utf-8")
                 systemctl("daemon-reload")
                 systemctl("enable", world.unit)
@@ -807,7 +815,7 @@ def prepare_rust(config):
     for world in config.on_rust:
         if world.old_save:
             with tempfile.TemporaryDirectory(prefix="mur-world-") as directory:
-                rust_worlds.rehearse(build, Path(directory) / "world", world.title, world.old_save)
+                rust_worlds.rehearse(build, Path(directory) / "world", world.title, world.old_save, world=world.world)
             print(f"{world.id}: сервер на Rust открыл копию мира и впустил гостя")
     return build
 

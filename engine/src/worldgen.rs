@@ -129,6 +129,18 @@ pub(crate) struct Shape {
     pub builds: town::Builds,
 }
 
+impl Shape {
+    /// Та же ли это карта. Постройки не в счёт: в живом мире их ставит сосед, а не генератор. Блоки сверяют отдельно.
+    pub(crate) fn is_same_land(&self, other: &Self) -> bool {
+        let bare = |shape: &Self| Self {
+            blocks: Vec::new(),
+            builds: town::Builds::default(),
+            ..shape.clone()
+        };
+        bare(self) == bare(other)
+    }
+}
+
 impl Default for Shape {
     fn default() -> Self {
         Self::of(Biome::Meadow)
@@ -426,10 +438,7 @@ impl World {
             self.freeze_water();
         }
         if let Plan::Town(shape) = &plan {
-            let town = town::Town {
-                stood: self.place_town(&shape.builds),
-                builds: shape.builds.clone(),
-            };
+            let town = self.place_town(shape.builds.clone());
             self.town = Some(Arc::new(town));
             self.place_way();
             return self.place_obsidian_flows();

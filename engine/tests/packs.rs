@@ -10,6 +10,7 @@ use mur_glitch_core::{
     clockwork::Tape,
     godot::Variant,
     hero::Keys,
+    inventory::Stack,
     legacy_save::{Error, LegacySave},
     paws::Hands,
     skills::Skills,
@@ -17,7 +18,7 @@ use mur_glitch_core::{
     weather,
     world::{
         save::{decode, encode},
-        Console, GameWorld, Input, KnockStage, Player, Reply,
+        Console, GameWorld, Input, KnockStage, Player, Reply, WorldFile,
     },
     worldgen::Cell,
 };
@@ -157,6 +158,62 @@ fn murgrad_opens_as_an_ordinary_meadow_where_its_neighbor_lives() {
     };
     let opened = reopen(&world);
     assert!(reopen(&opened).save() == opened.save(), "запись не сошлась");
+}
+
+/// Новый мир по файлу: всё, что в нём названо, стоит, и сосед сразу берётся за дело.
+#[test]
+fn a_new_world_is_built_by_its_file() {
+    for text in [MURGRAD, RUBBER, CLOCKWORK, GLADE, SPACE] {
+        let file = WorldFile::read(text).unwrap();
+        let title = file.title.clone();
+        let mut world = file.found(file.seed.unwrap_or(31337), PLAYER);
+        assert!(world.keeper().is_some(), "{title}");
+        let rocket = world.voyage.rocket.as_ref().map(|rocket| rocket.cell);
+        assert!(rocket.is_some() && world.voyage.board.is_some(), "{title}");
+        assert_eq!(world.save().text("world_pack", ""), text);
+        for _ in 0..600 {
+            world.play(Input::default());
+        }
+        // Файл знает, что в нём записано: второй раз его не дают.
+        let mut saved = decode(&encode(&world.save())).unwrap();
+        assert_eq!(file.refresh(&mut saved), Ok(false), "{title}");
+        let back = GameWorld::open(saved, PLAYER).unwrap();
+        assert_eq!(back.rules(), world.rules(), "{title}");
+        assert_eq!(back.buildings.len(), world.buildings.len(), "{title}");
+        let landed = back.voyage.rocket.as_ref().map(|rocket| rocket.cell);
+        assert_eq!(landed, rocket, "{title}");
+    }
+}
+
+/// Соседа дают миру, в котором уже живут: что построили котики, остаётся, а он находит себе место сам.
+#[test]
+fn a_living_world_takes_the_file_and_keeps_what_was_built() {
+    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    let wanted = post(&world.save());
+    // Как раз там, где встал бы сосед, стоит чей-то сундук.
+    world.bag.slots[0] = Stack::new(Item::CHEST, 1);
+    world.build_held(wanted).unwrap();
+    let mut saved = decode(&encode(&world.save())).unwrap();
+    let file = WorldFile::read(MURGRAD).unwrap();
+    assert_eq!(file.refresh(&mut saved), Ok(true));
+    let world = GameWorld::open(saved, PLAYER).unwrap();
+    assert_eq!(world.charter().unwrap().name, "Пончик");
+    let kind = |at| world.building_at(at).map(|i| world.buildings[i].kind);
+    assert_eq!(kind(wanted), Some(Machine::Chest));
+    let posts = world.buildings.iter();
+    let mut posts = posts.filter(|building| building.kind == Machine::KeeperPost);
+    let at = posts.next().expect("сосед поселился").cell;
+    assert!(posts.next().is_none() && (at.x - wanted.x).abs() < 40);
+    assert_eq!(kind(Cell { x: at.x + 1, ..at }), Some(Machine::Chest));
+
+    // Карта у них разная — мир остаётся при своём.
+    let space = WorldFile::read(SPACE).unwrap();
+    let mut saved = decode(&encode(&world.save())).unwrap();
+    let why = space.refresh(&mut saved).unwrap_err();
+    assert!(why.contains("раздел world"), "{why}");
+    assert_eq!(saved.data.text("world_pack", ""), MURGRAD);
+    // Со своими рецептами мира ещё нет.
+    assert!(WorldFile::read(include_str!("../../worlds/star_garden.json")).is_none());
 }
 
 #[test]

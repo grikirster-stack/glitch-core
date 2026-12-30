@@ -25,6 +25,8 @@ pub const HELP: &str = "\
   --max=N              сколько котиков помещается, от 1 до 40 (4)
   --seed=N             число, по которому построят новый мир (случайное)
   --biome=КРАЙ         край нового мира: meadow, snow, mushroom, city, mountains, hell, forest, bones
+  --world=МИР          мир по своему файлу: murgrad, kosmosklon, rubber_forest, clockwork_yard, keeper_glade или путь
+                       к файлу. Мир уже живёт — он возьмёт из файла соседа, постройки и правила
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
@@ -52,7 +54,10 @@ pub struct Flags {
     pub title: String,
     pub room: usize,
     pub seed: Option<i64>,
-    pub biome: Biome,
+    /// Край нового мира. `None` — не сказали.
+    pub biome: Option<Biome>,
+    /// Имя нашего мира или путь к файлу мира.
+    pub world: Option<String>,
     pub is_new: bool,
     pub load: Option<PathBuf>,
     pub folder: PathBuf,
@@ -82,7 +87,8 @@ impl Flags {
             title: TITLE.into(),
             room: ROOM,
             seed: None,
-            biome: Biome::Meadow,
+            biome: None,
+            world: None,
             is_new: false,
             load: None,
             folder: home.into(),
@@ -121,7 +127,8 @@ impl Flags {
                 "--seed" => flags.seed = Some(value.parse().map_err(|_| wrong())?),
                 "--biome" => {
                     let mut lands = Biome::ALL.into_iter();
-                    flags.biome = lands.find(|land| land.id() == value).ok_or_else(wrong)?;
+                    let land = lands.find(|land| land.id() == value);
+                    flags.biome = Some(land.ok_or_else(wrong)?);
                 }
                 "--new-world" if !arg.contains('=') => flags.is_new = true,
                 "--load" if !value.is_empty() => flags.load = Some(value.into()),
@@ -166,13 +173,16 @@ impl Flags {
                 }
                 "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
+                "--world" if !value.is_empty() => flags.world = Some(value.into()),
                 // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
-                "--world" => return Err("файлы миров этот сервер ещё не читает: --world".into()),
                 "--universe" => return Err("вселенную этот сервер не поднимает: --universe".into()),
                 // Окна у него нет, а порт на роутере открывают руками.
                 "--" | "--headless" | "--no-upnp" => {}
                 _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
             }
+        }
+        if flags.world.is_some() && flags.biome.is_some() {
+            return Err("край мира называет его файл: уберите --biome или --world".into());
         }
         Ok(flags)
     }
@@ -260,7 +270,11 @@ mod tests {
             read("--biome=луна").unwrap_err(),
             "--biome: не понимаю «луна»"
         );
-        assert!(read("--world=worlds/star.json").is_err());
-        assert_eq!(read("--biome=snow").unwrap().biome, Biome::Snow);
+        assert_eq!(read("--biome=snow").unwrap().biome, Some(Biome::Snow));
+        let world = "res://worlds/murgrad.json";
+        let flags = read(&format!("--world={world}")).unwrap();
+        assert_eq!(flags.world.as_deref(), Some(world));
+        assert!(read("--world=").is_err());
+        assert!(read("--world=murgrad --biome=snow").is_err());
     }
 }

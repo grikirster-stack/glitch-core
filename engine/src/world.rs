@@ -210,7 +210,7 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
-pub use pack::Rules;
+pub use pack::{Rules, WorldFile};
 
 use pack::Pack;
 use phantom::Glimpse;
@@ -799,7 +799,7 @@ impl GameWorld {
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
         };
-        let cells = restore_cells(&catalog, &mut file);
+        let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
             Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
@@ -827,6 +827,8 @@ impl GameWorld {
         };
         let refund = factory::refund(&records);
         records.extend(refit::core_records(&cells));
+        let late = pack::settle_late(&mut land, &mut cells, &records);
+        records.extend(late);
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
