@@ -610,6 +610,7 @@ impl Scene {
                 _ => "Летим туда!",
             };
             let words = self.lang.text(words);
+            let colors = (title::primary(false, false), title::MINT);
             self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         let Area(left, top, side, high) = sheet.back;

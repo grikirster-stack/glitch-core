@@ -147,10 +147,11 @@ impl GameWorld {
         if rung.is_some_and(|gap| gap < RUNG) {
             return Some(LADDER.into());
         }
-        let Some((thing, place)) = room.thing_near(at) else {
+        let called = self.called_thing(room);
+        let Some((thing, place)) = called.or_else(|| room.thing_near(at)) else {
             return rung.map(|_| LADDER.into());
         };
-        if self.host_first(Some(place)).is_some() {
+        if called.is_none() && self.host_first(Some(place)).is_some() {
             return None;
         }
         let trade = self.offer_words(thing.kind);

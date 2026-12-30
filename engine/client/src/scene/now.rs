@@ -434,10 +434,15 @@ impl Scene {
 
     // ------------------------------------------------------------------ ДОРОГА
 
-    /// Цель карточки. Из комнаты и из окна к ней не ведут.
+    /// Цель карточки. Из окна к ней не ведут, а из комнаты — только к вещи этой же комнаты: к карте в кабине, к
+    /// красной кнопке.
     pub(super) fn goal(&self) -> Option<Vec2> {
-        let shown = self.indoors.is_none() && !self.has_window();
-        self.now.card.as_ref()?.at.filter(|_| shown)
+        let at = self.now.card.as_ref()?.at.filter(|_| !self.has_window())?;
+        let is_here = match self.world.room().filter(|_| self.indoors.is_some()) {
+            Some(room) => room.has_thing_at(at),
+            None => self.indoors.is_none(),
+        };
+        is_here.then_some(at)
     }
 
     /// Где в кадре клетка с этой точкой мира. `None` — она у самого края, за ним, под вырезом или под кнопкой пульта.

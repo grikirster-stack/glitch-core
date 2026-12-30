@@ -248,7 +248,11 @@ fn it_plays_from_the_title_to_the_end() {
     assert!(!yard.world.afar.theater.is_on(), "издалека его не начинают");
     yard.come();
     assert_eq!(yard.act(), Some(Act::Closed));
-    assert_ne!(yard.card().1, "Посмотри сказку в театре", "уже смотрит");
+    // Пока идёт сказка, карточка молчит. А ночью тени важнее.
+    assert!(yard.world.now(false).is_none(), "уже смотрит");
+    let time = std::mem::replace(&mut yard.world.clock.time, 0.9);
+    assert!(yard.world.now(false).is_some());
+    yard.world.clock.time = time;
     let mut acts = Vec::new();
     let mut seconds = 0.;
     while yard.world.afar.theater.is_on() {
@@ -270,6 +274,7 @@ fn it_plays_from_the_title_to_the_end() {
     assert_eq!(acts, expected);
     assert_eq!(yard.lines, script(0));
     assert!((30. ..75.).contains(&seconds), "{seconds}");
+    assert_ne!(yard.card().1, "Посмотри сказку в театре", "и снова дела");
 }
 
 /// Гости — те самые друзья, по порядку хоровода. Сидят на земле и смотрят на сцену.
