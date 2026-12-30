@@ -1,0 +1,562 @@
+//! Студия: игра без окна, которую снимают по кадрам. Команды приходят построчно, ответ — одна строка.
+//! Собирает её tools/video/rust_story_studio.py: он копирует клиент игры во временную папку и кладёт этот
+//! файл рядом. В самой игре его нет.
+use super::*;
+use std::collections::VecDeque;
+use std::fs::File;
+use std::io::{BufRead, BufWriter};
+use std::process::{Child, ChildStdin, Command as Process, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Кадров в секунду и пар отсчётов звука на кадр.
+const RATE: u32 = 60;
+const PAIRS: usize = (audio::RATE / RATE) as usize;
+
+/// Часы съёмки: сколько шагов мира уже снято. По ним идут и микшер, и помехи.
+static STEPS: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn seconds() -> f64 {
+    STEPS.load(Ordering::Relaxed) as f64 / f64::from(RATE)
+}
+
+/// Имена клавиш для команд.
+const ACTION_NAMES: [(&str, Action); 34] = [
+    ("Left", Action::Left),
+    ("Right", Action::Right),
+    ("Jump", Action::Jump),
+    ("Dig", Action::Dig),
+    ("Place", Action::Place),
+    ("Save", Action::Save),
+    ("Reset", Action::Reset),
+    ("Atlas", Action::Atlas),
+    ("Up", Action::Up),
+    ("Down", Action::Down),
+    ("Sprint", Action::Sprint),
+    ("Shift", Action::Shift),
+    ("Use", Action::Use),
+    ("Take", Action::Take),
+    ("Bag", Action::Bag),
+    ("Close", Action::Close),
+    ("Pulse", Action::Pulse),
+    ("Rocket", Action::Rocket),
+    ("Journal", Action::Journal),
+    ("Schemes", Action::Schemes),
+    ("Skills", Action::Skills),
+    ("Gift", Action::Gift),
+    ("RollCall", Action::RollCall),
+    ("Chat", Action::Chat),
+    ("WorkshopClock", Action::WorkshopClock),
+    ("Editor", Action::Editor),
+    ("ZoomIn", Action::ZoomIn),
+    ("ZoomOut", Action::ZoomOut),
+    ("Control", Action::Control),
+    ("File", Action::File),
+    ("Enter", Action::Enter),
+    ("W", Action::Up),
+    ("S", Action::Save),
+    ("E", Action::Use),
+];
+
+fn action(name: &str) -> Result<Action, String> {
+    let found = ACTION_NAMES.iter().find(|(known, _)| *known == name);
+    found
+        .map(|(_, action)| *action)
+        .ok_or_else(|| format!("нет клавиши {name}"))
+}
+
+pub(crate) fn number<T: std::str::FromStr>(args: &[&str], i: usize) -> Result<T, String> {
+    let word = args.get(i).ok_or_else(|| format!("нет числа №{i}"))?;
+    word.parse().map_err(|_| format!("не число: {word}"))
+}
+
+pub(crate) fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            ch if (ch as u32) < 32 => out.push(' '),
+            ch => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Листы котика для «окошка с игроком»: ряды — своя одёжка и одёжка восьми краёв, столбцы — позы. Фон — розовый ключ.
+fn cats(look: u16, path: &str) -> Result<String, String> {
+    use mur_glitch_core::{
+        canvas,
+        cat::{self, Look, Mood, Outfit, Pose, Stance},
+        math::Vec2,
+        nap,
+    };
+    const CELL: (i32, i32) = (48, 48);
+    const KEY: u32 = 0xff00ff;
+    let still = Pose {
+        facing: 1,
+        walk: 0.,
+        breath: 0.,
+        speed: 0.,
+        air: false,
+        work: false,
+        crouch: false,
+        stance: Stance::Free,
+    };
+    let up = Pose { breath: 0.87, ..still };
+    let step = |walk: f64| Pose { walk, speed: 1., ..still };
+    let poses = [
+        still,
+        up,
+        Pose { work: true, ..still },
+        Pose { work: true, ..up },
+        Pose { crouch: true, ..still },
+        Pose { air: true, ..still },
+        step(0.),
+        step(1.6),
+        step(3.2),
+        step(4.7),
+        Pose { stance: Stance::Sled, ..still },
+        Pose { stance: Stance::Split, ..still },
+    ];
+    // За позами — те же две стойки с полуприкрытыми и закрытыми глазами и с покрасневшей шёрсткой.
+    let columns = poses.len() + 6;
+    let rows = 1 + Biome::ALL.len();
+    let (wide, tall) = (columns as i32 * CELL.0, rows as i32 * CELL.1);
+    let mut dots = vec![KEY; (wide * tall) as usize];
+    let mut sheet = render::Canvas::new(&mut dots, (wide, tall));
+    for row in 0..rows {
+        let outfit = match row {
+            0 => Outfit::default(),
+            n => Outfit::of(Biome::ALL[n - 1]),
+        };
+        for column in 0..columns {
+            let extra = column.checked_sub(poses.len());
+            let pose = extra.map_or_else(|| poses[column], |n| if n % 2 == 0 { still } else { up });
+            let mood = Mood {
+                hurt: if extra.is_some_and(|n| n >= 4) { 0.8 } else { 0. },
+                ..Mood::default()
+            };
+            let mut sketch = canvas::Canvas::default();
+            let (x, y) = (column as i32 * CELL.0 + 24, row as i32 * CELL.1 + 32);
+            sketch.move_to(Vec2::new(x.into(), y.into()));
+            cat::draw(&mut sketch, Look(look), &pose, &mood, &outfit);
+            if let Some(n @ 0..=3) = extra {
+                nap::draw_lids(&mut sketch, Look(look), &pose, n >= 2);
+            }
+            sheet.sketch(&sketch.list);
+        }
+    }
+    let mut bytes = format!("P6 {wide} {tall} 255\n").into_bytes();
+    for dot in &dots {
+        let [b, g, r, _] = dot.to_le_bytes();
+        bytes.extend([r, g, b]);
+    }
+    fs::write(path, bytes).map_err(|e| e.to_string())?;
+    Ok(format!("[{columns},{rows}]"))
+}
+
+/// Плёнка: видео без потерь уходит в ffmpeg, звук и дневник кадров — в файлы рядом.
+struct Film {
+    video: Child,
+    pipe: BufWriter<ChildStdin>,
+    sound: BufWriter<File>,
+    trace: BufWriter<File>,
+    size: (usize, usize),
+    frames: u64,
+}
+
+#[derive(Default)]
+pub struct Studio {
+    app: Option<App>,
+    speaker: Option<Speaker>,
+    /// Смешанный звук, который ещё не лёг на кадры.
+    spare: VecDeque<i16>,
+    beat: u32,
+    film: Option<Film>,
+    pixels: Vec<u32>,
+    bytes: Vec<u8>,
+    held: Vec<String>,
+    mouse: (i32, i32),
+    pressed: [bool; 2],
+    /// Во сколько раз быстрее идёт мир: столько шагов приходится на кадр.
+    speed: u32,
+}
+
+/// Крутится, пока не закроют ввод.
+pub fn run() -> io::Result<()> {
+    let mut studio = Studio {
+        speed: 1,
+        ..Studio::default()
+    };
+    let mut out = io::stdout().lock();
+    for line in io::stdin().lock().lines() {
+        let line = line?;
+        let reply = match studio.obey(&line) {
+            Ok(words) => format!("ok {words}"),
+            Err(words) => format!("no {words}"),
+        };
+        writeln!(out, "{}", reply.replace('\n', " "))?;
+        out.flush()?;
+    }
+    studio.cut().map_err(io::Error::other)?;
+    Ok(())
+}
+
+impl Studio {
+    fn app(&mut self) -> Result<&mut App, String> {
+        self.app.as_mut().ok_or_else(|| "игра не открыта".into())
+    }
+
+    fn obey(&mut self, line: &str) -> Result<String, String> {
+        let mut words = line.split_whitespace();
+        let Some(verb) = words.next() else {
+            return Err("пустая команда".into());
+        };
+        let args: Vec<&str> = words.collect();
+        let rest = line.trim_start()[verb.len()..].trim();
+        match verb {
+            "open" => {
+                let dir = PathBuf::from(args.first().ok_or("нет папки")?);
+                let app = App::game(&dir).map_err(|e| e.to_string())?;
+                let mut app = app.with_device(Device::Keys).at_menu();
+                app.set_zone(10_800);
+                app.fit(Screen {
+                    size: (1280, 720),
+                    dpi: 0,
+                    insets: [0; 4],
+                });
+                self.speaker = Some(app.speaker());
+                self.app = Some(app);
+                self.spare.clear();
+                self.held.clear();
+                Ok(String::new())
+            }
+            "frame" => {
+                let size = (number(&args, 0)?, number(&args, 1)?);
+                let app = self.app()?;
+                app.frame = Frame { size, ..STAGE };
+                let (frame, home) = (app.frame, app.home);
+                if let Some(scene) = &mut app.scene {
+                    scene.fit(frame, home);
+                }
+                Ok(String::new())
+            }
+            "look" => {
+                self.app()?.profile.look = number(&args, 0)?;
+                Ok(String::new())
+            }
+            "nick" => {
+                self.app()?.profile.nick = Some(rest.into());
+                Ok(String::new())
+            }
+            "calm" => {
+                self.app()?.profile.less_glitch = number::<u8>(&args, 0)? != 0;
+                Ok(String::new())
+            }
+            "clear" => {
+                self.app()?.crash = None;
+                Ok(String::new())
+            }
+            "speed" => {
+                self.speed = number::<u32>(&args, 0)?.max(1);
+                Ok(String::new())
+            }
+            "go" => {
+                for _ in 0..number::<u32>(&args, 0)? {
+                    self.frame()?;
+                }
+                self.brief()
+            }
+            "key" => {
+                let name = *args.first().ok_or("нет клавиши")?;
+                let is_down = number::<u8>(&args, 1)? != 0;
+                let action = action(name)?;
+                self.app()?.key(action, is_down);
+                self.held.retain(|held| held != name);
+                if is_down {
+                    self.held.push(name.into());
+                }
+                Ok(String::new())
+            }
+            "mouse" => {
+                let at = (number(&args, 0)?, number(&args, 1)?);
+                self.mouse = at;
+                self.point();
+                Ok(String::new())
+            }
+            "button" => {
+                let second = number::<u8>(&args, 0)? != 0;
+                let is_down = number::<u8>(&args, 1)? != 0;
+                let id = if second { SECOND } else { 0 };
+                let (x, y) = self.mouse;
+                self.app()?.pointer(id, x, y, is_down);
+                self.pressed[usize::from(second)] = is_down;
+                Ok(String::new())
+            }
+            "wheel" => {
+                let turns = number(&args, 0)?;
+                self.app()?.wheel(turns);
+                Ok(String::new())
+            }
+            "select" => {
+                let slot = number(&args, 0)?;
+                self.app()?.select(slot);
+                Ok(String::new())
+            }
+            "type" => {
+                let app = self.app()?;
+                for letter in rest.chars() {
+                    app.type_sign(letter);
+                }
+                Ok(String::new())
+            }
+            "erase" => {
+                self.app()?.type_sign('\u{8}');
+                Ok(String::new())
+            }
+            "save" => {
+                let app = self.app()?;
+                app.quick_save();
+                Ok(quoted(&app.file.display().to_string()))
+            }
+            "reopen" => {
+                let app = self.app()?;
+                app.own = vec![PathBuf::from(rest)];
+                if app.reopen(0) {
+                    Ok(String::new())
+                } else {
+                    Err("мир не открылся".into())
+                }
+            }
+            // Своя полка записей: мир целиком в файл и обратно, без «Пока тебя не было».
+            "keep" => {
+                let app = self.app()?;
+                let scene = app.scene.as_ref().ok_or("мир не открыт")?;
+                let world = scene.world();
+                let mut data = world.save();
+                world.save_screen(&mut data);
+                fs::write(rest, save::encode(&data)).map_err(|e| e.to_string())?;
+                Ok(String::new())
+            }
+            "load" => {
+                let app = self.app()?;
+                let player = worlds::player(&app.profile, app.home);
+                let bytes = fs::read(rest).map_err(|e| e.to_string())?;
+                let data = save::decode(&bytes).map_err(|e| format!("{e:?}"))?;
+                let world = GameWorld::open(data, player).map_err(|e| format!("{e:?}"))?;
+                app.file = worlds::target(&app.worlds, None, &world);
+                (app.version, app.first_write) = (None, true);
+                app.start_world(world, None);
+                Ok(String::new())
+            }
+            "leave" => {
+                self.app()?.leave();
+                Ok(String::new())
+            }
+            "yard" => {
+                self.app()?.shows_yard = number::<u8>(&args, 0)? != 0;
+                Ok(String::new())
+            }
+            // Новый мир: `begin` — как из меню, с рассказом и общим планом, `world` — сразу.
+            "begin" | "world" => {
+                let (seed, land) = (number::<i64>(&args, 0)?, number::<usize>(&args, 1)?);
+                let app = self.app()?;
+                let player = worlds::player(&app.profile, app.home);
+                let world = GameWorld::new(seed, Biome::ALL[land], player);
+                if verb == "begin" {
+                    app.begin(world, None);
+                } else {
+                    app.file = worlds::target(&app.worlds, None, &world);
+                    (app.version, app.first_write) = (None, true);
+                    app.start_world(world, None);
+                }
+                Ok(String::new())
+            }
+            "shot" => {
+                self.draw()?;
+                let (wide, tall) = self.app()?.canvas();
+                let mut file = BufWriter::new(File::create(rest).map_err(|e| e.to_string())?);
+                let head = format!("P6 {wide} {tall} 255\n");
+                let mut bytes = head.into_bytes();
+                for dot in &self.pixels {
+                    let [b, g, r, _] = dot.to_le_bytes();
+                    bytes.extend([r, g, b]);
+                }
+                file.write_all(&bytes).map_err(|e| e.to_string())?;
+                Ok(format!("[{wide},{tall}]"))
+            }
+            "film" => self.roll(rest),
+            "cats" => cats(number(&args, 0)?, args.get(1).ok_or("нет файла")?),
+            "cut" => self.cut(),
+            "mark" => {
+                if let Some(film) = &mut self.film {
+                    let frame = film.frames;
+                    writeln!(film.trace, "{{\"f\":{frame},\"mark\":{}}}", quoted(rest))
+                        .map_err(|e| e.to_string())?;
+                }
+                Ok(String::new())
+            }
+            "brief" => self.brief(),
+            "menu" => {
+                let app = self.app()?;
+                Ok(quoted(&app.summary()))
+            }
+            _ => {
+                let app = self.app()?;
+                let lang_player = worlds::player(&app.profile, app.home);
+                let Some(scene) = &mut app.scene else {
+                    return Err(format!("{verb}: мир не открыт"));
+                };
+                scene.studio(verb, &args, rest, lang_player)
+            }
+        }
+    }
+
+    /// Мышь двигают и держат: и то и другое видит игра.
+    fn point(&mut self) {
+        let ((x, y), pressed) = (self.mouse, self.pressed);
+        let Some(app) = &mut self.app else { return };
+        app.hover(x, y);
+        for (second, id) in [(false, 0), (true, SECOND)] {
+            if pressed[usize::from(second)] {
+                app.pointer(id, x, y, true);
+            }
+        }
+    }
+
+    fn frame(&mut self) -> Result<(), String> {
+        for _ in 0..self.speed {
+            // Ровно один шаг мира: из 16, 17 и 17 мс складываются три шестидесятых доли секунды.
+            let span = [17, 17, 16][(self.beat % 3) as usize];
+            self.beat += 1;
+            let app = self.app()?;
+            app.remainder = 1000 - span * 60;
+            app.advance(span);
+            STEPS.fetch_add(1, Ordering::Relaxed);
+        }
+        let speaker = self.speaker.as_mut().ok_or("нет динамиков")?;
+        let mut block = [0i16; audio::BLOCK];
+        while self.spare.len() < PAIRS * 2 {
+            speaker.fill(&mut block);
+            self.spare.extend(block);
+        }
+        let sound: Vec<i16> = self.spare.drain(..PAIRS * 2).collect();
+        if self.film.is_none() {
+            return Ok(());
+        }
+        self.draw()?;
+        let shape = self.app()?.canvas();
+        let film = self.film.as_mut().unwrap();
+        let grow = film.size.0 / shape.0;
+        if grow == 0 || shape.0 * grow != film.size.0 || shape.1 * grow != film.size.1 {
+            return Err(format!("кадр {shape:?} не ложится на плёнку {:?}", film.size));
+        }
+        self.bytes.clear();
+        for row in self.pixels.chunks_exact(shape.0) {
+            let start = self.bytes.len();
+            for dot in row {
+                let dot = dot.to_le_bytes();
+                for _ in 0..grow {
+                    self.bytes.extend(dot);
+                }
+            }
+            let end = self.bytes.len();
+            for _ in 1..grow {
+                self.bytes.extend_from_within(start..end);
+            }
+        }
+        film.pipe.write_all(&self.bytes).map_err(|e| e.to_string())?;
+        for value in sound {
+            film.sound
+                .write_all(&value.to_le_bytes())
+                .map_err(|e| e.to_string())?;
+        }
+        let (x, y) = self.mouse;
+        let held: Vec<String> = self.held.iter().map(|name| quoted(name)).collect();
+        let app = self.app.as_ref().unwrap();
+        let scene = app.scene.as_ref().filter(|_| !app.in_menu());
+        let place = scene.map_or(String::from("\"menu\":true"), |scene| scene.trace());
+        let buttons = self.pressed.map(u8::from);
+        let line = format!(
+            "{{\"f\":{},\"mouse\":[{x},{y},{},{}],\"keys\":[{}],{place}}}",
+            film.frames,
+            buttons[0],
+            buttons[1],
+            held.join(",")
+        );
+        writeln!(film.trace, "{line}").map_err(|e| e.to_string())?;
+        film.frames += 1;
+        Ok(())
+    }
+
+    fn draw(&mut self) -> Result<(), String> {
+        let app = self.app.as_ref().ok_or("игра не открыта")?;
+        let (wide, tall) = app.canvas();
+        self.pixels.resize(wide * tall, 0);
+        app.render(&mut self.pixels);
+        Ok(())
+    }
+
+    /// Начать съёмку: рядом с видео лягут звук (s16le, 44,1 кГц) и дневник кадров.
+    fn roll(&mut self, path: &str) -> Result<String, String> {
+        self.cut()?;
+        let (wide, tall) = self.app()?.frame.size;
+        let size = (wide as usize * 2, tall as usize * 2);
+        let shape = format!("{}x{}", size.0, size.1);
+        let mut video = Process::new("ffmpeg")
+            .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s"])
+            .args([&shape, "-r", "60", "-i", "-", "-c:v", "libx264rgb", "-qp", "0"])
+            .args(["-preset", "ultrafast", "-g", "60", "-pix_fmt", "bgr24"])
+            .arg(format!("{path}.mkv"))
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let pipe = BufWriter::with_capacity(1 << 22, video.stdin.take().ok_or("нет трубы")?);
+        let open = |end: &str| File::create(format!("{path}.{end}")).map_err(|e| e.to_string());
+        self.film = Some(Film {
+            video,
+            pipe,
+            sound: BufWriter::new(open("s16")?),
+            trace: BufWriter::new(open("jsonl")?),
+            size,
+            frames: 0,
+        });
+        Ok(String::new())
+    }
+
+    fn cut(&mut self) -> Result<String, String> {
+        let Some(film) = self.film.take() else {
+            return Ok("0".into());
+        };
+        let Film {
+            mut video,
+            mut pipe,
+            mut sound,
+            mut trace,
+            frames,
+            ..
+        } = film;
+        pipe.flush().map_err(|e| e.to_string())?;
+        drop(pipe);
+        sound.flush().map_err(|e| e.to_string())?;
+        trace.flush().map_err(|e| e.to_string())?;
+        let end = video.wait().map_err(|e| e.to_string())?;
+        if !end.success() {
+            return Err(format!("ffmpeg: {end}"));
+        }
+        Ok(frames.to_string())
+    }
+
+    fn brief(&mut self) -> Result<String, String> {
+        let app = self.app()?;
+        if app.in_menu() {
+            return Ok("{\"menu\":true}".into());
+        }
+        match &app.scene {
+            Some(scene) => Ok(format!("{{{}}}", scene.trace())),
+            None => Ok("{\"menu\":true,\"page\":true}".into()),
+        }
+    }
+}

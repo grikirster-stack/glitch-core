@@ -1,0 +1,82 @@
+
+// ---------------------------------------------------------------------- ПЕРЕМОТКА ДЛЯ СЪЁМОК
+
+/// Прожить кусок истории сразу: `meet`, `teach сколько`, `prepare`, `fly край`, `collect края`, `follow`,
+/// `until слова карточки`, `sleep`.
+/// Дубли снимают с тех мест, куда эта перемотка привела мир.
+pub(super) fn rewind(world: &mut GameWorld, args: &[&str]) -> Result<String, String> {
+    let verb = *args.first().ok_or("куда мотать?")?;
+    let numbers: Vec<usize> = args[1..].iter().filter_map(|word| word.parse().ok()).collect();
+    let spare = GameWorld::new(1, Biome::Meadow, PLAYER);
+    let mut walk = Walk {
+        world: core::mem::replace(world, spare),
+        who: 0,
+        reopens: false,
+        asked: Vec::new(),
+        said: Vec::new(),
+        steps: Vec::new(),
+    };
+    let told = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match verb {
+        "meet" => walk.meet(),
+        "teach" => {
+            let known = walk.names() - 1;
+            for (shape, color) in NAMES.iter().skip(known).take(numbers[0]) {
+                walk.bloom(*shape, *color);
+                walk.follow();
+                if walk.names() == 3 {
+                    walk.dream();
+                }
+            }
+        }
+        "prepare" => walk.prepare(),
+        "fly" => walk.fly(Biome::ALL[numbers[0]]),
+        "collect" => {
+            let lands: Vec<Biome> = numbers.iter().map(|&n| Biome::ALL[n]).collect();
+            walk.collect(&lands);
+        }
+        "letters" => {
+            let lands: Vec<Biome> = numbers.iter().map(|&n| Biome::ALL[n]).collect();
+            walk.reopen(&lands);
+        }
+        "follow" => walk.follow(),
+        // До дела, которое начинается с этих слов: само дело останется котику.
+        "until" => {
+            let words = args[1..].join(" ");
+            while let Some(card) = walk.ask() {
+                if card.text.starts_with(&words) {
+                    break;
+                }
+                walk.asked.push(format!("{}: {}", card.title, card.text));
+                assert!(walk.asked.len() < 300, "карточка ходит по кругу");
+                walk.obey(&card);
+            }
+        }
+        "once" => {
+            if let Some(card) = walk.ask() {
+                walk.asked.push(format!("{}: {}", card.title, card.text));
+                walk.obey(&card);
+            }
+        }
+        "ask" => {
+            if let Some(card) = walk.ask() {
+                walk.asked.push(format!("{}: {} — {} {:?}", card.title, card.text, card.detail, card.at));
+            }
+        }
+        "sleep" => walk.sleep(),
+        "plant" => walk.plant(),
+        "live" => walk.live(numbers[0] as f64),
+        verb => panic!("нет перемотки {verb}"),
+    }));
+    let lines: Vec<String> = walk.asked.iter().chain(&walk.said).cloned().collect();
+    walk.asked.clear();
+    let spare = GameWorld::new(1, Biome::Meadow, PLAYER);
+    *world = core::mem::replace(&mut walk.world, spare);
+    match told {
+        Ok(()) => Ok(lines.join(" | ")),
+        Err(problem) => {
+            let words = problem.downcast_ref::<String>().cloned();
+            let words = words.or_else(|| problem.downcast_ref::<&str>().map(|s| s.to_string()));
+            Err(format!("{} [{}]", words.unwrap_or_default(), lines.join(" | ")))
+        }
+    }
+}
