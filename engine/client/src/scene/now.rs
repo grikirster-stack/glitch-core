@@ -364,7 +364,7 @@ impl Scene {
     }
 
     /// Показать, что нужно карточке: рецепт в рюкзаке, страницу тетради схем, строку на доске хозяйства или место,
-    /// куда идти.
+    /// куда идти. Идти некуда, а зовёт она к истории — её страницу в журнале: там сказано подробнее.
     pub fn follow_card(&mut self) {
         let Some(card) = self.now.card.as_ref().filter(|_| self.is_up()) else {
             return;
@@ -377,7 +377,15 @@ impl Scene {
             self.open_desk(desk);
         } else if let Some(at) = card.at.filter(|_| self.indoors.is_none()) {
             self.now.look = Some((at, LOOK));
+        } else if self.is_tale(&card.title) {
+            self.open_tale();
         }
+    }
+
+    /// Зовёт ли карточка с таким заголовком к истории.
+    fn is_tale(&self, title: &str) -> bool {
+        let acts = self.world.story_page();
+        acts.iter().any(|act| act.title == title)
     }
 
     // ------------------------------------------------------------------ ДОРОГА
@@ -799,6 +807,21 @@ pub(super) mod tests {
         scene.choose(Action::Bag);
         live(&mut scene, 0.1);
         assert!(scene.now.look.is_none());
+    }
+
+    /// Карточка зовёт к истории, а идти пока некуда: нажали — открылась её страница в журнале.
+    #[test]
+    fn a_story_card_with_nowhere_to_go_opens_the_journal() {
+        let mut scene = terrace();
+        scene.now.card = Some(task(None));
+        scene.follow_card();
+        assert!(!scene.has_window(), "этот груз не об истории");
+        scene.now.card = Some(Card {
+            title: "Кто стучит?".into(),
+            ..task(None)
+        });
+        scene.follow_card();
+        assert!(scene.journal.is_some());
     }
 
     #[test]

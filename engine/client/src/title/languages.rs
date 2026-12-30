@@ -272,6 +272,18 @@ fn frames_for_proofreading() {
         trip.app.menu.as_mut().unwrap().clear();
         trip.app.open_lobby(None);
         save(&trip.app, "rules");
+        // «Наши миры» с пустым паспортом, а потом со штампами и звёздочкой.
+        trip.app.profile.knows_rules = true;
+        for name in ["worlds", "worlds-stamped"] {
+            trip.app.open_lobby(None);
+            let lobby = trip.app.menu.as_mut().unwrap().lobby.as_mut().unwrap();
+            lobby.press(lobby::Spot::OurWorlds);
+            save(&trip.app, name);
+            let passport = &mut trip.app.profile.passport;
+            passport.stamp("murgrad", 1_798_400_000);
+            passport.stamp("kosmosklon", 1_798_500_000);
+            passport.help("kosmosklon", 1_798_600_000);
+        }
         trip.app.menu.as_mut().unwrap().clear();
         // Первая глава: лента, карточка и подсказка, потом окно Бабушки.
         trip.app

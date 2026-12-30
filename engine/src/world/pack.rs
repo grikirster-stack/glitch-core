@@ -432,6 +432,14 @@ impl GameWorld {
         Variant::from_json(self.rest.text("world_pack", ""))
     }
 
+    /// Как этот мир на сервере зовётся в своём файле: по этому имени [паспорт](crate::passport) узнаёт, куда прилетел
+    /// котик. У своих миров, у миров друзей и у сервера без файла его нет.
+    pub fn pack_id(&self) -> Option<String> {
+        let file = self.is_served().then(|| self.pack_file())??;
+        let id = file.text("id", "");
+        (!id.is_empty()).then(|| id.into())
+    }
+
     /// Такой же мир, но с самого начала: то же название, номер и край, а у мира с файлом — тот же файл.
     pub fn again(&self, land: Biome, player: Player) -> Self {
         let mut world = match WorldFile::read(self.rest.text("world_pack", "")) {

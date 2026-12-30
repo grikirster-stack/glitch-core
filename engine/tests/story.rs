@@ -200,13 +200,33 @@ impl Walk {
     fn look(&mut self) -> Option<Card> {
         for _ in 0..3 {
             let card = self.world.now(false);
-            let is_ours = |card: &Card| card.letter || TITLES.contains(&card.title.as_str());
-            if card.as_ref().is_some_and(is_ours) {
+            let is_ours = |card: &&Card| card.letter || TITLES.contains(&card.title.as_str());
+            let ours = card.as_ref().filter(is_ours);
+            self.read_page(ours);
+            if ours.is_some() {
                 return card;
             }
             self.world.clock.seconds += MINUTE;
         }
         None
+    }
+
+    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же. На сервере звёзды
+    /// не стучат, и после семечка просить там не о чем.
+    fn read_page(&self, card: Option<&Card>) {
+        let page = self.world.story_page();
+        let mut todos = page.iter().flat_map(|act| &act.todos);
+        match card {
+            Some(card) => {
+                let text = card.text.as_str();
+                let is_same = todos.any(|todo| todo.text.starts_with(text));
+                assert!(is_same, "{card:?}: {page:?}");
+            }
+            None => {
+                let is_told = self.world.is_served() && self.world.echo.song.gift != 0;
+                assert_eq!(todos.next().is_none(), is_told, "{page:?}");
+            }
+        }
     }
 
     /// То же, но хоть завтра: день, вечер, ночь.
@@ -705,6 +725,11 @@ fn a_server_in_another_land_gets_its_letters_too() {
         assert!(!walk.world.diary.is_whole(land));
         walk.lap();
         assert!(walk.world.diary.is_whole(land), "письмо {land}");
+        // За следующим страница истории зовёт в новый облёт.
+        let page = walk.world.story_page();
+        let mut todos = page.iter().flat_map(|act| &act.todos);
+        let is_called = todos.any(|todo| todo.text == "Облети планету на котолёте");
+        assert_eq!(is_called, land + 2 < Biome::ALL.len() as u8, "{page:?}");
     }
 }
 
@@ -729,6 +754,52 @@ fn the_card_leads_there_when_every_step_is_a_new_sitting() {
     walk.finish();
 }
 
+/// К первому подарку карточка ведёт сама: лента говорит «загляни», и карточка в ту же секунду тоже. Котик взял росток —
+/// стрелка покажет, где его посадить, посадил — чем посветить. А не идёт — через пять минут карточка вернётся к двору.
+#[test]
+fn the_first_gift_leads_the_card_until_the_light_is_on() {
+    for land in [Biome::Meadow, Biome::Bones, Biome::Snow] {
+        let mut walk = Walk::new(false);
+        walk.world = GameWorld::new(31337, land, PLAYER);
+        walk.world.sower.nick = NICK.into();
+        walk.world.clock.time = MORNING;
+        walk.live(0.5);
+        let knock = walk.ask().unwrap();
+        walk.obey(&knock);
+        walk.sleep();
+        let text = |walk: &mut Walk| walk.world.now(false).unwrap().text;
+        let is_home = land == Biome::Meadow;
+        let look = if is_home {
+            "Загляни под колокольчик"
+        } else {
+            "Загляни туда, где стучали"
+        };
+        assert_eq!(text(&mut walk), look, "{land:?}");
+        let gift = walk.world.now(false).unwrap().at.unwrap();
+        walk.come(gift);
+        walk.press(gift);
+        assert_eq!(walk.world.knock.stage, KnockStage::Done);
+
+        // Место найдено рядом, росток там встаёт, и рядом хватит места горелке.
+        let plant = walk.world.now(false).unwrap();
+        assert_eq!(plant.text, "Посади росток света");
+        let site = cell(plant.at.expect("стрелка на мягкую землю"));
+        assert!((site.x - walk.world.land.camp.x).abs() < 40, "{site:?}");
+        walk.come(center((site.x, site.y)));
+        walk.put(Item::LIGHT_BUD, site);
+        let next = text(&mut walk);
+        assert!(!next.contains("удочк") && !next.contains("склад"), "{next}");
+
+        // Занят своим — карточка отстанет.
+        for _ in 0..4 {
+            walk.world.clock.seconds += MINUTE;
+            assert_eq!(walk.world.now(false).unwrap().title, "Кто стучит?");
+        }
+        walk.world.clock.seconds += MINUTE;
+        assert_ne!(walk.world.now(false).unwrap().title, "Кто стучит?");
+    }
+}
+
 /// Котик не идёт — к одному и тому же шагу карточка зовёт пять дней. Сделал он его сам — зовёт к следующему.
 #[test]
 fn a_call_ends_after_five_days_and_the_next_step_has_its_own() {
@@ -737,6 +808,10 @@ fn a_call_ends_after_five_days_and_the_next_step_has_its_own() {
     walk.obey(&knock);
     walk.sleep();
     let gift = |card: Card| card.text == "Загляни под колокольчик";
+    // Сперва она ведёт к нему сама, пять минут.
+    assert!(walk.world.now(false).is_some_and(gift));
+    walk.world.clock.seconds += 5. * MINUTE;
+    assert!(!walk.world.now(false).is_some_and(gift));
     let mut days = Vec::new();
     for _ in 0..7 {
         days.push(walk.look().is_some_and(gift));

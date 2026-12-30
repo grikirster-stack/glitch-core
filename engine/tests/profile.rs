@@ -73,6 +73,7 @@ fn profile_written_by_godot_opens_completely() {
         shifts: Default::default(),
         grove: Default::default(),
         grove_home: false,
+        passport: Default::default(),
     };
     assert_eq!(Profile::read(&config), expected);
 }

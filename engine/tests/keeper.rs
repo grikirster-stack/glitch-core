@@ -188,11 +188,13 @@ fn without_blocks_he_asks_for_them_and_a_gift_gets_into_the_chronicle() {
         x: post.x + 1,
         ..post
     };
+    assert_eq!(world.gifts_to_keeper(), 0);
     world.fulfil(Command::OpenBag(Some(chest)));
     world.bag.slots[0] = Stack::new(Item::GLASS, 2);
     world.fulfil(Command::Quick(Slot::Bag(0)));
     world.fulfil(Command::CloseBag);
     live(&mut world, 30);
+    assert_eq!(world.gifts_to_keeper(), 2);
     assert!(is_whole(&world, &roof));
     assert!(world.keeper().unwrap().asks.is_empty());
     let pages: Vec<_> = world.chronicle.pages(NAME, false).collect();

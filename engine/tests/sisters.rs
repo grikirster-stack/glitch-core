@@ -512,6 +512,11 @@ fn a_rocket_lands_with_its_guest_where_there_is_no_port() {
     let letters = said.iter().filter(|line| line.contains("залетело письмо"));
     assert_eq!(letters.count(), 1, "{said:?}");
     assert!(world.diary.is_whole(0) && !world.diary.is_whole(1));
+    // За следующим письмом страница истории зовёт к ним же.
+    let page = world.story_page();
+    let act = page.iter().find(|act| act.count == Some((1, 7))).unwrap();
+    assert_eq!(act.title, "Письма Первой семёрки");
+    assert_eq!(act.todos[0].text, "Слетай на котолёте к соседям");
     let flown = Departure {
         to: from,
         is_paid: false,

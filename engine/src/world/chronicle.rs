@@ -549,6 +549,14 @@ impl Chronicle {
         now - was
     }
 
+    /// Сколько нужных блоков соседу по всем записям принёс котик с этим ником (`Passport.gifts_of`).
+    pub(super) fn gifts_of(&self, nick: &str) -> i64 {
+        let nick: String = nick.trim().chars().take(NICK).collect();
+        let gifts = self.spans.iter().flat_map(|span| span.of("gift"));
+        let own = gifts.filter(|gift| gift.who == nick);
+        own.map(|gift| gift.count).sum()
+    }
+
     /// Рассвет: что сосед сделал с прошлого рассвета, идёт в запись смены `day` (`_sample`).
     fn note_work(&mut self, day: i64, deeds: [(&str, i64); 6]) {
         for (deed, count) in deeds {

@@ -24,9 +24,11 @@ const GARDENER: usize = 3;
 const STARGAZER: usize = 4;
 const GREENIE: usize = 5;
 
-/// Утро, котик с пустым кошельком рядом с жителем.
+/// Утро, котик с пустым кошельком рядом с жителем. Здесь о поручениях, поэтому, как и в Godot, прислушаться к
+/// вечеру никто не советует: об этом — tests/knock.rs.
 fn visit(biome: Biome, npc: usize) -> GameWorld {
     let mut world = GameWorld::new(31337, biome, PLAYER);
+    world.bell_only = true;
     world.hero.position = world.villagers[npc].home.offset(-20.0, 0.0);
     let purse = Purse {
         fish: Some(0),
