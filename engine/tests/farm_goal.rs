@@ -426,6 +426,8 @@ fn of_two_buds_the_card_leads_to_the_near_one() {
     }
     world.echo.song.awake = true;
     live(&mut world, 0.1); // Лапа поднимается у берега.
+    card(&mut world);
+    idle(&mut world, 61.0); // К ростку карточка вела сама, а к лепесткам зовёт через минуту.
     leads(&mut world, "Сорви лепестки");
 }
 

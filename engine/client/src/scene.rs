@@ -253,8 +253,9 @@ pub(crate) struct Scene {
     logbook: Option<Logbook>,
     story: Story,
     journal: Option<Journal>,
-    /// На какой полке журнал закрыли.
+    /// На какой полке журнал закрыли и сколько страниц в нём тогда было: прибавились — он откроется на новой.
     shelf: Shelf,
+    read_pages: usize,
     /// Тетрадь схем и страница, на которой её закрыли.
     schemes: Option<SchemeBook>,
     scheme_page: SchemePage,
@@ -453,6 +454,7 @@ impl Scene {
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             fauna: Fauna::new(&world),
+            read_pages: world.diary.pages().count(),
             world,
             party: None,
             show: Default::default(),

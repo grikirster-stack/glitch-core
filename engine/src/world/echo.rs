@@ -625,7 +625,7 @@ impl GameWorld {
     }
 
     /// Новый лепесток есть, а места для него нет: какое дело двора его откроет.
-    fn paw_wants(&self) -> &'static str {
+    pub(super) fn paw_wants(&self) -> &'static str {
         if self.echo.song.knows(Shape::Lake) {
             NEED_WORK
         } else {
