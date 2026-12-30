@@ -2284,6 +2284,7 @@ impl App {
                 Button::LeftShoulder => scene.turn_section(-1),
                 Button::RightShoulder => scene.turn_section(1),
                 Button::Start => scene.resume(),
+                Button::X if scene.strip_top().is_some() => scene.press_strip(),
                 Button::B | Button::X | Button::Y => scene.step_back(),
                 _ => return,
             }

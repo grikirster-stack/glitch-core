@@ -374,6 +374,18 @@ pub fn look_of(station: Station) -> Option<Look> {
     Some(Look(look))
 }
 
+/// Как его зовут.
+pub fn name_of(station: Station) -> Option<&'static str> {
+    Some(match station {
+        Station::Table => NPCS[ELDER].name,
+        Station::Ryzh => NPCS[SMITH].name,
+        Station::Ember => "Уголёк",
+        Station::Iva => "Ива",
+        Station::Tisha => "Тиша",
+        _ => return None,
+    })
+}
+
 impl GameWorld {
     /// Начать главу. `again` — её уже проходили.
     pub fn begin_chapter(chapter: Chapter, player: Player, cargo: Cargo, again: bool) -> Self {
