@@ -3,9 +3,8 @@
 use mur_glitch_core::world::WorldFile;
 use std::fs;
 
-/// Наши миры лежат в самой программе: обновился сервер — обновились и они. «Звёздного сада» здесь нет, его рецептов и
-/// жителей ядро ещё не знает.
-const OURS: [(&str, &str); 5] = [
+/// Наши миры лежат в самой программе: обновился сервер — обновились и они.
+const OURS: [(&str, &str); 6] = [
     ("murgrad", include_str!("../../../worlds/murgrad.json")),
     (
         "kosmosklon",
@@ -22,6 +21,10 @@ const OURS: [(&str, &str); 5] = [
     (
         "keeper_glade",
         include_str!("../../../worlds/keeper_glade.json"),
+    ),
+    (
+        "star_garden",
+        include_str!("../../../worlds/star_garden.json"),
     ),
 ];
 
@@ -44,7 +47,8 @@ pub fn read(name: &str) -> Result<WorldFile, String> {
     };
     // Копию этого текста мир носит в сохранении, а под Windows те же строки кончаются иначе.
     let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
-    let why = "файл мира не читается, или в нём свои рецепты, жители или рельеф, которых сервер ещё не понимает";
+    let why = "файл мира не читается, или в нём вещь, блок или житель, которых нет. Свои сакуры, яблони и \
+               пальмы растут пока только на лугу и в Городе";
     WorldFile::read(&text).ok_or_else(|| format!("{name}: {why}"))
 }
 
@@ -60,10 +64,8 @@ mod tests {
         for (own, _) in OURS {
             assert!(read(own).is_ok(), "{own}");
         }
-        let missing = read("res://worlds/star_garden.json").unwrap_err();
+        let missing = read("res://worlds/moon_garden.json").unwrap_err();
         assert!(missing.contains("murgrad, kosmosklon"), "{missing}");
-        let garden = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/star_garden.json");
-        assert!(read(garden).unwrap_err().contains("свои рецепты"));
         assert!(read("нет/такого.json").is_err());
     }
 

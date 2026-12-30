@@ -13,6 +13,7 @@ mod road;
 mod ruins;
 mod ski;
 mod sky;
+mod spread;
 pub(crate) mod star;
 pub(crate) mod town;
 mod vents;
@@ -438,6 +439,7 @@ impl World {
             self.freeze_water();
         }
         if let Plan::Town(shape) = &plan {
+            self.spread_blocks();
             let town = self.place_town(shape.builds.clone());
             self.town = Some(Arc::new(town));
             self.place_way();

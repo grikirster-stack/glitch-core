@@ -270,9 +270,13 @@ impl Scene {
     pub(crate) fn touch_down(&mut self, came: bool) {
         self.descent = Some(CRUISE);
         self.steam.land();
-        let title = &self.world.title;
         if came {
-            self.say(&format!("Посадка! Это мир «{title}»."));
+            self.say(&format!("Посадка! Это мир «{}».", self.world.title));
+            // Всё вступление слышит тот, кто входит сюда сам: на посадке оно вытеснило бы саму «Посадку».
+            let first = self.world.host_intro();
+            if let Some(line) = first.and_then(|(_, told)| told.first().cloned()) {
+                self.say(&line);
+            }
             self.say(
                 "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
             );

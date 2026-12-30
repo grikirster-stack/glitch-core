@@ -34,14 +34,22 @@ func _run() -> void:
 	_village = load("res://scripts/world/village.gd")
 	_game.connect("notification", _hear)
 	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
-	var places: Array = range(lands.size()).map(func(i: int) -> Array: return [lands[i], SEEDS[i % SEEDS.size()]])
-	places += [["city", SEEDS[1]], ["city", SEEDS[2]]]   # горожане живут только в Городе
+	var places: Array = range(lands.size()).map(func(i: int) -> Array: return [lands[i], SEEDS[i % SEEDS.size()], ""])
+	places += [["city", SEEDS[1], ""], ["city", SEEDS[2], ""]]   # горожане живут только в Городе
+	var garden := FileAccess.get_file_as_string("res://worlds/star_garden.json")
+	places += [["meadow", SEEDS[0], garden], ["meadow", SEEDS[1], garden]]   # а здесь у жителей свои имена и просьбы
 	var worlds: Array = []
 	for i in places.size():
+		var error: String = load("res://scripts/world/world_pack.gd").apply_text(places[i][2])
+		if error != "":
+			printerr("Файл мира не применился: ", error)
+			quit(1)
+			return
 		var world := _street(i, places[i][0], places[i][1])
 		if world.is_empty():
 			return
 		worlds.append(world)
+	load("res://scripts/world/world_pack.gd").clear()
 	print("Жители и горожане — %d миров по %d случаев, кадров %d, кадр %d мкс" % [worlds.size(), CASES, _frames, _spent / _frames])
 	_finish(FOLK_OUTPUT, {"worlds": worlds})
 

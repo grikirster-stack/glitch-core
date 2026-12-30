@@ -1,24 +1,27 @@
-//! Миры сервера со своим файлом (docs/world-packs.md): наши пять открываются, а миры со своими рецептами и жителями
-//! ждут.
+//! Миры сервера со своим файлом (docs/world-packs.md): все шесть наших открываются, а у «Звёздного сада» ещё и свои
+//! рецепты, жители, главы журнала и слабая тяжесть.
 use mur_glitch_core::{
     art::Pattern,
     body::center,
+    cat::Look,
     catalog::{
         balance::{NIGHT_END, NIGHT_START, PLAY_CYCLE},
-        Item, Machine, Rgba, Tile,
+        Item, Machine, Recipe, Rgba, Tile,
     },
     clockwork::Tape,
+    craft::Line,
     godot::Variant,
     hero::Keys,
     inventory::Stack,
     legacy_save::{Error, LegacySave},
+    math::Vec2,
     paws::Hands,
     skills::Skills,
-    terrain::Biome,
+    terrain::{Biome, WIDTH},
     weather,
     world::{
         save::{decode, encode},
-        Console, GameWorld, Input, KnockStage, Player, Reply, WorldFile,
+        Console, GameWorld, Input, KnockStage, Player, Purse, Reply, WorldFile, NPCS,
     },
     worldgen::Cell,
 };
@@ -33,6 +36,7 @@ const RUBBER: &str = include_str!("../../worlds/rubber_forest.json");
 const CLOCKWORK: &str = include_str!("../../worlds/clockwork_yard.json");
 const GLADE: &str = include_str!("../../worlds/keeper_glade.json");
 const SPACE: &str = include_str!("../../worlds/kosmosklon.json");
+const GARDEN: &str = include_str!("../../worlds/star_garden.json");
 
 /// Сохранение края с этим файлом мира.
 fn land(pack: &str, biome: Biome) -> Variant {
@@ -160,16 +164,18 @@ fn murgrad_opens_as_an_ordinary_meadow_where_its_neighbor_lives() {
     assert!(reopen(&opened).save() == opened.save(), "запись не сошлась");
 }
 
-/// Новый мир по файлу: всё, что в нём названо, стоит, и сосед сразу берётся за дело.
+/// Новый мир по файлу: всё, что в нём названо, стоит, и сосед сразу берётся за дело. В саду соседа и порта нет.
 #[test]
 fn a_new_world_is_built_by_its_file() {
-    for text in [MURGRAD, RUBBER, CLOCKWORK, GLADE, SPACE] {
+    for text in [MURGRAD, RUBBER, CLOCKWORK, GLADE, SPACE, GARDEN] {
+        let has_keeper = text != GARDEN;
         let file = WorldFile::read(text).unwrap();
         let title = file.title.clone();
         let mut world = file.found(file.seed.unwrap_or(31337), PLAYER);
-        assert!(world.keeper().is_some(), "{title}");
+        assert_eq!(world.keeper().is_some(), has_keeper, "{title}");
         let rocket = world.voyage.rocket.as_ref().map(|rocket| rocket.cell);
-        assert!(rocket.is_some() && world.voyage.board.is_some(), "{title}");
+        let port = [rocket.is_some(), world.voyage.board.is_some()];
+        assert_eq!(port, [has_keeper; 2], "{title}");
         assert_eq!(world.save().text("world_pack", ""), text);
         for _ in 0..600 {
             world.play(Input::default());
@@ -212,8 +218,6 @@ fn a_living_world_takes_the_file_and_keeps_what_was_built() {
     let why = space.refresh(&mut saved).unwrap_err();
     assert!(why.contains("раздел world"), "{why}");
     assert_eq!(saved.data.text("world_pack", ""), MURGRAD);
-    // Со своими рецептами мира ещё нет.
-    assert!(WorldFile::read(include_str!("../../worlds/star_garden.json")).is_none());
 }
 
 #[test]
@@ -558,25 +562,21 @@ fn a_block_goes_by_the_key_its_world_gave_it() {
 }
 
 #[test]
-fn worlds_with_more_of_their_own_are_not_opened_yet() {
+fn a_file_with_a_mistake_is_not_opened() {
     for pack in [
-        include_str!("../../worlds/star_garden.json"),
         "{}",
         "[]",
         "не файл мира",
         r#"{"format": "glitch-world/2"}"#,
-        r#"{"format": "glitch-world/1", "rules": {"gravity": 0.5}}"#,
         r#"{"format": "glitch-world/1", "recipes": [1]}"#,
-        r#"{"format": "glitch-world/1", "npcs": [{"i": 0}]}"#,
-        r#"{"format": "glitch-world/1", "world": {"height": 60}}"#,
-        r#"{"format": "glitch-world/1", "world": {"ores": {"coal": 2}}}"#,
-        r#"{"format": "glitch-world/1", "world": {"plants": {"kinds": ["sakura"]}}}"#,
-        r#"{"format": "glitch-world/1", "rules": {"gifts": false}}"#,
+        r#"{"format": "glitch-world/1", "recipes": [{"out": "LAMP", "in": []}]}"#,
+        r#"{"format": "glitch-world/1", "recipes": [{"out": "LAMP", "in": [["ЧУЖОЕ", 1]]}]}"#,
+        r#"{"format": "glitch-world/1", "npcs": [{"i": 6}]}"#,
+        r#"{"format": "glitch-world/1", "npcs": [{"i": 0, "quests": [["ЧУЖОЕ", 1]]}]}"#,
         r#"{"format": "glitch-world/1", "rules": {"starter_kit": [["ЧУЖОЕ", 1]]}}"#,
         r#"{"format": "glitch-world/1", "rules": {"starter_extra": [["ЧУЖОЕ", 1]]}}"#,
         r##"{"format": "glitch-world/1", "blocks": [{"key": "", "colors": ["#FFFFFF"]}]}"##,
         r#"{"format": "glitch-world/1", "blocks": [{"key": "ice", "colors": ["белый"]}]}"#,
-        r##"{"format": "glitch-world/1", "blocks": [{"key": "ice", "colors": ["#FFFFFF"], "gen": {"where": "cave"}}]}"##,
         r#"{"format": "glitch-world/1", "structures": [{"rows": ["?"]}]}"#,
         r#"{"format": "glitch-world/1", "keeper": {"name": "Мур", "keeps": ["Нет такой"]}}"#,
         r#"{"format": "glitch-world/1", "cards": [{"name": "Танец", "tape": "прыг"}]}"#,
@@ -587,4 +587,266 @@ fn worlds_with_more_of_their_own_are_not_opened_yet() {
     let plain = r#"{"format": "glitch-world/1", "rules": {}, "blocks": [], "keeper": {}}"#;
     let world = GameWorld::open(save(plain), PLAYER).unwrap();
     assert!(world.keeper().is_none() && world.charter().is_none());
+}
+
+const ELDER: usize = 0;
+const SCOUT: usize = 2;
+const GARDENER: usize = 3;
+/// Чем в саду просят и благодарят.
+const PINK: Item = Item::CUSTOM_0;
+const DUST: Item = Item::CUSTOM_6;
+
+/// «Звёздный сад». Котик без рыбок стоит рядом с этим жителем.
+fn garden(npc: usize) -> GameWorld {
+    let mut world = WorldFile::read(GARDEN).unwrap().found(31337, PLAYER);
+    world.hero.position = world.villagers[npc].home.offset(-20., 0.);
+    let purse = Purse {
+        fish: Some(0),
+        ..Purse::default()
+    };
+    world.take_purse(purse, 1);
+    world
+}
+
+/// Что житель ответил на E.
+fn ask(world: &mut GameWorld, npc: usize) -> String {
+    for _ in 0..240 {
+        world.move_folk();
+    }
+    world.talk_to(npc).unwrap();
+    world.villagers[npc].body.speech.clone().unwrap().text
+}
+
+fn give(world: &mut GameWorld, item: Item, count: u32) {
+    let left = world.bag.add(&world.catalog, Stack::new(item, count));
+    assert!(left.is_empty());
+}
+
+fn reopen(world: &GameWorld) -> GameWorld {
+    GameWorld::open(decode(&encode(&world.save())).unwrap(), PLAYER).unwrap()
+}
+
+#[test]
+fn villagers_speak_ask_and_thank_as_their_author_wrote() {
+    let mut world = garden(ELDER);
+    let names = [ELDER, GARDENER].map(|npc| world.npc_name(npc).to_owned());
+    // О садовнице автор ничего не написал, и она как везде.
+    assert_eq!(names, ["Настоятельница Мурлыка", NPCS[GARDENER].name]);
+    let monk = Look(2 | 4 << 4 | 2 << 8 | 2 << 12);
+    assert_eq!(world.villagers[ELDER].body.look, monk);
+
+    let words = ask(&mut world, ELDER);
+    assert!(words.starts_with("Тише, котёнок… Мур-Луна спит."));
+    assert!(words.ends_with("Принеси: Звёздная пыль × 8"), "{words}");
+    give(&mut world, DUST, 8);
+    assert_eq!(
+        ask(&mut world, ELDER),
+        "Луна улыбается во сне. Держи — это от всего сада. Фонарь × 3. Новое задание — Принеси: Цветок × 6"
+    );
+    let paid = (world.bag.count_of(Item::LAMP), world.purse.fish);
+    assert_eq!(paid, (3, Some(5)));
+    // Имя, слова и просьбы остаются после записи и доходят до гостя.
+    let guest = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    for mut world in [reopen(&world), guest] {
+        assert_eq!(world.npc_name(ELDER), names[ELDER]);
+        assert_eq!(world.villagers[ELDER].body.look, monk);
+        world.hero.position = world.villagers[ELDER].home.offset(-20., 0.);
+        let words = ask(&mut world, ELDER);
+        assert!(words.ends_with("Принеси: Цветок × 6"), "{words}");
+    }
+
+    // Разведчику автор дал имя и приветствие, а просит он, как везде, кристаллы.
+    world.hero.position = world.villagers[SCOUT].home.offset(-20., 0.);
+    let words = ask(&mut world, SCOUT);
+    assert!(words.starts_with("Мы, коты в оранжевых плащах, бережём сад."));
+    assert!(words.ends_with("Принеси: Кристалл глитча × 3"), "{words}");
+    // Чужих слов о сигнале он не говорит.
+    world.rainbow.sent = true;
+    assert!(ask(&mut world, SCOUT).starts_with("Мы, коты"));
+}
+
+/// Просьбы и награды идут каждая по своему кругу. Садовница со своими просьбами росток света не дарит.
+#[test]
+fn wishes_and_rewards_go_round_on_their_own() {
+    let pack = r#"{"format": "glitch-world/1", "npcs": [{"i": 3, "quests": [["STONE", 3]],
+        "rewards": [["LAMP", 1], ["COAL", 2]], "thanks": "Мур!"}]}"#;
+    let mut world = open(pack, Biome::Mushroom);
+    world.hero.position = world.villagers[GARDENER].home.offset(-20., 0.);
+    let grove = world.plants.len();
+    let told = [3, 5, 6].map(|count| {
+        give(&mut world, Item::STONE, count);
+        ask(&mut world, GARDENER)
+    });
+    assert_eq!(
+        told,
+        [
+            "Мур! Фонарь × 1. Новое задание — Принеси: Камень × 5",
+            "Мур! Уголь × 2. Новое задание — Принеси: Камень × 6",
+            "Мур! Фонарь × 1. Новое задание — Принеси: Камень × 8",
+        ]
+    );
+    assert_eq!(world.bag.count_of(Item::LIGHT_BUD), 0);
+    assert_eq!(world.plants.len(), grove, "и грибного сада не просит");
+}
+
+#[test]
+fn recipes_of_a_world_are_open_from_the_start() {
+    let mut world = garden(ELDER);
+    let usual = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    let first = usual.catalog.recipes().len();
+    let own = |world: &GameWorld| world.catalog.recipes()[first..].to_vec();
+    let recipes: Vec<Recipe> = own(&world);
+    assert_eq!(recipes.len(), 6);
+    let known = world.known();
+    assert!(recipes
+        .iter()
+        .all(|recipe| world.catalog.unlocked(recipe, &known)));
+    assert_eq!(recipes[5].out, Item::CRYSTAL);
+    assert_eq!(recipes[5].inputs(), [(DUST, 4)]);
+
+    // Из двух камней и песка — четыре розовых кафеля.
+    give(&mut world, Item::STONE, 2);
+    give(&mut world, Item::SAND, 1);
+    world.craft(Line::Recipe(first)).unwrap();
+    assert_eq!(
+        [PINK, Item::STONE].map(|item| world.bag.count_of(item)),
+        [4, 0]
+    );
+
+    let guest = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    for world in [&reopen(&world), &guest] {
+        assert_eq!(own(world), recipes);
+    }
+}
+
+/// Кафель лежит вместо травы, желе — на ней, звёздная пыль и лунный камень — в глубине. Рядом с лагерем чисто.
+#[test]
+fn own_blocks_lie_where_the_file_scatters_them() {
+    // Постройки автора из тех же блоков, поэтому берём сад без них.
+    let (wild, _) = GARDEN.split_once(r#""structures""#).unwrap();
+    let wild = format!(r#"{wild}"structures": []}}"#);
+    let world = WorldFile::read(&wild).unwrap().found(31337, PLAYER);
+    let camp = world.land.camp.x;
+    // От какой до какой глубины под травой лежит этот блок.
+    let depths = |tile: Tile| {
+        let cells = world.cells.tiles().iter().zip(0..);
+        let own = cells.filter(|(cell, _)| **cell == tile.0);
+        let depths = own.map(|(_, i)| {
+            let (x, y) = (i % WIDTH, i / WIDTH);
+            assert!((x as i32 - camp).abs() > 22, "{tile:?} у лагеря");
+            y as i32 - i32::from(world.land.surface[x])
+        });
+        let depths: Vec<i32> = depths.collect();
+        let ends = (depths.iter().min(), depths.iter().max());
+        (*ends.0.unwrap(), *ends.1.unwrap())
+    };
+    assert_eq!(depths(Tile::CUSTOM_0), (0, 0), "кафель");
+    assert_eq!(depths(Tile::CUSTOM_4), (-1, -1), "желе");
+    let (dust, moon) = (depths(Tile::CUSTOM_6), depths(Tile::CUSTOM_5));
+    assert!(
+        dust.0 >= 3 && moon.0 > dust.0 && moon.1 > dust.1,
+        "{dust:?}, {moon:?}"
+    );
+    // Белый кафель и фонари автор не рассыпает.
+    let count = |tile: Tile| {
+        world
+            .cells
+            .tiles()
+            .iter()
+            .filter(|&&cell| cell == tile.0)
+            .count()
+    };
+    assert_eq!(
+        [Tile::CUSTOM_1, Tile::CUSTOM_2, Tile::CUSTOM_3].map(count),
+        [0; 3]
+    );
+}
+
+/// На сколько котик подпрыгивает на ровном полу.
+fn rise(mut world: GameWorld) -> f64 {
+    let floor = 24;
+    for x in 90..110 {
+        for y in 0..floor {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        world.set_tile(x, floor, Tile::STEEL.0);
+    }
+    let feet = f64::from(floor * 16 - 11);
+    world.hero.position = Vec2::new(center((100, 0)).x(), feet);
+    world.play(Input::default());
+    let jump = Keys {
+        jump: true,
+        ..Keys::default()
+    };
+    let tops = (0..90).map(|_| {
+        world.play(Input {
+            keys: jump,
+            ..Input::default()
+        });
+        world.hero.position.y()
+    });
+    feet - tops.fold(feet, f64::min)
+}
+
+#[test]
+fn it_is_easy_to_jump_in_the_star_garden() {
+    let world = garden(ELDER);
+    let traits = world.traits;
+    assert_eq!(traits.world_gravity, 0.6);
+    assert_eq!((traits.world_jump, traits.world_fall_damage), (1., 0.));
+    assert_eq!(reopen(&world).traits, traits);
+    let (light, usual) = (rise(world), rise(open(MURGRAD, Biome::Meadow)));
+    assert!(light > usual * 1.5, "{light} против {usual}");
+}
+
+#[test]
+fn the_journal_keeps_the_chapters_of_the_author() {
+    let world = garden(ELDER);
+    let chapters = world.tales().chapters;
+    assert_eq!(chapters[0].title, "Колыбельная Луны");
+    assert!(chapters[8].text.starts_with("Тени в саду редкие"));
+    let (title, told) = world.host_intro().unwrap();
+    assert_eq!((title, told.len()), ("Звёздный сад", 4));
+    assert!(told[2].starts_with("Гравитация тут слабая"));
+
+    // Винтик написал две главы, остальные — дневник Первой семёрки.
+    let usual = GameWorld::new(31337, Biome::Mountains, PLAYER);
+    let (usual, own) = (usual.tales().chapters, open(CLOCKWORK, Biome::Mountains));
+    assert_eq!(own.host_intro().unwrap().0, "Заводной двор");
+    let own = own.tales().chapters;
+    let same = usual
+        .iter()
+        .zip(&own)
+        .map(|(usual, own)| usual.text == own.text);
+    assert_eq!(
+        same.collect::<Vec<_>>(),
+        [vec![false; 2], vec![true; 7]].concat()
+    );
+    let plain = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    assert!(plain.host_intro().is_none());
+}
+
+#[test]
+fn an_author_turns_off_gifts_and_fatigue_and_hurries_the_fruit() {
+    let pack =
+        r#"{"format": "glitch-world/1", "rules": {"gifts": false, "fatigue": 0, "regrow": 4}}"#;
+    let (mut quick, mut usual) = (open(pack, Biome::Meadow), open(MURGRAD, Biome::Meadow));
+    let ripened = [&mut quick, &mut usual].map(|world| {
+        world.tires = true;
+        world.hero.fatigue = 50.;
+        let plant = world.plants.iter().position(|plant| plant.kind.is_tree());
+        let plant = plant.unwrap();
+        let ripens = world.plants[plant].kind.breed().ripens;
+        world.plants[plant].fruit = 0;
+        world.plants[plant].ripe = (ripens / 4. - 0.25) as f32;
+        live(world);
+        dawn(world);
+        world.plants[plant].fruit
+    });
+    assert_eq!(ripened, [1, 0]);
+    assert_eq!((quick.fatigue_on(), usual.fatigue_on()), (false, true));
+    assert_eq!((quick.hero.fatigue, usual.hero.fatigue > 50.), (0., true));
+    assert_eq!((quick.has_gifts(), usual.has_gifts()), (false, true));
+    assert!(quick.gift_news.is_empty() && !quick.gifts.waits);
+    assert!(usual.gifts.waits);
 }

@@ -245,6 +245,7 @@ fn own_blocks_look_the_way_their_world_wants() {
         bouncy: false,
         slippery: false,
         style,
+        spread: None,
     };
     let world = Catalog::with_pack(Biome::Snow, &[violet], &[]);
     let own = Gallery::of(&world, &mut known);

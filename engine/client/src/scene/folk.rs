@@ -11,7 +11,7 @@ use mur_glitch_core::{
     hero,
     math::Vec2,
     shadow, worker,
-    world::{Citizen, Mark, Speech, Villager, Walker, NPCS},
+    world::{Citizen, Mark, Speech, Villager, Walker},
 };
 
 /// Котик со всем, что над ним нарисовано, не выходит за эту рамку.
@@ -49,15 +49,18 @@ impl Scene {
         villagers.filter(move |(npc, villager)| shown(*npc) && !villager.is_gone)
     }
 
+    /// Имя над головой: заглавными и на языке игрока.
+    fn villager_name(&self, npc: usize) -> String {
+        self.lang.shout(self.lang.text(self.world.npc_name(npc)))
+    }
+
     /// Имена, метки и облачка над жителями, мировые координаты.
     pub(super) fn headrooms(&self, frame: Rect) -> Vec<Rect> {
         let named = self.world.named_villager();
         let rooms = self.villagers().flat_map(|(npc, Villager { body, .. })| {
             let is_named = named == Some(npc);
             let low = above(is_named);
-            let name = is_named.then(|| {
-                name_place(&self.lang.shout(self.lang.text(NPCS[npc].name))).moved(body.at)
-            });
+            let name = is_named.then(|| name_place(&self.villager_name(npc)).moved(body.at));
             let over = match &body.speech {
                 Some(speech) => self.bubble(speech, COLUMNS, low - 2).place(body.at, frame),
                 None => Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at),
@@ -100,7 +103,7 @@ impl Scene {
             let mark = &self.world.marks[npc];
             sketch.move_to(body.at);
             if named == Some(npc) {
-                draw_name(sketch, &self.lang.shout(self.lang.text(NPCS[npc].name)));
+                draw_name(sketch, &self.villager_name(npc));
             }
             if self.show.speech(npc, body).is_none() {
                 draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);
@@ -182,8 +185,7 @@ impl Scene {
         if self.target()?.deed == mur_glitch_core::world::Deed::Neighbour {
             return Some(words::talk(mur_glitch_core::yard::NAME));
         }
-        let name = NPCS[self.companion()?].name;
-        Some(words::talk(name))
+        Some(words::talk(self.world.npc_name(self.companion()?)))
     }
 }
 
@@ -350,7 +352,7 @@ mod tests {
         inventory::Stack,
         profile::Profile,
         terrain::Biome,
-        world::{GameWorld, WELCOMED},
+        world::{GameWorld, WorldFile, WELCOMED},
     };
     use std::rc::Rc;
 
@@ -360,7 +362,18 @@ mod tests {
     /// Котик рядом с жителем Мурграда. Дорогу туда он уже знает.
     fn visit(npc: usize) -> Scene {
         let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
-        let mut world = GameWorld::new(31337, Biome::Meadow, player);
+        beside(GameWorld::new(31337, Biome::Meadow, player), npc)
+    }
+
+    /// То же в «Звёздном саду»: имена, просьбы и слова жителей придумал автор мира.
+    fn visit_garden(npc: usize) -> Scene {
+        let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
+        let file = include_str!("../../../../worlds/star_garden.json");
+        let file = WorldFile::read(file).unwrap();
+        beside(file.found(31337, player), npc)
+    }
+
+    fn beside(mut world: GameWorld, npc: usize) -> Scene {
         world.explored.fill(1);
         world.hero.position = world.villagers[npc].home.offset(-26., 0.);
         let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), None);
@@ -417,9 +430,10 @@ mod tests {
     fn every_villager_answers_in_the_players_language() {
         let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
         let villagers = visit(ELDER).world.villagers.len();
+        let places = [visit, visit_garden];
         let mut heard = Vec::new();
-        for npc in 0..villagers {
-            let mut scene = visit(npc);
+        for (npc, place) in (0..villagers).flat_map(|npc| places.map(|place| (npc, place))) {
+            let mut scene = place(npc);
             if scene.world.villagers[npc].is_gone {
                 continue;
             }
@@ -428,7 +442,7 @@ mod tests {
             let Some(said) = scene.world.villagers[npc].body.speech.clone() else {
                 continue;
             };
-            heard.push(NPCS[npc].name);
+            heard.push(scene.world.npc_name(npc).to_owned());
             for code in ["en", "es", "pt", "id", "tr"] {
                 scene.lang = crate::tr::Lang::from_code(code);
                 let drawn = text::shown(|| scene.settle());
@@ -441,12 +455,16 @@ mod tests {
                 assert!(
                     left.is_empty(),
                     "{code}, {}: «{}» → {left:?}",
-                    NPCS[npc].name,
+                    scene.world.npc_name(npc),
                     said.text
                 );
             }
         }
-        assert!(heard.len() >= 4, "ответили только {heard:?}");
+        assert!(heard.len() >= 8, "ответили только {heard:?}");
+        assert!(
+            heard.contains(&"Настоятельница Мурлыка".into()),
+            "{heard:?}"
+        );
     }
 
     #[test]

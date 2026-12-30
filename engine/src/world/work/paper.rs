@@ -215,17 +215,18 @@ impl Paper {
         for &i in &self.grove {
             let plant = &mut world.plants[i];
             let breed = plant.kind.breed();
+            let ripens = breed.ripens / world.rules.regrow;
             let room = i32::from(breed.full) - i32::from(plant.fruit);
             if room <= 0 || !plant.is_grown(now) {
                 continue;
             }
             let ripe = f64::from(plant.ripe) + seconds;
-            let count = floor(ripe / breed.ripens).min(room);
+            let count = floor(ripe / ripens).min(room);
             plant.fruit += count as u8;
             plant.ripe = if count >= room {
                 0.
             } else {
-                (ripe - f64::from(count) * breed.ripens) as f32
+                (ripe - f64::from(count) * ripens) as f32
             };
         }
     }
@@ -532,7 +533,8 @@ impl GameWorld {
             Job::Basket(_) => {
                 let alive = self.plants_near(i).filter(|plant| plant.alive);
                 let ripens = |plant: &Plant| {
-                    let left = plant.kind.breed().ripens - f64::from(plant.ripe);
+                    let ripens = plant.kind.breed().ripens / self.rules.regrow;
+                    let left = ripens - f64::from(plant.ripe);
                     grows(plant) + left.max(0.)
                 };
                 alive.map(ripens).fold(f64::INFINITY, f64::min)

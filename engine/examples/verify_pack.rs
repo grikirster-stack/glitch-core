@@ -72,7 +72,7 @@ fn agrees(n: usize, old: &Variant, new: &Variant, why: &str) -> bool {
     rust == why
 }
 
-/// Постройки, клетки и котолёт.
+/// Постройки, клетки, котолёт и рассказ автора.
 fn compare(title: &str, case: &Variant, world: &GameWorld) -> usize {
     let tree = world.save();
     let by_cell = |machines: &[Variant]| {
@@ -104,5 +104,42 @@ fn compare(title: &str, case: &Variant, world: &GameWorld) -> usize {
         );
         failures += 1;
     }
-    failures
+    let (godot, rust) = (case.text("told", ""), told(world));
+    let lines = godot.lines().zip(rust.lines());
+    let wrong = lines.filter(|(godot, rust)| godot != rust);
+    let wrong = wrong.inspect(|(godot, rust)| {
+        eprintln!("{title}, рассказ\n  Godot {godot}\n  Rust  {rust}");
+    });
+    let lines = [godot, &rust].map(|told| told.lines().count());
+    failures + wrong.count() + usize::from(lines[0] != lines[1])
+}
+
+/// `_told` в инструменте: вступление, имена и вид жителей, свои рецепты и журнал.
+fn told(world: &GameWorld) -> String {
+    let (title, intro) = world.host_intro().expect("автор рассказал о мире");
+    let mut told = vec![title.to_owned()];
+    told.extend(intro.iter().cloned());
+    let villagers = world.villagers.iter().enumerate();
+    told.extend(villagers.map(|(npc, villager)| {
+        let look = villager.body.look.0;
+        format!("житель {}, {look}", world.npc_name(npc))
+    }));
+    let usual = GameWorld::new(1, world.land.biome, player(&Variant::Nil));
+    let own = &world.catalog.recipes()[usual.catalog.recipes().len()..];
+    told.extend(own.iter().map(|recipe| {
+        let parts = recipe.inputs().iter();
+        let parts: Vec<_> = parts
+            .map(|(item, count)| format!("{}×{count}", item.0))
+            .collect();
+        format!(
+            "рецепт {}×{}: {}",
+            recipe.out.0,
+            recipe.amount,
+            parts.join(" ")
+        )
+    }));
+    let chapters = world.tales().chapters;
+    let chapters = chapters.iter();
+    told.extend(chapters.map(|chapter| format!("глава {}: {}", chapter.title, chapter.text)));
+    told.join("\n")
 }

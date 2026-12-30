@@ -10,7 +10,7 @@ use crate::{
     math::Vec2,
     room::{home_shop, Fixture, Thing, Trade},
     sound::Sound,
-    world::{work::words::plural, NPCS},
+    world::work::words::plural,
     worldgen::house::Kind,
 };
 use alloc::{borrow::ToOwned, format, string::String};
@@ -105,7 +105,7 @@ impl GameWorld {
             } else {
                 ""
             };
-            return format!("[E] — в гости: {}{shop}", NPCS[owner].name);
+            return format!("[E] — в гости: {}{shop}", self.npc_name(owner));
         }
         let place = match Trade::of(house) {
             None => "домой",
@@ -306,7 +306,7 @@ impl GameWorld {
         let kind = self.visited().map(|house| house.kind);
         let owner = kind.and_then(Kind::owner);
         let host = match (owner, kind) {
-            (Some(owner), _) => NPCS[owner].name,
+            (Some(owner), _) => self.npc_name(owner),
             (_, Some(Kind::Bakery)) => "пекарни",
             (_, Some(Kind::Town | Kind::Hall)) => "горожанина",
             _ => "героя",

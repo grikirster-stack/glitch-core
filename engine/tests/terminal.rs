@@ -91,7 +91,7 @@ fn a_held_key_reads_the_diary() {
     let page = Page::Chapter(0);
     assert_eq!(told(reply), Told::Page(page));
     assert!(world.diary.pages().eq([page]));
-    let title = world.tales().chapters[0].title;
+    let title = &world.tales().chapters[0].title;
     assert_eq!(said[0], "Задание выполнено! (1/9)");
     assert_eq!(said[1], format!("Журнал: глава «{title}» (J)"));
     assert!(said[2].starts_with("Чертёж: "), "{said:?}");
