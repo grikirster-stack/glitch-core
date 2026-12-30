@@ -86,7 +86,7 @@ fn main() {
         let (cells, number) = (recording.u8(), recording.u8());
         let time = recording.f64();
         canvas.clear();
-        flora.vine(&mut canvas, top, cells.into(), number.into(), time);
+        flora.vine(&mut canvas, top, (0., cells.into()), number.into(), time);
         commands += recording.check(&canvas, (top, cells, number, time));
     }
     let (runs, spans) = check_world(&mut recording);

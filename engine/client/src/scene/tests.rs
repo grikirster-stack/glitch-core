@@ -11,6 +11,7 @@ mod show;
 mod speed;
 mod statue;
 mod thread;
+mod vine;
 
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
