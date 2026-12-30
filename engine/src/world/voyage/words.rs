@@ -240,7 +240,8 @@ impl GameWorld {
             return Some(words.into());
         }
         let to = self.course();
-        Some(match room.thing_near(at)?.0.kind {
+        let (thing, _) = self.called_thing(room).or_else(|| room.thing_near(at))?;
+        Some(match thing.kind {
             Fixture::Seat => "[E] — сесть в кресло".into(),
             Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),
             Fixture::Hold => self.hold_words(),
