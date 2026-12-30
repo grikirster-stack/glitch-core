@@ -5,7 +5,9 @@ use mur_glitch_core::{
     campaign::{Cargo, Chapter, Device, Dial, Station},
     catalog::{Item, Tile},
     godot::ConfigFile,
+    hero::Keys,
     inventory::Stack,
+    math::Vec2,
     profile::Profile,
     skills::Skills,
     terrain::{Biome, Lands},
@@ -461,4 +463,71 @@ fn the_profile_opens_chapters_one_by_one() {
     }
     assert_eq!(profile.next_chapter(), None);
     assert!(profile.has_passed(Chapter::Snow));
+}
+
+/// Из-под лестницы выходят к началу главы шагом и прыжком, копать не надо. И по ней самой забираются так же.
+#[test]
+fn nobody_is_locked_under_the_stairs() {
+    /// Держать в эту сторону и прыгать, пока не выйдет. Сколько клеток прошёл и насколько близко подошёл к цели.
+    fn run(flight: &mut Flight, column: i32, side: i32, goal: Vec2) -> (f64, f64) {
+        let world = &mut flight.world;
+        let top = f64::from(world.land.surface[column as usize]);
+        let from = Vec2::new(f64::from(column) * 16. + 8., top * 16. - 14.);
+        world.hero.teleport(from);
+        let (mut far, mut near) = (0_f64, f64::MAX);
+        for step in 0..900 {
+            let keys = Keys {
+                right: side > 0,
+                left: side < 0,
+                jump: step % 40 < 24,
+                ..Keys::default()
+            };
+            world.play(Input {
+                keys,
+                ..Input::default()
+            });
+            let here = world.hero.position;
+            far = far.max((here.x() - from.x()) * f64::from(side) / 16.);
+            near = near.min(here.distance_to(goal) / 16.);
+        }
+        (far, near)
+    }
+
+    let mut wrong = Vec::new();
+    for chapter in Chapter::ALL {
+        let mut flight = Flight::begin(chapter);
+        let book = chapter.book();
+        if chapter == Chapter::Snow {
+            // Последние лестницы вырастают, когда до них дошло дело.
+            for stage in 0..book.episodes.len() {
+                flight.mission_mut().stage = stage;
+                flight.live(0.1);
+            }
+        }
+        let start = flight.mission().place(book.spots[0].station).unwrap();
+        for spot in book.spots.iter().filter(|spot| spot.height > 0) {
+            // К островку звезды ведёт само Большое дерево.
+            if matches!(spot.station, Station::Vine | Station::Card | Station::Scope) {
+                continue;
+            }
+            let place = flight.mission().place(spot.station).unwrap();
+            let (column, _) = cell_of(place);
+            let side = if place.x() < start.x() { 1 } else { -1 };
+            for shift in [-3, 0, 3] {
+                let (far, _) = run(&mut flight, column + shift, side, place);
+                if far < 20. {
+                    wrong.push(format!("{:?} под ней от {shift}: вышел на {far:.1}", spot.station));
+                }
+            }
+            // Нижняя ступень этих двух лежит прямо на земле, и бревно над подходом к ней снято.
+            if matches!(spot.station, Station::Roof | Station::Eaves) {
+                let foot = column + side * (spot.height * 3 / 2 + 10);
+                let (_, near) = run(&mut flight, foot, -side, place);
+                if near > 3. {
+                    wrong.push(format!("{:?}: до станции осталось {near:.1}", spot.station));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
