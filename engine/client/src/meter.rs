@@ -1,5 +1,6 @@
 //! Сколько занимают шаг мира и рисунок кадра. Цифры показывает нажатие на часы: по ним на телефоне
-//! видно, хватает ли рисования без видеокарты (docs/adr/0037-rust-engine.md).
+//! видно, хватает ли рисования без видеокарты (docs/adr/0037-rust-engine.md). Счёт за весь запуск уходит
+//! в отчёт «Нашёл ошибку?» и в запись прогона.
 use crate::{problem, render::Canvas, text, title, update};
 use std::{collections::VecDeque, time::Duration};
 
@@ -16,6 +17,46 @@ struct Frame {
     draw: f32,
 }
 
+/// Сколько раз за весь запуск игры время было таким. Ступень — десятая доля миллисекунды, на последней лежит
+/// всё, что дольше пятидесяти.
+#[derive(Default)]
+struct Tally {
+    steps: Vec<u32>,
+    count: u32,
+}
+
+impl Tally {
+    const LONG: usize = 501;
+
+    fn add(&mut self, time: f32) {
+        let at = ((time * 10.).ceil() as usize).min(Self::LONG);
+        if at >= self.steps.len() {
+            self.steps.resize(at + 1, 0);
+        }
+        self.steps[at] += 1;
+        self.count += 1;
+    }
+
+    /// Во сколько укладываются столько раз из ста.
+    fn within(&self, share: u32) -> String {
+        let enough = (u64::from(self.count) * u64::from(share)).div_ceil(100);
+        let mut seen = 0;
+        let is_there = |&times: &u32| {
+            seen += u64::from(times);
+            seen >= enough
+        };
+        match self.steps.iter().position(is_there) {
+            Some(at) if at < Self::LONG => format!("до {} мс", number(at as f32 / 10.)),
+            _ => "больше 50 мс".into(),
+        }
+    }
+
+    fn row(&self, what: &str) -> Option<String> {
+        let [usual, slow] = [50, 95].map(|share| self.within(share));
+        (self.count > 0).then(|| format!("{what}: обычно {usual}, 95 из ста {slow}"))
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Meter {
     pub shown: bool,
@@ -23,6 +64,9 @@ pub(crate) struct Meter {
     now: Frame,
     count: usize,
     lines: Vec<String>,
+    /// За весь запуск: от кадра до кадра, шаг мира, рисунок и рисунок издалека. Издалека точек на холсте вчетверо
+    /// больше, и это другой счёт.
+    whole: [Tally; 4],
 }
 
 fn millis(time: Duration) -> f32 {
@@ -58,9 +102,13 @@ impl Meter {
         (self.now.gap, self.now.step) = (gap as f32, millis(took));
     }
 
-    /// Кадр нарисован за `took`.
-    pub fn drawn(&mut self, took: Duration) {
+    /// Кадр нарисован за `took`. `is_far` — мир издалека.
+    pub fn drawn(&mut self, took: Duration, is_far: bool) {
         self.now.draw = millis(took);
+        let Frame { gap, step, draw } = self.now;
+        self.whole[0].add(gap);
+        self.whole[1].add(step);
+        self.whole[2 + usize::from(is_far)].add(draw);
         self.frames.push_back(self.now);
         if self.frames.len() > FRAMES {
             self.frames.pop_front();
@@ -69,6 +117,21 @@ impl Meter {
             self.lines = self.read();
         }
         self.count += 1;
+    }
+
+    /// Скорость за весь запуск словами. Мира ещё не видели — сказать нечего.
+    pub fn summary(&self) -> Vec<String> {
+        let names = [
+            "От кадра до кадра",
+            "Шаг мира",
+            "Рисунок",
+            "Рисунок издалека",
+        ];
+        let rows = names.iter().zip(&self.whole);
+        let rows: Vec<_> = rows.filter_map(|(what, tally)| tally.row(what)).collect();
+        let count = self.whole[0].count;
+        let head = (count > 0).then(|| format!("Скорость, кадров {count}:"));
+        head.into_iter().chain(rows).collect()
     }
 
     /// Середина и предел, в который укладываются 95 кадров из ста.
@@ -133,7 +196,7 @@ mod tests {
         for i in 0..RENEW * 10 + 1 {
             let slow = i % 100 < 7;
             meter.stepped(20, Duration::from_micros(if slow { 900 } else { 120 }));
-            meter.drawn(Duration::from_micros(if slow { 9400 } else { 2600 }));
+            meter.drawn(Duration::from_micros(if slow { 9400 } else { 2600 }), false);
         }
         assert_eq!(meter.frames.len(), FRAMES);
         let lines = [
@@ -142,6 +205,35 @@ mod tests {
             "Рисунок 2,6 мс, 95% до 9,4",
         ];
         assert_eq!(&meter.lines[..3], lines);
+    }
+
+    /// Отчёт помнит весь запуск, а не последние секунды, и не мешает близкое с далёким.
+    #[test]
+    fn the_report_tells_the_speed_of_the_whole_launch() {
+        let mut meter = Meter::default();
+        assert_eq!(meter.summary(), Vec::<String>::new());
+        for i in 0..2000 {
+            meter.stepped(17, Duration::from_micros(250));
+            // Сперва кадры быстрые, потом сто медленных и три совсем долгих.
+            let took = match i {
+                ..1897 => 3050,
+                1897..1997 => 11_050,
+                _ => 90_000,
+            };
+            meter.drawn(Duration::from_micros(took), false);
+        }
+        let near = [
+            "Скорость, кадров 2000:",
+            "От кадра до кадра: обычно до 17,0 мс, 95 из ста до 17,0 мс",
+            "Шаг мира: обычно до 0,3 мс, 95 из ста до 0,3 мс",
+            "Рисунок: обычно до 3,1 мс, 95 из ста до 11,1 мс",
+        ];
+        assert_eq!(meter.summary(), near);
+        meter.stepped(17, Duration::ZERO);
+        meter.drawn(Duration::from_millis(90), true);
+        assert_eq!(meter.summary()[3], near[3]);
+        let far = "Рисунок издалека: обычно больше 50 мс, 95 из ста больше 50 мс";
+        assert_eq!(meter.summary()[4], far);
     }
 
     #[test]
