@@ -2820,7 +2820,8 @@ impl App {
             let scene = self.scene.as_mut().unwrap();
             if let Some(to) = scene.departure() {
                 self.depart(&to);
-            } else if let Some((world, visit, came)) = scene.take_landing() {
+            } else if let Some(landing) = scene.take_landing() {
+                let (world, visit, came) = *landing;
                 return self.land(world, visit, came);
             }
             if dawned || autosave {

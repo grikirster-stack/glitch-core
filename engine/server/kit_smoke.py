@@ -23,7 +23,7 @@ KIT = ROOT / "tools" / "server"
 SAVE = ROOT / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
 REPO = "grikirster-stack/glitch-core"
 UPDATER = "mur-update.service"
-UNITS = ["mur-smoke.service", "mur-update.timer", "glitch-keeper.service", "glitch-moderator.service"]
+UNITS = ["mur-smoke.service", "mur-yard.service", "mur-update.timer", "glitch-keeper.service", "glitch-moderator.service"]
 # Этот модуль Python читает сам при каждом запуске, поэтому подставной GitHub видит и служба обновления.
 GITHUB = """
 import io, os, pathlib, urllib.error, urllib.request
@@ -117,6 +117,16 @@ data = "{folder}/data"
 load = "{SAVE}"
 world = "res://worlds/murgrad.json"
 public = "example.org:1"
+
+[[worlds]]
+id = "yard"
+engine = "rust"
+unit = "mur-yard.service"
+name = "Двор"
+port = 25653
+data = "{folder}/yard"
+world = "res://worlds/clockwork_yard.json"
+public = "example.org:2"
 ''', encoding="utf-8")
 
         def kit(command, expected):
@@ -128,9 +138,12 @@ public = "example.org:1"
         world = folder / "data" / "rust" / "Проба.mgw"
         publish(folder, "1.0.1", program)
         kit("plan", "переезд")
-        kit("apply", "smoke: работает, порт 25652")
-        kit("status", r"smoke +работает +v1\.0\.1 .* игроков 0 .*сервер на Rust")
+        kit("apply", r"smoke: работает, порт 25652[^$]*yard: работает, порт 25653")
+        kit("status", r"smoke +работает +v1\.0\.1 .* игроков 0 .*сервер на Rust, карточка \d+ с назад")
         kit("plan", "делать нечего")
+        # Второй мир поднялся рядом с первым: котолёт летает между ними.
+        neighbours = journal("mur-yard.service")
+        assert "СОЗВЕЗДИЕ: соседи — «Проба»" in neighbours and "СОЗВЕЗДИЕ: адреса для игроков — example.org:2" in neighbours
         # В этом сохранении соседа не было: он пришёл из файла мира.
         assert "мир держит сосед Пончик" in journal("mur-smoke.service"), "файл мира до сервера не дошёл"
         assert world.is_file() and "Обновление не нужно" in update()

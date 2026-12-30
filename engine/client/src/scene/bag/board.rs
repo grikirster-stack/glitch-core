@@ -328,9 +328,9 @@ impl Scene {
         title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         let (title, close) = match (self.phone, self.world.is_port()) {
             (true, false) => ("Склад", "Закрыть"),
-            (true, true) => ("Порт", "Закрыть"),
+            (true, true) => ("Рейсы", "Закрыть"),
             (false, false) => ("Склад - груз для котолёта", "×"),
-            (false, true) => ("Порт - билет на котолёт", "×"),
+            (false, true) => ("ПОРТ — билет на котолёт", "×"),
         };
         let room = sheet.close.0 - x - 16;
         canvas.say((x + 8, y + 10), sheet.big, room, title, title::MINT);
@@ -861,5 +861,35 @@ mod tests {
             scene.open_board();
             look(scene, "built");
         });
+    }
+
+    /// Доска порта: билет, соседние миры и почему рейса нет. Имена миров придумали хозяева серверов.
+    #[test]
+    fn the_port_speaks_every_language() {
+        use crate::scene::{
+            party::tests::hop::{port, WORLDS},
+            tests::proof::{proofread, Proof},
+        };
+        let gallery = Rc::new(Gallery::new());
+        for (is_free, name) in [(false, "port"), (true, "free-port")] {
+            let world = port(is_free).snapshot();
+            let begin = || {
+                let mut world = GameWorld::from_snapshot(&world).unwrap();
+                world.pass_turn(0);
+                assert!(world.is_port());
+                Scene::new(gallery.clone(), world, cat::Look(0), None)
+            };
+            proofread(Proof::typed(name, &WORLDS), begin, |scene, look| {
+                scene.open_board();
+                look(scene, "open");
+                for world in 0..WORLDS.len() {
+                    let next = scene.desk().next;
+                    click(scene, next);
+                    look(scene, &format!("world{world}"));
+                    scene.board.as_mut().unwrap().told.1 = 0.;
+                    look(scene, &format!("tale{world}"));
+                }
+            });
+        }
     }
 }

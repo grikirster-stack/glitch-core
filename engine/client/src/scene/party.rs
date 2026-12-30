@@ -53,9 +53,9 @@ pub(crate) struct Party {
     /// Только вид уже показанной сводки, не её содержание. Для отчёта в этой сессии.
     pub(super) story_greeting: Option<&'static str>,
     /// Рейс к соседям: связь с прежним сервером закрыта, а новой ещё нет.
-    hop: Option<Hop>,
+    hop: Option<Box<Hop>>,
     /// Мир, в который котолёт прилетел. `true` — соседний, `false` — прежний.
-    landing: Option<(GameWorld, Visit, bool)>,
+    landing: Option<Box<(GameWorld, Visit, bool)>>,
     /// Котик улетел, а игра осталась: лететь с незаписанным кошельком нельзя.
     stays: bool,
     pub(super) wires: hop::Wires,
@@ -235,7 +235,7 @@ impl Scene {
         let home = visit.host();
         party.link.leave();
         let wires = std::mem::replace(&mut party.wires, hop::wires());
-        party.hop = Some(Hop::new(to, from, home, (me, secret), wires));
+        party.hop = Some(Hop::new(to, from, home, (me, secret), wires).into());
     }
 
     /// Котолёт улетел без этой игры, и её котик остался у дверцы.
@@ -247,7 +247,7 @@ impl Scene {
     }
 
     /// Мир, в который прилетели. Прежний этому экрану больше не нужен.
-    pub(crate) fn take_landing(&mut self) -> Option<(GameWorld, Visit, bool)> {
+    pub(crate) fn take_landing(&mut self) -> Option<Box<(GameWorld, Visit, bool)>> {
         self.party.as_mut()?.landing.take()
     }
 
@@ -277,7 +277,7 @@ impl Scene {
         self.world.voyage.flight = Some((time + STEP).min(CRUISE));
         match hop.step() {
             Some(Landing::World(bytes, visit, came)) => match GameWorld::from_snapshot(&bytes) {
-                Some(world) => party.landing = Some((world, visit, came)),
+                Some(world) => party.landing = Some((world, visit, came).into()),
                 None => party.over = Some(End::Silent),
             },
             Some(Landing::Lost(end)) => party.over = Some(end),

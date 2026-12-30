@@ -4,7 +4,7 @@ use mur_glitch_core::{
     chat::Mode,
     room::Fixture,
     skills::Skills,
-    world::{Arrival, Departure, Purse, WorldFile, WorldId},
+    world::{Arrival, Departure, Purse, Shut, WorldFile, WorldId},
 };
 use std::sync::{Arc, Mutex};
 
@@ -30,25 +30,69 @@ fn free(text: &str) -> String {
     format!("{}[]{}", &text[..from], &text[to.unwrap()..])
 }
 
+/// Мир по этому файлу, открытый на сервере. Новички появляются у дверцы котолёта.
+fn served(text: &str, title: &str) -> GameWorld {
+    let warden = mur_glitch_core::world::Player {
+        hotbar: 10,
+        skills: Skills(0),
+        auto_step: false,
+    };
+    let mut world = WorldFile::read(text).unwrap().found(31337, warden);
+    world.take_purse(Purse::default(), 7);
+    world.title = title.into();
+    world.open_to_guests(Mode::Text);
+    let pad = world.voyage.rocket.as_ref().unwrap().cell;
+    world.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
+    world
+}
+
+/// Как зовутся соседи порта: по миру на край. Три последних закрыты — спит, обновляется и полон.
+pub(in crate::scene) const WORLDS: [&str; 9] = [
+    "Лужок",
+    "Космосклон",
+    "Грибочек",
+    "Светлоград",
+    "Шестерёнка",
+    "Жаровня",
+    "Ельник",
+    "Косточка",
+    "Вулкан",
+];
+
+/// Мурград, в котором играет один гость. Все эти миры видно с доски порта.
+pub(in crate::scene) fn port(is_free: bool) -> GameWorld {
+    let text = if is_free { free(MURGRAD) } else { MURGRAD.into() };
+    let mut world = served(&text, "Мурград");
+    let lands = Biome::ALL.into_iter().cycle();
+    let mut sisters: Vec<Sister> = WORLDS
+        .into_iter()
+        .zip(lands)
+        .enumerate()
+        .map(|(i, (title, land))| sister(&format!("world-{i}"), title, land, 30))
+        .collect();
+    let last = sisters.len() - 3;
+    for (sister, why) in sisters[last..].iter_mut().zip([Shut::Asleep, Shut::Updating, Shut::Full]) {
+        sister.rests = Some(why);
+    }
+    let mut guest = world.guest();
+    guest.uid = 7;
+    world.take_turn(&Turn {
+        unix: 1_800_000_000,
+        crossings: vec![Crossing::Join(guest.into()), Crossing::Worlds(sisters)],
+        inputs: vec![Input::default(); 2],
+        deeds: Vec::new(),
+    });
+    world
+}
+
 struct Server {
     world: GameWorld,
     host: Host,
 }
 
 impl Server {
-    /// Мир по этому файлу. Новички появляются у дверцы котолёта.
     fn new(ether: &Ether, number: u8, text: &str, title: &str) -> Self {
-        let warden = mur_glitch_core::world::Player {
-            hotbar: 10,
-            skills: Skills(0),
-            auto_step: false,
-        };
-        let mut world = WorldFile::read(text).unwrap().found(31337, warden);
-        world.take_purse(Purse::default(), 7);
-        world.title = title.into();
-        world.open_to_guests(Mode::Text);
-        let pad = world.voyage.rocket.as_ref().unwrap().cell;
-        world.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
+        let world = served(text, title);
         let mut host = Host::serve(ether.wire(number), title, 8);
         host.describe(&world);
         Self { world, host }

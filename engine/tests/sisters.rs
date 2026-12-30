@@ -217,7 +217,7 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     turn(&mut world, vec![Crossing::Worlds(sisters())], &[]);
     pay(&mut world);
     world.pass_turn(0);
-    world.bag.slots[3] = Stack::new(Item::LAMP, 3);
+    world.bag.slots[3] = Stack::new(Item::BALL, 7);
     world.share_turn();
     board(&mut world, 0);
     let mut said = turn(&mut world, Vec::new(), &[0]);
@@ -256,7 +256,7 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
 
     // Обратно она выходит из того же котолёта, и рюкзак её ждал.
     world.pass_turn(0);
-    assert!(world.bag.count_of(Item::LAMP) < 3, "это рюкзак Пушка");
+    assert_eq!(world.bag.count_of(Item::BALL), 0, "это рюкзак Пушка");
     world.share_turn();
     let arrival = Arrival {
         from: id("kosmosklon"),
@@ -267,7 +267,7 @@ fn riders_leave_for_the_next_world_and_their_cats_wait_at_the_hatch() {
     let said = turn(&mut world, crossings, &[]);
     assert!(has(&said, "Гость из мира «Космосклон»: Мура!"), "{said:?}");
     world.pass_turn(1);
-    assert_eq!(world.bag.count_of(Item::LAMP), 3);
+    assert_eq!(world.bag.count_of(Item::BALL), 7);
     let door = center((rocket.cell.x, rocket.cell.y)).offset(0., -4.);
     assert!(world.hero.position.distance_to(door) < 8.);
     world.share_turn();

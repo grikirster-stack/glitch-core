@@ -1,5 +1,5 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
-mod hop;
+pub(in crate::scene) mod hop;
 mod monkey;
 
 use super::*;
