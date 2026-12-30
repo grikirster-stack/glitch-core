@@ -41,6 +41,10 @@ permissions:
 env:
   # Служебный релиз с одним файлом: какая версия Rust последняя. Его адрес зашит в игру (engine/client/src/update.rs).
   CHANNEL_TAG: rust-channel
+  # Игрокам уходит программа, собранная целиком: функции ядра встают прямо в цикл рисования, и кадр дешевле на десятую
+  # часть. Собирается она дольше, поэтому в Cargo.toml этого нет: сверка с Godot собирает десятки программ.
+  CARGO_PROFILE_RELEASE_LTO: fat
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
 
 concurrency:
   group: episode-${{ github.event.pull_request.number || github.ref }}

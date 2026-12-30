@@ -1597,6 +1597,8 @@ MUR_SPEED=300 cargo test --manifest-path engine/client/Cargo.toml --release --li
 
 На ARM в CI весь кадр занимает 0,8 мс вблизи и 1,7 издалека. На
 [настоящем телефоне](../../docs/adr/0037-rust-engine.md#чем-рисовать-кадр) он в несколько раз дольше.
+Десятую часть времени выпуску экономит сборка программы целиком. Своей её включат `CARGO_PROFILE_RELEASE_LTO=fat` и
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, но ждать её дольше.
 
 ## Границы переноса и проверка
 
