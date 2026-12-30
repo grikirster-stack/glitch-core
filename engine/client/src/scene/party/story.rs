@@ -3,9 +3,10 @@
 use super::Scene;
 use crate::{screen::Device, tr::Lang};
 use mur_glitch_core::{
+    catalog::Item,
     echo::song::{step_of, SYLLABLES},
     lore::{letter_title, LETTER_COUNT},
-    world::{GuestStory, MissedStory},
+    world::{GuestStory, Homecoming, MissedStory, News, Welcome},
 };
 
 const TITLE: &str = "Кто стучит?";
@@ -14,6 +15,8 @@ const ANSWERED: &str = "Снизу стучали, и твои друзья от
 const WELCOME: &str = "С возвращением! Тебя не было %s.";
 /// Как NetAway.ROW_BYTES: длинная строка уступает прежние события, но не последнее и не полслова.
 const ROW_BYTES: usize = 255;
+/// Столько построек называет карточка, если они зовут хозяина. Остальных покажет колокольчик.
+const CALLS: usize = 2;
 
 fn grove(lang: Lang, (color, beats): (u8, u8)) -> String {
     let note = lang.text(SYLLABLES[step_of(color).expect("у рощи есть цвет")]);
@@ -30,7 +33,7 @@ fn number(lang: Lang, key: &str, n: impl ToString) -> String {
     lang.text(key).replacen("%d", &n.to_string(), 1)
 }
 
-fn gone(lang: Lang, seconds: i64) -> String {
+pub(super) fn gone(lang: Lang, seconds: i64) -> String {
     let span = if seconds < 3600 {
         number(lang, "%d мин", seconds / 60)
     } else if seconds < 86_400 {
@@ -110,6 +113,47 @@ impl Scene {
         }
     }
 
+    /// Кто на дворе зовёт хозяина: он это и сам видит на доске, но в карточке — сразу (`NetAway.call_rows`).
+    fn calling(&mut self) -> Vec<News> {
+        self.world.refresh_board();
+        let lang = self.lang;
+        let calls: Vec<_> = self.world.calls.board.calls().collect();
+        let named = calls.iter().take(CALLS).map(|row| {
+            let words = lang.text("Зовёт %s — %s.").to_owned();
+            let words = words.replacen("%s", &self.in_lang(&row.name), 1);
+            News {
+                words: words.replacen("%s", &self.in_lang(&row.text), 1),
+                icon: row.icon.unwrap_or(Item::NONE),
+            }
+        });
+        let more = calls.len().saturating_sub(CALLS);
+        let more = (more > 0).then(|| News {
+            words: number(
+                lang,
+                "И ещё зовут: %d — колокольчик покажет, кто и где.",
+                more,
+            ),
+            icon: Item::NONE,
+        });
+        named.chain(more).collect()
+    }
+
+    /// Строки карточки вернувшемуся: его хозяйство, история, кто зовёт, а потом мир.
+    fn welcome(&mut self, back: Welcome) -> Vec<News> {
+        let mut news = back.farm;
+        let story = round_up(self.lang, back.missed);
+        if !story.is_empty() {
+            news.push(News {
+                words: story,
+                icon: Item::GARLAND,
+            });
+        }
+        news.extend(self.calling());
+        news.extend(back.world);
+        news.truncate(Homecoming::ROWS);
+        news
+    }
+
     /// У этой истории уже есть приглашение: две общие вводные фразы не должны затмить его.
     pub(crate) fn greet_guest_story(&mut self) -> bool {
         let shown = match self.world.guest_story() {
@@ -117,12 +161,13 @@ impl Scene {
                 self.notify_shown(&self.catch_up(letters, grove), Some(0xffdc90));
                 "первый вход"
             }
-            Some(GuestStory::Return { seconds, missed }) => {
-                let row = round_up(self.lang, missed);
-                if row.is_empty() {
+            Some(GuestStory::Return(back)) => {
+                let hello = gone(self.lang, back.seconds);
+                let news = self.welcome(back);
+                if news.is_empty() {
                     return false;
                 }
-                self.greet_missed(gone(self.lang, seconds), row);
+                self.greet_missed(hello, news);
                 "возвращение"
             }
             None => return false,

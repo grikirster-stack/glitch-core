@@ -143,7 +143,10 @@ pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
-pub use guests::story::{GuestStory, MissedStory};
+pub use guests::{
+    home::Welcome,
+    story::{GuestStory, MissedStory},
+};
 pub use hear::Ear;
 pub use keeper::{
     Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
@@ -497,6 +500,10 @@ pub struct GameWorld {
     pub outbox: Vec<(WorldId, Load)>,
     /// Котик улетел к соседям, а связь с ним ещё не закрыта.
     pub flown: Option<Departure>,
+    /// Что рассказать котику, который вернулся.
+    welcome: Welcome,
+    /// Что выросло, пока мир сервера спал, и когда он проснулся, секунды Unix.
+    woke: (i64, Vec<News>),
     /// Глава кампании. `None` — обычная игра.
     pub mission: Option<Mission>,
     /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
@@ -1111,6 +1118,8 @@ impl GameWorld {
             sisters: Vec::new(),
             outbox: Vec::new(),
             flown: None,
+            welcome: Welcome::default(),
+            woke: Default::default(),
             mission: None,
             laurels: Default::default(),
             diary: Diary::default(),

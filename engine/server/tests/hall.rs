@@ -10,8 +10,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
-        save, Barter, Command, Crossing, GameWorld, Guest, Input, Load, Pay, Player, Purse, Record,
-        Sister, Slot, Sower, Trade, WorldFile, WorldId,
+        save, Barter, Command, Crossing, GameWorld, Guest, GuestStory, Input, Load, Pay, Player,
+        Purse, Record, Sister, Slot, Sower, Trade, WorldFile, WorldId,
     },
     worldgen::Cell,
 };
@@ -370,9 +370,14 @@ fn a_restart_keeps_the_world_and_everyones_things() {
     let ether = Ether::new(Air::default());
     let mut new = hall(&ether, world, NOON);
     let mut cat = Cat::new(&ether, 2, 77, "Пушок");
-    live(&ether, &mut new, &mut [&mut cat], 200, NOON + 30);
+    live(&ether, &mut new, &mut [&mut cat], 200, NOON + HOUR);
     assert_eq!(cat.world().bag.slots[0], Stack::EMPTY);
     assert!(cat.world().hero.position.distance_to(place) < 200.);
+    // Сервер остановили при нём, и отметка ухода — с той минуты: карточка скажет, что его не было час.
+    let Some(GuestStory::Return(welcome)) = cat.world().guest_story() else {
+        panic!("{:?}", cat.world().guest_story());
+    };
+    assert!((HOUR..HOUR + 5).contains(&welcome.seconds), "{welcome:?}");
     drop(vault);
     std::fs::remove_dir_all(&folder).unwrap();
 }

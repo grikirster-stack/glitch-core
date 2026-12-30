@@ -35,18 +35,13 @@ impl Scene {
     }
 
     /// Возвращение по сети: мир хозяина не останавливается, карточку читает только вошедший.
-    pub(in crate::scene) fn greet_missed(&mut self, hello: String, story: String) {
+    pub(in crate::scene) fn greet_missed(&mut self, hello: String, mut news: Vec<News>) {
         self.notify_shown(&hello, None);
-        let news = vec![
-            News {
-                words: hello,
-                icon: Item::NONE,
-            },
-            News {
-                words: story,
-                icon: Item::GARLAND,
-            },
-        ];
+        let hello = News {
+            words: hello,
+            icon: Item::NONE,
+        };
+        news.insert(0, hello);
         self.show_home_rows(news, None);
     }
 

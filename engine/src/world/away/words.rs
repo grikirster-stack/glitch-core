@@ -8,6 +8,7 @@ use crate::{
         Item, Tile,
     },
     math::round,
+    state::State,
     world::{
         worm::{Lack, Mood},
         Work, Worm,
@@ -19,13 +20,13 @@ use alloc::{format, string::String, vec, vec::Vec};
 const SHOWN: usize = 3;
 
 /// Строка возвращения и предмет, чей значок стоит рядом. [`Item::NONE`] — значка нет.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, State)]
 pub struct News {
     pub words: String,
     pub icon: Item,
 }
 
-fn news(icon: Item, words: impl Into<String>) -> News {
+pub(in crate::world) fn news(icon: Item, words: impl Into<String>) -> News {
     News {
         words: words.into(),
         icon,
@@ -34,7 +35,7 @@ fn news(icon: Item, words: impl Into<String>) -> News {
 
 impl Homecoming {
     /// Столько строк, кроме приветствия, влезает в карточку на телефоне.
-    const ROWS: usize = 7;
+    pub const ROWS: usize = 7;
 
     /// Строки карточки «С возвращением!». Хозяйство — первым: ради него и уходили.
     pub fn card(&self) -> &[News] {
@@ -136,7 +137,7 @@ impl GameWorld {
     }
 
     /// Что выросло в самом мире.
-    fn land_news(&self, home: &Homecoming) -> Vec<News> {
+    pub(in crate::world) fn land_news(&self, home: &Homecoming) -> Vec<News> {
         let mut lines = Vec::new();
         if home.grown > 0 {
             let words = format!("Выросло растений: {}.", home.grown);
@@ -166,7 +167,7 @@ impl GameWorld {
 
     /// «яблоко × 20, вишня × 20, колосок × 12, и ещё»: чего больше, то раньше. И предмет, которого больше
     /// всего.
-    fn list_goods(&self, goods: &[(Item, i64)]) -> Option<(String, Item)> {
+    pub(in crate::world) fn list_goods(&self, goods: &[(Item, i64)]) -> Option<(String, Item)> {
         let mut goods = goods.to_vec();
         goods.sort_unstable_by_key(|&(item, count)| (-count, item.0));
         let &(most, _) = goods.first()?;
