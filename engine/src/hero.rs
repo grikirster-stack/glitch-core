@@ -534,7 +534,7 @@ impl Hero {
         }
         self.dig_out(space, ground, dt);
         self.breathe(space, traits, dt);
-        self.fall(space, |x, y| ground.softness(x, y), traits);
+        self.fall(space, ground, traits);
         self.follow_tramp(space);
         self.track(space, traits.gear, self.is_lost(traits), dt);
         self.touch_lava(space, traits, dt);
@@ -736,7 +736,7 @@ impl Hero {
         if jumped {
             // С прыгучей шляпки гриба и с резины прыжок выше. Подарок «Пружинные
             // лапки» к ним не добавляется, иначе посадка рядом стала бы ушибом.
-            let spring = self.spring(space);
+            let spring = self.spring(space, ground);
             let gift = if spring <= 1. { traits.jump } else { 1. };
             self.velocity.y = (-JUMP * traits.world_jump * spring * gift) as f32;
             if self.is(Form::Squirrel) {
@@ -751,7 +751,7 @@ impl Hero {
             if spring > 1. {
                 // Прыгнул с батута сам: «и ни царапинки» при посадке на него же ни к чему.
                 self.bounce_air = true;
-                let pad = self.rubber_layers(space);
+                let pad = self.rubber_layers(space, ground);
                 if pad > 0 {
                     self.start_tramp(pad);
                 }
@@ -955,7 +955,7 @@ impl Hero {
             if self.is(Form::Ball) {
                 self.bounce_off_floor(impact, held, soft);
             } else if !soft {
-                self.bounce_up(space, traits, impact, held);
+                self.bounce_up(space, ground, traits, impact, held);
             }
         }
         self.stand_on(ledge);
@@ -997,16 +997,25 @@ impl Hero {
             .any(|dy| space.def_at(Vec2::new(x, self.position.y() + dy)).solid)
     }
 
-    fn on_cap(&self, space: &Space) -> bool {
-        self.soles().iter().any(|&p| space.def_at(p).bouncy)
+    /// Под лапами шляпка гриба или резина, и она пружинит.
+    fn on_cap(&self, space: &Space, ground: &impl Ground) -> bool {
+        let springs = |p: Vec2| {
+            let (x, y) = cell_of(p);
+            space.def(x, y).bouncy && !ground.is_pressed(x, y)
+        };
+        self.soles().into_iter().any(springs)
     }
 
-    /// Слоёв резины под лапами, 0 — под ними не резина.
-    fn rubber_layers(&self, space: &Space) -> usize {
+    /// Слоёв резины под лапами, 0 — под ними не резина или она не пружинит.
+    fn rubber_layers(&self, space: &Space, ground: &impl Ground) -> usize {
         let layers = |p: Vec2| {
-            (0..RUBBER_LAYERS)
-                .take_while(|&k| space.def_at_below(p, k).rubber)
-                .count()
+            let (x, y) = cell_of(p);
+            let layers = (0..RUBBER_LAYERS).take_while(|&k| space.def(x, y + k).rubber);
+            if ground.is_pressed(x, y) {
+                0
+            } else {
+                layers.count()
+            }
         };
         self.soles().map(layers).into_iter().max().unwrap_or(0)
     }
@@ -1020,10 +1029,10 @@ impl Hero {
     }
 
     /// Во сколько раз выше прыжок с того, на чём герой стоит.
-    fn spring(&self, space: &Space) -> f64 {
-        match self.rubber_layers(space) {
+    fn spring(&self, space: &Space, ground: &impl Ground) -> f64 {
+        match self.rubber_layers(space, ground) {
             _ if !self.on_ground => 1.,
-            0 if self.on_cap(space) => CAP_JUMP_K,
+            0 if self.on_cap(space, ground) => CAP_JUMP_K,
             0 => 1.,
             layers => RUBBER_JUMP_K[layers - 1],
         }
@@ -1122,11 +1131,18 @@ impl Hero {
     }
 
     /// Отскок от шляпки гриба и резины.
-    fn bounce_up(&mut self, space: &Space, traits: &Traits, impact: f64, held: bool) {
-        if !self.on_cap(space) {
+    fn bounce_up(
+        &mut self,
+        space: &Space,
+        ground: &impl Ground,
+        traits: &Traits,
+        impact: f64,
+        held: bool,
+    ) {
+        if !self.on_cap(space, ground) {
             return;
         }
-        let layers = self.rubber_layers(space);
+        let layers = self.rubber_layers(space, ground);
         let push = impact.max(JUMP);
         let up = if layers > 0 {
             // С зажатым прыжком резина раскачивает до потолка своего слоя.
@@ -1147,7 +1163,7 @@ impl Hero {
         };
         // Шляпка гасит падение целиком, резина только смягчает.
         if let Some(from) = self.fall_from.filter(|_| layers > 0) {
-            self.land(space, |_, _| None, traits, self.position.y() - from);
+            self.land(space, ground, traits, self.position.y() - from);
             if self.is_dead() {
                 return;
             }
@@ -1294,7 +1310,7 @@ impl Hero {
     }
 
     /// Высоту падения считаем с места, где герой полетел камнем.
-    fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> Option<Soft>, traits: &Traits) {
+    fn fall(&mut self, space: &Space, ground: &impl Ground, traits: &Traits) {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
         let floats = self.flying || self.glide.is_some() || self.climbing || self.indoors;
@@ -1302,7 +1318,7 @@ impl Hero {
             self.fall_from = None;
         } else if self.on_ground {
             if let Some(from) = self.fall_from.take() {
-                self.land(space, soft, traits, y - from);
+                self.land(space, ground, traits, y - from);
             }
         } else if !falling {
             self.fall_from = None;
@@ -1320,13 +1336,7 @@ impl Hero {
     }
 
     /// Урон тот же, что и в Godot, а `feats.landed` говорит, почему его нет или сколько его было.
-    fn land(
-        &mut self,
-        space: &Space,
-        soft: impl Fn(i32, i32) -> Option<Soft>,
-        traits: &Traits,
-        height: f64,
-    ) {
+    fn land(&mut self, space: &Space, ground: &impl Ground, traits: &Traits, height: f64) {
         if self.lands_softly() {
             self.soft = false;
             return;
@@ -1347,11 +1357,11 @@ impl Hero {
             }
             return;
         }
-        let layers = self.rubber_layers(space);
+        let layers = self.rubber_layers(space, ground);
         let (safe, softness) = if layers > 0 {
             let soft = RUBBER_SAFE_TILES[layers - 1].max(traits.safe_fall);
             (soft, RUBBER_FALL_K)
-        } else if self.on_cap(space) {
+        } else if self.on_cap(space, ground) {
             self.feats.landed = Some(Landing::Cap);
             return;
         } else {
@@ -1366,7 +1376,7 @@ impl Hero {
             }
             return;
         }
-        if let Some(kind) = soft(x, y).filter(|_| layers == 0) {
+        if let Some(kind) = ground.softness(x, y).filter(|_| layers == 0) {
             self.feats.landed = Some(Landing::Soft(kind));
             return;
         }

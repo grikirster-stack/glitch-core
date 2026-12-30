@@ -321,7 +321,12 @@ impl Scene {
             return false;
         }
         let target = self.target();
-        if let Some(Target { cell, .. }) = target.filter(|target| target.deed == Deed::Repair) {
+        if self.indoors.is_some() {
+            // Плашка говорит о ближней вещи, а палец мог остаться на соседней: она здесь — сама клавиша E.
+            self.fingers.pulses[Key::Use as usize] = TAP;
+        } else if let Some(Target { cell, .. }) =
+            target.filter(|target| target.deed == Deed::Repair)
+        {
             self.mend(cell, center((cell.x, cell.y)));
         } else if !self.has_mended() {
             self.taking = self.takeable();

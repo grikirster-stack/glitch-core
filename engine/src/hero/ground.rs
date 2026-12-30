@@ -29,6 +29,11 @@ pub trait Ground {
         None
     }
 
+    /// Резину в этой клетке придавил котолёт: она не пружинит.
+    fn is_pressed(&self, _x: i32, _y: i32) -> bool {
+        false
+    }
+
     /// В клетке висит лиана.
     fn has_liana(&self, _x: i32, _y: i32) -> bool {
         false

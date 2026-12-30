@@ -235,7 +235,7 @@ impl Afar {
     }
 
     /// Какая она по счёту, от нуля. Та, с которой знакомятся, — следующая за друзьями.
-    fn number_of(&self, name: Name) -> usize {
+    pub(super) fn number_of(&self, name: Name) -> usize {
         let known = self.friends.iter().position(|&friend| friend == name);
         known.unwrap_or(self.friends.len())
     }

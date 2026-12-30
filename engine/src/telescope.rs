@@ -7,6 +7,7 @@ pub mod answer_sky;
 pub mod clearing;
 pub mod meeting;
 pub mod naming;
+pub mod stars;
 
 use crate::{
     art::pal::BEAM,
@@ -20,6 +21,7 @@ use crate::{
 };
 use alloc::{rc::Rc, vec::Vec};
 use core::f64::consts::{PI, TAU};
+use stars::{Speck, CLEW_SIZE, SEATS};
 
 const NIGHT: [Rgba; 2] = [Rgba::opaque(0x0B0E24), Rgba::opaque(0x23285A)];
 const DAY: [Rgba; 2] = [Rgba::opaque(0x6FA8E0), Rgba::opaque(0xCFE6F7)];
@@ -175,6 +177,16 @@ pub struct Beacon {
     pub light: f64,
 }
 
+impl Beacon {
+    fn tone(self) -> Rgba {
+        if self.color == 0 {
+            NAMELESS
+        } else {
+            BEAM[usize::from(self.color)]
+        }
+    }
+}
+
 /// Что видно в линзе. Списки — по порядку [`Biome::ALL`].
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -188,6 +200,8 @@ pub struct View {
     pub chosen: Option<Biome>,
     /// Или звезда.
     pub star: Option<Beacon>,
+    /// Звёзды вокруг Мурры, у каждой своё место. Днём их не видно.
+    pub specks: [Option<Speck>; SEATS],
     /// Где уже были, что можно разглядеть и куда летают.
     pub visited: [bool; 8],
     pub known: [bool; 8],
@@ -205,6 +219,8 @@ pub struct Telescope {
     stars: Vec<(Vec2, f64)>,
     globe: Option<(f64, Sight, Rc<Image>)>,
     beacon: BeaconArt,
+    /// Мурра издалека и её радиус в точках.
+    clew: Option<(i32, Rc<Image>)>,
 }
 
 impl Default for Telescope {
@@ -222,6 +238,7 @@ impl Default for Telescope {
             stars,
             globe: None,
             beacon: BeaconArt::default(),
+            clew: None,
         }
     }
 }
@@ -285,18 +302,26 @@ fn area(x: f64, y: f64, w: f64, h: f64) -> Rect {
 
 /// Край под пальцем: ближний, если он не дальше шести точек от пятна.
 pub fn land_near(lens: Lens, view: &View, at: Vec2) -> Option<Biome> {
+    let (land, away) = nearest_land(lens, view, at);
+    (away < 1.0).then_some(land)
+}
+
+/// Ближний край и далеко ли до него: ближе единицы — палец попал.
+fn nearest_land(lens: Lens, view: &View, at: Vec2) -> (Biome, f64) {
     let globe = Globe::new(lens, view.time, view.news);
-    let away = |i: usize| globe.land(i).distance_to(at);
-    let near = (0..8).filter(|&i| away(i) < globe.spot() + 6.0);
-    let near = near.min_by(|&a, &b| away(a).total_cmp(&away(b)));
-    near.map(|i| Biome::ALL[i])
+    let away = |i: usize| globe.land(i).distance_to(at) / (globe.spot() + 6.0);
+    let near = (0..8).map(|i| (Biome::ALL[i], away(i)));
+    let nearest = near.min_by(|(_, a), (_, b)| a.total_cmp(b));
+    nearest.unwrap_or((Biome::Meadow, f64::INFINITY))
 }
 
 impl Telescope {
     pub fn draw(&mut self, canvas: &mut Canvas, lens: Lens, view: &View) {
         let globe = Globe::new(lens, view.time, view.news);
         self.sky(canvas, lens, view);
+        stars::draw(canvas, lens, view);
         if let Some(star) = view.star {
+            self.murra(canvas, lens);
             let still = if view.is_calm { 0.0 } else { view.time };
             let radius = lens.radius * STAR;
             // Днём её едва видно.
@@ -309,6 +334,7 @@ impl Telescope {
             route(canvas, globe, view);
             markers(canvas, globe, view);
         }
+        stars::course(canvas, lens, globe, view);
         if let Some(shot) = view.shot {
             let share = shot.age / FALL;
             let (from, to) = (
@@ -373,6 +399,15 @@ impl Telescope {
         }
     }
 
+    /// Мурра со звезды — клубочек: тронешь его, и линза вернётся к планете.
+    fn murra(&mut self, canvas: &mut Canvas, lens: Lens) {
+        let radius = round(lens.radius * CLEW_SIZE).max(8);
+        let known = self.clew.take().filter(|(known, _)| *known == radius);
+        let paint = || (radius, Rc::new(globe::paint_murra(radius)));
+        let (_, picture) = self.clew.insert(known.unwrap_or_else(paint));
+        curl(canvas, picture, stars::clew(lens), 1.0, 0.0);
+    }
+
     /// Планета. На вдохе верхняя половина приподнимается, и щель закрывает её же нижняя строка.
     fn planet(&mut self, canvas: &mut Canvas, globe: Globe, view: &View) {
         let sight = Sight {
@@ -434,11 +469,7 @@ impl BeaconArt {
         star: Beacon,
         time: f64,
     ) {
-        let tone = if star.color == 0 {
-            NAMELESS
-        } else {
-            BEAM[usize::from(star.color)]
-        };
+        let tone = star.tone();
         for k in 0..5 {
             let halo = radius * (1.75 - 0.15 * f64::from(k) + 0.15 * star.light);
             canvas.disk(center, halo, tone.alpha(0.05 + 0.05 * star.light));
@@ -582,19 +613,25 @@ fn markers(canvas: &mut Canvas, globe: Globe, view: &View) {
     }
     if let Some(target) = view.target.filter(|&target| view.here != Some(target)) {
         let at = globe.land(number(target));
-        let pulse = 0.5 + 0.5 * sin(view.time * 4.0);
-        let radius = spot + 3.0 + pulse * 2.0;
-        let color = ROUTE.alpha(0.7 + 0.3 * pulse);
-        canvas.arc(at, radius, (0.0, TAU), 32, 2.0, color);
+        ring(canvas, at, spot + 3.0, view.time);
         if let Some(here) = here {
             fly_over(canvas, globe, (here, at), view.time);
         }
     }
-    let Some(chosen) = view.chosen else {
-        return;
-    };
-    let at = globe.land(number(chosen));
-    let side = spot + 7.0;
+    if let Some(chosen) = view.chosen {
+        frame(canvas, globe.land(number(chosen)), spot + 7.0);
+    }
+}
+
+/// Кольцо вокруг места, куда летит котолёт.
+fn ring(canvas: &mut Canvas, at: Vec2, radius: f64, time: f64) {
+    let pulse = 0.5 + 0.5 * sin(time * 4.0);
+    let color = ROUTE.alpha(0.7 + 0.3 * pulse);
+    canvas.arc(at, radius + pulse * 2.0, (0.0, TAU), 32, 2.0, color);
+}
+
+/// Уголки вокруг того, на что смотрит линза.
+fn frame(canvas: &mut Canvas, at: Vec2, side: f64) {
     let white = Rgba::WHITE.alpha(0.9);
     for (x, y) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
         let corner = at + Vec2::new(x, y) * side;

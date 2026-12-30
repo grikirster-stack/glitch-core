@@ -8,6 +8,7 @@ use crate::{
     echo::{song::SCALE, tone},
     telescope::{
         answer::{Gate, Voices},
+        stars::{Speck, SEATS as SKY},
         Beacon, Choir, News, Shot, View,
     },
     terrain::Biome,
@@ -45,6 +46,17 @@ impl Spot {
             Self::Land(land) => Some(Port::Land(land)),
             Self::Star(name) => name.map(Port::Star),
         }
+    }
+
+    /// Каким светом горит звезда: первым слогом имени.
+    fn beacon(self) -> Option<Beacon> {
+        let Self::Star(name) = self else {
+            return None;
+        };
+        Some(Beacon {
+            color: name.map_or(0, |name| name.notes()[0]),
+            light: 0.0,
+        })
     }
 }
 
@@ -177,6 +189,30 @@ impl GameWorld {
         lands.chain(nameless).chain(stars).collect()
     }
 
+    /// Звёзды вокруг Мурры. У каждой своё место, и на небе она всегда там же, а девятая встаёт туда, где горела
+    /// первая. Днём их не видно.
+    pub fn sky_stars(&self) -> [Option<Spot>; SKY] {
+        let mut sky = [None; SKY];
+        if !self.has_stars() {
+            return sky;
+        }
+        let nameless = self
+            .can_name_star()
+            .then(|| (self.afar.count(), Spot::Star(None)));
+        // Новые первыми: место двоим достаётся той, что моложе.
+        let named = self.star_names();
+        let named = named.map(|name| (self.afar.number_of(name), Spot::Star(Some(name))));
+        for (number, star) in nameless.into_iter().chain(named) {
+            sky[number % SKY].get_or_insert(star);
+        }
+        sky
+    }
+
+    /// Куда вернуться от звёзд: к краю, где стоит котолёт. А на самой звезде — к Мурграду, оттуда к ней и прилетели.
+    pub fn murra_sight(&self) -> Spot {
+        Spot::Land(self.harbour().land().unwrap_or(Biome::Meadow))
+    }
+
     /// Место, куда летит котолёт, а некуда — этот край. Соседних миров в линзу не видно.
     pub fn course_sight(&self) -> Spot {
         let seen = |port: Port| match port {
@@ -192,20 +228,26 @@ impl GameWorld {
 
     /// Что покажет линза, если навести её сюда. `time` — часы рисунка.
     pub fn view(&self, chosen: impl Into<Spot>, time: f64, shot: Option<Shot>) -> View {
-        let (chosen, star) = match chosen.into() {
-            Spot::Land(land) => (Some(land), None),
-            Spot::Star(name) => {
-                let color = name.map_or(0, |name| name.notes()[0]);
-                (None, Some(Beacon { color, light: 0.0 }))
-            }
+        let chosen = chosen.into();
+        let course = self.course();
+        let speck = |spot: Spot| {
+            Some(Speck {
+                star: spot.beacon()?,
+                is_chosen: spot == chosen,
+                is_target: course.is_some() && spot.port() == course,
+            })
         };
         View {
             time,
             is_night: self.has_stars(),
             here: self.harbour().land(),
             target: self.destination(),
-            chosen,
-            star,
+            chosen: match chosen {
+                Spot::Land(land) => Some(land),
+                Spot::Star(_) => None,
+            },
+            star: chosen.beacon(),
+            specks: self.sky_stars().map(|spot| spot.and_then(speck)),
             visited: Biome::ALL.map(|land| self.voyage.visited.contains(&land)),
             known: Biome::ALL.map(|land| self.is_sighted(land)),
             open: Biome::ALL.map(|land| self.can_fly(land)),
