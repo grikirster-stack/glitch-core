@@ -197,6 +197,8 @@ pub(in crate::scene) struct Lookout {
     told: (String, f64),
     /// Какие шаги истории за этот раз уже отмечены ([`Scene::mark_lens`]).
     marked: [bool; 3],
+    /// Семёрка зовёт на поляну, а ещё светло: её огоньки загорятся при нас.
+    awaits: bool,
     /// Линза этого кадра и Звёздочка рядом с ней.
     sketch: canvas::Canvas,
     portrait: canvas::Canvas,
@@ -366,6 +368,7 @@ impl Scene {
             time: 0.,
             told: Default::default(),
             marked: [false; 3],
+            awaits: world.can_visit_meeting() && world.echo.song.gift == 0,
             sketch: Default::default(),
             portrait: Default::default(),
         };
@@ -404,9 +407,23 @@ impl Scene {
             self.cues.extend(panel.song.tick(STEP));
             return; // Имя не обрывается на рассвете, а падающие звёзды ждут у карты.
         }
-        let is_night = lookout.view(&self.world).is_night;
+        let view = lookout.view(&self.world);
+        let is_night = view.is_night;
         if is_night {
             self.cues.extend(lookout.listen(&self.world));
+        }
+        // Карточка зовёт к линзе ещё засветло, а огоньков пока не видно: без слов котик ушёл бы.
+        if lookout.awaits && is_night {
+            lookout.awaits = false;
+            if let Some(words) = self.heard.news(&view, lookout.guide) {
+                lookout.tell(words, NEWS);
+            }
+        } else if lookout.awaits && lookout.told().is_none() {
+            let words = match lookout.guide {
+                Guide::Stargazer => "Семь огоньков загорятся, как стемнеет. Подождём вместе!",
+                Guide::Computer => "Бип! Семь огоньков загорятся, как стемнеет. Я подожду с тобой.",
+            };
+            lookout.tell(words.into(), TOLD);
         }
         if lookout.falls.step(STEP, is_night) {
             self.ask(Command::Wish);
