@@ -19,6 +19,7 @@
 mod censor;
 mod retell;
 
+use crate::News;
 use censor::{Censor, Ruling, Voice};
 use mur_glitch_core::{
     chat::{self, Note, Talker, Words},
@@ -167,6 +168,8 @@ impl Talkers {
 pub struct Deeds {
     pub crossings: Vec<Crossing>,
     pub said: Vec<String>,
+    /// Свой текст закрыт ([`Moderation::is_text_closed`]).
+    pub is_closed: bool,
 }
 
 pub struct Moderation {
@@ -307,6 +310,23 @@ impl Moderation {
         }
         self.seen = read_json(&self.folder.join("verdict.json")).map_or(0, |v| number(v.get("id")));
         self.purred = read_sanctions(&self.folder.join("sanctions.json"), now).unwrap_or_default();
+    }
+
+    /// Что случилось на шаге сервера. Модератору важны реплики и жалобы.
+    pub fn listen(&mut self, news: &News, now: i64, clock: f64) {
+        match news {
+            News::Asks(uid, line) => self.ask(*uid, line, now, clock),
+            News::Heard(uid, is_phrase, words) => self.heard(*uid, *is_phrase, words, now),
+            News::Report(complaint) => {
+                let said = complaint.said.as_ref().map(|(n, text)| (*n, &**text));
+                let (from, on) = (complaint.from, complaint.on);
+                if let Err(error) = self.report(from, on, complaint.reason, said, now) {
+                    let line = format!("МОДЕРАТОР: жалоба не записалась: {error}");
+                    self.deeds.said.push(line);
+                }
+            }
+            _ => (),
+        }
     }
 
     /// Котик хочет сказать это своими словами. Сразу решаем то, что не ждёт модели, а смысл прочтёт цензор. `clock` —
@@ -469,6 +489,7 @@ impl Moderation {
             self.pruned = now;
             self.prune(now);
         }
+        deeds.is_closed = self.is_text_closed(now);
         deeds
     }
 

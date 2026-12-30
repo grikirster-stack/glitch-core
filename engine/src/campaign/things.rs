@@ -113,13 +113,13 @@ fn satchel(pen: &mut Pen, (x, y): (f64, f64), has_card: bool) {
     pen.frame((x - 6.0, y - 3.0, 12.0, 9.0), 1.0, INK);
 }
 
-/// Крюк на столбике. Сумка висит на нём, пока её не сняли.
+/// Крюк на столбике. Сумка висит на нём, пока её не сняли. Стоит он левее метки: на ней самой гуляет Звёздочка.
 fn hook(pen: &mut Pen, is_taken: bool) {
-    pen.rect((6.0, -19.0, 2.0, 27.0), WOOD_DARK);
-    pen.rect((-4.0, -19.0, 11.0, 2.0), WOOD_DARK);
-    pen.line((-3.0, -17.0), (-3.0, -14.0), 1.0, INK);
+    pen.rect((-12.0, -19.0, 2.0, 27.0), WOOD_DARK);
+    pen.rect((-22.0, -19.0, 11.0, 2.0), WOOD_DARK);
+    pen.line((-21.0, -17.0), (-21.0, -14.0), 1.0, INK);
     if !is_taken {
-        satchel(pen, (-3.0, -8.0), false);
+        satchel(pen, (-21.0, -8.0), false);
     }
 }
 

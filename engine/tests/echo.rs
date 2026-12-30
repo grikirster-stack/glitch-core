@@ -628,3 +628,41 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     sky.grow(&lake.world, Some(&other));
     assert!(paint(&sky) == world_grove);
 }
+
+/// В лапке знакомый лепесток, а новый — на дне рюкзака: E у лапы достаёт его сама. В Godot лапа просила взять его, и на
+/// телефоне это ещё четыре нажатия.
+#[test]
+fn the_kitty_takes_the_new_petal_out_of_the_bag_himself() {
+    let lake = |deeds: &[Shape]| {
+        let mut lake = Lake::singing(deeds);
+        lake.hold(2);
+        lake.world.bag.slots[12] = Stack::new(petal(1), 1);
+        lake
+    };
+    let held = |lake: &Lake| lake.world.bag.selected_stack().item;
+    let mut ready = lake(&[Shape::Lake]);
+    assert_eq!(ready.hint(), "[E] Дать имя · Озеро · лепесток останется");
+    ready.press(PALM);
+    assert!(held(&ready) == petal(1) && ready.has("Выбери второй голос сверху"));
+    ready.press(PALM);
+    assert!(ready.has("Голосов теперь 2 из 7."));
+
+    // Показал на голову рощи — слушает её, и в лапке всё остаётся как было.
+    let mut asked = lake(&[Shape::Lake]);
+    assert!(asked.world.echo.song.learn(Shape::Lake, 4, &[4, 2, 4]));
+    asked.world.echo.song.remember(Shape::Cottage);
+    asked.live(STEP);
+    asked.press(head(0, 2));
+    assert_eq!(held(&asked), petal(2));
+
+    // Двор нового дела не сделал: лепесток лежит, а E зовёт рощу.
+    let mut early = lake(&[]);
+    assert!(early.hint().starts_with("[E] — позвать рощу"));
+    early.press(PALM);
+    assert_eq!(held(&early), petal(2));
+
+    let mut godot = lake(&[Shape::Lake]);
+    godot.world.bell_only = true;
+    godot.press(PALM);
+    assert!(held(&godot) == petal(2) && godot.has("Возьми его в лапку и покажи лапе"));
+}

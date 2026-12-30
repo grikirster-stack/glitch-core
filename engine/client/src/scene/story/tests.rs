@@ -377,6 +377,54 @@ fn a_gamepad_names_its_buttons_in_english_and_leaves_words_alone() {
     assert_eq!(hint, press);
 }
 
+/// Кадры для глаз человека: каждая станция до дела и после него. `MUR_FRAMES=папка cargo test station_frames --
+/// --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn station_frames() {
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    fs::create_dir_all(&folder).unwrap();
+    let save = |trip: &mut Trip, name: String| {
+        let (wide, tall) = trip.app.canvas();
+        let mut pixels = vec![0u32; wide * tall];
+        trip.app.render(&mut pixels);
+        let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        fs::write(folder.join(format!("{name}-{wide}x{tall}.bgra")), bytes).unwrap();
+    };
+    for chapter in Chapter::ALL {
+        let mut trip = Trip::new(&format!("frames-{chapter:?}"), Device::Keys);
+        trip.app.begin_flight(chapter);
+        trip.live(0.1);
+        trip.scene().world.explored.fill(1);
+        let book = chapter.book();
+        let mut found: Vec<Station> = Vec::new();
+        for (number, spot) in book.spots.iter().enumerate() {
+            let station = spot.station;
+            let is_in = |episode: &mur_glitch_core::campaign::Episode| {
+                let mut tasks = episode.tasks.iter();
+                tasks.any(|task| task.contains(&station))
+            };
+            let stage = book.episodes.iter().position(is_in);
+            for when in ["a", "b"] {
+                let mission = trip.scene().world.mission.as_mut().unwrap();
+                mission.stage = stage.unwrap_or(mission.stage).min(book.episodes.len() - 1);
+                mission.found.clone_from(&found);
+                let world = &mut trip.scene().world;
+                let at = world.stop_place(Stop::Station(station)).unwrap();
+                world.hero.teleport(at.offset(-36., -3.));
+                // Камера догоняет котика.
+                trip.live(2.5);
+                save(
+                    &mut trip,
+                    format!("{}-{number:02}-{station:?}-{when}", chapter.number()),
+                );
+                found.push(station);
+            }
+            found.dedup();
+        }
+    }
+}
+
 /// Итоги главы и путевой журнал на каждом языке: в кадре нет русских надписей.
 #[test]
 fn the_logbook_and_the_totals_speak_the_language_of_the_player() {

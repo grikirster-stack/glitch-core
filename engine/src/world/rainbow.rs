@@ -229,6 +229,11 @@ impl GameWorld {
         }
     }
 
+    /// Ждёт ли ядро клавишу E: пока идёт отсчёт, запускать нечего, а пока поёт семёрка, её слушают.
+    pub fn core_waits(&self) -> bool {
+        self.rainbow.hold.is_none() && (self.rainbow.concert.is_none() || self.bell_only)
+    }
+
     /// E продержали три секунды: пошёл отсчёт.
     pub(super) fn launch(&mut self) -> Option<Reply> {
         if self.rainbow.hold.is_some() {

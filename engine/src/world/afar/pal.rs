@@ -274,9 +274,10 @@ impl GameWorld {
         }
     }
 
-    /// Котёнок звезды, если мы на ней.
+    /// Котёнок звезды, если мы на ней. Улетает вся игра — он замер, а во вселенной улетают только те, кто в кабине.
     pub(in crate::world) fn tend_pal(&mut self) {
-        if self.on_paper || self.voyage.flight.is_some() {
+        let is_leaving = self.voyage.flight.is_some() && !self.takes_riders();
+        if self.on_paper || is_leaving {
             return;
         }
         let guest = self.pal_guest();

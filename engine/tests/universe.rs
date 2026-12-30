@@ -1,6 +1,7 @@
 //! Вселенная: котолёт увозит котика из края в край вместе с рюкзаком, а остальные играют где играли
 //! (engine/src/world/voyage/universe.rs). Котиков между краями носит сервер, здесь его работу делает тест.
 use mur_glitch_core::{
+    afar::Name,
     body::center,
     catalog::{Item, Machine, Tile},
     chat::Mode,
@@ -11,11 +12,14 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Command, Common, Crossing, GameWorld, Input, KnockStage, Park, Player, Purse, Slot, Turn,
-        STEP,
+        Command, Common, Crossing, GameWorld, Input, KnockStage, Park, Player, Port, Purse, Slot,
+        Turn, STEP,
     },
     worldgen::Cell,
 };
+
+#[path = "universe/stars.rs"]
+mod stars;
 
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -26,6 +30,7 @@ const MURA: i64 = 11;
 const PUSHOK: i64 = 12;
 const NOW: i64 = 1_800_000_000;
 const SNOW: Biome = Biome::Snow;
+const HOME: Port = Port::Land(Biome::Meadow);
 
 fn join(world: &GameWorld, uid: i64, nick: &str) -> Crossing {
     let mut guest = world.guest();
@@ -74,8 +79,8 @@ fn as_cat<T>(world: &mut GameWorld, uid: i64, act: impl FnOnce(&mut GameWorld) -
     done
 }
 
-/// Мурград вселенной, в нём двое, а во дворе готовый котолёт: бак полон, в трюме груз для Снега.
-fn launchpad() -> GameWorld {
+/// Мурград вселенной, в нём двое.
+fn town() -> GameWorld {
     let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
     world.unix = NOW;
     world.take_purse(Purse::default(), 7);
@@ -83,12 +88,18 @@ fn launchpad() -> GameWorld {
     world.join_universe();
     let guests = vec![join(&world, MURA, "Мура"), join(&world, PUSHOK, "Пушок")];
     turn(&mut world, guests, &[]);
+    world
+}
+
+/// То же, а во дворе готовый котолёт: бак полон, в трюме груз для Снега.
+fn launchpad() -> GameWorld {
+    let mut world = town();
     load(&mut world, SNOW);
     world
 }
 
-/// Построить котолёт для рейса в этот край и заправить его.
-fn load(world: &mut GameWorld, to: Biome) {
+/// Построить котолёт для этого рейса и заправить его.
+fn load(world: &mut GameWorld, to: impl Into<Port>) {
     let home = world.land.camp.x - 60;
     let floor = i32::from(world.land.surface[home as usize]);
     for x in home - 20..=home + 20 {
@@ -114,8 +125,8 @@ fn load(world: &mut GameWorld, to: Biome) {
     world.voyage.rocket.as_mut().unwrap().fuel = 1.;
 }
 
-/// Сесть в кабину, нажать красную кнопку и ждать, пока котолёт не окажется в пути.
-fn launch(world: &mut GameWorld, uid: i64) -> Vec<String> {
+/// Сесть в кабину котолёта.
+fn enter(world: &mut GameWorld, uid: i64) {
     let pad = world.voyage.rocket.as_ref().unwrap().cell;
     as_cat(world, uid, |world| {
         world.hero.teleport(center((pad.x, pad.y)));
@@ -123,6 +134,12 @@ fn launch(world: &mut GameWorld, uid: i64) -> Vec<String> {
     let who = world.seat_of(uid).unwrap();
     turn(world, Vec::new(), &[who]);
     turn(world, Vec::new(), &[]);
+}
+
+/// Нажать красную кнопку и ждать, пока котолёт не окажется в пути.
+fn launch(world: &mut GameWorld, uid: i64) -> Vec<String> {
+    enter(world, uid);
+    let who = world.seat_of(uid).unwrap();
     as_cat(world, uid, |world| {
         let corner = world.room().expect("котик в кабине").corner;
         world.hero.position = corner.offset(168., -11.);
@@ -158,10 +175,7 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
 
     // Середина полёта: Мура уже в пути, Пушок звёзд не видит, а котолёт улетел с ней.
     let (to, traveler) = home.traveler(MURA).expect("она летит");
-    assert_eq!(
-        (to, traveler.uid, traveler.from),
-        (SNOW, MURA, Biome::Meadow)
-    );
+    assert_eq!((to, traveler.uid, traveler.from), (SNOW.into(), MURA, HOME));
     let hp = as_cat(&mut home, MURA, |world| world.hero.hp);
     assert!(home.traveler(PUSHOK).is_none() && home.voyage.rocket.is_none());
     assert!(!as_cat(&mut home, PUSHOK, |world| world.is_in_flight()));
@@ -227,7 +241,7 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
     load(&mut snow, Biome::Meadow);
     launch(&mut snow, MURA);
     let (to, traveler) = snow.traveler(MURA).unwrap();
-    assert_eq!(to, Biome::Meadow);
+    assert_eq!(to, HOME);
     turn(&mut snow, vec![Crossing::Part(MURA)], &[]);
     turn(&mut home, vec![Crossing::Land(traveler.into())], &[]);
     assert_eq!(bag(&mut home, MURA, Item::BALL), 7);
@@ -266,8 +280,9 @@ fn all_lands_lie_in_one_file() {
     let mut back = GameWorld::open(decode(&encode(&tree)).unwrap(), PLAYER).unwrap();
     let parks = back.take_parks();
     assert!(back.rest.get("parks").is_none() && back.rest.get("parked").is_none());
-    let lands: Vec<_> = parks.iter().map(|park| (park.land(), park.left)).collect();
-    assert_eq!(lands, [(Some(SNOW), NOW), (None, NOW)]);
+    let places: Vec<_> = parks.iter().map(|park| (park.port(), park.left)).collect();
+    let star = Name::numbered(3).map(Port::Star);
+    assert_eq!(places, [(Some(SNOW.into()), NOW), (star, NOW)]);
 
     back.unix = NOW + 60;
     back.open_to_guests(Mode::Text);
@@ -311,7 +326,7 @@ fn an_old_backpack_in_another_land_is_forgotten() {
     });
     turn(&mut world, vec![Crossing::Part(MURA)], &[]);
     assert_eq!(world.residents(), [MURA]);
-    world.forget_twin(MURA, SNOW);
+    world.forget_twin(MURA, SNOW.into());
     assert!(world.residents().is_empty());
     let guests = vec![join(&world, MURA, "Мура")];
     turn(&mut world, guests, &[]);

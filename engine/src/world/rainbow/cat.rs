@@ -291,7 +291,10 @@ impl GameWorld {
             return;
         };
         let mut shades = core::mem::take(&mut self.phantoms);
-        let flies = cat.step(self, &mut shades);
+        // Поёт семёрка: теней кот не трогает, а летит к ядру и слушает.
+        let is_hushed = self.song_at().is_some();
+        let prey = if is_hushed { &mut [] } else { &mut shades[..] };
+        let flies = cat.step(self, prey);
         self.phantoms = shades;
         if flies {
             self.rainbow.cat = Some(cat);

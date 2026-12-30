@@ -8,14 +8,13 @@ pub(super) mod story;
 use super::{
     mates::{Guest, Mate, Warden},
     talk::Talk,
-    GameWorld,
+    GameWorld, Port,
 };
 use crate::state::State;
 use crate::{
     chat::Mode,
     godot::{Dictionary, Variant},
     skills::Perks,
-    terrain::Biome,
 };
 use alloc::vec::Vec;
 
@@ -100,6 +99,8 @@ impl GameWorld {
             // Что было у его двора, помнит этот край, а о прежнем здесь говорить не о чем.
             home::change_marks(&mut world.entry, known.as_ref());
             world.welcome = world.welcome_back();
+            // Причуда звезды осталась там, где звезда.
+            world.tune();
             world.open_guest_purse();
             world.return_to_yard();
         });
@@ -188,7 +189,8 @@ impl GameWorld {
             world.close_bag();
             world.drop_grave();
             world.leave_yard();
-            let flown = world.flown.as_ref().and_then(|flown| flown.to.land());
+            let flown = world.flown.as_ref().map(|flown| flown.to);
+            let flown = flown.filter(|to| !matches!(to, Port::World(_)));
             if let Some(to) = flown {
                 return Some(world.stub(to));
             }
@@ -219,16 +221,16 @@ impl GameWorld {
 
     /// Что остаётся от котика, чей ход, когда он улетел в другой край вселенной (`Universe.stub`): как его зовут и какой
     /// у него тут двор. Рюкзака и места в записи нет, иначе здесь ждал бы второй.
-    fn stub(&self, to: Biome) -> Variant {
+    fn stub(&self, to: Port) -> Variant {
         let whole = self.save_guest(self.seated());
-        home::stub(&whole, to.id())
+        home::stub(&whole, &to.id())
     }
 
     /// Этот котик со всеми вещами ждёт в крае `to`, а здесь лежит его старая запись. Такое бывает в мире, где раньше
     /// играли дома: друзья летали вместе с хозяином, а прежний край помнил их рюкзаки.
-    pub fn forget_twin(&mut self, uid: i64, to: Biome) {
+    pub fn forget_twin(&mut self, uid: i64, to: Port) {
         if let Some(entry) = self.take_parked(uid) {
-            self.park(uid, home::stub(&entry, to.id()));
+            self.park(uid, home::stub(&entry, &to.id()));
         }
     }
 

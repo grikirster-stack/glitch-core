@@ -654,7 +654,7 @@ impl Scene {
         let done = self.world.key.progress();
         let holds = || {
             let target = self.target();
-            target.is_some_and(|target| words::is_held(target.deed))
+            target.is_some_and(|target| words::is_held(&self.world, target.deed))
         };
         let words = match key {
             Key::Jump => "прыжок",

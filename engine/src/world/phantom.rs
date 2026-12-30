@@ -291,6 +291,7 @@ impl Phantom {
             phase: self.phase,
             life: self.hp / self.max_hp(),
             called: false,
+            listens: false,
             scarf: self.spies_for().map(Bot::scarf),
         }
     }
@@ -465,6 +466,22 @@ impl Phantom {
                 world.check_life();
             }
             self.alert = 3.0;
+        }
+    }
+
+    /// Ход тени под песню у ядра: котик ей ни к чему, она стоит лицом к песне. Мотылёк повисает на месте, а пешая, кого
+    /// песня застала в прыжке, сперва опускается на землю.
+    pub(super) fn heed(&mut self, world: &GameWorld, song: Vec2) {
+        self.phase += STEP;
+        (self.mood, self.frozen) = (Mood::Still, false);
+        let aside = song.x() - self.position.x();
+        if aside.abs() > 4.0 {
+            self.facing = sign(aside);
+        }
+        if self.flies() {
+            self.fly(world, Vec2::default(), 0.0);
+        } else {
+            self.walk(world, Vec2::default(), 0.0);
         }
     }
 

@@ -302,6 +302,10 @@ impl Scene {
         let (Some(area), Some(words)) = (self.card_area(), self.card_words()) else {
             return;
         };
+        // Крупный листок письма на телефоне ложится поверх карточки: пока его читают, её половинки не видно.
+        if self.paper_area().is_some_and(|paper| crosses(area, paper)) {
+            return;
+        }
         let [x, y, wide, tall] = area;
         canvas.fill(rect(area), VEIL, (0, 0));
         canvas.border(x, y, wide, tall, title::BORDER);

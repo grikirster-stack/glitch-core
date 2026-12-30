@@ -339,7 +339,7 @@ impl GameWorld {
     fn stars_act(&self) -> Option<StoryAct> {
         // Не ответил на самый первый стук — звёзд ещё не слышно.
         let is_deaf = self.has_prologue() && self.knock.stage <= Stage::Called;
-        if self.echo.song.gift == 0 || is_deaf || self.is_served() {
+        if self.echo.song.gift == 0 || is_deaf || !self.reaches_stars() {
             return None;
         }
         let next = if !self.has_prologue() {

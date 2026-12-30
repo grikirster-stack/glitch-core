@@ -58,8 +58,10 @@ impl Scene {
             Plight::Home => self.respite = None,
             _ => {}
         }
-        if let Some(words) = words::plight(plight, self.by_touch()) {
-            self.say(words);
+        let is_by_core = plight == Plight::Home && self.world.rainbow.cell.is_some();
+        let words = words::plight(plight, self.by_touch());
+        if let Some(words) = words {
+            self.say(if is_by_core { words::BY_CORE } else { words });
         }
         let dark = self.world.clock.is_night() || self.world.clock.is_dusk();
         if plight == Plight::Slept && dark && !self.told_night {
