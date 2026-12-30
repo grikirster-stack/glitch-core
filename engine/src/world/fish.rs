@@ -38,6 +38,8 @@ const GROWS: f64 = 2.;
 const LEAP: f64 = 30.;
 /// Больше водоёмов файл не помнит.
 const MOST: usize = 256;
+/// На столько рядов ниже дна ещё ищем осевшую воду озера.
+const BELOW: i32 = 3;
 
 /// Водоём и рыба в нём (запись `Game.waters`).
 #[derive(Clone, Copy, Debug, PartialEq, State)]
@@ -404,6 +406,35 @@ impl GameWorld {
         let mut waters = waters.into_iter().flat_map(|waters| &waters.list);
         let moved = waters.find_map(|water| water.pool.filter(|_| water.lake == Some(number)));
         Some(moved.unwrap_or(lake.area()))
+    }
+
+    /// Верхний ряд воды этого озера сейчас. Он ниже, чем на карте, если вода ушла в подкоп или осела в
+    /// воронке. Плёнка в пару клеток и вода под сводом — не он: в нём от `wide` клеток, с одной стороны
+    /// берег, а сверху воздух.
+    pub(super) fn lake_surface(&self, number: usize, wide: i32) -> Option<Area> {
+        let Area { x, y, w, h } = self.lake_place(number)?;
+        let tile = |x, y| Tile(self.cells.tile(x, y));
+        let is_wet = |x, y| matches!(tile(x, y), Tile::WATER | Tile::ICE);
+        let is_ground = |x, y| !is_wet(x, y) && self.cells.solid(tile(x, y).0);
+        let row = |(x, y): (i32, i32)| {
+            let edge = |side: i32| {
+                let mut way = (1..SEA).map(|step| x + side * step);
+                way.find(|&x| !is_wet(x, y)).unwrap_or(x + side * SEA)
+            };
+            let (left, right) = (edge(-1), edge(1));
+            let has_bank = is_ground(left, y) || is_ground(right, y);
+            let is_open = |x: i32| !is_wet(x, y - 1) && !is_ground(x, y - 1);
+            let w = right - left - 1;
+            let fits = w >= wide && has_bank && (left + 1..right).any(is_open);
+            fits.then_some(Area {
+                x: left + 1,
+                y,
+                w,
+                h: 1,
+            })
+        };
+        let cells = (y..y + h + BELOW).flat_map(|y| (x - 1..=x + w).map(move |x| (x, y)));
+        cells.filter(|&(x, y)| is_wet(x, y)).find_map(row)
     }
 
     /// Какая вода считается этим озером: его чаша с запасом в клетку по краям и ко дну и место, где

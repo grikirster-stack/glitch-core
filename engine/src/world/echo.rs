@@ -45,6 +45,8 @@ const CLOSE: f64 = 46.0;
 const HIT: Rect = Rect::new(-31.0, -73.0, 87.0, 77.0);
 /// Дальше этого по ширине лапы не видно.
 const SIGHT: f64 = 1100.0;
+/// В озеро уже стольких клеток лапа не протиснется.
+const NARROW: i32 = 3;
 /// Сколько секунд летит звёздочка и откуда: выше котика и с другой стороны от озера.
 const FLIGHT: f64 = 1.65;
 const START: (f64, f64) = (165.0, -126.0);
@@ -284,7 +286,8 @@ impl GameWorld {
         });
     }
 
-    /// Середина ближнего озера от указателя двора. Занял удочкой этот берег — лапа уходит на другой.
+    /// Середина ближнего озера от указателя двора. Утекла его вода в подкоп или в воронку — лапа живёт
+    /// там, где вода теперь.
     fn find_shore(&mut self) {
         let camp = self.land.camp;
         let home = if self.land.has_yard {
@@ -293,31 +296,12 @@ impl GameWorld {
             camp.x
         };
         let mut found: Option<(i32, Shore)> = None;
-        for lake in 0..self.land.lakes.len() {
-            let Some(Area { x, y, w, .. }) = self.lake_place(lake) else {
-                continue;
-            };
-            let away = (x + w / 2 - home).abs();
-            let is_near = found.is_none_or(|(best, _)| away < best);
-            if self.is_puddle(lake) || w < 3 || !is_near {
-                continue;
-            }
-            let first = if x + w / 2 >= home { 1 } else { -1 };
-            let shore = [first, -first].into_iter().find_map(|side| {
-                let bank = Cell {
-                    x: if side == 1 { x - 1 } else { x + w },
-                    y: y - 1,
-                };
-                let palm = Cell {
-                    x: bank.x + 2 * side,
-                    y,
-                };
-                let tile = Tile(self.cells.tile(palm.x, palm.y));
-                let is_taken = side == first && self.has_rod_near(bank);
-                let fits = matches!(tile, Tile::WATER | Tile::ICE) && !is_taken;
-                fits.then_some(Shore { bank, palm })
-            });
-            found = shore.map(|shore| (away, shore)).or(found);
+        for lake in (0..self.land.lakes.len()).filter(|&lake| !self.is_puddle(lake)) {
+            let on_map = self.lake_place(lake);
+            let shore = on_map.and_then(|place| self.shore_of(place, home));
+            let shore = shore.or_else(|| self.shore_of(self.lake_surface(lake, NARROW)?, home));
+            let is_near = |&(away, _): &(i32, Shore)| found.is_none_or(|(best, _)| away < best);
+            found = shore.filter(is_near).or(found);
         }
         let shore = found.map(|(_, shore)| shore);
         if shore != self.echo.shore {
@@ -327,6 +311,31 @@ impl GameWorld {
                 world.singer.glint.clear();
             });
         }
+    }
+
+    /// Берег у этого ряда воды и далеко ли она от указателя двора. Занял удочкой ближний — лапа уходит
+    /// на другой.
+    fn shore_of(&self, Area { x, y, w, .. }: Area, home: i32) -> Option<(i32, Shore)> {
+        if w < NARROW {
+            return None;
+        }
+        let middle = x + w / 2;
+        let first = if middle >= home { 1 } else { -1 };
+        let shore = [first, -first].into_iter().find_map(|side| {
+            let bank = Cell {
+                x: if side == 1 { x - 1 } else { x + w },
+                y: y - 1,
+            };
+            let palm = Cell {
+                x: bank.x + 2 * side,
+                y,
+            };
+            let tile = Tile(self.cells.tile(palm.x, palm.y));
+            let is_taken = side == first && self.has_rod_near(bank);
+            let fits = matches!(tile, Tile::WATER | Tile::ICE) && !is_taken;
+            fits.then_some(Shore { bank, palm })
+        })?;
+        Some(((middle - home).abs(), shore))
     }
 
     fn has_rod_near(&self, bank: Cell) -> bool {
