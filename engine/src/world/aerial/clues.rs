@@ -6,7 +6,8 @@
 
 use super::{GameWorld, STEP};
 use crate::{
-    aerial::{case_skit, skit, CaseTalk, Site, Yarn, CASE_TALKS, ROLLS, SHOTS},
+    aerial::{case_skit, skit, BoardCase, CaseTalk, Site, Yarn, ROLLS, SHOTS, STAR_CASES},
+    afar::{temper, Name, Temper, ROUND},
     body::{center, TILE},
     catalog::Tile,
     echo::song::{pitch, SCALE},
@@ -31,6 +32,8 @@ const REACH: f64 = 40.0;
 const MIDDLE: f64 = 16.0;
 /// Столько секунд висит снимок, который повесили давно.
 const OLD: f64 = 60.0;
+/// Больше дел в файле не бывает: в нём кто-то ошибся.
+const MOST: i64 = 9_999;
 
 /// Доска улик одной игры.
 #[derive(Clone, Debug, Default, State)]
@@ -39,9 +42,11 @@ pub struct Case {
     is_open: bool,
     /// Края, чьи снимки висят, по порядку.
     pins: Vec<u8>,
-    /// Нитка замкнулась. И клубок нашёлся: его показали в театре.
+    /// Нитка замкнулась.
     is_solved: bool,
-    is_ball_found: bool,
+    /// Сколько дел по сказкам звёзд Кир открыл и сколько закрыл: сказку показали в театре.
+    tales: i64,
+    closed: i64,
     /// Клетка над травой под серединой доски. `None` — её нет, или встать негде.
     place: Option<Cell>,
     /// Сколько секунд назад повесили последний снимок, а нет ни одного — поставили доску.
@@ -58,10 +63,15 @@ impl Case {
             pins.extend(land);
         }
         let stage = file.int("case", 0);
+        let is_solved = stage > 1 && pins.len() == SHOTS;
+        // В первой версии доски дел звёзд не было, а клубок уже находили.
+        let known = i64::from(stage > 2);
+        let tales = file.int("tales", known).clamp(0, MOST) * i64::from(is_solved);
         Self {
             is_open: stage > 0,
-            is_solved: stage > 1 && pins.len() == SHOTS,
-            is_ball_found: stage > 2,
+            is_solved,
+            tales,
+            closed: file.int("closed", known).clamp(0, tales),
             pins,
             place: None,
             age: OLD,
@@ -72,8 +82,12 @@ impl Case {
         if !self.is_open {
             return;
         }
-        let stage = 1 + i64::from(self.is_solved) + i64::from(self.is_solved && self.is_ball_found);
-        file.set("case", stage);
+        file.set("case", 1 + i64::from(self.is_solved));
+        for (key, count) in [("tales", self.tales), ("closed", self.closed)] {
+            if count > 0 {
+                file.set(key, count);
+            }
+        }
         if !self.pins.is_empty() {
             let pins = self.pins.iter().map(|&land| i64::from(land));
             file.set("pins", Variant::from_iter(pins));
@@ -93,6 +107,16 @@ impl Case {
         self.is_solved
     }
 
+    /// Сколько дел на доске: кто стучит и сказки звёзд, за которые Кир уже взялся.
+    pub fn cases(&self) -> usize {
+        1 + self.tales as usize
+    }
+
+    /// Закрыто ли дело по сказке этого хоровода.
+    pub fn is_closed(&self, round: usize) -> bool {
+        (round as i64) < self.closed
+    }
+
     pub fn age(&self) -> f64 {
         self.age
     }
@@ -109,10 +133,13 @@ impl Case {
                 self.pins.push(land);
                 self.age = 0.0;
             }
+            // Сказку о клубке уже видели: второго дела о нём не заводят.
             CaseTalk::Solved(is_late) => {
-                (self.is_solved, self.is_ball_found) = (true, is_late);
+                let known = i64::from(is_late);
+                (self.is_solved, self.tales, self.closed) = (true, known, known);
             }
-            CaseTalk::Ball => self.is_ball_found = true,
+            CaseTalk::Star(_) => self.tales += 1,
+            CaseTalk::Closed(_) => self.closed += 1,
         }
     }
 
@@ -130,14 +157,44 @@ impl GameWorld {
         if !case.is_open {
             return Some(CaseTalk::Opens);
         }
-        let is_tale_seen = self.afar.theater.has_shown();
+        let shown = self.afar.theater.shown();
         if let Some(land) = self.waiting_clue() {
-            Some(CaseTalk::Letter(land))
-        } else if case.pins.len() == SHOTS && !case.is_solved {
-            Some(CaseTalk::Solved(is_tale_seen))
+            return Some(CaseTalk::Letter(land));
+        } else if case.pins.len() < SHOTS {
+            return None;
+        } else if !case.is_solved {
+            return Some(CaseTalk::Solved(shown > 0));
+        }
+        // Сказки идут по кругу, и дела вместе с ними.
+        let tale = |round: i64| (round % STAR_CASES.len() as i64) as u8;
+        if case.closed < case.tales.min(shown) {
+            Some(CaseTalk::Closed(tale(case.closed)))
         } else {
-            let is_found = case.is_solved && !case.is_ball_found && is_tale_seen;
-            is_found.then_some(CaseTalk::Ball)
+            let friends = self.afar.friends_of(case.tales as usize);
+            (!friends.is_empty()).then(|| CaseTalk::Star(tale(case.tales)))
+        }
+    }
+
+    /// Кто рассказал свою строчку сказки этого хоровода: имя звезды и нрав котёнка, по порядку.
+    pub fn told_friends(&self, round: usize) -> Vec<(Name, Temper)> {
+        let friends = self.afar.friends_of(round);
+        let told = friends.iter().enumerate();
+        told.map(|(i, &name)| (name, temper(self.home, round * ROUND + i)))
+            .collect()
+    }
+
+    /// Какое дело видно на доске у антенны: последнее, за которое взялся Кир.
+    pub fn board_case(&self) -> BoardCase<'_> {
+        let case = &self.aerial.case;
+        match (case.tales as usize).checked_sub(1) {
+            Some(round) => BoardCase::Stars {
+                round,
+                friends: self.afar.friends_of(round),
+            },
+            None => BoardCase::Letters {
+                pins: &case.pins,
+                is_solved: case.is_solved,
+            },
         }
     }
 
@@ -166,7 +223,8 @@ impl GameWorld {
                 self.hear_from(at, Sound::KnockDing, -10.0, 2.0 * pitch(SCALE[seat]));
             }
             CaseTalk::Solved(_) => self.hear_from(at, Sound::KnockPurr, -4.0, 0.8),
-            CaseTalk::Ball => {}
+            CaseTalk::Star(_) => self.hear_from(at, Sound::Place, -8.0, 1.2..=1.3),
+            CaseTalk::Closed(_) => {}
         }
     }
 
@@ -244,5 +302,3 @@ impl GameWorld {
         (gap < REACH && is_nearest).then_some(at)
     }
 }
-
-const _: () = assert!(CASE_TALKS.len() == SHOTS + 4);

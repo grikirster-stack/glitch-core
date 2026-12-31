@@ -457,7 +457,7 @@ impl GameWorld {
         (gap < TALK).then_some(at)
     }
 
-    /// E у радистов: ответить в рупор, дальше по сценке, а если молчат — следующая.
+    /// E у радистов: ответить в рупор, дальше по сценке, а если молчат — следующая. Гостя со звезды не перебивают.
     pub(super) fn ask_aerial(&mut self) {
         let Some(site) = self.aerial.site else {
             return;
@@ -470,7 +470,9 @@ impl GameWorld {
         match &self.aerial.play {
             Some(play) if play.age < SKIP => {}
             Some(_) => self.next_line(site),
-            None => self.start_skit(site),
+            None if self.is_guest_silent() => self.start_skit(site),
+            // Гость только что слетел и здоровается: слушают и они, а клавиша листает его слова.
+            None => self.ask_guest(),
         }
     }
 }

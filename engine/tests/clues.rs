@@ -1,7 +1,11 @@
 //! Доска улик: когда Кир открывает дело, как письма попадают на доску, где она стоит и чем дело кончается. Рисунок и
 //! сами слова проверяют тесты `aerial::clues`, а окно — клиент.
 use mur_glitch_core::{
-    aerial::{guesses, CaseTalk, Site, Voice, Yarn, CASE_TALKS, CLUES, FIRST_GUESS, SHOTS, SKITS},
+    aerial::{
+        case_talks, guesses, BoardCase, CaseTalk, Site, Voice, Yarn, CLUES, FIRST_GUESS, SHOTS,
+        SKITS,
+    },
+    afar::ROUND,
     catalog::{Machine, Tile},
     godot::Variant,
     inventory::Stack,
@@ -22,6 +26,7 @@ const PLAYER: Player = Player {
 };
 const DAY: f64 = 0.3;
 const CARD: &str = "Покажи письмо Тиму и Киру";
+const ALL: [u8; SHOTS] = [0, 1, 2, 3, 4, 5, 6];
 
 /// Дом, где на первый стук уже ответили, а с радистами знакомы.
 struct Yard {
@@ -65,16 +70,44 @@ impl Yard {
         yard.reopened(letters)
     }
 
+    /// Файл поправили и прочли заново.
+    fn edited(&self, edit: impl FnOnce(&mut Variant)) -> Self {
+        let mut data = self.world.save();
+        edit(&mut data);
+        let mut yard = Self::of(GameWorld::open(LegacySave { data }, PLAYER).unwrap());
+        // Рядом с радистами разговор начнётся сам.
+        yard.leave();
+        yard
+    }
+
     /// Файл прочли заново, и в журнале сложены эти письма.
     fn reopened(&self, letters: &[u8]) -> Self {
-        let mut data = self.world.save();
         let parts = |&land: &u8| (0..PARTS).map(move |part| Page::Letter { land, part });
         let pages = letters.iter().flat_map(parts).map(Page::number);
-        let diary = data.get_mut("tech").unwrap();
-        diary.set("read_chapters", Variant::from_iter(pages));
-        let mut yard = Self::of(GameWorld::open(LegacySave { data }, PLAYER).unwrap());
-        yard.live(0.1);
-        yard
+        self.edited(|data| {
+            let diary = data.get_mut("tech").unwrap();
+            diary.set("read_chapters", Variant::from_iter(pages));
+        })
+    }
+
+    /// Файл прочли заново, и на дереве столько колокольчиков, а в театре досмотрели столько сказок.
+    fn with_stars(&self, friends: i64, tales: i64) -> Self {
+        self.edited(|data| {
+            let mut afar = Variant::Nil;
+            afar.set("friends", Variant::from_iter(1..=friends));
+            afar.set("tales", tales);
+            afar.set("tale_day", 1);
+            data.get_mut("game").unwrap().set("afar", afar);
+        })
+    }
+
+    /// Подойти и дослушать всё, что скажут.
+    fn hear(&mut self) -> &[&'static str] {
+        self.leave();
+        self.heard.clear();
+        self.come();
+        self.hush();
+        &self.heard
     }
 
     fn play(&mut self, input: Input) {
@@ -82,7 +115,8 @@ impl Yard {
         self.world.clock.time = DAY;
         self.world.play(input);
         let now = self.world.aerial.line().map(|(line, _)| line.words);
-        let firsts = SKITS.iter().chain(&CASE_TALKS).map(|skit| skit[0].words);
+        let firsts = SKITS.into_iter().chain(case_talks());
+        let firsts = firsts.map(|skit| skit[0].words);
         if now != self.was && now.is_some_and(|now| firsts.clone().any(|first| first == now)) {
             self.heard.extend(now);
         }
@@ -145,7 +179,8 @@ impl Yard {
 }
 
 fn first(talk: CaseTalk) -> &'static str {
-    CASE_TALKS[talk.number()][0].words
+    let mut talks = case_talks();
+    talks.nth(talk.number()).expect("разговор есть")[0].words
 }
 
 /// Сперва знакомятся, а дело Кир открывает назавтра — или в тот же день, если спросить. Доска встаёт рядом с ним.
@@ -205,15 +240,14 @@ fn each_letter_gets_its_photo_and_its_guess() {
 /// Повесили все семь — нитка замкнулась, а клубок укатился. Куда — спросит первая сказка звёзд.
 #[test]
 fn the_last_photo_solves_the_case_and_the_yarn_rolls_away() {
-    let mut yard = Yard::with(31337, &[0, 1, 2, 3, 4, 5, 6]);
+    let mut yard = Yard::with(31337, &ALL);
     yard.come();
     let solved = first(CaseTalk::Solved(false));
     while yard.heard.last() != Some(&solved) {
         assert_eq!(yard.world.yarn(), Yarn::Hangs);
         yard.live(0.5);
     }
-    let mut told = vec![first(CaseTalk::Letter(0))];
-    told.extend((1..7).map(|land| first(CaseTalk::Letter(land))));
+    let mut told = ALL.map(|land| first(CaseTalk::Letter(land))).to_vec();
     told.push(solved);
     assert_eq!(yard.heard, told);
     assert_eq!(
@@ -242,7 +276,7 @@ fn the_last_photo_solves_the_case_and_the_yarn_rolls_away() {
     assert_eq!(yard.heard, told, "больше ничего не случилось");
 
     // Дело раскрыто и после загрузки. Дальше радисты болтают о своём.
-    let mut again = yard.reopened(&[0, 1, 2, 3, 4, 5, 6]);
+    let mut again = yard.reopened(&ALL);
     assert!(again.world.aerial.case.is_solved() && again.world.yarn() == Yarn::Gone);
     again.world.clock.day += 1;
     again.come();
@@ -253,41 +287,116 @@ fn the_last_photo_solves_the_case_and_the_yarn_rolls_away() {
 /// клубке — о нём говорят иначе.
 #[test]
 fn an_old_world_catches_up() {
-    let mut old = Yard::new(31337);
-    old.leave();
-    let mut yard = old.reopened(&[0, 1, 2, 3, 4, 5, 6]);
-    yard.come();
-    yard.hush();
+    let mut old = Yard::new(31337).reopened(&ALL);
     let mut told = vec![first(CaseTalk::Opens)];
-    told.extend((0..7).map(|land| first(CaseTalk::Letter(land))));
+    told.extend(ALL.map(|land| first(CaseTalk::Letter(land))));
+    // Сказка о клубке уже позади, а вторую звёзды только начали.
+    let mut early = old.with_stars(8, 1);
+    let ends = [CaseTalk::Solved(true), CaseTalk::Star(1)].map(first);
+    assert_eq!(early.hear(), [&told[..], &ends].concat());
+    let case = &early.world.aerial.case;
+    assert_eq!((case.cases(), case.is_closed(0)), (3, true));
+
     told.push(first(CaseTalk::Solved(false)));
-    assert_eq!(yard.heard, told);
+    assert_eq!(old.hear(), told);
+}
 
-    let seen_tale = |yard: &Yard| {
-        let mut data = yard.world.save();
-        let game = data.get_mut("game").unwrap();
-        let mut afar = game.get("afar").cloned().unwrap_or(Variant::Nil);
-        afar.set("tales", 1);
-        afar.set("tale_day", 1);
-        game.set("afar", afar);
-        Yard::of(GameWorld::open(LegacySave { data }, PLAYER).unwrap())
+/// Дальше Кир берётся за сказку звёзд. Дело открывают с первым другом хоровода, остальные уходят на доску сами, а
+/// закрывают его, когда сказку досмотрели в театре.
+#[test]
+fn every_tale_is_a_case_of_its_own() {
+    let mut yard = Yard::with(31337, &ALL);
+    yard.hear();
+    let on_board = |yard: &Yard| match yard.world.board_case() {
+        BoardCase::Letters { pins, .. } => (0, pins.len()),
+        BoardCase::Stars { round, friends } => (1 + round, friends.len()),
     };
-    // Сперва дело, потом сказка: клубок узнали.
-    let mut later = seen_tale(&yard);
-    later.live(0.1);
-    later.come();
-    later.hush();
-    assert_eq!(later.heard, [first(CaseTalk::Ball)]);
-    later.press();
-    assert_ne!(later.heard.last(), Some(&first(CaseTalk::Ball)));
+    assert_eq!(
+        (yard.world.aerial.case.cases(), on_board(&yard)),
+        (1, (0, 7))
+    );
 
-    // Сперва сказка, потом дело: и так, и сяк один раз.
-    let mut early = seen_tale(&old.reopened(&[0, 1, 2, 3, 4, 5, 6]));
-    early.live(0.1);
-    early.come();
-    early.hush();
-    assert_eq!(early.heard.last(), Some(&first(CaseTalk::Solved(true))));
-    assert!(!early.heard.contains(&first(CaseTalk::Ball)));
+    let mut yard = yard.with_stars(1, 0);
+    assert_eq!(on_board(&yard), (0, 7), "без Кира дело не откроют");
+    assert_eq!(yard.hear(), [first(CaseTalk::Star(0))]);
+    assert_eq!(
+        (yard.world.aerial.case.cases(), on_board(&yard)),
+        (2, (1, 1))
+    );
+    let told = yard.world.told_friends(0);
+    assert_eq!(told.len(), 1);
+    assert!(yard.world.told_friends(1).is_empty());
+
+    // Второго друга вешать не надо: он уже там. Имена и нравы те же, что и на дереве.
+    let mut yard = yard.with_stars(2, 0);
+    assert!(yard.hear().is_empty());
+    assert_eq!(on_board(&yard), (1, 2));
+    assert_eq!(yard.world.told_friends(0)[..1], told);
+
+    // Сказку сложили все семеро, но ответ ещё не показали: дело ждёт театра, как и радисты.
+    let mut full = yard.with_stars(ROUND as i64, 0);
+    full.world.echo.song.gift = 1;
+    full.come();
+    full.live(5.);
+    assert!(full.world.playbill().is_some() && full.world.aerial.line().is_none());
+    assert_eq!(on_board(&full), (1, ROUND));
+    assert!(!full.world.aerial.case.is_closed(0));
+
+    let mut yard = full.with_stars(ROUND as i64, 1);
+    assert_eq!(yard.hear(), [first(CaseTalk::Closed(0))]);
+    assert!(yard.world.aerial.case.is_closed(0) && !yard.world.aerial.case.is_closed(1));
+    assert!(yard.hear().is_empty(), "дело закрывают один раз");
+
+    // Стучит новый хоровод: и дело новое. Прежние остаются на доске, их листают в окне.
+    let mut yard = yard.with_stars(8, 1);
+    assert_eq!(yard.hear(), [first(CaseTalk::Star(1))]);
+    assert_eq!(
+        (yard.world.aerial.case.cases(), on_board(&yard)),
+        (3, (2, 1))
+    );
+    assert_eq!(yard.world.told_friends(0).len(), ROUND);
+}
+
+/// Радистов не было дома, пока звёзды рассказывали: разговоры идут по порядку и ни один не теряется. А сказки
+/// кончились — дела пошли по второму кругу.
+#[test]
+fn late_cases_come_in_order() {
+    let mut yard = Yard::with(31337, &ALL);
+    yard.hear();
+    let mut late = yard.with_stars(15, 2);
+    let expected = [
+        CaseTalk::Star(0),
+        CaseTalk::Closed(0),
+        CaseTalk::Star(1),
+        CaseTalk::Closed(1),
+        CaseTalk::Star(2),
+    ];
+    assert_eq!(late.hear(), expected.map(first));
+
+    let round_trip = |yard: &Yard, tales: i64, closed: i64| {
+        yard.edited(|data| {
+            let aerial = data.get_mut("game").unwrap().get_mut("aerial").unwrap();
+            aerial.set("tales", tales);
+            aerial.set("closed", closed);
+        })
+    };
+    let mut again = round_trip(&yard.with_stars(36, 5), 5, 5);
+    assert_eq!(again.hear(), [first(CaseTalk::Star(0))]);
+    assert_eq!(again.world.aerial.case.cases(), 7);
+}
+
+/// Доска первой версии помнила только клубок. Её дело по первой сказке уже закрыто, и второй раз о нём не говорят.
+#[test]
+fn the_first_board_keeps_its_ball() {
+    let mut yard = Yard::with(31337, &ALL);
+    yard.hear();
+    let mut yard = yard.with_stars(7, 1).edited(|data| {
+        let aerial = data.get_mut("game").unwrap().get_mut("aerial").unwrap();
+        aerial.set("case", 3);
+    });
+    let case = &yard.world.aerial.case;
+    assert_eq!((case.cases(), case.is_closed(0)), (2, true));
+    assert!(yard.hear().is_empty());
 }
 
 /// Место для доски есть почти в каждом мире. Она стоит на твёрдой земле, рядом с радистами и никого не закрывает.
