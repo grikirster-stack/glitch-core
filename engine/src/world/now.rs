@@ -18,6 +18,7 @@ mod light;
 mod make;
 mod ore;
 mod signal;
+mod spare;
 mod spot;
 mod star;
 mod store;
@@ -34,9 +35,10 @@ use crate::{
     inventory::Stack,
     math::Vec2,
     sort,
-    worldgen::Cell,
+    worldgen::{walled, Cell},
 };
 use alloc::{format, string::String, vec::Vec};
+use spare::CRAMMED;
 
 /// Больше слов в первую строку карточки не берут.
 const WORDS: usize = 6;
@@ -52,6 +54,8 @@ const FAR: f64 = 60.0 * 16.0;
 const NEAR: f64 = 3.0 * 16.0;
 /// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек.
 const GROUND: f64 = 24.0 * 16.0;
+/// Под землёй к месту не дальше стольких клеток роют прямо, а не идут в обход.
+const DUG: i32 = 24;
 /// Ближе стольких точек к краю магнита вещь ещё может прилететь сама.
 const MISSED: f64 = 4.0;
 
@@ -91,6 +95,8 @@ pub struct Card {
     pub desk: Option<Desk>,
     /// Нажатие на карточку открывает эту страницу тетради схем.
     pub scheme: Option<usize>,
+    /// Нажатие на карточку бросает эту стопку: рюкзак полон, а её не жаль ([`GameWorld::spare`]).
+    pub spare: Option<Stack>,
 }
 
 /// Куда на доске хозяйства ведёт карточка.
@@ -120,6 +126,7 @@ impl Card {
             aim: None,
             desk: None,
             scheme: None,
+            spare: None,
         }
     }
 
@@ -191,7 +198,7 @@ impl GameWorld {
         self.focus.touch = touch;
         if self.is_star() {
             let card = self.sack_card().or_else(|| self.star_card());
-            return card.map(|card| self.short(card));
+            return card.map(|card| self.short(self.offer_spare(card)));
         } else if self.is_cradle() {
             return self.cradle_card().map(|card| self.short(card));
         }
@@ -209,7 +216,7 @@ impl GameWorld {
                 None => self.signal_card(),
             },
         };
-        let card = self.make_space(self.pick_up_first(card));
+        let card = self.offer_spare(self.make_space(self.pick_up_first(card)));
         Some(self.short(self.show_soil(card)))
     }
 
@@ -294,9 +301,24 @@ impl GameWorld {
         cell_at(self.hero.position)
     }
 
+    /// К этой клетке роют прямо, без лиан и колодцев: фундамент её не загораживает, а она рядом под землёй, вровень с
+    /// котиком или это жила, которую он видит. В Godot жила у пещеры Мурграда гоняла его по колодцу вверх и вниз.
+    fn is_dug_to(&self, goal: Cell) -> bool {
+        let here = self.here();
+        let is_under = |cell: Cell| cell.y > self.land.grass(cell.x);
+        let is_near = is_under(goal) && apart(here, goal) <= DUG;
+        !self.bell_only
+            && (is_under(here) && (is_near || goal.y == here.y) || self.is_lode(goal))
+            && self.land.way_down(here).is_none()
+            && !walled(&self.land.protected, here, goal)
+    }
+
     /// Первый шаг по дороге к точке: к лиане или колодцу, а из-под улицы — в обход фундамента.
     fn step_to(&self, at: Vec2) -> Vec2 {
         let (here, goal) = (self.here(), cell_at(at));
+        if self.is_dug_to(goal) {
+            return at;
+        }
         let step = self.land.around(here, self.land.way_to(here, goal));
         if step == goal {
             at
@@ -310,7 +332,7 @@ impl GameWorld {
         let (here, goal) = (self.here(), cell_at(at));
         let land = &self.land;
         let step = land.way_to(here, goal);
-        if step == goal {
+        if step == goal || self.is_dug_to(goal) {
             ""
         } else if land.way_down(here) == Some(step) {
             "Вниз по лиане"
@@ -377,7 +399,7 @@ impl GameWorld {
         };
         let crammed = self.bag.is_full() && self.hero.position.distance_to(at) <= NEAR;
         let text = if crammed {
-            "Освободи место в рюкзаке"
+            CRAMMED
         } else {
             "Забери свой мешок"
         };
@@ -413,10 +435,10 @@ impl GameWorld {
             ("Подбери вещь с земли", detail)
         } else if self.focus.touch {
             let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»";
-            ("Освободи место в рюкзаке", detail)
+            (CRAMMED, detail)
         } else {
             let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q";
-            ("Освободи место в рюкзаке", detail)
+            (CRAMMED, detail)
         };
         best.map(|(at, item)| Card::new(text, item, Some(at)).told(detail))
     }
@@ -465,7 +487,7 @@ impl GameWorld {
             return card;
         }
         Card {
-            text: "Освободи место в рюкзаке".into(),
+            text: CRAMMED.into(),
             ..card.told("Рюкзак полон: сложи лишнее в этот сундук")
         }
     }

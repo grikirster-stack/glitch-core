@@ -738,17 +738,35 @@ impl Scene {
         if self.world.hero.is_shaped() {
             return None;
         }
+        if let Some(at) = self.asked_fruit() {
+            return self.world.target_shown(at);
+        }
         match self.shown_indoors() {
             Some(at) => self.world.target_under(at),
             None => self.world.target(self.world.aim_cell(self.aimed())),
         }
     }
 
+    /// Карточка зовёт за вишней, а у дерева стоит житель или дверь дома: E достанется вишне, пока не показали на них
+    /// самих. Возвращает, куда для этого показать.
+    fn asked_fruit(&self) -> Option<Vec2> {
+        let card = self.now.card.as_ref()?;
+        // Дерево не рядом — и спорить не с кем. Спрашивают об этом несколько раз за кадр.
+        card.at
+            .filter(|at| at.distance_to(self.world.hero.position) < 40.)?;
+        let aim = self.world.aim_cell(self.aimed());
+        let rival = self.world.target(aim).filter(|rival| rival.cell != aim)?;
+        let is_rival = matches!(rival.deed, Deed::Talk | Deed::Enter | Deed::Neighbour);
+        is_rival.then(|| self.world.asked_fruit(card)).flatten()
+    }
+
     /// Растение рядом с котиком, которому достанется клавиша E.
     fn pickable(&self) -> Option<usize> {
         let picks = self.target()?.deed == Deed::Pick;
-        let aim = self.world.aim_cell(self.aimed());
-        self.world.plant_for(aim).filter(|_| picks)
+        let at = self.asked_fruit().unwrap_or(self.aimed());
+        self.world
+            .plant_for(self.world.aim_cell(at))
+            .filter(|_| picks)
     }
 
     /// Житель, с которым заговорит клавиша E.
@@ -1169,13 +1187,18 @@ impl Scene {
                 ..Hands::default()
             };
         }
+        let fruit = self.using.then(|| self.asked_fruit()).flatten();
+        let fruit = fruit.filter(|_| tapped.is_none());
+        if let Some(at) = fruit {
+            hands.at = at;
+        }
         let pulse = std::mem::take(&mut self.pulse) || touch && self.holds_pulse();
         Input {
             keys,
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped.is_some() || self.using,
-            points: tapped.is_some() || self.shown_indoors().is_some(),
+            points: tapped.is_some() || fruit.is_some() || self.shown_indoors().is_some(),
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,

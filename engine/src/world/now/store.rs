@@ -402,7 +402,8 @@ impl GameWorld {
         } else {
             "Сруби дерево и подбери брёвна"
         };
-        self.gather(Card::new(text, Item::LOG, tree.map(trunk)).told(detail))
+        let (detail, at) = self.treeless().unwrap_or((detail, tree.map(trunk)));
+        self.gather(Card::new(text, Item::LOG, at).told(detail))
     }
 
     // ------------------------------------------------------------------ ГРУЗ

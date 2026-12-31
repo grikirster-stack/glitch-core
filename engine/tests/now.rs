@@ -9,7 +9,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Card, Command, GameWorld, Input, Pace, Plant, Player, Work, STEP},
+    world::{Card, Command, GameWorld, Input, Pace, Plant, Player, Slot, Work, STEP},
     worldgen::{Cell, Place, PlantKind},
 };
 
@@ -281,7 +281,8 @@ fn copper_for_the_store_is_looked_for_underground() {
 #[test]
 fn full_bag_is_emptied_before_gathering_more() {
     let mut world = yard();
-    world.bag.slots.fill(Stack::new(Item::SCRAP, 99));
+    // Ничего из этого не жаль, и что бросить, карточка не скажет.
+    world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
     let lies = floor(HOME - 18);
     world
         .drops
@@ -619,6 +620,117 @@ fn pies_are_baked_step_by_step() {
     let i = world.building_at(oven).unwrap();
     world.buildings[i].broken = true;
     assert_eq!(card(&mut world).text, "Почини печку");
+}
+
+/// Прилавок вплотную к ядру закрывал свет второй горелке, и карточка потом без конца звала её переставлять.
+#[test]
+fn the_core_keeps_room_for_its_burners() {
+    let mut world = bakery();
+    give(&mut world, Item::OVEN, 1);
+    let near = |world: &mut GameWorld| {
+        let put = card(world);
+        assert_eq!(put.text, "Поставь печку у базы");
+        cell_of(put.at.unwrap())
+    };
+    let (x, y) = near(&mut world);
+    let mut sides = [x + 1, x - 1].into_iter();
+    let core = sides.find(|&x| world.build(Machine::RainbowCore, Cell { x, y }).is_ok());
+    live(&mut world, 0.2);
+    let (aside, _) = near(&mut world);
+    assert!(
+        (aside - core.unwrap()).abs() > 2,
+        "{aside} рядом с ядром {core:?}"
+    );
+}
+
+/// Двор у ядра залило, и горелке светить неоткуда. Зовут перенести ядро, а зажжённые дуги остаются.
+#[test]
+fn a_flooded_core_is_moved() {
+    let mut world = launchpad();
+    let core = HOME + 6;
+    build(&mut world, Machine::RainbowCore, core);
+    give(&mut world, Item::BURNER, 1);
+    live(&mut world, 0.2);
+    assert_eq!(card(&mut world).text, "Поставь горелку у ядра");
+    for x in core - 14..=core + 14 {
+        if world.building_at(Cell { x, y: FLOOR - 1 }).is_none() {
+            world.set_tile(x, FLOOR - 1, Tile::WATER.0);
+        }
+    }
+    let moved = card(&mut world);
+    assert_eq!(
+        (moved.text.as_str(), moved.at),
+        ("Перенеси ядро", Some(floor(core)))
+    );
+    let how = "Красная дуга: рядом тесно для горелки — забери ядро и поставь, где свободно";
+    assert_eq!(moved.detail, how);
+    let i = world
+        .building_at(Cell {
+            x: core,
+            y: FLOOR - 1,
+        })
+        .unwrap();
+    world.pick_up(i).unwrap();
+    live(&mut world, 0.2);
+    let put = card(&mut world);
+    assert_eq!(put.text, "Поставь ядро у котолёта");
+    let (x, y) = cell_of(put.at.unwrap());
+    assert!((x - core).abs() > 14 || y != FLOOR - 1, "{x}, {y}");
+}
+
+/// Рюкзак полон. Лишнее называет сама карточка: самую маленькую стопку породы, которой ещё много. А последнюю глину,
+/// вишни и руду не трогает: в Godot новичок выбрасывал и их.
+#[test]
+fn the_card_names_what_to_throw_away() {
+    let mut world = yard();
+    world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
+    let lies = Drop::new(Stack::new(Item::LOG, 3), floor(HOME - 18));
+    world.drops.restore(lies);
+    let crammed = card(&mut world);
+    assert_eq!(crammed.text, "Освободи место в рюкзаке");
+    assert_eq!(crammed.spare, None, "печенье не выбрасывают");
+    world.bag.slots[3] = Stack::new(Item::CLAY, 7);
+    assert_eq!(card(&mut world).spare, None, "последняя глина — на печку");
+    world.bag.slots[4] = Stack::new(Item::CLAY, 99);
+    let named = card(&mut world);
+    assert_eq!(named.spare, Some(Stack::new(Item::CLAY, 7)));
+    let how = "Нажми на карточку — котик бросит лишнее: Глина ×7";
+    assert_eq!(named.detail, how);
+    let (slot, stack) = world.spare().unwrap();
+    world.throw_from(Slot::Bag(slot), stack.count);
+    live(&mut world, 1.5);
+    assert_eq!(world.bag.count_of(Item::LOG), 3, "место занимают брёвна");
+    assert_eq!(world.bag.count_of(Item::CLAY), 99, "а глина не вернулась");
+}
+
+/// В Костяном краю срубили последнее дерево. В Godot карточка без стрелки звала рубить то, чего нет.
+#[test]
+fn a_land_without_trees_waits_for_new_ones() {
+    let mut world = camp(Biome::Bones);
+    world.bag.slots.fill(Stack::EMPTY);
+    let cut = card(&mut world);
+    assert_eq!(cut.text, "Собери брёвна для склада");
+    assert!(cut.at.is_some(), "деревья здесь есть");
+    for plant in &mut world.plants {
+        plant.alive &= !plant.kind.is_tree();
+    }
+    let wait = card(&mut world);
+    let how = "Деревьев не осталось · Новые взойдут на рассвете";
+    assert_eq!((wait.detail.as_str(), wait.at), (how, None));
+    give(&mut world, Item::SEED_PALM, 1);
+    let plant = card(&mut world);
+    assert_eq!(plant.detail, "Деревьев не осталось · Посади семечко");
+    // Росток уже взошёл: ждут у него.
+    let mut plants = world.plants.iter();
+    let sapling = plants
+        .position(|plant| plant.kind.is_tree() && !plant.anchor)
+        .unwrap();
+    let seconds = world.clock.seconds;
+    (world.plants[sapling].alive, world.plants[sapling].born) = (true, seconds);
+    let grows = card(&mut world);
+    let how = "Дерево ещё растёт · Подожди рядом";
+    assert!(grows.detail.ends_with(how), "{}", grows.detail);
+    assert!(grows.at.is_some());
 }
 
 /// Мука не влезла в рюкзак и лежит под лапами. Раньше карточка звала за колосками снова и снова.

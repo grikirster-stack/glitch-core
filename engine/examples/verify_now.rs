@@ -151,6 +151,8 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         aim,
         desk,
         scheme,
+        // В Godot карточка лишнего не называла.
+        spare: _,
     } = card;
     let detail = if whose.as_str() == Some("котолёт") {
         detail
