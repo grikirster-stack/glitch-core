@@ -58,6 +58,9 @@
 «Мур-Глитч на Rust» в том же ответе получают адреса наших миров. Саму новую версию с GitHub
 качает браузер, а «Мур-Глитч на Rust» — сам, и только когда ты нажмёшь «Обновить».
 
+Свой сервер, если взрослый держит его дома, спрашивает о том же раз в час и новую версию ставит себе
+сам. Выключает это флаг `--update=off`.
+
 ### Список миров и поиск игр
 
 - Экран «Наши миры» спрашивает у каждого нашего мира, работает ли он и сколько в нём
@@ -144,7 +147,7 @@ GitHub (проверка версии), Playit (вход в наши миры) �
 
 | Сказано | Где это в коде |
 | --- | --- |
-| Один запрос о версии, больше ничего | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; в игре на Rust — `engine/client/src/update.rs` (`Updates`) |
+| Один запрос о версии, больше ничего | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; в игре на Rust — `engine/client/src/update.rs` (`Updates`), в её сервере — `engine/server/src/renew/scout.rs` (`Scout`) |
 | Запрос «Наших миров» называет только версию игры | `scripts/net/server_probe.gd` (ник «проба», номер профиля — ноль) |
 | Поиск игр — в домашней сети; порт открывает роутер | `scripts/net/lan_discovery.gd`, `scripts/net/port_opener.gd` |
 | Номер профиля другим игрокам не раздаётся | `scripts/autoload/net.gd` (`roster_for`) |

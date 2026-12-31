@@ -57,6 +57,9 @@ store and "Mur-Glitch on Rust" get the addresses of our worlds in the same answe
 itself is downloaded from GitHub by your browser; "Mur-Glitch on Rust" downloads it itself, and only
 when you press "Update".
 
+A home server, if an adult runs one, asks the same thing once an hour and installs the new version by
+itself. The `--update=off` flag turns this off.
+
 ### World list and game search
 
 - The "Our Worlds" screen asks each of our worlds whether it is running and how many players are in
@@ -146,7 +149,7 @@ page has the same table, and the test compares them.
 
 | Statement | Where it is in the code |
 | --- | --- |
-| One version request, nothing else | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; in the Rust game — `engine/client/src/update.rs` (`Updates`) |
+| One version request, nothing else | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; in the Rust game — `engine/client/src/update.rs` (`Updates`), in its server — `engine/server/src/renew/scout.rs` (`Scout`) |
 | The "Our Worlds" request names only the game version | `scripts/net/server_probe.gd` (nickname «проба», profile number zero) |
 | Game search stays on the home network; the router opens the port | `scripts/net/lan_discovery.gd`, `scripts/net/port_opener.gd` |
 | The profile number is not handed out to other players | `scripts/autoload/net.gd` (`roster_for`) |

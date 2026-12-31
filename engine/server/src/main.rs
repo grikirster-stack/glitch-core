@@ -5,12 +5,15 @@ use mur_glitch_core::{
     world::{GameWorld, Purse, WorldFile, WorldId},
 };
 use mur_glitch_net::{own_address, spell, Host, Udp};
+use mur_renew::Place;
 use mur_server::{
     check::Question,
     farms,
     links::{Links, Own},
-    locks, moderation, refusal, signals, trial, window, worlds, Bans, Desk, Diary, Flags, Hall,
-    Heads, Journal, Moderation, News, Office, Papers, Pulse, Sight, Vault, HELP, WARDEN,
+    locks, moderation, refusal,
+    renew::{give_back, hand_over, Note},
+    signals, trial, window, worlds, Bans, Desk, Diary, Flags, Hall, Heads, Journal, Moderation,
+    News, Office, Papers, Pulse, Renewal, Sight, Vault, HELP, LEAVES, STOP, WARDEN,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -28,8 +31,6 @@ const NAP: Duration = Duration::from_millis(50);
 const LATE: Duration = Duration::from_millis(250);
 /// Столько игроки читают, что сервер выключают.
 const NOTICE: Duration = Duration::from_secs(3);
-/// Свежий файл с таким именем просит сервер остановиться.
-const STOP: &str = "server_stop";
 
 /// Строка журнала, пока никто ещё не играет или уже никто: дальше его ведёт [`Journal`]. `println` уронил бы сервер, которому
 /// некуда писать.
@@ -202,14 +203,22 @@ fn main() -> ExitCode {
     if let Some(code) = check(&args) {
         return code;
     }
-    match run(args) {
-        Ok(()) => ExitCode::SUCCESS,
+    let place = Place::find();
+    let mut is_fresh = place.as_ref().and_then(Note::read) == Some(Note::Fresh);
+    let heir = match run(args, place.clone(), &mut is_fresh) {
+        Ok(is_renewed) => place.filter(|_| is_renewed),
         Err(why) => {
             eprintln!("СЕРВЕР: не поднялся. {why}");
-            window::wait_for_reader();
-            ExitCode::from(2)
+            let back = place.filter(|place| is_fresh && give_back(place));
+            if back.is_none() {
+                window::wait_for_reader();
+                return ExitCode::from(2);
+            }
+            eprintln!("ОБНОВЛЕНИЕ: возвращаю прежнюю версию");
+            back
         }
-    }
+    };
+    heir.map_or(ExitCode::SUCCESS, |place| hand_over(&place))
 }
 
 /// Файл мира смотрит его автор: сам мир при этом не поднимаем.
@@ -248,8 +257,10 @@ fn visit(place: &str) -> ExitCode {
     }
 }
 
-fn run(args: Vec<String>) -> Result<(), String> {
-    let flags = Flags::read(args.into_iter(), &home())?;
+/// Держать мир, пока не остановят. `true` — на место этой программы встала новая, и мир пора отдать ей. `is_fresh` — эта сама
+/// только что встала на место прежней и ещё не поднималась.
+fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<bool, String> {
+    let flags = Flags::read(args.iter().cloned(), &home())?;
     let started = SystemTime::now();
     let wire = Udp::bind(flags.bind, flags.port);
     let wire = wire.map_err(|error| match error.kind() {
@@ -378,18 +389,21 @@ fn run(args: Vec<String>) -> Result<(), String> {
         flags.title,
         port
     );
-    let place = |own: Ipv4Addr| spell((own, port).into());
+    let address = |own: Ipv4Addr| spell((own, port).into());
     if flags.bind.is_loopback() {
         say!(
             "СЕРВЕР: зайти можно только с этого компьютера — {}",
-            place(flags.bind)
+            address(flags.bind)
         );
     } else if let Some(own) = own_address() {
         say!(
             "СЕРВЕР: дома игра найдёт его сама: «Играть вместе». По адресу — {}",
-            place(own)
+            address(own)
         );
     }
+    let (mut renewal, lines) = Renewal::open(&flags, &args, vault.path(), place);
+    lines.iter().for_each(|line| say!("{line}"));
+    *is_fresh = false;
     let papers = Papers {
         world: vault.path().into(),
         stop,
@@ -400,10 +414,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
         bans,
         diary,
     };
-    live(&flags, &mut hall, &mut vault, papers, room)
+    live(&flags, &mut hall, &mut vault, papers, renewal.as_mut())
         .map_err(|error| format!("мир не записался: {error}"))?;
     say!("СЕРВЕР: мир записан, выхожу");
-    Ok(())
+    Ok(renewal.is_some_and(|renewal| renewal.is_done()))
 }
 
 /// Познакомить мир с соседними серверами. Без общей папки соседей у него нет.
@@ -496,13 +510,14 @@ fn tell(news: &News, hall: &Hall, flags: &Flags) -> Option<String> {
     })
 }
 
-/// Играть, пока не попросят остановиться, а тогда всё дописать. `Err` — мир не записался.
+/// Играть, пока не попросят остановиться или не встанет на место новая версия, а тогда всё дописать. `Err` — мир не
+/// записался.
 fn live(
     flags: &Flags,
     hall: &mut Hall,
     vault: &mut Vault,
     papers: Papers,
-    room: usize,
+    mut renewal: Option<&mut Renewal>,
 ) -> io::Result<()> {
     let journal = Journal::new(io::stdout());
     let mut office = Office::new(papers.links.is_some());
@@ -523,6 +538,13 @@ fn live(
         journal.say(news.iter().filter_map(|news| tell(news, hall, flags)));
         office.step(hall, vault, &mut desk, news, now, clock);
         journal.say(office.journal.drain(..));
+        if let Some(renewal) = &mut renewal {
+            let is_free = leaves.is_none() && hall.is_asleep() && office.is_settled(hall);
+            journal.say(renewal.step(hall, is_free, clock));
+            if renewal.is_done() {
+                leaves = Some(began);
+            }
+        }
         if hall.is_asleep() {
             pulse.rest(hall.traffic().sent);
             line = Instant::now();
@@ -535,7 +557,7 @@ fn live(
             let count = |what: fn(&GameWorld) -> usize| hall.worlds().map(what).sum();
             let sight = Sight {
                 players: hall.players(),
-                room,
+                room: flags.room,
                 phantoms: count(|world| world.phantoms.len()),
                 machines: count(|world| world.buildings.len()),
                 day: hall.world().clock.day,
@@ -546,7 +568,7 @@ fn live(
 
         if leaves.is_none() && (signals::asked() || office.must_stop) {
             journal.say(["СЕРВЕР: просят остановиться".into()]);
-            hall.warn("Сервер перезапускается. Заходи снова через минутку!");
+            hall.warn(LEAVES);
             let wait = if hall.players() > 0 {
                 NOTICE
             } else {

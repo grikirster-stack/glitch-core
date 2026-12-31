@@ -117,26 +117,24 @@ fn a_world_on_the_network_is_not_an_invitation_until_the_reply_matches() {
     assert_eq!(Card::online(&found, Lang::default()).2, None);
     found.about.as_mut().unwrap().players = 0;
     assert_eq!(Card::online(&found, Lang::default()).2, Some(found.at));
+    // С другой версией внутрь не пустят, но сервер узнает по стуку, что игры обновились.
     found.is_same = false;
-    assert!(Card::online(&found, Lang::default())
-        .0
-        .contains("другая версия"));
-    assert!(Card::online(&found, Lang::default()).2.is_none());
-    found.about = None;
-    assert!(Card::online(&found, Lang::default()).2.is_none());
+    for about in [found.about.clone(), None] {
+        found.about = about;
+        let (words, _, at) = Card::online(&found, Lang::default());
+        assert!(words.contains("другая версия"));
+        assert_eq!(at, Some(found.at));
+    }
 }
 
-#[test]
-fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
-    let ether = Ether::new(Air::default());
-    let at = Ether::address(1);
-    let mut host = Host::serve(ether.wire(1), "Мурград", 8);
+/// Страница с одной открыткой, и та спрашивает мир по этому адресу.
+fn asking(ether: &Ether, at: SocketAddr) -> Lobby {
     let mut card = Card::from_print(&PRINTS[0]);
     card.route = Route::Listed {
         place: Place::At(at),
         probe: Some(Probe::new(ether.wire(2), Place::At(at))),
     };
-    let mut lobby = Lobby {
+    Lobby {
         knows_rules: true,
         worlds: Some(Worlds {
             cards: vec![card],
@@ -147,7 +145,47 @@ fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
             selected: None,
         }),
         ..Lobby::default()
-    };
+    }
+}
+
+/// Войти нельзя, но стук слышен: по нему сервер и узнаёт, что игры обновились.
+#[test]
+fn a_server_of_another_version_hears_the_knock_and_the_player_learns_what_to_do() {
+    let ether = Ether::new(Air::default());
+    let at = Ether::address(1);
+    let mut server = ether.wire(1);
+    let mut lobby = asking(&ether, at);
+    lobby.advance(17);
+    let (from, ask) = server.receive().unwrap();
+    assert_eq!(ask, b"MG\0");
+    // Рассказ о мире другая сборка не поймёт, а номер — да.
+    server.send(from, b"MG\x01\x07\0\0\0");
+    lobby.advance(17);
+    let plea = Some(Plea::Knock(Place::At(at), 0));
+    assert_eq!(lobby.press(Spot::Card(0)), plea);
+    let me = Trip::new("another-build", Device::Keys).app.me();
+    lobby.knock_over(ether.wire(3), at, 0, me);
+    lobby.advance(17);
+    let (from, knock) = server.receive().unwrap();
+    assert!(knock.starts_with(b"MG\x02"));
+    // «Версии разные» — с номером встречи из стука.
+    let refusal = [b"MG\x03", &knock[3..7], &[0]].concat();
+    server.send(from, &refusal);
+    lobby.advance(17);
+    assert!(lobby.road.is_none());
+    assert!(
+        lobby.told.contains("сервер обновится сам"),
+        "{}",
+        lobby.told
+    );
+}
+
+#[test]
+fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
+    let ether = Ether::new(Air::default());
+    let at = Ether::address(1);
+    let mut host = Host::serve(ether.wire(1), "Мурград", 8);
+    let mut lobby = asking(&ether, at);
     assert_eq!(lobby.press(Spot::Card(0)), None);
     lobby.advance(17);
     host.step(Input::default(), Vec::new(), 0);
