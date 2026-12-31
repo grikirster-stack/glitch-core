@@ -408,6 +408,14 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 плоды ещё зреют	fruit is still ripening	la fruta aún está madurando	a fruta ainda está amadurecendo	buahnya belum matang	meyveler daha olgunlaşıyor
 сок ещё набегает	sap is still dripping	la savia aún está goteando	a seiva ainda está escorrendo	getah masih menetes	öz hâlâ damlıyor
 Подожди рядом	Wait nearby	Espera cerca	Espere por perto	Tunggu di dekatnya	Yakınında bekle
+# Карточка в мирах, где тесно: полный рюкзак, ядро без места для горелки и край без деревьев.
+Нажми на карточку — котик бросит лишнее: {name} ×{count}	Press the card: your kitty will drop the extra {name} ×{count}	Pulsa la tarjeta: tu gatito soltará lo que sobra: {name} ×{count}	Toque no cartão: o gatinho larga o que sobra: {name} ×{count}	Tekan kartu: kucingmu membuang kelebihannya: {name} ×{count}	Karta bas: kedin fazlalığı bırakır: {name} ×{count}
+Перенеси ядро	Move the core	Mueve el núcleo	Mude o núcleo de lugar	Pindahkan inti	Çekirdeği taşı
+рядом тесно для горелки — забери ядро и поставь, где свободно	no room for a burner here: pick up the core and place it where it's clear	aquí no cabe un quemador: recoge el núcleo y ponlo donde haya sitio	aqui não cabe um queimador: pegue o núcleo e ponha onde há espaço	tak ada tempat untuk pembakar: ambil intinya dan pasang di tempat lapang	burada yakıcı sığmıyor: çekirdeği al ve boş bir yere koy
+Дерево ещё растёт	The tree is still growing	El árbol aún está creciendo	A árvore ainda está crescendo	Pohonnya masih tumbuh	Ağaç hâlâ büyüyor
+Деревьев не осталось	No trees left	No quedan árboles	Não sobraram árvores	Tak ada pohon tersisa	Ağaç kalmadı
+Посади семечко	Plant a seed	Planta una semilla	Plante uma semente	Tanam benih	Tohum dik
+Новые взойдут на рассвете	New ones will sprout at dawn	Al amanecer brotarán otros	Outras vão brotar ao amanhecer	Yang baru tumbuh saat fajar	Yenileri şafakta filizlenir
 # Советы котику: полный рюкзак, полный сундук и вода на лаве.
 Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук	Backpack full: what doesn't fit will wait on the ground. Put extra things in a chest	La mochila está llena: lo que no quepa esperará en el suelo. Guarda lo que sobre en un cofre	A mochila está cheia: o que não coube espera no chão. Guarde o que sobrar num baú	Ransel penuh: yang tak muat menunggu di tanah. Simpan kelebihannya di peti	Çanta dolu: sığmayan yerde bekler. Fazlasını sandığa koy
 Сундук не пуст: вынь из него всё — тогда заберёшь	The chest isn't empty: take everything out, then you can pick it up	El cofre no está vacío: saca todo y entonces podrás recogerlo	O baú não está vazio: tire tudo e aí você consegue pegá-lo	Peti belum kosong: keluarkan semua isinya, baru bisa diambil	Sandık boş değil: içindeki her şeyi çıkar, sonra onu alabilirsin

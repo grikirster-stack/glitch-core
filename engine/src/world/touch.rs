@@ -3,7 +3,7 @@
 //! scripts/machines.
 
 use super::{
-    giant, rainbow, terminal, Building, Cabin, FountainReply, GameWorld, Haven, Picked,
+    giant, rainbow, terminal, Building, Cabin, Card, FountainReply, GameWorld, Haven, Picked,
     PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
@@ -34,6 +34,17 @@ const BED_REACH: f64 = 26.0;
 pub(super) const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
 /// Доска улик от своей середины.
 const CORK: Rect = Rect::new(-19.0, -26.0, 38.0, 44.0);
+/// Показали на самого котика, если палец не дальше стольких точек от его середины.
+const FACE: (f64, f64) = (10.0, 11.0);
+/// Куда у дерева показать: ствол, крона и ветки по бокам, от его корня.
+const BRANCHES: [(f64, f64); 6] = [
+    (0.0, -10.0),
+    (0.0, -26.0),
+    (0.0, -40.0),
+    (16.0, -26.0),
+    (-16.0, -26.0),
+    (16.0, -10.0),
+];
 /// Столько секунд держат E, чтобы разобрать постройку.
 const HOLD: f64 = 0.9;
 /// Столько секунд чинит один камень.
@@ -290,6 +301,11 @@ impl GameWorld {
         self.find_target(aim, false)
     }
 
+    /// Кому достанется E от того, кто показал в эту точку.
+    pub fn target_shown(&self, at: Vec2) -> Option<Target> {
+        self.find_target(self.aim_cell(at), true)
+    }
+
     /// То же, когда на клетку показали щелчком или пальцем (`points`), а не просто навели.
     pub(super) fn find_target(&self, aim: Cell, points: bool) -> Option<Target> {
         if let Some(room) = self.room() {
@@ -306,6 +322,12 @@ impl GameWorld {
             return Some(Target { cell, deed });
         }
         let thing = self.find_thing(aim, points);
+        // Дерево у самого крыльца: показали на него — плоды, а не в гости. Показали на дверь — войти.
+        let picks = thing.is_some_and(|thing| thing.deed == Deed::Pick);
+        let shows_tree = points && picks && !self.bell_only && self.house_near().is_some();
+        if shows_tree && !self.shows_far_door(center((aim.x, aim.y))) {
+            return thing;
+        }
         let Some(door) = self.entrance(aim, thing) else {
             return thing;
         };
@@ -360,6 +382,9 @@ impl GameWorld {
             return paw;
         }
         let paw = paw.filter(|_| self.critter_near().is_none());
+        if let Some(fruit) = self.fruit_shown(aim).filter(|_| points && !self.bell_only) {
+            return Some(fruit);
+        }
         let npc = self.talker();
         if self.closer_neighbour(npc) {
             let (x, y) = cell_of(self.neighbour.pos);
@@ -479,6 +504,50 @@ impl GameWorld {
             .or_else(idle)
             .or(spot.map(|(_, target)| target))
             .or_else(guest)
+    }
+
+    /// Показали на само дерево — плоды с него, а не разговор с жителем рядом. В Godot E доставалась жителю, пока он не
+    /// отойдёт. Стоит он перед самым стволом и показали на него — разговор.
+    fn fruit_shown(&self, aim: Cell) -> Option<Target> {
+        let at = center((aim.x, aim.y));
+        let plant = &self.plants[self.plant_for(aim)?];
+        let spot = at - plant.root;
+        let is_ripe = plant.fruit > 0 && BOX.contains(spot.x, spot.y);
+        let villagers = self.villagers.iter().map(|villager| villager.body.at);
+        let wilds = self.wilds.iter().map(|wild| wild.position);
+        let mut bodies = villagers.chain(wilds).chain([self.neighbour.pos]);
+        let is_someone = bodies.any(|body| {
+            let away = at - body;
+            away.x().abs() <= FACE.0 && away.y().abs() <= FACE.1
+        });
+        let (x, y) = plant.stands();
+        let (cell, deed) = (Cell { x, y }, Deed::Pick);
+        (is_ripe && !is_someone).then_some(Target { cell, deed })
+    }
+
+    /// Карточка зовёт за плодами, дерево рядом, а E досталась бы жителю или двери дома: точка, показав на которую её отдадут
+    /// дереву. Игра показывает на неё сама, когда нажали E. `None` — просить не о чем.
+    pub fn asked_fruit(&self, card: &Card) -> Option<Vec2> {
+        let goal = card
+            .at
+            .filter(|_| !self.bell_only && self.room().is_none())?;
+        // Ради брёвен дерево рубят, а не трясут.
+        let log = Item::LOG;
+        if card.icon == log || card.detail.contains(self.catalog.item_name(log)) {
+            return None;
+        }
+        let mut plants = self.plants.iter();
+        let plant = plants.find(|plant| {
+            let trunk = plant.root.offset(0.0, -10.0);
+            trunk.distance_to(goal) < 1.0 && plant.fruit > 0 && plant.is_grown(self.clock.seconds)
+        })?;
+        let (x, y) = plant.stands();
+        let is_ours = |&at: &Vec2| {
+            let target = self.target_shown(at);
+            target.is_some_and(|target| target.deed == Deed::Pick && target.cell == Cell { x, y })
+        };
+        let aims = BRANCHES.map(|(right, up)| center(cell_of(plant.root.offset(right, up))));
+        aims.into_iter().find(is_ours)
     }
 
     fn pal_target(&self) -> Option<Target> {
