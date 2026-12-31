@@ -32,6 +32,8 @@ const BED_REACH: f64 = 26.0;
 /// Гондола, житель, могилка и растение стоят не по клеткам: на них показывают в такой рамке от
 /// середины гондолы и котика и от подножия могилки и растения (`USE_BOX`).
 pub(super) const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
+/// Доска улик от своей середины.
+const CORK: Rect = Rect::new(-19.0, -26.0, 38.0, 44.0);
 /// Столько секунд держат E, чтобы разобрать постройку.
 const HOLD: f64 = 0.9;
 /// Столько секунд чинит один камень.
@@ -106,6 +108,8 @@ pub enum Deed {
     Pal,
     /// Поговорить с другом со звезды, который в гостях.
     Guest,
+    /// Рассмотреть доску улик у антенны.
+    Clues,
     /// Поговорить с тем, кто ждёт на поляне нового мира: с одним из семёрки или с котёнком.
     Host,
 }
@@ -197,6 +201,8 @@ pub enum Reply {
     Caught(bool),
     /// Котёнок звезды ждёт, когда ему споют его имя: голоса выбирают в окне клиента.
     Sings,
+    /// Котик у доски улик: её окно открывает клиент.
+    Clues,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -448,6 +454,11 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Fountain);
             Some(Target { cell, deed })
         };
+        let clues = || {
+            let (x, y) = cell_of(self.clues_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Clues);
+            Some(Target { cell, deed })
+        };
         let aerial = || {
             let (x, y) = cell_of(self.aerial_at_hand()?);
             let (cell, deed) = (Cell { x, y }, Deed::Aerial);
@@ -464,6 +475,7 @@ impl GameWorld {
         working
             .or(paw)
             .or(pal)
+            .or_else(clues)
             .or_else(aerial)
             .or_else(ripe)
             .or_else(grave)
@@ -767,6 +779,7 @@ impl GameWorld {
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
+            Some(Deed::Clues) => Some((self.clues_at_hand()?, CORK)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
             Some(Deed::Host) => Some((self.host_at_hand()?, BOX)),
             Some(Deed::Guest) => Some((self.guest_at_hand()?, BOX)),
@@ -884,6 +897,10 @@ impl GameWorld {
                     self.ask_aerial();
                 }
                 return None;
+            }
+            (Deed::Clues, _) => {
+                key.used = true;
+                return fresh.then_some(Reply::Clues);
             }
             (Deed::Pal, _) => {
                 key.used = true;

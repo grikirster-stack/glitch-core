@@ -22,6 +22,7 @@ impl Scene {
             () if self.is_chatting() => Some("чат"),
             () if self.sample.is_some() => Some("образец"),
             () if self.board.is_some() => Some("склад"),
+            () if self.clues.is_some() => Some("доска улик"),
             // Круг голосов: у телескопа имя придумывают, а котёнку-певуну его поют.
             () if self.chant.is_some() => Some("имя звезды"),
             () if self.lookout.is_some() => Some("телескоп"),

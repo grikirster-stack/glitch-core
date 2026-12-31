@@ -5,9 +5,13 @@
 //! копать и строить на их месте можно, и тогда они переедут рядом. На Godot их нет, поэтому сверки с ней
 //! включают [`GameWorld::bell_only`], и радисты остаются дома.
 
+mod clues;
+
+pub use clues::Case;
+
 use super::{knock::Stage, GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
-    aerial::{skit, Line, Site, Voice, RIG, SKITS, STAR_NOISE},
+    aerial::{case_skit, skit, CaseTalk, Line, Site, Voice, RIG, SKITS, STAR_NOISE},
     catalog::Tile,
     godot::Variant,
     hero::Hero,
@@ -19,7 +23,7 @@ use crate::{
     theater::MIDDLE,
     worldgen::Cell,
 };
-use core::mem::replace;
+use core::{mem::replace, ops::RangeInclusive};
 
 /// Слева от мачты три клетки занимает ящик с Тимом, а справа через одну стоит Кир.
 const DESK: i32 = -3;
@@ -45,6 +49,8 @@ const TALK: f64 = 46.0;
 const SKIP: f64 = 0.4;
 /// Звёзды слушают не чаще раза в столько дней.
 const STAR_EVERY: i64 = 4;
+/// Между разговорами у доски улик столько секунд тишины.
+const REST: f64 = 1.2;
 /// Лампа над трансивером и огни рампы, когда на его месте театр.
 const LAMP: f64 = 0.45;
 const RAMP: f64 = 0.9;
@@ -73,7 +79,11 @@ pub struct Aerial {
     star_day: i64,
     /// Сколько разговоров о звёздах уже позади: [`crate::aerial::STAR_TALKS`].
     talks: i64,
+    /// Доска улик: Кир расследует, кто стучит.
+    pub case: Case,
     play: Option<Play>,
+    /// Сколько секунд ещё помолчать, прежде чем начать самим.
+    rest: f64,
 }
 
 /// Сценка, которую сейчас играют.
@@ -103,6 +113,7 @@ impl Aerial {
             day: number("day"),
             star_day: number("star_day"),
             talks: number("talks"),
+            case: Case::read(file),
             ..Self::default()
         }
     }
@@ -116,6 +127,7 @@ impl Aerial {
         file.set("day", self.day);
         file.set("star_day", self.star_day);
         file.set("talks", self.talks);
+        self.case.save(&mut file);
         game.set("aerial", file);
     }
 
@@ -136,9 +148,19 @@ impl Aerial {
         Some((line, speech))
     }
 
-    /// Какая сценка следующая. Первая — знакомство, потом — свежая новость о звезде (`talk`), а пока звёзды молчат,
-    /// иногда вечером слушают их.
-    fn next_skit(&mut self, day: i64, is_dark: bool, talk: Option<usize>) -> usize {
+    /// Какая сценка следующая. Первая — знакомство, потом — дело на доске улик (`case`) и свежая новость о звезде
+    /// (`talk`), а пока звёзды молчат, иногда вечером слушают их.
+    fn next_skit(
+        &mut self,
+        day: i64,
+        is_dark: bool,
+        case: Option<CaseTalk>,
+        talk: Option<usize>,
+    ) -> usize {
+        if let Some(case) = case.filter(|_| self.played > 0) {
+            self.case.note(case);
+            return case_skit(case.number());
+        }
         let news = talk.filter(|&talk| self.played > 0 && talk as i64 >= self.talks);
         if let Some(talk) = news {
             self.talks = talk as i64 + 1;
@@ -180,6 +202,7 @@ impl GameWorld {
         }
         if let Some(site) = self.aerial.site {
             self.aerial.time += STEP;
+            self.aerial.case.tick();
             let gap = self.aerial_gap(site);
             if let Some(round) = self.theater_round() {
                 self.aerial.play = None;
@@ -222,6 +245,7 @@ impl GameWorld {
             self.afar.theater.leave();
             self.afar.horn.hang_up();
         }
+        self.settle_case();
         let is_stage = self.theater_round().is_some();
         if !is_stage {
             // Утро: гости разлетелись по своим звёздам.
@@ -251,11 +275,11 @@ impl GameWorld {
         });
     }
 
-    /// Стоят ли в этом столбце или вплотную к нему радисты со своей антенной.
+    /// Стоят ли в этом столбце или вплотную к нему радисты со своей антенной и доской.
     pub(super) fn is_by_aerial(&self, Cell { x, .. }: Cell) -> bool {
         let masts = self.aerial.site.iter().map(|site| site.mast.x);
         let mut lots = masts.map(|mast| mast + DESK - 1..=mast + KIR + 1);
-        lots.any(|lot| lot.contains(&x))
+        lots.any(|lot| lot.contains(&x)) || self.aerial.case.is_by(x)
     }
 
     /// Ближайшее к Большому дереву место, где почти ровно. При равном расстоянии — справа.
@@ -299,10 +323,14 @@ impl GameWorld {
                 || self.cells.solid(self.cells.tile(x, y + 1)) && !self.is_protected(x, y + 1);
             (!is_ground || holds()) && (top..=y).all(|y| self.cells.tile(x, y) == Tile::AIR.0)
         });
-        if !is_clear {
-            return false;
-        }
-        let is_here = |cell: Cell| columns.contains(&cell.x) && (top..=y + 2).contains(&cell.y);
+        let rocket = self.voyage.rocket.as_ref();
+        let is_off_pad = || rocket.is_none_or(|rocket| (rocket.cell.x - x).abs() > PAD);
+        is_clear && self.is_lot_empty(columns, top..=y + 2) && is_off_pad()
+    }
+
+    /// Нет ли на этом месте ни табличек, ни терминалов, ни построек, ни деревьев.
+    fn is_lot_empty(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
+        let is_here = |cell: Cell| columns.contains(&cell.x) && rows.contains(&cell.y);
         let signs = self.land.signs.iter().map(|sign| sign.cell);
         let terminals = self.land.terminals.iter().map(|terminal| terminal.cell);
         let buildings = self.buildings.iter().map(|building| building.cell);
@@ -312,8 +340,7 @@ impl GameWorld {
             Cell { x, y }
         });
         let mut things = signs.chain(terminals).chain(buildings).chain(plants);
-        let rocket = self.voyage.rocket.as_ref();
-        !things.any(is_here) && rocket.is_none_or(|rocket| (rocket.cell.x - x).abs() > PAD)
+        !things.any(is_here)
     }
 
     // ------------------------------------------------------------------ СЦЕНКИ
@@ -324,8 +351,13 @@ impl GameWorld {
             let is_quiet = !self.knock.is_ringing()
                 && self.rainbow.concert.is_none()
                 && self.is_guest_silent();
-            if gap < MEETS && is_quiet && self.aerial.day != self.clock.day {
-                self.start_skit(site);
+            self.aerial.rest = (self.aerial.rest - STEP).max(0.0);
+            let is_rested = is_quiet && self.aerial.rest == 0.0;
+            // Одна сценка в день, а новое письмо до завтра не ждёт.
+            if gap < MEETS && is_rested {
+                if self.aerial.day != self.clock.day || self.has_case_news() {
+                    self.start_skit(site);
+                }
             }
             return;
         };
@@ -343,10 +375,20 @@ impl GameWorld {
         let is_dark = self.is_awake_below() && !self.afar.is_met();
         let talk = self.afar.talk();
         self.aerial.day = day;
-        let skit = self.aerial.next_skit(day, is_dark, talk);
+        let case = self.case_talk().filter(|_| self.aerial.played > 0);
+        let skit = self.aerial.next_skit(day, is_dark, case, talk);
+        if let Some(talk) = case {
+            self.settle_case();
+            self.sound_case(site, talk);
+        }
+        let step = match case {
+            Some(CaseTalk::Letter(_)) => StoryStep::Clue,
+            Some(CaseTalk::Solved(_)) => StoryStep::CaseSolved,
+            _ => StoryStep::Aerial,
+        };
         self.each_cat(|world| {
             if world.hero.position.distance_to(site.root()) < SEEN {
-                world.jot(Memo::Story(StoryStep::Aerial));
+                world.jot(Memo::Story(step));
             }
         });
         self.say_line(
@@ -364,6 +406,7 @@ impl GameWorld {
             return;
         };
         let line = play.line + 1;
+        self.aerial.rest = REST;
         if line < skit(play.skit).len() {
             self.say_line(
                 site,

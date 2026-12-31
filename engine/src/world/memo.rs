@@ -107,6 +107,9 @@ pub enum StoryStep {
     HornCall,
     HornAnswer,
     GuestSees,
+    /// На доску улик повесили снимок из письма, а повесили все — раскрыли дело.
+    Clue,
+    CaseSolved,
     /// Прилетели в новый мир котёнка и дали там имя месту.
     CradleVisit,
     CradleName,

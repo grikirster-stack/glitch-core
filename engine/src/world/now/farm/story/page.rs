@@ -253,10 +253,12 @@ impl GameWorld {
         } else {
             Some(self.flight_todo()?)
         };
+        // Дома письмо ждут ещё и у доски улик.
+        let clue = self.clues_step().map(told);
         Some(StoryAct {
             title: LETTERS,
             count: Some((whole, SEVEN)),
-            todos: next.into_iter().collect(),
+            todos: clue.into_iter().chain(next).collect(),
         })
     }
 

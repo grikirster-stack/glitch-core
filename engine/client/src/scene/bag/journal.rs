@@ -473,6 +473,15 @@ impl Scene {
         }
     }
 
+    /// Журнал на письме из этого края.
+    pub(super) fn open_letter(&mut self, land: u8) {
+        self.shelf = Shelf::Letters;
+        self.open_journal();
+        if let Some(journal) = &mut self.journal {
+            (journal.shelf, journal.row) = (Shelf::Letters, Some(land.into()));
+        }
+    }
+
     /// Журнал на странице истории.
     pub(in crate::scene) fn open_tale(&mut self) {
         self.shelf = Shelf::Diary;

@@ -2,7 +2,7 @@
 use super::*;
 use crate::{scene::Trip, screen::Device, tr::Lang, worlds, Action};
 use mur_glitch_core::{
-    aerial::{Line, CALLS, SKITS, STAR_NOISE, STAR_TALKS},
+    aerial::{Line, CALLS, CASE_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
     canvas::Draw,
     catalog::balance::DUSK_START,
     terrain::Biome,
@@ -65,6 +65,32 @@ fn the_talk_starts_on_the_screen_and_the_key_goes_on() {
         trip.press(Action::Use);
         trip.live(0.1);
         assert_eq!(line(&mut trip).unwrap().words, SKITS[0][1].words);
+    }
+}
+
+/// Кир говорит над доской улик, а не поверх неё: на ней как раз вешают снимок.
+#[test]
+fn the_bubble_hangs_above_the_board() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = visit(&format!("aerial-board-{home:?}"), home, "ru", Voice::Kir);
+        // Знакомство позади, и Кир открывает дело.
+        while line(&mut trip).is_some_and(|line| line.words != CASE_TALKS[0][0].words) {
+            trip.live(0.5);
+            trip.press(Action::Use);
+        }
+        trip.live(1.5);
+        trip.press(Action::Use);
+        trip.live(0.5);
+        assert_eq!(line(&mut trip).unwrap().words, CASE_TALKS[0][0].words);
+        let scene = trip.scene();
+        let (board, _) = scene.world.clue_board().expect("доска стоит");
+        let bubble = bubbles(scene);
+        let bottom = bubble.iter().map(|draw| draw.bounds().bottom());
+        let bottom = bottom.fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            f64::from(bottom) <= board.y() - EASEL_TOP,
+            "{bottom} и {board:?}"
+        );
     }
 }
 

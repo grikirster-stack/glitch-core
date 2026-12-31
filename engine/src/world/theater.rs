@@ -154,6 +154,11 @@ impl Theater {
         Some((who, speech))
     }
 
+    /// Досмотрели ли хоть одну сказку. Первая — о клубке, который укатился с доски Кира.
+    pub(super) fn has_shown(&self) -> bool {
+        self.seen > 0
+    }
+
     /// Идёт ли представление.
     pub fn is_on(&self) -> bool {
         self.play.is_some()

@@ -89,7 +89,7 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
+    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
     NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
     Surprise, Whom, Window,
 };
@@ -248,6 +248,8 @@ pub(crate) struct Scene {
     /// Последний режим табло помним и после закрытия окна.
     display_dots: bool,
     board: Option<Board>,
+    /// Доска улик у антенны.
+    clues: Option<Clues>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -501,6 +503,7 @@ impl Scene {
             chat_panel: None,
             display_dots: false,
             board: None,
+            clues: None,
             lookout: None,
             chant: None,
             station: None,
@@ -1283,6 +1286,7 @@ impl Scene {
         self.step_display();
         self.step_chat();
         self.step_board();
+        self.step_clues();
         self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
@@ -1418,6 +1422,7 @@ impl Scene {
         match self.world.reply {
             Some(Reply::Station(stop)) => self.open_station(stop),
             Some(Reply::Sings) => self.open_chant(Whom::Pal),
+            Some(Reply::Clues) => self.open_clues(),
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);
