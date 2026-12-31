@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{folk, Scene};
+use super::{folk, pages::Said, Scene};
 use mur_glitch_core::{
     afar::{
         art::{Portrait, FRAME_AROUND},
@@ -138,17 +138,20 @@ impl Scene {
     }
 
     pub(super) fn draw_guest_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let guest = self.guest_in(frame, REACH);
-        let Some((guest, speech)) = guest.and_then(|guest| Some((guest, guest.speech()?))) else {
-            return;
-        };
-        if self.guest_flight(guest).is_some() {
-            return;
+        if let Some((at, bubble, room)) = self.guest_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
         }
-        sketch.move_to(guest.at);
-        self.bubble(&speech, COLUMNS, LOW)
-            .draw(sketch, guest.at, frame);
-        sketch.move_to(Vec2::default());
+    }
+
+    /// Пока он летит, облачка не видно.
+    pub(super) fn guest_bubble(&self, frame: Rect) -> Option<Said> {
+        let guest = self.guest_in(frame, REACH)?;
+        let speech = guest
+            .speech()
+            .filter(|_| self.guest_flight(guest).is_none())?;
+        Some((guest.at, self.bubble(&speech, COLUMNS, LOW), frame))
     }
 
     /// Буква E встаёт у него под лапками.

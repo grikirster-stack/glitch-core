@@ -1,7 +1,7 @@
 //! Котёнок звезды глазами игрока: буква E и плашка, облачко, круги стука сквозь землю и глаза в темноте.
 use super::*;
 use crate::{
-    scene::{rocket::tests::PLAYER, Trip},
+    scene::{pages::tests::poke, rocket::tests::PLAYER, Trip},
     screen::Device,
     tr::Lang,
     worlds, Action,
@@ -176,10 +176,14 @@ fn the_key_makes_friends_and_he_speaks_above_his_head() {
         };
         assert!(edge.x < at.x && at.x < edge.right() && edge.bottom() < at.y - 12.);
         assert!(is_drawn(scene));
-        // Дальше E листает облачка.
+        // Дальше E листает облачка, а на телефоне их листает и палец.
         trip.live(0.5);
-        trip.press(Action::Use);
-        trip.live(0.1);
+        if home == Device::Touch {
+            poke(&mut trip);
+        } else {
+            trip.press(Action::Use);
+            trip.live(0.1);
+        }
         let pal = trip.scene().world.pal.as_ref().unwrap();
         assert_ne!(pal.speech().unwrap().text, Temper::Digger.joy());
     }

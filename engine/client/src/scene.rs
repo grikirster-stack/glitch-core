@@ -49,6 +49,7 @@ mod name;
 mod newyear;
 mod ninja;
 mod now;
+mod pages;
 mod paint;
 mod pal;
 mod party;
