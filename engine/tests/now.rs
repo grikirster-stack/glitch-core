@@ -418,6 +418,26 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
     assert_eq!(card(&mut world).text, "Освободи небо над котолётом");
 }
 
+/// Горелка, которую поставили лапой справа от ядра, сразу смотрит на него. В Godot её крутили.
+#[test]
+fn a_new_burner_looks_at_the_core_by_itself() {
+    for (side, is_godot, dir) in [(2, false, 4), (-2, false, 0), (2, true, 0)] {
+        let mut world = launchpad();
+        world.bell_only = is_godot;
+        let core = world.voyage.rocket.as_ref().unwrap().cell.x - 8;
+        build(&mut world, Machine::RainbowCore, core);
+        world.bag.slots[0] = Stack::new(Item::BURNER, 1);
+        world.bag.selected = 0;
+        let cell = Cell {
+            x: core + side,
+            y: FLOOR - 1,
+        };
+        world.build_held(cell).unwrap();
+        let burner = world.building_at(cell).unwrap();
+        assert_eq!(world.beams.placed()[burner].dir, dir, "{side}, {is_godot}");
+    }
+}
+
 /// Росток света у самого ядра: свою горелку карточка просит и для него, и для дуг.
 #[test]
 fn a_bud_keeps_its_burner_next_to_the_core() {

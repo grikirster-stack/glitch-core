@@ -1,7 +1,7 @@
 //! Где встанет вещь, о которой просит карточка. Рамка стоит на свободной клетке, а не на том, у чего просят поставить:
 //! у пенька, у доски склада, у котолёта. В Godot она показывала на саму постройку, и касание по рамке ничего не ставило.
 
-use super::{cell_at, middle};
+use super::{apart, cell_at, light::NEAR, middle};
 use crate::{
     beams::STEPS,
     catalog::{balance::WORK_CHEST_CELLS, Item, Place},
@@ -9,11 +9,12 @@ use crate::{
     math::Vec2,
     world::{
         voyage::{siege::CORE, TALL},
-        GameWorld,
+        GameWorld, Work,
     },
     worldgen::Cell,
     yard, yard_sign,
 };
+use alloc::vec::Vec;
 
 /// Дальше стольких клеток вбок и вверх или вниз от названного места рамку не уводят: дальше сундук уже не служит
 /// работнику.
@@ -118,13 +119,41 @@ impl GameWorld {
             && !plants.any(|plant| plant.stands() == (x, y + 1))
     }
 
-    /// Дойдёт ли луч отсюда до постройки: прямо или наискосок, и ничего на пути.
+    /// Дойдёт ли луч отсюда до постройки.
     fn shines_from(&self, from: Cell, to: Cell) -> bool {
+        self.way_of_light(from, to).is_some()
+    }
+
+    /// Куда для этого повернуть горелку: прямо или наискосок, и ничего на пути.
+    fn way_of_light(&self, from: Cell, to: Cell) -> Option<u8> {
         let (right, down) = (to.x - from.x, to.y - from.y);
         let is_straight = right == 0 || down == 0 || right.abs() == down.abs();
         let way = (right.signum(), down.signum());
-        let dir = STEPS.iter().position(|&step| step == way);
-        dir.filter(|_| is_straight)
-            .is_some_and(|dir| self.beam_path(from, dir as u8).1 == Some(to))
+        let dir = STEPS.iter().position(|&step| step == way)? as u8;
+        (is_straight && self.beam_path(from, dir).1 == Some(to)).then_some(dir)
+    }
+
+    /// Горелка, которую поставили у ядра или у ростка, сразу смотрит туда, где ждут её луч. В Godot она всегда смотрела
+    /// вправо, и крутили её четырьмя нажатиями, а пальцем — ещё и включив «строить».
+    pub(in crate::world) fn face_new_burner(&mut self, cell: Cell) {
+        if self.bell_only || self.is_workshop() || self.is_story() {
+            return;
+        }
+        let core = self.rainbow.cell;
+        let core = core.filter(|_| self.rainbow.next_arc().is_some());
+        let is_dark =
+            |work: &Work| matches!(work, Work::Bud(bud) if bud.lit == 0 && bud.bloom == 0);
+        let buds = self
+            .buildings
+            .iter()
+            .filter(|building| is_dark(&building.work));
+        let waits = core.into_iter().chain(buds.map(|building| building.cell));
+        let near = waits.filter(|&to| apart(cell, to) <= NEAR);
+        let ways: Vec<u8> = near.filter_map(|to| self.way_of_light(cell, to)).collect();
+        // Вправо уже светит куда нужно — пусть так и стоит.
+        let way = ways.first().filter(|_| !ways.contains(&0)).copied();
+        if let Some((i, way)) = self.building_at(cell).zip(way) {
+            self.face(i, way);
+        }
     }
 }
