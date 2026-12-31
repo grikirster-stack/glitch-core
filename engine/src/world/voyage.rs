@@ -861,8 +861,20 @@ impl GameWorld {
             return own.or_else(|| self.sisters.first().map(|sister| sister.id.into()));
         }
         let further = || self.further().map(Port::Land).filter(open);
-        let lands = || Biome::ALL.into_iter().map(Port::Land);
-        own.or_else(further).or_else(|| lands().find(open))
+        own.or_else(further)
+            .or_else(|| self.round().map(Port::Land).find(open))
+    }
+
+    /// Края по кругу, начиная со следующего. Котик уже везде побывал — котолёт зовут вокруг планеты ещё раз. В Godot он
+    /// тогда сновал между Мурградом и Снегом.
+    fn round(&self) -> impl Iterator<Item = Biome> {
+        let first = if self.bell_only {
+            0
+        } else {
+            place(self.land.biome) + 1
+        };
+        let lands = Biome::ALL.into_iter().cycle();
+        lands.skip(first).take(Biome::ALL.len())
     }
 
     /// Край, куда сейчас собирают груз. `None` — летят не в край.

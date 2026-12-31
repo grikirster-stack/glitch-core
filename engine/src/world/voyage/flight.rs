@@ -409,7 +409,7 @@ impl GameWorld {
         }
         self.seat_as(old);
         self.warden = take(&mut old.warden);
-        let hums = self.ear.of_guest();
+        let hums = self.ear.of_guest(&self.night);
         for who in 0..self.players() {
             self.pass_turn(who);
             old.pass_turn(who);

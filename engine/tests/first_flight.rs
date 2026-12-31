@@ -6,7 +6,7 @@ use mur_glitch_core::{
     body::{cell_of, center, Walker},
     catalog::{
         balance::{NIGHT_END, PLAY_CYCLE},
-        Item, Tile,
+        Item, Machine, Tile,
     },
     craft::Line,
     hero::SIZE,
@@ -15,7 +15,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Answer, Card, Command, GameWorld, Input, Outcome, Player, Slot, STEP},
+    world::{Answer, Card, Command, GameWorld, Input, Outcome, Player, Purse, Slot, STEP},
     worldgen::Cell,
 };
 
@@ -456,6 +456,14 @@ impl Newbie {
         } else if begins(&["Садись ", "Включи ", "Выключи "]) {
             self.come(cell, 0);
             self.hold(at, STEP);
+        } else if begins(&["Жди ниндзя "]) {
+            // Драться он не умеет. Ниндзя у рабочего места расколдовали за него, и рецепты корзины и копилки открылись.
+            self.world.hire(at);
+            self.world.bag.seen.insert(Item::WORK_BASKET);
+        } else if begins(&["Отлей ", "Перелей ", "Сделай памятник радужным"])
+        {
+            self.come(cell, 1);
+            self.hold(at, STEP);
         } else {
             // Этого он пока не умеет: нанять котика, сходить на ярмарку. Для рейса и не нужно.
             self.pass(STUCK);
@@ -673,6 +681,50 @@ fn newbies_come_home_where_the_card_used_to_lead_nowhere() {
             scope.spawn(move || go_round(seed, pace));
         }
     });
+}
+
+/// Домосед никуда не летит, а двор строит, как велит карточка: от удочки до радужного памятника.
+#[test]
+fn a_homebody_builds_the_whole_yard_by_the_card_alone() {
+    let mut newbie = Newbie::new(3, 60.);
+    let purse = Purse {
+        fish: Some(0),
+        ..Purse::default()
+    };
+    newbie.world.take_purse(purse, 7);
+    let is_rainbow = |world: &GameWorld| {
+        let mut statues = (0..world.buildings.len()).filter_map(|i| world.statue(i));
+        statues.any(|statue| statue.level == 4)
+    };
+    // На памятник двор копит долго.
+    for _ in 0..3 * DEEDS {
+        let card = newbie.look();
+        let is_flight = |name: &&str| card.title.starts_with(*name);
+        if ["Котолёт → ", "Маршрут в "].iter().any(is_flight) {
+            newbie.same = 0;
+            newbie.pass(61.);
+            continue;
+        }
+        newbie.obey(&card);
+        newbie.pass(newbie.pace);
+        if is_rainbow(&newbie.world) {
+            break;
+        }
+    }
+    assert!(is_rainbow(&newbie.world), "памятник ещё не радужный");
+    let kinds = [
+        Machine::Rod,
+        Machine::Stall,
+        Machine::Mail,
+        Machine::Pail,
+        Machine::Basket,
+    ];
+    let stands = |kind| {
+        let mut buildings = newbie.world.buildings.iter();
+        buildings.any(|building| building.kind == kind)
+    };
+    assert_eq!(kinds.map(stands), [true; 5], "{kinds:?}");
+    assert!(newbie.dropped.is_empty(), "{:?}", newbie.dropped);
 }
 
 /// Много миров подряд, по одному новичку на поток: `SEEDS=2..40 cargo test --test first_flight -- --ignored --nocapture`.
