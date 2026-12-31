@@ -308,9 +308,18 @@ impl GameWorld {
         let mut seeds =
             slots.filter_map(|slot| Some((slot.item, PlantKind::from_seed(slot.item)?)));
         let (seed, kind) = seeds.find(|&(_, kind)| logs(kind) > 0)?;
+        let card = Card::new("Посади семечко", seed, Some(self.sow_place(kind)?));
+        Some(Card {
+            paw: Some(seed),
+            ..card.told("Деревьев не осталось: из него вырастет новое")
+        })
+    }
+
+    /// Ближнее место для такого семечка: ростку нужны трава или земля и небо над ним, а двору — ровное место под
+    /// котолёт.
+    pub(super) fn sow_place(&self, kind: PlantKind) -> Option<Vec2> {
         let here = self.here().x;
         let camp = self.land.camp.x;
-        // Ростку нужны трава или земля и небо над ним, а двору — ровное место под котолёт.
         let fits = |&cell: &Cell| {
             (cell.x - camp).abs() > YARD
                 && self.can_sow(kind, cell).is_ok()
@@ -323,12 +332,7 @@ impl GameWorld {
             x,
             y: self.land.grass(x) - 1,
         });
-        let at = middle(cells.find(fits)?);
-        let card = Card::new("Посади семечко", seed, Some(at));
-        Some(Card {
-            paw: Some(seed),
-            ..card.told("Деревьев не осталось: из него вырастет новое")
-        })
+        cells.find(fits).map(middle)
     }
 
     /// Хватит ли в этом краю брёвен ещё на столько, если сперва отложить на склад и груз.

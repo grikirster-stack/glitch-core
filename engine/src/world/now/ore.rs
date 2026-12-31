@@ -5,6 +5,7 @@ use super::{middle, Card};
 use crate::{
     body::cell_of,
     catalog::{Item, Tile},
+    cells::VISIBLE,
     math::Vec2,
     paws::{far, REACH},
     terrain::{HEIGHT, WIDTH},
@@ -56,6 +57,14 @@ pub(super) fn vein(item: Item) -> Option<Tile> {
     })
 }
 
+/// Что вокруг клетки: выкопал её — и ничего, захлебнулся или обжёгся.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Peril {
+    Dry,
+    Wet,
+    Hot,
+}
+
 /// Почему искать надо там, куда ведёт стрелка.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Lead {
@@ -99,7 +108,24 @@ impl GameWorld {
         self.explored[index(cell)] != 0 && !self.is_protected(cell.x, cell.y)
     }
 
-    /// Ближайшая виденная жила рядом. Та, к которой мешает фундамент Мурграда, не в счёт.
+    /// Чем опасно копать эту клетку. В Godot карточка вела за рудой и на дно озера, и к самой лаве.
+    fn peril(&self, Cell { x, y }: Cell) -> Peril {
+        if self.bell_only {
+            return Peril::Dry;
+        }
+        let beside = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|(right, down)| (x + right, y + down));
+        let is_hot = |&(x, y): &(i32, i32)| self.cells.tile(x, y) == Tile::LAVA.0;
+        let is_wet = |&(x, y): &(i32, i32)| self.cells.water_at(x, y) >= VISIBLE;
+        if beside.iter().any(is_hot) {
+            Peril::Hot
+        } else if beside[..3].iter().any(is_wet) {
+            Peril::Wet
+        } else {
+            Peril::Dry
+        }
+    }
+
+    /// Ближайшая виденная жила рядом, лучше сухая. Та, к которой мешают лава или фундамент Мурграда, не в счёт.
     fn seen_vein(&self, at: Cell, tile: Tile) -> Option<Cell> {
         let around = Area {
             x: at.x - SEE,
@@ -115,7 +141,7 @@ impl GameWorld {
         let tiles = self.cells.tiles();
         let (left, right) = ((at.x - SEE).max(0), (at.x + SEE + 1).min(W));
         let mut best = None;
-        let mut least = SEE * SEE + 1;
+        let mut least = (Peril::Hot, 0);
         for y in (at.y - SEE).max(0)..(at.y + SEE + 1).min(H) {
             let row = &tiles[(y * W + left) as usize..(y * W + right) as usize];
             for (k, _) in row.iter().enumerate().filter(|(_, &id)| id == tile.0) {
@@ -124,8 +150,13 @@ impl GameWorld {
                     y,
                 };
                 let away = (cell.x - at.x).pow(2) + (y - at.y).pow(2);
-                if away < least && self.is_vein(cell) && !walled(&walls, at, cell) {
-                    (best, least) = (Some(cell), away);
+                let is_better = away <= SEE * SEE && (Peril::Dry, away) < least;
+                if !is_better || !self.is_vein(cell) || walled(&walls, at, cell) {
+                    continue;
+                }
+                let rank = (self.peril(cell), away);
+                if rank < least {
+                    (best, least) = (Some(cell), rank);
                 }
             }
         }
@@ -147,7 +178,7 @@ impl GameWorld {
         !is_yard && !self.is_protected(cell.x, cell.y) && self.building_at(above).is_none()
     }
 
-    /// Ближайшая виденная клетка рядом, которая отдаёт такую вещь.
+    /// Ближайшая виденная клетка рядом, которая отдаёт такую вещь. Лучше сухая.
     fn seen_soil(&self, at: Cell, item: Item) -> Option<Cell> {
         let (left, right) = ((at.x - SEE).max(0), (at.x + SEE + 1).min(W));
         let rows = (at.y - SEE).max(0)..(at.y + SEE + 1).min(H);
@@ -159,7 +190,8 @@ impl GameWorld {
                 && !walled(&self.land.protected, at, cell)
         };
         let away = |cell: &Cell| (cell.x - at.x).pow(2) + (cell.y - at.y).pow(2);
-        cells.filter(is_open).min_by_key(away)
+        let open = cells.filter(is_open);
+        open.min_by_key(|cell| (self.peril(*cell), away(cell)))
     }
 
     /// Ближайшая по дороге от травы клетка, которую туман ещё прячет: песок лежит считаными карманами, обсидиан — редкими
@@ -169,12 +201,18 @@ impl GameWorld {
         let mut least = f64::INFINITY;
         for x in 1..W - 1 {
             let top = self.land.grass(x);
+            // На дно озера за ней не ныряют.
+            if self.cells.water_at(x, top - 1) >= VISIBLE {
+                continue;
+            }
             let walk = f64::from((x - at.x).abs()) * RUN;
             // Глубже искать в этом столбце незачем: ближняя клетка уже нашлась.
             let deep = (0..=deepest).take_while(|&deep| walk + f64::from(deep) * DIG < least);
             let cells = deep.map(|deep| Cell { x, y: top + deep });
             let mut cells = cells.filter(|cell| cell.y < H && self.gives(*cell, item));
-            let found = cells.find(|&cell| self.is_quarry(cell) && self.is_open_above(cell));
+            let found = cells.find(|&cell| {
+                self.is_quarry(cell) && self.is_open_above(cell) && self.peril(cell) == Peril::Dry
+            });
             if let Some(cell) = found {
                 (best, least) = (Some(cell), walk + f64::from(cell.y - top) * DIG);
             }
@@ -241,7 +279,8 @@ impl GameWorld {
                 let time = f64::from((x - at.x).abs()) * RUN
                     + f64::from(now) * UP
                     + f64::from(self.depth(cell)) * DIG;
-                if time < least && self.is_vein(cell) && self.is_open_above(cell) {
+                let is_near = time < least && self.is_vein(cell) && self.is_open_above(cell);
+                if is_near && self.peril(cell) == Peril::Dry {
                     (best, least) = (Some(cell), time);
                 }
             }
@@ -256,7 +295,7 @@ impl GameWorld {
     }
 
     /// Нет ли фундамента в столбце, если смотреть с ряда `y` вниз на столько клеток.
-    fn is_unwalled(&self, x: i32, y: i32, h: i32) -> bool {
+    pub(super) fn is_unwalled(&self, x: i32, y: i32, h: i32) -> bool {
         let line = Area { x, y, w: 1, h };
         !self
             .land
@@ -304,15 +343,18 @@ impl GameWorld {
     fn lead_to(&self, item: Item) -> Option<Lead> {
         let at = self.here();
         let down = || self.land.way_down(at).map(Lead::Down);
+        let is_dry = |cell: &Cell| self.peril(*cell) == Peril::Dry;
         let Some(tile) = vein(item) else {
             if self.bell_only || !SOILS.contains(&item) {
                 return None;
             }
-            let seen = self.seen_soil(at, item).map(Lead::Seen);
+            let seen = self.seen_soil(at, item);
             let hidden = || self.hidden(at, item, DEEPEST).map(Lead::Under);
-            return seen.or_else(down).or_else(hidden);
+            let lead = seen.filter(is_dry).map(Lead::Seen);
+            let lead = lead.or_else(down).or_else(hidden);
+            return lead.or_else(|| seen.map(Lead::Seen));
         };
-        let seen = self.seen_vein(at, tile).map(Lead::Seen);
+        let seen = self.seen_vein(at, tile);
         let known = || self.known_vein(at, item, tile).map(Lead::Known);
         let off = || self.way_off(at, item).map(Lead::Off);
         let is_hidden = item == Item::SAND && !self.bell_only;
@@ -320,8 +362,10 @@ impl GameWorld {
             let sand = is_hidden.then(|| self.hidden(at, item, SAND.1 + LENS));
             sand.flatten().map(Lead::Under)
         };
-        let lead = seen.or_else(down).or_else(known).or_else(sand);
-        let lead = lead.or_else(off);
+        let lead = seen.filter(is_dry).map(Lead::Seen);
+        let lead = lead.or_else(down).or_else(known).or_else(sand);
+        // Мокрая жила лучше, чем никакой.
+        let lead = lead.or_else(|| seen.map(Lead::Seen)).or_else(off);
         Some(lead.unwrap_or(Lead::Here))
     }
 
