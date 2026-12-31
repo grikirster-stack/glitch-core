@@ -110,11 +110,16 @@ pub(crate) struct Lobby {
     focus: usize,
     told: String,
     remainder: u32,
+    /// Мир не пустил: версии разные. Меню заберёт это и спросит, не вышла ли новая игра.
+    pub is_misfit: bool,
     /// Тайна профиля: с ней стучимся, чтобы хозяин мира узнал своего котика.
     pub secret: u64,
     /// Паспорт котика: где он уже был, видно на карточках «Наших миров».
     pub pass: worlds_list::Pass,
 }
+
+/// Сервер услышал игру другой версии и уже спрашивает, не вышла ли новая (engine/server/src/renew.rs).
+const OTHER_BUILD: &str = "Версии разные: обнови игру, а сервер обновится сам";
 
 /// Почему в мир не попали или больше в нём не играем.
 fn why(end: End) -> &'static str {
@@ -185,6 +190,7 @@ impl Lobby {
             recent,
             folder: Some(folder.to_owned()),
             told: told.into(),
+            is_misfit: matches!(end, Some(End::Refused(Refusal::Build))),
             ..Self::default()
         }
     }
@@ -353,13 +359,10 @@ impl Lobby {
     pub fn press(&mut self, spot: Spot) -> Option<Plea> {
         self.told.clear();
         match spot {
+            // С другой версией не войти, но постучаться стоит: сервер узнает, что игры обновились, и обновится сам.
             Spot::World(i) => {
-                let found = self.found();
-                let (at, is_same) = found.get(i).map(|found| (found.at, found.is_same))?;
-                if is_same {
-                    return Some(Plea::Knock(Place::At(at), 0));
-                }
-                self.told = why(End::Refused(Refusal::Build)).into();
+                let at = self.found().get(i).map(|found| found.at)?;
+                return Some(Plea::Knock(Place::At(at), 0));
             }
             Spot::OurWorlds | Spot::Refresh => {
                 if self.shows_rules() || self.road.is_some() || self.typed.is_some() {
@@ -484,6 +487,15 @@ impl Lobby {
         self.road = Some(Road::Knocking(visit.with_secret(self.secret)));
     }
 
+    /// Сервер ли по этому адресу: у него, в отличие от мира друга, хозяина нет.
+    fn is_server(&self, at: SocketAddr) -> bool {
+        let has_no_host = |found: &&Found| {
+            let about = found.about.as_ref();
+            found.at == at && about.is_some_and(|about| about.host.is_empty())
+        };
+        self.worlds.is_some() || self.found().iter().any(has_no_host)
+    }
+
     /// Дальше дороги нет.
     fn stop(&mut self, why: &str) {
         (self.road, self.told) = (None, why.into());
@@ -540,12 +552,15 @@ impl Lobby {
                         self.told = why(End::Silent).into();
                         return Some((world?, visit));
                     }
+                    let at = visit.host();
                     if let Status::Over(end) = visit.status() {
+                        self.is_misfit = matches!(end, End::Refused(Refusal::Build));
                         let by_code = self.typed.as_ref().is_some_and(|entry| !entry.is_address);
                         self.stop(match end {
                             End::Silent if by_code => {
                                 "Мир не отвечает. Если его закрывали, нужен новый код"
                             }
+                            End::Refused(Refusal::Build) if self.is_server(at) => OTHER_BUILD,
                             end => why(end),
                         });
                     }
@@ -808,10 +823,15 @@ mod tests {
             End::Refused(Refusal::Barred),
             End::Refused(Refusal::Stranger),
         ];
-        pages.extend(ends.map(|end| Lobby {
-            told: why(end).into(),
-            ..ready()
-        }));
+        pages.extend(
+            ends.map(why)
+                .into_iter()
+                .chain([OTHER_BUILD])
+                .map(|words| Lobby {
+                    told: words.into(),
+                    ..ready()
+                }),
+        );
         for code in LANGUAGES {
             for (i, lobby) in pages.iter().enumerate() {
                 let mut pixels = vec![0u32; 640 * 360];

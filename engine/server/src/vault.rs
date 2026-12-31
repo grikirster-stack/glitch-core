@@ -125,6 +125,15 @@ impl Drop for Vault {
     }
 }
 
+/// Отложить мир, прежде чем его возьмёт новая версия: назад её файл уже не прочесть. Лежит он с прошлыми днями.
+pub fn keep_before_renewal(world: &Path) -> io::Result<()> {
+    let folder = world.with_extension("history");
+    fs::create_dir_all(&folder)?;
+    let name = world.file_stem().unwrap_or_default().to_string_lossy();
+    let copy = folder.join(format!("{name}-до-обновления.mgw"));
+    fs::copy(world, copy).map(|_| ())
+}
+
 /// Отметка рядом с миром: сервер жив.
 fn stamp(world: &Path) -> PathBuf {
     world.with_extension("alive")

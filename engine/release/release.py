@@ -164,6 +164,26 @@ def channel(repo, version, files):
     }
 
 
+def zip_up(path, files, moment):
+    """Архив для Windows и для игры: `files` — имя, содержимое и права каждого файла."""
+    day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, body, rights in files:
+            entry = zipfile.ZipInfo(name, day)
+            # Право на запуск в архиве хранит только Unix. Windows этих слов не читает.
+            entry.create_system, entry.external_attr = 3, (0o100000 | rights) << 16
+            archive.writestr(entry, body, zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
+def tar_up(path, files, moment):
+    """Архив с сервером для Linux."""
+    with gzip.GzipFile(path, "wb", mtime=moment) as packed, tarfile.open(fileobj=packed, mode="w") as archive:
+        for name, body, rights in files:
+            entry = tarfile.TarInfo(name)
+            entry.size, entry.mode, entry.mtime = len(body), rights, moment
+            archive.addfile(entry, io.BytesIO(body))
+
+
 def pack(args):
     """Файлы выпуска в папке out и файл канала рядом с ней. Время в архивах — время коммита: из тех же сборок выходят те
     же файлы до байта, и упавший выпуск можно запустить ещё раз."""
@@ -175,7 +195,6 @@ def pack(args):
         return args.out / f"mur-glitch-v{args.version}-{end}"
 
     moment = int(git("show", "-s", "--format=%ct", "HEAD"))
-    day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
     # Файл для своей системы игра на Godot находит по концу имени (scripts/core/update_check.gd): «-windows-x86_64.zip»
     # и «-android.apk». Поэтому второму архиву и второму APK такого конца не даём.
     # С «-linux-x86_64.zip» не зовём ничего: по такому концу серверы на Godot ищут новую версию для себя.
@@ -191,24 +210,14 @@ def pack(args):
         ("server-windows.zip", args.servers / "mur-server-windows" / "mur-server.exe", "mur-server.exe",
          [guide, licences]),
     ):
-        with zipfile.ZipFile(place(end), "w") as archive:
-            for name, body, rights in (program, source.read_bytes(), 0o755), *texts:
-                entry = zipfile.ZipInfo(name, day)
-                # Право на запуск в архиве хранит только Unix. Windows этих слов не читает.
-                entry.create_system, entry.external_attr = 3, (0o100000 | rights) << 16
-                archive.writestr(entry, body, zipfile.ZIP_DEFLATED, compresslevel=9)
+        zip_up(place(end), [(program, source.read_bytes(), 0o755), *texts], moment)
     shutil.copyfile(args.game, place("android.apk"))
     shutil.copyfile(args.beside, place("android-beside.apk"))
     shutil.copyfile(args.windows / "Meeting.mgw", place("meeting.mgw"))
     for machine in "x86_64", "aarch64":
         # Артефакт Actions теряет право на запуск, архив его возвращает.
         program = (args.servers / f"mur-server-linux-{machine}" / "mur-server").read_bytes()
-        server = place(f"server-linux-{machine}.tar.gz")
-        with gzip.GzipFile(server, "wb", mtime=moment) as packed, tarfile.open(fileobj=packed, mode="w") as archive:
-            for name, body, rights in ("mur-server", program, 0o755), guide, licences:
-                entry = tarfile.TarInfo(name)
-                entry.size, entry.mode, entry.mtime = len(body), rights, moment
-                archive.addfile(entry, io.BytesIO(body))
+        tar_up(place(f"server-linux-{machine}.tar.gz"), [("mur-server", program, 0o755), guide, licences], moment)
     released = sorted(args.out.iterdir())
     for path in released:
         if path.stat().st_size == 0:
@@ -220,6 +229,10 @@ def pack(args):
         "linux": place("linux.zip"),
         "android": place("android-beside.apk"),
         "android-game": place("android.apk"),
+        # Сервер дома обновляется сам (engine/server/src/renew.rs).
+        "server-windows": place("server-windows.zip"),
+        "server-linux-x86_64": place("server-linux-x86_64.tar.gz"),
+        "server-linux-aarch64": place("server-linux-aarch64.tar.gz"),
     })
     write_channel(args.channel, news_file)
     for path in sorted(args.out.iterdir()):

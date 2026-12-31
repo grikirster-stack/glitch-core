@@ -136,7 +136,9 @@ class Files(unittest.TestCase):
             self.assertEqual((news["format"], news["channel"], news["build"]), (release.FORMAT, "rust", "v0.94.3"))
             self.assertTrue(news["page"].endswith("/releases/tag/v0.94.3"))
             ends = {"windows": "windows-update.zip", "linux": "linux.zip", "android": "android-beside.apk",
-                    "android-game": "android.apk"}
+                    "android-game": "android.apk", "server-windows": "server-windows.zip",
+                    "server-linux-x86_64": "server-linux-x86_64.tar.gz",
+                    "server-linux-aarch64": "server-linux-aarch64.tar.gz"}
             self.assertEqual(set(news["files"]), set(ends))
             for build, end in ends.items():
                 file = news["files"][build]
@@ -225,17 +227,22 @@ class Files(unittest.TestCase):
 
     def test_the_game_and_the_release_speak_about_the_same_things(self):
         """Адрес и вид файла канала, имя программы: их знают и игра, и выпуск."""
-        client = ENGINE / "client" / "src"
-        update = (client / "update.rs").read_text("utf-8")
-        self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', update)
-        address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', update)[1]
+        channel = (ENGINE / "renew" / "src" / "channel.rs").read_text("utf-8")
+        self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', channel)
+        address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', channel)[1]
         tag, name = address.rsplit("/", 2)[1:]
         steps = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
         for line in [f"CHANNEL_TAG: {tag}\n", f"--out out --channel {name}", f"release.py worlds --channel {name}"]:
             self.assertIn(line, steps)
+        update = (ENGINE / "client" / "src" / "update.rs").read_text("utf-8")
         self.assertIn(f'"linux" => "{release.LINUX_PROGRAM}"', update)
         self.assertIn(f'_ => "{release.PROGRAM}"', update)
         self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)
+        scout = (ENGINE / "server" / "src" / "renew" / "scout.rs").read_text("utf-8")
+        code = (ENGINE / "release" / "release.py").read_text("utf-8")
+        for build in "server-windows", "server-linux-x86_64", "server-linux-aarch64":
+            self.assertIn(f'"{build}"\n}}', scout)
+            self.assertIn(f'"{build}": place(', code)
 
 
 if __name__ == "__main__":
