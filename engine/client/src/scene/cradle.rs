@@ -175,7 +175,8 @@ impl Scene {
         let at = self.world.host_place(who);
         let low = if who == Host::Kitten { KITTEN_LOW } else { LOW };
         let is_seen = REACH.moved(at).intersects(frame);
-        is_seen.then(|| (at, self.bubble(&speech, COLUMNS, low), frame))
+        let bubble = is_seen.then(|| self.bubble(&speech, COLUMNS, low))?;
+        Some(self.unveiled((at, bubble, frame)))
     }
 
     /// Буква E встаёт у него под лапками.

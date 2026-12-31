@@ -124,7 +124,8 @@ impl Scene {
 
     pub(super) fn pal_bubble(&self, frame: Rect) -> Option<Said> {
         let pal = self.pal_in(frame, REACH)?;
-        Some((pal.at, self.bubble(&pal.speech()?, COLUMNS, LOW), frame))
+        let bubble = self.bubble(&pal.speech()?, COLUMNS, LOW);
+        Some(self.unveiled((pal.at, bubble, frame)))
     }
 
     /// Буква E встаёт у него под лапками.
