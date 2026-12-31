@@ -474,3 +474,48 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 {nick} прилетает со звезды «{name}»!	{nick} has flown in from the star “{name}”!	¡{nick} llega volando desde la estrella «{name}»!	{nick} chegou voando da estrela “{name}”!	{nick} datang terbang dari bintang “{name}”!	{nick}, “{name}” yıldızından uçup geldi!
 Рейс в «{name}»! Кто в кабине — летит. 10… 9… 8…	Flight to “{name}”! Whoever is in the cabin flies. 10… 9… 8…	¡Vuelo a «{name}»! Vuela quien esté en la cabina. 10… 9… 8…	Voo para “{name}”! Quem está na cabine voa. 10… 9… 8…	Penerbangan ke “{name}”! Yang di kabin ikut terbang. 10… 9… 8…	“{name}” diyarına sefer! Kabindeki uçar. 10… 9… 8…
 Рейс к звезде «{name}»! Кто в кабине — летит. 10… 9… 8…	Flight to the star “{name}”! Whoever is in the cabin flies. 10… 9… 8…	¡Vuelo a la estrella «{name}»! Vuela quien esté en la cabina. 10… 9… 8…	Voo para a estrela “{name}”! Quem está na cabine voa. 10… 9… 8…	Penerbangan ke bintang “{name}”! Yang di kabin ikut terbang. 10… 9… 8…	“{name}” yıldızına sefer! Kabindeki uçar. 10… 9… 8…
+# Карточка задания дня: что делать прямо сейчас.
+Задание дня	Daily task	Tarea del día	Tarefa do dia	Tugas harian	Günün görevi
+Дождись рассвета	Wait for dawn	Espera el amanecer	Espere o amanhecer	Tunggu sampai fajar	Şafağı bekle
+Сюда тени не войдут	Shadows can't get in here	Aquí no entran las sombras	Aqui as sombras não entram	Bayangan tak bisa masuk ke sini	Gölgeler buraya giremez
+Спрячься в своём домике	Hide in your house	Escóndete en tu casita	Esconda-se na sua casinha	Bersembunyi di rumahmu	Evine saklan
+Туда тени не войдут	Shadows can't get in there	Allí no entran las sombras	Lá as sombras não entram	Bayangan tak bisa masuk ke sana	Gölgeler oraya giremez
+Держись у огня	Stay by the fire	Quédate junto al fuego	Fique perto do fogo	Tetap di dekat api	Ateşin yanında kal
+Тени боятся света	Shadows are afraid of light	Las sombras temen la luz	As sombras têm medo da luz	Bayangan takut cahaya	Gölgeler ışıktan korkar
+Добудь руду	Mine some ore	Consigue mineral	Consiga minério	Tambang bijih	Cevher kaz
+Где рамка, там оно взойдёт	It will sprout where the frame is	Brotará donde está el marco	Vai brotar onde está a moldura	Benihnya tumbuh di tempat bingkai	Çerçevenin olduğu yerde filizlenir
+Сруби дерево	Chop down a tree	Tala un árbol	Corte uma árvore	Tebang pohon	Bir ağaç kes
+Из него выпадет семечко	A seed will drop from it	De él caerá una semilla	Dela vai cair uma semente	Benihnya akan jatuh	İçinden tohum düşer
+Заберись на трубу своего дома	Climb onto your chimney	Súbete a tu chimenea	Suba na sua chaminé	Naik ke cerobong rumahmu	Evinin bacasına tırman
+Прыгай и держи W: окно, скат, труба	Jump and hold W: window, slope, chimney	Salta y mantén W: ventana, tejado, chimenea	Pule e segure W: janela, telhado, chaminé	Lompat dan tahan W: jendela, atap, cerobong	Zıpla ve W'yi basılı tut: pencere, çatı, baca
+Скоро придут тени	Shadows are coming soon	Pronto vendrán las sombras	Logo as sombras vêm	Bayangan segera datang	Gölgeler birazdan gelir
+Встреть их у лагеря	Meet them at the camp	Espéralas en el campamento	Espere por elas no acampamento	Tunggu mereka di kemah	Onları kampta karşıla
+Выйди к теням	Go out to the shadows	Sal a buscar las sombras	Saia para ver as sombras	Keluar temui bayangan	Gölgelerin yanına çık
+Они бродят снаружи	They are roaming outside	Andan por ahí fuera	Elas andam lá fora	Mereka berkeliaran di luar	Dışarıda dolaşıyorlar
+Рассей тень	Dispel a shadow	Disipa una sombra	Dissipe uma sombra	Usir bayangan	Bir gölge dağıt
+Дождись теней у лагеря	Wait for shadows at the camp	Espera las sombras en el campamento	Espere as sombras no acampamento	Tunggu bayangan di kemah	Gölgeleri kampta bekle
+Они придут сами	They will come by themselves	Vendrán solas	Elas vêm sozinhas	Mereka akan datang sendiri	Kendileri gelecek
+Сними котёнка с крыши	Get the kitten off the roof	Baja al minino del tejado	Tire o filhote do telhado	Turunkan anak kucing dari atap	Yavru kediyi çatıdan indir
+Прыгай и держи W: окно, скат, крыша	Jump and hold W: window, slope, roof	Salta y mantén W: ventana, alero, tejado	Pule e segure W: janela, beiral, telhado	Lompat dan tahan W: jendela, lereng, atap	Zıpla ve W'yi basılı tut: pencere, eğim, çatı
+Забери котёнка	Pick up the kitten	Recoge al minino	Pegue o filhote	Jemput anak kucing	Yavru kediyi al
+Он ждёт там, где слез	It is waiting where it got off	Espera donde se bajó	Ele espera onde desceu	Ia menunggu di tempat turunnya	İndiği yerde bekliyor
+Отнеси котёнка домой	Carry the kitten home	Lleva al minino a casa	Leve o filhote para casa	Bawa pulang anak kucing	Yavru kediyi eve götür
+Хозяин ждёт у дома	Its owner is waiting by the house	Su dueño espera junto a la casa	O dono espera perto da casa	Pemiliknya menunggu di dekat rumah	Sahibi evin yanında bekliyor
+Копай вглубь	Dig down	Cava hacia abajo	Cave para baixo	Gali ke bawah	Aşağı doğru kaz
+Ступеньками: так легче вернуться	Make steps: it's easier to come back	Haz escalones: así es más fácil volver	Faça degraus: fica mais fácil voltar	Buat anak tangga: lebih mudah kembali	Basamak yap: dönmesi kolay olur
+Сперва вбок, по стрелке: там безопасно	First sideways, by the arrow: it's safe there	Primero de lado, por la flecha: allí es seguro	Primeiro para o lado, pela seta: lá é seguro	Ke samping dulu, ikuti panah: di sana aman	Önce yana, oku izle: orası güvenli
+Иди по стрелке: там безопасно	Follow the arrow: it's safe there	Sigue la flecha: allí es seguro	Siga a seta: lá é seguro	Ikuti panah: di sana aman	Oku izle: orası güvenli
+Загляни в телескоп Звёздочки	Look through Starry's telescope	Mira por el telescopio de Estrellita	Olhe pelo telescópio da Estrelinha	Lihat lewat teleskop Bintang Kecil	Yıldızcık'ın teleskobuna bak
+Он в домике с куполом	It's in the house with a dome	Está en la casita con cúpula	Fica na casinha com cúpula	Ada di rumah berkubah	Kubbeli evde duruyor
+Угости Большого Мура	Give Big Mur a treat	Dale algo rico al Gran Mur	Dê um petisco ao Grande Mur	Beri Mur Besar camilan	Koca Mır'a ikram et
+Он сердится: дай ему вишню или яблоко	He's angry: give him a cherry or an apple	Está enfadado: dale una cereza o una manzana	Ele está bravo: dê uma cereja ou uma maçã	Dia marah: beri ceri atau apel	Kızgın: ona kiraz ya da elma ver
+Погладь Большого Мура	Pet Big Mur	Acaricia al Gran Mur	Faça carinho no Grande Mur	Elus Mur Besar	Koca Mır'ı sev
+Он гуляет за Мурградом и не кусается	He strolls outside Murgrad and doesn't bite	Pasea cerca de Murgrad y no muerde	Ele passeia perto de Murgrad e não morde	Dia jalan-jalan di luar Murgrad dan tak menggigit	Murgrad'ın dışında gezer ve ısırmaz
+Найди секретик в комнате	Find the secret in the room	Encuentra el secretito del cuarto	Ache o segredinho do quarto	Temukan rahasia di kamar	Odadaki gizli şeyi bul
+Он блестит: подойди и нажми E	It glitters: come closer and press E	Brilla: acércate y pulsa E	Ele brilha: chegue perto e aperte E	Ia berkilau: dekati dan tekan E	Parlıyor: yaklaş ve E'ye bas
+Зайди в домик Мурграда	Visit a Murgrad house	Entra en una casita de Murgrad	Entre numa casinha de Murgrad	Masuk ke rumah di Murgrad	Murgrad'da bir eve gir
+Внутри спрятан секретик	There is a secret hidden inside	Dentro hay un secretito escondido	Lá dentro tem um segredinho escondido	Ada rahasia tersembunyi di dalam	İçeride gizli bir şey var
+Для стола с печатью в ратуше	For the stamp desk at the town hall	Para la mesa del sello en el ayuntamiento	Para a mesa do carimbo na prefeitura	Untuk meja stempel di balai kota	Belediyedeki mühür masası için
+Отнеси в ратушу	Take it to the town hall	Llévalo al ayuntamiento	Leve à prefeitura	Bawa ke balai kota	Belediyeye götür
+Отдай у стола с печатью	Hand it in at the stamp desk	Entrégalo en la mesa del sello	Entregue na mesa do carimbo	Serahkan di meja stempel	Mühür masasında teslim et
+Отнеси ему — и готово	Take it there and you're done	Llévaselo y listo	Leve e pronto	Antarkan, dan selesai	Ona götür, tamamdır

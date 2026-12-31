@@ -11,6 +11,7 @@
 mod bake;
 mod calls;
 mod cradle;
+mod daily;
 mod errand;
 mod farm;
 mod guide;
@@ -177,6 +178,7 @@ pub(super) struct Focus {
     /// Где и когда котик погиб. Забрал мешок — забыли.
     fell: Option<(Vec2, f64)>,
     cargo: store::Memory,
+    daily: daily::Memory,
     farm: farm::Memory,
     guide: guide::Memory,
     signal: signal::Memory,
@@ -208,7 +210,7 @@ impl GameWorld {
         }
         let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
-            None => match self.voyage_card() {
+            None => match self.daily_step().or_else(|| self.voyage_card()) {
                 Some(card) => Card {
                     detail: self.way_detail(&card),
                     ..card
