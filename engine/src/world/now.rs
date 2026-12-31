@@ -278,7 +278,9 @@ impl GameWorld {
         // Есть из чего сделать — делают тут же, в рюкзаке, и к сундуку с медью не зовут.
         let at = task.at.filter(|_| make.is_none());
         let at = at.map(|at| {
-            let step = self.land.way_to_star(self.here(), cell_at(at));
+            let goal = cell_at(at);
+            let step = self.land.way_to_star(self.here(), goal);
+            let step = step.or_else(|| self.way_upstairs(goal));
             step.map_or(at, middle)
         });
         let picture = self.story_picture(way);

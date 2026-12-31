@@ -7,6 +7,7 @@ use crate::{
     campaign::{Cargo, Chapter, Device, Station, Station::*},
     catalog::{Item, Machine as Kind},
     math::Vec2,
+    room::Fixture,
     terrain::Biome,
     world::{power::flame, GameWorld, Work, ARCS},
 };
@@ -288,7 +289,12 @@ impl GameWorld {
             }
         }
         if let ([Land], Some(rocket)) = (task, &self.voyage.rocket) {
-            return Some(rocket.hatch());
+            // В кабине дверца уже позади, и ждёт красная кнопка: в Godot стрелка звала назад, на улицу. Нажали — отсчёт
+            // пошёл, а второе нажатие его остановит.
+            let button = self.place_in_room(Fixture::Button);
+            let is_off = self.voyage.countdown.is_some() || self.voyage.flight.is_some();
+            let is_waiting = button.is_some() && is_off;
+            return (!is_waiting).then(|| button.unwrap_or(rocket.hatch()));
         }
         // Груз ждут у метки, а сани остались позади: сначала к ним.
         if let (Chapter::Cargo, &[station], [sled, ..]) =
@@ -404,6 +410,14 @@ impl GameWorld {
                 "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
             }
             (Chapter::Launch, 2) => return self.arc_hint(),
+            (Chapter::Launch, 3) if self.place_in_room(Fixture::Button).is_some() => {
+                match &self.voyage {
+                    voyage if voyage.countdown.is_some() => "Отсчёт уже идёт!",
+                    voyage if voyage.flight.is_some() => "Дождись посадки",
+                    _ if mission.is_fueled() => "Жми красную кнопку!",
+                    _ => return None,
+                }
+            }
             (Chapter::Radio, 1) => return self.mirror_hint(mission).map(Into::into),
             _ => return None,
         };
