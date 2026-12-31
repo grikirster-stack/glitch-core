@@ -1415,7 +1415,11 @@ impl App {
                     let is_on = self.profile.aloud;
                     let words = format!("Вслух: {}", if is_on { "да" } else { "нет" });
                     let words = lang.shown(&words);
-                    let left = x + (w - text::width(&words, 1) - 12) / 2;
+                    // Длинному переводу хватит и маленького динамика.
+                    let long = text::width(&words, 1);
+                    let size = if long + 20 <= w - 6 { 2 } else { 1 };
+                    let room = 8 * size + 4;
+                    let left = x + (w - long - room) / 2;
                     let (rows, ink) = if is_on {
                         (&SPEAKS, MINT)
                     } else {
@@ -1427,8 +1431,8 @@ impl App {
                         if selected { MINT } else { BORDER },
                         shade(selected, pressed),
                     );
-                    c.symbol(left, y + 9, 1, rows, 8, ink);
-                    c.label(left + 12, y + 9, 1, &words, TEXT);
+                    c.symbol(left, y + (h - 7 * size) / 2, size, rows, 8, ink);
+                    c.label(left + room, y + 9, 1, &words, TEXT);
                 }
                 Update => {
                     if self.updates.found().is_some() {
