@@ -482,7 +482,14 @@ impl GameWorld {
 
     /// E у гостя: дослушать или поболтать.
     pub(in crate::world) fn ask_guest(&mut self) {
-        let Some(guest) = &mut self.afar.horn.guest else {
+        let is_housed = |name| self.afar.number_of(name) < self.echo.song.homes.into();
+        let is_housed = self
+            .afar
+            .horn
+            .guest
+            .as_ref()
+            .map(|guest| is_housed(guest.name));
+        let (Some(guest), Some(is_housed)) = (&mut self.afar.horn.guest, is_housed) else {
             return;
         };
         if !guest.lines.is_empty() {
@@ -492,7 +499,7 @@ impl GameWorld {
             return;
         }
         let at = guest.at;
-        guest.say(vec![chat(guest.temper, guest.asked).into()]);
+        guest.say(vec![chat(guest.temper, is_housed, guest.asked).into()]);
         guest.asked += 1;
         self.hear_from(at, Sound::CatMeow, -12.0, 1.35..=1.5);
     }

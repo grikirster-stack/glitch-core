@@ -198,6 +198,30 @@ pub fn draw_slot(canvas: &mut Canvas, cell: Cell, is_needed: bool, time: f64, is
     }
 }
 
+/// Клетка дачи, где блока ещё нет: пунктир и чуть светлее внутри, чтобы его было видно на любом небе.
+pub fn draw_gap(canvas: &mut Canvas, cell: Cell, time: f64, is_calm: bool) {
+    let at = corner(cell);
+    let inside = Rect::new(at.x + 1.0, at.y + 1.0, TILE as f32 - 2.0, TILE as f32 - 2.0);
+    canvas.rect(inside, DASH.alpha(0.2));
+    draw_slot(canvas, cell, true, time, is_calm);
+}
+
+/// Дымок над трубой: печка топится.
+pub fn draw_smoke(canvas: &mut Canvas, chimney: Vec2, time: f64, is_calm: bool) {
+    const PUFFS: i32 = 4;
+    for i in 0..PUFFS {
+        let share = f64::from(i) / f64::from(PUFFS);
+        let age = if is_calm {
+            share
+        } else {
+            (share + time * 0.22) % 1.0
+        };
+        let drift = 5.0 * age + 2.0 * sin(age * TAU + f64::from(i));
+        let at = chimney.offset(drift, -3.0 - 26.0 * age).rounded();
+        canvas.disk(at, 2.0 + 4.0 * age, Rgba::WHITE.alpha(0.45 * (1.0 - age)));
+    }
+}
+
 /// Кубик спел: круг его цвета расходится, а нотка улетает вверх.
 pub fn draw_ring(canvas: &mut Canvas, ring: &CubeRing) {
     let share = (ring.age / CUBE_RING).clamp(0.0, 1.0);
@@ -218,13 +242,17 @@ pub fn draw_ring(canvas: &mut Canvas, ring: &CubeRing) {
 pub fn draw_growth(canvas: &mut Canvas, isle: &Isle, row: i32, notes: &[u8], time: f64) {
     for (cell, brick) in isle.bricks().filter(|(cell, _)| cell.y == row + 1) {
         let color = brick.tile(notes).and_then(voice).map_or(DASH, tone);
-        let beat = 0.5 + 0.5 * sin(time * 9.0 + f64::from(cell.x) * 1.9);
-        star(
-            canvas,
-            center((cell.x, cell.y)),
-            color,
-            2.0 + 3.0 * beat,
-            1.0,
-        );
+        spark(canvas, cell, color, time);
     }
+}
+
+/// Искра на клетке, которую друг только что достроил.
+pub fn draw_spark(canvas: &mut Canvas, cell: Cell, time: f64) {
+    spark(canvas, cell, DASH, time);
+}
+
+fn spark(canvas: &mut Canvas, cell: Cell, color: Rgba, time: f64) {
+    let beat = 0.5 + 0.5 * sin(time * 9.0 + f64::from(cell.x) * 1.9);
+    let at = center((cell.x, cell.y));
+    star(canvas, at, color, 2.0 + 3.0 * beat, 1.0);
 }

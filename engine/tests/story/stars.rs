@@ -43,7 +43,7 @@ impl Walk {
     fn course_ahead(&self) -> Option<Port> {
         let is_ahead = |port: &Port| match port {
             Port::Star(_) => self.world.afar.phase == StarPhase::Named,
-            Port::Cradle => !self.world.echo.song.visited,
+            Port::Cradle => !self.world.echo.song.visited || self.world.awaited_friend().is_some(),
             Port::Land(_) | Port::World(_) => false,
         };
         self.world.course().filter(is_ahead)
@@ -331,7 +331,7 @@ impl Walk {
     }
 
     /// Положить блок из лапы в эту клетку, встав рядом на землю.
-    fn lay(&mut self, item: Item, cell: Cell) {
+    pub(super) fn lay(&mut self, item: Item, cell: Cell) {
         let Cell { x, y } = cell;
         let floor = |x: i32| (y..y + 6).find(|&y| self.solid(x, y + 1));
         let stand = |side: &i32| {

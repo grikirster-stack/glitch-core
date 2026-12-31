@@ -347,17 +347,26 @@ impl GameWorld {
     /// Что видно в новом мире котёнка.
     fn cradle_sighting(&self) -> Sighting {
         let to = Port::Cradle;
+        let song = &self.echo.song;
+        let friend = self.awaited_friend().filter(|_| song.visited);
         let story = if to == self.harbour() {
-            "Мы здесь! Имена всему вокруг — твои."
-        } else if self.echo.song.visited {
-            "Там растёт твой цветок, а семёрка и котёнок ждут в гости."
+            "Мы здесь! Имена всему вокруг — твои.".into()
+        } else if let Some(name) = friend {
+            format!(
+                "Туда собирается «{}»: он хочет дачу рядом с котёнком.",
+                name.title()
+            )
+        } else if song.homes > 0 {
+            "Там горят окошки: это дачи твоих друзей со звёзд. И все ждут тебя в гости!".into()
+        } else if song.visited {
+            "Там растёт твой цветок, а семёрка и котёнок ждут в гости.".into()
         } else {
-            "Там вырос твой цветок, и туда уже можно прилететь! Возьми гостинцы для семёрки."
+            "Там вырос твой цветок, и туда уже можно прилететь! Возьми гостинцы для семёрки.".into()
         };
         Sighting {
             name: self.port_name(to),
             is_known: true,
-            story: story.into(),
+            story,
             cargo: self.course_cargo(to),
             offer: self.flight_offer(to),
         }
