@@ -647,6 +647,10 @@ def main():
     try:
         wait_for_launcher(adb)
         test(adb)
+    except Exception:
+        # Зависшую игру система закрывает сама и записывает, чем был занят каждый её поток. Первый — главный.
+        print(adb("shell", "su 0 sh -c 'cat /data/anr/* | head -n 400'"), flush=True)
+        raise
     finally:
         try:
             (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
