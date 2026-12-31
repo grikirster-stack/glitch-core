@@ -147,6 +147,7 @@ pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
 pub use guests::{
     home::Welcome,
+    moving::PROBE,
     story::{GuestStory, MissedStory},
 };
 pub use hear::Ear;

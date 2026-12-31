@@ -115,13 +115,15 @@ impl App {
             return;
         };
         let player = worlds::player(&self.profile, self.home);
-        let (world, file) = match worlds::open_file(&self.file, player, Some(previous.bytes())) {
+        let opened = worlds::open_file(&self.file, player, Some(previous.bytes()));
+        let (mut world, file) = match opened {
             Ok(pair) => pair,
             Err(_) => {
                 scene.warn("Файл не открылся. Игра продолжится.");
                 return;
             }
         };
+        world.settle_home(self.profile.uid);
         // Не создаём копию входа, не начисляем время отсутствия. В пробе
         // оставляем возможность вернуться именно в исходную мастерскую.
         let map_start = scene.map_start.take();

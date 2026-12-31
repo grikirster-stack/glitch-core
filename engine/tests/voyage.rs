@@ -1,7 +1,7 @@
 //! Склад и котолёт глазами игрока: что считается складом, куда ложится груз и где встаёт корабль.
 //! Покадрово их сверяет examples/verify_voyage.rs, рисунок — examples/verify_rocket.rs.
 use mur_glitch_core::{
-    body::center,
+    body::{cell_of, center},
     catalog::{balance::DUSK_START, Item, Machine, Tile},
     chat::Mode,
     daily::{Date, Goal},
@@ -12,8 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, KnockStage, Player,
-        Port, Purse, Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
+        Answer, Chest, Deed, FountainReply, GameWorld, Guest, Help, Hitch, Input, KnockStage, Park,
+        Player, Port, Purse, Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
     },
     worldgen::{Cell, World},
 };
@@ -566,6 +566,58 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+/// Игра погостила на сервере со всеми краями и вернулась домой. Прежний номер хозяина ждёт её и в краях, которые лежат в
+/// файле: прилетела туда — и двор снова её.
+#[test]
+fn a_yard_in_another_land_is_hers_again_after_the_server() {
+    const MURA: i64 = 77;
+    let guest = |world: &GameWorld| Guest {
+        uid: MURA,
+        ..world.guest()
+    };
+    let mut own = ready_rocket();
+    give(&mut own, Item::LAMP, 3);
+    let file = decode(&encode(&own.save())).unwrap();
+    let mut home = GameWorld::open(file, PLAYER).unwrap();
+    home.unix = 1_900_000_000;
+    assert!(home.await_settler(home.unix));
+    home.open_to_guests(Mode::Text);
+    home.join_universe();
+    home.join(guest(&own));
+    let mut snow = home.open_land(Biome::Snow, None).unwrap();
+    let who = snow.join(guest(&own));
+    snow.pass_turn(who);
+    let (x, y) = cell_of(snow.spawn);
+    let mut cells = (3..60).map(|far| Cell { x: x + far, y });
+    let chest = cells.find(|&cell| snow.build(Machine::Chest, cell).is_ok());
+    let chest = chest.unwrap();
+    let owner = |world: &GameWorld| {
+        let i = world.building_at(chest)?;
+        world.buildings[i].chest.as_ref()?.owner
+    };
+    assert_eq!(owner(&snow), Some(MURA));
+    snow.part(MURA);
+    home.part(MURA);
+    let mut file = home.save();
+    let park = Park {
+        id: Biome::Snow.id().into(),
+        file: encode(&snow.save()),
+        left: home.unix,
+    };
+    Park::stow([park], &mut file);
+
+    let file = decode(&encode(&file)).unwrap();
+    let mut world = GameWorld::open(file, PLAYER).unwrap();
+    assert!(world.settle_home(MURA));
+    assert_eq!((world.uid, world.bag.count_of(Item::LAMP)), (0, 3));
+    let _ = world.set_course(Biome::Snow);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Snow);
+    assert_eq!(owner(&world), Some(0));
+    assert_eq!(world.bag.count_of(Item::LAMP), 3);
 }
 
 /// На сервере мир никуда не улетает: котолёт облетает планету с теми, кто в кабине, и садится на ту же площадку.

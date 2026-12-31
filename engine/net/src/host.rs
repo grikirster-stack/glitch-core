@@ -291,8 +291,9 @@ pub struct Host {
     router: Option<Ipv4Addr>,
     friends: Vec<Friend>,
     tables: Vec<Table>,
-    /// В каком мире ждёт котик, по номеру профиля. Кого тут нет, тот входит в первый.
+    /// В каком мире ждёт котик, по номеру профиля. Кого тут нет, тот входит в `lobby`.
     homes: BTreeMap<i64, usize>,
+    lobby: usize,
     repairs: u32,
     /// Видно ли в этом мире, что котики вышили в Ателье.
     shows_drawings: bool,
@@ -341,6 +342,7 @@ impl Host {
                 ..Table::default()
             }],
             homes: BTreeMap::new(),
+            lobby: 0,
             repairs: 0,
             shows_drawings: true,
             reports: Vec::new(),
@@ -382,6 +384,11 @@ impl Host {
     /// В этом мире ждёт котик с этим номером профиля: постучится — войдёт туда.
     pub fn settle(&mut self, uid: i64, world: usize) {
         self.homes.insert(uid, world);
+    }
+
+    /// Новички входят в этот мир, а не в первый.
+    pub fn set_lobby(&mut self, world: usize) {
+        self.lobby = world;
     }
 
     /// Перевести гостя в другой мир за этой же дверью. Стучаться заново ему не надо: в прежнем мире его место
@@ -786,7 +793,7 @@ impl Host {
                 if !self.shows_drawings {
                     guest.sewn = Default::default();
                 }
-                let world = self.homes.get(&uid).copied().unwrap_or(0);
+                let world = self.homes.get(&uid).copied().unwrap_or(self.lobby);
                 let table = &mut self.tables[world];
                 table.crossings.push(Crossing::Join(guest.into()));
                 let arrival = arrival.map(|arrival| Crossing::Arrive(uid, arrival));
