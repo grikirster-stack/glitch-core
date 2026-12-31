@@ -41,7 +41,7 @@ const READY: Rgba = Rgba::opaque(0x8CF08C);
 
 impl Scene {
     /// Жители, которых сейчас видно: на улице — все, в гостях — только хозяин.
-    fn villagers(&self) -> impl Iterator<Item = (usize, &Villager)> + Clone {
+    pub(super) fn villagers(&self) -> impl Iterator<Item = (usize, &Villager)> + Clone {
         let world = &self.world;
         let host = world.host();
         let shown = move |npc: usize| !world.hero.indoors || host == Some(npc);

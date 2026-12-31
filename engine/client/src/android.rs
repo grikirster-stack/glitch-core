@@ -2,6 +2,7 @@
 //! из потока звука, а перенос данных выполняется до создания игровой сессии.
 use super::{
     audio::{Speaker, BLOCK},
+    narrator::{Order, Report, Speech},
     App, Errand, Gamepad, Screen, HEIGHT, WIDTH,
 };
 use std::cell::RefCell;
@@ -543,6 +544,41 @@ extern "system" fn Java_com_glitchcore_episode_Episode_bellAllowed(_: Java, _: J
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
             session.app.bell_allowed(allowed != 0);
+        }
+    });
+}
+
+/// Что сделать голосу телефона: «hush» — замолчать, «say» — сказать, а за ним по строке код языка, тон, громкость и
+/// сами слова. `null` — ничего. Спрашивают, пока есть что.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksVoice(env: Java, _: Java) -> Java {
+    let order = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_voice());
+    match order {
+        None => null_mut(),
+        Some(Order::Hush) => text(env, "hush"),
+        Some(Order::Say(Speech {
+            text: words,
+            lang,
+            tone,
+            loud,
+        })) => text(env, &format!("say\n{lang}\n{tone}\n{loud}\n{words}")),
+    }
+}
+
+/// Говорит ли голос сейчас и нашёлся ли в телефоне язык игрока.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_hearVoice(
+    _: Java,
+    _: Java,
+    busy: u8,
+    missing: u8,
+) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.hear_voice(Report {
+                is_busy: busy != 0,
+                is_missing: missing != 0,
+            });
         }
     });
 }

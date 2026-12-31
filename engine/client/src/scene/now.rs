@@ -414,6 +414,7 @@ impl Scene {
             .card_area()
             .is_some_and(|area| holds(grow(area, slop), at));
         if hit {
+            self.read_card_again();
             self.follow_card();
         }
         hit
