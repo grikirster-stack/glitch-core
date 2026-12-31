@@ -327,22 +327,27 @@ impl GameWorld {
         thing.map(|(thing, place)| target(Deed::Handle(thing), place))
     }
 
-    /// Вещь комнаты, к которой ведёт карточка «Сейчас», если лапа до неё достаёт: линза, а в готовом котолёте —
-    /// красная кнопка. Вещи стоят вплотную, и E досталась бы креслу. В Godot ей достаётся ближняя.
+    /// Вещь комнаты, к которой ведёт карточка «Сейчас», если лапа до неё достаёт: линза, находка задания дня, а в
+    /// готовом котолёте — красная кнопка. Вещи стоят вплотную, и E досталась бы креслу. В Godot ей достаётся ближняя.
     pub(super) fn called_thing(&self, room: &Room) -> Option<(Thing, Vec2)> {
         if self.bell_only {
             return None;
         }
-        let at_hand = |is_wanted: fn(Fixture) -> bool| {
+        let at_hand = |is_wanted: &dyn Fn(Fixture) -> bool| {
             let found = room.find(is_wanted);
             found.filter(|(thing, _)| room.reaches(self.hero.position, thing))
         };
-        let lens = at_hand(|kind| matches!(kind, Fixture::Map | Fixture::Telescope));
+        let lens = at_hand(&|kind| matches!(kind, Fixture::Map | Fixture::Telescope));
+        let daily = || {
+            self.daily_fixture()
+                .and_then(|wanted| at_hand(&|kind| kind == wanted))
+        };
         let button = || {
             let is_ready = || self.voyage.countdown.is_none() && self.launch_hitch().is_none();
-            at_hand(|kind| kind == Fixture::Button).filter(|_| is_ready())
+            at_hand(&|kind| kind == Fixture::Button).filter(|_| is_ready())
         };
-        lens.filter(|_| self.calls_to_lens()).or_else(button)
+        let lens = lens.filter(|_| self.calls_to_lens());
+        lens.or_else(daily).or_else(button)
     }
 
     /// Где в этой комнате стоит такая вещь. В Godot карточка и изнутри показывает на дверь.
@@ -352,7 +357,7 @@ impl GameWorld {
     }
 
     /// На что показали в комнате и достаёт ли туда лапа. Вещи стоят вплотную, и из двух под пальцем это та, чья
-    /// середина ближе. А хозяин стоит перед ними.
+    /// середина ближе. Хозяин стоит перед ними, но не перед той, к которой ведёт карточка.
     fn shown_in_room(&self, room: &Room, at: Vec2) -> Option<(Target, bool)> {
         let hero = self.hero.position;
         let aside = |place: Vec2, width: i32| {
@@ -360,6 +365,13 @@ impl GameWorld {
             let is_under = frame_of(width).contains(spot.x, spot.y);
             is_under.then_some(spot.x.abs())
         };
+        let called = self.called_thing(room).filter(|(thing, place)| {
+            let half = f64::from(thing.width) * TILE * 0.5;
+            aside(*place, thing.width).is_some_and(|away| f64::from(away) <= half)
+        });
+        if let Some((thing, place)) = called {
+            return Some((target(Deed::Handle(thing), place), true));
+        }
         let host = self.host().map(|npc| self.villagers[npc].body.at);
         if let Some(place) = host.filter(|&place| aside(place, 1).is_some()) {
             return Some((target(Deed::Talk, place), self.talker().is_some()));

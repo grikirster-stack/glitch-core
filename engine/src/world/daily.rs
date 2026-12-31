@@ -111,6 +111,12 @@ impl GameWorld {
         }
     }
 
+    /// Задание дня, которое ещё ждёт, и сколько в нём сделано.
+    pub(super) fn open_task(&self) -> Option<(&'static Task, u32)> {
+        let task = self.daily_task().filter(|_| !self.is_task_done())?;
+        Some((task, self.task_score(task) as u32))
+    }
+
     /// Ждёт ли этого задание дня.
     pub(super) fn awaits(&self, goal: Goal) -> bool {
         let task = self.daily_task().filter(|_| !self.is_task_done());
