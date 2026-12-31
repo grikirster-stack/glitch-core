@@ -8,10 +8,10 @@ use mur_glitch_core::{
     inventory::Stack,
     legacy_save::LegacySave,
     skills::Skills,
-    terrain::Biome,
+    terrain::{Biome, Lands},
     world::{
-        work::Deal, Bot, Command, FairAct, FairRule, GameWorld, Input, Notice, Outcome as Reply,
-        Player, Slot, Work, STEP,
+        work::Deal, Bot, Command, FairAct, FairRule, GameWorld, Guest, Input, Notice,
+        Outcome as Reply, Player, Purse, Slot, Sower, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -191,6 +191,36 @@ fn two_rounds_win_a_flag_and_surrender_gives_it_away() {
         (Phase::Free, Some(Outcome::Lost))
     );
     assert_eq!(world.fair.yard(MERCHANT).unwrap().flags, 1);
+}
+
+/// Имя друга приходит по сети и бывает пустым. На ярмарке он «Игрок», как в меню: обезьянка услышала « вызывает тебя на
+/// вражду!» без имени.
+#[test]
+fn a_friend_without_a_name_is_called_a_player() {
+    let mut world = joined();
+    let own = mine(&world).id;
+    world.join(Guest {
+        uid: 77,
+        player: PLAYER,
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        laurels: [0; 5],
+        sower: Sower::default(),
+        look: None,
+        sewn: Default::default(),
+    });
+    let mut said = Vec::new();
+    for act in [FairAct::Join, FairAct::Invite(own)] {
+        world.pass_turn(1);
+        attend(&mut world, act).expect("друг вступил и вызвал");
+        world.share_turn();
+        world.pass_turn(0);
+        said.append(&mut world.said);
+        world.share_turn();
+    }
+    let call = "Игрок вызывает тебя на вражду!";
+    assert!(said.iter().any(|line| line.starts_with(call)), "{said:?}");
 }
 
 #[test]
