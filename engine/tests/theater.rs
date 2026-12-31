@@ -668,3 +668,37 @@ fn a_calm_theater_stands_still() {
         assert_eq!(drawn(scene, 0.2), drawn(scene, 3.1), "{scene:?}");
     }
 }
+
+/// Карточка ведёт на свободное место с краю, а не к мачте: посередине котик заслонил бы кукол. Остановился — сел вместе
+/// с котятами, пошёл — встал, а досмотрел — тоже встал.
+#[test]
+fn a_cat_sits_beside_the_guests_and_hides_nobody() {
+    let mut yard = Yard::new(7, false);
+    yard.live(1.);
+    let goal = yard.world.now(false).unwrap().at.unwrap();
+    let root = yard.site().root();
+    let away = goal.x() - root.x();
+    assert!(
+        (away - MIDDLE).abs() > HALF + 16.,
+        "рамка перед сценой: {away}"
+    );
+    let sits = |yard: &Yard| yard.world.sits_at_show(&yard.world.hero) == Some(1);
+
+    yard.world.hero.teleport(goal);
+    yard.live(0.5);
+    assert!(yard.world.afar.theater.is_on() && sits(&yard));
+    // Гости сели рядом, но не на него.
+    yard.live(4.);
+    let guests = yard.world.theater_guests();
+    let near = guests.map(|guest| (guest.at.x() - yard.world.hero.position.x()).abs());
+    assert!(near.fold(f64::INFINITY, f64::min) > 10.);
+
+    let mut walks = Input::default();
+    walks.keys.left = true;
+    (0..10).for_each(|_| yard.play(walks));
+    assert!(!sits(&yard), "идёт — не сидит");
+    yard.live(1.);
+    assert!(sits(&yard));
+    yard.watch();
+    assert!(!sits(&yard), "сказка кончилась");
+}
