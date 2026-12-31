@@ -111,11 +111,10 @@ impl GameWorld {
         }
     }
 
-    /// Задание дня, которое ещё ждёт, и сколько в нём сделано. В краю, где его не выполнить, его нет.
+    /// Задание дня, которое ещё ждёт, и сколько в нём сделано.
     pub(super) fn open_task(&self) -> Option<(&'static Task, u32)> {
         let task = self.daily_task().filter(|_| !self.is_task_done())?;
-        let have = self.task_score(task) as u32;
-        self.can_do(task.goal).then_some((task, have))
+        Some((task, self.task_score(task) as u32))
     }
 
     /// Ждёт ли этого задание дня.
