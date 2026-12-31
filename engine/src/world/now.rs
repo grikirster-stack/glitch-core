@@ -16,17 +16,19 @@ mod light;
 mod make;
 mod ore;
 mod signal;
+mod spot;
 mod star;
 mod store;
 
 pub use calls::Calls;
 pub use farm::StoryAct;
-pub use guide::{Help, ScreenNotes};
+pub use guide::{Help, ScreenNotes, WORKSHOP_DONE};
 
 use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{
     body::{cell_of, center},
     catalog::{Item, Machine as Kind},
+    drops::MAGNET,
     inventory::Stack,
     math::Vec2,
     sort,
@@ -38,6 +40,8 @@ use alloc::{format, string::String, vec::Vec};
 const WORDS: usize = 6;
 /// С этих слов начинаются дела, для которых вещь с рисунка берут в лапу.
 const PUTS: [&str; 4] = ["Поставь ", "Посади ", "Положи ", "Закрой "];
+/// А с этих — те, ради которых вещь с рисунка добывают.
+const GATHERS: [&str; 3] = ["Собери ", "Добудь ", "Накопай "];
 /// После гибели карточка столько секунд ведёт к мешку. Он лежит не дальше стольких точек от места
 /// гибели: мог упасть в шахту.
 const SACK: f64 = 300.0;
@@ -46,6 +50,8 @@ const FAR: f64 = 60.0 * 16.0;
 const NEAR: f64 = 3.0 * 16.0;
 /// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек.
 const GROUND: f64 = 24.0 * 16.0;
+/// Ближе стольких точек к краю магнита вещь ещё может прилететь сама.
+const MISSED: f64 = 4.0;
 
 /// За недостающим своим сундуком карточка ведёт не дальше стольких клеток, а за частью от десяти
 /// штук — только к ближнему: ради трёх камней через весь мир не ходят.
@@ -198,7 +204,7 @@ impl GameWorld {
                 None => self.signal_card(),
             },
         };
-        Some(self.short(card))
+        Some(self.short(self.pick_up_first(card)))
     }
 
     /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему. Точка между словами — не слово:
@@ -211,10 +217,21 @@ impl GameWorld {
         });
         // Глава сама знает, что нужно лапе: «Закрой ставню кузницы» — не про фонарь с рисунка.
         let puts = !self.is_story() && PUTS.iter().any(|word| card.text.starts_with(word));
+        // Просят поставить — рамка там, где вещь встанет. Урок мастерской и свою вещь, и место назвал сам, а сверки с
+        // Godot ждут саму постройку.
+        let puts_here = puts && card.paw.is_none() && card.text.starts_with(PUTS[0]);
+        let at = card.at.map(|at| {
+            let step = self.step_to(at);
+            if puts_here && !self.bell_only && step == at {
+                self.spot_for(at, card.icon)
+            } else {
+                step
+            }
+        });
         let paw = card.paw.or(puts.then_some(card.icon));
         Card {
             text: words.collect::<Vec<_>>().join(" "),
-            at: card.at.map(|at| self.step_to(at)),
+            at,
             paw: paw.filter(|&item| item != Item::NONE && self.bag.count_of(item) > 0),
             ..card
         }
@@ -388,6 +405,23 @@ impl GameWorld {
             ("Освободи место в рюкзаке", detail)
         };
         best.map(|(at, item)| Card::new(text, item, Some(at)).told(detail))
+    }
+
+    /// Нужное уже добыто и лежит рядом, но дальше, чем дотянется магнит: сперва поднять его, а не бежать за новым.
+    fn pick_up_first(&self, card: Card) -> Card {
+        let gathers = GATHERS.iter().any(|word| card.text.starts_with(word));
+        if !gathers || self.bell_only || self.bag.is_full() {
+            return card;
+        }
+        let near = MAGNET * self.traits.magnet + MISSED;
+        let lost = self.lost(card.icon).filter(|lost| {
+            let away = lost.at.map(|at| at.distance_to(self.hero.position));
+            away.is_some_and(|away| away > near)
+        });
+        match lost {
+            Some(lost) => card.after(lost),
+            None => card,
+        }
     }
 
     /// Вещь лежит на земле, потому что в рюкзаке ей нет места.

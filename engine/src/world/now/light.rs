@@ -377,7 +377,7 @@ impl GameWorld {
     }
 
     /// Ближайший к грядке коллектор, чей луч до неё достанет.
-    fn near_collector(&self, bed: usize) -> Option<usize> {
+    pub(super) fn near_collector(&self, bed: usize) -> Option<usize> {
         let bed = self.buildings[bed].cell;
         let all = self.buildings.iter().enumerate();
         let away = all.filter(|(_, building)| building.kind == Kind::Collector);
