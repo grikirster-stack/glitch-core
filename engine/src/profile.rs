@@ -69,6 +69,8 @@ pub struct Profile {
 
     /// «Меньше глитча и мерцания».
     pub less_glitch: bool,
+    /// Читать ли историю вслух голосом системы. У версии на Godot такой настройки нет.
+    pub aloud: bool,
     /// Ноль — размер интерфейса не выбирали.
     pub ui_scale: f64,
     /// 6 или 10 ячеек. Ноль — не выбирали.
@@ -274,6 +276,7 @@ impl Profile {
             hidden: players("access", "hidden"),
 
             less_glitch: flag("access", "less_glitch", false),
+            aloud: flag("access", "aloud", false),
             ui_scale: number("access", "ui_scale").unwrap_or(0.0).max(0.0),
             hotbar: match int("access", "hotbar") {
                 Some(1..8) => 6,

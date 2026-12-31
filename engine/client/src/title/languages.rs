@@ -160,6 +160,13 @@ fn every_menu_button_holds_its_words_in_every_language() {
             let words = lang.text(key);
             assert!(text::width(words, 1) <= wide - 6, "{code}: {words}");
         }
+        // У «Вслух» слева от слов ещё и динамик.
+        let (_, (_, _, wide, _)) = ITEMS.into_iter().find(|item| item.0 == Aloud).unwrap();
+        for words in ["Вслух: да", "Вслух: нет"] {
+            let words = lang.shown(words);
+            assert!(!russian(&words), "{code}: {words}");
+            assert!(text::width(&words, 1) + 12 <= wide - 6, "{code}: {words}");
+        }
         let (_, (_, _, wide, _)) = ITEMS.into_iter().find(|item| item.0 == Language).unwrap();
         let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());
         let short = format!("Language: {}", lang.name());

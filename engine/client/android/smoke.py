@@ -343,6 +343,23 @@ def test(adb):
     # После перезапуска без сохранений кнопка «Миры» открывает первый край.
     offset = len(events())
     open_menu()
+    # «Настройки», «Читать вслух»: голос телефона заводится и отвечает, знает ли он язык игрока. Какие голоса стоят на
+    # эмуляторе, решает не игра, поэтому договорил ли он, только записываем.
+    press(62, y=279)
+    press(130, y=324)
+    deadline = time.monotonic() + 40
+    while True:
+        voice = [line for line in events()[offset:] if line.startswith("VOICE ")]
+        if voice == ["VOICE none"] or len(voice) > 1:
+            break
+        check(time.monotonic() < deadline, f"Голос телефона не отозвался: {voice}")
+        time.sleep(0.3)
+    print(voice, "договорил:", find("VOICE done", 10), flush=True)
+    settings = ConfigParser(interpolation=None)
+    settings.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+    check(settings.get("access", "aloud", fallback=None) == "true", "«Читать вслух» не запомнилось")
+    press(130, y=324)
+    check(back().get("menu") == 1, "«Назад» не закрыло «Настройки»")
     # «Играть вместе»: правила, потом код друга. Копировать ещё нечего, и «Вставить» код не меняет.
     press(390, y=322)
     press(150, y=329)
@@ -609,7 +626,8 @@ def test(adb):
     pad("menu")
     leave()
     press(62, y=279)
-    press(60, y=324)
+    # Слева от «Звать на телефон» — «Читать вслух».
+    press(260, y=324)
     check(wait("BELL") == "ask", "Выключатель зова не спросил про уведомления")
     memory = ConfigParser(interpolation=None)
     memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))

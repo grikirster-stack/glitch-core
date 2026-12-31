@@ -4,11 +4,11 @@
 use super::{middle, Card};
 use crate::{
     catalog::{Item, Tile},
-    cradle::{toy, voice},
-    echo::song::SCALE,
+    cradle::{toy, voice, words::namesake},
+    echo::song::{step_of, SCALE},
     world::{GameWorld, Host},
 };
-use alloc::vec::Vec;
+use alloc::{format, vec::Vec};
 
 pub(super) const TITLE: &str = "Новый мир";
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
@@ -85,19 +85,46 @@ impl GameWorld {
         let away = |x: i32| (x - self.land.camp.x).abs();
         let (isle, _) = nameless.min_by_key(|(isle, _)| away(isle.cell.x))?;
         let slots = isle.slots();
-        let is_empty =
-            |slot: &&crate::worldgen::Cell| voice(Tile(self.cells.tile(slot.x, slot.y))).is_none();
-        let free = slots.iter().find(is_empty).unwrap_or(&slots[0]);
-        let sung = slots.len() - slots.iter().filter(is_empty).count();
-        let mut toys = (0..SCALE.len()).map(toy);
-        let paw = toys.find(|&toy| self.bag.count_of(toy) > 0);
-        let icon = paw.unwrap_or(toy(0));
-        let card = Card::new("Дай имя месту", icon, Some(middle(*free)));
-        let card = card.told("Залезь по лиане и поставь на камень два поющих кубика");
-        Some(Card {
+        let cubes = slots.map(|slot| voice(Tile(self.cells.tile(slot.x, slot.y))));
+        let laid = cubes.iter().flatten().count() as u32;
+        let free = cubes.iter().position(Option::is_none);
+        // Имя придумывает котик: кубик, который он взял сам, и встанет. Другой — только если с этим вышел бы тёзка.
+        let is_new = |seat: &usize| {
+            let mut cubes = cubes;
+            if let Some(free) = free {
+                cubes[free] = Some(SCALE[*seat]);
+            }
+            let sung: Vec<u8> = cubes.into_iter().map_while(|cube| cube).collect();
+            cradle.namesake(&sung).is_none()
+        };
+        let toys = (0..SCALE.len()).filter(|&seat| self.bag.count_of(toy(seat)) > 0);
+        let held = self.bag.selected_stack().item;
+        let own = toys.clone().filter(|&seat| toy(seat) == held);
+        let paw = own.chain(toys).find(is_new).map(toy);
+        let last = cubes[cubes.len() - 1].and_then(step_of);
+        let icon = paw.or(last.map(toy)).unwrap_or(toy(0));
+        let at = slots[free.unwrap_or(slots.len() - 1)];
+        let card = Card {
             counter: "Кубики",
             paw,
-            ..card.counted(sung.min(2) as u32, 2)
-        })
+            ..Card::new("Дай имя месту", icon, Some(middle(at)))
+        };
+        let Some(other) = cradle.namesake(&self.plate(isle)) else {
+            let card = card.told("Залезь по лиане и поставь на камень два поющих кубика");
+            return Some(card.counted(laid.min(2), 2));
+        };
+        let why = namesake(&cradle.places()[other]);
+        let (text, how) = match free {
+            Some(_) => (
+                "Поставь третий кубик",
+                "С другим голосом — и выйдет новое имя",
+            ),
+            None => ("Сломай крайний кубик", "И поставь вместо него другой"),
+        };
+        let card = Card {
+            text: text.into(),
+            ..card.told(format!("{how} · {why}"))
+        };
+        Some(card.counted(laid, slots.len() as u32))
     }
 }

@@ -127,8 +127,8 @@ fn the_card_asks_once_and_the_settings_change_the_answer() {
     trip.app.calls = Some(Calls::open(&trip.app));
     trip.app.leave();
     trip.tap(SETTINGS);
-    // Кнопка «Звать на телефон» — в нижнем ряду слева.
-    trip.tap((60, 324));
+    // Кнопка «Звать на телефон» — в нижнем ряду, между «Читать вслух» и «Назад».
+    trip.tap((260, 324));
     assert_eq!(trip.app.is_called(), Some(true));
     assert_eq!(trip.app.asks_bell(), Some(Errand::Ask));
     // Телефон запретил — выключатель честно говорит «нет».
