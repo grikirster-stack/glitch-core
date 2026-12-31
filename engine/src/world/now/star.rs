@@ -156,18 +156,19 @@ impl GameWorld {
         }
     }
 
-    /// Из чего крыша: из брёвен, а нет их — из любого твёрдого блока, что есть с собой.
+    /// Из чего крыша: из твёрдого блока, который котик взял в лапу, а в лапе другое — из брёвен. Нет и их — из любого
+    /// такого блока, что есть с собой.
     fn roof_block(&self) -> Option<Item> {
         let is_solid = |item: Item| {
             let place = self.catalog.item(item).place;
             matches!(place, Place::Tile(tile) if self.catalog.tile(tile).solid)
         };
+        let own = Some(self.bag.selected_stack()).filter(|slot| !slot.is_empty());
+        let own = own.map(|slot| slot.item).filter(|&item| is_solid(item));
+        let log = Some(Item::LOG).filter(|&log| self.bag.count_of(log) > 0);
         let slots = self.bag.slots.iter().filter(|slot| !slot.is_empty());
         let mut blocks = slots.map(|slot| slot.item).filter(|&item| is_solid(item));
-        if self.bag.count_of(Item::LOG) > 0 {
-            return Some(Item::LOG);
-        }
-        blocks.next()
+        own.or(log).or_else(|| blocks.next())
     }
 
     /// Есть ли с собой то, чего он ждёт.
