@@ -2,7 +2,7 @@
 use super::*;
 use crate::{scene::Trip, screen::Device, tr::Lang, worlds, Action};
 use mur_glitch_core::{
-    aerial::{case_talks, Line, CALLS, CASE_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
+    aerial::{case_talks, Line, CALLS, CASE_TALKS, MURRA_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
     canvas::Draw,
     catalog::balance::DUSK_START,
     terrain::Biome,
@@ -120,7 +120,7 @@ fn lights_do_not_shine_through_the_fog() {
 #[test]
 fn every_line_speaks_every_language() {
     let skits = SKITS.into_iter().chain(STAR_TALKS).chain(CALLS);
-    let lines = skits.chain(case_talks()).flatten();
+    let lines = skits.chain(case_talks()).chain(MURRA_TALKS).flatten();
     let words = lines.map(|line| line.words);
     for key in words.chain([NAMES, TIM_NAME, KIR_NAME]) {
         for code in LANGUAGES {

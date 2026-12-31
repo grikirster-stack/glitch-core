@@ -202,6 +202,7 @@ impl GameWorld {
             Page::Letter { land, .. } if self.diary.is_whole(land) => {
                 let title = letter_title(land);
                 self.note_thing(["letter", "", title], 1);
+                self.await_stretch();
                 // Во вселенной его сложили друзья в том краю, и в окно оно не залетало.
                 if self.letter_land() == Some(land) || self.is_universe {
                     format!("{title} — сложено! Прочитай в журнале (J)")
