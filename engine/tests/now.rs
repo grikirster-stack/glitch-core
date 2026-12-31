@@ -719,8 +719,26 @@ fn a_land_without_trees_waits_for_new_ones() {
     assert_eq!((wait.detail.as_str(), wait.at), (how, None));
     give(&mut world, Item::SEED_PALM, 1);
     let plant = card(&mut world);
-    assert_eq!(plant.detail, "Деревьев не осталось · Посади семечко");
-    // Росток уже взошёл: ждут у него.
+    let palm = Item::SEED_PALM;
+    assert_eq!(
+        (plant.text.as_str(), plant.paw),
+        ("Посади семечко", Some(palm))
+    );
+    // Пальме нужен песок: рамка стоит там, где она взойдёт, а двор под котолёт не занимает.
+    let (x, y) = cell_of(plant.at.unwrap());
+    assert!((x - world.land.camp.x).abs() > 20);
+    world.fulfil(Command::Grab(palm));
+    assert_eq!(world.sow_held(Cell { x, y }), Ok(()));
+    // Росток взошёл: ждут у него.
+    let wait = card(&mut world);
+    assert!(
+        wait.detail.ends_with("Дерево ещё растёт · Подожди рядом"),
+        "{}",
+        wait.detail
+    );
+    for plant in &mut world.plants {
+        plant.alive &= !plant.kind.is_tree();
+    }
     let mut plants = world.plants.iter();
     let sapling = plants
         .position(|plant| plant.kind.is_tree() && !plant.anchor)
