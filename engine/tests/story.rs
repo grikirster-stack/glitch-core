@@ -18,8 +18,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::Biome,
     world::{
-        Bud, Card, Command, Crossing, GameWorld, Guest, Input, KnockStage, Memo, Outcome, Player,
-        StoryStep, Turn, Work, STEP,
+        save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Input, KnockStage, Memo,
+        Outcome, Park, Player, StoryStep, Turn, Work, STEP,
     },
     worldgen::Cell,
     yard,
@@ -31,6 +31,8 @@ const PLAYER: Player = Player {
     auto_step: false,
 };
 const NICK: &str = "Мура";
+/// Номер её профиля.
+const ME: i64 = 77;
 const MORNING: f64 = 0.3;
 /// Через столько секунд карточка зовёт к истории, а позвала — столько же и ведёт.
 const MINUTE: f64 = 61.;
@@ -65,6 +67,8 @@ struct Walk {
     who: usize,
     /// Закрывать игру после каждого дела и открывать её снова.
     reopens: bool,
+    /// После каждого дела увозить игру на сервер, а оттуда — домой.
+    moves: bool,
     asked: Vec<String>,
     said: Vec<String>,
     /// Какие шаги истории увидит «Запись прогона»: каждый новый, по порядку.
@@ -92,6 +96,7 @@ impl Walk {
             lands: Vec::new(),
             who: 0,
             reopens,
+            moves: false,
             asked: Vec::new(),
             said: Vec::new(),
             steps: Vec::new(),
@@ -104,7 +109,7 @@ impl Walk {
     fn visiting(reopens: bool) -> Self {
         let mut walk = Self::new(reopens);
         let friend = Guest {
-            uid: 77,
+            uid: ME,
             ..walk.world.guest()
         };
         walk.world.sower.nick = "Пушок".into();
@@ -117,7 +122,7 @@ impl Walk {
     fn served(land: Biome) -> Self {
         let mut walk = Self::begin(land, false);
         let mut me = walk.world.guest();
-        me.uid = 77;
+        me.uid = ME;
         walk.world.open_to_guests(Mode::Text);
         walk.who = walk.world.join(me);
         walk.live(0.5);
@@ -277,7 +282,48 @@ impl Walk {
             if self.reopens {
                 self.reopen(&[]);
             }
+            if self.moves {
+                self.move_house();
+            }
         }
+    }
+
+    /// Из дома — на сервер, где котолёт возит во все края, а с сервера — домой. Остальные края едут в том же файле.
+    fn move_house(&mut self) {
+        let mut me = self.world.guest();
+        me.uid = ME;
+        let open = |data| GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+        if self.world.is_served() {
+            self.world.part(ME);
+            let mut data = self.world.save();
+            let lands = self.lands.drain(..).map(|land| Park {
+                id: land.harbour().id(),
+                file: encode(&land.save()),
+                left: 0,
+            });
+            Park::stow(lands, &mut data);
+            self.world = open(data);
+            assert!(self.world.settle_home(ME));
+            self.who = 0;
+        } else {
+            let mut world = open(self.world.save());
+            assert!(world.await_settler(0));
+            world.open_to_guests(Mode::Text);
+            world.join_universe();
+            for park in world.take_parks() {
+                let port = park.port().unwrap();
+                if port != world.harbour() {
+                    let land = world.open_land(port, Some(&park.file));
+                    self.lands.push(land.unwrap());
+                }
+            }
+            self.who = world.join(me);
+            world.pass_turn(self.who);
+            assert!(!world.awaits_settler());
+            self.world = world;
+        }
+        self.world.take_memos();
+        self.world.sower.nick = NICK.into();
     }
 
     /// Закрыть игру и открыть её снова. Письма этих краёв котик за это время сложил.
@@ -803,6 +849,29 @@ fn the_card_leads_there_when_every_step_is_a_new_sitting() {
     assert!(walk.has("Вся Первая семёрка на связи! А котёнок пока только повторяет."));
     walk.teach();
     walk.finish();
+}
+
+/// Мир возят на сервер и обратно после каждого дела. История идёт с того же места, и каждый раз котик в ней тот же.
+#[test]
+fn the_story_moves_to_a_server_and_back_with_its_cat() {
+    let mut walk = Walk::new(false);
+    walk.moves = true;
+    walk.give(Item::BUTTON, 5);
+    walk.meet();
+    walk.teach();
+    walk.prepare();
+    walk.collect(&Biome::ALL[1..3]);
+    assert!(walk.has("На перекличке 2 из 7!"));
+    walk.moves = false;
+    if walk.world.is_served() {
+        walk.move_house();
+    }
+    walk.reopen(&Biome::ALL[3..]);
+    walk.moves = true;
+    walk.follow();
+    walk.finish();
+    assert_eq!(walk.world.bag.count_of(Item::BUTTON), 5);
+    assert!(walk.asked.len() > 30, "{}", walk.asked.len());
 }
 
 /// К первому подарку карточка ведёт сама: лента говорит «загляни», и карточка в ту же секунду тоже. Котик взял росток —

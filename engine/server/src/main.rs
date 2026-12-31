@@ -87,6 +87,9 @@ fn raise(
         (None, None) => None,
     };
     let is_new = saved.is_none();
+    let is_moved = saved
+        .as_ref()
+        .is_some_and(|(_, path)| *path != vault.path());
     let (mut world, since, alive) = match saved {
         Some(((mut save, since), path)) => {
             say!("СЕРВЕР: продолжаю мир из {}", path.display());
@@ -138,6 +141,12 @@ fn raise(
         say!("СЕРВЕР: мир держит сосед {}", charter.name);
     }
     world.unix = now;
+    if is_moved {
+        world.await_settler(since);
+    }
+    if world.awaits_settler() {
+        say!("СЕРВЕР: рюкзак и двор из файла ждут хозяина мира — первого, кто войдёт и кого мир ещё не знает");
+    }
     world.title.clone_from(&flags.title);
     // Кошелька у сторожа нет, а номер игры нужен всем: по нему рыбок не платят дважды.
     world.take_purse(Purse::default(), (lot() >> 1) as i64);
@@ -286,6 +295,14 @@ fn run(args: Vec<String>) -> Result<(), String> {
         say!("ВСЕЛЕННАЯ: края — «{}»", lands.join("», «"));
         for land in hall.lands_mut() {
             is_changed |= settle_owners(land, flags.farm_lapse, stood);
+        }
+    } else {
+        let closed = hall.closed_lands();
+        if !closed.is_empty() {
+            say!(
+                "СЕРВЕР: в файле ждут ещё края — «{}». Котолёт возит туда с --universe",
+                closed.join("», «")
+            );
         }
     }
     // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.
@@ -469,6 +486,9 @@ fn tell(news: &News, hall: &Hall, flags: &Flags) -> Option<String> {
         News::Opened(envelope) => format!("СОЗВЕЗДИЕ: {}", envelope.journal()?),
         News::Freed(who, count) => {
             format!("СЕРВЕР: {}", farms::freed(who, *count, flags.farm_lapse))
+        }
+        News::Settled(nick) => {
+            format!("СЕРВЕР: вошёл хозяин мира, {nick}: рюкзак и двор из файла теперь за ним")
         }
         News::Universe(line) => format!("ВСЕЛЕННАЯ: {line}"),
         News::Save(_) | News::Heard(..) | News::Asks(..) => return None,

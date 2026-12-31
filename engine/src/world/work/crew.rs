@@ -95,6 +95,13 @@ impl Crew {
         self.queue(owner).len()
     }
 
+    /// Кто ждал хозяина `from`, ждёт теперь хозяина `to`.
+    pub(in crate::world) fn make_over(&mut self, from: i64, to: i64) {
+        while let Some(worker) = self.pop(from) {
+            self.push(to, worker);
+        }
+    }
+
     fn queue(&self, owner: i64) -> &[Worker] {
         let found = self.waiting.iter().find(|(uid, _)| *uid == owner);
         found.map_or(&[], |(_, workers)| workers)

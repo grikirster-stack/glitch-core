@@ -903,6 +903,7 @@ impl Scene {
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
+        self.world.draw_new_year(&mut shine, self.less_glitch);
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
         self.draw_guest_lights(&mut shine, frame);

@@ -8,7 +8,7 @@ use crate::{
     drops::MAGNET,
     inventory::Stack,
     paws::Event,
-    world::{Chest, GameWorld},
+    world::{guests::moving::change, Chest, GameWorld},
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -54,6 +54,19 @@ fn debts(book: &Book, uid: i64) -> Counts {
 }
 
 impl Keeper {
+    /// Что он числил за котиком `from`, теперь за котиком `to`.
+    pub(in crate::world) fn make_over(&mut self, from: i64, to: i64) {
+        for book in [&mut self.finds_of, &mut self.back, &mut self.lent] {
+            for (item, count) in debts(book, from) {
+                repay(book, from, item, count);
+                owe(book, to, item, count);
+            }
+        }
+        for (_, uid, _) in &mut self.placed {
+            change(uid, from, to);
+        }
+    }
+
     /// Чужой блок снят с его постройки. Кто его поставил, известно — вещь числится за ним, а нет — это находка соседа.
     pub(super) fn keep_find(&mut self, cell: Cell, have: Tile, find: Item) {
         if find == Item::NONE {

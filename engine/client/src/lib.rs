@@ -203,6 +203,7 @@ pub struct App {
     clerk: worlds::Clerk,
     slip: Option<keep::Slip>,
     due: keep::Due,
+    jots: Vec<keep::Jot>,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     pending_show: mur_glitch_core::atelier::show::Score,
@@ -272,6 +273,8 @@ pub struct App {
     lights: atlas::Lights,
     /// Начинать ли новую игру с общего плана двора. Проверкам нужен сразу обычный кадр.
     shows_yard: bool,
+    /// Праздновать ли Новый год по часам устройства. Проверки в праздник не должны отличаться от будней.
+    holidays: bool,
     /// На сколько секунд местные часы впереди гринвичских.
     zone: i64,
 }
@@ -335,6 +338,7 @@ impl App {
             clerk: worlds::Clerk::default(),
             slip: None,
             due: keep::Due::default(),
+            jots: Vec::new(),
             pending_colors: None,
             pending_show: Default::default(),
             scene: None,
@@ -376,6 +380,7 @@ impl App {
             front: RefCell::default(),
             lights: Default::default(),
             shows_yard: !gate && !cfg!(test),
+            holidays: !cfg!(test),
             zone: 0,
         })
     }
@@ -1037,23 +1042,18 @@ impl App {
     /// Новый край в книге рецептов и новая птица в альбоме записываются сразу. Профиль версии на
     /// Godot мы не трогаем, они лежат рядом с настройками этой.
     fn keep_albums(&mut self) {
-        let Some(scene) = &mut self.scene else { return };
+        let Some(scene) = &self.scene else { return };
         let (book, album) = (scene.world().book, scene.world().album);
-        let mut is_kept = true;
-        for (section, lands, known) in [
-            ("brews", book, &mut self.profile.book),
-            ("birds", album, &mut self.profile.album),
-        ] {
-            for land in Biome::ALL.into_iter().filter(|&land| lands.has(land)) {
-                if !known.has(land) {
-                    known.note(land);
-                    let written = worlds::set(&self.worlds, section, land.id(), true.into());
-                    is_kept &= written.is_ok();
-                }
+        let sorry = "Альбом не записался";
+        for land in Biome::ALL {
+            if book.has(land) && !self.profile.book.has(land) {
+                self.profile.book.note(land);
+                self.jot("brews", land.id(), true.into(), sorry);
             }
-        }
-        if !is_kept {
-            scene.say("Альбом не записался");
+            if album.has(land) && !self.profile.album.has(land) {
+                self.profile.album.note(land);
+                self.jot("birds", land.id(), true.into(), sorry);
+            }
         }
     }
 
@@ -1062,35 +1062,35 @@ impl App {
         let zoom = self.scene.as_mut().and_then(|scene| scene.zoom_to_keep());
         if let Some(zoom) = zoom {
             self.profile.zoom = zoom;
-            let _ = worlds::set(&self.worlds, "view", "zoom", Variant::Float(zoom));
+            self.jot("view", "zoom", Variant::Float(zoom), "");
         }
     }
 
     /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
     fn keep_cards(&mut self) {
-        let Some(scene) = &mut self.scene else { return };
-        let mut is_kept = true;
+        let Some(scene) = &self.scene else { return };
+        let sorry = "Карты, задачки и схемы не записались";
+        let (mut cards, mut schemes) = (None, None);
         if scene.cards != self.profile.cards {
             self.profile.cards.clone_from(&scene.cards);
-            let cards = scene.cards.iter().map(Card::save).collect();
-            let written = worlds::set(&self.worlds, "clockwork", "cards", cards);
-            is_kept &= written.is_ok();
-        }
-        for task in Task::ALL {
-            if scene.solved.has(task) && !self.profile.solved.has(task) {
-                self.profile.solved.insert(task);
-                let written = worlds::set(&self.worlds, "cat_tasks", task.key(), true.into());
-                is_kept &= written.is_ok();
-            }
+            cards = Some(scene.cards.iter().map(Card::save).collect());
         }
         if scene.own_schemes != self.profile.schemes {
             self.profile.schemes.clone_from(&scene.own_schemes);
-            let schemes = scene.own_schemes.iter().map(Scheme::save).collect();
-            let written = worlds::set(&self.worlds, "schemes", "mine", schemes);
-            is_kept &= written.is_ok();
+            schemes = Some(scene.own_schemes.iter().map(Scheme::save).collect());
         }
-        if !is_kept {
-            scene.say("Карты, задачки и схемы не записались");
+        let solved = scene.solved;
+        if let Some(cards) = cards {
+            self.jot("clockwork", "cards", cards, sorry);
+        }
+        if let Some(schemes) = schemes {
+            self.jot("schemes", "mine", schemes, sorry);
+        }
+        for task in Task::ALL {
+            if solved.has(task) && !self.profile.solved.has(task) {
+                self.profile.solved.insert(task);
+                self.jot("cat_tasks", task.key(), true.into(), sorry);
+            }
         }
     }
 
@@ -1103,11 +1103,9 @@ impl App {
         }
         self.profile.shifts.clone_from(shifts);
         let [first, recent] = shifts.save();
-        let written = worlds::set(&self.worlds, "fair", "first", first);
-        let written = written.and_then(|_| worlds::set(&self.worlds, "fair", "recent", recent));
-        if written.is_err() {
-            scene.say("Смена ярмарки не записалась");
-        }
+        let sorry = "Смена ярмарки не записалась";
+        self.jot("fair", "first", first, sorry);
+        self.jot("fair", "recent", recent, sorry);
     }
 
     fn pressed(&self, action: Action) -> bool {
@@ -1231,6 +1229,8 @@ impl App {
         let Ok((mut world, file)) = worlds::open_file(path, player, None) else {
             return false;
         };
+        // Мир погостил на сервере: рюкзак и двор там были за номером профиля.
+        world.settle_home(self.profile.uid);
         // Копируем проверенный файл до расчёта «Пока тебя не было». У одной жизни прежних копий нет.
         let is_kept = path.parent() == Some(&self.worlds) && worlds::is_own(path);
         if is_kept && world.one_life().is_none() {
@@ -1719,6 +1719,8 @@ impl App {
     /// Запомнить настройку в профиле и сразу её слушаться: из паузы и из главного меню. `false` — не
     /// записалась.
     fn set_setting(&mut self, section: &'static str, key: &'static str, value: Variant) -> bool {
+        // Профиль сейчас прочтут с диска заново: всё, что ждало записи, должно быть уже там.
+        self.settle();
         let written = worlds::set(&self.worlds, section, key, value).is_ok();
         if key == "less_glitch" && written {
             self.calm_at_start = false;
@@ -2863,6 +2865,9 @@ impl App {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
             scene.tell_time(worlds::unix_now());
+            if self.holidays {
+                scene.tell_date(self.today());
+            }
             // Зажатая клавиша — тоже игра.
             let is_held = self.keys.contains(&true) || !self.touches.is_empty();
             self.quiet = if is_held {
@@ -2887,14 +2892,13 @@ impl App {
                 self.keep_diary(&mut scene);
                 self.profile.light_threads |= scene.sewn.light;
                 if let Some(best) = scene.take_jump_record() {
-                    // Рекорд батута свой у каждого устройства, как в Godot. Не записался — не беда.
-                    let best_cells = Variant::Int(best.into());
-                    let _ = worlds::set(&self.worlds, "play", "trampoline_best", best_cells);
+                    // Рекорд батута свой у каждого устройства, как в Godot.
+                    self.jot("play", "trampoline_best", Variant::Int(best.into()), "");
                     self.profile.jump_best = best;
                 }
                 if let Some(grove) = scene.grove_news.take() {
                     // Своя роща видна и из миров на сервере. Не записалась — запишем, когда имена сменятся.
-                    let _ = worlds::set(&self.worlds, "story", "grove", grove.clone());
+                    self.jot("story", "grove", grove.clone(), "");
                     self.profile.grove =
                         mur_glitch_core::echo::song::Song::read(Some(&grove), false);
                     self.profile.grove_home = grove.flag("home", false);
@@ -2966,6 +2970,7 @@ impl App {
                 return self.land(world, visit, came);
             }
             self.keep_world();
+            self.keep_jots();
             self.meter.get_mut().stepped(elapsed_ms, start.elapsed());
             return;
         }

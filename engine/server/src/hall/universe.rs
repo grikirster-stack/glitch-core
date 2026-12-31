@@ -107,9 +107,18 @@ impl Hall {
             self.common.absorb(&room.world.common());
         }
         self.find_homes();
+        self.show_lobby();
         let mut lands: Vec<&GameWorld> = self.worlds().collect();
         lands.sort_by_key(|world| (world.is_star(), world.land.biome as u8));
         Ok(lands.into_iter().map(name).collect())
+    }
+
+    /// Как зовут края, которые остались в файле закрытыми: возит туда только вселенная.
+    pub fn closed_lands(&self) -> Vec<String> {
+        let home = self.world();
+        let ports = self.attic.iter().filter_map(Park::port);
+        let ports = ports.filter(|&port| port != home.harbour());
+        ports.map(|port| home.port_name(port)).collect()
     }
 
     /// Игру записали на звезде, а новички начинают дома.
@@ -121,6 +130,14 @@ impl Hall {
             self.rooms.swap(0, land);
             self.host.describe(&self.rooms[0].world);
         }
+    }
+
+    /// Рюкзак хозяина, который привёз игру из дома, ждёт там, где её записали, хотя бы и на звезде. Пока он не пришёл,
+    /// новички начинают оттуда: он — первый из них.
+    pub(super) fn show_lobby(&mut self) {
+        let mut rooms = self.rooms.iter();
+        let lobby = rooms.position(|room| room.world.keeps_settler());
+        self.host.set_lobby(lobby.unwrap_or(0));
     }
 
     fn add_room(&mut self, world: GameWorld, since: i64) -> usize {

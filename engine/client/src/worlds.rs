@@ -44,6 +44,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -166,10 +167,14 @@ pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::R
     set_fields(own, [(section, key, value)])
 }
 
-fn set_fields<'a>(
+/// Настройки правят и кадр, и писарь: каждый читает файл, меняет своё и кладёт обратно.
+static EDITING: Mutex<()> = Mutex::new(());
+
+pub(crate) fn set_fields<'a>(
     own: &Path,
     fields: impl IntoIterator<Item = (&'a str, &'a str, Variant)>,
 ) -> io::Result<()> {
+    let _guard = EDITING.lock().unwrap_or_else(PoisonError::into_inner);
     // Другое окно игры могло записать своё, а файл, который не читается, оставляем как есть.
     let invalid = || {
         io::Error::new(

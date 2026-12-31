@@ -115,7 +115,7 @@ impl App {
         self.zone = seconds;
     }
 
-    pub(super) fn today(&self) -> Date {
+    pub(crate) fn today(&self) -> Date {
         Date::of_clock(worlds::unix_now() + self.zone)
     }
 

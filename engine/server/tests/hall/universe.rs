@@ -328,6 +328,65 @@ fn a_game_saved_on_a_star_opens_at_home() {
     assert!(!all.hall.world().is_star());
 }
 
+/// Хозяйка записала свою игру на звезде и отнесла её на сервер. Рюкзак ждёт её там, и начинает она оттуда, а кто придёт
+/// после неё, начинает дома.
+#[test]
+fn the_owner_of_a_game_saved_on_a_star_starts_from_the_star() {
+    let name = Name::numbered(6).unwrap();
+    let mut home = star_pad(name);
+    home.join_universe();
+    let mut star = home.open_land(Port::Star(name), None).unwrap();
+    let park = Park {
+        id: "meadow".into(),
+        file: save::encode(&home.save()),
+        left: NOON,
+    };
+    // Дома сроков хозяев не ведут.
+    star.bag.slots[4] = Stack::new(Item::BUTTON, 5);
+    let mut file = star.save();
+    file.set_or_drop("lapse", None::<Variant>);
+    Park::stow([park], &mut file);
+    let file = save::decode(&save::encode(&file)).unwrap();
+    let mut world = GameWorld::open(file, PLAYER).unwrap();
+    world.unix = NOON;
+    assert!(world.await_settler(NOON - HOUR));
+    world.take_purse(Purse::default(), 7);
+    world.open_to_guests(Chat::Text);
+
+    let (mut all, _) = Universe::raise(world, NOON);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    let still = Input::default();
+    all.live(&mut [&mut mura], still, 120);
+    assert_eq!(mura.world().star_name(), Some(name));
+    assert_eq!(mura.world().bag.count_of(Item::BUTTON), 5);
+    assert!(all.news.contains(&News::Settled("Мура".into())));
+    let mut pushok = Cat::new(&all.ether, 3, PUSHOK, "Пушок");
+    all.live(&mut [&mut mura, &mut pushok], still, 1300);
+    assert_eq!(pushok.world().land.biome, Biome::Meadow);
+    assert_eq!(pushok.world().star_name(), None);
+    assert_eq!(pushok.world().bag.count_of(Item::BUTTON), 0);
+    assert_eq!(all.hall.repairs(), 0);
+}
+
+/// Обычный сервер в другие края не возит, но говорит владельцу, какие ждут в файле.
+#[test]
+fn a_usual_server_names_the_lands_it_leaves_closed() {
+    let mut home = launchpad();
+    home.join_universe();
+    let park = |world: &GameWorld, id: &str| Park {
+        id: id.into(),
+        file: save::encode(&world.save()),
+        left: NOON,
+    };
+    let snow = home.open_land(SNOW, None).unwrap();
+    let mut file = home.save();
+    // Дом, из которого улетали, лежит и среди прежних краёв.
+    Park::stow([park(&home, "meadow"), park(&snow, "snow")], &mut file);
+    let ether = Ether::new(Air::default());
+    let hall = hall(&ether, open(&file), NOON);
+    assert_eq!(hall.closed_lands(), ["Снег"]);
+}
+
 /// История у вселенной одна: последний кусочек письма нашли в Снегу, а сложено оно и дома.
 #[test]
 fn a_letter_folded_in_one_land_is_folded_in_all() {

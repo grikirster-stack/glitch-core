@@ -72,7 +72,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-pub(super) const LUGGAGE: [&str; 19] = [
+pub(super) const LUGGAGE: [&str; 20] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -92,6 +92,7 @@ pub(super) const LUGGAGE: [&str; 19] = [
     "kittens_saved",
     "fair_rule",
     "one_life",
+    "new_year",
 ];
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;
@@ -463,6 +464,7 @@ impl GameWorld {
         }
         self.rest.set("player", old.rest.take("player"));
         self.carry_parked(old);
+        self.follow_settler(&old.settler());
         self.diary = take(&mut old.diary);
         let told = old.rest.get("voyage");
         let told = told.is_some_and(|voyage| voyage.flag("intro_done", false));

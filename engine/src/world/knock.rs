@@ -473,7 +473,7 @@ impl GameWorld {
             self.settle_gift();
         }
         let day = self.clock.day;
-        let is_singing = self.rainbow.concert.is_some();
+        let is_singing = self.rainbow.concert.is_some() || self.new_year_at().is_some();
         let knock = &mut self.knock;
         if knock.stage == Stage::Answered && day > knock.answered && !self.clock.is_night() {
             knock.stage = Stage::Gift;

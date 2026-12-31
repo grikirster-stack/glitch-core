@@ -179,6 +179,7 @@ fn a_new_world_has_the_fair_only_if_the_player_wants_it() {
     let shifts = scene.world.fair.first.clone();
     assert!(shifts.is_new);
     app.keep_shifts();
+    app.settle();
     let saved = worlds::profile(&app.worlds, None);
     assert_eq!(saved.shifts.save(), shifts.save());
     std::fs::remove_dir_all(dir).unwrap();

@@ -11,7 +11,7 @@ mod absent;
 mod friends;
 mod lapse;
 
-use super::{building::is_fair_neighbor, GameWorld, Notice, Work};
+use super::{building::is_fair_neighbor, GameWorld, Notice};
 use crate::{
     catalog::Machine as Kind,
     godot::Variant,
@@ -452,13 +452,7 @@ impl GameWorld {
     /// сундуков и рабочих мест — только хозяина: стало ничьим — ничьё и есть.
     pub(super) fn builder_of(&self, i: usize) -> Option<i64> {
         let building = &self.buildings[i];
-        let has_owner = building.chest.is_some()
-            || building.kind == Kind::LightBud
-            || matches!(
-                building.work,
-                Work::Place(_) | Work::Pail(_) | Work::Mail(_) | Work::Burrow(_) | Work::Statue(_)
-            );
-        let uid = if has_owner {
+        let uid = if building.has_owner() {
             self.owner(i)
         } else {
             Some(building.builder)
