@@ -400,6 +400,25 @@ fn routes_open_one_by_one_and_the_way_back_costs_a_quarter() {
     assert_eq!(around, [Some(Biome::Mushroom); 2]);
 }
 
+/// Котик уже везде побывал — котолёт зовут вокруг планеты ещё раз, а не туда-сюда между Мурградом и Снегом.
+#[test]
+fn the_second_round_goes_from_land_to_land() {
+    let mut next = Biome::ALL;
+    next.rotate_left(1);
+    for (here, next) in Biome::ALL.into_iter().zip(next) {
+        let mut world = GameWorld::new(4242, here, PLAYER);
+        world.voyage.visited = Biome::ALL.to_vec();
+        assert_eq!(world.destination(), Some(next));
+        let first = Biome::ALL.into_iter().find(|&land| world.can_fly(land));
+        world.bell_only = true;
+        assert_eq!(world.destination(), first, "в Godot он летал туда-сюда");
+        // Свой выбор главнее.
+        world.bell_only = false;
+        world.set_course(first.unwrap());
+        assert_eq!(world.destination(), first);
+    }
+}
+
 #[test]
 fn another_course_asks_for_another_cargo() {
     let mut world = packed_yard();
