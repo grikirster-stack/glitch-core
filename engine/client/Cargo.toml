@@ -11,3 +11,7 @@ crate-type = ["rlib", "cdylib"]
 mur-glitch-core = { path = ".." }
 mur-glitch-net = { path = "../net" }
 mur-renew = { path = "../renew" }
+
+# На компьютере игра умеет и сервером быть: `mur-glitch --server`. Телефону он ни к чему.
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+mur-server = { path = "../server" }

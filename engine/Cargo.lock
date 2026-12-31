@@ -9,6 +9,7 @@ dependencies = [
  "mur-glitch-core",
  "mur-glitch-net",
  "mur-renew",
+ "mur-server",
 ]
 
 [[package]]

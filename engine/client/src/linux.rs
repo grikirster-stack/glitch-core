@@ -42,6 +42,16 @@ const HELD_LEFT: u16 = 0x100;
 const HELD_MIDDLE: u16 = 0x200;
 const HELD_RIGHT: u16 = 0x400;
 
+/// Сервер, который открыли из терминала, говорит туда же: своего окна ему не нужно.
+pub fn show_server() {}
+
+/// Значка у часов на Linux нет: у каждого рабочего стола он свой, и рисуют его чужими библиотеками.
+pub struct Tray;
+
+pub fn hang(_: [String; 3], _: impl Fn() + Send + 'static) -> Option<Tray> {
+    None
+}
+
 /// Окно и всё, что нужно ему между кадрами.
 struct Stage {
     display: Display,
@@ -304,6 +314,9 @@ impl Stage {
                 News::Ready(done) => app.package_ready(done),
             }
         }
+        if let Some(raise) = app.asks_server() {
+            app.server_raised(desktop::door::open(place, &raise).is_ok());
+        }
         if app.asks_restart() && desktop::restart(client, place) {
             return client.app.close_requested();
         }
@@ -460,7 +473,8 @@ pub fn run(
     let mut app = App::game(&own)?
         .with_device(device)
         .with_saves(data.join("godot/app_userdata"))
-        .with_fence();
+        .with_fence()
+        .with_server(mur_glitch_net::SERVER);
     app.set_zone(zone());
     let place = Place::find();
     if let Some(place) = &place {

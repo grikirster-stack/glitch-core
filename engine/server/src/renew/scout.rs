@@ -20,16 +20,30 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Чей файл берём из выпуска (`engine/release/release.py`). Для остальных систем сервер там не лежит.
-pub const BUILD: &str = if cfg!(all(windows, target_arch = "x86_64")) {
-    "server-windows"
-} else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-    "server-linux-x86_64"
-} else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-    "server-linux-aarch64"
-} else {
-    ""
-};
+/// Какой программой подняли сервер: её же он себе и обновляет.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Shell {
+    /// `mur-server`.
+    Own,
+    /// Самой игрой: `mur-glitch --server`.
+    Game,
+}
+
+impl Shell {
+    /// Чей файл берём из выпуска (`engine/release/release.py`). Пусто — для этой системы его там нет.
+    pub(super) fn build(self) -> &'static str {
+        let is_pc = cfg!(target_arch = "x86_64");
+        let is_pi = cfg!(target_arch = "aarch64");
+        match self {
+            Self::Own if cfg!(windows) && is_pc => "server-windows",
+            Self::Own if cfg!(target_os = "linux") && is_pc => "server-linux-x86_64",
+            Self::Own if cfg!(target_os = "linux") && is_pi => "server-linux-aarch64",
+            Self::Game if cfg!(windows) && is_pc => "windows",
+            Self::Game if cfg!(target_os = "linux") && is_pc => "linux",
+            _ => "",
+        }
+    }
+}
 
 /// В этой папке рядом с миром играет проба. Потом её стирают.
 const STAGE: &str = ".mur-renew";
@@ -68,6 +82,7 @@ pub trait Envoy: Send + Sync {
 
 pub struct Scout {
     pub place: Place,
+    pub shell: Shell,
     /// Как зовут эту версию.
     pub version: String,
     /// Свой файл канала — только у проверок.
@@ -88,7 +103,7 @@ impl Envoy for Scout {
             return Answer::Silent("GitHub не отвечает, спрошу позже".into());
         };
         let is_trusted = |link: &str| channel::is_trusted(link, self.channel.as_deref());
-        let release = Release::read(&file, BUILD, is_trusted);
+        let release = Release::read(&file, self.shell.build(), is_trusted);
         let release = release.filter(|release| {
             is_newer(&self.version, &release.version) && bad != Some(&*release.version)
         });

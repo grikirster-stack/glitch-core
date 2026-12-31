@@ -2,8 +2,11 @@
 
 use mur_episode::{Action, App, Device, Screen};
 use mur_glitch_core::keymap::SHIFT;
-use std::io;
-use std::time::{Duration, Instant};
+use std::{
+    io,
+    process::ExitCode,
+    time::{Duration, Instant},
+};
 
 #[cfg(any(windows, target_os = "linux"))]
 mod desktop;
@@ -308,15 +311,21 @@ fn number_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<
 
 /// Мир собирают глубоко вложенные вызовы, а у программы в Windows стопки всего мегабайт. Поэтому игра идёт в своём потоке,
 /// где её вдоволь. Окну всё равно, какой поток его открыл, лишь бы он один им и занимался.
-fn main() -> io::Result<()> {
+fn main() -> io::Result<ExitCode> {
     const STACK: usize = 16 << 20;
+    // Мир может жить и без окна игры: `mur-glitch --server` держит его для друзей.
+    #[cfg(any(windows, target_os = "linux"))]
+    if let Some(flags) = desktop::door::flags(std::env::args_os().skip(1)) {
+        return Ok(desktop::door::stand(flags));
+    }
     let game = std::thread::Builder::new().name("game".into());
-    match game.stack_size(STACK).spawn(play) {
+    let played = match game.stack_size(STACK).spawn(play) {
         Ok(game) => game
             .join()
             .unwrap_or_else(|error| std::panic::resume_unwind(error)),
         Err(_) => play(),
-    }
+    };
+    played.map(|()| ExitCode::SUCCESS)
 }
 
 fn play() -> io::Result<()> {

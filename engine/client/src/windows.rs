@@ -1,9 +1,11 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod clipboard;
+mod console;
 mod files;
 mod narrator;
 mod pads;
 mod speakers;
+mod tray;
 pub mod web;
 
 use super::{App, Client, Size, View};
@@ -12,6 +14,8 @@ use crate::desktop::{
     renew::{self, News, Place},
     Requests,
 };
+pub use console::show_server;
+pub use tray::{hang, Tray};
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
@@ -412,6 +416,10 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                         News::Ready(done) => client.app.package_ready(done),
                     }
                 }
+                if let Some(raise) = client.app.asks_server() {
+                    let raised = desktop::door::open(place, &raise);
+                    client.app.server_raised(raised.is_ok());
+                }
                 if client.app.asks_restart() && desktop::restart(client, place) {
                     PostMessageW(window, WM_CLOSE, 0, 0);
                 }
@@ -586,7 +594,8 @@ pub fn run(
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
     let folder = PathBuf::from(root).join("MurGlitchEpisode");
     mur_episode::watch_crashes(&folder);
-    let mut app = App::game(&folder)?.with_device(device).with_fence();
+    let app = App::game(&folder)?.with_device(device).with_fence();
+    let mut app = app.with_server(mur_glitch_net::SERVER);
     app.set_zone(zone());
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));

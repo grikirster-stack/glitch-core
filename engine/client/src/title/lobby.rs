@@ -13,7 +13,7 @@ use mur_glitch_core::{
     world::{GameWorld, Guest, Input},
 };
 use mur_glitch_net::{
-    spell, End, Found, Lookup, Next, Place, Refusal, Search, Status, Udp, Visit, Wire,
+    spell, Answer, End, Found, Lookup, Next, Place, Probe, Refusal, Search, Status, Udp, Visit, Wire,
 };
 use std::{
     net::SocketAddr,
@@ -54,6 +54,8 @@ pub(crate) enum Spot {
     Host,
     /// Набрать код.
     Code,
+    /// Пусть свой мир ждёт друзей и без хозяина.
+    Hearth,
     /// Перечитать правила и согласиться с ними.
     Rules,
     Agree,
@@ -78,6 +80,8 @@ pub(crate) enum Plea {
     /// Открыть «Взрослым».
     Adults,
     Host,
+    /// Показать «Дверь друзьям».
+    Hearth,
     /// Постучаться сюда с этим ключом.
     Knock(Place, u32),
     /// Дать то, что игрок скопировал.
@@ -88,8 +92,54 @@ pub(crate) enum Plea {
 pub(super) enum Road {
     /// Узнаём адрес по имени. Прошло столько шагов.
     Asking(Lookup, Guest, u32),
-    Checking(mur_glitch_net::Probe, Guest),
+    Checking(Probe, Guest),
+    /// Свой сервер просыпается: спрашиваем, пока он не отзовётся.
+    Raising(Raising),
     Knocking(Visit),
+}
+
+/// Сервер за своей открытой дверью.
+pub(super) struct Raising {
+    at: SocketAddr,
+    /// Как он зовётся. Порт мог занять и другой сервер, который взрослый поднял сам.
+    title: String,
+    me: Guest,
+    probe: Option<Probe>,
+    steps: u32,
+}
+
+/// Кто отозвался.
+enum Heard {
+    Ours,
+    /// Другой версии. Как зовётся, по его ответу не узнать.
+    Older,
+    Stranger,
+}
+
+/// Столько шагов ждём, пока он поднимет мир, и столько — ответа на один вопрос.
+const RAISED: u32 = 90 * 60;
+const ASKED: u32 = 30;
+
+impl Raising {
+    /// Прошёл шаг. `None` — все ещё молчат.
+    fn step(&mut self) -> Option<Heard> {
+        if self.steps.is_multiple_of(ASKED) {
+            let wire = Udp::anywhere().ok();
+            self.probe = wire.map(|wire| Probe::new(Box::new(wire), Place::At(self.at)));
+        }
+        self.steps += 1;
+        let probe = self.probe.as_mut()?;
+        probe.step();
+        let Answer::Here(found) = probe.answer() else {
+            return None;
+        };
+        let title = found.about.as_ref().map(|about| &about.title);
+        Some(match title.filter(|_| found.is_same) {
+            None => Heard::Older,
+            Some(title) if *title == self.title => Heard::Ours,
+            Some(_) => Heard::Stranger,
+        })
+    }
 }
 
 #[derive(Default)]
@@ -112,6 +162,13 @@ pub(crate) struct Lobby {
     remainder: u32,
     /// Мир не пустил: версии разные. Меню заберёт это и спросит, не вышла ли новая игра.
     pub is_misfit: bool,
+    /// Умеет ли эта игра держать мир без окна.
+    pub has_hearth: bool,
+    /// Идём в свой мир за открытой дверью, и просили ли уже его сервер уступить место новому.
+    pub is_home: bool,
+    is_replaced: bool,
+    /// Меню заберёт и это: сервер другой версии пора сменить.
+    pub wants_heir: bool,
     /// Тайна профиля: с ней стучимся, чтобы хозяин мира узнал своего котика.
     pub secret: u64,
     /// Паспорт котика: где он уже был, видно на карточках «Наших миров».
@@ -163,11 +220,15 @@ fn words(found: &Found, lang: Lang) -> (String, String) {
         }
     };
     let title = clean(&about.title, TITLE).text;
-    let title = match title.strip_prefix("Мир котика ") {
+    (shown_title(&title, lang), format!("{place} · {who}"))
+}
+
+/// Как показать название мира: «Мир котика Катя» игра придумала сама, поэтому и переводит.
+pub(crate) fn shown_title(title: &str, lang: Lang) -> String {
+    match title.strip_prefix("Мир котика ") {
         Some(nick) => lang.fill("Мир котика {nick}", &[("nick", nick)]),
-        None => title,
-    };
-    (title, format!("{place} · {who}"))
+        None => title.into(),
+    }
 }
 
 /// Строка посередине. Крупная, если влезает: с телефона мелкую не прочесть.
@@ -221,7 +282,7 @@ impl Lobby {
 
     /// Все кнопки страницы и их места.
     fn spots(&self) -> Vec<(Spot, Rect, &'static str)> {
-        if self.road.is_some() {
+        if self.road.is_some() && self.knows_rules {
             return vec![(Spot::Back, (255, 250, 130, 34), "Отмена")];
         }
         if self.shows_rules() {
@@ -268,6 +329,12 @@ impl Lobby {
             (Spot::Rules, (500, 16, 80, 26), "Правила"),
             (Spot::OurWorlds, (17, 15, 151, 28), "Наши миры"),
         ])
+        // Сюда же ложится строка о том, почему не вышло: она важнее.
+        .chain((self.has_hearth && self.told.is_empty()).then_some((
+            Spot::Hearth,
+            (60, 287, 520, 21),
+            "Дверь друзьям: мир ждёт и без тебя",
+        )))
         .collect()
     }
 
@@ -403,6 +470,7 @@ impl Lobby {
                 self.focus = 0;
             }
             Spot::Host => return Some(Plea::Host),
+            Spot::Hearth => return Some(Plea::Hearth),
             Spot::Rules => (self.reads_rules, self.focus) = (true, 0),
             Spot::Adults => return Some(Plea::Adults),
             Spot::Agree => {
@@ -449,8 +517,10 @@ impl Lobby {
             Spot::Back => {
                 self.focus = 0;
                 let read = std::mem::take(&mut self.reads_rules);
+                // Пока правил не прочли, дорога ещё не началась.
+                let is_going = self.road.take().is_some() && self.knows_rules;
                 if !read
-                    && self.road.take().is_none()
+                    && !is_going
                     && self.typed.take().is_none()
                     && self.worlds.take().is_none()
                 {
@@ -461,6 +531,18 @@ impl Lobby {
         None
     }
 
+    /// Войти в свой мир за открытой дверью: сервер там мог ещё и не проснуться.
+    pub fn go_home(&mut self, at: SocketAddr, title: &str, me: Guest) {
+        (self.is_home, self.focus) = (true, 0);
+        self.road = Some(Road::Raising(Raising {
+            at,
+            title: title.into(),
+            me,
+            probe: None,
+            steps: 0,
+        }));
+    }
+
     /// Постучаться к другу. Если известно только имя, сначала узнаем адрес.
     pub fn knock(&mut self, place: Place, key: u32, me: Guest) {
         self.focus = 0;
@@ -468,7 +550,7 @@ impl Lobby {
             match Udp::anywhere() {
                 Ok(wire) => {
                     self.road = Some(Road::Checking(
-                        mur_glitch_net::Probe::new(Box::new(wire), place),
+                        Probe::new(Box::new(wire), place),
                         me,
                     ))
                 }
@@ -502,7 +584,7 @@ impl Lobby {
     }
 
     /// Дальше дороги нет.
-    fn stop(&mut self, why: &str) {
+    pub fn stop(&mut self, why: &str) {
         (self.road, self.told) = (None, why.into());
     }
 
@@ -533,6 +615,31 @@ impl Lobby {
                         _ => self.stop("Такой адрес не нашёлся. Проверь его и интернет"),
                     }
                 }
+                // Правила читают раньше, чем входят.
+                Some(Road::Raising(_)) if !self.knows_rules => {}
+                Some(Road::Raising(raising)) => match raising.step() {
+                    Some(Heard::Stranger) => {
+                        self.stop("На этом компьютере уже работает другой сервер");
+                    }
+                    Some(Heard::Ours) => {
+                        let (at, me) = (raising.at, raising.me.clone());
+                        match Udp::anywhere() {
+                            Ok(wire) => self.knock_over(Box::new(wire), at, 0, me),
+                            Err(_) => self.stop("Сети нет"),
+                        }
+                    }
+                    Some(Heard::Older) if !self.is_replaced => {
+                        (self.is_replaced, self.wants_heir) = (true, true);
+                    }
+                    _ if raising.steps > RAISED => {
+                        self.stop(if self.is_replaced {
+                            "Сервер другой версии. Перезапусти игру"
+                        } else {
+                            "Сервер не проснулся. Попробуй ещё раз"
+                        });
+                    }
+                    _ => {}
+                },
                 Some(Road::Checking(probe, me)) => {
                     probe.step();
                     match Worlds::checked(probe.answer()) {
@@ -577,6 +684,9 @@ impl Lobby {
 
     /// Что запомнить, чтобы войти сюда снова. Код не нужен: он живёт, пока открыт мир.
     pub fn place(&self, host: SocketAddr) -> Option<String> {
+        if self.is_home {
+            return None;
+        }
         match &self.typed {
             Some(entry) if entry.server => Some(spell(host)),
             Some(entry) => entry.is_address.then(|| entry.text.clone()),
@@ -591,6 +701,12 @@ impl Lobby {
         let (done, words) = match road {
             Road::Checking(..) => (0., lang.text("Спрашиваю…").into()),
             Road::Asking(..) => (0., lang.text("Ищем адрес…").into()),
+            Road::Raising(raising) => {
+                if raising.steps > 10 * 60 {
+                    slow = Some("Сервер просыпается. Большой мир поднимается не сразу.");
+                }
+                (0., lang.text("Открываем дверь…").into())
+            }
             Road::Knocking(visit) => match visit.status() {
                 Status::Loading(done) => {
                     slow = Some("Связь слабая — ждём, мир придёт.");
@@ -598,6 +714,7 @@ impl Lobby {
                     let words = lang.fill("Мир в пути: {share} %", &[("share", &share)]);
                     (done, words)
                 }
+                _ if self.is_home => (0., lang.text("Открываем дверь…").into()),
                 _ => (0., lang.text("Стучимся к другу…").into()),
             },
         };
@@ -742,6 +859,26 @@ mod tests {
 
     fn at(address: &str) -> Place {
         Place::At(address.parse().unwrap())
+    }
+
+    /// Строку про дверь видно, только где её можно открыть, и строку о том, почему не вышло, она не закрывает.
+    #[test]
+    fn the_door_is_offered_where_it_can_be_opened() {
+        let mut lobby = Lobby {
+            knows_rules: true,
+            ..Lobby::default()
+        };
+        let offers = |lobby: &Lobby| lobby.spots().iter().any(|(spot, ..)| *spot == Spot::Hearth);
+        assert!(!offers(&lobby));
+        lobby.has_hearth = true;
+        assert!(offers(&lobby));
+        assert_eq!(lobby.press(Spot::Hearth), Some(Plea::Hearth));
+        lobby.say("Мир не отвечает");
+        assert!(!offers(&lobby));
+        for code in LANGUAGES {
+            let words = Lang::from_code(code).text("Дверь друзьям: мир ждёт и без тебя");
+            assert!(!russian(words) && text::width(words, 2) <= 514, "{code}: {words}");
+        }
     }
 
     /// Мир в списке: название придумал хозяин, его не трогаем; край, день, хозяин сервера и места — на

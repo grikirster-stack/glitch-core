@@ -8,10 +8,11 @@ mod heir;
 mod scout;
 
 pub use heir::{give_back, hand_over, Note};
+pub use scout::Shell;
 
 use crate::{vault::keep_before_renewal, Flags, Hall};
 use mur_renew::Place;
-use scout::{Answer, Envoy, Scout, BUILD};
+use scout::{Answer, Envoy, Scout};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -63,6 +64,7 @@ impl Renewal {
         flags: &Flags,
         args: &[String],
         world: &Path,
+        shell: Shell,
         place: Option<Place>,
     ) -> (Option<Self>, Vec<String>) {
         let mut lines = Vec::new();
@@ -89,7 +91,9 @@ impl Renewal {
         }
         let (place, words) = match place {
             _ if !flags.renews => (None, "новую ставьте сами: --update=off"),
-            _ if BUILD.is_empty() => (None, "для этой системы сервер в выпусках не лежит"),
+            _ if shell.build().is_empty() => {
+                (None, "для этой системы сервер в выпусках не лежит")
+            }
             None => (
                 None,
                 "открыта прямо из архива. Извлеките её в свою папку — и будет обновляться сама",
@@ -111,6 +115,7 @@ impl Renewal {
         let (journal, inbox) = channel();
         let scout = Scout {
             place: place.clone(),
+            shell,
             version: version.clone(),
             channel: flags.channel.clone(),
             world: world.into(),
@@ -526,12 +531,12 @@ mod tests {
             // У сборки из выпуска номер уже есть, а `--version` она не поймёт.
             flags.version = "0.94.14".into();
             let place = program.map(|program| Place::at(program.into()));
-            let (renewal, lines) = Renewal::open(&flags, &args, &world, place);
+            let (renewal, lines) = Renewal::open(&flags, &args, &world, Shell::Own, place);
             (renewal.is_some(), lines.concat())
         };
         let program = folder.join("mur-server.exe");
         let (is_own, line) = say("", Some(&program));
-        assert_eq!(is_own, !BUILD.is_empty());
+        assert_eq!(is_own, !Shell::Own.build().is_empty());
         assert!(line.starts_with("СЕРВЕР: версия 0.94.14, "), "{line}");
         if is_own {
             for (line, program, words) in [
