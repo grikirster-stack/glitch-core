@@ -314,8 +314,8 @@ impl GameWorld {
             let mut card = Card::new(CAST[level], item, Some(middle(building.cell)))
                 .titled("Памятник тебе")
                 .told(detail);
-            // HUD Godot открывает рецепт по ключу «Сделай…», даже у радужной отливки.
-            if CAST[level].starts_with("Сделай") {
+            // HUD Godot открывал рецепт по ключу «Сделай…», даже у радужной отливки. Второй памятник тут ни к чему.
+            if self.bell_only && CAST[level].starts_with("Сделай") {
                 card.make = Some(item);
             }
             return Some(Step::new(card, READY + 1 + i32::from(s.level)));
