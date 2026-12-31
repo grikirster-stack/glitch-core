@@ -1,12 +1,11 @@
-//! Новичок, который только слушается карточки «Сейчас»: от первого дерева через все края и домой. Лапами он умеет то же,
-//! что игрок: рубить, копать, трясти, поднимать, делать по рецепту, ставить в рамку, нажимать E. Дорогу к месту пробегает
-//! разом, добыл одну штуку — остальные такие же. Карточка, которая ведёт в никуда, его остановит, и тест покажет, на чём.
-//! Историю так же проходит котик из tests/story.rs, а световую мастерскую — из tests/light_guide.rs.
+//! Новичок, который только слушается карточки «Сейчас». Лапами он умеет то же, что игрок: рубить, копать, трясти,
+//! поднимать, делать по рецепту, ставить в рамку, нажимать E. Дорогу к месту пробегает разом, добыл одну штуку —
+//! остальные такие же. Карточка, которая ведёт в никуда, его остановит, и тест покажет, на чём.
 use mur_glitch_core::{
     body::{cell_of, center, Walker},
     catalog::{
         balance::{NIGHT_END, PLAY_CYCLE},
-        Item, Machine, Tile,
+        Item, Tile,
     },
     craft::Line,
     hero::SIZE,
@@ -15,17 +14,17 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Answer, Card, Command, GameWorld, Input, Outcome, Player, Purse, Slot, STEP},
+    world::{Answer, Card, Command, GameWorld, Input, Outcome, Player, Slot, STEP},
     worldgen::Cell,
 };
 
-const PLAYER: Player = Player {
+pub const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
     auto_step: true,
 };
 /// Столько дел хватает новичку от посадки до взлёта: и на груз, и на двор, и на письмо, и на дуги.
-const DEEDS: usize = 600;
+pub const DEEDS: usize = 600;
 /// Слова карточки не меняются столько дел подряд — новичок бросает это и занимается своим.
 const PATIENCE: usize = 12;
 /// Столько секунд лезут по лиане.
@@ -50,18 +49,23 @@ const FOLK: [&str; 6] = [
     "Зелёнчик",
 ];
 
-struct Newbie {
-    world: GameWorld,
+pub struct Newbie {
+    pub world: GameWorld,
+    /// Номер мира: по нему зовётся дневник.
     seed: i64,
     /// Столько секунд игры уходит у него на каждое дело.
-    pace: f64,
+    pub pace: f64,
+    /// Тени приходят к нему по-настоящему, а не исчезают сами.
+    pub is_brave: bool,
+    /// Сколько здоровья он потерял бы на самом деле.
+    pub pain: f64,
     /// Что говорила карточка и что из этого вышло.
     log: Vec<String>,
     /// Последние слова карточки и сколько раз подряд она их повторила.
     said: String,
-    same: usize,
+    pub same: usize,
     /// Дела, которые он бросил: слушался, а карточка всё говорит то же.
-    dropped: Vec<String>,
+    pub dropped: Vec<String>,
     /// Последнее дело было дорогой.
     is_walking: bool,
 }
@@ -85,14 +89,19 @@ impl Drop for Newbie {
 }
 
 impl Newbie {
-    fn new(seed: i64, pace: f64) -> Self {
-        let mut world = GameWorld::new(seed, Biome::Meadow, PLAYER);
+    pub fn new(seed: i64, pace: f64) -> Self {
+        Self::of(GameWorld::new(seed, Biome::Meadow, PLAYER), seed, pace)
+    }
+
+    pub fn of(mut world: GameWorld, seed: i64, pace: f64) -> Self {
         world.give_kit();
         world.clock.time = 0.3;
         let mut newbie = Self {
             world,
             seed,
             pace,
+            is_brave: false,
+            pain: 0.,
             log: Vec::new(),
             said: String::new(),
             same: 0,
@@ -103,13 +112,13 @@ impl Newbie {
         newbie
     }
 
-    fn note(&mut self, line: String) {
+    pub fn note(&mut self, line: String) {
         self.log.push(line);
     }
 
     /// Земля вокруг котика: `#` — твердь, `@` — он сам, буква — постройка, `т` — растение, `~` — вода, `|` — лиана, `!` —
     /// табличка или вентиляция, а прочее, во что можно войти, — `%`.
-    fn surroundings(&self) -> String {
+    pub fn surroundings(&self) -> String {
         let here = self.here();
         let land = &self.world.land;
         let is_plant = |cell: Cell| {
@@ -150,24 +159,27 @@ impl Newbie {
         let world = &mut self.world;
         world.hero.hp = world.traits.max_hp;
         world.play(input);
-        world.phantoms.clear();
+        self.pain += (world.traits.max_hp - world.hero.hp).max(0.);
+        if !self.is_brave {
+            world.phantoms.clear();
+        }
         world.ninjas.clear();
         world.birds.clear();
         world.wilds.clear();
     }
 
-    fn act(&mut self, input: Input, seconds: f64) {
+    pub fn act(&mut self, input: Input, seconds: f64) {
         for _ in 0..(seconds / STEP).round().max(1.) as usize {
             self.play(input);
         }
     }
 
-    fn live(&mut self, seconds: f64) {
+    pub fn live(&mut self, seconds: f64) {
         self.act(Input::default(), seconds);
     }
 
     /// Время идёт: котик бежит, отвлекается, играет. А рассвет — настоящий: всходят деревья, возвращается руда.
-    fn pass(&mut self, seconds: f64) {
+    pub fn pass(&mut self, seconds: f64) {
         let dawn = self.world.clock.until_dawn();
         if seconds > dawn {
             self.skip(dawn);
@@ -192,7 +204,7 @@ impl Newbie {
         }
     }
 
-    fn here(&self) -> Cell {
+    pub fn here(&self) -> Cell {
         let (x, y) = cell_of(self.world.hero.position);
         Cell { x, y }
     }
@@ -201,12 +213,12 @@ impl Newbie {
         Tile(self.world.cells.tile(x, y))
     }
 
-    fn is_solid(&self, cell: Cell) -> bool {
+    pub fn is_solid(&self, cell: Cell) -> bool {
         self.world.catalog.tile(self.tile(cell)).solid
     }
 
     /// Встать лапами на пол этой клетки, а мешает земля — прокопаться в неё.
-    fn stand(&mut self, Cell { x, y }: Cell) {
+    pub fn stand(&mut self, Cell { x, y }: Cell) {
         for y in [y - 1, y] {
             if self.is_solid(Cell { x, y }) {
                 self.world.set_tile(x, y, Tile::AIR.0);
@@ -217,14 +229,19 @@ impl Newbie {
     }
 
     /// Подойти к клетке, не ближе `least` столбцов: туда, может быть, сейчас встанет вещь.
-    fn come(&mut self, goal: Cell, least: i32) {
+    pub fn come(&mut self, goal: Cell, least: i32) {
         let around = (-3..=1).flat_map(|down| (-4..=4).map(move |right| (right, down)));
         let fits = |&(right, down): &(i32, i32)| {
             let place = paws_at(goal.x + right, goal.y + down);
             right.abs() >= least && !self.world.space().blocked(Walker::Hero, place, SIZE)
         };
-        let near = around.filter(fits);
-        let near = near.min_by_key(|(right, down)| right * right + down * down);
+        // Лучше рядом с ямой, чем над ней: не повисишь.
+        let away = |&(right, down): &(i32, i32)| {
+            let (x, y) = (goal.x + right, goal.y + down + 1);
+            let hangs = !self.is_solid(Cell { x, y });
+            right * right + down * down + if hangs { 3 } else { 0 }
+        };
+        let near = around.filter(fits).min_by_key(away);
         match near {
             Some((right, down)) => {
                 let place = paws_at(goal.x + right, goal.y + down);
@@ -238,7 +255,7 @@ impl Newbie {
         }
     }
 
-    fn hands(&mut self, at: Vec2, dig: bool, place: bool, seconds: f64) {
+    pub fn hands(&mut self, at: Vec2, dig: bool, place: bool, seconds: f64) {
         let input = Input {
             hands: Hands { at, dig, place },
             ..Input::default()
@@ -247,7 +264,7 @@ impl Newbie {
     }
 
     /// Показать на эту точку и держать E.
-    fn hold(&mut self, at: Vec2, seconds: f64) {
+    pub fn hold(&mut self, at: Vec2, seconds: f64) {
         self.press(at, true, seconds);
     }
 
@@ -272,7 +289,7 @@ impl Newbie {
     }
 
     /// Подкопаться к клетке сбоку, где не фундамент, выкопать её и подобрать, что выпало.
-    fn dig(&mut self, cell: Cell) {
+    pub fn dig(&mut self, cell: Cell) {
         let land = &self.world.land;
         let is_soft = |side: &i32| {
             let x = cell.x + side;
@@ -296,7 +313,7 @@ impl Newbie {
 
     // ------------------------------------------------------------------ КАРТОЧКА
 
-    fn look(&mut self) -> Card {
+    pub fn look(&mut self) -> Card {
         self.world.note_guide(true);
         let card = self.world.now(true).expect("карточка есть всегда");
         let Card {
@@ -317,7 +334,7 @@ impl Newbie {
         card
     }
 
-    fn obey(&mut self, card: &Card) {
+    pub fn obey(&mut self, card: &Card) {
         if TALES.contains(&card.title.as_str()) || self.same >= PATIENCE {
             let is_tired = self.same >= PATIENCE;
             if is_tired {
@@ -405,6 +422,12 @@ impl Newbie {
                 self.stand(cell);
             }
             self.note(format!("    склад: {answer:?}"));
+        } else if card.send {
+            self.come(cell, 0);
+            self.world.fulfil(Command::OpenBag(Some(cell)));
+            let answer = self.world.fulfil(Command::StoreCargo { sent: true });
+            self.world.fulfil(Command::CloseBag);
+            self.note(format!("    посылка: {answer:?}"));
         } else if begins(&["Построй котолёт", "Загрузи котолёт"]) {
             self.come(cell, 0);
             let answer = self.world.fulfil(Command::BuildRocket);
@@ -494,7 +517,7 @@ impl Newbie {
     }
 
     /// Дорога начинается с лианы, а бывает, что и к самой лиане — в обход.
-    fn climb(&mut self, card: &Card, at: Cell) -> bool {
+    pub fn climb(&mut self, card: &Card, at: Cell) -> bool {
         let begins = |way: &str| card.detail.starts_with(way);
         let up = begins("Вверх по лиане") || begins("Наверх, к лиане");
         if !up && !begins("Вниз по лиане") {
@@ -633,7 +656,7 @@ impl Newbie {
     }
 
     /// Дойти до красной кнопки и дождаться посадки.
-    fn fly(&mut self) {
+    pub fn fly(&mut self) {
         let from = self.world.land.biome;
         for _ in 0..DEEDS {
             if self.world.voyage.countdown.is_some() {
@@ -659,122 +682,4 @@ impl Newbie {
 /// Встать лапами на пол клетки.
 fn paws_at(x: i32, y: i32) -> Vec2 {
     center((x, y)).offset(0., 7.9 - SIZE.y() * 0.5)
-}
-
-/// Кругом планеты: восемь рейсов, и только по словам карточки. Возвращает дела, которые новичок бросил.
-fn go_round(seed: i64, pace: f64) -> Vec<String> {
-    let mut newbie = Newbie::new(seed, pace);
-    for _ in Biome::ALL {
-        newbie.fly();
-    }
-    assert_eq!(newbie.world.land.biome, Biome::Meadow, "и домой");
-    std::mem::take(&mut newbie.dropped)
-}
-
-/// В этих мирах карточка водила по кругу: у ядра не было места второй горелке или двор вокруг него залило, жила у пещеры
-/// Мурграда гоняла по колодцу вверх и вниз, E у дерева доставалась жителю или двери.
-#[test]
-fn newbies_come_home_where_the_card_used_to_lead_nowhere() {
-    let flights = [(7, 0.), (12, 0.), (13, 0.), (16, 150.), (17, 0.)];
-    std::thread::scope(|scope| {
-        for (seed, pace) in flights {
-            scope.spawn(move || go_round(seed, pace));
-        }
-    });
-}
-
-/// Домосед никуда не летит, а двор строит, как велит карточка: от удочки до радужного памятника.
-#[test]
-fn a_homebody_builds_the_whole_yard_by_the_card_alone() {
-    let mut newbie = Newbie::new(3, 60.);
-    let purse = Purse {
-        fish: Some(0),
-        ..Purse::default()
-    };
-    newbie.world.take_purse(purse, 7);
-    let is_rainbow = |world: &GameWorld| {
-        let mut statues = (0..world.buildings.len()).filter_map(|i| world.statue(i));
-        statues.any(|statue| statue.level == 4)
-    };
-    // На памятник двор копит долго.
-    for _ in 0..3 * DEEDS {
-        let card = newbie.look();
-        let is_flight = |name: &&str| card.title.starts_with(*name);
-        if ["Котолёт → ", "Маршрут в "].iter().any(is_flight) {
-            newbie.same = 0;
-            newbie.pass(61.);
-            continue;
-        }
-        newbie.obey(&card);
-        newbie.pass(newbie.pace);
-        if is_rainbow(&newbie.world) {
-            break;
-        }
-    }
-    assert!(is_rainbow(&newbie.world), "памятник ещё не радужный");
-    let kinds = [
-        Machine::Rod,
-        Machine::Stall,
-        Machine::Mail,
-        Machine::Pail,
-        Machine::Basket,
-    ];
-    let stands = |kind| {
-        let mut buildings = newbie.world.buildings.iter();
-        buildings.any(|building| building.kind == kind)
-    };
-    assert_eq!(kinds.map(stands), [true; 5], "{kinds:?}");
-    assert!(newbie.dropped.is_empty(), "{:?}", newbie.dropped);
-}
-
-/// Много миров подряд, по одному новичку на поток: `SEEDS=2..40 cargo test --test first_flight -- --ignored --nocapture`.
-/// В конце — кто не долетел и какие дела бросали чаще всего, а полные дневники застрявших — в папке `FLIGHT_LOGS`.
-#[test]
-#[ignore = "долго"]
-fn newbies_go_round_in_many_worlds() {
-    let seeds = std::env::var("SEEDS").unwrap_or("2..12".into());
-    let (from, to) = seeds.split_once("..").expect("SEEDS=2..40");
-    let mut flights = Vec::new();
-    for seed in from.parse::<i64>().unwrap()..to.parse().unwrap() {
-        flights.extend([(seed, 0.), (seed, 150.)]);
-    }
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let told = std::sync::Mutex::new((Vec::new(), std::collections::BTreeMap::new()));
-    std::thread::scope(|scope| {
-        for _ in 0..4 {
-            scope.spawn(|| loop {
-                let number = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(&(seed, pace)) = flights.get(number) else {
-                    return;
-                };
-                let flight = std::panic::catch_unwind(|| go_round(seed, pace));
-                let (stuck, dropped) = &mut *told.lock().unwrap();
-                match flight {
-                    Ok(deeds) => deeds
-                        .into_iter()
-                        .for_each(|deed| *dropped.entry(deed).or_insert(0) += 1),
-                    Err(_) => stuck.push((seed, pace)),
-                }
-            });
-        }
-    });
-    let (mut stuck, dropped) = told.into_inner().unwrap();
-    let mut dropped: Vec<(String, usize)> = dropped.into_iter().collect();
-    dropped.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
-    for (deed, count) in dropped.iter().take(60) {
-        println!("{count:4}  {deed}");
-    }
-    stuck.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    assert!(stuck.is_empty(), "не долетели: {stuck:?}");
-}
-
-#[test]
-fn a_quick_newbie_goes_round_the_planet_by_the_card_alone() {
-    go_round(0, 0.);
-}
-
-/// Этот не спешит, и рядом с рейсом карточка зовёт его ко двору, к письмам и к жителям.
-#[test]
-fn a_slow_newbie_goes_round_the_planet_too() {
-    go_round(1, 150.);
 }

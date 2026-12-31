@@ -78,6 +78,13 @@ impl GameWorld {
         })
     }
 
+    /// Первое поручение жителя само по себе, без края и рецепта, которые оно откроет. `None` — жителей тут нет.
+    pub(super) fn favor_card(&self, title: &str) -> Option<Card> {
+        let errand = self.next_errand()?;
+        self.villagers.get(errand.npc)?;
+        Some(self.help_card(&errand, title, "Отнеси ему — и готово"))
+    }
+
     /// Отнести жителю собранное, а если нечего — собрать, что он просит. Строка о том, где это взять,
     /// кончается словами `end`.
     fn help_card(&self, errand: &Errand, title: &str, end: &str) -> Card {
