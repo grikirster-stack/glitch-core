@@ -81,14 +81,13 @@ pub struct Flash {
 impl Flash {
     /// Бак молчит.
     pub fn new(room: &Room, thing: &Thing) -> Option<Self> {
-        let (up, left) = match thing.kind {
-            Fixture::Seat => (12.0, 0.8),
-            Fixture::Map => (30.0, 1.0),
-            Fixture::Button => (20.0, 0.6),
-            Fixture::Hold => (14.0, 0.8),
+        let left = match thing.kind {
+            Fixture::Seat | Fixture::Hold => 0.8,
+            Fixture::Map => 1.0,
+            Fixture::Button => 0.6,
             _ => return None,
         };
-        let at = room.middle(thing).offset(0.0, -up);
+        let at = room.middle(thing).offset(0.0, -thing.kind.up());
         let thing = thing.kind;
         Some(Self { thing, at, left })
     }
