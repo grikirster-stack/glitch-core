@@ -219,7 +219,7 @@ impl GameWorld {
                 return self.tend_theater(site, round, gap);
             }
             if gap < SEEN && !replace(&mut self.aerial.is_known, true) {
-                self.tell_all(NEWS);
+                self.recite_all(NEWS);
             }
             if !self.tend_horn(site) {
                 self.play_skit(site, gap);

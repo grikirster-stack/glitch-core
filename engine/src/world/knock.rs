@@ -477,7 +477,7 @@ impl GameWorld {
         let knock = &mut self.knock;
         if knock.stage == Stage::Answered && day > knock.answered && !self.clock.is_night() {
             knock.stage = Stage::Gift;
-            self.tell_all(if has_bell { WAITS } else { WAITS_HERE });
+            self.recite_all(if has_bell { WAITS } else { WAITS_HERE });
         } else if knock.rang != day && self.is_awake_below() && !is_singing && !self.is_too_late() {
             self.ring_itself();
         }
@@ -505,7 +505,7 @@ impl GameWorld {
                 away
             };
             if !words.is_empty() {
-                self.tell_one(self.uid_of(who), words);
+                self.recite_one(self.uid_of(who), words);
             }
         }
     }
@@ -608,7 +608,7 @@ impl GameWorld {
             let witness = self.knock.witness(uid);
             witness.spot = spot;
             if calls && spot.is_some() && replace(&mut witness.invited, day) != day {
-                self.tell_one(uid, words);
+                self.recite_one(uid, words);
             }
         }
     }
@@ -810,7 +810,7 @@ impl GameWorld {
         self.hear(Sound::GondolaBell, -6.0, 1.0);
         if yard::visible(self) {
             self.neighbour.speak(NEIGHBOUR_WAITS.into(), None);
-            self.said.push(yard::note(NEIGHBOUR_WAITS));
+            self.recite(yard::note(NEIGHBOUR_WAITS));
         }
     }
 
@@ -822,9 +822,8 @@ impl GameWorld {
         let nick = self.shown_nick();
         // Дальше история идёт дома: там стучат громче.
         let is_away = self.longs_home() && !self.is_alone();
-        self.said
-            .push(if is_away { TAKEN_HERE } else { TAKEN }.into());
-        self.tell_friends(&format!(
+        self.recite(if is_away { TAKEN_HERE } else { TAKEN });
+        self.recite_friends(&format!(
             "{nick} раздаёт подарки снизу: росток света каждому!"
         ));
         // Рюкзак бывает полон до глубины, а росток сажают сразу: он ложится прямо в лапу. В Godot — куда придётся.
@@ -845,7 +844,7 @@ impl GameWorld {
             return;
         }
         let owner = self.owner(i).unwrap_or(self.uid);
-        self.tell_one(owner, SPROUTS);
+        self.recite_one(owner, SPROUTS);
         self.hear_at(self.buildings[i].cell, Sound::Pickup, -10.0, 1.2);
     }
 
@@ -1049,7 +1048,7 @@ impl GameWorld {
                 let witness = world.knock.witness(uid);
                 if is_near && witness.lamp == 0 {
                     witness.lamp = day;
-                    world.said.push(LAMP_SEEN.into());
+                    world.recite(LAMP_SEEN);
                     world.jot(Memo::Story(StoryStep::Lamp));
                 }
             });
@@ -1061,8 +1060,8 @@ impl GameWorld {
         if take(&mut self.knock.is_replying) {
             match caller {
                 Caller::Lamp(_) => {}
-                Caller::Boom => self.tell_all(BOOM_REPLIED),
-                Caller::Bell | Caller::Ground | Caller::Paw(_) => self.tell_all(REPLIED),
+                Caller::Boom => self.recite_all(BOOM_REPLIED),
+                Caller::Bell | Caller::Ground | Caller::Paw(_) => self.recite_all(REPLIED),
             }
             let is_diary_near = self.diary_terminal().is_some();
             let (quote, away) = if is_diary_near {
@@ -1221,13 +1220,13 @@ impl GameWorld {
             return;
         }
         if is_grumble {
-            return self.said.push(BOOM_BY_DAY.into());
+            return self.recite(BOOM_BY_DAY);
         }
         witness.boom = day;
         self.jot(Memo::Story(StoryStep::Boom));
         // Первый ответ на стук расскажут всем.
         if !self.knock.is_replying {
-            self.said.push(BOOM_HEARD.into());
+            self.recite(BOOM_HEARD);
         }
     }
 

@@ -217,7 +217,7 @@ impl GameWorld {
                 format!("{title}: кусочек {found} из {PARTS} (J)")
             }
         };
-        self.tell_all(&words);
+        self.recite_all(&words);
     }
 
     /// Узнать, что прочли в других краях вселенной. Пока в этом никого, страницы ложатся молча.
@@ -268,11 +268,11 @@ impl GameWorld {
             }
             let (count, note) = (crystals.count, tales.next_note(self.night.rng()));
             let words = note_words(&note);
-            self.said.push(format!(
+            self.recite(format!(
                 "Шкатулка: +{count} кристалла ({place}). Записка: «{words}»"
             ));
             // Журнал общий, поэтому о записке слышат все.
-            self.tell_friends(&format!("Шкатулка: +{count} кристалла. Записка: «{words}»"));
+            self.recite_friends(&format!("Шкатулка: +{count} кристалла. Записка: «{words}»"));
             self.diary.keep(note);
         }
     }
@@ -299,7 +299,7 @@ impl GameWorld {
         let note = self.tales().signed_note(self.land.sky_note_seed());
         if self.diary.keep(note) {
             let words = "Шкатулка: внутри записка для дневника (J).";
-            self.said.push(words.into());
+            self.recite(words);
         }
     }
 
