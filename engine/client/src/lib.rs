@@ -5,6 +5,7 @@ mod android;
 mod atlas;
 pub mod audio;
 mod calls;
+mod fence;
 mod gamepad;
 mod keep;
 mod keys;
@@ -46,7 +47,7 @@ use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
 use screen::{Frame, STAGE};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fs;
 use std::hash::{BuildHasher, RandomState};
@@ -281,6 +282,10 @@ pub struct App {
     holidays: bool,
     /// На сколько секунд местные часы впереди гринвичских.
     zone: i64,
+    /// Поднимать ли мир, который сломался, когда это уже было и не вышло ли это сейчас посреди рисования.
+    has_fence: bool,
+    falls: Vec<Instant>,
+    torn: Cell<bool>,
 }
 
 impl App {
@@ -388,6 +393,9 @@ impl App {
             shows_yard: !gate && !cfg!(test),
             holidays: !cfg!(test),
             zone: 0,
+            has_fence: false,
+            falls: Vec::new(),
+            torn: Cell::new(false),
         })
     }
 
@@ -2943,41 +2951,10 @@ impl App {
                 self.quiet.saturating_add(frame_ms)
             };
             scene.tell_idle(self.quiet >= IDLE);
-            let mut autosave = false;
-            while self.remainder >= 1000 {
-                self.remainder -= 1000;
-                autosave |= scene.tick_editor_save();
-                let mut press = self.press();
-                if scene.is_steered() {
-                    press.at = scene.pointed_at(); // Рамка ведёт окно вместо мыши.
-                }
-                scene.step_game(
-                    |action| self.pressed(action),
-                    press,
-                    |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
-                );
-                self.keep_diary(&mut scene);
-                self.profile.light_threads |= scene.sewn.light;
-                if let Some(best) = scene.take_jump_record() {
-                    // Рекорд батута свой у каждого устройства, как в Godot.
-                    self.jot("play", "trampoline_best", Variant::Int(best.into()), "");
-                    self.profile.jump_best = best;
-                }
-                if let Some(grove) = scene.grove_news.take() {
-                    // Своя роща видна и из миров на сервере. Не записалась — запишем, когда имена сменятся.
-                    self.jot("story", "grove", grove.clone(), "");
-                    self.profile.grove =
-                        mur_glitch_core::echo::song::Song::read(Some(&grove), false);
-                    self.profile.grove_home = grove.flag("home", false);
-                }
-                self.taps = self.taps.map(|left| left.saturating_sub(1));
-                self.struck.fill(false);
-                self.controller.step();
-            }
-            if frame_ms != 0 && !scene.is_still() {
-                scene.step_effects(f64::from(frame_ms) / 1000.);
-            }
-            scene.settle();
+            // Ошибка в мире игру не закрывает: поднимаем его и играем дальше.
+            let Some(autosave) = self.play(&mut scene, frame_ms) else {
+                return self.stand_up(scene);
+            };
             self.finish_show(&mut scene);
             self.thank_helper(&mut scene);
             if busy || scene.has_window() {
@@ -3054,6 +3031,45 @@ impl App {
         }
     }
 
+    /// Прожить шаги, которые набежали за этот кадр. Ответ — пора ли записать мастерскую.
+    fn play_steps(&mut self, scene: &mut Scene, frame_ms: u32) -> bool {
+        let mut autosave = false;
+        while self.remainder >= 1000 {
+            self.remainder -= 1000;
+            autosave |= scene.tick_editor_save();
+            let mut press = self.press();
+            if scene.is_steered() {
+                press.at = scene.pointed_at(); // Рамка ведёт окно вместо мыши.
+            }
+            scene.step_game(
+                |action| self.pressed(action),
+                press,
+                |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
+            );
+            self.keep_diary(scene);
+            self.profile.light_threads |= scene.sewn.light;
+            if let Some(best) = scene.take_jump_record() {
+                // Рекорд батута свой у каждого устройства, как в Godot.
+                self.jot("play", "trampoline_best", Variant::Int(best.into()), "");
+                self.profile.jump_best = best;
+            }
+            if let Some(grove) = scene.grove_news.take() {
+                // Своя роща видна и из миров на сервере. Не записалась — запишем, когда имена сменятся.
+                self.jot("story", "grove", grove.clone(), "");
+                self.profile.grove = mur_glitch_core::echo::song::Song::read(Some(&grove), false);
+                self.profile.grove_home = grove.flag("home", false);
+            }
+            self.taps = self.taps.map(|left| left.saturating_sub(1));
+            self.struck.fill(false);
+            self.controller.step();
+        }
+        if frame_ms != 0 && !scene.is_still() {
+            scene.step_effects(f64::from(frame_ms) / 1000.);
+        }
+        scene.settle();
+        autosave
+    }
+
     /// Ширина и высота холста под следующий кадр. Издалека мир мельче точек кадра, и холст становится вдвое
     /// подробнее, а касания и щелчки всё равно считаются в точках кадра.
     pub fn canvas(&self) -> (usize, usize) {
@@ -3067,8 +3083,7 @@ impl App {
         scene.map_or(1, |scene| scene.grain())
     }
 
-    /// Рисует кадр. Точек в нём столько, сколько ответил [`App::canvas`].
-    pub fn render(&self, pixels: &mut [u32]) {
+    fn paint(&self, pixels: &mut [u32]) {
         let grain = self.grain();
         let (wide, tall) = self.frame.size;
         let mut canvas = Canvas::new(pixels, (wide * grain, tall * grain));

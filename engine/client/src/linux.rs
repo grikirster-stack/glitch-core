@@ -459,7 +459,8 @@ pub fn run(
     mur_episode::watch_crashes(&own);
     let mut app = App::game(&own)?
         .with_device(device)
-        .with_saves(data.join("godot/app_userdata"));
+        .with_saves(data.join("godot/app_userdata"))
+        .with_fence();
     app.set_zone(zone());
     let place = Place::find();
     if let Some(place) = &place {

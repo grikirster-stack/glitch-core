@@ -957,6 +957,14 @@ impl App {
         }
     }
 
+    /// Сказать на странице «Играть вместе», почему игра в гостях кончилась.
+    pub(super) fn tell_lobby(&mut self, words: &str) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.say(words);
+        }
+    }
+
     /// Правила игры по сети прочитаны.
     pub(super) fn learn_rules(&mut self) {
         if !std::mem::replace(&mut self.profile.knows_rules, true) {
