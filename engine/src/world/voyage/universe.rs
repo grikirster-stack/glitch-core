@@ -73,6 +73,16 @@ pub struct Traveler {
     bell: Option<Name>,
 }
 
+/// Друг, который сейчас играет в другом краю вселенной.
+#[derive(Clone, Debug, PartialEq, State)]
+pub struct FarFriend {
+    pub uid: i64,
+    pub nick: String,
+    /// Каков он собой ([`GameWorld::face_of`]).
+    pub face: u16,
+    pub place: Port,
+}
+
 /// Что у всех краёв вселенной одно: куда уже летали, что прочли, кому дали имя, кого слышали на перекличке
 /// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется.
 #[derive(Clone, Debug, Default, PartialEq, State)]
@@ -251,12 +261,24 @@ impl GameWorld {
         self.follow_settler(&host);
     }
 
+    /// Друг с этим номером профиля, если он сейчас в другом краю.
+    pub fn far_friend(&self, uid: i64) -> Option<&FarFriend> {
+        self.far_friends.iter().find(|friend| friend.uid == uid)
+    }
+
     /// Этот котик сейчас играет в другом краю: двор его здесь не заброшен.
     pub fn see_elsewhere(&mut self, uid: i64) {
         self.see_owner(uid);
     }
 
     // ------------------------------------------------------------------ КОТИК В ДОРОГЕ
+
+    /// Куда вот-вот улетит котолёт: пошёл отсчёт. `None` — он стоит, уже улетел или кружит вокруг планеты.
+    pub fn leaves_for(&self) -> Option<Port> {
+        let is_flying = self.voyage.flight.is_some() && !self.voyage.swapped;
+        let is_leaving = self.voyage.countdown.is_some() || is_flying;
+        self.course().filter(|_| is_leaving && !self.laps())
+    }
 
     /// Середина полёта: кто в кабине, тот уже в пути, а котолёт, построенный здесь, улетает вместе с ними
     /// (`Voyage._hop_aboard`). На звезде и в новом мире он всегда ждёт следующего.

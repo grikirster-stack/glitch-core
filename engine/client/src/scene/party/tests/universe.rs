@@ -11,10 +11,10 @@ use crate::{
 use mur_glitch_core::{
     afar::Temper,
     body::center,
-    chat::Mode,
+    chat::{Mode, PHRASES},
     math::Vec2,
     room::Fixture,
-    world::{Purse, Traveler},
+    world::{FarFriend, Purse, Traveler},
 };
 
 const NOW: i64 = 1_900_000_000;
@@ -35,6 +35,9 @@ struct Universe {
     ether: Ether,
     host: Host,
     lands: Vec<GameWorld>,
+    /// Кто играет и в каком краю, и кого из других краёв в каждом уже знают.
+    cats: Vec<(FarFriend, usize)>,
+    far: Vec<Vec<FarFriend>>,
     mura: Player,
     pushok: Player,
 }
@@ -64,6 +67,8 @@ impl Universe {
             ether,
             host,
             lands: vec![home],
+            cats: Vec::new(),
+            far: vec![Vec::new()],
             mura,
             pushok,
         };
@@ -76,6 +81,14 @@ impl Universe {
             all.live(10);
         }
         all.live(60);
+        let home = &all.lands[0];
+        let cats = (0..home.players()).map(|who| FarFriend {
+            uid: home.uid_of(who),
+            nick: home.nick_of(who).into(),
+            face: home.face_of(who),
+            place: home.harbour(),
+        });
+        all.cats = cats.map(|cat| (cat, 0)).collect();
         all
     }
 
@@ -87,7 +100,19 @@ impl Universe {
                     continue;
                 };
                 let land = &mut self.lands[number];
-                land.take_turn(&turn);
+                let mut said = Vec::new();
+                for (who, command, outcome) in land.take_turn(&turn) {
+                    let uid = land.uid_of(who);
+                    match (command, outcome) {
+                        (Command::Say(Words::Phrase(n)), Outcome::Heard(Some(_))) => {
+                            said.push(Crossing::FarPhrase(uid, n))
+                        }
+                        (Command::Say(_), Outcome::Heard(Some(text))) => {
+                            said.push(Crossing::Say(uid, 0, text))
+                        }
+                        _ => {}
+                    }
+                }
                 land.share_turn();
                 self.host.played_in(number, land);
                 let uids: Vec<i64> = (0..land.players()).map(|who| land.uid_of(who)).collect();
@@ -95,7 +120,13 @@ impl Universe {
                 for (to, traveler) in travelers.collect::<Vec<_>>() {
                     self.carry(number, to, traveler);
                 }
+                for words in said {
+                    for other in (0..self.lands.len()).filter(|&other| other != number) {
+                        self.host.cross_in(other, words.clone());
+                    }
+                }
             }
+            self.share_friends();
             self.mura.app.advance(17);
             self.pushok.app.advance(17);
             self.ether.tick();
@@ -107,11 +138,28 @@ impl Universe {
         let number = known.unwrap_or_else(|| {
             let land = self.lands[from].open_land(to, None).unwrap();
             self.lands.push(land);
+            self.far.push(Vec::new());
             self.host.add_world()
         });
         let uid = traveler.uid;
         self.host
             .usher(uid, number, Crossing::Land(traveler.into()));
+        let mut cats = self.cats.iter_mut();
+        let (cat, land) = cats.find(|(cat, _)| cat.uid == uid).unwrap();
+        (cat.place, *land) = (to, number);
+    }
+
+    /// Рассказать каждому краю, кто сейчас в остальных.
+    fn share_friends(&mut self) {
+        for number in 0..self.lands.len() {
+            let far = self.cats.iter().filter(|(_, land)| *land != number);
+            let far: Vec<FarFriend> = far.map(|(cat, _)| cat.clone()).collect();
+            if far != self.far[number] {
+                self.host
+                    .cross_in(number, Crossing::FarFriends(far.clone()));
+                self.far[number] = far;
+            }
+        }
     }
 
     fn tap(&mut self, action: Action) {
@@ -215,6 +263,71 @@ fn stars_do_not_blink_while_the_next_land_is_on_its_way() {
     }
 }
 
+/// Мура улетела, а чат у друзей один: каждый видит, где другой, и читает, что он сказал. Облачка над тем, кого тут нет, не
+/// бывает.
+#[test]
+fn friends_stay_in_touch_from_land_to_land() {
+    let mut all = Universe::new("universe-chat", HOME, launchpad().world);
+    all.press_the_button();
+    all.fly("universe-chat");
+    all.live(60);
+    let far = |cat: &mut Player| {
+        let world = &cat.scene().world;
+        let friends = world.far_friends.iter();
+        let friends = friends.map(|far| (far.nick.clone(), world.port_name(far.place)));
+        friends.collect::<Vec<_>>()
+    };
+    assert_eq!(far(&mut all.pushok), [("Мура".into(), "Снег".into())]);
+    assert_eq!(far(&mut all.mura), [("Пушок".into(), "Мурград".into())]);
+    for cat in [&mut all.mura, &mut all.pushok] {
+        let scene = cat.scene();
+        assert!(scene.can_chat() && !scene.has_company());
+        assert!(!said(cat, ") теперь играет") && !said(cat, "выходит из игры"));
+    }
+    all.mura.scene().say_phrase(1);
+    all.live(60);
+    all.pushok.scene().say_text("лечу к тебе");
+    all.live(60);
+    let phrase = format!("Мура (Снег): {}", PHRASES[1]);
+    assert!(said(&mut all.pushok, &phrase));
+    assert!(said(&mut all.mura, "Пушок (Мурград): лечу к тебе"));
+    let talks = &all.pushok.party().talks;
+    assert_eq!(talks.count(), 1, "над Мурой облачка нет");
+    assert_eq!(talks.history.len(), 2);
+
+    // Кого не слушают, того не слышно и издалека.
+    let uid = all.mura.scene().world.uid;
+    all.pushok.scene().unheard.insert(uid, "Мура".into());
+    all.mura.scene().say_phrase(2);
+    all.live(60);
+    assert_eq!(all.pushok.party().talks.history.len(), 2);
+    assert_eq!(all.host.repairs(), 0);
+}
+
+/// Кто вошёл в игру в другом краю и кто вышел, лента говорит. Прилетел сюда или улетел отсюда — об этом скажет рейс.
+#[test]
+fn who_comes_and_goes_far_away_is_told_once() {
+    let mut duo = Duo::new("far-news");
+    let own = duo.guest.scene().world.uid;
+    let far = |uid: i64, nick: &str, place: Port| FarFriend {
+        uid,
+        nick: nick.into(),
+        face: 0,
+        place,
+    };
+    let snow = Port::Land(Biome::Snow);
+    let scene = duo.host.scene();
+    let now = [far(901, "Клёпа", snow), far(own, "Пушок", Port::Cradle)];
+    scene.meet_far_friends(&now, &[]);
+    scene.world.far_friends = now.to_vec();
+    assert!(said(&mut duo.host, "Клёпа (Снег) теперь играет"));
+    assert!(!said(&mut duo.host, "Пушок (Новый мир) теперь играет"));
+    // Пушок летит сюда, а Клёпа вышла.
+    duo.host.scene().meet_far_friends(&[], &[own]);
+    assert!(said(&mut duo.host, "Клёпа выходит из игры"));
+    assert!(!said(&mut duo.host, "Пушок выходит из игры"));
+}
+
 /// Мурград, где стучат звёзды: у котолёта полный бак и гостинцы для одной из них.
 fn sky() -> GameWorld {
     let mut home = pad(star(), Temper::Digger, PLAYER);
@@ -263,6 +376,8 @@ fn flights_are_told_in_every_language() {
         "Mura летит в край «Снег».",
         "Mura прилетает из края «Снег»!",
         "Рейс в «Снег»! Кто в кабине — летит. 10… 9… 8…",
+        "Mura (Снег) теперь играет",
+        "Mura (Мур-ви-лу) теперь играет",
     ];
     for code in ["en", "es", "pt", "id", "tr"] {
         for line in lines {
@@ -272,6 +387,27 @@ fn flights_are_told_in_every_language() {
             assert!(shown.contains("Mura") || !line.contains("Mura"), "{shown}");
         }
     }
+}
+
+/// Необязательные кадры для документации: Мура в Снегу, Пушок дома, а говорят они как рядом.
+#[test]
+fn frames_of_friends_in_different_lands() {
+    let Some(save) = hop::camera() else {
+        return;
+    };
+    let mut all = Universe::new("far-shots", HOME, launchpad().world);
+    all.press_the_button();
+    all.fly("far-shots");
+    all.live(1200);
+    all.mura.scene().say_text("тут ёлки и снег!");
+    all.live(100);
+    save(&mut all.pushok, "far-home");
+    all.pushok.scene().say_text("красота! лечу к тебе");
+    all.live(60);
+    save(&mut all.mura, "far-snow");
+    all.mura.scene().open_chat();
+    all.live(4);
+    save(&mut all.mura, "far-chat");
 }
 
 /// Необязательные кадры для документации: рейс Муры и её друг, который остался дома.

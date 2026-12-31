@@ -963,7 +963,7 @@ impl Scene {
             };
             list.push((Button::Turn(Page::Skills(0)), words));
         }
-        let friends = self.friend_nicks().count();
+        let friends = self.friend_nicks().count() + self.world.far_friends.len();
         if self.party.is_some() {
             let (page, words) = if self.world.is_served() {
                 (Page::Cats(0), format!("Котики в игре: {friends}"))
