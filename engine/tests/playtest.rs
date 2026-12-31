@@ -1,5 +1,5 @@
 //! «Запись прогона»: что в неё попадает, какими словами и что говорит сводка. Кошелёк с ней сверяет обезьянка
-//! (tests/monkey), а шаги истории — tests/story.rs.
+//! (tests/monkey), а шаги истории — tests/story.
 use mur_glitch_core::{
     body::center,
     campaign::{Cargo, Chapter},

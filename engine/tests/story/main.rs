@@ -1,7 +1,7 @@
 //! История «Отзовись!» целиком: от первого стука снизу до семечка в новом мире и полёта туда. Котик делает только то,
 //! о чём просит карточка «Сейчас», и ходит туда, куда она ведёт. Замолчит она раньше времени, попросит невозможного или
 //! поведёт не туда — дальше ему не пройти. Сами сцены проверяют tests/knock.rs, echo.rs, letter_goal.rs, seven.rs и
-//! cradle.rs.
+//! cradle.rs. Звёзды и театр — в [`stars`].
 use mur_glitch_core::{
     aerial::Voice,
     body::{cell_of, center},
@@ -27,6 +27,8 @@ use mur_glitch_core::{
     worldgen::{Cell, Village},
     yard,
 };
+
+mod stars;
 
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -83,6 +85,8 @@ struct Walk {
     said: Vec<String>,
     /// Какие шаги истории увидит «Запись прогона»: каждый новый, по порядку.
     steps: Vec<StoryStep>,
+    /// Идёт ли котик и за звёздами. Пока нет, история для него кончается первым стуком с неба.
+    seeks_stars: bool,
 }
 
 impl Drop for Walk {
@@ -145,6 +149,7 @@ impl Walk {
             other: None,
             said: Vec::new(),
             steps: Vec::new(),
+            seeks_stars: false,
         };
         walk.live(0.5);
         walk
@@ -258,7 +263,10 @@ impl Walk {
     fn look(&mut self) -> Option<Card> {
         for _ in 0..3 {
             let card = self.world.now(false);
-            let is_ours = |card: &&Card| card.letter || TITLES.contains(&card.title.as_str());
+            let is_ours = |card: &&Card| {
+                let title = card.title.as_str();
+                card.letter || TITLES.contains(&title) || self.seeks_stars && title == stars::TITLE
+            };
             let ours = card.as_ref().filter(is_ours);
             self.read_page(ours);
             if ours.is_some() {
@@ -428,9 +436,11 @@ impl Walk {
                 self.climb();
             }
             "Загляни в телескоп Звёздочки" | "Открой карту в котолёте" => {
-                self.look_up(at)
+                self.look_up(at, card.title == stars::TITLE)
             }
-            "Возьми гостинцы с собой" => self.unpack(at),
+            "Возьми гостинцы с собой" if !self.world.is_star() => {
+                self.unpack(at)
+            }
             "Поздоровайся с семёркой" => {
                 self.come(at);
                 self.press(at);
@@ -448,7 +458,7 @@ impl Walk {
                 }
                 self.give(card.icon, count);
             }
-            text => panic!("«{text}» — такого история не просила: {card:?}"),
+            _ => self.obey_stars(card),
         }
     }
 
@@ -464,10 +474,10 @@ impl Walk {
 
     /// Подойти к линзе. Из ямы под котолёт карточка сперва зовёт наверх, а телепортом ступеньку не найти: тогда котик
     /// возвращается во двор и смотрит на неё снова.
-    fn look_up(&mut self, at: Vec2) {
+    fn look_up(&mut self, at: Vec2, is_star: bool) {
         self.come(at);
         self.tap();
-        if self.use_lens() {
+        if is_star && self.use_star_lens() || !is_star && self.use_lens() {
             return self.live(STEP);
         }
         self.go_out();
@@ -477,10 +487,12 @@ impl Walk {
 
     /// Выложить из рюкзака подарок терминала: истории нужны не они.
     fn make_room(&mut self, wanted: Item) {
+        let is_star = self.world.is_star();
         let is_spare = |slot: &&mut Stack| {
             let needed = [Item::LIGHT_BUD, Item::BURNER, Item::COAL, wanted];
             let is_petal = SCALE.iter().any(|&color| petal(color) == slot.item);
-            !slot.is_empty() && !needed.contains(&slot.item) && !is_petal
+            let is_gift = is_star && stars::GIFTS.contains(&slot.item);
+            !slot.is_empty() && !needed.contains(&slot.item) && !is_petal && !is_gift
         };
         let mut slots = self.world.bag.slots.iter_mut();
         *slots.find(is_spare).expect("лишнее") = Stack::EMPTY;

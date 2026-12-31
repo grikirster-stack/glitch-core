@@ -140,6 +140,7 @@ impl Pal {
         let pal = Self {
             at: Vec2::new(file.float("at_x", seat.x()), file.float("at_y", seat.y())),
             is_friend: file.flag("friend", false),
+            is_met: file.flag("met", false),
             runs: number("runs").clamp(0, RUNS as i64) as usize,
             sought: file.float("sought", 0.0),
             ..own
@@ -156,6 +157,8 @@ impl Pal {
         file.set("at_x", self.at.x());
         file.set("at_y", self.at.y());
         file.set("friend", self.is_friend);
+        // Котик уже знает, где он и чего ждёт: пошёл к сундуку за бревном и закрыл игру — искать снова не надо.
+        file.set("met", self.is_met);
         file.set("runs", self.runs as i64);
         file.set("sought", self.sought);
         game.set("pal", file);
