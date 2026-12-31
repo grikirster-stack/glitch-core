@@ -220,6 +220,8 @@ pub(crate) struct Scene {
     sound: u8,
     /// Настройка «Читать вслух». Без звука голос всё равно молчит.
     reads_aloud: bool,
+    /// Настройка «Вибрация»: вздрагивает ли телефон, когда снизу стучат.
+    vibrates: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -496,6 +498,7 @@ impl Scene {
             keys: Keymap::default(),
             sound: 3,
             reads_aloud: false,
+            vibrates: true,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),

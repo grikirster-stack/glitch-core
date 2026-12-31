@@ -4,6 +4,7 @@
 mod android;
 mod atlas;
 pub mod audio;
+mod buzz;
 mod calls;
 mod fence;
 mod gamepad;
@@ -27,6 +28,7 @@ mod worlds;
 
 use atlas::Page;
 use audio::{Speaker, Voice};
+pub use buzz::Pulse;
 pub use calls::Errand;
 use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
@@ -194,6 +196,8 @@ pub struct App {
     rental_limit: Option<i32>,
     rental_minutes: i32,
     voice: Voice,
+    /// Стук снизу, который чувствуют ладони.
+    buzz: buzz::Buzz,
     /// Кто читает историю вслух, если просили, и отошли ли под его голос звуки игры.
     narrator: narrator::Narrator,
     is_ducked: bool,
@@ -341,6 +345,7 @@ impl App {
             own: Vec::new(),
             order: atlas::Order::default(),
             voice: Voice::default(),
+            buzz: Default::default(),
             narrator: Default::default(),
             is_ducked: false,
             fish: (None, None),
@@ -543,6 +548,11 @@ impl App {
     /// Выбрали ли с прошлого вопроса «Выход из игры».
     pub fn asks_quit(&mut self) -> bool {
         std::mem::take(&mut self.quitting)
+    }
+
+    /// Каким узором вздрогнуть телефону. `None` — лежит спокойно.
+    pub fn asks_buzz(&mut self) -> Option<Vec<Pulse>> {
+        self.buzz.take()
     }
 
     /// Что сказать голосом системы. Спрашивают, пока есть что.
@@ -1844,6 +1854,9 @@ impl App {
         if key == "aloud" && self.profile.aloud && !before.aloud {
             self.greet_aloud();
         }
+        if key == "vibration" && self.profile.vibration {
+            self.buzz.greet();
+        }
         if let Some(scene) = &mut self.scene {
             scene.obey(&self.profile);
         }
@@ -3099,6 +3112,9 @@ impl App {
             scene.world().ear.hums()
         };
         self.voice.hum(hums);
+        if self.profile.vibration {
+            self.buzz.feel(&scene.cues, scene.middle());
+        }
         scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
         self.narrator.cover(scene.has_window());
         let lines = scene.take_aloud().into_iter();
