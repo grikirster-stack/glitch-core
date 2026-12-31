@@ -94,7 +94,7 @@ pub(super) const LUGGAGE: [&str; 22] = [
     "one_life",
     "new_year",
     "murra_stretch",
-    "murra_told",
+    "murra_stretches",
 ];
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;

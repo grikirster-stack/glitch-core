@@ -1,9 +1,11 @@
-//! Мурра потягивается: по кадру слева направо бежит волна. Кого она догнала, тот кланяется, роняет лепестки и звенит, а
-//! по траве вместе с ней бежит тёплый свет. Когда это случится, решает мир: engine/src/world/stretch.rs.
+//! Мурра потягивается: по кадру слева направо бежит волна. Земля над ней приподнимается, как одеяло над спиной, деревья
+//! кланяются и роняют лепестки, колокольчики звенят, а по траве бежит тёплый свет. Когда это случится, решает мир:
+//! engine/src/world/stretch.rs.
 #[cfg(test)]
 mod tests;
 
 use super::Scene;
+use crate::render;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
@@ -13,11 +15,13 @@ use mur_glitch_core::{
     world::stretch::bow,
     yard,
 };
-use std::ops::Range;
+use std::{f64::consts::PI, ops::Range};
 
 /// За столько секунд волна пересекает кадр. Начинает она за его краем и кончает за другим.
 const CROSSES: f64 = 2.8;
 const ASIDE: f64 = 48.;
+/// Бугорок под волной: его длина и высота в точках мира.
+const HILL: (f64, f64) = (200., 8.);
 /// Свет на траве: сколько пятен тянется за волной, через сколько точек, их размер и яркость.
 const LIGHTS: i32 = 6;
 const GAP: f64 = 16.;
@@ -55,12 +59,22 @@ impl Wave {
     pub(super) fn bow(&self, x: f64) -> f64 {
         bow(self.age - (x - self.from) / self.speed).round()
     }
+
+    /// На сколько точек здесь приподнялась земля.
+    fn lift(&self, x: f64) -> i32 {
+        let (long, high) = HILL;
+        let along = (self.front() - x) / long;
+        if !(0. ..1.).contains(&along) {
+            return 0;
+        }
+        (high * (PI * along).sin().powi(2)).round() as i32
+    }
 }
 
 impl Scene {
     /// Волна бежит вместе с часами мира: на паузе стоит и она. Ответ — кого она догнала за этот кадр.
     pub(super) fn step_wave(&mut self) -> Range<f64> {
-        let Some(age) = self.world.stretch else {
+        let Some(age) = self.world.murra.stretch else {
             self.wave = None;
             return 0. ..0.;
         };
@@ -111,6 +125,25 @@ impl Scene {
             let around = Rect::new(-0.5 * wide, -0.5 * tall, wide, tall);
             let share = 1. - f64::from(step) / f64::from(LIGHTS);
             shine.glow(around.moved(at), WARM.alpha(BRIGHT * share));
+        }
+    }
+
+    /// Готовый кадр мира выгибается над волной вместе со всем, что на нём стоит. С «Меньше глитча» земля лежит спокойно.
+    pub(super) fn swell(&self, frame: &mut render::Canvas) {
+        let is_still = self.less_glitch || self.indoors.is_some();
+        let Some(wave) = self.wave.as_ref().filter(|_| !is_still) else {
+            return;
+        };
+        let (left, _) = self.corner();
+        let (wide, tall) = frame.size;
+        let lifts = (0..wide).map(|x| (x as usize, wave.lift(f64::from(left + x))));
+        let lifts: Vec<_> = lifts.filter(|&(_, lift)| lift > 0).collect();
+        // Столбец сдвигается вверх, поэтому точки берём снизу: их ещё не трогали.
+        for y in 0..tall {
+            for &(x, lift) in &lifts {
+                let below = frame.row((y + lift).min(tall - 1))[x];
+                frame.row(y)[x] = below;
+            }
         }
     }
 }

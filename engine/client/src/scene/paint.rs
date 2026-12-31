@@ -1039,12 +1039,14 @@ impl Scene {
         let field = self.field();
         if canvas.size == field {
             self.draw_world(canvas);
+            self.swell(canvas);
         } else {
             let mut lens = self.lens.borrow_mut();
             lens.resize((field.0 * field.1) as usize, 0);
             let mut small = Canvas::new(&mut lens, field);
             small.lang = canvas.lang;
             self.draw_world(&mut small);
+            self.swell(&mut small);
             canvas.stretch(&lens, field, self.scale() * f64::from(grain));
         }
         // Слой 9 в Godot, поверх мира и тумана. Погода и HUD на слое 10.

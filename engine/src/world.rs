@@ -565,8 +565,8 @@ pub struct GameWorld {
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     new_year: newyear::NewYear,
-    /// Сколько секунд Мурра потягивается во сне. `None` — спит спокойно.
-    pub stretch: Option<f64>,
+    /// Как под этим краем спит Мурра.
+    pub murra: stretch::Murra,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
@@ -1212,7 +1212,7 @@ impl GameWorld {
             cradle: None,
             echo: Echo::default(),
             new_year: Default::default(),
-            stretch: None,
+            murra: Default::default(),
             is_idle: false,
             bell_only: false,
             citizens,
@@ -1674,7 +1674,7 @@ impl GameWorld {
         self.hold_signal();
         self.step_seven();
         self.step_new_year();
-        self.step_stretch();
+        self.step_murra();
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);
