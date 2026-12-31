@@ -421,11 +421,12 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
 /// Горелка, которую поставили лапой справа от ядра, сразу смотрит на него. В Godot её крутили.
 #[test]
 fn a_new_burner_looks_at_the_core_by_itself() {
-    for (side, is_godot, dir) in [(2, false, 4), (-2, false, 0), (2, true, 0)] {
+    for (side, is_godot, dir) in [(2, false, 2), (-2, false, 0), (2, true, 0)] {
         let mut world = launchpad();
         world.bell_only = is_godot;
         let core = world.voyage.rocket.as_ref().unwrap().cell.x - 8;
         build(&mut world, Machine::RainbowCore, core);
+        // 0 — вправо, 2 — влево.
         world.bag.slots[0] = Stack::new(Item::BURNER, 1);
         world.bag.selected = 0;
         let cell = Cell {

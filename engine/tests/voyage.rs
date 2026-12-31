@@ -567,7 +567,7 @@ fn a_burner_beside_the_hatch_answers_when_pointed_at() {
     let mut world = ready_rocket();
     let hatch = world.voyage.rocket.as_ref().unwrap().cell;
     let burner = Cell {
-        x: hatch.x + 2,
+        x: hatch.x - 2,
         ..hatch
     };
     world.build(Machine::Burner, burner).unwrap();
