@@ -14,7 +14,10 @@ impl Scene {
         }
         self.new_year = place;
         if self.world.awaits_year(year) {
+            // Поздравили — ещё не сыграли: край, где только погуляли, в список миров не просится.
+            let touched = self.touched;
             self.ask(Command::NewYear(year));
+            self.touched = touched;
         }
     }
 }
@@ -42,7 +45,7 @@ mod tests {
         assert!(trip.scene().world.awaits_year(2027));
         trip.press(Action::Bag);
         trip.scene().tell_date(date(2027_01_01));
-        assert!(!trip.scene().world.awaits_year(2027));
+        assert!(!trip.scene().world.awaits_year(2027) && !trip.scene().touched);
         trip.live(0.1);
         assert!(trip.said("С Новым годом!"));
 
@@ -50,6 +53,7 @@ mod tests {
         trip.live(2.);
         assert!(trip.said("Бьёт двенадцать!"));
         trip.live(16.);
+        assert!(trip.scene().touched, "а праздник в мире остаётся");
         assert!(trip.scene().shine.list.len() > 100, "год горит в небе");
     }
 }
