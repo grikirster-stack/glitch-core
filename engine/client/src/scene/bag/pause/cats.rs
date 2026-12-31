@@ -52,8 +52,6 @@ struct Kitty {
     nick: String,
     /// Каков он собой. `None` — друг, которого сейчас нет в игре.
     look: Option<Look>,
-    /// Он в другом краю. Хозяйство у каждого края своё, и позвать в него можно только того, кто рядом.
-    is_far: bool,
     /// Общее ли с ним хозяйство.
     is_friend: bool,
     /// Вышил ли он что-нибудь в Ателье.
@@ -75,7 +73,6 @@ impl Scene {
                 uid,
                 nick: world.name_by(uid).into(),
                 look: Some(Look(world.face_of(who))),
-                is_far: false,
                 is_friend: friends.contains(&uid),
                 has_art: world.sewn_of(who).is_any(),
             }
@@ -84,7 +81,6 @@ impl Scene {
             uid: friend.uid,
             nick: format!("{} · {}", friend.nick, self.far_place(friend)),
             look: Some(Look(friend.face)),
-            is_far: true,
             is_friend: friends.contains(&friend.uid),
             has_art: false,
         });
@@ -99,7 +95,6 @@ impl Scene {
                 uid,
                 nick: self.lang.text("%s · не в игре").replace("%s", name),
                 look: None,
-                is_far: false,
                 is_friend: true,
                 has_art: false,
             }
@@ -151,11 +146,8 @@ impl Scene {
                 with: kitty.uid,
                 shares: !kitty.is_friend,
             };
-            let mut room = plan.wide;
-            if kitty.is_friend || !kitty.is_far {
-                buttons.push((deed, button, words.into()));
-                room -= plan.button + sizes.gap;
-            }
+            buttons.push((deed, button, words.into()));
+            let mut room = plan.wide - plan.button - sizes.gap;
             // Настройка «Рисунки других котиков» прячет сразу все, и тогда выбирать не из чего.
             if kitty.has_art && self.shows_drawings {
                 let words = if self.hidden.contains_key(&kitty.uid) {
