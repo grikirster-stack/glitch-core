@@ -8,6 +8,7 @@
 //! Кнопка «?» рядом с ней включает помощь [световой мастерской](guide): тогда карточка учит строить
 //! комнату со споровой грядкой, пока игрок её не свернёт.
 
+mod bake;
 mod calls;
 mod cradle;
 mod errand;
@@ -392,12 +393,17 @@ impl GameWorld {
 
     /// Одна из этих вещей лежит на земле рядом: ближайшая.
     fn lost_any(&self, items: &[Item]) -> Option<Card> {
+        self.lost_by(self.hero.position, items)
+    }
+
+    /// То же, но рядом с этим местом, а не с котиком.
+    fn lost_by(&self, place: Vec2, items: &[Item]) -> Option<Card> {
         let mut best = None;
         let mut least = GROUND * GROUND;
         let drops = self.drops.list.iter();
         let drops = drops.filter(|drop| items.contains(&drop.stack.item) && !self.is_kept(drop));
         for drop in drops {
-            let away = self.hero.position.distance_squared_to(drop.position);
+            let away = place.distance_squared_to(drop.position);
             if away <= least {
                 (best, least) = (Some((drop.position, drop.stack.item)), away);
             }
