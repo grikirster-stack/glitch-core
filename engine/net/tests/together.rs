@@ -285,6 +285,92 @@ fn agree(one: &Seat, other: &Seat) -> usize {
     both.count()
 }
 
+/// Мир этого гостя сломался, и ждёт он нового уже с чистого листа. Кто в мире, тот в нём и остаётся.
+fn lose(guest: &mut Seat) {
+    let uid = guest.link.uid();
+    let Link::Visit(visit) = &mut guest.link else {
+        panic!("это хозяин");
+    };
+    let link = visit.lose_world().expect("он играл");
+    assert!(visit.lose_world().is_none(), "эта связь уже кончилась");
+    let digests = std::mem::take(&mut guest.digests);
+    *guest = Seat {
+        digests,
+        ..Seat::new(Link::Visit(link), uid as u32)
+    };
+}
+
+#[test]
+fn a_guest_whose_world_broke_gets_it_anew() {
+    for (air, patience) in [(HOME, 100), (AWFUL, 600)] {
+        let losses = [600, 1500, 1510 + patience];
+        let ether = Ether::new(air);
+        let mut host = Seat::host(ether.wire(1));
+        let mut broken = Seat::guest(ether.wire(2), 77, "Пушок");
+        let mut friend = Seat::guest(ether.wire(3), 78, "Рыжик");
+        for tick in 0..3000 {
+            host.play();
+            friend.play();
+            broken.play();
+            if losses.contains(&tick) {
+                lose(&mut broken);
+            }
+            let is_late = losses.map(|lost| lost + patience).contains(&tick);
+            assert!(!is_late || broken.world.is_some(), "ждёт уже {patience} шагов");
+            assert!(tick < 600 || host.hosting().guests().count() == 2);
+            ether.tick();
+        }
+        assert!(agree(&host, &friend) > 10 && agree(&host, &broken) > 5);
+        assert_eq!(host.hosting().repairs(), 0);
+        // Свой ввод он считает так же, как и до поломки: котика не показывают в прошлом или в будущем.
+        idle(&ether, &mut [&mut host, &mut friend, &mut broken], 120);
+        let ahead = |seat: &Seat| seat.link.ahead().count() as i32;
+        assert!((ahead(&broken) - ahead(&friend)).abs() < 8);
+    }
+}
+
+/// Ход у всех один, и сломался он сразу у всех. Хозяин поднимает мир и раздаёт его заново, а из игры никто не выходит.
+#[test]
+fn a_world_that_broke_for_everyone_is_shared_again() {
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friends = [(2, 77, "Пушок"), (3, 78, "Рыжик")]
+        .map(|(number, uid, nick)| Seat::guest(ether.wire(number), uid, nick));
+    for tick in 0..2500 {
+        host.play();
+        friends.iter_mut().for_each(Seat::play);
+        ether.tick();
+        if ![800, 1600].contains(&tick) {
+            continue;
+        }
+        let old = host.world();
+        old.share_turn();
+        let cats = |world: &GameWorld| -> Vec<_> {
+            let seats = 0..world.players();
+            seats
+                .map(|who| (world.uid_of(who), world.cat(who).position))
+                .collect()
+        };
+        let seated = cats(old);
+        assert_eq!(seated.len(), 3);
+        let mut world = old.mended_at_home(PLAYER).unwrap();
+        assert_eq!(cats(&world), seated, "каждый там же, где стоял");
+        let seats: Vec<i64> = seated.iter().map(|&(uid, _)| uid).collect();
+        host.hosting().mend(0, &seats);
+        host.hosting().played(&mut world);
+        host.world = Some(world);
+        // Один заметил это не сразу, а у другого мир и не ломался.
+        if tick == 800 {
+            lose(&mut friends[0]);
+        }
+    }
+    assert_eq!(host.hosting().guests().count(), 2);
+    assert_eq!(host.hosting().repairs(), 0);
+    for friend in &friends {
+        assert!(agree(&host, friend) > 10);
+    }
+}
+
 #[test]
 fn everyone_plays_in_the_same_world() {
     for air in [HOME, AWFUL] {

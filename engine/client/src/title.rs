@@ -35,7 +35,7 @@ use mur_glitch_core::{
     profile::DEFAULT_NICK,
     sound::{Cue, Sound},
 };
-use mur_glitch_net::End;
+use mur_glitch_net::{End, Visit};
 pub(crate) use portrait::kitty;
 use std::net::SocketAddr;
 use waiting::{Awaited, Waiting};
@@ -1067,6 +1067,14 @@ impl App {
         }
     }
 
+    /// Мир, в котором только что играли, сломался, и хозяин пришлёт его заново.
+    pub(super) fn wait_for_world(&mut self, visit: Visit, is_home: bool) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.wait(visit, is_home);
+        }
+    }
+
     /// Правила игры по сети прочитаны.
     pub(super) fn learn_rules(&mut self) {
         if !std::mem::replace(&mut self.profile.knows_rules, true) {
@@ -1139,11 +1147,15 @@ impl App {
         if lobby.any(|lobby| std::mem::take(&mut lobby.wants_heir)) {
             return self.replace_server();
         }
-        if let Some((world, visit)) = came {
+        if let Some((world, visit, is_back)) = came {
             let lobby = menu.lobby.take();
             let is_home = lobby.as_ref().is_some_and(|lobby| lobby.is_home);
-            let place = lobby.and_then(|lobby| lobby.place(visit.host()));
-            self.visit(world, visit, place);
+            if is_back {
+                self.come_back(world, visit);
+            } else {
+                let place = lobby.and_then(|lobby| lobby.place(visit.host()));
+                self.visit(world, visit, place);
+            }
             self.server.is_inside = is_home;
             return;
         }
