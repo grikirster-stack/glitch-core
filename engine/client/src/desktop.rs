@@ -1,7 +1,8 @@
 //! Общее у настольных систем: замена игры новой версией, ответы из сети и чтение файла мира.
 pub mod renew;
 
-use crate::{system::web, Client};
+use crate::Client;
+use mur_renew::web;
 use renew::Place;
 use std::{
     fs::File,
@@ -62,7 +63,10 @@ pub fn restart(client: &mut Client, place: Option<&Place>) -> bool {
     }
     // Новая уже на месте: закрытие игры менять ничего не должно.
     client.renewed = true;
-    if let Err(error) = place.start() {
+    // Мир, с которым открыли эту игру, уже принят, а другой версией просили назваться только её.
+    let once = ["--version=", "--channel="];
+    let is_kept = |key: &str| key.starts_with("--") && !once.iter().any(|one| key.starts_with(one));
+    if let Err(error) = place.again(is_kept).spawn() {
         crate::system::show_error(&io::Error::other(format!(
             "Новая игра на месте, но сама не открылась. {error}"
         )));

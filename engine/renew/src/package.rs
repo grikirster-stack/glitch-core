@@ -1,5 +1,6 @@
-//! Пакет с новой версией: сверить его с файлом канала и достать из архива ZIP программу. Архив собирает
-//! `engine/release/release.py`, и читаем мы только такие: без пароля, комментария и ZIP64.
+//! Пакет с новой версией: сверить его с файлом канала и достать из архива программу. Архив собирает
+//! `engine/release/release.py`, и читаем мы только такие: ZIP без пароля, комментария и ZIP64, а у сервера для Linux —
+//! `tar.gz`, где имена короткие.
 use mur_glitch_core::{deflate, godot::Variant};
 
 /// Что игра может скачать и поставить сама.
@@ -16,7 +17,7 @@ const MOST: i64 = 100 << 20;
 
 impl Package {
     /// Описание файла из канала. `None` — размера или суммы нет: такой файл сами не ставим.
-    pub(super) fn read(file: &Variant, url: &str) -> Option<Self> {
+    pub(crate) fn read(file: &Variant, url: &str) -> Option<Self> {
         let size = file.int("size", 0);
         if !(1..=MOST).contains(&size) {
             return None;
@@ -43,10 +44,17 @@ impl Package {
         }
         // Программа в архиве одна. Для Windows её узнают по концу имени, как бы её ни назвали, для Linux — по самому
         // имени. С этих букв начинаются все программы каждой из систем.
-        let is_program = |name: &[u8]| name.ends_with(b".exe") || name == b"mur-glitch";
+        let is_program = |name: &[u8]| {
+            name.ends_with(b".exe") || [&b"mur-glitch"[..], b"mur-server"].contains(&name)
+        };
         let is_ready =
             |program: &Vec<u8>| program.starts_with(b"MZ") || program.starts_with(b"\x7fELF");
-        entry(archive, is_program).filter(is_ready)
+        let program = if archive.starts_with(b"\x1f\x8b") {
+            packed(&unzipped(archive)?, is_program)
+        } else {
+            entry(archive, is_program)
+        };
+        program.filter(is_ready)
     }
 }
 
@@ -96,8 +104,50 @@ fn entry(archive: &[u8], is_wanted: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
     None
 }
 
+/// Содержимое файла `.gz`. Сколько в нём байт, сказано в самом конце.
+fn unzipped(file: &[u8]) -> Option<Vec<u8>> {
+    /// В заголовке может стоять имя файла, больше `release.py` туда ничего не кладёт.
+    const NAMED: u8 = 8;
+    let (&[_, _, method, flags, ..], body) = file.split_first_chunk::<10>()?;
+    let (body, tail) = body.split_last_chunk::<8>()?;
+    let name = if flags & NAMED != 0 {
+        body.iter().position(|&byte| byte == 0)? + 1
+    } else {
+        0
+    };
+    let size = u32::from_le_bytes(*tail.last_chunk()?) as usize;
+    let is_plain = method == 8 && flags & !NAMED == 0 && size <= MOST as usize;
+    is_plain
+        .then(|| deflate::unpack(&body[name..], size))
+        .flatten()
+}
+
+/// Первый файл из архива TAR с подходящим именем. Перед каждым — блок в 512 байт: имя, а с 124-го байта длина восьмеричными
+/// цифрами.
+fn packed(archive: &[u8], is_wanted: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
+    const BLOCK: usize = 512;
+    let mut at = 0;
+    loop {
+        let head = archive.get(at..at + BLOCK)?;
+        let field = |from: usize, to: usize| {
+            let field = &head[from..to];
+            let end = field.iter().position(|&byte| byte == 0 || byte == b' ');
+            &field[..end.unwrap_or(field.len())]
+        };
+        let (name, digits) = (field(0, 100), field(124, 136));
+        let size = std::str::from_utf8(digits).ok()?;
+        let size = usize::from_str_radix(size, 8).ok()?;
+        let start = at + BLOCK;
+        let body = archive.get(start..start.checked_add(size)?)?;
+        if is_wanted(name) {
+            return Some(body.to_vec());
+        }
+        at = start + size.next_multiple_of(BLOCK);
+    }
+}
+
 /// SHA-256 (FIPS 180-4).
-pub(super) fn sha256(data: &[u8]) -> [u8; 32] {
+fn sha256(data: &[u8]) -> [u8; 32] {
     /// Дробные части кубических корней первых 64 простых чисел.
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -166,15 +216,15 @@ pub(super) fn sha256(data: &[u8]) -> [u8; 32] {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+mod tests {
     use super::*;
-
-    /// Архив, который собрал `zipfile` из `release.py`: сжатая «программа» и лицензии как есть.
-    pub const ARCHIVE: &[u8] = b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x00`\x9d]r\x80&B\x0a\x00\x00\x00\xa2\x00\x00\x00\x0e\x00\x00\x00mur-glitch.exe\xf3\x8d\xcaM\xcd/\x1f\xcc\x18\x00PK\x03\x04\x14\x00\x00\x00\x00\x00\x00`\x9d] \xa6\xbe\xca\x03\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00THIRD_PARTY.txtMITPK\x01\x02\x14\x00\x14\x00\x00\x00\x08\x00\x00`\x9d]r\x80&B\x0a\x00\x00\x00\xa2\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x01\x00\x00\x00\x00mur-glitch.exePK\x01\x02\x14\x00\x14\x00\x00\x00\x00\x00\x00`\x9d] \xa6\xbe\xca\x03\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x016\x00\x00\x00THIRD_PARTY.txtPK\x05\x06\x00\x00\x00\x00\x02\x00\x02\x00y\x00\x00\x00f\x00\x00\x00\x00\x00";
-    pub const SUM: &str = "121da43b735b2fd27d7b4ba3f127d3e77ca76d9568d34ba3bbfcfa3481595296";
+    use crate::sample::{ARCHIVE, SUM};
 
     /// Такой же для Linux: у программы там своё начало и нет `.exe`.
     const LINUX: &[u8] = b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x00`\x9d]\xdf`\xbb\xac\x0c\x00\x00\x00\xa4\x00\x00\x00\x0a\x00\x00\x00mur-glitch\xabw\xf5q\xcbM\xcd/\x1f\xcc\x18\x00PK\x03\x04\x14\x00\x00\x00\x08\x00\x00`\x9d] \xa6\xbe\xca\x05\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00THIRD_PARTY.txt\xf3\xf5\x0c\x01\x00PK\x01\x02\x14\x03\x14\x00\x00\x00\x08\x00\x00`\x9d]\xdf`\xbb\xac\x0c\x00\x00\x00\xa4\x00\x00\x00\x0a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xed\x81\x00\x00\x00\x00mur-glitchPK\x01\x02\x14\x03\x14\x00\x00\x00\x08\x00\x00`\x9d] \xa6\xbe\xca\x05\x00\x00\x00\x03\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x814\x00\x00\x00THIRD_PARTY.txtPK\x05\x06\x00\x00\x00\x00\x02\x00\x02\x00u\x00\x00\x00f\x00\x00\x00\x00\x00";
+
+    /// А так собирают сервер для Linux. Программа в архиве не первая, и рядом лежит файл с русским именем.
+    const SERVER: &[u8] = b"\x1f\x8b\x08\x08\xab\x9b5k\x02\xffmur-glitch-v0.94.15-server-linux-x86_64.tar\x00\xed\xd51\x0a\xc20\x00\x85\xe1\xcc\x9e\"\x17\xb0\xa6M['QAEAA\xa4\x8b\x93\x14,\xb8\x14\xa5V\xed\xa6\xe8\xe0\xe8\x11<\x85\xe0\xa0\x9e!\xb9\x91\xad\"\x82\xd21U\xf4}4i\xc9\x92!\xfc\x8dV\xd0\x0a\x95\xae\x1b5=w\xe8\x05D\x09v\x97\xf6f\xcc4\x9e\xdf\xc9\xba\xce\x0c]'4\"\x19\x98MC7\x88\xb7'\xff\x89\x9bt\xe2\x86\xa3\x92\xd8\xcb\x95\xb8\xc8\xad\\\x8b#\x15'q\x10g\xb9\xd3\xc2(\xcc\x11\xf8a\xe5\x1b\x9aL\xc9i+\xeb\xdf6\xcd\xf4\xfe\x99Mt\x8b\xdf\x1e\xdb\xe2I\xff\xcc\xb2\x08e\xe8_9q\x92\x1b\xb9B\x07\xff\xca\x9f\x05\xf9\xa9\x17\xccU\xdd\xfd\x8f\xfe\x8bq\xd0i\xfd\x1b\xf1\xbf\xe1\xad\x7f\x86\xfe\xb3\xb0\xac\xb7\x1b\xbe7^|\xf3@\xa5\xea8\xcdV\xaf6\xe8V{N\xff\x83\xf7?\x7f\xed\x9f\x17m\xf4\x9f\x85N\xcbA\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00?\xe4\x0a\x194\xaa\xf5\x00(\x00\x00";
 
     fn package(size: usize, sum: &str) -> Option<Package> {
         let file = format!(r#"{{"size": {size}, "sha256": "{sum}"}}"#);
@@ -207,12 +257,14 @@ pub(super) mod tests {
         let mut package = package(other.len(), SUM).unwrap();
         package.sha256 = sha256(&other);
         assert_eq!(package.open(&other).unwrap(), program);
-        (package.size, package.sha256) = (LINUX.len(), sha256(LINUX));
-        let program = package.open(LINUX).unwrap();
-        assert_eq!(
-            program,
-            [b"\x7fELF".as_slice(), &b"meow".repeat(40)].concat()
-        );
+        for archive in [LINUX, SERVER] {
+            (package.size, package.sha256) = (archive.len(), sha256(archive));
+            let program = package.open(archive).unwrap();
+            assert_eq!(
+                program,
+                [b"\x7fELF".as_slice(), &b"meow".repeat(40)].concat()
+            );
+        }
     }
 
     #[test]
@@ -243,6 +295,17 @@ pub(super) mod tests {
             let mut broken = ARCHIVE.to_vec();
             broken[at] = !broken[at];
             let _ = entry(&broken, |name| name.ends_with(b".exe"));
+        }
+        let archive = unzipped(SERVER).unwrap();
+        assert_eq!(packed(&archive, |name| name == b"mur-glitch"), None);
+        for end in 0..SERVER.len() {
+            assert_eq!(unzipped(&SERVER[..end]), None, "{end}");
+        }
+        for at in (0..archive.len()).step_by(7) {
+            let _ = packed(&archive[..at], |_| false);
+            let mut broken = archive.clone();
+            broken[at] = !broken[at];
+            let _ = packed(&broken, |_| false);
         }
     }
 
