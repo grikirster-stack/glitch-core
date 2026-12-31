@@ -64,7 +64,12 @@ struct Yard {
 impl Yard {
     /// На дереве висят колокольчики стольких друзей, а ещё один, если нужно, — в лапах.
     fn new(friends: usize, holds: bool) -> Self {
-        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        Self::at(31337, friends, holds)
+    }
+
+    /// То же в мире с этим зерном.
+    fn at(seed: i64, friends: usize, holds: bool) -> Self {
+        let mut world = GameWorld::new(seed, Biome::Meadow, PLAYER);
         world.sower.nick = "Мура".into();
         world.bag.slots.fill(Stack::EMPTY);
         world.clock.time = DAY;
@@ -701,4 +706,27 @@ fn a_cat_sits_beside_the_guests_and_hides_nobody() {
     assert!(sits(&yard));
     yard.watch();
     assert!(!sits(&yard), "сказка кончилась");
+}
+
+/// Слева от театра бывает и склон холма, и обрыв. Карточка всё равно ведёт на ровную землю, откуда видно сцену, и сказка
+/// там начинается сама.
+#[test]
+fn the_seat_is_never_inside_a_hill() {
+    for seed in [5, 11, 114, 300] {
+        let mut yard = Yard::at(seed, ROUND, false);
+        yard.live(1.);
+        yard.world.hero.teleport(yard.site().seat(Voice::Tim));
+        yard.live(0.1);
+        let goal = yard.world.show_seat(yard.site());
+        let away = goal.x() - yard.site().root().x();
+        let from_stage = (away - MIDDLE).abs() - HALF;
+        assert!(from_stage > 8., "{seed}: сцену видно с {away}");
+
+        yard.world.hero.teleport(goal);
+        yard.live(0.5);
+        let slid = yard.world.hero.position.distance_to(goal);
+        assert!(slid < 6., "{seed}: место в земле или в воздухе, {slid}");
+        assert!(yard.world.afar.theater.is_on(), "{seed}: сказка идёт");
+        assert_eq!(yard.world.sits_at_show(&yard.world.hero), Some(1));
+    }
 }

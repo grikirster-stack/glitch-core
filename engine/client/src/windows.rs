@@ -586,7 +586,7 @@ pub fn run(
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
     let folder = PathBuf::from(root).join("MurGlitchEpisode");
     mur_episode::watch_crashes(&folder);
-    let mut app = App::game(&folder)?.with_device(device);
+    let mut app = App::game(&folder)?.with_device(device).with_fence();
     app.set_zone(zone());
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));

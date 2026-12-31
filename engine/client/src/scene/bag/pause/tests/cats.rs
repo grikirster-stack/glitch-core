@@ -123,8 +123,7 @@ fn a_kitty_shares_the_farm_right_from_the_pause() {
     assert_eq!(speech[0].1, "Других котиков в игре пока нет.");
 }
 
-/// Во вселенной друг бывает и в другом краю: он в игре, и видно где. Хозяйство у каждого края своё: позвать туда можно
-/// только того, кто рядом, а передумать — всегда.
+/// Во вселенной друг бывает и в другом краю: он в игре, и видно где. Хозяйство делят сразу на все края, и с ним тоже.
 #[test]
 fn a_kitty_in_another_land_is_on_the_page_too() {
     let mut scene = hall(Device::Keys, Device::Keys, 2);
@@ -160,7 +159,8 @@ fn a_kitty_in_another_land_is_on_the_page_too() {
         farm(&scene),
         [
             (2, "Делить хозяйство".into()),
-            (1, "Не делить хозяйство".into())
+            (1, "Не делить хозяйство".into()),
+            (9, "Делить хозяйство".into())
         ]
     );
     scene.turn_pause(Page::Menu);
