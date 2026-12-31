@@ -139,6 +139,19 @@ impl Bake {
     }
 }
 
+/// Чего ждёт выпечка у этой печки.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Baking {
+    /// Печка помята.
+    Broken,
+    /// Заложено сколько нужно.
+    Waits,
+    /// Припасы собраны. Эту вещь берут в лапу: по ней печка узнаёт, что печь.
+    Load(Item),
+    /// Припаса не хватает: сколько его в рюкзаке и в печке и сколько нужно на всё сразу.
+    Lacks { item: Item, have: u32, need: u32 },
+}
+
 /// Печка. Припасы лежат в том порядке, в котором их положили.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Oven {
@@ -330,6 +343,42 @@ impl Oven {
 }
 
 impl GameWorld {
+    /// Что сделать, чтобы в этой печке вышло ещё столько штук.
+    pub(super) fn baking(&self, i: usize, bake: Bake, left: u32) -> Baking {
+        let Work::Oven(oven) = &self.buildings[i].work else {
+            return Baking::Waits;
+        };
+        if self.buildings[i].broken {
+            return Baking::Broken;
+        }
+        let land = self.fruits();
+        let parts = bake.parts(land);
+        let stock = if oven.bake == bake {
+            &oven.stock[..]
+        } else {
+            &[]
+        };
+        let inside = u32::from(oven.job.is_some() && oven.inside == bake);
+        let need = left.div_ceil(bake.pieces() as u32).saturating_sub(inside);
+        let goal = need.min(OVEN_SETS as u32);
+        if sets(stock, &parts) >= goal {
+            return Baking::Waits;
+        }
+        let in_bag = |item: &Item| self.bag.count_of(*item);
+        for part in &parts {
+            let have = amount(stock, part) + part.any.iter().map(in_bag).sum::<u32>();
+            let need = goal * part.count;
+            if have < need {
+                let item = part.any[0];
+                return Baking::Lacks { item, have, need };
+            }
+        }
+        let mut picks = parts.iter().flat_map(|part| part.any).copied();
+        let pick =
+            picks.find(|item| in_bag(item) > 0 && Bake::chosen_by(*item, land) == Some(bake));
+        Baking::Load(pick.unwrap_or(bake.item()))
+    }
+
     /// Что собрались печь с вещью в лапе и чего на это не хватает в рюкзаке.
     pub fn oven_lacks(&self, oven: &Oven) -> (Bake, Vec<Stack>) {
         let land = self.fruits();
