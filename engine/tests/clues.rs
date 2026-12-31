@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     aerial::{
         case_talks, guesses, BoardCase, CaseTalk, Site, Voice, Yarn, CLUES, FIRST_GUESS, SHOTS,
-        SKITS,
+        SKITS, STAR_CASES,
     },
     afar::ROUND,
     catalog::{Machine, Tile},
@@ -380,9 +380,10 @@ fn late_cases_come_in_order() {
             aerial.set("closed", closed);
         })
     };
-    let mut again = round_trip(&yard.with_stars(36, 5), 5, 5);
+    let told = STAR_CASES.len() as i64;
+    let mut again = round_trip(&yard.with_stars(told * ROUND as i64 + 1, told), told, told);
     assert_eq!(again.hear(), [first(CaseTalk::Star(0))]);
-    assert_eq!(again.world.aerial.case.cases(), 7);
+    assert_eq!(again.world.aerial.case.cases(), 2 + STAR_CASES.len());
 }
 
 /// Доска первой версии помнила только клубок. Её дело по первой сказке уже закрыто, и второй раз о нём не говорят.

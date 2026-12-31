@@ -1,6 +1,7 @@
 //! Куклы: каждая — несколько прямоугольников с контуром, как и весь реквизит радистов. Рисуются вокруг своей середины,
 //! палочку к ним приделывает балаганчик.
 
+mod night;
 mod seed;
 
 use super::{Puppet, Side};
@@ -69,7 +70,10 @@ impl Puppet {
             Self::Fish => 5.0,
             Self::Tim | Self::Kir | Self::You | Self::Kitten(_) => 5.0,
             Self::Sock(_) => 5.0,
-            Self::Star | Self::Glint => 2.0,
+            Self::Jug => 4.0,
+            Self::Torch => 3.0,
+            Self::Mouse => 3.0,
+            Self::Star | Self::Glint | Self::Pebble => 2.0,
             _ => return None,
         })
     }
@@ -104,6 +108,18 @@ impl Puppet {
             Self::Choir(voices) => seed::choir(canvas, voices, cue.time),
             Self::Note(which) => seed::note(canvas, which, cue.time),
             Self::Tree => seed::tree(canvas, cue.time),
+            Self::Jug => night::jug(canvas),
+            Self::Trail(look) => night::trail(canvas, look, cue.time),
+            Self::Prints => night::prints(canvas),
+            Self::Pebble => night::pebble(canvas),
+            Self::Mug => night::mug(canvas),
+            Self::Drops => night::drops(canvas, cue.time),
+            Self::Slice(what) => night::slice(canvas, what),
+            Self::Sunny => night::sunny(canvas, cue.time),
+            Self::Phases => night::phases(canvas, cue.time),
+            Self::Cheese => night::cheese(canvas),
+            Self::Mouse => night::mouse(canvas),
+            Self::Torch => night::torch(canvas),
         }
     }
 }
