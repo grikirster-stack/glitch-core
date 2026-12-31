@@ -1,7 +1,7 @@
 //! Открытая дверь (docs/home-server.md): игра поднимает свой мир сервером, а сервер — это она сама, только с флагом
 //! `--server`. Игру закроют, а он останется ждать друзей.
 use super::renew::Place;
-use mur_episode::Raise;
+use mur_episode::{App, Raise};
 use mur_server::{
     renew::{hand_over, Shell},
     serve, signals, End,
@@ -11,7 +11,7 @@ use std::{
     ffi::OsString,
     fs::{self, File},
     io,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
 };
 
@@ -62,11 +62,36 @@ fn sign(words: &str, flags: &[String]) -> Option<crate::system::Tray> {
     })
 }
 
-/// Поднять сервер этой же программой. Она могла уже обновиться, поэтому открываем ту, что лежит на своём месте сейчас.
-pub fn open(place: Option<&Place>, raise: &Raise) -> io::Result<()> {
+/// Программа игры. Она могла уже обновиться, поэтому берём ту, что лежит на своём месте сейчас.
+fn program(place: Option<&Place>) -> io::Result<PathBuf> {
     let program = place.map(|place| place.program().to_owned());
+    program.map_or_else(env::current_exe, Ok)
+}
+
+/// Открывать ли дверь, когда включают компьютер: система запустит игру с ключом `--door`, а та сделает [`wake`].
+pub fn at_boot(place: Option<&Place>, on: bool) -> io::Result<()> {
+    crate::system::at_boot(&program(place)?, on)
+}
+
+/// Компьютер включили. Окна никто не увидит: поднять сервер за открытой дверью и уйти. Двери уже нет или сама она больше не
+/// открывается — пусть нас больше не будят.
+pub fn wake() -> io::Result<()> {
+    let place = Place::find();
+    let mut app = App::game(&crate::system::own_folder()?)?.with_server(mur_glitch_net::SERVER);
+    app.wake();
+    if let Some(raise) = app.asks_server() {
+        open(place.as_ref(), &raise)?;
+    }
+    match app.asks_at_boot() {
+        Some(on) => at_boot(place.as_ref(), on),
+        None => Ok(()),
+    }
+}
+
+/// Поднять сервер этой же программой.
+pub fn open(place: Option<&Place>, raise: &Raise) -> io::Result<()> {
     let journal = File::create(&raise.journal)?;
-    let mut server = Command::new(program.map_or_else(env::current_exe, Ok)?);
+    let mut server = Command::new(program(place)?);
     server.args(&raise.flags).stdin(Stdio::null());
     server.env(WORDS, raise.words.join("\n"));
     server.stdout(journal.try_clone()?).stderr(journal);

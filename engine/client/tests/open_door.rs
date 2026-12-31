@@ -170,7 +170,8 @@ fn friends_come_in_while_the_game_is_closed_and_the_world_returns() {
     home.again();
 
     // Компьютер выключали: сервер ушёл, а «Продолжить» его будит.
-    fs::write(home.folder.join("worlds/hearth/server_stop"), "").unwrap();
+    let stop = home.folder.join("worlds/hearth/server_stop");
+    fs::write(&stop, "раз").unwrap();
     assert!(home.servers[0].wait().unwrap().success());
     home.click(RESUME);
     home.live("проснулся", Home::is_playing);
@@ -178,12 +179,30 @@ fn friends_come_in_while_the_game_is_closed_and_the_world_returns() {
     assert_eq!(home.read("bag"), bag);
     home.again();
 
+    // «Вместе с компьютером»: включили его, а друга пускают раньше, чем кто-нибудь открыл игру.
+    home.click(WORLDS);
+    home.press(Action::Rocket);
+    home.press(Action::Journal);
+    assert_eq!(home.app.asks_at_boot(), Some(true));
+    home.again();
+    // Пустой файл поверх пустого свежим не стал бы, и сервер его бы не заметил.
+    fs::write(&stop, "два").unwrap();
+    assert!(home.servers[1].wait().unwrap().success());
+    home.app = App::game(&home.folder).unwrap().with_server(home.port);
+    home.app.wake();
+    home.live("дверь открылась сама", |home| {
+        home.servers.len() == 3
+    });
+    trial::visit(&format!("127.0.0.1:{}", home.port)).expect("друга пустили и без хозяина");
+
     // «Выбрать мир» → «Дверь открыта» → «Закрыть дверь».
+    home.app = game(&home.folder, home.port);
     home.click(WORLDS);
     home.press(Action::Rocket);
     home.press(Action::Take);
     home.live("дверь закрылась", |home| !home.has_door());
-    assert!(home.servers[1].wait().unwrap().success());
+    assert_eq!(home.app.asks_at_boot(), Some(false));
+    assert!(home.servers[2].wait().unwrap().success());
     home.press(Action::Enter);
     assert!(home.is_playing() && !home.app.has_friends());
     assert!((home.read("x") - place).abs() <= 32, "и здесь он там же");
@@ -196,12 +215,12 @@ fn friends_come_in_while_the_game_is_closed_and_the_world_returns() {
     home.press(Action::Right);
     home.press(Action::Enter);
     home.live("открылась снова", Home::is_playing);
-    assert_eq!((home.read("bag"), home.servers.len()), (bag, 3));
+    assert_eq!((home.read("bag"), home.servers.len()), (bag, 4));
     assert!(home.app.close_requested().unwrap());
     let hearth = home.folder.join("worlds/hearth");
     fs::write(hearth.join(mur_episode::CLOSED), "").unwrap();
     fs::write(hearth.join("server_stop"), "").unwrap();
-    assert!(home.servers[2].wait().unwrap().success());
+    assert!(home.servers[3].wait().unwrap().success());
     assert!(home.has_door());
     home.app = game(&home.folder, home.port);
     assert!(!home.has_door());
