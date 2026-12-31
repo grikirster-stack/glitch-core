@@ -72,7 +72,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-pub(super) const LUGGAGE: [&str; 20] = [
+pub(super) const LUGGAGE: [&str; 22] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -93,6 +93,8 @@ pub(super) const LUGGAGE: [&str; 20] = [
     "fair_rule",
     "one_life",
     "new_year",
+    "murra_stretch",
+    "murra_told",
 ];
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;

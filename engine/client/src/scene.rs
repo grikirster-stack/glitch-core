@@ -68,6 +68,7 @@ mod sight;
 mod ski;
 mod story;
 mod street;
+mod stretch;
 mod talk;
 mod tap;
 mod team;
@@ -370,6 +371,8 @@ pub(crate) struct Scene {
     /// То, что стоит за клетками.
     behind: Canvas,
     sights: Sights,
+    /// Мурра потягивается: по кадру бежит волна.
+    wave: Option<stretch::Wave>,
     climb: Climb,
     skis: Skis,
     /// Что котик уже сказал о падениях, лаве, воде и батуте.
@@ -580,6 +583,7 @@ impl Scene {
             seams: Vec::new(),
             behind: Canvas::default(),
             sights,
+            wave: None,
             climb: Climb::default(),
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),

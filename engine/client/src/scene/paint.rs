@@ -485,6 +485,7 @@ impl Scene {
         self.step_zoom(dt);
         self.step_glitch(dt);
         self.age_recap(dt);
+        let bowed = self.step_wave();
         let world = &self.world;
         let camera = self.editor_camera();
         let eye = camera.map_or(world.hero.position, |camera| camera.center());
@@ -510,6 +511,10 @@ impl Scene {
                 eye,
                 dt,
             );
+            if bowed.contains(&plant.root.x()) && plant.alive {
+                let (biome, seconds) = (world.land.biome, world.clock.seconds);
+                petals.shed(&self.gallery.flora, plant, biome, seconds);
+            }
             // Лепестки продолжают падать за экраном, белка двигается только в _draw.
             if before != petals.time()
                 && world.has_squirrel(number)
@@ -588,6 +593,7 @@ impl Scene {
             self.draw_lit_windows(&mut sketch, frame);
         }
         done(&sketch, Material::Lit);
+        let bow = |x: f64| self.wave.as_ref().map_or(0., |wave| wave.bow(x));
         // Деревья, с которых свисают лианы, и на сколько точек выше обычного те начинаются.
         let mut rises: Vec<(usize, f64)> = Vec::new();
         for (number, plant) in world.plants.iter().enumerate() {
@@ -609,7 +615,7 @@ impl Scene {
                 stage: plant.stage(time),
                 fruit: plant.fruit.into(),
                 ground,
-                sway: petals.map_or(0., flora::Petals::sway),
+                sway: petals.map_or(0., flora::Petals::sway) + bow(root.x()),
                 floats: plant.floats(),
                 time: petals.map_or(0., flora::Petals::time),
             };
@@ -908,6 +914,7 @@ impl Scene {
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
+        self.draw_wave(&mut shine);
         self.world.draw_new_year(&mut shine, self.less_glitch);
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
