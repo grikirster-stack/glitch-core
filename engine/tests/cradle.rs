@@ -3,7 +3,7 @@
 //! тесты `worldgen::cradle`.
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Tile},
+    catalog::{Item, Machine, Tile},
     cradle::{cube, toy, words},
     echo::song::{Shape, Song, SCALE},
     godot::Variant,
@@ -209,7 +209,9 @@ impl Trip {
                 ..slot
             });
             self.hold(toy(seat));
-            self.world.hero.teleport(center((slot.x + 3, slot.y)).offset(0., -3.));
+            self.world
+                .hero
+                .teleport(center((slot.x + 3, slot.y)).offset(0., -3.));
             self.live(0.1);
             self.paw(slot, false, 0.);
             assert_eq!(self.tile(slot), cube(SCALE[seat]));
@@ -293,7 +295,10 @@ fn a_rocket_lands_on_the_glade_and_flies_home_empty_of_toys() {
     assert!(trip.has(words::LANDED), "{:?}", trip.said);
     let world = &mut trip.world;
     assert!(world.is_cradle() && !world.is_star() && world.is_beyond());
-    assert_eq!((world.voyage.visited.clone(), world.clock.day), (visited.clone(), day));
+    assert_eq!(
+        (world.voyage.visited.clone(), world.clock.day),
+        (visited.clone(), day)
+    );
     assert!(world.echo.song.visited);
     let steps = [Memo::Story(StoryStep::CradleVisit)];
     assert!(world.take_memos().iter().any(|memo| steps.contains(memo)));
@@ -306,7 +311,10 @@ fn a_rocket_lands_on_the_glade_and_flies_home_empty_of_toys() {
     // Гостинцы — в сундуке у котолёта.
     assert_eq!(apples(world), 7);
     // Котёнок здоровается сам.
-    assert_eq!(trip.speech(), Some((Host::Kitten, words::NAMELESS[0].into())));
+    assert_eq!(
+        trip.speech(),
+        Some((Host::Kitten, words::NAMELESS[0].into()))
+    );
 
     trip.hold(Item::STONE);
     trip.meet(Host::Seat(3));
@@ -337,14 +345,21 @@ fn each_of_the_seven_gives_a_cube_of_his_own_voice() {
     let world = &mut trip.world;
     world.bag.add(&world.catalog, Stack::new(Item::APPLE, 3));
     for seat in 0..7 {
-        assert_eq!(trip.card(), Some(("Поздоровайся с семёркой".into(), seat as u32)));
+        assert_eq!(
+            trip.card(),
+            Some(("Поздоровайся с семёркой".into(), seat as u32))
+        );
         let who = Host::Seat(seat as u8);
         trip.meet(who);
         let target = trip.world.target(Cell { x: 0, y: 0 }).unwrap();
         assert_eq!(target.deed, Deed::Host);
         trip.press();
         // Пока яблоки есть, на них меняются.
-        let words = if seat < 3 { words::thanks(seat) } else { words::gift(seat) };
+        let words = if seat < 3 {
+            words::thanks(seat)
+        } else {
+            words::gift(seat)
+        };
         assert_eq!(trip.speech(), Some((who, words)));
         assert_eq!(trip.world.bag.count_of(toy(seat)), 1);
         // Потом он показывает место, которое начинается с его голоса, а после — вспоминает.
@@ -386,8 +401,14 @@ fn blocks_never_run_out_and_nothing_falls_out_of_them() {
     assert!(!trip.has(words::ENDLESS), "об этом говорят один раз");
     // Поляну и грядку не раскопать.
     for right in [-15, 0, 12] {
-        let floor = Cell { x: x + right, y: y + 1 };
-        trip.stand(Cell { x: x + right - 1, y });
+        let floor = Cell {
+            x: x + right,
+            y: y + 1,
+        };
+        trip.stand(Cell {
+            x: x + right - 1,
+            y,
+        });
         trip.paw(floor, true, 3.);
         assert_ne!(trip.tile(floor), Tile::AIR);
     }
@@ -398,19 +419,29 @@ fn a_name_on_the_stone_grows_a_place() {
     let mut trip = Trip::landed();
     let (i, slots) = trip.nameless();
     let isle = trip.world.land.isles[i];
-    assert!(isle.bricks().all(|(cell, _)| cell.y > isle.cell.y || trip.tile(cell) == Tile::AIR));
+    assert!(isle
+        .bricks()
+        .all(|(cell, _)| cell.y > isle.cell.y || trip.tile(cell) == Tile::AIR));
     // Один кубик — ещё не имя.
     trip.name(slots, &[4]);
     trip.live(3.);
-    assert!(trip.world.cradle.as_ref().unwrap().places()[i].notes.is_empty());
-    assert_eq!(trip.card().map(|(text, _)| text), Some("Поздоровайся с семёркой".into()));
+    assert!(trip.world.cradle.as_ref().unwrap().places()[i]
+        .notes
+        .is_empty());
+    assert_eq!(
+        trip.card().map(|(text, _)| text),
+        Some("Поздоровайся с семёркой".into())
+    );
     trip.name(slots, &[4, 6]);
     trip.world.take_memos();
     trip.live(1.5);
     let place = trip.world.cradle.as_ref().unwrap().places()[i].clone();
     assert_eq!(place.notes, [SCALE[4], SCALE[6]]);
     assert!(trip.has(&words::grows(&place)), "{:?}", trip.said);
-    assert!(trip.world.take_memos().contains(&Memo::Story(StoryStep::CradleName)));
+    assert!(trip
+        .world
+        .take_memos()
+        .contains(&Memo::Story(StoryStep::CradleName)));
     assert!(trip.world.cradle.as_ref().unwrap().growing().is_some());
     trip.live(6.);
     assert!(trip.world.cradle.as_ref().unwrap().growing().is_none());
@@ -420,7 +451,10 @@ fn a_name_on_the_stone_grows_a_place() {
         }
     }
     // Имя теперь не сломать, а мир помнит его и после загрузки.
-    trip.stand(Cell { x: slots[0].x - 1, ..slots[0] });
+    trip.stand(Cell {
+        x: slots[0].x - 1,
+        ..slots[0]
+    });
     trip.paw(slots[0], true, 3.);
     assert_eq!(trip.tile(slots[0]), cube(SCALE[4]));
     let mut again = trip.reopened();
@@ -445,8 +479,13 @@ fn a_name_is_taken_only_once() {
     assert_eq!(lake, [SCALE[1], SCALE[0], SCALE[1]]);
     trip.name(slots, &[1, 0, 1]);
     trip.live(1.5);
-    assert_eq!(trip.speech(), Some((Host::Kitten, words::taken("На-лу-на"))));
-    assert!(trip.world.cradle.as_ref().unwrap().places()[i].notes.is_empty());
+    assert_eq!(
+        trip.speech(),
+        Some((Host::Kitten, words::taken("На-лу-на")))
+    );
+    assert!(trip.world.cradle.as_ref().unwrap().places()[i]
+        .notes
+        .is_empty());
     // Кубик меняют, и имя выходит новым.
     let last = slots[2];
     trip.paw(last, true, 1.);
@@ -474,7 +513,10 @@ fn a_growing_place_waits_until_the_cat_steps_aside() {
     trip.live(8.);
     assert_eq!(trip.tile(wall), Tile::AIR);
     assert!(!trip.world.hero.is_dead());
-    trip.stand(Cell { x: slots[0].x - 1, ..slots[0] });
+    trip.stand(Cell {
+        x: slots[0].x - 1,
+        ..slots[0]
+    });
     trip.live(1.);
     assert_ne!(trip.tile(wall), Tile::AIR);
 }
@@ -550,7 +592,10 @@ fn a_liana_leads_from_the_grass_to_the_isle() {
         trip.live(1.);
         let shift = (trip.world.hero.position.x - center((isle.hole(), 0)).x) * way as f32;
         assert!(shift > 8., "островок {i}: {shift}");
-        assert!(trip.world.hero.position.y + 11. < grass + 2., "островок {i}");
+        assert!(
+            trip.world.hero.position.y + 11. < grass + 2.,
+            "островок {i}"
+        );
     }
 }
 
@@ -559,7 +604,10 @@ fn a_fall_from_the_highest_isle_is_soft() {
     let mut trip = Trip::landed();
     let hp = trip.world.hero.hp;
     let isle = trip.world.land.isles[5];
-    let edge = Cell { x: isle.cell.x + 20, y: isle.cell.y };
+    let edge = Cell {
+        x: isle.cell.x + 20,
+        y: isle.cell.y,
+    };
     trip.world.hero.teleport(center((edge.x, edge.y)));
     trip.live(3.);
     assert_eq!(trip.world.hero.hp, hp);
@@ -569,14 +617,26 @@ fn a_fall_from_the_highest_isle_is_soft() {
 #[test]
 fn the_flower_sings_every_name() {
     let mut trip = Trip::landed();
+    // Рядом стоит чей-то сундук, но цветок ближе.
+    let Cell { x, y } = trip.world.land.camp;
+    trip.world.build(Machine::Chest, Cell { x: x - 2, y }).unwrap();
     trip.meet(Host::Flower);
-    let words = |world: &GameWorld| world.host_at_hand().map(|(who, _)| who);
-    assert_eq!(words(&trip.world), Some(Host::Flower));
+    let who = trip.world.host_at_hand().map(|(who, _)| who);
+    assert_eq!(who, Some(Host::Flower));
+    let target = trip.world.target(Cell { x: 0, y: 0 }).unwrap();
+    assert_eq!(target.deed, Deed::Host);
     trip.heard.clear();
     trip.press();
     trip.live(12.);
-    let dings = trip.heard.iter().filter(|(sound, _)| *sound == Sound::KnockDing);
+    let dings = trip
+        .heard
+        .iter()
+        .filter(|(sound, _)| *sound == Sound::KnockDing);
     let song = whole_song();
-    let notes = song.words.iter().map(|word| word.notes.len()).sum::<usize>();
+    let notes = song
+        .words
+        .iter()
+        .map(|word| word.notes.len())
+        .sum::<usize>();
     assert_eq!(dings.count(), notes + usize::from(song.beats));
 }

@@ -243,6 +243,32 @@ fn words_of_every_star_fit_beside_the_lens() {
     }
 }
 
+/// И рассказ о новом мире: до первого полёта, с курсом туда и после.
+#[test]
+fn words_of_the_new_world_fit_beside_the_lens() {
+    let mut trip = lens("cradle-fits", Device::Keys, &[]);
+    let world = &mut trip.scene().world;
+    world.echo.song = crate::scene::cradle::tests::whole_song();
+    world.bell_only = false;
+    let spot = SightSpot::Cradle;
+    assert!(world.sights().contains(&spot));
+    let look = |world: &GameWorld, answer: Option<String>| {
+        let sighting = world.sighting(spot);
+        let guides = [Guide::Computer, Guide::Stargazer];
+        let says = guides.map(|guide| world.guide_words(guide, spot));
+        for says in says.into_iter().chain(answer) {
+            for page in every_page() {
+                check_page(page, &sighting, &says, false);
+            }
+        }
+    };
+    look(world, None);
+    let answer = world.set_course(Port::Cradle).words(world);
+    look(world, Some(answer));
+    world.echo.song.visited = true;
+    look(world, None);
+}
+
 #[test]
 fn a_taken_name_asks_for_another() {
     let mut trip = lens("name-taken", Device::Keys, &[star()]);

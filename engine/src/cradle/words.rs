@@ -8,20 +8,25 @@ pub const LANDED: &str =
     "Посадка! Это новый мир. Всё, что знает своё имя, стоит тут по-настоящему!";
 pub const BACK: &str = "Посадка! Новый мир узнаёт тебя по шагам.";
 /// Поставили первый блок, а он не кончился.
-pub const ENDLESS: &str = "Котёнок повторяет за тобой: блоки здесь не кончаются. Строй сколько хочешь!";
+pub const ENDLESS: &str =
+    "Котёнок повторяет за тобой: блоки здесь не кончаются. Строй сколько хочешь!";
 /// Семечко посадили через линзу.
 pub const INVITES: &str = "Теперь в новый мир можно прилететь: он есть на карте котолёта!";
 
 /// Тот из семёрки, чей это голос, даёт свой кубик.
 pub fn gift(seat: usize) -> String {
     let syllable = SYLLABLES[seat];
-    format!("«{syllable}» — это мой голос! Держи поющий кубик. Ставь сколько хочешь: он не кончится.")
+    format!(
+        "«{syllable}» — это мой голос! Держи поющий кубик. Ставь сколько хочешь: он не кончится."
+    )
 }
 
 /// То же, а котик принёс гостинец: яблоко — ему, кубик — котику.
 pub fn thanks(seat: usize) -> String {
     let syllable = SYLLABLES[seat];
-    format!("Мур, яблоко! Вот спасибо! А это тебе: кубик с моим голосом, «{syllable}». Он не кончится!")
+    format!(
+        "Мур, яблоко! Вот спасибо! А это тебе: кубик с моим голосом, «{syllable}». Он не кончится!"
+    )
 }
 
 /// То же, а рюкзак полон.
@@ -29,7 +34,11 @@ pub const NO_ROOM: &str = "У меня для тебя кубик, а рюкза
 
 /// Где стоит место, имя которого начинается с этого голоса.
 pub fn points(place: &Word, is_right: bool) -> String {
-    let side = if is_right { "справа" } else { "слева" };
+    let side = if is_right {
+        "справа"
+    } else {
+        "слева"
+    };
     let (shape, name) = (place.shape.name().to_lowercase(), title(&place.notes));
     format!("Вон там, {side}, — {shape} «{name}»! Залезай по лиане: там поёт каждый кубик.")
 }
@@ -84,10 +93,16 @@ mod tests {
         };
         let places = Shape::ALL.map(word);
         let gifts = (0..7).flat_map(|seat| [gift(seat), thanks(seat)]);
-        let points = places.iter().flat_map(|place| [true, false].map(|side| points(place, side)));
+        let points = places
+            .iter()
+            .flat_map(|place| [true, false].map(|side| points(place, side)));
         let grown = places.iter().map(grows);
         let plain = [LANDED, BACK, ENDLESS, INVITES, NO_ROOM];
-        let plain = plain.into_iter().chain(MEMORIES).chain(NAMELESS).chain(COMPLETE);
+        let plain = plain
+            .into_iter()
+            .chain(MEMORIES)
+            .chain(NAMELESS)
+            .chain(COMPLETE);
         let plain = plain.map(String::from).chain([taken("Мур-ви")]);
         gifts.chain(points).chain(grown).chain(plain).collect()
     }

@@ -442,7 +442,10 @@ impl Walk {
     /// Сложить на камне имя из трёх кубиков и подождать, пока место вырастет. Первый слог у каждого места свой.
     fn name_isle(&mut self, stone: Cell) {
         let cradle = self.world.cradle.as_ref().unwrap();
-        let named = cradle.places().iter().filter(|place| !place.notes.is_empty());
+        let named = cradle
+            .places()
+            .iter()
+            .filter(|place| !place.notes.is_empty());
         let first = 13 - named.count();
         for (right, seat) in (0..3).zip([first, first - 1, first - 2]) {
             let slot = Cell {
@@ -790,13 +793,20 @@ impl Walk {
     /// Слетать туда, где растёт семечко. Карточка просит взять гостинцы, поздороваться с семёркой и дать имена обоим
     /// местам, у которых их нет, а потом молчит: котик сам решает, что строить.
     fn settle_new_world(&mut self) {
-        assert_eq!(self.world.course(), Some(Port::Cradle), "курс выбран в линзе");
+        assert_eq!(
+            self.world.course(),
+            Some(Port::Cradle),
+            "курс выбран в линзе"
+        );
         self.go_out();
         self.depart(Port::Cradle);
         self.follow();
         let cradle = self.world.cradle.as_ref().unwrap();
         let places = cradle.places();
-        assert!(places.iter().all(|place| !place.notes.is_empty()), "{places:?}");
+        assert!(
+            places.iter().all(|place| !place.notes.is_empty()),
+            "{places:?}"
+        );
         assert!(self.world.now(false).is_none());
         assert_eq!(self.world.story_page()[0].count, Some((9, 9)));
         assert_eq!(self.world.bag.count_of(Item::APPLE), 0, "семёрка угощена");

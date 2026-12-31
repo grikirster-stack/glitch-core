@@ -46,7 +46,10 @@ fn a_rider_visits_the_new_world_while_the_others_stay() {
 
     let mut far = home.open_land(to, None).unwrap();
     assert!(far.is_cradle() && far.is_served() && far.is_universe);
-    assert_eq!(far.voyage.visited, home.voyage.visited, "новый мир — не край");
+    assert_eq!(
+        far.voyage.visited, home.voyage.visited,
+        "новый мир — не край"
+    );
     turn(&mut far, vec![Crossing::Land(mura.into())], &[]);
     let rocket = far.voyage.rocket.as_ref().unwrap();
     assert_eq!((rocket.fuel, rocket.hold), (1., Some(HOME)));
@@ -61,7 +64,10 @@ fn a_rider_visits_the_new_world_while_the_others_stay() {
         assert_eq!(cubes(&mut far, uid), 1, "{uid}: {speech:?}");
     }
     let places = far.cradle.as_ref().unwrap().places();
-    let i = places.iter().position(|place| place.notes.is_empty()).unwrap();
+    let i = places
+        .iter()
+        .position(|place| place.notes.is_empty())
+        .unwrap();
     let slots = far.land.isles[i].slots();
     for slot in &slots[..2] {
         far.set_tile(slot.x, slot.y, cube(SCALE[5]).0);

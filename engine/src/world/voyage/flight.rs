@@ -517,7 +517,12 @@ impl GameWorld {
         else {
             return;
         };
-        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell { x: x + right, y });
+        // В новом мире справа от котолёта грядка: сундук встаёт с другой стороны.
+        let side = if self.is_cradle() { -1 } else { 1 };
+        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell {
+            x: x + side * right,
+            y,
+        });
         let known = beside.iter().find_map(|&cell| {
             let chest = self.building_at(cell)?;
             (self.buildings[chest].kind == Kind::Chest).then_some(chest)

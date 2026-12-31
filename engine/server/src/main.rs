@@ -124,7 +124,8 @@ fn raise(
                     true => "на звезде",
                     false => "в новом мире",
                 };
-                let why = format!("игра записана {place}, а отсюда домой улетают только с --universe");
+                let why =
+                    format!("игра записана {place}, а отсюда домой улетают только с --universe");
                 return Err(show(path, why));
             }
             (world, since, vault.alive_at(path))

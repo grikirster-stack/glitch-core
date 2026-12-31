@@ -7,11 +7,11 @@ use super::{folk, Scene};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
+    catalog::Tile,
     cradle::{
         art::{self, Figure},
         place_title, toy, voice,
     },
-    catalog::Tile,
     math::Vec2,
     world::{Cradle, Deed, Host},
 };

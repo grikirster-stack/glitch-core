@@ -69,7 +69,9 @@ pub fn near(lens: Lens, view: &View, at: Vec2) -> Option<Near> {
         let (land, away) = nearest_land(lens, view, at);
         [Some((Near::Land(land), away)), None]
     };
-    let cradle = view.cradle.map(|_| (Near::Cradle, away(newborn_at(lens), THUMB)));
+    let cradle = view
+        .cradle
+        .map(|_| (Near::Cradle, away(newborn_at(lens), THUMB)));
     let all = stars.chain(under.into_iter().flatten()).chain(cradle);
     let nearest = all.min_by(|(_, a), (_, b)| a.total_cmp(b));
     nearest

@@ -63,8 +63,8 @@ pub fn voice(tile: Tile) -> Option<u8> {
     SCALE.get(usize::from(step)).copied()
 }
 
-/// Что стоит на островках, от ближних к поляне до дальних: два первых имени, за ними места без имён — до них идти недалеко, —
-/// а дальше остальные. У места без имени нот нет.
+/// Что стоит на островках, от ближних к поляне до дальних: два первых имени, за ними места, которым имени дома не дали, —
+/// до них идти недалеко, — а дальше остальные. У места без имени нот нет.
 pub fn places(song: &Song) -> Vec<Word> {
     let grove = Word {
         shape: Shape::Grove,
@@ -73,14 +73,17 @@ pub fn places(song: &Song) -> Vec<Word> {
     };
     let mut places: Vec<Word> = [grove].into_iter().chain(song.words.clone()).collect();
     let is_known = |shape: &Shape| places.iter().any(|place| place.shape == *shape);
-    let nameless = Shape::ALL.into_iter().filter(|shape| !is_known(shape));
-    let nameless = nameless.map(|shape| Word {
-        shape,
-        ..Word::default()
+    let last = Shape::ALL.into_iter().filter(|shape| !is_known(shape));
+    let last = last.map(|shape| {
+        let named = song.late.iter().find(|word| word.shape == shape);
+        named.cloned().unwrap_or(Word {
+            shape,
+            ..Word::default()
+        })
     });
-    let nameless: Vec<Word> = nameless.collect();
+    let last: Vec<Word> = last.collect();
     let near = places.len().min(2);
-    places.splice(near..near, nameless);
+    places.splice(near..near, last);
     places
 }
 
@@ -292,8 +295,14 @@ mod tests {
             assert_eq!(unknown.next(), None, "{shape:?}");
             // У имени два голоса, и оба видно, а внизу есть на чём стоять.
             let bricks: Vec<Brick> = cells(shape).map(|(.., brick)| brick).collect();
-            assert!(bricks.contains(&Brick::First) && bricks.contains(&Brick::Second), "{shape:?}");
-            assert!(cells(shape).any(|(_, y, _)| y == tall(shape) - 1), "{shape:?}");
+            assert!(
+                bricks.contains(&Brick::First) && bricks.contains(&Brick::Second),
+                "{shape:?}"
+            );
+            assert!(
+                cells(shape).any(|(_, y, _)| y == tall(shape) - 1),
+                "{shape:?}"
+            );
         }
     }
 
@@ -301,7 +310,10 @@ mod tests {
     fn a_cube_knows_its_voice_and_nothing_else_sings() {
         for (seat, color) in SCALE.into_iter().enumerate() {
             assert_eq!(voice(cube(color)), Some(color));
-            assert_eq!(cube(color).0 - Tile::CUSTOM_0.0, (toy(seat).0 - Item::CUSTOM_0.0) as u8);
+            assert_eq!(
+                cube(color).0 - Tile::CUSTOM_0.0,
+                (toy(seat).0 - Item::CUSTOM_0.0) as u8
+            );
         }
         assert_eq!(voice(Tile::PLANKS), None);
         assert_eq!(voice(Tile(Tile::CUSTOM_0.0 + 7)), None);
@@ -323,7 +335,10 @@ mod tests {
         assert_eq!(shapes[..2], [Shape::Grove, Shape::Mill]);
         assert_eq!(shapes[7..], [Shape::Lake, Shape::Gate]);
         let is_named: Vec<bool> = places.iter().map(|place| !place.notes.is_empty()).collect();
-        assert_eq!(is_named, [[true; 2].as_slice(), &[false; 5], &[true; 2]].concat());
+        assert_eq!(
+            is_named,
+            [[true; 2].as_slice(), &[false; 5], &[true; 2]].concat()
+        );
         assert_eq!(place_title(&places[0]), "Роща «Лу-лу-лу»");
         assert_eq!(places[1].notes, vec![2, 1]);
     }

@@ -57,8 +57,15 @@ impl GameWorld {
         let shy = self.shy_hosts();
         let place = |seat: u8| self.host_place(Host::Seat(seat)).offset(0.0, -11.0);
         let away = |seat: &u8| place(*seat).distance_to(self.hero.position);
-        let near = shy.iter().copied().min_by(|a, b| away(a).total_cmp(&away(b)))?;
-        let card = Card::new("Поздоровайся с семёркой", toy(near.into()), Some(place(near)));
+        let near = shy
+            .iter()
+            .copied()
+            .min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let card = Card::new(
+            "Поздоровайся с семёркой",
+            toy(near.into()),
+            Some(place(near)),
+        );
         let card = card.told("У каждого для тебя поющий кубик со своим голосом");
         let met = SCALE.len() - shy.len();
         Some(Card {
@@ -78,9 +85,8 @@ impl GameWorld {
         let away = |x: i32| (x - self.land.camp.x).abs();
         let (isle, _) = nameless.min_by_key(|(isle, _)| away(isle.cell.x))?;
         let slots = isle.slots();
-        let is_empty = |slot: &&crate::worldgen::Cell| {
-            voice(Tile(self.cells.tile(slot.x, slot.y))).is_none()
-        };
+        let is_empty =
+            |slot: &&crate::worldgen::Cell| voice(Tile(self.cells.tile(slot.x, slot.y))).is_none();
         let free = slots.iter().find(is_empty).unwrap_or(&slots[0]);
         let sung = slots.len() - slots.iter().filter(is_empty).count();
         let mut toys = (0..SCALE.len()).map(toy);

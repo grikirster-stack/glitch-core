@@ -135,7 +135,9 @@ impl Cradle {
         let file = game?.get("cradle")?;
         let place = |saved: &Variant| {
             let notes = saved.list("notes").iter();
-            let notes: Vec<u8> = notes.filter_map(|note| u8::try_from(note.as_int()?).ok()).collect();
+            let notes: Vec<u8> = notes
+                .filter_map(|note| u8::try_from(note.as_int()?).ok())
+                .collect();
             let is_sung = notes.iter().all(|note| SCALE.contains(note)) && notes.len() <= 3;
             let shape = usize::try_from(saved.int("shape", -1)).ok();
             let shape = shape.and_then(|shape| Shape::ALL.get(shape).copied())?;
@@ -163,7 +165,10 @@ impl Cradle {
             file
         };
         let mut file = Variant::Nil;
-        file.set("places", Variant::Array(self.places.iter().map(place).collect()));
+        file.set(
+            "places",
+            Variant::Array(self.places.iter().map(place).collect()),
+        );
         file.set("told", self.is_told);
         file
     }
@@ -338,7 +343,10 @@ impl GameWorld {
             return;
         };
         // Кубик ждёт каждого, даже если с соседом по игре только что говорили.
-        let speaks = cradle.speech.as_ref().is_some_and(|(other, _)| *other == who);
+        let speaks = cradle
+            .speech
+            .as_ref()
+            .is_some_and(|(other, _)| *other == who);
         if speaks && cradle.age < SKIP && !self.holds_gift() {
             return;
         }
@@ -350,14 +358,21 @@ impl GameWorld {
         if let Some(cradle) = &mut self.cradle {
             cradle.say(who, line);
         }
-        let pitch = if who == Host::Kitten { 1.35..=1.5 } else { 0.95..=1.15 };
+        let pitch = if who == Host::Kitten {
+            1.35..=1.5
+        } else {
+            0.95..=1.15
+        };
         self.hear_from(at, Sound::CatMeow, -12.0, pitch);
     }
 
     /// Цветок поёт все имена подряд, от ближнего островка к дальнему: из них и вышла песня этого мира.
     fn wake_flower(&mut self, at: Vec2) {
         if let Some(cradle) = &mut self.cradle {
-            let notes = cradle.places.iter().flat_map(|place| place.notes.iter().copied());
+            let notes = cradle
+                .places
+                .iter()
+                .flat_map(|place| place.notes.iter().copied());
             cradle.chant = Chant::new(notes.collect(), Shape::Grove, at, false);
         }
     }
@@ -394,7 +409,9 @@ impl GameWorld {
         let camp = self.land.camp.x;
         let cradle = self.cradle.as_ref();
         let places = cradle.map_or(&[][..], |cradle| &cradle.places);
-        let own = (0..).zip(places).find(|(_, place)| place.notes.first() == Some(&SCALE[seat]));
+        let own = (0..)
+            .zip(places)
+            .find(|(_, place)| place.notes.first() == Some(&SCALE[seat]));
         let own = own.and_then(|(i, place): (usize, _)| Some((self.land.isles.get(i)?, place)));
         match own.filter(|_| turn.is_multiple_of(2)) {
             Some((isle, place)) => words::points(place, isle.cell.x > camp),
@@ -405,7 +422,8 @@ impl GameWorld {
     fn kitten_line(&mut self) -> String {
         let turn = self.next_turn(Host::Kitten) as usize;
         let cradle = self.cradle.as_ref();
-        let waits = cradle.is_some_and(|cradle| cradle.places.iter().any(|place| place.notes.is_empty()));
+        let waits =
+            cradle.is_some_and(|cradle| cradle.places.iter().any(|place| place.notes.is_empty()));
         if waits {
             words::NAMELESS[turn % words::NAMELESS.len()].into()
         } else {
@@ -415,7 +433,10 @@ impl GameWorld {
 
     /// Который раз с ним говорят, считая от нуля.
     fn next_turn(&mut self, who: Host) -> u32 {
-        let asked = self.cradle.as_mut().and_then(|cradle| cradle.asked.get_mut(who.number()));
+        let asked = self
+            .cradle
+            .as_mut()
+            .and_then(|cradle| cradle.asked.get_mut(who.number()));
         asked.map_or(0, |asked| core::mem::replace(asked, *asked + 1))
     }
 
@@ -429,7 +450,8 @@ impl GameWorld {
         let sole = f64::from(hero::SIZE.y()) * 0.5 + 2.0;
         let (x, y) = cell_of(self.hero.position.offset(0.0, sole));
         let cell = Cell { x, y };
-        let color = voice(Tile(self.cells.tile(x, y))).filter(|_| self.hero.on_ground && !self.hero.is_dead());
+        let color = voice(Tile(self.cells.tile(x, y)))
+            .filter(|_| self.hero.on_ground && !self.hero.is_dead());
         let under = color.map(|_| cell);
         if under != self.singer.cube {
             self.singer.cube = under;
@@ -452,7 +474,10 @@ impl GameWorld {
             if let Some(color) = voice(Tile(self.cells.tile(cell.x, cell.y))) {
                 self.ring_cube(cell, color);
             }
-            let is_told = self.cradle.as_mut().map(|cradle| core::mem::replace(&mut cradle.is_told, true));
+            let is_told = self
+                .cradle
+                .as_mut()
+                .map(|cradle| core::mem::replace(&mut cradle.is_told, true));
             if is_told == Some(false) {
                 self.tell_all(words::ENDLESS);
             }
@@ -488,13 +513,19 @@ impl GameWorld {
     /// Что стоит на камне островка, слева направо.
     fn plate(&self, isle: &Isle) -> Vec<u8> {
         let slots = isle.slots();
-        let sung = slots.iter().map_while(|slot| voice(Tile(self.cells.tile(slot.x, slot.y))));
+        let sung = slots
+            .iter()
+            .map_while(|slot| voice(Tile(self.cells.tile(slot.x, slot.y))));
         sung.collect()
     }
 
     /// Прочитать имя, которое сложили на камне: два или три кубика, и их больше не трогают.
     fn read_plates(&mut self) {
-        let Some(cradle) = self.cradle.as_ref().filter(|cradle| cradle.growth.is_none()) else {
+        let Some(cradle) = self
+            .cradle
+            .as_ref()
+            .filter(|cradle| cradle.growth.is_none())
+        else {
             return;
         };
         let isles = self.land.isles.iter().zip(&cradle.places).enumerate();
@@ -539,11 +570,21 @@ impl GameWorld {
         let place = &mut cradle.places[i];
         (place.color, place.notes) = (notes[0], notes.clone());
         let place = place.clone();
+        self.echo.song.finish(place.shape, &notes);
         cradle.reading = None;
-        cradle.chant = Chant::new(notes.clone(), place.shape, center((isle.cell.x, isle.cell.y)), false);
+        cradle.chant = Chant::new(
+            notes.clone(),
+            place.shape,
+            center((isle.cell.x, isle.cell.y)),
+            false,
+        );
         cradle.growth = Some(Growth {
             isle: i,
-            row: isle.bricks().map(|(cell, _)| cell.y).max().unwrap_or(isle.cell.y),
+            row: isle
+                .bricks()
+                .map(|(cell, _)| cell.y)
+                .max()
+                .unwrap_or(isle.cell.y),
             wait: GROWS * 3.0,
             late: Vec::new(),
         });
@@ -572,7 +613,9 @@ impl GameWorld {
         let notes = cradle.places[isle].notes.clone();
         let late = core::mem::take(&mut growth.late);
         let isle = self.land.isles[isle];
-        let bricks = isle.bricks().filter(|(cell, _)| cell.y == row || late.contains(cell));
+        let bricks = isle
+            .bricks()
+            .filter(|(cell, _)| cell.y == row || late.contains(cell));
         let mut left = Vec::new();
         for (cell, brick) in bricks {
             if !self.lay_brick(cell, brick, &notes) {
@@ -582,7 +625,15 @@ impl GameWorld {
         let is_over = !isle.bricks().any(|(cell, _)| cell.y < row) && left.is_empty();
         if left.len() < isle.bricks().filter(|(cell, _)| cell.y == row).count() {
             let rise = f64::from(isle.cell.y - row);
-            self.hear_at(Cell { x: isle.yard().x, y: row }, Sound::Place, -8.0, 0.8 + 0.04 * rise);
+            self.hear_at(
+                Cell {
+                    x: isle.yard().x,
+                    y: row,
+                },
+                Sound::Place,
+                -8.0,
+                0.8 + 0.04 * rise,
+            );
         }
         let Some(cradle) = &mut self.cradle else {
             return;
@@ -602,7 +653,11 @@ impl GameWorld {
             self.backs[y as usize * WIDTH + x as usize] = PLANK_BACK;
             return true;
         };
-        let is_ground = self.land.isles.iter().any(|isle| y > isle.cell.y && isle.area().contains(x, y));
+        let is_ground = self
+            .land
+            .isles
+            .iter()
+            .any(|isle| y > isle.cell.y && isle.area().contains(x, y));
         let is_bare = Tile(self.cells.tile(x, y)) == Tile::AIR && self.building_at(cell).is_none();
         if !is_ground && !is_bare {
             return true;

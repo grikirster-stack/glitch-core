@@ -437,6 +437,14 @@ impl GameWorld {
                 return Some(target);
             }
         }
+        // Кто ждёт на поляне нового мира, спорит с постройками вокруг расстоянием.
+        let host = pal.filter(|target| target.deed == Deed::Host);
+        if let Some((target, (_, at))) = host.zip(self.host_at_hand()) {
+            let distance = self.hero.position.distance_to(at);
+            if best.is_none_or(|(away, _)| distance < away) {
+                return Some(target);
+            }
+        }
         let working = best.map(|(_, target)| target);
         let ripe = || {
             let (x, y) = self.plants[self.plant_for(aim)?].stands();

@@ -138,7 +138,11 @@ fn breath(time: f64, is_calm: bool) -> f64 {
 /// Чего ещё нет: контур места, которому не дали имени.
 pub fn draw_outline(canvas: &mut Canvas, isle: &Isle, time: f64, is_calm: bool) {
     let light = DASH.alpha(breath(time, is_calm));
-    let above = || isle.bricks().map(|(cell, _)| cell).filter(|cell| cell.y <= isle.cell.y);
+    let above = || {
+        isle.bricks()
+            .map(|(cell, _)| cell)
+            .filter(|cell| cell.y <= isle.cell.y)
+    };
     // Ряд рисунка — число, клетка в нём — бит: соседей у каждой клетки спрашивают четыре раза в каждом кадре.
     let area = isle.area();
     let spot = |cell: Cell| {
@@ -215,6 +219,12 @@ pub fn draw_growth(canvas: &mut Canvas, isle: &Isle, row: i32, notes: &[u8], tim
     for (cell, brick) in isle.bricks().filter(|(cell, _)| cell.y == row + 1) {
         let color = brick.tile(notes).and_then(voice).map_or(DASH, tone);
         let beat = 0.5 + 0.5 * sin(time * 9.0 + f64::from(cell.x) * 1.9);
-        star(canvas, center((cell.x, cell.y)), color, 2.0 + 3.0 * beat, 1.0);
+        star(
+            canvas,
+            center((cell.x, cell.y)),
+            color,
+            2.0 + 3.0 * beat,
+            1.0,
+        );
     }
 }

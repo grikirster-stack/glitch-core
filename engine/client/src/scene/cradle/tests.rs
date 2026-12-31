@@ -13,11 +13,10 @@ use mur_glitch_core::{
     echo::song::{Shape, Song, Word, SCALE},
     godot::Variant,
     legacy_save::LegacySave,
+    lore::{Page, PARTS},
     paws::Hands,
     terrain::Biome,
-    world::{
-        GameWorld, Guide, Hitch, Input, KnockStage, Player, Port, SightSpot, VoyageEvent,
-    },
+    world::{GameWorld, Guide, Hitch, Input, KnockStage, Player, Port, SightSpot, VoyageEvent},
     worldgen::Cell,
 };
 
@@ -59,6 +58,10 @@ fn home(player: Player, rocket: bool) -> GameWorld {
         world.set_tile(x, y + 1, Tile::STONE.0);
     }
     let mut data: Variant = world.save();
+    // Все письма прочитаны, и на сигнал ответили все семеро: поэтому новый мир и виден в линзе.
+    let pages = (0..7).flat_map(|land| (0..PARTS).map(move |part| Page::Letter { land, part }));
+    let tech = data.get_mut("tech").unwrap();
+    tech.set("read_chapters", Variant::from_iter(pages.map(Page::number)));
     if rocket {
         let voyage = data.get_mut("voyage").unwrap();
         voyage.set("rocket_cell", Cell { x: pad, y });
@@ -67,7 +70,9 @@ fn home(player: Player, rocket: bool) -> GameWorld {
         voyage.set("loaded_for", "cradle");
         voyage.set("target", "cradle");
     }
-    GameWorld::open(LegacySave { data }, player).unwrap()
+    let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
+    (world.rainbow.sends, world.rainbow.heard) = (1, u8::MAX);
+    world
 }
 
 /// Новый мир, где котолёт только что сел.
@@ -112,6 +117,34 @@ fn visit(name: &str, device: Device, code: &str, who: Host) -> Trip {
     trip.app.start_world(world, None);
     trip.live(0.3);
     trip
+}
+
+/// Котик дома, в кабине у карты, и линза уже смотрит на новый мир: курс туда. `time` — доля суток.
+fn by_the_lens(name: &str, device: Device, time: f64) -> Trip {
+    let mut trip = Trip::new(name, device);
+    let player = worlds::player(&trip.app.profile, device);
+    let mut world = home(player, true);
+    world.clock.time = time;
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    trip.app.start_world(world, None);
+    trip.scene().world.hero.teleport(center((hatch.x, hatch.y)));
+    trip.press(Action::Use);
+    trip.live(0.6);
+    let corner = trip.scene().world.room().expect("котик в кабине").corner;
+    trip.scene().world.hero.position.x = corner.x + 8.5 * 16.;
+    trip.live(0.1);
+    trip.press(Action::Use);
+    trip.live(0.5);
+    assert!(trip.scene().has_window(), "линза открыта");
+    trip
+}
+
+/// Поставить на камень эти кубики.
+fn lay(world: &mut GameWorld, i: usize, colors: &[u8]) {
+    let slots = world.land.isles[i].slots();
+    for (slot, &color) in slots.into_iter().zip(colors) {
+        world.set_tile(slot.x, slot.y, mur_glitch_core::cradle::cube(color).0);
+    }
 }
 
 fn drawn(draw: impl Fn(&mut Canvas)) -> Vec<Draw> {
@@ -191,7 +224,13 @@ fn chapter_lines() -> Vec<String> {
         lines.extend([words::grows(&place), place_title(&place)]);
     }
     lines.extend((0..7).flat_map(|seat| [words::gift(seat), words::thanks(seat)]));
-    let plain = [words::LANDED, words::BACK, words::ENDLESS, words::INVITES, words::NO_ROOM];
+    let plain = [
+        words::LANDED,
+        words::BACK,
+        words::ENDLESS,
+        words::INVITES,
+        words::NO_ROOM,
+    ];
     let plain = plain.into_iter().chain(words::MEMORIES);
     let plain = plain.chain(words::NAMELESS).chain(words::COMPLETE);
     lines.extend(plain.map(Into::into));
@@ -208,7 +247,11 @@ fn chapter_lines() -> Vec<String> {
         lines.extend(world.course_words());
         for act in world.story_page() {
             lines.push(act.title.into());
-            lines.extend(act.todos.into_iter().flat_map(|todo| [todo.text, todo.detail]));
+            lines.extend(
+                act.todos
+                    .into_iter()
+                    .flat_map(|todo| [todo.text, todo.detail]),
+            );
         }
     };
     look(&world);
@@ -237,12 +280,19 @@ fn chapter_lines() -> Vec<String> {
         }
         for act in world.story_page() {
             lines.push(act.title.into());
-            lines.extend(act.todos.into_iter().flat_map(|todo| [todo.text, todo.detail]));
+            lines.extend(
+                act.todos
+                    .into_iter()
+                    .flat_map(|todo| [todo.text, todo.detail]),
+            );
         }
     };
     cards(&mut world);
     for seat in 0..7 {
-        let left = world.bag.add(&world.catalog, mur_glitch_core::inventory::Stack::new(toy(seat), 1));
+        let left = world.bag.add(
+            &world.catalog,
+            mur_glitch_core::inventory::Stack::new(toy(seat), 1),
+        );
         assert!(left.is_empty());
         cards(&mut world);
     }
@@ -308,7 +358,11 @@ fn cradle_frames() {
             let file = format!("{name}-{device:?}-{code}-{wide}x{tall}.bgra");
             std::fs::write(folder.join(file), bytes).unwrap();
         };
-        for (name, who) in [("glade", Host::Kitten), ("seat", Host::Seat(1)), ("last", Host::Seat(6))] {
+        for (name, who) in [
+            ("glade", Host::Kitten),
+            ("seat", Host::Seat(1)),
+            ("last", Host::Seat(6)),
+        ] {
             if !is_wanted(name) {
                 continue;
             }
@@ -319,12 +373,60 @@ fn cradle_frames() {
             }
             save(name, &mut trip);
         }
+        for (name, time) in [("lens-day", 0.4), ("lens-night", 0.9)] {
+            if is_wanted(name) {
+                let mut trip = by_the_lens(&format!("cradle-{name}-{device:?}"), device, time);
+                save(name, &mut trip);
+            }
+        }
+        if is_wanted("grows") {
+            let mut trip = visit(
+                &format!("cradle-grows-{device:?}"),
+                device,
+                code,
+                Host::Kitten,
+            );
+            let world = &mut trip.scene().world;
+            let isle = world.land.isles[2];
+            let at = center((isle.slots()[2].x + 2, isle.cell.y));
+            world.hero.teleport(at.offset(0., -3.));
+            for seat in 0..7 {
+                let stack = mur_glitch_core::inventory::Stack::new(toy(seat), 1);
+                world.bag.add(&world.catalog, stack);
+            }
+            trip.live(0.5);
+            lay(&mut trip.scene().world, 2, &[SCALE[4]]);
+            trip.live(0.3);
+            save("grows-1", &mut trip);
+            lay(&mut trip.scene().world, 2, &[SCALE[4], SCALE[5]]);
+            for n in 2..7 {
+                trip.live(0.9);
+                save(&format!("grows-{n}"), &mut trip);
+            }
+        }
+        if is_wanted("song") {
+            let mut trip = visit(
+                &format!("cradle-song-{device:?}"),
+                device,
+                code,
+                Host::Flower,
+            );
+            trip.live(7.);
+            trip.press(Action::Use);
+            trip.live(1.);
+            save("song", &mut trip);
+        }
         for i in 0..9 {
             let name = format!("isle{i}");
             if !is_wanted(&name) {
                 continue;
             }
-            let mut trip = visit(&format!("cradle-{name}-{device:?}"), device, code, Host::Kitten);
+            let mut trip = visit(
+                &format!("cradle-{name}-{device:?}"),
+                device,
+                code,
+                Host::Kitten,
+            );
             let scene = trip.scene();
             let isle = scene.world.land.isles[i];
             let at = center((isle.yard().x, isle.cell.y));

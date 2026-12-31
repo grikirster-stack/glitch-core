@@ -158,10 +158,15 @@ impl Sky {
         let mut islands: Vec<_> = known
             .map(|(shape, mask)| (Some(mask), art.icon(shape, mask).clone()))
             .collect();
+        // Двум последним местам имя дают уже в самом новом мире, а до того видно только контур.
         for shape in Shape::ALL.into_iter().skip(1) {
-            if !song.words.iter().any(|w| w.shape == shape) {
-                islands.push((None, Rc::new(outline(art.icon(shape, 7)))));
+            if song.words.iter().any(|w| w.shape == shape) {
+                continue;
             }
+            islands.push(match song.late.iter().find(|w| w.shape == shape) {
+                Some(word) => (Some(word.color), art.icon(shape, word.color).clone()),
+                None => (None, Rc::new(outline(art.icon(shape, 7)))),
+            });
         }
         Self {
             clouds,

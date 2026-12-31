@@ -272,8 +272,16 @@ mod tests {
     fn places() -> Vec<Word> {
         let word = |(i, shape)| {
             let color = i as u8 + 1;
-            let notes = if i == 2 || i == 3 { vec![] } else { vec![color.min(7), 1] };
-            Word { shape, color, notes }
+            let notes = if i == 2 || i == 3 {
+                vec![]
+            } else {
+                vec![color.min(7), 1]
+            };
+            Word {
+                shape,
+                color,
+                notes,
+            }
         };
         (0..).zip(Shape::ALL).map(word).collect()
     }
@@ -304,17 +312,28 @@ mod tests {
                 }
                 assert!(y + h <= land.top(isle.cell.x) + 2, "{at}");
                 let hole = isle.hole();
-                let liana = land.lianas.iter().find(|liana| liana.top.x == hole).unwrap();
+                let liana = land
+                    .lianas
+                    .iter()
+                    .find(|liana| liana.top.x == hole)
+                    .unwrap();
                 let ends = (liana.top.y, liana.top.y + liana.len);
                 assert_eq!(ends, (isle.cell.y - 1, land.top(hole)));
-                assert_eq!(land.tile(hole, liana.top.y - 1), FOLIAGE, "{at}: лиане не на чем висеть");
+                assert_eq!(
+                    land.tile(hole, liana.top.y - 1),
+                    FOLIAGE,
+                    "{at}: лиане не на чем висеть"
+                );
                 let is_clear = (ends.0..ends.1).all(|y| land.tile(hole, y) == AIR);
                 assert!(is_clear, "{at}: лиана во что-то упёрлась");
             }
             // Над котолётом небо, а на поляне ровно.
             for x in CAMP - GLADE + 1..CAMP + GLADE {
                 assert_eq!(land.top(x), land.camp.y + 1);
-                assert!((0..land.camp.y).all(|y| land.tile(x, y) == AIR), "{home}: {x}");
+                assert!(
+                    (0..land.camp.y).all(|y| land.tile(x, y) == AIR),
+                    "{home}: {x}"
+                );
             }
         }
     }
@@ -330,7 +349,10 @@ mod tests {
                 .filter_map(|slot| voice(Tile(land.tile(slot.x, slot.y))))
                 .collect();
             assert_eq!(sung, place.notes, "{:?}", place.shape);
-            assert!(isle.slots().iter().all(|slot| land.is_protected(slot.x, slot.y + 1)));
+            assert!(isle
+                .slots()
+                .iter()
+                .all(|slot| land.is_protected(slot.x, slot.y + 1)));
             let is_kept = land.is_protected(isle.slots()[0].x, isle.cell.y);
             assert_eq!(is_kept, !place.notes.is_empty());
             for (Cell { x, y }, brick) in isle.bricks() {
