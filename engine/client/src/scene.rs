@@ -751,6 +751,9 @@ impl Scene {
     /// самих. Возвращает, куда для этого показать.
     fn asked_fruit(&self) -> Option<Vec2> {
         let card = self.now.card.as_ref()?;
+        // Дерево не рядом — и спорить не с кем. Спрашивают об этом несколько раз за кадр.
+        card.at
+            .filter(|at| at.distance_to(self.world.hero.position) < 40.)?;
         let aim = self.world.aim_cell(self.aimed());
         let rival = self.world.target(aim).filter(|rival| rival.cell != aim)?;
         let is_rival = matches!(rival.deed, Deed::Talk | Deed::Enter | Deed::Neighbour);
