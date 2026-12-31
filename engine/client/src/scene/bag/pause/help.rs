@@ -4,7 +4,7 @@ use crate::screen::Device;
 type Row = (&'static str, &'static str);
 
 const KEYS: &[Row] = &[
-    ("A, D или стрелки", "идти"),
+    (WALK, "идти"),
     ("Пробел или W", "прыжок; у стены держи — лезет вверх"),
     ("Shift", "бежать"),
     ("S", "вниз: слезть с лианы, сесть на резину"),
@@ -71,8 +71,10 @@ const GIFTS: &str = "K, P";
 const BOX: &str = "Коробочка вверху";
 const CARD: &str = "Карточка слева вверху";
 const GOAL: &str = "Back";
+/// Идти, а на ступеньку котик зайдёт сам. В настройках — «кнопкой», и тогда прыгают сами.
+const WALK: &str = "A, D или стрелки";
 const STEP: &str = "Ступенька на пути";
-/// То же, когда ступеньки в настройках — кнопкой.
+pub(super) const STEPS_UP: &str = "идти; на ступеньку котик зайдёт сам";
 pub(super) const JUMPED: &str = "«прыжок» или джойстик вверх";
 
 const PAD: &[Row] = &[
@@ -140,6 +142,7 @@ pub(super) fn rows(
         .filter(move |(key, _)| !workshop || *key != "«импульс»")
         .chain(workshop.then_some(view))
         .map(move |(key, what)| match key {
+            WALK if auto_step => (key, STEPS_UP),
             STEP if !auto_step => (key, JUMPED),
             WHEEL_ITEMS if by_wheel => (CTRL_ITEMS, what),
             WHEEL_ZOOM if by_wheel => (ALONE_ZOOM, what),
