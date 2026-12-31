@@ -625,7 +625,8 @@ def test(adb):
     pad("menu")
     leave()
     press(62, y=279)
-    press(60, y=324)
+    # Слева от «Звать на телефон» — «Читать вслух».
+    press(260, y=324)
     check(wait("BELL") == "ask", "Выключатель зова не спросил про уведомления")
     memory = ConfigParser(interpolation=None)
     memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
