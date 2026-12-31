@@ -4,7 +4,7 @@
 //! Порядок прежний: сперва кошелёк, потом мир, и всё под теми же замками. Но решать писарь ничего не берётся. Файл
 //! изменило другое окно или кончилось место — он возвращается ни с чем, и игра пишет сама, со всеми своими правилами.
 
-use super::{create_copy, flights, history, purse::Bill, MapFile};
+use super::{create_copy, flights, history, purse::Bill, set_fields, MapFile};
 use mur_glitch_core::{
     godot::Variant,
     world::{save, GameWorld, ScreenNotes},
@@ -33,7 +33,11 @@ pub(crate) enum Job {
     Purse(Option<MapFile>),
     /// Мир, а день — его рассвет: такая копия ляжет и в историю.
     World(Draft, Shelf, Option<i64>),
+    /// Поля профиля: раздел, ключ и значение.
+    Fields(Vec<Field>),
 }
+
+pub(crate) type Field = (&'static str, &'static str, Variant);
 
 /// Мир в тот миг, когда его решили записать.
 pub(crate) enum Draft {
@@ -109,6 +113,7 @@ impl Writ {
             Ok(())
         };
         match job {
+            Job::Fields(fields) => set_fields(&own, fields),
             Job::Purse(file) => {
                 let _guard = match &file {
                     Some(file) => Some(file.update(&own, &path)?.ok_or_else(changed)?),
