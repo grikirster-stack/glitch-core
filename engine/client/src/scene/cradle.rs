@@ -7,7 +7,7 @@ use super::{folk, Scene};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    catalog::Tile,
+    catalog::{Rgba, Tile},
     cradle::{
         art::{self, Figure},
         place_title, toy, voice,
@@ -27,6 +27,23 @@ const LOW: i32 = -52;
 const KITTEN_LOW: i32 = -34;
 /// Низ имени островка — на столько точек выше его камня.
 const TITLE: i32 = -22;
+/// Цвет имени, которое уже носит другое место.
+const ELSEWHERE: Rgba = Rgba::opaque(0xffb48a);
+
+/// Имя над камнем.
+fn draw_title(sketch: &mut Canvas, at: Vec2, title: &str, ink: Rgba) {
+    sketch.move_to(at);
+    let wide = text::width(title, 1);
+    let area = Rect::new(
+        (-wide / 2 - 3) as f32,
+        (TITLE - 2) as f32,
+        (wide + 5) as f32,
+        11.,
+    );
+    sketch.rect(area, folk::DARK.alpha(0.6));
+    text::write(sketch, (-wide / 2, TITLE), title, ink);
+    sketch.move_to(Vec2::default());
+}
 
 impl Scene {
     fn cradle(&self) -> Option<&Cradle> {
@@ -115,24 +132,26 @@ impl Scene {
                         art::draw_slot(sketch, slot, n < 2, cradle.time, is_calm);
                     }
                 }
+                // Такое имя уже есть: чьё оно и в какой стороне.
+                let taken = cradle.refused().filter(|(isle, _)| *isle == i);
+                if let Some((_, other)) = taken {
+                    let is_right = world.land.isles[other].cell.x > isle.cell.x;
+                    let name = place_title(&cradle.places()[other]);
+                    let name = self.lang.shown(&name);
+                    let title = if is_right {
+                        format!("{name} →")
+                    } else {
+                        format!("← {name}")
+                    };
+                    draw_title(sketch, isle.plate_top(), &title, ELSEWHERE);
+                }
                 continue;
             }
             if let Some((_, row)) = growing.filter(|(other, _)| *other == i) {
                 art::draw_growth(sketch, isle, row, &place.notes, cradle.time);
             }
-            let title = place_title(place);
-            let title = self.lang.shown(&title);
-            sketch.move_to(isle.plate_top());
-            let wide = text::width(&title, 1);
-            let area = Rect::new(
-                (-wide / 2 - 3) as f32,
-                (TITLE - 2) as f32,
-                (wide + 5) as f32,
-                11.,
-            );
-            sketch.rect(area, folk::DARK.alpha(0.6));
-            text::write(sketch, (-wide / 2, TITLE), &title, folk::CREAM);
-            sketch.move_to(Vec2::default());
+            let title = self.lang.shown(&place_title(place)).into_owned();
+            draw_title(sketch, isle.plate_top(), &title, folk::CREAM);
         }
         for ring in &cradle.rings {
             art::draw_ring(sketch, ring);

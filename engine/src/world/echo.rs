@@ -623,11 +623,13 @@ impl GameWorld {
     }
 
     /// Лепесток цвета, который за озером ещё не поёт, — в рюкзаке. Ноль — таких нет. Радужный годится только
-    /// роще.
+    /// роще. Какой из новых котик взял в лапку, такой он и выбрал. В Godot карточка просила первый по гамме.
     pub(super) fn new_petal(&self) -> u8 {
         let song = &self.echo.song;
-        let mut fresh = SCALE
+        let held = Some(held_petal(&self.bag)).filter(|&color| color != 0 && !self.bell_only);
+        let mut fresh = held
             .into_iter()
+            .chain(SCALE)
             .filter(|&color| song.shape_of(color).is_none());
         fresh
             .find(|&color| self.bag.count_of(petal(color)) > 0)
