@@ -686,10 +686,20 @@ impl Hall {
         self.rooms.iter().all(|room| room.slept.is_some())
     }
 
+    /// Сказать всем, кто играет.
+    pub fn announce(&mut self, words: &str) {
+        self.host.announce(words);
+    }
+
     /// Сервер сейчас выключат: предупредить всех и больше никого не пускать.
     pub fn warn(&mut self, words: &str) {
-        self.host.announce(words);
+        self.announce(words);
         self.host.lock();
+    }
+
+    /// Стучалась ли с прошлого раза игра с другой версией.
+    pub fn take_misfit(&mut self) -> bool {
+        self.host.take_misfit()
     }
 
     pub fn close(&mut self) {

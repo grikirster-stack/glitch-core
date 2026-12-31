@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "mur-glitch-core",
  "mur-glitch-net",
+ "mur-renew",
 ]
 
 [[package]]
@@ -29,9 +30,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mur-renew"
+version = "0.1.0"
+dependencies = [
+ "mur-glitch-core",
+]
+
+[[package]]
 name = "mur-server"
 version = "0.1.0"
 dependencies = [
  "mur-glitch-core",
  "mur-glitch-net",
+ "mur-renew",
 ]

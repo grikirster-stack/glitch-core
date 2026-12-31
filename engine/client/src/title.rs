@@ -959,6 +959,10 @@ impl App {
         }
         let menu = self.menu.as_mut().unwrap();
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
+        let mut lobby = menu.lobby.iter_mut();
+        if lobby.any(|lobby| std::mem::take(&mut lobby.is_misfit)) {
+            self.updates.hurry();
+        }
         if let Some((world, visit)) = came {
             let lobby = menu.lobby.take();
             let place = lobby.and_then(|lobby| lobby.place(visit.host()));
