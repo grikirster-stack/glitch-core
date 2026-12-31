@@ -35,6 +35,7 @@ const TITLE: &str = "Кто стучит?";
 const PAW: &str = "Кто там, в озере?";
 const VOICES: &str = "Голоса за озером";
 const MEETING: &str = "Точка сбора";
+const NEW_WORLD: &str = "Новый мир";
 /// Горелка дальше стольких клеток от ростка — чужая этому делу.
 const NEAR: i32 = 8;
 /// Место для ростка ищут не дальше стольких клеток, а рядом в том же ряду — столько свободных для горелки.
@@ -225,16 +226,27 @@ impl GameWorld {
         )
     }
 
-    /// Семечко растёт, и в новый мир уже можно прилететь, а котик там ещё не был. Курс выбран — груз и заправку дальше
-    /// ведут обычные карточки котолёта.
+    /// Семечко растёт, и в новый мир уже можно прилететь, а котик там ещё не был. Или был, но туда собирается друг со звезды,
+    /// у которого там нет дачи. Курс выбран — груз и заправку дальше ведут обычные карточки котолёта.
     fn cradle_step(&self) -> Option<Step> {
-        let is_news = self.can_fly(Port::Cradle) && !self.echo.song.visited;
+        let song = &self.echo.song;
+        let friend = self.awaited_friend();
+        let is_news = self.can_fly(Port::Cradle) && (!song.visited || friend.is_some());
         if !is_news || self.course() == Some(Port::Cradle) || self.is_loaded() {
             return None;
         }
         let (at, text) = self.lens_at_hand()?;
-        let detail = "Найди там новый мир и жми «Летим туда!»: в нём вырос твой цветок";
-        Some(step(text, Item::LENS, Some(at), 140, detail).titled(MEETING))
+        let step = |done, detail: String| step(text, Item::LENS, Some(at), done, detail);
+        let Some(name) = friend.filter(|_| song.visited) else {
+            let detail = "Найди там новый мир и жми «Летим туда!»: в нём вырос твой цветок";
+            return Some(step(140, detail.into()).titled(MEETING));
+        };
+        let detail = format!(
+            "В новый мир собирается «{}». Лети и построй другу дачу!",
+            name.title()
+        );
+        // Каждый друг — новый шаг: к седьмому зовут так же, как к первому.
+        Some(step(141 + i32::from(song.homes), detail).titled(NEW_WORLD))
     }
 
     // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ

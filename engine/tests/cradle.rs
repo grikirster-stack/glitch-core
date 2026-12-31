@@ -25,6 +25,9 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+#[path = "cradle/homes.rs"]
+mod homes;
+
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
@@ -61,7 +64,11 @@ struct Trip {
 impl Trip {
     /// Дом, где у лагеря стоит заправленный котолёт с гостинцами для семёрки.
     fn new() -> Self {
-        let mut world = GameWorld::new(HOME, Biome::Meadow, PLAYER);
+        Self::of(HOME)
+    }
+
+    fn of(home: i64) -> Self {
+        let mut world = GameWorld::new(home, Biome::Meadow, PLAYER);
         world.sower.nick = "Мура".into();
         world.knock.stage = KnockStage::Done;
         world.echo.song = whole_song();

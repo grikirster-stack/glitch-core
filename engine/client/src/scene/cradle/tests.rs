@@ -23,6 +23,8 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+mod homes;
+
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const HOME: i64 = 31337;
 

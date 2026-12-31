@@ -1,6 +1,7 @@
 //! Земля нового мира (docs/adr/0039-answer-me.md, глава 5): поляна, где садится котолёт, и парящие островки, у каждого лиана
 //! до самой травы. Что на островках стоит, нарисовано в [`crate::cradle`]. Девять островков есть всегда, а за ними по одному
-//! появляются те, на которых котёнок рисует сам. На Godot этого мира нет.
+//! появляются те, на которых котёнок рисует сам. Внизу, в прогалинах между островками, друзья со звёзд строят дачи
+//! ([`crate::cradle::homes`]). На Godot этого мира нет.
 
 use super::{Area, Cell, Shape as Land, World, CAMP};
 use crate::{
@@ -8,7 +9,7 @@ use crate::{
     body::{center, TILE},
     canvas::Rect,
     catalog::Rgba,
-    cradle::{blocks, Brick, Model, Site, WIDE},
+    cradle::{blocks, homes, Brick, Model, Site, WIDE},
     echo::song::{Shape, DRAWINGS},
     math::Vec2,
     sky::Dome,
@@ -37,6 +38,8 @@ const OWN: [i32; DRAWINGS] = [-174, 209, -209, 244, -244, 279, -279];
 /// На сколько клеток выше травы они висят и на сколько сдвигаются вбок, если на месте лианы что-то стоит.
 const OWN_HEIGHTS: core::ops::RangeInclusive<i32> = 17..=21;
 const OWN_SHIFTS: [i32; 9] = [0, 1, -1, 2, -2, 3, -3, 4, -4];
+/// Прогалины между островками, от ближних к поляне до дальних: левый столбец каждой. Над ними небо, а лианы свисают мимо.
+const PLOTS: [i32; 8] = [48, -55, 83, -90, 118, -125, 153, -160];
 /// Полуширина островка.
 const HALF: i32 = 13;
 /// Столбцы от середины островка: дыра с лианой, камень, на котором стоит имя, и место, где всё растёт. Так справа от
@@ -248,6 +251,21 @@ impl World {
         })
     }
 
+    /// Где друзьям построить дачи, от ближних к поляне прогалин до дальних: левая клетка над травой, если землю выровнять по
+    /// середине.
+    pub(crate) fn plots(&self) -> impl Iterator<Item = Cell> + '_ {
+        PLOTS.into_iter().map(|aside| {
+            let x = CAMP + aside;
+            let mut tops = [0; homes::WIDE as usize];
+            for (top, x) in tops.iter_mut().zip(x..) {
+                *top = self.top(x);
+            }
+            tops.sort_unstable();
+            let y = tops[tops.len() / 2] - 1;
+            Cell { x, y }
+        })
+    }
+
     fn raise_isle(&mut self, isle: &Isle, notes: &[u8]) {
         let Cell { x: middle, y } = isle.cell;
         let grass = y + 1;
@@ -327,6 +345,7 @@ impl World {
 mod tests {
     use super::*;
     use crate::{
+        afar::ROUND,
         catalog::Tile,
         cradle::{drawing::Drawing, voice},
         worldgen::{Place, Plan, W},
@@ -442,6 +461,31 @@ mod tests {
         assert_eq!((bare.surface, &bare.isles), (land.surface, &land.isles));
         assert_eq!(bare.lianas, land.lianas);
     }
+    /// Над дачами небо: ни островки, ни их лианы сюда не заходят.
+    #[test]
+    fn plots_lie_between_the_isles() {
+        for home in 0..24 {
+            let land = cradle(home, places());
+            let plots: Vec<Cell> = land.plots().collect();
+            assert!(plots.len() > ROUND);
+            for Cell { x, y } in plots {
+                let yard = Area {
+                    x: x - 1,
+                    y: 0,
+                    w: homes::WIDE + 2,
+                    h: y,
+                };
+                for isle in &land.isles {
+                    let Area { x, w, .. } = isle.area();
+                    assert!(x + w <= yard.x + 1 || x >= yard.x + yard.w - 1, "{home}");
+                    let hole = isle.hole();
+                    assert!(hole < yard.x || hole >= yard.x + yard.w, "{home}");
+                }
+                assert!((x - CAMP).abs() > GLADE + WIDE, "{home}: на поляне");
+            }
+        }
+    }
+
     #[test]
     fn a_new_isle_finds_a_place_and_the_rest_of_the_land_does_not_move() {
         for home in 0..24 {

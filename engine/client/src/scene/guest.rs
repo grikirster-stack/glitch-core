@@ -7,7 +7,7 @@ use super::{folk, Scene};
 use mur_glitch_core::{
     afar::{
         art::{Portrait, FRAME_AROUND},
-        Temper,
+        Name, Temper,
     },
     body::cell_of,
     canvas::{Canvas, Rect},
@@ -26,13 +26,39 @@ const LOW: i32 = -30;
 /// Облачко со словами за эту рамку не выходит.
 const REACH: Rect = Rect::new(-190., -150., 380., 260.);
 /// Слетает он за столько секунд с такой высоты и на столько же прыгает домой.
-const LANDS: f64 = 0.45;
+pub(super) const LANDS: f64 = 0.45;
 const LEAPS: f64 = 0.6;
 const HIGH: f64 = 230.;
 /// Хвост падающей звезды: сколько в нём искр, через сколько точек и какой ширины первая.
 const TAIL: (i32, f64, f64) = (12, 7., 7.);
 /// Кончики ушек над лапками.
 const EARS: f64 = -18.;
+
+/// На сколько точек он над землёй, когда лететь осталось такую долю пути.
+pub(super) fn height(share: f64) -> f64 {
+    HIGH * share.min(1.) * share.min(1.)
+}
+
+/// Хвост падающей звезды остаётся там, откуда друг летит, — над ушками или под лапками, но не под землёй: белый посередине и
+/// цвета его имени по краям.
+pub(super) fn draw_tail(canvas: &mut Canvas, name: Name, (up, falls): (f64, bool), bright: f64) {
+    let color = tone(name.notes()[0]);
+    let (count, gap, size) = TAIL;
+    for i in 0..count {
+        let left = 1. - f64::from(i) / f64::from(count);
+        let away = gap * (f64::from(i) + 0.5);
+        let y = if falls { EARS - away } else { away };
+        if y > up {
+            break;
+        }
+        let (y, tall) = (y.round() as f32, gap as f32);
+        for (share, color) in [(1., color), (0.4, Rgba::WHITE)] {
+            let half = (0.5 * size * share * left).round().max(1.) as f32;
+            let spark = Rect::new(-half, y - tall * 0.5, half * 2., tall);
+            canvas.rect(spark, color.alpha(bright * left));
+        }
+    }
+}
 
 impl Scene {
     fn guest_in(&self, frame: Rect, around: Rect) -> Option<&StarGuest> {
@@ -50,7 +76,7 @@ impl Scene {
             Some(since) => (since / LEAPS, false),
             None => (1. - guest.landed / LANDS, true),
         };
-        (share > 0.).then(|| (HIGH * share.min(1.) * share.min(1.), falls))
+        (share > 0.).then(|| (height(share), falls))
     }
 
     fn guest_portrait(&self, guest: &StarGuest) -> (Vec2, Portrait) {
@@ -113,27 +139,10 @@ impl Scene {
         shine.move_to(Vec2::default());
     }
 
-    /// Хвост падающей звезды остаётся там, откуда он летит, — над ушками или под лапками, но не под землёй: белый
-    /// посередине и цвета его имени по краям. Днём его видно на светлом небе, а ночью он ещё и светится.
+    /// Днём хвост видно на светлом небе, а ночью он ещё и светится.
     fn draw_star_tail(&self, canvas: &mut Canvas, guest: &StarGuest, bright: f64) {
-        let Some((up, falls)) = self.guest_flight(guest) else {
-            return;
-        };
-        let color = tone(guest.name.notes()[0]);
-        let (count, gap, size) = TAIL;
-        for i in 0..count {
-            let left = 1. - f64::from(i) / f64::from(count);
-            let away = gap * (f64::from(i) + 0.5);
-            let y = if falls { EARS - away } else { away };
-            if y > up {
-                break;
-            }
-            let (y, tall) = (y.round() as f32, gap as f32);
-            for (share, color) in [(1., color), (0.4, Rgba::WHITE)] {
-                let half = (0.5 * size * share * left).round().max(1.) as f32;
-                let spark = Rect::new(-half, y - tall * 0.5, half * 2., tall);
-                canvas.rect(spark, color.alpha(bright * left));
-            }
+        if let Some(flight) = self.guest_flight(guest) {
+            draw_tail(canvas, guest.name, flight, bright);
         }
     }
 

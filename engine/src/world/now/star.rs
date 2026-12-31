@@ -158,7 +158,7 @@ impl GameWorld {
 
     /// Из чего крыша: из твёрдого блока, который котик взял в лапу, а в лапе другое — из брёвен. Нет и их — из любого
     /// такого блока, что есть с собой.
-    fn roof_block(&self) -> Option<Item> {
+    pub(super) fn roof_block(&self) -> Option<Item> {
         let is_solid = |item: Item| {
             let place = self.catalog.item(item).place;
             matches!(place, Place::Tile(tile) if self.catalog.tile(tile).solid)

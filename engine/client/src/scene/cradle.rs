@@ -1,5 +1,7 @@
 //! Новый мир котёнка на экране: семеро и котёнок на поляне, цветок на грядке, имена островков, пунктир там, где имени ещё
-//! нет, круги от кубиков, облачко и буква E. Рисунок — в [`mur_glitch_core::cradle::art`], правила — в мире.
+//! нет, круги от кубиков, облачко и буква E. Рисунок — в [`mur_glitch_core::cradle::art`], правила — в мире, а дачи друзей
+//! со звёзд — в [`homes`].
+mod homes;
 #[cfg(test)]
 pub(super) mod tests;
 
@@ -25,6 +27,7 @@ const REACH: Rect = Rect::new(-190., -170., 380., 280.);
 const COLUMNS: usize = 26;
 const LOW: i32 = -52;
 const KITTEN_LOW: i32 = -34;
+const FRIEND_LOW: i32 = -30;
 /// Низ имени островка — на столько точек выше его камня, а рядом с котёнком — ещё выше.
 const TITLE: i32 = -22;
 const EARS: f64 = 14.;
@@ -94,9 +97,10 @@ impl Scene {
                         folk::draw_name(sketch, &name);
                     }
                 }
-                Host::Kitten | Host::Flower => art::draw_kitten(sketch, show),
+                _ => art::draw_kitten(sketch, show),
             }
         }
+        self.draw_settlers(sketch, cradle, frame);
         let bed = world.host_place(Host::Flower);
         if AROUND.moved(bed).intersects(frame) {
             sketch.move_to(bed);
@@ -157,6 +161,7 @@ impl Scene {
             let title = self.lang.shown(&place.title()).into_owned();
             draw_title(sketch, plate, &title, folk::CREAM);
         }
+        self.draw_homes(sketch, cradle, frame);
         for ring in &cradle.rings {
             art::draw_ring(sketch, ring);
         }
@@ -170,7 +175,11 @@ impl Scene {
         if !REACH.moved(at).intersects(frame) {
             return;
         }
-        let low = if who == Host::Kitten { KITTEN_LOW } else { LOW };
+        let low = match who {
+            Host::Kitten => KITTEN_LOW,
+            Host::Friend(_) => FRIEND_LOW,
+            _ => LOW,
+        };
         sketch.move_to(at);
         self.bubble(&speech, COLUMNS, low).draw(sketch, at, frame);
         sketch.move_to(Vec2::default());

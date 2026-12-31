@@ -352,7 +352,13 @@ impl GameWorld {
     /// котик построил дома.
     fn cradle_todo_at_home(&self) -> Option<Todo> {
         let song = &self.echo.song;
-        if !self.can_fly(Port::Cradle) || song.drawn.len() >= DRAWINGS {
+        let friend = self.awaited_friend().filter(|_| song.visited);
+        if !self.can_fly(Port::Cradle) {
+            return None;
+        } else if let Some(name) = friend {
+            let how = format!("Туда собирается «{}»: построй другу дачу", name.title());
+            return Some(todo("Лети в новый мир", how));
+        } else if song.drawn.len() >= DRAWINGS {
             return None;
         } else if song.visited {
             let how = "И слетай в новый мир: котёнок повторит это на своём островке";

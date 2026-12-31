@@ -1,5 +1,5 @@
 //! Карточка в новом мире котёнка (docs/adr/0039-answer-me.md, глава 5): взять гостинцы, поздороваться с семёркой, дать
-//! имена местам. Дальше котик сам решает, что строить, и карточка молчит.
+//! имена местам, построить дачу другу со звезды. Дальше котик сам решает, что строить, и карточка молчит.
 
 use super::{middle, Card};
 use crate::{
@@ -7,11 +7,13 @@ use crate::{
     cradle::{toy, voice, words::namesake},
     echo::song::{step_of, SCALE},
     world::{GameWorld, Host},
+    worldgen::Cell,
 };
 use alloc::{format, vec::Vec};
 
 pub(super) const TITLE: &str = "Новый мир";
 const DRAWING: &str = "Дай имя рисунку котёнка";
+const HOUSE: &str = "Построй другу дачу";
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
 const BESIDE: f64 = 240.0;
 
@@ -26,7 +28,7 @@ impl GameWorld {
         self.cradle_todo()
     }
 
-    /// Что тут ещё не сделано. `None` — у всего есть имя.
+    /// Что тут ещё не сделано. `None` — у всего есть имя, и никто не ждёт домика.
     pub(super) fn cradle_todo(&self) -> Option<Card> {
         // Котёнок ждёт у рисунка, а кубиков на имя уже хватает: остальные подождут.
         let is_ready = SCALE.len() - self.shy_hosts().len() >= 2;
@@ -34,8 +36,32 @@ impl GameWorld {
         let card = drawing.and_then(|_| self.isle_card());
         let card = card.or_else(|| self.presents_card());
         let card = card.or_else(|| self.hosts_card());
-        let card = card.or_else(|| self.isle_card())?;
+        let card = card.or_else(|| self.isle_card());
+        let card = card.or_else(|| self.house_card())?;
         Some(card.titled(TITLE))
+    }
+
+    /// Друг со звезды ждёт дачу. Рамка ведёт по пунктиру снизу вверх, к ближней клетке, где блока ещё нет.
+    fn house_card(&self) -> Option<Card> {
+        let homes = self.cradle.as_ref()?.homes();
+        let home = homes.iter().find(|home| !home.is_built)?;
+        let gaps = self.wall_gaps(home);
+        let away = |cell: &Cell| middle(*cell).distance_to(self.hero.position);
+        let lowest = gaps.first()?.y;
+        let row = gaps.iter().filter(|cell| cell.y == lowest);
+        let at = row.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let paw = self.roof_block();
+        let card = Card {
+            counter: "Блоки",
+            paw,
+            ..Card::new(HOUSE, paw.unwrap_or(toy(0)), Some(middle(*at)))
+        };
+        let card = card.told(format!(
+            "«{}» ждёт: клади на пунктир любые блоки",
+            home.name.title()
+        ));
+        let count = home.walls().count();
+        Some(card.counted((count - gaps.len()) as u32, count as u32))
     }
 
     /// Чей кубик котику ещё не подарили: места на поляне.

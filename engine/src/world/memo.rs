@@ -113,6 +113,7 @@ pub enum StoryStep {
     /// Прилетели в новый мир котёнка и дали там имя месту.
     CradleVisit,
     CradleName,
+    CradleHome,
 }
 
 /// Одно дело котика.
