@@ -12,6 +12,7 @@ pub use clues::Case;
 use super::{knock::Stage, GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
     aerial::{case_skit, skit, CaseTalk, Line, Site, Voice, RIG, SKITS, STAR_NOISE},
+    body::cell_of,
     catalog::Tile,
     godot::Variant,
     hero::Hero,
@@ -22,17 +23,25 @@ use crate::{
     terrain::WIDTH,
     theater::MIDDLE,
     worldgen::Cell,
+    yard_sign,
 };
-use core::{mem::replace, ops::RangeInclusive};
+use core::{
+    mem::replace,
+    ops::{Range, RangeInclusive},
+};
 
 /// Слева от мачты три клетки занимает ящик с Тимом, а справа через одну стоит Кир.
 const DESK: i32 = -3;
 const KIR: i32 = 2;
 /// Столько клеток над травой под мачтой свободно.
 const TALL: i32 = 4;
-/// Ближе к лагерю стоят указатель справа и батут слева, а дальше радистов не найдут.
+/// Ближе к лагерю стоят указатель справа и батут слева. Место ищут в стольких клетках оттуда, а нет его — во дворе и
+/// только потом дальше.
 const NEAR: (i32, i32) = (19, 21);
+const CLOSE: i32 = 12;
 const FAR: i32 = 90;
+/// Во дворе мачта стоит в стольких клетках правее колокольчика: между терминалом и краем настила места хватает всем.
+const YARD: i32 = 10;
 /// Котолёту нужны свои три клетки и дверца.
 const PAD: i32 = 6;
 /// Как часто смотрят, цело ли место, и как часто ищут новое, если его нигде нет.
@@ -230,14 +239,11 @@ impl GameWorld {
     /// Место застроили, раскопали или на нём сел котолёт — радисты переезжают на ближайшее свободное.
     fn settle_aerial(&mut self) {
         let old = self.aerial.site;
-        let site = if !self.has_aerial() {
-            None
-        } else if old.is_some_and(|site| self.is_site_free(site)) {
-            old
-        } else {
-            self.find_site()
-        };
-        if site.is_none() {
+        let is_good = |site: &Site| self.holds_site(*site);
+        let find = || self.has_aerial().then(|| self.find_site());
+        let site = old.filter(|_| self.has_aerial()).filter(is_good);
+        let site = site.or_else(find);
+        if !site.as_ref().is_some_and(is_good) {
             self.aerial.wait = SEARCH;
         }
         if site != old {
@@ -282,11 +288,41 @@ impl GameWorld {
         lots.any(|lot| lot.contains(&x)) || self.aerial.case.is_by(x)
     }
 
+    /// Куда встать с антенной: на поляну у Большого дерева, а тесно там — прямо во двор, справа от ствола. Занял игрок и
+    /// двор — подальше. Негде и там — всё равно во двор: клеток радисты не занимают, а без них у истории нет ни доски
+    /// улик, ни рупора, ни театра.
+    fn find_site(&self) -> Site {
+        let yard = self.yard_site();
+        let clear = self.is_site_clear(yard).then_some(yard);
+        let close = self.find_level(0..CLOSE).or(clear);
+        close
+            .or_else(|| self.find_level(CLOSE..FAR))
+            .unwrap_or(yard)
+    }
+
+    fn yard_site(&self) -> Site {
+        let Cell { x, y } = self.land.camp;
+        Site {
+            mast: Cell { x: x + YARD, y },
+            desk: 0,
+            kir: 0,
+        }
+    }
+
+    /// Можно ли остаться на прежнем месте.
+    fn holds_site(&self, site: Site) -> bool {
+        if site.mast == self.yard_site().mast {
+            self.is_site_clear(site)
+        } else {
+            self.is_site_free(site)
+        }
+    }
+
     /// Ближайшее к Большому дереву место, где почти ровно. При равном расстоянии — справа.
-    fn find_site(&self) -> Option<Site> {
+    fn find_level(&self, away: Range<i32>) -> Option<Site> {
         let camp = self.land.camp.x;
         let (right, left) = NEAR;
-        let lots = (0..FAR).flat_map(|away| [camp + right + away, camp - left - away]);
+        let lots = away.flat_map(|away| [camp + right + away, camp - left - away]);
         let mut lots = lots.filter(|&x| (1 - DESK..WIDTH as i32 - KIR - 1).contains(&x));
         lots.find_map(|x| {
             let floor = |right: i32| self.land.grass(x + right) - 1;
@@ -323,15 +359,24 @@ impl GameWorld {
                 || self.cells.solid(self.cells.tile(x, y + 1)) && !self.is_protected(x, y + 1);
             (!is_ground || holds()) && (top..=y).all(|y| self.cells.tile(x, y) == Tile::AIR.0)
         });
-        let rocket = self.voyage.rocket.as_ref();
-        let is_off_pad = || rocket.is_none_or(|rocket| (rocket.cell.x - x).abs() > PAD);
-        is_clear && self.is_lot_empty(columns, top..=y + 2) && is_off_pad()
+        is_clear && self.is_site_clear(site)
     }
 
-    /// Нет ли на этом месте ни табличек, ни терминалов, ни построек, ни деревьев.
+    /// Не занято ли это место: постройками, деревьями и котолётом. Фонарь и заборчик двора радистам не мешают.
+    fn is_site_clear(&self, site: Site) -> bool {
+        let Cell { x, y } = site.mast;
+        let top = y - site.raise() - TALL + 1;
+        let rocket = self.voyage.rocket.as_ref();
+        let is_off_pad = rocket.is_none_or(|rocket| (rocket.cell.x - x).abs() > PAD);
+        is_off_pad && self.is_lot_empty(x + DESK..=x + KIR, top..=y + 2)
+    }
+
+    /// Нет ли на этом месте ни табличек с указателем, ни терминалов, ни построек, ни деревьев.
     fn is_lot_empty(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
         let is_here = |cell: Cell| columns.contains(&cell.x) && rows.contains(&cell.y);
         let signs = self.land.signs.iter().map(|sign| sign.cell);
+        let (x, y) = cell_of(yard_sign::position(self.land.camp).offset(0.0, -8.0));
+        let signs = signs.chain([Cell { x, y }]);
         let terminals = self.land.terminals.iter().map(|terminal| terminal.cell);
         let buildings = self.buildings.iter().map(|building| building.cell);
         let plants = self.plants.iter().filter(|plant| plant.alive);

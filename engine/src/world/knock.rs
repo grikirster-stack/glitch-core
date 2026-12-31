@@ -652,7 +652,8 @@ impl GameWorld {
     pub(super) fn is_shaded(&self, cell: Cell) -> bool {
         let mut plants = self.plants.iter().filter(|plant| plant.alive);
         let mut terminals = self.land.terminals.iter();
-        plants.any(|plant| plant.stands() == (cell.x, cell.y))
+        // Дерево записано клеткой земли, на которой стоит.
+        plants.any(|plant| plant.stands() == (cell.x, cell.y + 1))
             || self.land.signs.iter().any(|sign| sign.cell == cell)
             || terminals.any(|terminal| terminal.cell == cell)
     }

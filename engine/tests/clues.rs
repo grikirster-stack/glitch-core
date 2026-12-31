@@ -413,8 +413,10 @@ fn the_board_stands_beside_them_in_almost_every_world() {
             continue;
         };
         let right = at.x() - site.root().x();
-        let is_beside = (64. ..=96.).contains(&right) || (-128. ..=-96.).contains(&right);
+        let is_beside = (64. ..=128.).contains(&right) || (-128. ..=-96.).contains(&right);
         assert!(is_beside, "мир {seed}: {right}");
+        let post = f64::from(yard.world.land.camp.x + 14) * 16. + 8.;
+        assert!((at.x() - post).abs() >= 32., "мир {seed}: указатель виден");
         assert!(
             legs.iter().all(|leg| (0. ..=16.).contains(leg)),
             "мир {seed}: {legs:?}"
