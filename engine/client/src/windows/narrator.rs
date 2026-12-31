@@ -210,90 +210,108 @@ mod tests {
     use super::*;
     use mur_episode::narrator::Order;
     use std::{
+        sync::mpsc,
         thread,
         time::{Duration, Instant},
     };
 
-    /// Голос говорит в память: на сборочной машине колонок нет. И договаривает он так быстрее обычного.
-    unsafe fn into_memory(voice: &Object) {
-        const SET_OUTPUT: usize = 13;
-        const MEMORY: [Guid; 2] = [
-            Guid(
-                0x5FB7_EF7D,
-                0xDFF4,
-                0x468A,
-                [0xB6, 0xB7, 0x2F, 0xCB, 0xD1, 0x88, 0xF9, 0x94],
-            ),
-            Guid(0, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]),
-        ];
-        let memory = Object::new(&MEMORY).unwrap();
-        let set: extern "system" fn(Handle, Handle, i32) -> i32 = voice.method(SET_OUTPUT);
-        assert!(set(voice.0, memory.0, 1) >= 0);
+    /// Память, в которую говорит голос: на сборочной машине колонок нет. И договаривает он так быстрее обычного.
+    struct Tape(Object);
+
+    // Память одна на все потоки: COM у нас без «квартир».
+    unsafe impl Send for Tape {}
+
+    impl Tape {
+        unsafe fn new(voice: &Object) -> Self {
+            const SET_OUTPUT: usize = 13;
+            const MEMORY: [Guid; 2] = [
+                Guid(
+                    0x5FB7_EF7D,
+                    0xDFF4,
+                    0x468A,
+                    [0xB6, 0xB7, 0x2F, 0xCB, 0xD1, 0x88, 0xF9, 0x94],
+                ),
+                Guid(0xC, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]),
+            ];
+            let memory = Object::new(&MEMORY).unwrap();
+            let set: extern "system" fn(Handle, Handle, i32) -> i32 = voice.method(SET_OUTPUT);
+            assert!(set(voice.0, memory.0, 1) >= 0);
+            Self(memory)
+        }
+
+        /// Сколько звука уже сказано, в байтах.
+        fn len(&self) -> u64 {
+            const STAT: usize = 12;
+            const WITHOUT_NAME: u32 = 1;
+            const SIZE: usize = 2;
+            let mut about = [0_u64; 10];
+            let stat: extern "system" fn(Handle, *mut u64, u32) -> i32 =
+                unsafe { self.0.method(STAT) };
+            assert!(stat(self.0 .0, about.as_mut_ptr(), WITHOUT_NAME) >= 0);
+            about[SIZE]
+        }
     }
 
     fn count(to: usize) -> String {
         (1..=to).map(|i| format!("Мяу {i}. ")).collect()
     }
 
-    /// Сколько голос занят после этой просьбы. `None` — такого языка он не знает.
-    fn spoken(voice: &Voice, text: &str, lang: &'static str) -> Option<Duration> {
-        let from = Instant::now();
+    fn say(voice: &Voice, text: &str, lang: &'static str) {
         voice.obey(Order::Say(Speech {
             text: text.into(),
             lang,
             tone: 5,
             loud: 0,
         }));
-        // На занятом компьютере одна только подготовка голоса занимает полминуты.
-        while voice.report().is_busy && from.elapsed() < Duration::from_secs(180) {
-            thread::sleep(Duration::from_millis(10));
+    }
+
+    /// Ждёт этого: на занятом компьютере одна только подготовка голоса занимает полминуты.
+    fn until(is_so: impl Fn() -> bool) {
+        let from = Instant::now();
+        while !is_so() {
+            assert!(from.elapsed() < Duration::from_secs(180), "голос застыл");
+            thread::sleep(Duration::from_millis(5));
         }
-        (!voice.report().is_missing).then(|| from.elapsed())
     }
 
     /// Голос настоящий. Какие языки он знает, решает система: на сборочной машине русского может и не быть.
+    /// Меряется не время, а сказанное: машина бывает занята.
     #[test]
     fn the_voice_of_windows_speaks_waits_and_falls_silent() {
-        let voice = Voice::start(|| {
+        let (give, take) = mpsc::channel();
+        let voice = Voice::start(move || {
             let sapi = Sapi::new()?;
-            unsafe { into_memory(&sapi.voice) };
+            give.send(unsafe { Tape::new(&sapi.voice) }).unwrap();
             Some(sapi)
         });
+        let tape = take.recv().unwrap();
         assert_eq!(voice.report(), Report::default());
-        assert_eq!(spoken(&voice, "nuqneH", "tlh"), None);
-        let known = ["ru", "en"].into_iter().find(|lang| {
-            // Первую фразу голос ещё готовится сказать, а на занятом компьютере заминка бывает на любой. Поэтому сравниваем
-            // не раз.
-            if spoken(&voice, "7 & 5 <", lang).is_none() {
-                return false;
-            }
-            let is_longer = (0..5).any(|_| {
-                let short = spoken(&voice, "7 & 5 <", lang).unwrap();
-                let long = spoken(&voice, &count(40), lang).unwrap();
-                println!("{lang}: {short:?}, {long:?}");
-                long > short
-            });
-            assert!(is_longer);
-            true
-        });
+        // Сколько звука добавила эта просьба. `None` — такого языка голос не знает.
+        let spoken = |text: &str, lang| {
+            let before = tape.len();
+            say(&voice, text, lang);
+            until(|| !voice.report().is_busy);
+            (!voice.report().is_missing).then(|| tape.len() - before)
+        };
+        assert_eq!(spoken("nuqneH", "tlh"), None);
+        let known = ["ru", "en"]
+            .into_iter()
+            .find_map(|lang| Some((lang, spoken("7 & 5 <", lang)?)));
         println!("голос: {known:?}");
-        if let Some(lang) = known {
-            voice.obey(Order::Say(Speech {
-                text: count(1000),
-                lang,
-                tone: 0,
-                loud: 0,
-            }));
-            thread::sleep(Duration::from_millis(400));
-            assert!(voice.report().is_busy);
-            let from = Instant::now();
-            voice.obey(Order::Hush);
-            while voice.report().is_busy {
-                thread::sleep(Duration::from_millis(5));
-            }
-            println!("замолк за {:?}", from.elapsed());
-            assert!(from.elapsed() < Duration::from_secs(1), "на полуслове");
-        }
+        let Some((lang, short)) = known else { return };
+        let long = spoken(&count(40), lang).unwrap();
+        println!("{short} байт, {long} байт");
+        assert!(short > 0 && long > short * 5);
+
+        let before = tape.len();
+        say(&voice, &count(4000), lang);
+        until(|| tape.len() > before);
+        assert!(voice.report().is_busy);
+        voice.obey(Order::Hush);
+        until(|| !voice.report().is_busy);
+        let said = tape.len() - before;
+        println!("замолк на {said} байтах");
+        assert!(said < long * 50, "на полуслове");
     }
 
     #[test]
