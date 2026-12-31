@@ -211,6 +211,40 @@ fn the_lens_shows_the_new_world_and_sets_the_course() {
     assert_eq!(world.sighting(SightSpot::Cradle).offer, None);
 }
 
+/// Имя на камне сложили, а его уже носит роща: над камнем написано, чьё оно и в какой стороне.
+#[test]
+fn a_taken_name_shows_whose_it_is() {
+    let mut trip = visit("cradle-taken", Device::Touch, "ru", Host::Kitten);
+    let titles = |trip: &mut Trip| {
+        let scene = trip.scene();
+        let isles = drawn(|sketch| scene.draw_isles(sketch, EVERYWHERE));
+        let back = folk::DARK.alpha(0.6);
+        let is_back = |draw: &&Draw| matches!(draw, Draw::Rect(_, color) if *color == back);
+        isles.iter().filter(is_back).count()
+    };
+    let named = titles(&mut trip);
+    assert_eq!(named, 7);
+    lay(&mut trip.scene().world, 2, &[SCALE[0], SCALE[0]]);
+    trip.live(0.5);
+    assert_eq!(titles(&mut trip), named, "котёнок ещё читает");
+    trip.live(1.);
+    let cradle = trip.scene().world.cradle.as_ref().unwrap();
+    assert_eq!(cradle.refused(), Some((2, 0)));
+    assert_eq!(titles(&mut trip), named + 1);
+}
+
+/// Имена есть у всего: лента говорит, что поёт весь новый мир, и на камне перед котиком отзываются кубики.
+#[test]
+fn the_whole_world_sings_when_everything_has_a_name() {
+    let mut trip = visit("cradle-whole", Device::Touch, "ru", Host::Kitten);
+    for (isle, second) in [(2, SCALE[1]), (3, SCALE[2])] {
+        assert!(!trip.said("Слышишь?"));
+        lay(&mut trip.scene().world, isle, &[SCALE[0], second]);
+        trip.live(5.);
+    }
+    assert!(trip.said("Слышишь? Это поёт весь новый мир"));
+}
+
 /// Всё, что говорят в новом мире, и всё, что о нём говорит игра.
 fn chapter_lines() -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
@@ -221,6 +255,7 @@ fn chapter_lines() -> Vec<String> {
     };
     for place in Shape::ALL.map(word) {
         lines.extend([true, false].map(|side| words::points(&place, side)));
+        lines.extend([2, 3].map(|laid| words::taken(&place, laid)));
         lines.extend([words::grows(&place), place_title(&place)]);
     }
     lines.extend((0..7).flat_map(|seat| [words::gift(seat), words::thanks(seat)]));
@@ -230,11 +265,11 @@ fn chapter_lines() -> Vec<String> {
         words::ENDLESS,
         words::INVITES,
         words::NO_ROOM,
+        words::WHOLE,
     ];
     let plain = plain.into_iter().chain(words::MEMORIES);
     let plain = plain.chain(words::NAMELESS).chain(words::COMPLETE);
     lines.extend(plain.map(Into::into));
-    lines.push(words::taken("На-лу-на"));
 
     // Дома: линза, доска склада и страница истории.
     let mut world = home(PLAYER, false);
@@ -294,6 +329,12 @@ fn chapter_lines() -> Vec<String> {
             mur_glitch_core::inventory::Stack::new(toy(seat), 1),
         );
         assert!(left.is_empty());
+        cards(&mut world);
+    }
+    // «Лу-лу» зовут рощу, «На-лу-на» — озеро: карточка просит третий кубик, а потом сломать крайний.
+    let [lu, na] = [SCALE[0], SCALE[1]];
+    for taken in [&[lu, lu][..], &[na, lu, na]] {
+        lay(&mut world, 2, taken);
         cards(&mut world);
     }
     let sighting = world.sighting(SightSpot::Cradle);

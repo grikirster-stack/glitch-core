@@ -1210,6 +1210,34 @@ fn the_first_flower_leads_the_card_to_the_lake() {
     assert_ne!(card(&mut walk).title, "Кто там, в озере?");
 }
 
+/// Новых лепестков два: какой котик взял в лапку, такой карточка и просит донести. Первый слог имени выбирает он.
+#[test]
+fn the_card_asks_for_the_petal_the_cat_has_chosen() {
+    let mut walk = Walk::new(false);
+    walk.world.knock.stage = KnockStage::Done;
+    let song = &mut walk.world.echo.song;
+    (song.fallen, song.awake) = (true, true);
+    (song.color, song.beats) = (SCALE[0], 2);
+    song.remember(Shape::Lake);
+    walk.live(2.);
+    let [mi, mur] = [SCALE[2], SCALE[4]].map(petal);
+    for petal in [petal(SCALE[0]), mi, mur] {
+        walk.give(petal, 1);
+    }
+    // Красный лепесток уже поёт за рощу.
+    for (held, asked) in [(mur, mur), (mi, mi), (petal(SCALE[0]), mi)] {
+        let card = loop {
+            walk.take(held);
+            let card = walk.ask().unwrap();
+            if card.text == "Отнеси лепесток к озеру" {
+                break card;
+            }
+            walk.obey(&card);
+        };
+        assert_eq!((card.icon, card.paw), (asked, Some(asked)));
+    }
+}
+
 /// Котик не идёт — к одному и тому же шагу карточка зовёт пять дней. Сделал он его сам — зовёт к следующему.
 #[test]
 fn a_call_ends_after_five_days_and_the_next_step_has_its_own() {

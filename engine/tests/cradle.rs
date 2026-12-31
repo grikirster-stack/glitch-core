@@ -218,6 +218,21 @@ impl Trip {
         }
     }
 
+    /// Семеро уже подарили котику свои кубики.
+    fn take_cubes(&mut self) {
+        for seat in 0..SCALE.len() {
+            let world = &mut self.world;
+            world.bag.add(&world.catalog, Stack::new(toy(seat), 1));
+        }
+    }
+
+    /// Встать в трёх клетках от камня, лицом к нему.
+    fn stand_by(&mut self, slot: Cell) {
+        let at = center((slot.x + 3, slot.y)).offset(0., -3.);
+        self.world.hero.teleport(at);
+        self.live(0.2);
+    }
+
     fn reopened(&self) -> Self {
         let file = encode(&self.world.save());
         Self::open(decode(&file).unwrap().data)
@@ -473,19 +488,28 @@ fn a_name_on_the_stone_grows_a_place() {
 #[test]
 fn a_name_is_taken_only_once() {
     let mut trip = Trip::landed();
+    trip.take_cubes();
     let (i, slots) = trip.nameless();
     // «На-лу-на» уже зовут озеро.
     let lake = trip.world.echo.song.tune(SCALE[1]);
     assert_eq!(lake, [SCALE[1], SCALE[0], SCALE[1]]);
+    trip.said.clear();
     trip.name(slots, &[1, 0, 1]);
     trip.live(1.5);
+    // Котёнок далеко, на поляне: говорит лента, а озеро отзывается со своей стороны.
+    let cradle = trip.world.cradle.as_ref().unwrap();
+    let (at, owner) = cradle.refused().expect("имя занято");
+    assert_eq!((at, cradle.places()[owner].shape), (i, Shape::Lake));
+    assert!(cradle.places()[i].notes.is_empty());
+    let words = words::taken(&cradle.places()[owner], 3);
+    assert_eq!(words.matches("«На-лу-на»").count(), 1);
+    assert!(trip.has(&words), "{:?}", trip.said);
+    let card = trip.world.now(false).unwrap();
     assert_eq!(
-        trip.speech(),
-        Some((Host::Kitten, words::taken("На-лу-на")))
+        (card.text.as_str(), card.paw),
+        ("Сломай крайний кубик", None)
     );
-    assert!(trip.world.cradle.as_ref().unwrap().places()[i]
-        .notes
-        .is_empty());
+    assert_eq!(card.at, Some(center((slots[2].x, slots[2].y))));
     // Кубик меняют, и имя выходит новым.
     let last = slots[2];
     trip.paw(last, true, 1.);
@@ -493,6 +517,112 @@ fn a_name_is_taken_only_once() {
     trip.live(1.5);
     let place = &trip.world.cradle.as_ref().unwrap().places()[i];
     assert_eq!(place.notes, [SCALE[1], SCALE[0]]);
+}
+
+/// Имя придумывает котик: какой кубик он взял, такой и просит рамка на камне. С ним вышел бы тёзка — она просит другой.
+#[test]
+fn the_frame_asks_for_the_cube_the_cat_has_chosen() {
+    let mut trip = Trip::landed();
+    trip.take_cubes();
+    let (_, slots) = trip.nameless();
+    trip.stand_by(slots[1]);
+    trip.world.bag.hold(Item::APPLE);
+    let paw = |trip: &mut Trip| trip.world.now(false).unwrap().paw;
+    assert_eq!(paw(&mut trip), Some(toy(0)), "пока в лапе другое — любой");
+    for seat in [3, 6, 1] {
+        trip.hold(toy(seat));
+        assert_eq!(paw(&mut trip), Some(toy(seat)));
+    }
+    trip.name(slots, &[2]);
+    trip.stand_by(slots[1]);
+    // «Ми-на» — уже слово, котёнок споёт «Ми-на-ми», а так тут никого не зовут.
+    trip.hold(toy(1));
+    assert_eq!(paw(&mut trip), Some(toy(1)));
+    let cradle = trip.world.cradle.as_ref().unwrap();
+    assert_eq!(cradle.namesake(&[SCALE[2]]), None, "один кубик — не имя");
+    // «Лу-лу» — это роща: вторым к «лу» рамка просит не «лу».
+    let mut trip = Trip::landed();
+    trip.take_cubes();
+    trip.name(slots, &[0]);
+    trip.stand_by(slots[1]);
+    trip.hold(toy(0));
+    assert_eq!(paw(&mut trip), Some(toy(1)));
+}
+
+/// Ребёнок просто жмёт на рамку, и ничего больше: оба места получают имена, и ни одного тёзки.
+#[test]
+fn pressing_the_frame_is_enough_to_name_everything() {
+    let mut trip = Trip::landed();
+    trip.take_cubes();
+    trip.said.clear();
+    for _ in 0..2 {
+        let (i, slots) = trip.nameless();
+        for _ in 0..2 {
+            trip.stand_by(slots[1]);
+            let card = trip.world.now(false).unwrap();
+            assert_eq!(card.text, "Дай имя месту");
+            let (cube, at) = (card.paw.unwrap(), card.at.unwrap());
+            trip.hold(cube);
+            let slot = slots
+                .into_iter()
+                .find(|slot| center((slot.x, slot.y)) == at);
+            trip.paw(slot.expect("рамка на камне"), false, 0.);
+        }
+        trip.heard.clear();
+        trip.live(1.5);
+        let cradle = trip.world.cradle.as_ref().unwrap();
+        assert!(!cradle.places()[i].notes.is_empty(), "имя прочитано");
+        assert!(!cradle.rings.is_empty(), "кубики на камне отзываются");
+        trip.stand(Cell {
+            x: slots[0].x - 1,
+            ..slots[0]
+        });
+        assert!(!trip.has(words::WHOLE));
+        trip.live(5.);
+    }
+    let places = trip.world.cradle.as_ref().unwrap().places();
+    for (i, place) in places.iter().enumerate() {
+        assert!(!place.notes.is_empty());
+        assert!(places[..i].iter().all(|other| other.notes != place.notes));
+    }
+    // Последнее место выросло — и поёт весь новый мир.
+    let notes: usize = places.iter().map(|place| place.notes.len()).sum();
+    assert!(trip.has(words::WHOLE), "{:?}", trip.said);
+    assert_eq!(trip.card(), None);
+    trip.live(notes as f64 * 0.4);
+    let is_ding = |(sound, _): &&(Sound, f64)| *sound == Sound::KnockDing;
+    let dings = trip.heard.iter().filter(is_ding).count();
+    assert!(dings >= notes, "{dings} из {notes}");
+}
+
+/// Два кубика сложили сами, а такое имя уже есть: карточка просит третий, и выходит новое.
+#[test]
+fn a_third_cube_makes_a_new_name() {
+    let mut trip = Trip::landed();
+    trip.take_cubes();
+    let (i, slots) = trip.nameless();
+    trip.said.clear();
+    // «Лу-лу» уже зовут рощу.
+    trip.name(slots, &[0, 0]);
+    trip.live(1.5);
+    let cradle = trip.world.cradle.as_ref().unwrap();
+    assert_eq!(cradle.refused(), Some((i, 0)));
+    assert!(trip.has(&words::taken(&cradle.places()[0], 2)));
+    trip.stand_by(slots[1]);
+    trip.hold(toy(0));
+    let card = trip.world.now(false).unwrap();
+    assert_eq!(card.text, "Поставь третий кубик");
+    assert_eq!((card.have, card.need), (2, 3));
+    assert!(card.detail.ends_with("Тут уже есть роща «Лу-лу»"));
+    assert_eq!(card.at, Some(center((slots[2].x, slots[2].y))));
+    trip.hold(card.paw.unwrap());
+    trip.paw(slots[2], false, 0.);
+    trip.live(1.5);
+    let cradle = trip.world.cradle.as_ref().unwrap();
+    assert_eq!(cradle.refused(), None);
+    let (notes, lu) = (&cradle.places()[i].notes, SCALE[0]);
+    assert_eq!(notes[..2], [lu, lu]);
+    assert_eq!(notes.len(), 3);
 }
 
 #[test]
