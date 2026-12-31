@@ -5,6 +5,7 @@ use super::{middle, ore::vein, Card};
 use crate::{
     catalog::Item,
     math::Vec2,
+    terrain::WIDTH,
     words::{capital, small},
     world::{harvest::waiting, GameWorld, Plant},
     worldgen::{Cell, PlantKind},
@@ -16,6 +17,10 @@ pub(super) const DEPTH: u32 = 2;
 /// Дальше стольких шагов до ближнего дерева карточка напомнит о семечке в рюкзаке: срубленная
 /// роща сама не вернётся.
 const FAR: i32 = 100;
+
+/// Столько ростков сажают, когда деревьев не осталось, и не ближе стольких столбцов к лагерю.
+const GROVE: usize = 3;
+const YARD: i32 = 20;
 
 /// Ближайшее действие ради вещи, которую делают лапками.
 pub(super) struct Step {
@@ -118,6 +123,9 @@ impl GameWorld {
         } else if let Some(baked) = self.bake_card(&card, tail) {
             return baked;
         }
+        if let Some(sow) = self.sow_card().filter(|_| item == Item::LOG) {
+            return card.after(sow);
+        }
         let plant = self.source_plant(item);
         let left = card.need.saturating_sub(card.have);
         let step = match plant {
@@ -160,7 +168,9 @@ impl GameWorld {
                 need,
                 chest,
             } => {
+                let sow = || self.sow_card().filter(|_| raw == Item::LOG);
                 let first = self.spilled(raw).or_else(|| self.light_card(raw));
+                let first = first.or_else(sow);
                 if let Some(first) = first {
                     return card.after(first);
                 }
@@ -288,6 +298,36 @@ impl GameWorld {
             Some(plant) => ("Дерево ещё растёт · Подожди рядом", Some(trunk(plant))),
             None if self.has_tree_seed() => ("Деревьев не осталось · Посади семечко", None),
             None => ("Деревьев не осталось · Новые взойдут на рассвете", None),
+        })
+    }
+
+    /// Рубить нечего, а в рюкзаке семечко дерева: где его посадить. Роща — из трёх ростков, дальше их ждут.
+    pub(super) fn sow_card(&self) -> Option<Card> {
+        self.treeless().filter(|_| self.trees().count() < GROVE)?;
+        let slots = self.bag.slots.iter().filter(|slot| !slot.is_empty());
+        let mut seeds =
+            slots.filter_map(|slot| Some((slot.item, PlantKind::from_seed(slot.item)?)));
+        let (seed, kind) = seeds.find(|&(_, kind)| logs(kind) > 0)?;
+        let here = self.here().x;
+        let camp = self.land.camp.x;
+        // Ростку нужны трава или земля и небо над ним, а двору — ровное место под котолёт.
+        let fits = |&cell: &Cell| {
+            (cell.x - camp).abs() > YARD
+                && self.can_sow(kind, cell).is_ok()
+                && self.is_nobodys(cell)
+                && !self.land.beside_village(cell.x, 1)
+        };
+        let columns = (0..=FAR).flat_map(|step| [here + step, here - step]);
+        let columns = columns.filter(|x| (2..WIDTH as i32 - 2).contains(x));
+        let mut cells = columns.map(|x| Cell {
+            x,
+            y: self.land.grass(x) - 1,
+        });
+        let at = middle(cells.find(fits)?);
+        let card = Card::new("Посади семечко", seed, Some(at));
+        Some(Card {
+            paw: Some(seed),
+            ..card.told("Деревьев не осталось: из него вырастет новое")
         })
     }
 

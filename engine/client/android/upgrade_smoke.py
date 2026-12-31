@@ -98,7 +98,7 @@ def prepare(adb):
 
 
 def read(adb, name):
-    return adb("exec-out", "cat", f"{FILES}/{name}", binary=True)
+    return adb("shell", "cat", f"{FILES}/{name}", binary=True)
 
 
 def check_original(adb, original):
