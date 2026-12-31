@@ -398,9 +398,8 @@ impl Memory {
         };
         let since = self.since.filter(|&since| since <= now).unwrap_or(now);
         self.since = Some(since);
-        let Cell { x, y } = world.here();
-        let is_deep = y - world.land.grass(x) > DEEP;
-        if now - since < WAITS || world.clock.is_night() || is_deep {
+        let is_deep = || world.is_in_mine(world.here(), DEEP);
+        if now - since < WAITS || world.clock.is_night() || is_deep() {
             return None;
         }
         (self.call, self.since) = (Some(call), Some(now));

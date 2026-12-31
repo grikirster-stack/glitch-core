@@ -11,6 +11,7 @@ use crate::{
 use alloc::{format, vec::Vec};
 
 pub(super) const TITLE: &str = "Новый мир";
+const DRAWING: &str = "Дай имя рисунку котёнка";
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
 const BESIDE: f64 = 240.0;
 
@@ -27,7 +28,12 @@ impl GameWorld {
 
     /// Что тут ещё не сделано. `None` — у всего есть имя.
     pub(super) fn cradle_todo(&self) -> Option<Card> {
-        let card = self.presents_card().or_else(|| self.hosts_card());
+        // Котёнок ждёт у рисунка, а кубиков на имя уже хватает: остальные подождут.
+        let is_ready = SCALE.len() - self.shy_hosts().len() >= 2;
+        let drawing = self.kitten_isle().filter(|_| is_ready);
+        let card = drawing.and_then(|_| self.isle_card());
+        let card = card.or_else(|| self.presents_card());
+        let card = card.or_else(|| self.hosts_card());
         let card = card.or_else(|| self.isle_card())?;
         Some(card.titled(TITLE))
     }
@@ -81,9 +87,10 @@ impl GameWorld {
             return None;
         }
         let isles = self.land.isles.iter().zip(cradle.places());
-        let nameless = isles.filter(|(_, place)| place.notes.is_empty());
+        let nameless = isles.filter(|(_, place)| place.is_nameless());
         let away = |x: i32| (x - self.land.camp.x).abs();
-        let (isle, _) = nameless.min_by_key(|(isle, _)| away(isle.cell.x))?;
+        let (isle, place) = nameless.min_by_key(|(isle, _)| away(isle.cell.x))?;
+        let is_own = place.model.is_own();
         let slots = isle.slots();
         let cubes = slots.map(|slot| voice(Tile(self.cells.tile(slot.x, slot.y))));
         let laid = cubes.iter().flatten().count() as u32;
@@ -107,7 +114,15 @@ impl GameWorld {
         let card = Card {
             counter: "Кубики",
             paw,
-            ..Card::new("Дай имя месту", icon, Some(middle(at)))
+            ..Card::new(
+                if is_own {
+                    DRAWING
+                } else {
+                    "Дай имя месту"
+                },
+                icon,
+                Some(middle(at)),
+            )
         };
         let Some(other) = cradle.namesake(&self.plate(isle)) else {
             let card = card.told("Залезь по лиане и поставь на камень два поющих кубика");
