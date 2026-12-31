@@ -108,6 +108,35 @@ fn keyboard_and_mouse_pick_a_brush_and_f5_keeps_it_after_restart() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Издалека и вблизи мир рисуют в своём масштабе, а у обзора камера своя: небо успевает за обоими.
+#[test]
+fn the_sky_fits_the_overview_opened_from_afar_and_from_nearby() {
+    let (mut app, dir) = workshop("sky", Device::Keys);
+    toggle(&mut app);
+    for (zoom, canvas) in [
+        (Action::ZoomOut, (1280, 720)),
+        (Action::ZoomIn, (640, 360)),
+        (Action::ZoomIn, (1280, 720)),
+        (Action::ZoomIn, (640, 360)),
+    ] {
+        app.key(zoom, true);
+        app.key(zoom, false);
+        for _ in 0..60 {
+            app.advance(16);
+        }
+        assert_eq!(app.canvas(), canvas);
+        for is_open in [true, false] {
+            toggle(&mut app);
+            assert_eq!(app.editing(), is_open);
+            let (wide, tall) = app.canvas();
+            let mut dots = vec![0; wide * tall];
+            app.render(&mut dots);
+            assert!(dots.iter().all(|dot| dot >> 24 == 0xff));
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Кнопки панели отзываются на палец, а недоступные молчат.
 #[test]
 fn a_tool_shines_under_a_finger_unless_it_has_nothing_to_do() {
