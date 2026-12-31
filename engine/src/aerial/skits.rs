@@ -26,11 +26,14 @@ const fn horn(words: &'static str) -> Line {
 /// Номер сценки про стук, который доносится не снизу. Её играют только в сумерки и ночью.
 pub const STAR_NOISE: usize = 1;
 
-/// Сценка с таким номером. За общими идут [`STAR_TALKS`], за ними — разговоры у доски улик, [`case_talks`], а в конце
-/// — [`MURRA_TALKS`].
+/// Сценка с таким номером. За общими идут [`STAR_TALKS`], за ними — разговоры у доски улик, [`case_talks`], потом
+/// [`MURRA_TALKS`], а в конце — [`NAME_TALKS`].
 pub fn skit(number: usize) -> &'static [Line] {
     let common = SKITS.iter().chain(&STAR_TALKS).copied();
-    let mut talks = common.chain(case_talks()).chain(MURRA_TALKS);
+    let mut talks = common
+        .chain(case_talks())
+        .chain(MURRA_TALKS)
+        .chain(NAME_TALKS);
     talks.nth(number).unwrap_or_default()
 }
 
@@ -42,6 +45,11 @@ pub(crate) const fn case_skit(talk: usize) -> usize {
 /// Номер сценки о том, как Мурра потянулась в этот раз, от нуля.
 pub(crate) fn murra_skit(time: usize) -> usize {
     case_skit(case_talks().count()) + time % MURRA_TALKS.len()
+}
+
+/// Номер разговора о песне, которую складывают имена, от нуля.
+pub(crate) fn name_skit(talk: usize) -> usize {
+    case_skit(case_talks().count()) + MURRA_TALKS.len() + talk
 }
 
 /// Первая — знакомство, вторая — [`STAR_NOISE`], остальные идут по кругу.
@@ -280,6 +288,30 @@ pub const MURRA_TALKS: [&[Line]; 3] = [
         kir("Тогда чешем ушко дальше!").with(Cheers),
     ],
 ];
+
+/// Что они скажут о песне, которую складывают имена: когда за озером назвали первое место, четвёртое и седьмое
+/// ([`NAMES_TOLD`]). Каждый разговор — один раз за игру.
+pub const NAME_TALKS: [&[Line]; NAMES_TOLD.len()] = [
+    &[
+        kir("Тим, ты включил музыку?").with(Gasps),
+        tim("Не я! Это поёт имя за озером: у слога своя нота."),
+        kir("Тогда моё имя — самая короткая песня в мире!").with(Cheers),
+    ],
+    &[
+        tim("Песня стала длиннее. Откуда в ней новая нота?"),
+        kir("За озером дали ещё одно имя. Я считаю их на лапках!"),
+        tim("И сколько вышло?"),
+        kir("Четыре лапки кончились. Дальше — на хвосте!").with(Cheers),
+    ],
+    &[
+        kir("Семь имён — семь нот! До, ре, ми…").with(Dances),
+        tim("…фа, соль, ля, си. А дальше снова до."),
+        kir("А как же «мяу»?").with(Gasps),
+        tim("«Мяу» — это все семь сразу, снизу доверху."),
+    ],
+];
+/// После скольких имён каждый из них начинают.
+pub const NAMES_TOLD: [usize; 3] = [1, 4, 7];
 
 /// Разговоры у рупора, когда другу со звезды ответили: самый первый, а остальные идут по кругу. Пока он гудит, слова у
 /// каждого свои: [`crate::afar::Temper::hail`].

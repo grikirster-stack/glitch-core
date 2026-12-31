@@ -1,0 +1,278 @@
+//! Музыка имён на экране (docs/adr/0039-answer-me.md, сороковой проход): когда песне начаться и когда смолкнуть. Кого поют,
+//! знает мир ([`mur_glitch_core::world::tune`]), ноты складывает [`mur_glitch_core::sound::tune`], а здесь — терпение: песня
+//! звучит изредка, уступает всему важному, и пока поют чьё-то имя, оно светится. Песня у каждого экрана своя: мира она не
+//! трогает и по сети не ходит.
+#[cfg(test)]
+mod tests;
+
+use super::Scene;
+use mur_glitch_core::{
+    body::center,
+    canvas::{Canvas, Rect},
+    cradle::art::draw_ring,
+    echo::horizon::Lit,
+    math::Vec2,
+    sound::{
+        mixer::HEARING,
+        tune::{Beat, Note, Tune},
+        Cue, Sound,
+    },
+    world::{
+        tune::{Choir, Sung},
+        CubeRing, GameWorld, CUBE_RING,
+    },
+};
+use std::collections::VecDeque;
+
+/// Тишина, секунды: пришёл в мир — сперва слышно его самого, между песнями — долго, а новое имя поют почти сразу.
+const HELLO: f64 = 22.;
+const REST: f64 = 140.;
+const NEWS: f64 = 5.;
+/// Песню прервали: столько тишины после того, как важное кончилось.
+const AFTER: f64 = 35.;
+/// В новом мире музыка живёт: звучит она скорее и чаще.
+const CRADLE: (f64, f64) = (9., 50.);
+/// Как часто смотрим, не прибавилось ли имён.
+const LOOK: f64 = 0.5;
+/// За столько секунд гаснет место на горизонте, чьё имя спели, и тает его нотка.
+const GLOWS: f64 = 1.5;
+
+/// Что сказать оркестру.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Order {
+    /// Начать песню. Без нот — смолкнуть.
+    Sing(Vec<Note>),
+    /// Отступить на столько секунд: звучит важное.
+    Yield(f64),
+}
+
+/// Песня, которая звучит.
+struct Song {
+    /// Слоги, которые ещё впереди.
+    beats: VecDeque<Beat>,
+    /// Кого в ней поют и голоса их имён.
+    who: Vec<(Sung, Vec<u8>)>,
+    time: f64,
+    long: f64,
+}
+
+pub(super) struct Music {
+    song: Option<Song>,
+    /// Сколько секунд осталось до следующей.
+    wait: f64,
+    look: f64,
+    /// Которую из песен края поют следующей и с какого имени она начнётся.
+    next: usize,
+    first: usize,
+    /// Сколько имён было в каждой, когда смотрели в последний раз. `None` — ещё не смотрели.
+    known: Option<Vec<usize>>,
+    orders: Vec<Order>,
+    /// Чьи места на горизонте светятся и насколько: последние слоги по порядку.
+    glow: Vec<Lit>,
+    /// Круги от имён на островках нового мира.
+    rings: Vec<CubeRing>,
+}
+
+impl Music {
+    pub fn new(world: &GameWorld) -> Self {
+        Self {
+            song: None,
+            wait: if world.is_cradle() { CRADLE.0 } else { HELLO },
+            look: 0.,
+            next: 0,
+            first: 0,
+            known: None,
+            // Песня прежнего мира смолкает.
+            orders: vec![Order::Sing(Vec::new())],
+            glow: Vec::new(),
+            rings: Vec::new(),
+        }
+    }
+
+    /// Музыку включили: песня скоро зазвучит, и понятно, какая она.
+    pub fn greet(&mut self) {
+        self.wait = self.wait.min(NEWS);
+    }
+
+    /// Кого за озером поют: последние слоги и насколько каждый ещё звучит.
+    pub fn glow(&self) -> &[Lit] {
+        &self.glow
+    }
+
+    fn hush(&mut self) {
+        if self.song.take().is_some() {
+            self.orders.push(Order::Sing(Vec::new()));
+            self.wait = self.wait.max(AFTER);
+        }
+    }
+
+    /// Имён прибавилось: новое споют первым и почти сразу.
+    fn notice(&mut self, book: &[Choir]) {
+        let sizes: Vec<usize> = book.iter().map(Vec::len).collect();
+        let Some(known) = self.known.replace(sizes.clone()) else {
+            return;
+        };
+        let was = |song: usize| known.get(song).copied().unwrap_or(0);
+        let grown = (0..sizes.len()).find(|&song| sizes[song] > was(song));
+        if let Some(song) = grown {
+            (self.next, self.first) = (song, sizes[song] - 1);
+            self.wait = self.wait.min(NEWS);
+        }
+    }
+}
+
+/// Что делает песня, когда звучит это: `None` — ничего, ноль секунд — смолкает.
+fn manners(cue: &Cue) -> Option<f64> {
+    match cue.sound {
+        // Тревога, бой и чужой шёпот: тут не до песен.
+        Sound::Alarm
+        | Sound::Siren
+        | Sound::Swarm
+        | Sound::DoppelWhisper
+        | Sound::TrexRoar
+        | Sound::Blast
+        | Sound::AtomRumble => Some(0.),
+        // Ноту пианино берут ровно, а кошка мяукает каждый раз по-своему.
+        Sound::CatMeow if cue.pitch.low == cue.pitch.high => Some(0.),
+        Sound::KnockDing | Sound::KnockDong | Sound::KnockDeep | Sound::KnockPurr => Some(2.5),
+        Sound::Fanfare => Some(2.),
+        Sound::GondolaBell => Some(1.5),
+        _ => None,
+    }
+}
+
+impl Scene {
+    /// Кадр музыки: `dt` секунд с прошлого, `is_on` — включена ли она в настройках. Ответ — что сказать оркестру.
+    pub(crate) fn step_music(&mut self, dt: f64, is_on: bool) -> Vec<Order> {
+        self.heed_cues();
+        let music = &mut self.music;
+        music.glow.iter_mut().for_each(|lit| lit.left -= dt / GLOWS);
+        music.glow.retain(|lit| lit.left > 0.);
+        music.rings.iter_mut().for_each(|ring| ring.age += dt);
+        music.rings.retain(|ring| ring.age < CUBE_RING);
+        if !is_on || !self.can_sing() {
+            self.music.hush();
+        } else if self.music.song.is_some() {
+            self.sing(dt);
+        } else {
+            self.await_song(dt);
+        }
+        std::mem::take(&mut self.music.orders)
+    }
+
+    /// Песня уступает тому, что звучит рядом.
+    fn heed_cues(&mut self) {
+        if self.music.song.is_none() {
+            return;
+        }
+        let ear = self.middle();
+        let heard = self.cues.iter().filter(|cue| {
+            let is_near = |at: Vec2| at.distance_to(ear) <= HEARING;
+            cue.at.is_none_or(is_near)
+        });
+        let manners: Vec<f64> = heard.filter_map(manners).collect();
+        if manners.contains(&0.) {
+            self.music.hush();
+        } else if let Some(seconds) = manners.into_iter().reduce(f64::max) {
+            self.music.orders.push(Order::Yield(seconds));
+        }
+    }
+
+    /// Ждёт ли игрок тишины: пауза, телескоп, где слушают звезду, и круг голосов. Остальное знает мир.
+    fn can_sing(&self) -> bool {
+        let listens = self.is_paused() || self.has_finale() || self.lookout.is_some();
+        !listens && self.chant.is_none() && self.world.welcomes_music()
+    }
+
+    fn await_song(&mut self, dt: f64) {
+        let music = &mut self.music;
+        (music.wait, music.look) = (music.wait - dt, music.look - dt);
+        if music.look > 0. {
+            return;
+        }
+        music.look = LOOK;
+        let own = self.shows_own_grove().then_some(&self.own_grove);
+        let mut book = self.world.songbook(own);
+        self.music.notice(&book);
+        if self.music.wait > 0. || book.is_empty() {
+            return;
+        }
+        let song = self.music.next % book.len();
+        let choir = book.swap_remove(song);
+        let names: Vec<_> = choir.iter().map(|(_, name)| name.clone()).collect();
+        let first = self.music.first;
+        let Some(tune) = Tune::of(&names, self.world.tune_mood(), first) else {
+            return;
+        };
+        let rest = if self.world.is_cradle() {
+            CRADLE.1
+        } else {
+            REST
+        };
+        let music = &mut self.music;
+        (music.next, music.first, music.wait) = (song + 1, first + 1, rest);
+        music.song = Some(Song {
+            beats: tune.beats.into(),
+            who: choir
+                .into_iter()
+                .map(|(who, name)| (who, name.voices()))
+                .collect(),
+            time: 0.,
+            long: tune.long,
+        });
+        music.orders.push(Order::Sing(tune.notes));
+    }
+
+    /// Песня идёт: кого запели, тот и светится.
+    fn sing(&mut self, dt: f64) {
+        let Some(song) = &mut self.music.song else {
+            return;
+        };
+        song.time += dt;
+        let due = song.beats.iter().take_while(|beat| beat.at <= song.time);
+        let due = due.count();
+        let sung = song.beats.drain(..due).map(|beat| {
+            let (who, voices) = &song.who[beat.name];
+            (*who, beat.syllable, voices[beat.syllable])
+        });
+        let sung: Vec<_> = sung.collect();
+        if song.time >= song.long {
+            self.music.song = None;
+        }
+        for (who, syllable, voice) in sung {
+            self.answer_song(who, syllable, voice);
+        }
+    }
+
+    /// Кого поют, тот отзывается: место на горизонте светится, колокольчик качается, от кубика расходится круг.
+    fn answer_song(&mut self, who: Sung, syllable: usize, voice: u8) {
+        match who {
+            Sung::Far(shape) => self.music.glow.push(Lit {
+                shape,
+                syllable,
+                left: 1.,
+            }),
+            Sung::Star(bell) => self.sights.street.chimes.strike(bell, voice),
+            Sung::Isle(isle) => {
+                let isle = self.world.land.isles.get(isle);
+                let cell = isle.map(|isle| isle.slots()[syllable]);
+                let ring = |cell| CubeRing {
+                    cell,
+                    color: voice,
+                    age: 0.,
+                };
+                self.music.rings.extend(cell.map(ring));
+            }
+        }
+    }
+
+    /// Круги от кубиков островка, чьё имя поют.
+    pub(super) fn draw_sung(&self, sketch: &mut Canvas, frame: Rect) {
+        for ring in &self.music.rings {
+            let at = center((ring.cell.x, ring.cell.y));
+            if frame.grow(40.).contains(at.x, at.y) {
+                draw_ring(sketch, ring);
+            }
+        }
+    }
+}

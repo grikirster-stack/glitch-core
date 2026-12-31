@@ -202,6 +202,11 @@ impl Afar {
         &self.friends[from..to]
     }
 
+    /// Висит ли его колокольчик на Большом дереве.
+    pub(super) fn knows(&self, name: Name) -> bool {
+        self.friends.contains(&name)
+    }
+
     /// Прежние хороводы: их сказки уже рассказаны.
     fn told_rounds(&self) -> impl Iterator<Item = &[Name]> {
         self.friends[..self.shown_round() * ROUND].chunks(ROUND)
