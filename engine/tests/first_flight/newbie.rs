@@ -57,6 +57,9 @@ pub struct Newbie {
     pub pace: f64,
     /// Тени приходят к нему по-настоящему, а не исчезают сами.
     pub is_brave: bool,
+    /// Здоровье у него настоящее, а не полное после каждого шага. Меньше всего его было столько.
+    pub is_mortal: bool,
+    pub least_hp: f64,
     /// Сколько здоровья он потерял бы на самом деле.
     pub pain: f64,
     /// Что говорила карточка и что из этого вышло.
@@ -101,6 +104,8 @@ impl Newbie {
             seed,
             pace,
             is_brave: false,
+            is_mortal: false,
+            least_hp: f64::INFINITY,
             pain: 0.,
             log: Vec::new(),
             said: String::new(),
@@ -157,9 +162,13 @@ impl Newbie {
     /// Драться он не умеет, а дорога к котолёту не про это.
     fn play(&mut self, input: Input) {
         let world = &mut self.world;
-        world.hero.hp = world.traits.max_hp;
+        if !self.is_mortal {
+            world.hero.hp = world.traits.max_hp;
+        }
+        let before = world.hero.hp;
         world.play(input);
-        self.pain += (world.traits.max_hp - world.hero.hp).max(0.);
+        self.pain += (before - world.hero.hp).max(0.);
+        self.least_hp = self.least_hp.min(world.hero.hp);
         if !self.is_brave {
             world.phantoms.clear();
         }

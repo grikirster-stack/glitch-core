@@ -44,7 +44,7 @@ fn garden() -> Scene {
 
 /// Что лента скажет тому, кто здесь впервые.
 fn welcome(scene: &mut Scene) -> Vec<String> {
-    scene.introduce(vec!["Мир дня 30 декабря".into()]);
+    scene.introduce(vec!["Мир дня 30 декабря".into()], true);
     let notes = scene.notes.notes().iter();
     notes.map(|note| note.original().to_owned()).collect()
 }
@@ -62,8 +62,8 @@ fn the_author_tells_about_his_world_instead_of_the_usual_story() {
     assert!(told[4].ends_with("подойди и нажми X."), "{told:?}");
 
     let told = welcome(&mut terrace());
-    assert_eq!(told[0], "Мир дня 30 декабря");
-    assert!(told[1].starts_with("Мурра, планета котиков."));
+    assert!(told[0].starts_with("Мурра, планета котиков."));
+    assert_eq!(told[2], "Мир дня 30 декабря");
 }
 
 #[test]
