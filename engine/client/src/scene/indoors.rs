@@ -484,6 +484,8 @@ pub(super) mod tests {
             .find(|thing| thing.kind == Fixture::Button);
         let button = room.corner + room.middle(button.unwrap());
         assert_eq!(goal(&mut scene, button), Some(button));
+        let face = button.offset(0., -Fixture::Button.up());
+        assert_eq!(scene.framed(), Some(face), "обведена сама кнопка");
         assert_eq!(goal(&mut scene, street), None);
     }
 

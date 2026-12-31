@@ -2,22 +2,35 @@
 #![allow(dead_code)] // Каждой обезьянке нужно не всё.
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Machine, Place},
+    catalog::{Catalog, Item, Machine, Place},
     echo::song::Shape,
     inventory::Stack,
+    terrain::Biome,
     world::GameWorld,
     worldgen::Cell,
 };
-use std::{collections::VecDeque, env};
+use std::{collections::VecDeque, env, sync::LazyLock};
 
-/// Вещи, которых в новой игре взять негде: ни сделать, ни выкопать, ни получить в подарок. Сколько их
-/// дала обезьянка, больше стать не может.
+/// Свои блоки миров. Там, где их никто не нарисовал, взять такие негде: ни сделать, ни выкопать, ни получить в
+/// подарок. Сколько их дала обезьянка, больше стать не может.
 pub const RELICS: [Item; 4] = [
-    Item::COPPER_PLATE,
-    Item::CIRCUIT,
-    Item::TURRET,
-    Item::RELAY_ANTENNA,
+    Item::CUSTOM_1,
+    Item::CUSTOM_2,
+    Item::CUSTOM_3,
+    Item::CUSTOM_4,
 ];
+
+/// Чем обезьянка одаривает: всем, что есть в игре, кроме прокатного и мешка, — их в рюкзак кладёт только сама
+/// игра. Вещей снятой фабрики в игре нет, и в мире из файла вместо них лежит сырьё (`world/refit/factory.rs`).
+static GIFTS: LazyLock<Vec<Item>> = LazyLock::new(|| {
+    let catalog = Catalog::new(Biome::Meadow);
+    let own = Item::CUSTOM_0.0..=Item::CUSTOM_7.0;
+    let is_ours = |item: Item| own.contains(&item.0) || !catalog.item(item).legacy;
+    (1..Item::COUNT as u16)
+        .map(Item)
+        .filter(|&item| is_ours(item) && !item.is_rented() && item != Item::LOOT_BAG)
+        .collect()
+});
 /// Столько последних дел покажет упавший прогон.
 const TALE: usize = 24;
 
@@ -57,14 +70,9 @@ impl Dice {
         }
     }
 
-    /// Любая вещь, кроме прокатных и мешка: их в рюкзак кладёт только сама игра.
+    /// Любая вещь из игры.
     pub fn item(&mut self) -> Item {
-        loop {
-            let item = Item(1 + self.roll(Item::COUNT as u32 - 1) as u16);
-            if !item.is_rented() && item != Item::LOOT_BAG {
-                return item;
-            }
-        }
+        self.pick(&GIFTS)
     }
 }
 

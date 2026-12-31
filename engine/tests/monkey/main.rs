@@ -705,7 +705,9 @@ impl Monkey {
         let said = self.host.take_turn(&turn);
         let heard = self.guest.take_turn(&turn);
         assert_eq!(said, heard, "дела кончились по-разному");
-        if self.host.land.biome != land && turn.crossings.is_empty() {
+        // Дело этого же шага могло унести вещь из рюкзака: под курсор, на землю, в сундук.
+        let is_quiet = turn.crossings.is_empty() && turn.deeds.is_empty();
+        if self.host.land.biome != land && is_quiet {
             // Стопка из-под курсора ложится в рюкзак, а в полном рюкзаке ей не место.
             let packed = packed.expect("край меняется только в полёте");
             let landed = relics(&mut self.host, |spot| matches!(spot, Spot::Bag(_)));

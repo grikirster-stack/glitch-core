@@ -56,6 +56,9 @@ jobs:
     name: Версия и заметки
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
@@ -73,6 +76,21 @@ jobs:
         run: |
           echo "::error::Выпуск — только с main. Без «Выпустить» с этой ветки соберутся пробные файлы."
           exit 1
+      # Каждую ночь обезьянка жмёт всё подряд (monkey.yml), и красная она не зря: падение мастерской лежало в её логе
+      # два дня. Починили — запустите её на main сами, это пять минут: gh workflow run monkey.yml.
+      - name: Ночная обезьянка ничего не уронила
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh run list --workflow monkey.yml --branch main --status completed --limit 9 \
+            --json conclusion,url --jq 'map(select(.conclusion != "cancelled"))[0] | "\(.conclusion) \(.url)"')
+          echo "$last"
+          case "$last" in
+            success\ *) ;;
+            *) echo "::error::Обезьянка уронила игру, выпускать рано: $last"; exit 1 ;;
+          esac
       - name: Следующая версия и что нового
         id: plan
         if: github.event_name == 'workflow_dispatch'

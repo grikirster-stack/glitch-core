@@ -109,7 +109,13 @@ impl Sky {
         let horizon = floor((anchor + (SEA - (top + anchor)) * HORIZON).into());
         let (far, trees) = (self.far_tones(), self.tree_tones());
         let drift = |share: f32| floor((left * share).into());
-        let rows = rows.clamp(0, height);
+        debug_assert!(
+            pixels.len() >= (width * height) as usize,
+            "небо не от этого кадра"
+        );
+        // Косо нарисованное на миг небо лучше закрывшейся игры.
+        let fits = pixels.len() as i32 / width.max(1);
+        let rows = rows.clamp(0, height.min(fits));
         let mut stars = self.stars.of(width).peekable();
         let mut round = self.round.iter().peekable();
         for y in 0..rows {
