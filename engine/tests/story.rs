@@ -52,6 +52,8 @@ const TITLES: [&str; 6] = [
     "Точка сбора",
     "Новый мир",
 ];
+/// Нужное выпало из лап: карточка ведёт к нему, а страница истории говорит о самом деле.
+const LOST: &str = "Подбери вещь с земли";
 /// Не дальше стольких клеток от ростка карточка показывает место горелке.
 const BURNER: i32 = 3;
 /// Новое дело двора и цвет лепестка для каждого имени после рощи.
@@ -268,7 +270,7 @@ impl Walk {
         match card {
             Some(card) => {
                 let text = card.text.as_str();
-                let is_same = todos.any(|todo| todo.text.starts_with(text));
+                let is_same = text == LOST || todos.any(|todo| todo.text.starts_with(text));
                 assert!(is_same, "{card:?}: {page:?}");
             }
             None => {
@@ -408,6 +410,10 @@ impl Walk {
             "Пошли сигнал" => self.signal(at),
             "Покажи письмо Тиму и Киру" => self.show_letters(at),
             "Освободи место в рюкзаке" => self.make_room(card.icon),
+            LOST => {
+                self.come(at);
+                self.live(1.);
+            }
             "Загляни в телескоп Звёздочки" if card.detail.starts_with("Вверх по лиане") =>
             {
                 self.climb();
@@ -738,12 +744,11 @@ impl Walk {
         self.sleep();
     }
 
-    /// Ближайшее к двору место, где площадку не зальёт, а домов Мурграда нет: у их дверей клавиша E зовёт внутрь.
+    /// Ближайшее к двору место, где площадку не зальёт, а Мурград далеко: у его дверей клавиша E зовёт внутрь, а в
+    /// колодцы можно провалиться.
     fn dry_ground(&self) -> i32 {
-        let is_empty = |home: &i32| {
-            let mut houses = self.world.land.houses.iter();
-            houses.all(|lot| (lot.cell.x - home).abs() > 30)
-        };
+        let village = self.world.land.village.as_ref();
+        let is_empty = |home: &i32| village.is_none_or(|it| (it.cell.x - home).abs() > 70);
         let is_dry = |home: &i32| {
             (home - 23..=home + 23).all(|x| {
                 let top = i32::from(self.world.land.surface[x as usize]);
