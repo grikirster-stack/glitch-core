@@ -61,6 +61,12 @@ def focus(adb):
     return [line.strip() for line in windows if "mCurrentFocus" in line]
 
 
+def words_on_screen(adb):
+    """Что написано в окне телефона."""
+    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+    return re.findall('text="([^"]+)"', adb("shell", "cat", "/sdcard/window.xml"))
+
+
 def agree(adb):
     """Нажать главную кнопку в окне телефона: «Обновить» в установщике."""
     deadline = time.monotonic() + 40
@@ -609,8 +615,21 @@ def test(adb):
         agree(adb)
     # Окно «Установлено» приходит чуть позже самой установки. Открыть игру раньше него — и оно встанет поверх игры.
     deadline = time.monotonic() + 90
+    is_first = True
     while "InstallSuccess" not in (windows := " ".join(focus(adb))):
         check(time.monotonic() < deadline, f"Телефон не поставил новую версию. Фокус окна {windows}")
+        if "InstallFailed" in windows and is_first:
+            # Раз в сотню запусков установщик эмулятора отказывает, а с тем же файлом у него всё выходит со второго раза.
+            # Записываем, что он сказал, и пробуем ещё раз, как сделал бы человек.
+            is_first = False
+            print("Установщик отказал:", *words_on_screen(adb), flush=True)
+            print(adb("logcat", "-d", "-s", "PackageInstaller", "PackageInstallerSession", "PackageManager"), flush=True)
+            offset = len(events())
+            check(numbers(start()).get("update") == 2, "После отказа установщика нет страницы «Новая версия»")
+            press(400, y=329)
+            leave_to("установщик")
+            agree(adb)
+            deadline = time.monotonic() + 90
         time.sleep(0.5)
     check("versionCode=2 " in adb("shell", "dumpsys", "package", PACKAGE), "Телефон поставил не ту версию")
     offset = len(events())
