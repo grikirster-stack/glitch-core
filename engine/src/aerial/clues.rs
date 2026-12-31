@@ -2,10 +2,15 @@
 //! нитка идёт от него к следующему, а версии у Кира одна смешнее другой. Повесили все семь — нитка замкнулась, и видно,
 //! что она нарисовала. Клубок после этого укатился: куда — спрашивает первая сказка звёзд ([`crate::afar::tales`]).
 //!
+//! Дальше Кир берётся за [дела звёзд](stars): по одному на каждую сказку, и нитка на доске рисует её картинку.
+//!
 //! Затея студии, из прохождения «Кто стучит из-под земли?». Когда приносят письма и где стоит доска — в
 //! [`crate::world::Aerial`].
 
 mod art;
+mod easel;
+mod sky;
+mod stars;
 
 use super::{
     Act::{Cheers, Dances, Gasps},
@@ -13,7 +18,10 @@ use super::{
 };
 use crate::{afar::ROUND, lore::LETTER_COUNT};
 
-pub use art::{Corkboard, Easel, Yarn, BOARD, EASEL_TOP, PINS};
+pub use art::{Corkboard, Yarn, BOARD, PINS};
+pub use easel::{BoardCase, Easel, EASEL_TOP};
+pub use sky::Skyboard;
+pub use stars::{case as star_case, StarCase, STAR_CASES};
 
 /// Снимков на доске столько же, сколько писем.
 pub const SHOTS: usize = LETTER_COUNT as usize;
@@ -66,12 +74,14 @@ pub enum CaseTalk {
     Letter(u8),
     /// Нитка замкнулась. `true` — сказку о клубке уже видели.
     Solved(bool),
-    /// Клубок нашёлся: его показали в театре.
-    Ball,
+    /// Новое дело: сказка звёзд с этим номером.
+    Star(u8),
+    /// Её досмотрели в театре.
+    Closed(u8),
 }
 
-/// Разговоры у доски подряд: [`CaseTalk::number`] говорит, какой из них чей.
-pub const CASE_TALKS: [&[Line]; SHOTS + 4] = [
+/// Разговоры о письмах подряд. За ними идут дела по сказкам звёзд: [`case_talks`].
+pub const CASE_TALKS: [&[Line]; SHOTS + 3] = [
     &[
         kir("Открываю дело «Кто стучит?»! Вот доска, вот клубок.").with(Cheers),
         tim("И кто же стучит?"),
@@ -136,23 +146,25 @@ pub const CASE_TALKS: [&[Line]; SHOTS + 4] = [
         tim("А клубок обратно попросим?"),
         kir("Не надо. Пусть она играет!"),
     ],
-    &[
-        kir("Так вот где мой клубок! Им Мурра играет!").with(Gasps),
-        tim("Заберём?"),
-        kir("Нет. Во сне без клубка скучно.").with(Cheers),
-    ],
 ];
 
 impl CaseTalk {
-    /// Место разговора в [`CASE_TALKS`].
+    /// Место разговора среди [`case_talks`].
     pub fn number(self) -> usize {
         match self {
             Self::Opens => 0,
             Self::Letter(land) => 1 + usize::from(land),
             Self::Solved(is_late) => SHOTS + 1 + usize::from(is_late),
-            Self::Ball => SHOTS + 3,
+            Self::Star(tale) => CASE_TALKS.len() + 2 * usize::from(tale),
+            Self::Closed(tale) => CASE_TALKS.len() + 2 * usize::from(tale) + 1,
         }
     }
+}
+
+/// Все разговоры у доски подряд: о письмах, а потом о каждой сказке — как дело открыли и как закрыли.
+pub fn case_talks() -> impl Iterator<Item = &'static [Line]> + Clone {
+    let stars = STAR_CASES.iter().flat_map(|case| [case.opens, case.closes]);
+    CASE_TALKS.into_iter().chain(stars)
 }
 
 /// Реплика, под которую клубок укатывается с доски: нитку уже рассмотрели, а хватятся его только потом. Вторая — для

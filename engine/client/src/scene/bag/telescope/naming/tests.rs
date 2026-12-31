@@ -16,7 +16,7 @@ use crate::{
     Action, Button, Screen,
 };
 use mur_glitch_core::{
-    afar::Temper,
+    afar::{tales::TALES, Temper},
     godot::Variant,
     legacy_save::LegacySave,
     telescope::stars::{near, Near},
@@ -240,6 +240,33 @@ fn words_of_every_star_fit_beside_the_lens() {
         }
         world.land.biome = Biome::Snow;
         look(world, SightSpot::Star(Some(name)), None);
+    }
+}
+
+/// У звезды друга можно перечитать его строчку сказки: любая из них влезает рядом с линзой, даже когда отсюда туда не
+/// летают.
+#[test]
+fn a_friend_repeats_his_line_beside_the_lens() {
+    let lines: Vec<&str> = TALES.iter().flat_map(|tale| tale.lines).collect();
+    let numbers = 0..lines.len() as i64;
+    let friends: Vec<Name> = numbers
+        .map(|step| Name::numbered(step * 9 + 2).unwrap())
+        .collect();
+    let mut trip = lens("name-lines", Device::Keys, &friends);
+    let world = &mut trip.scene().world;
+    for land in [Biome::Meadow, Biome::Snow] {
+        world.land.biome = land;
+        for (&name, line) in friends.iter().zip(&lines) {
+            let spot = SightSpot::Star(Some(name));
+            let sighting = world.sighting(spot);
+            assert!(sighting.story.contains(line), "{}", sighting.story);
+            let guides = [Guide::Computer, Guide::Stargazer];
+            for says in guides.map(|guide| world.guide_words(guide, spot)) {
+                for page in every_page() {
+                    check_page(page, &sighting, &says, false);
+                }
+            }
+        }
     }
 }
 
