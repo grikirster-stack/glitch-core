@@ -24,7 +24,7 @@ use mur_glitch_core::{
         petal, save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Input, KnockStage,
         Memo, Outcome, Park, Player, Port, StoryStep, Turn, Work, STEP,
     },
-    worldgen::Cell,
+    worldgen::{Cell, Village},
     yard,
 };
 
@@ -764,19 +764,10 @@ impl Walk {
         self.sleep();
     }
 
-    /// Ближайшее к двору место, где площадку не зальёт, а Мурград далеко: у его дверей клавиша E зовёт внутрь, а в
-    /// колодцы можно провалиться.
+    /// Ближайшее к двору место, где площадку не зальёт, а Мурград и чужие двери далеко: там клавиша E зовёт внутрь, а в
+    /// колодцы можно провалиться. Терминал и указатель не сдвинешь. Негде — то, где до дверей дальше всего.
     fn dry_ground(&self) -> i32 {
         let land = &self.world.land;
-        let is_empty = |home: &i32| {
-            let is_village = |x: i32| {
-                land.village
-                    .as_ref()
-                    .is_some_and(|it| (it.cell.x - x).abs() < 70)
-            };
-            let mut lots = land.houses.iter();
-            !is_village(*home) && !lots.any(|lot| (lot.cell.x - home).abs() < 34)
-        };
         let is_dry = |home: &i32| {
             (home - 23..=home + 23).all(|x| {
                 let top = i32::from(self.world.land.surface[x as usize]);
@@ -784,19 +775,28 @@ impl Walk {
                 rows.all(|y| !Tile(self.world.cells.tile(x, y)).is_liquid())
             })
         };
-        // Терминал и указатель не сдвинешь, а чужие двери — только если больше негде.
-        let is_clear = |home: &i32| {
-            let signs = land.signs.iter().map(|sign| sign.cell.x);
-            let mut things = signs.chain(land.terminals.iter().map(|terminal| terminal.cell.x));
-            !things.any(|x| (x - home).abs() < 24)
+        let signs = land.signs.iter().map(|sign| sign.cell.x);
+        let things = signs.chain(land.terminals.iter().map(|terminal| terminal.cell.x));
+        let things: Vec<i32> = things.collect();
+        let is_clear = |home: &i32| !things.iter().any(|x| (x - home).abs() < 24);
+        // Клеток до ближней двери: дальше 34 — всё равно.
+        let doors = |home: &i32| {
+            let is_street = |it: &&Village| (it.cell.x - home).abs() < 70;
+            if land.village.as_ref().filter(is_street).is_some() {
+                return 0;
+            }
+            let lots = land.houses.iter().map(|lot| (lot.cell.x - home).abs());
+            lots.min().unwrap_or(34).min(34)
         };
-        let camp = self.world.land.camp.x;
+        let camp = land.camp.x;
         let steps = (120..camp - 30).chain(40..120);
         let sites = steps.flat_map(|away| [camp - away, camp + away]);
         let sites = sites.filter(|home| home + 30 < WIDTH as i32);
-        let sites: Vec<i32> = sites.filter(is_dry).filter(is_clear).collect();
-        let mut quiet = sites.iter().copied().filter(is_empty);
-        let site = quiet.next().or(sites.first().copied());
+        let dry: Vec<i32> = sites.filter(is_dry).collect();
+        let clear: Vec<i32> = dry.iter().copied().filter(is_clear).collect();
+        let sites = if clear.is_empty() { dry } else { clear };
+        let quiet = sites.iter().copied().find(|home| doors(home) == 34);
+        let site = quiet.or_else(|| sites.into_iter().max_by_key(doors));
         site.expect("сухое место есть")
     }
 

@@ -242,20 +242,27 @@ impl GameWorld {
     /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде. А где воды нет — взять их с
     /// собой: туда, где озеро есть, котик прилетит уже с подарком. В Godot цветок так и оставался в том краю.
     fn paw_step(&self) -> Option<Step> {
-        let is_far = || {
-            let has_none = self.echo.shore.is_none() && any_petal(&self.bag) == 0;
-            has_none && self.has_bloomed() && self.has_saga() && !self.bell_only
-        };
-        let show = "Из воды тянется лапа: покажи ей цвет";
-        let words = match self.has_paw() {
-            _ if self.echo.song.color != 0 => return None,
-            true => [show, "Цветок раскрылся: нажми E", show],
-            false if is_far() => [KEEP; 3],
-            false => return None,
+        if self.echo.song.color != 0 {
+            return None;
+        }
+        let (title, words) = if self.has_paw() {
+            let show = "Из воды тянется лапа: покажи ей цвет";
+            (PAW, [show, "Цветок раскрылся: нажми E", show])
+        } else if self.takes_petals_along() {
+            // Лапы он ещё не видел, и спрашивать, кто там в озере, рано.
+            (TITLE, [KEEP; 3])
+        } else {
+            return None;
         };
         let petals: Vec<Item> = (1..=RAINBOW).map(petal).collect();
         let step = self.petal_step(any_petal(&self.bag), &petals, 70, words)?;
-        Some(step.titled(PAW))
+        Some(step.titled(title))
+    }
+
+    /// Озера в этом краю нет, а лепестков первого цветка у котика с собой ещё нет.
+    fn takes_petals_along(&self) -> bool {
+        let has_none = self.echo.shore.is_none() && any_petal(&self.bag) == 0;
+        has_none && self.has_bloomed() && self.has_saga() && !self.bell_only
     }
 
     /// Роща запела, а голосов за озером семь, и говорят об этом только у самой воды. Есть и лепесток, какого
