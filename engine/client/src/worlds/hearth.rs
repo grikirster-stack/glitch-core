@@ -238,7 +238,10 @@ mod tests {
         let back = fs::read(&world).unwrap();
         let back = save::decode(&back).unwrap();
         assert_eq!((back.summary().day, &*back.summary().title), (9, ""));
-        assert!(back.data.get(SLEPT).is_none(), "второй сервер счёл бы его своим");
+        assert!(
+            back.data.get(SLEPT).is_none(),
+            "второй сервер счёл бы его своим"
+        );
         assert_eq!(super::super::written(&world), 1_700_000_000);
         assert_eq!(history::count(&world), 1);
         let copy = own.join("history/meadow_7.mgw/e3.mgw");
@@ -247,7 +250,13 @@ mod tests {
         // Не поднялся — возвращать нечего, и мир остаётся каким был.
         let hearth = Hearth::light(&own, &world, "Дом").unwrap();
         hearth.put_out(&own).unwrap();
-        assert_eq!(save::decode(&fs::read(&world).unwrap()).unwrap().summary().day, 9);
+        assert_eq!(
+            save::decode(&fs::read(&world).unwrap())
+                .unwrap()
+                .summary()
+                .day,
+            9
+        );
         // А испорченный файл на его место не встанет, и дверь останется открытой.
         let hearth = Hearth::light(&own, &world, "Дом").unwrap();
         fs::write(hearth.folder.join("Дом.mgw"), "MGRW?").unwrap();

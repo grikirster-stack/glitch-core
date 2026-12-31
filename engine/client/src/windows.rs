@@ -15,10 +15,10 @@ use crate::desktop::{
     Requests,
 };
 pub use console::show_server;
-pub use tray::{hang, Tray};
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
+pub use tray::{hang, Tray};
 
 type Handle = *mut c_void;
 type WindowProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;

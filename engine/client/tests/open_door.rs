@@ -49,7 +49,11 @@ impl Home {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("worlds")).unwrap();
         // Правила игры по сети уже прочитаны.
-        fs::write(folder.join("worlds/settings.cfg"), "[net]\n\nrules_seen=true\n").unwrap();
+        fs::write(
+            folder.join("worlds/settings.cfg"),
+            "[net]\n\nrules_seen=true\n",
+        )
+        .unwrap();
         let free = UdpSocket::bind("127.0.0.1:0").unwrap();
         let port = free.local_addr().unwrap().port();
         Self {
@@ -115,7 +119,9 @@ impl Home {
         let summary = self.app.summary();
         let mut words = summary.split(' ');
         let word = words.find_map(|word| word.strip_prefix(name)?.strip_prefix('='));
-        word.unwrap_or_else(|| panic!("{name}: {summary}")).parse().unwrap()
+        word.unwrap_or_else(|| panic!("{name}: {summary}"))
+            .parse()
+            .unwrap()
     }
 
     fn has_door(&self) -> bool {
@@ -127,7 +133,11 @@ impl Home {
 fn friends_come_in_while_the_game_is_closed_and_the_world_returns() {
     let mut home = Home::new();
     home.app.receive(RELEASE, "Дом.sav");
-    assert!(home.app.summary().starts_with("own=0 "), "{}", home.app.summary());
+    assert!(
+        home.app.summary().starts_with("own=0 "),
+        "{}",
+        home.app.summary()
+    );
     // «Файл мира» → «Дверь друзьям» → «Открыть дверь».
     home.press(Action::Rocket);
     home.press(Action::Right);

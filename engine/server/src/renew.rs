@@ -91,9 +91,7 @@ impl Renewal {
         }
         let (place, words) = match place {
             _ if !flags.renews => (None, "новую ставьте сами: --update=off"),
-            _ if shell.build().is_empty() => {
-                (None, "для этой системы сервер в выпусках не лежит")
-            }
+            _ if shell.build().is_empty() => (None, "для этой системы сервер в выпусках не лежит"),
             None => (
                 None,
                 "открыта прямо из архива. Извлеките её в свою папку — и будет обновляться сама",

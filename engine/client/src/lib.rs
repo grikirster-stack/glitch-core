@@ -32,7 +32,6 @@ pub use calls::Errand;
 use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
 pub use hearth::Raise;
-pub use worlds::CLOSED;
 use meter::Meter;
 use mur_glitch_core::campaign::Chapter;
 use mur_glitch_core::cat::Look;
@@ -62,6 +61,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 pub use tr::{set_launch_language, set_system_language};
 pub use update::{set_launch_channel, set_launch_version, Package};
 use worlds::flights;
+pub use worlds::CLOSED;
 
 /// Обычный кадр. Под экран другой формы он шире или выше.
 pub const WIDTH: usize = 640;

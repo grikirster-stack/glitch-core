@@ -84,10 +84,7 @@ impl App {
         match (action, door) {
             // Пока сервер записывает мир, отойти нельзя: без этого мира страницы нет.
             (_, Door::Closing) => {}
-            (
-                Action::Close | Action::Atlas | Action::Jump | Action::Use | Action::Rocket,
-                _,
-            ) => {
+            (Action::Close | Action::Atlas | Action::Jump | Action::Use | Action::Rocket, _) => {
                 if !std::mem::take(&mut card.armed) {
                     return self.server.look_away();
                 }
@@ -196,7 +193,9 @@ impl App {
                 words
             }
             Door::Open if card.armed => {
-                vec![own("Внутри ещё играют. Закроешь дверь — они выйдут в меню.")]
+                vec![own(
+                    "Внутри ещё играют. Закроешь дверь — они выйдут в меню.",
+                )]
             }
             Door::Open => {
                 let inside = match &self.server.seen {
@@ -209,7 +208,10 @@ impl App {
                     }
                 };
                 let mut words = vec![
-                    named("Дверь открыта! Друзья жмут «Играть вместе», а там — «{title}».", title),
+                    named(
+                        "Дверь открыта! Друзья жмут «Играть вместе», а там — «{title}».",
+                        title,
+                    ),
                     inside,
                 ];
                 if cfg!(windows) {

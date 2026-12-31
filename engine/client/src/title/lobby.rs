@@ -13,7 +13,8 @@ use mur_glitch_core::{
     world::{GameWorld, Guest, Input},
 };
 use mur_glitch_net::{
-    spell, Answer, End, Found, Lookup, Next, Place, Probe, Refusal, Search, Status, Udp, Visit, Wire,
+    spell, Answer, End, Found, Lookup, Next, Place, Probe, Refusal, Search, Status, Udp, Visit,
+    Wire,
 };
 use std::{
     net::SocketAddr,
@@ -519,10 +520,7 @@ impl Lobby {
                 let read = std::mem::take(&mut self.reads_rules);
                 // Пока правил не прочли, дорога ещё не началась.
                 let is_going = self.road.take().is_some() && self.knows_rules;
-                if !read
-                    && !is_going
-                    && self.typed.take().is_none()
-                    && self.worlds.take().is_none()
+                if !read && !is_going && self.typed.take().is_none() && self.worlds.take().is_none()
                 {
                     return Some(Plea::Close);
                 }
@@ -548,12 +546,7 @@ impl Lobby {
         self.focus = 0;
         if self.worlds.is_some() && self.typed.is_some() {
             match Udp::anywhere() {
-                Ok(wire) => {
-                    self.road = Some(Road::Checking(
-                        Probe::new(Box::new(wire), place),
-                        me,
-                    ))
-                }
+                Ok(wire) => self.road = Some(Road::Checking(Probe::new(Box::new(wire), place), me)),
                 Err(_) => self.stop("Сети нет"),
             }
             return;
@@ -877,7 +870,10 @@ mod tests {
         assert!(!offers(&lobby));
         for code in LANGUAGES {
             let words = Lang::from_code(code).text("Дверь друзьям: мир ждёт и без тебя");
-            assert!(!russian(words) && text::width(words, 2) <= 514, "{code}: {words}");
+            assert!(
+                !russian(words) && text::width(words, 2) <= 514,
+                "{code}: {words}"
+            );
         }
     }
 

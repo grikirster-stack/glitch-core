@@ -1109,11 +1109,7 @@ impl App {
 
     /// Постучаться к другу по этому проводу.
     #[cfg(test)]
-    pub(super) fn knock_over(
-        &mut self,
-        wire: Box<dyn mur_glitch_net::Wire>,
-        at: SocketAddr,
-    ) {
+    pub(super) fn knock_over(&mut self, wire: Box<dyn mur_glitch_net::Wire>, at: SocketAddr) {
         let me = self.me();
         let mut lobby = Lobby::default();
         lobby.secret = self.profile.secret as u64;

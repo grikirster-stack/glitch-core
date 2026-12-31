@@ -49,7 +49,15 @@ pub fn show_server() {
         }
         let open = |name: &str| {
             let name = wide(name);
-            CreateFileW(name.as_ptr(), BOTH, SHARED, null_mut(), EXISTING, 0, null_mut())
+            CreateFileW(
+                name.as_ptr(),
+                BOTH,
+                SHARED,
+                null_mut(),
+                EXISTING,
+                0,
+                null_mut(),
+            )
         };
         SetStdHandle(INPUT, open("CONIN$"));
         let output = open("CONOUT$");

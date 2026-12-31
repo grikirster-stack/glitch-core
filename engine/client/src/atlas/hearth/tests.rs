@@ -16,8 +16,7 @@ const PORT: u16 = 9;
 const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
 
 fn russian(line: &str) -> bool {
-    line.chars()
-        .any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'))
+    line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'))
 }
 
 /// Компьютер, где сохранён один мир, а «Выбрать мир» открыт на нём.
@@ -234,7 +233,10 @@ fn the_menu_says_who_is_inside() {
             "Дверь открыта: котиков в твоём мире — {count}",
             &[("count", "8")],
         );
-        assert!(!russian(&words) && text::width(&words, 1) < 420, "{code}: {words}");
+        assert!(
+            !russian(&words) && text::width(&words, 1) < 420,
+            "{code}: {words}"
+        );
     }
     drop(lock);
 }
@@ -272,7 +274,11 @@ fn every_word_fits_and_speaks_the_language() {
     let check = |trip: &mut Trip, code: &str| {
         let lang = Lang::from_code(code);
         let card = trip.app.door.as_ref().unwrap();
-        let end = trip.app.door_rows(card, lang).last().map_or(0, |(y, size, _)| y + 7 * size);
+        let end = trip
+            .app
+            .door_rows(card, lang)
+            .last()
+            .map_or(0, |(y, size, _)| y + 7 * size);
         assert!(end <= MAIN[1] - 4, "{code}: {end}");
         for (_, _, words) in trip.app.door_rows(card, lang) {
             assert_eq!(russian(&words), code == "ru", "{code}: {words}");
@@ -352,7 +358,11 @@ fn frames_of_the_door() {
             let mut dots = vec![0u32; (wide * tall) as usize];
             trip.app.render(&mut dots);
             let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
-            fs::write(folder.join(format!("{code}-{name}-{wide}x{tall}.bgra")), bytes).unwrap();
+            fs::write(
+                folder.join(format!("{code}-{name}-{wide}x{tall}.bgra")),
+                bytes,
+            )
+            .unwrap();
         };
         key(&mut trip, Action::Rocket);
         save(&trip, "file");
