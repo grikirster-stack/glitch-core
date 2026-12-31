@@ -164,9 +164,7 @@ impl Scene {
 
     /// Листок и облачка, которые видно рядом с котиком.
     fn words_around(&self) -> Vec<Said> {
-        let world = &self.world;
-        let (Vec2 { x, y }, (wide, tall)) = (world.hero.position, NEAR);
-        let frame = Rect::new(x - wide, y - tall, 2. * wide, 2. * tall);
+        let (world, frame) = (&self.world, self.earshot());
         let is_near = |at: Vec2| frame.contains(at.x, at.y);
         let mut said = Vec::new();
         if let Some((text, tone, age)) = self.paper_words() {
@@ -301,15 +299,32 @@ impl Scene {
         self.aloud.lines.extend(lines);
     }
 
-    /// В главе лента — у рассказчика, её и читают. В свободной игре в ней всякая мелочь.
-    pub(super) fn recite(&mut self, text: &str) {
-        if self.aloud.is_on && self.world.is_story() {
-            self.aloud.lines.push(Line {
-                rank: Rank::Tale,
-                text: text.into(),
-                tone: 0,
-            });
+    /// Слова истории или нет, решает ядро, а в главе вся лента — у рассказчика. Прочее в ней — мелочи. Что сосед сказал
+    /// рядом, уже прозвучало из его облачка.
+    pub(super) fn tale_rank(&self, words: &str) -> Option<Rank> {
+        let friend = &self.world.neighbour;
+        let is_heard = friend.say_t > 0. && self.is_beside(friend.pos);
+        let is_tale = self.world.recited.iter().any(|tale| tale == words)
+            && !(is_heard && words == yard::note(&friend.say));
+        (is_tale || self.world.is_story()).then_some(Rank::Tale)
+    }
+
+    /// Строку ленты уже показали на языке игрока — прочесть её.
+    pub(super) fn recite(&mut self, text: &str, rank: Option<Rank>) {
+        if let Some(rank) = rank.filter(|_| self.aloud.is_on) {
+            let text = text.into();
+            self.aloud.lines.push(Line { rank, text, tone: 0 });
         }
+    }
+
+    /// Говорят ли отсюда с котиком, или это уже чужой разговор.
+    fn is_beside(&self, at: Vec2) -> bool {
+        self.earshot().contains(at.x, at.y)
+    }
+
+    fn earshot(&self) -> Rect {
+        let (Vec2 { x, y }, (wide, tall)) = (self.world.hero.position, NEAR);
+        Rect::new(x - wide, y - tall, 2. * wide, 2. * tall)
     }
 
     /// Новое дело читают вместе с тем, как его сделать, а знакомое — коротко.
@@ -493,6 +508,36 @@ mod tests {
         say(&mut scene, "Мур", hero);
         step(&mut scene, 1.);
         assert_eq!(told(&mut scene, Rank::Talk), []);
+    }
+
+    /// Лента свободной игры: слова истории звучат, ответ на дело — тоже, а мелочи — нет.
+    #[test]
+    fn the_story_and_the_answers_are_read_from_the_feed() {
+        let mut scene = listener();
+        scene.world.recited = vec!["Снизу кто-то стучит!".into()];
+        for words in ["Снизу кто-то стучит!", "Пушок взял 5 бутербродов"] {
+            scene.say(words);
+        }
+        let tale = told(&mut scene, Rank::Tale);
+        assert_eq!(tale.len(), 1);
+        assert_eq!(tale[0].text, "Снизу кто-то стучит!");
+        // Что Пушок сказал рядом, прозвучало из его облачка, и строкой повторять незачем.
+        let hero = scene.world.hero.position;
+        for (at, is_read) in [(hero.offset(60., 0.), false), (hero.offset(900., 0.), true)] {
+            let friend = &mut scene.world.neighbour;
+            (friend.say, friend.say_t, friend.pos) = ("Это не я!".into(), 5., at);
+            let note = yard::note("Это не я!");
+            scene.world.recited = vec![note.clone()];
+            scene.say(&note);
+            assert_eq!(!told(&mut scene, Rank::Tale).is_empty(), is_read);
+        }
+        // Ответ на своё дело: в рюкзаке нет места.
+        scene.world.denied = Some(mur_glitch_core::world::Denial::Cramped);
+        for words in scene.news() {
+            let rank = scene.tale_rank(&words).unwrap_or(Rank::Answer);
+            scene.say_aloud(&words, None, Some(rank));
+        }
+        assert_eq!(told(&mut scene, Rank::Answer).len(), 1);
     }
 
     #[test]

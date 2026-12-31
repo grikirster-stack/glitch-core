@@ -334,7 +334,7 @@ impl GameWorld {
         let (temper, at) = (pal.temper, pal.at);
         pal.say(vec![temper.plea().into()]);
         if temper == Temper::Silent {
-            self.tell_all("Кто-то мигает в темноте и молчит. Посвети ему: поставь рядом лампу!");
+            self.recite_all("Кто-то мигает в темноте и молчит. Посвети ему: поставь рядом лампу!");
         } else {
             self.hear_from(at, Sound::CatMeow, -12.0, 1.35..=1.5);
         }
@@ -671,7 +671,7 @@ impl GameWorld {
         self.jot_all(Memo::Story(StoryStep::AfarFriend));
         self.hear_from(at, Sound::CatMeow, -8.0, 1.5..=1.6);
         self.hear(Sound::Pickup, -4.0, 1.4);
-        self.tell_all(&format!(
+        self.recite_all(&format!(
             "Новый друг! Колокольчик «{}» теперь у тебя: вези его домой, на Большое дерево.",
             name.title()
         ));

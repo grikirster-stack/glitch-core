@@ -479,7 +479,7 @@ impl GameWorld {
                 .as_mut()
                 .map(|cradle| core::mem::replace(&mut cradle.is_told, true));
             if is_told == Some(false) {
-                self.tell_all(words::ENDLESS);
+                self.recite_all(words::ENDLESS);
             }
         }
     }
@@ -593,7 +593,7 @@ impl GameWorld {
             self.set_tile(slot.x, slot.y, cube(color).0);
         }
         self.land.protect_name(&isle, true);
-        self.tell_all(&words::grows(&place));
+        self.recite_all(&words::grows(&place));
         self.jot_all(Memo::Story(StoryStep::CradleName));
     }
 

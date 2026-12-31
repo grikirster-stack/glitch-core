@@ -453,6 +453,8 @@ pub struct GameWorld {
     pub renewals: Vec<Renewal>,
     /// Что игра сказала котику на последнем шаге и о чём уже рассказывала.
     pub said: Vec<String>,
+    /// Что из этого — слова истории. В ленте они как все, а тому, кто просил, их ещё и прочтут вслух.
+    pub recited: Vec<String>,
     lessons: Lessons,
     /// Что он видит и слышит у озера с лапой.
     pub singer: Singer,
@@ -1161,6 +1163,7 @@ impl GameWorld {
             critters,
             renewals: Vec::new(),
             said: Vec::new(),
+            recited: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
             effort: Effort::default(),
@@ -1616,6 +1619,7 @@ impl GameWorld {
             world.hush();
             world.hero.feats = Feats::default();
             world.said.clear();
+            world.recited.clear();
             world.gift_news.clear();
         });
     }

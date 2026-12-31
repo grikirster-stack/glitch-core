@@ -305,7 +305,7 @@ impl GameWorld {
         let is_near = |hero: &Hero| hero.is_outside() && hero.position.distance_to(core) < reach;
         let attended = self.cats().any(is_near);
         if core::mem::replace(&mut self.rainbow.lonely, !attended) == attended {
-            self.tell_all(if attended {
+            self.recite_all(if attended {
                 "Сигнал снова под присмотром — отсчёт идёт."
             } else {
                 "Сигнал без присмотра: у ядра никого — отсчёт стоит."

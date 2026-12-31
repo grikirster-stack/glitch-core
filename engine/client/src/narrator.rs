@@ -24,9 +24,11 @@ const LOUD: [u8; 4] = [0, 45, 70, 100];
 pub enum Rank {
     /// Карточка «Сейчас» ждёт тишины.
     Card,
+    /// Что вышло у котика: «Сундуки склада полны», «Печка: хлеб через 12 с». Важно только последнее.
+    Answer,
     /// Облачко того, кто рядом.
     Talk,
-    /// Рассказчик главы.
+    /// Рассказчик главы и слова истории из ленты.
     Tale,
     /// Листок письма или дневника.
     Letter,
@@ -128,7 +130,7 @@ impl Narrator {
         lines.any(|line| line.rank >= Rank::Letter)
     }
 
-    /// Прочесть это. Письмо прерывает разговор, разговор — карточку, а равное ждёт своей очереди.
+    /// Прочесть это. Письмо прерывает разговор, разговор — карточку, новый ответ — прежний, а прочее ждёт своей очереди.
     pub fn tell(&mut self, line: Line) {
         let text = spoken(&line.text);
         let line = Line { text, ..line };
@@ -141,6 +143,7 @@ impl Narrator {
         }
         let gives_way = |now: &mut Line| match line.rank {
             Rank::Letter => now.rank < Rank::Letter,
+            Rank::Answer => now.rank <= Rank::Answer,
             _ => now.rank == Rank::Card && line.rank > Rank::Card,
         };
         if let Some(now) = self.now.take_if(gives_way) {
@@ -152,7 +155,7 @@ impl Narrator {
         let same = |other: &Line| other.rank == line.rank;
         let count = self.waits.iter().filter(|other| same(other)).count();
         match line.rank {
-            Rank::Card => self.waits.retain(|other| !same(other)),
+            Rank::Card | Rank::Answer => self.waits.retain(|other| !same(other)),
             Rank::Talk if self.reads_letter() || count >= TALKS => return,
             Rank::Tale if count >= TALES => {
                 let oldest = self.waits.iter().position(same);
@@ -367,6 +370,29 @@ mod tests {
         busy(&mut narrator, true);
         narrator.cover(false);
         assert_eq!(heard(&mut narrator), ["тише"]);
+    }
+
+    #[test]
+    fn a_new_answer_replaces_the_old_one_but_does_not_interrupt_a_talk() {
+        let mut narrator = reader();
+        narrator.tell(line(Rank::Card, "Поставь печку"));
+        assert_eq!(heard(&mut narrator), ["Поставь печку"]);
+        for answer in ["Нужен пол", "Слишком далеко"] {
+            narrator.tell(line(Rank::Answer, answer));
+            assert_eq!(heard(&mut narrator), ["тише", answer]);
+        }
+        // Пока говорят другие, ответ ждёт, и помнят только последний.
+        narrator.tell(line(Rank::Talk, "Мяу!"));
+        busy(&mut narrator, true);
+        busy(&mut narrator, false);
+        assert_eq!(heard(&mut narrator), ["Мяу!"]);
+        narrator.tell(line(Rank::Answer, "Рюкзак полный"));
+        narrator.tell(line(Rank::Answer, "Печка занята"));
+        for words in ["Печка занята", "Поставь печку"] {
+            busy(&mut narrator, true);
+            busy(&mut narrator, false);
+            assert_eq!(heard(&mut narrator), [words]);
+        }
     }
 
     #[test]

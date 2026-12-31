@@ -290,7 +290,7 @@ impl Kitten {
             if hears && !self.heard.contains(&uid) {
                 self.heard.push(uid);
                 let words = self.pet().calls();
-                world.as_cat(who, |world| world.said.push(words));
+                world.as_cat(who, |world| world.recite(words));
             }
         }
     }
@@ -309,7 +309,7 @@ impl Kitten {
         self.fall_to(Trouble::Rides(world.uid_of(who)));
         world.hear_from(at, Sound::CatMeow, -8.0, 1.7);
         let words = self.pet().rides();
-        world.as_cat(who, |world| world.said.push(words));
+        world.as_cat(who, |world| world.recite(words));
     }
 
     /// Стоял, а теперь с ним другое: лапы забыли, где были.
