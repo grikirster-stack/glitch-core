@@ -115,6 +115,7 @@ macro_rules! own {
             afar: _,
             pal: _,
             echo: _,
+            new_year: _,
             is_idle: _,
             bell_only: _,
             citizens: _,

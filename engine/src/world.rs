@@ -60,6 +60,7 @@ mod murosaur;
 mod muster;
 mod neighbour;
 mod neuron;
+mod newyear;
 mod ninja;
 mod now;
 mod owners;
@@ -554,6 +555,7 @@ pub struct GameWorld {
     pub pal: Option<Pal>,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
+    new_year: newyear::NewYear,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
@@ -1186,6 +1188,7 @@ impl GameWorld {
             afar: Afar::default(),
             pal: None,
             echo: Echo::default(),
+            new_year: Default::default(),
             is_idle: false,
             bell_only: false,
             citizens,
@@ -1642,6 +1645,7 @@ impl GameWorld {
         self.tend_signal();
         self.hold_signal();
         self.step_seven();
+        self.step_new_year();
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);
