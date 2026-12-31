@@ -14,22 +14,22 @@ use crate::{
 };
 use core::f64::consts::PI;
 
-const fn c(rgb: u32) -> Rgba {
+pub(super) const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
 }
 
 /// Свет, середина и тень.
-const CORK: [Rgba; 3] = [c(0xD2A878), c(0xBC8F60), c(0x9C7248)];
-const WOOD: [Rgba; 3] = [c(0xA87A4E), c(0x7E5636), c(0x553824)];
-const PAPER: [Rgba; 2] = [c(0xFFF8EA), c(0xDCCBAC)];
-const THREAD: [Rgba; 3] = [c(0xFF8A76), c(0xE0483C), c(0x7A2430)];
-const INK: Rgba = c(0x7E5236);
-const PINK: Rgba = c(0xFFAEC9);
-const GOLD: Rgba = c(0xFFD977);
-const CREAM: Rgba = c(0xFFF4EA);
-const NIGHT: Rgba = c(0x1C1430);
+pub(super) const CORK: [Rgba; 3] = [c(0xD2A878), c(0xBC8F60), c(0x9C7248)];
+pub(super) const WOOD: [Rgba; 3] = [c(0xA87A4E), c(0x7E5636), c(0x553824)];
+pub(super) const PAPER: [Rgba; 2] = [c(0xFFF8EA), c(0xDCCBAC)];
+pub(super) const THREAD: [Rgba; 3] = [c(0xFF8A76), c(0xE0483C), c(0x7A2430)];
+pub(super) const INK: Rgba = c(0x7E5236);
+pub(super) const PINK: Rgba = c(0xFFAEC9);
+pub(super) const GOLD: Rgba = c(0xFFD977);
+pub(super) const CREAM: Rgba = c(0xFFF4EA);
+pub(super) const NIGHT: Rgba = c(0x1C1430);
 /// Каким цветом снимок этого края виден издали.
-const TINTS: [Rgba; SHOTS] = [
+pub(super) const TINTS: [Rgba; SHOTS] = [
     c(0xA9D8F7),
     c(0xB98AE0),
     c(0xF0B268),
@@ -70,21 +70,6 @@ const HOLDS: [(f32, f32); SHOTS] = [
 const SHOT: (f32, f32) = (56.0, 34.0);
 const EDGE: f32 = 3.0;
 
-/// Маленькая доска: половина ширины, высота пробки, ножки и во сколько раз картинка шире.
-const HALF: f32 = 17.0;
-const HIGH: f32 = 30.0;
-const LEGS: f32 = 8.0;
-const WIDER: f64 = 1.5;
-/// Снимок прилетает за столько секунд, а потом за столько же к нему тянут нитку.
-const LANDS_IN: f64 = 0.35;
-const PULLS: f64 = 0.7;
-/// Верх маленькой доски вместе с контуром над землёй: выше неё встают облачка.
-pub const EASEL_TOP: f64 = (LEGS + HIGH + 1.0) as f64;
-/// Клубок спрыгивает с доски и катится, столько точек в секунду, и столько секунд его видно.
-const FALLS: f64 = 0.5;
-const SPEED: f64 = 34.0;
-const ROLLS_FOR: f64 = 3.4;
-
 /// Где клубок.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Yarn {
@@ -96,14 +81,14 @@ pub enum Yarn {
 }
 
 /// Цвет булавки — голос того, кто написал письмо: тот же, что на перекличке.
-fn head(land: usize) -> Rgba {
+pub(super) fn head(land: usize) -> Rgba {
     let home = Biome::ALL[land + 1];
     let seat = LANDS.iter().position(|&at| at == home);
     tone(SCALE[seat.unwrap_or_default()])
 }
 
 /// Контур в точку вокруг всех прямоугольников, потом заливка: выходит один силуэт.
-fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
+pub(super) fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
     for rect in rects {
         canvas.rect(rect.grow(1.0), OUTLINE);
     }
@@ -112,13 +97,13 @@ fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
     }
 }
 
-fn dot(canvas: &mut Canvas, x: f32, y: f32, color: Rgba) {
+pub(super) fn dot(canvas: &mut Canvas, x: f32, y: f32, color: Rgba) {
     canvas.rect(Rect::new(x, y, 1.0, 1.0), color);
 }
 
 /// Нитка между булавками, которые уже висят: от письма к следующему, а собрались все — и от последнего к первому.
 /// `pulled` — сколько прошла нитка к снимку `last`.
-fn thread(
+pub(super) fn thread(
     canvas: &mut Canvas,
     pins: &[u8],
     place: impl Fn(usize) -> Vec2,
@@ -300,7 +285,7 @@ impl Corkboard<'_> {
 }
 
 /// Пробка в деревянной раме.
-fn cork(canvas: &mut Canvas) {
+pub(super) fn cork(canvas: &mut Canvas) {
     let (wide, tall) = BOARD;
     let board = Rect::new(0.0, 0.0, wide, tall);
     canvas.rect(board, OUTLINE);
@@ -371,7 +356,7 @@ fn missing(canvas: &mut Canvas, paper: Rect) {
 }
 
 /// Клубок такого радиуса.
-fn ball(canvas: &mut Canvas, radius: f64, spin: f64) {
+pub(super) fn ball(canvas: &mut Canvas, radius: f64, spin: f64) {
     let half = radius as i32;
     let row = |y: i32| {
         let height = f64::from(y) + 0.5;
@@ -428,7 +413,7 @@ fn kitty(canvas: &mut Canvas, (x, y): (f32, f32), coat: Rgba, eyes: Rgba, facing
 }
 
 /// Круг по строкам, без сглаживания.
-fn round_of(canvas: &mut Canvas, middle: (f32, f32), radius: f64, color: Rgba) {
+pub(super) fn round_of(canvas: &mut Canvas, middle: (f32, f32), radius: f64, color: Rgba) {
     let half = radius as i32;
     for row in -half..=half {
         let height = f64::from(row);
@@ -704,137 +689,4 @@ fn fur(canvas: &mut Canvas, time: f64) {
     }
     canvas.rect(Rect::new(27.0, 13.0 - 6.0 * up, 3.0, 1.0), color);
     dot(canvas, 28.0, 14.0 - 6.0 * up, color);
-}
-
-// ---------------------------------------------------------------------- ДОСКА У АНТЕННЫ
-
-/// Доска на ножках. Начало координат — земля под её серединой.
-#[derive(Clone, Copy, Debug)]
-pub struct Easel<'a> {
-    pub pins: &'a [u8],
-    pub is_solved: bool,
-    pub yarn: Yarn,
-    /// На сколько точек ниже середины земля под левой ножкой и под правой.
-    pub legs: [f32; 2],
-    /// Сколько секунд назад повесили последний снимок.
-    pub age: f64,
-    /// «Меньше глитча»: снимок просто висит.
-    pub calm: bool,
-}
-
-impl Easel<'_> {
-    fn pin(land: usize) -> Vec2 {
-        let (x, y) = PINS[land];
-        let middle = -f64::from(LEGS + HIGH * 0.5) - 1.0;
-        Vec2::new(
-            round(f64::from(x) * WIDER).into(),
-            round(middle + f64::from(y)).into(),
-        )
-    }
-
-    pub fn draw(&self, canvas: &mut Canvas) {
-        let (left, top) = (-HALF, -LEGS - HIGH);
-        for (x, low) in [(-HALF + 4.0, self.legs[0]), (HALF - 6.0, self.legs[1])] {
-            let leg = Rect::new(x, -LEGS, 2.0, LEGS + low);
-            part(canvas, &[leg], WOOD[1]);
-        }
-        let board = Rect::new(left, top, HALF * 2.0, HIGH);
-        part(canvas, &[board], WOOD[1]);
-        canvas.rect(Rect { h: 1.0, ..board }, WOOD[0]);
-        canvas.rect(Rect::new(left, board.bottom() - 1.0, board.w, 1.0), WOOD[2]);
-        let inside = board.grow(-2.0);
-        canvas.rect(inside, CORK[1]);
-        for (x, y) in [
-            (5, 4),
-            (21, 7),
-            (12, 17),
-            (25, 21),
-            (3, 22),
-            (17, 12),
-            (8, 10),
-        ] {
-            canvas.rect(
-                Rect::new(inside.x + x as f32, inside.y + y as f32, 2.0, 1.0),
-                CORK[if x % 2 == 0 { 0 } else { 2 }],
-            );
-        }
-        let middle = Vec2::new(0.0, f64::from(top + HIGH * 0.5));
-        if self.is_solved {
-            canvas.aside(middle, |canvas| {
-                for x in [-7.0, 3.0] {
-                    canvas.rect(Rect::new(x + 1.0, 1.0, 3.0, 1.0), CREAM);
-                    dot(canvas, x, 0.0, CREAM);
-                    dot(canvas, x + 4.0, 0.0, CREAM);
-                }
-                canvas.rect(Rect::new(-1.0, 4.0, 2.0, 1.0), PINK);
-            });
-        } else {
-            canvas.aside(middle, |canvas| {
-                for (x, y) in [
-                    (-1, -2),
-                    (0, -3),
-                    (1, -3),
-                    (2, -2),
-                    (2, -1),
-                    (1, 0),
-                    (0, 1),
-                    (0, 3),
-                ] {
-                    dot(canvas, x as f32, y as f32 + 1.0, INK);
-                }
-            });
-        }
-        let last = self.pins.last().map(|&land| usize::from(land));
-        let lands = if self.calm {
-            1.0
-        } else {
-            (self.age / LANDS_IN).min(1.0)
-        };
-        let pulled = if self.calm {
-            1.0
-        } else {
-            ((self.age - LANDS_IN) / PULLS).clamp(0.0, 1.0)
-        };
-        for &land in self.pins {
-            let land = usize::from(land);
-            let away = if last == Some(land) { 1.0 - lands } else { 0.0 };
-            let at = Self::pin(land).offset(0.0, -round(12.0 * away) as f64);
-            canvas.aside(at, |canvas| {
-                canvas.rect(
-                    Rect::new(-3.0, -1.0, 7.0, 6.0),
-                    PAPER[0].alpha(1.0 - 0.6 * away),
-                );
-                canvas.rect(Rect::new(-2.0, 0.0, 5.0, 3.0), TINTS[land]);
-            });
-        }
-        let strand = |canvas: &mut Canvas, a: Vec2, b: Vec2| {
-            canvas.stroke(a.offset(0.5, 0.5), b.offset(0.5, 0.5), 1.0, THREAD[1]);
-        };
-        thread(canvas, self.pins, Self::pin, (last, pulled), strand);
-        for &land in self.pins {
-            let at = Self::pin(land.into());
-            dot(canvas, at.x, at.y, head(land.into()));
-        }
-        self.yarn(canvas);
-    }
-
-    /// Клубок лежит на раме, а потом катится по траве.
-    fn yarn(&self, canvas: &mut Canvas) {
-        let home = Vec2::new(11.0, -f64::from(LEGS) - 4.0);
-        match self.yarn {
-            Yarn::Hangs => canvas.aside(home, |canvas| ball(canvas, 2.0, 0.6)),
-            Yarn::Rolls(time) if time < ROLLS_FOR => {
-                let falls = (time / FALLS).min(1.0);
-                let ground = f64::from(self.legs[1]) - 2.0;
-                let y = home.y() + (ground - home.y()) * falls * falls;
-                let away = (time - 0.5 * FALLS).max(0.0) * SPEED;
-                let fades = ((ROLLS_FOR - time) * 2.0).min(1.0);
-                let at = Vec2::new(home.x() + away, y).rounded();
-                canvas.faded(fades, |canvas| {
-                    canvas.aside(at, |canvas| ball(canvas, 2.0, away / 2.0));
-                });
-            }
-            Yarn::Rolls(_) | Yarn::Gone => {}
-        }
-    }
 }
