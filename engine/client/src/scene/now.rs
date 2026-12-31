@@ -18,7 +18,7 @@ use mur_glitch_core::{
     catalog::Item,
     letters,
     math::Vec2,
-    world::{Card, Command, Help, WORKSHOP_DONE},
+    world::{Card, Command, Help, Slot, WORKSHOP_DONE},
 };
 
 /// Карточка смотрит, что изменилось, раз в столько секунд.
@@ -424,6 +424,16 @@ impl Scene {
         if !self.is_up() {
             return;
         }
+        // Рюкзак полон, а нужное лежит на земле: лишнее, которое назвала карточка, котик бросает сам.
+        let crammed = self
+            .now
+            .card
+            .as_ref()
+            .is_some_and(|card| card.spare.is_some());
+        if let Some((slot, stack)) = self.world.spare().filter(|_| crammed) {
+            self.ask(Command::ThrowFrom(Slot::Bag(slot), stack.count));
+            return self.now.look_again();
+        }
         let taken = self.needed();
         if let Some(item) = taken {
             self.ask(Command::Grab(item));
@@ -665,7 +675,7 @@ pub(super) mod tests {
     };
     use crate::{screen::Screen, Action};
     use mur_glitch_core::{
-        body::center, craft::Line, inventory::Stack, terrain::Biome, world::KnockStage,
+        body::center, craft::Line, drops::Drop, inventory::Stack, terrain::Biome, world::KnockStage,
     };
 
     pub(in crate::scene) fn task(at: Option<Vec2>) -> Card {
@@ -685,6 +695,7 @@ pub(super) mod tests {
             aim: None,
             desk: None,
             scheme: None,
+            spare: None,
         }
     }
 
@@ -870,6 +881,19 @@ pub(super) mod tests {
         ]);
     }
 
+    /// Полный рюкзак, край без деревьев и ядро, у которого не встать второй горелке.
+    #[test]
+    fn the_card_gets_out_of_tight_places_in_every_language() {
+        speaks_every_language(&[
+            "Нажми на карточку — котик бросит лишнее: Камень ×7",
+            "Перенеси ядро",
+            "Жёлтая дуга: рядом тесно для горелки — забери ядро и поставь, где свободно",
+            "Дерево ещё растёт · Подожди рядом",
+            "Деревьев не осталось · Посади семечко",
+            "Вниз по лиане · Деревьев не осталось · Новые взойдут на рассвете",
+        ]);
+    }
+
     fn speaks_every_language(said: &[&str]) {
         let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
         for code in ["en", "es", "pt", "id", "tr"] {
@@ -987,6 +1011,103 @@ pub(super) mod tests {
             scene.follow_card();
             assert!(scene.now.look.is_some());
         }
+    }
+
+    /// Рюкзак полон, а брёвна лежат рядом: карточка называет лишнее, и нажатие на неё само его бросает.
+    #[test]
+    fn pressing_a_crammed_card_throws_the_spare_away() {
+        for device in [Device::Keys, Device::Touch, Device::Gamepad] {
+            let mut scene = terrace();
+            scene.fit(
+                Screen {
+                    size: (1280, 720),
+                    dpi: 96,
+                    insets: [0; 4],
+                }
+                .frame(),
+                device,
+            );
+            scene.world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
+            scene.world.bag.slots[4] = Stack::new(Item::CLAY, 99);
+            scene.world.bag.slots[5] = Stack::new(Item::CLAY, 7);
+            let logs = scene.world.hero.position.offset(40., 0.);
+            let logs = Drop::new(Stack::new(Item::LOG, 3), logs);
+            scene.world.drops.restore(logs);
+            live(&mut scene, 0.3);
+            let card = scene.now.card.clone().unwrap();
+            assert_eq!(card.text, "Освободи место в рюкзаке");
+            let how = scene.advice().unwrap();
+            assert!(
+                how.ends_with("котик бросит лишнее: Глина ×7"),
+                "{device:?}: {how}"
+            );
+            assert_eq!(how.contains("Back"), device == Device::Gamepad);
+            scene.follow_card();
+            live(&mut scene, 1.5);
+            let count = |item| scene.world.bag.count_of(item);
+            assert_eq!((count(Item::CLAY), count(Item::LOG)), (99, 3), "{device:?}");
+        }
+    }
+
+    /// У вишни стоит житель, а карточка зовёт за вишнями: E трясёт дерево. Без карточки или с мышью на самом жителе — разговор.
+    #[test]
+    fn the_key_shakes_the_tree_the_card_asks_for() {
+        use crate::{Action, Press};
+        use mur_glitch_core::{world::Deed, worldgen::PlantKind};
+
+        let mut scene = terrace();
+        let paws = scene.world.hero.position;
+        let root = paws.offset(12., 11.);
+        let is_ripe = |plant: &&mut mur_glitch_core::world::Plant| {
+            plant.kind == PlantKind::Sakura && plant.fruit > 0 && !plant.anchor
+        };
+        let sakura = scene.world.plants.iter_mut().find(is_ripe).unwrap();
+        sakura.root = root;
+        scene.world.villagers[0].body.at = paws.offset(-4., 0.);
+        scene.fit(scene.shape, Device::Touch);
+        scene.now.look_later();
+        scene.now.card = None;
+        let deed = |scene: &Scene| scene.target().map(|target| target.deed);
+        assert_eq!(deed(&scene), Some(Deed::Talk), "карточка о другом");
+        let card = Card {
+            text: "Собери припасы · Вишня".into(),
+            icon: Item::CHERRY,
+            detail: "Потряси сакуру".into(),
+            ..task(Some(root.offset(0., -10.)))
+        };
+        scene.now.card = Some(card);
+        assert_eq!(deed(&scene), Some(Deed::Pick));
+        assert!(scene.pickable().is_some() && scene.companion().is_none());
+        for _ in 0..90 {
+            scene.now.look_later();
+            scene.step(|action| action == Action::Use, Press::default());
+        }
+        assert!(
+            scene.world.bag.count_of(Item::CHERRY) > 0,
+            "вишни в рюкзаке"
+        );
+    }
+
+    /// Ради брёвен дерево рубят: у ствола E остаётся жителю.
+    #[test]
+    fn the_key_leaves_the_villager_alone_when_the_card_wants_wood() {
+        let scene = terrace();
+        let mut plants = scene.world.plants.iter();
+        let is_ripe = |plant: &&mur_glitch_core::world::Plant| plant.fruit > 0;
+        let trunk = plants.find(is_ripe).unwrap().root.offset(0., -10.);
+        let card = Card {
+            text: "Собери груз · Бревно".into(),
+            icon: Item::LOG,
+            detail: "Сруби дерево и подбери брёвна".into(),
+            ..task(Some(trunk))
+        };
+        assert_eq!(scene.world.asked_fruit(&card), None);
+        let raw = Card {
+            icon: Item::STALL,
+            detail: "Бревно 2/6 · Сруби дерево".into(),
+            ..card
+        };
+        assert_eq!(scene.world.asked_fruit(&raw), None);
     }
 
     /// Правая кнопка мыши в рамке карточки сама берёт в лапу вещь, о которой та просит, а мимо рамки ставит то, что в лапе.

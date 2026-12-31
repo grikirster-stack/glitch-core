@@ -385,6 +385,10 @@ impl GameWorld {
         }
         let [make, why] = make_words(item, self.catalog.about(item));
         let recipe = self.catalog.recipe_for(item)?;
+        // В Адском и Костяном краю деревья считаные: последние — на склад и груз, а двор подождёт.
+        if !self.spares_logs(self.input(item, Item::LOG)) {
+            return None;
+        }
         let mut parts = recipe.inputs().iter().map(|&(part, need)| {
             let need = u32::from(need);
             (part, self.bag.count_of(part), need)

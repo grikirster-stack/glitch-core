@@ -68,6 +68,7 @@ fn goal(text: &str, have: u32, need: u32) -> Card {
         aim: None,
         desk: None,
         scheme: None,
+        spare: None,
     }
 }
 
