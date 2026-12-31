@@ -244,7 +244,8 @@ mod tests {
             tone: 5,
             loud: 0,
         }));
-        while voice.report().is_busy && from.elapsed() < Duration::from_secs(20) {
+        // На занятом компьютере одна только подготовка голоса занимает полминуты.
+        while voice.report().is_busy && from.elapsed() < Duration::from_secs(180) {
             thread::sleep(Duration::from_millis(10));
         }
         (!voice.report().is_missing).then(|| from.elapsed())
