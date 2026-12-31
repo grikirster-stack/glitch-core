@@ -6,7 +6,7 @@ use super::{middle, star, step, Stage, Step, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::ROUND,
     catalog::Item,
-    echo::song::{Shape, SCALE},
+    echo::song::{Shape, DRAWINGS, SCALE},
     lore::LETTER_COUNT,
     terrain::Biome,
     world::{
@@ -348,10 +348,15 @@ impl GameWorld {
         })
     }
 
-    /// В новый мир уже можно прилететь, а котик там ещё не был. Ни счёта, ни срока у этого дела нет.
+    /// В новый мир уже можно прилететь. Ни счёта, ни срока у этого дела нет, а пока там есть место, котёнок повторяет то, что
+    /// котик построил дома.
     fn cradle_todo_at_home(&self) -> Option<Todo> {
-        if !self.can_fly(Port::Cradle) || self.echo.song.visited {
+        let song = &self.echo.song;
+        if !self.can_fly(Port::Cradle) || song.drawn.len() >= DRAWINGS {
             return None;
+        } else if song.visited {
+            let how = "И слетай в новый мир: котёнок повторит это на своём островке";
+            return Some(todo("Построй дома что-нибудь новое", how));
         }
         let fly = |how| todo("Лети в новый мир", how);
         Some(if self.course() == Some(Port::Cradle) {
@@ -365,7 +370,7 @@ impl GameWorld {
     /// Котик в новом мире: у скольких мест тут уже есть имя и что осталось.
     fn cradle_act(&self) -> Option<StoryAct> {
         let places = self.cradle.as_ref()?.places();
-        let named = places.iter().filter(|place| !place.notes.is_empty());
+        let named = places.iter().filter(|place| !place.is_nameless());
         let build = || {
             let how = "Блоки тут не кончаются, а котолёт готов домой в любую минуту";
             todo("Строй что хочешь", how)

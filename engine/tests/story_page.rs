@@ -320,14 +320,21 @@ fn the_stars_always_have_the_last_word() {
     assert!(world.echo.song.plant(SCALE[2]));
     live(&mut world, 0.1);
     let last = |world: &GameWorld| page(world).pop().unwrap();
-    // Семечко посажено, и в новый мир уже летают. Слетал — и дел там не осталось.
+    // Семечко посажено, и в новый мир уже летают.
     assert_eq!(
         asks(&world, MEETING).unwrap(),
         "Загляни в телескоп Звёздочки"
     );
     assert!(detail(&world, MEETING).contains("новый мир"));
     assert_eq!(last(&world), (STARS, "Дождись вечера".into()));
+    // Слетал — и котёнок ждёт, что ещё построят дома: он это повторит. А островков у него семь.
     world.echo.song.visited = true;
+    assert_eq!(
+        asks(&world, MEETING).unwrap(),
+        "Построй дома что-нибудь новое"
+    );
+    assert_eq!(last(&world), (STARS, "Дождись вечера".into()));
+    (0..7).for_each(|night| world.echo.song.draw(Cell { x: -1, y: night }));
     assert_eq!(asks(&world, MEETING).unwrap(), "");
     assert_eq!(last(&world), (STARS, "Дождись вечера".into()));
     assert!(detail(&world, STARS).contains("Мигнёт звезда"));
