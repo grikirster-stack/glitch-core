@@ -88,6 +88,8 @@ pub(super) enum Pick {
     About,
     /// Звук, чат, усталость и прочее — до входа в мир.
     Settings,
+    /// «Вслух»: историю прочтёт голос. На виду, потому что нужен он тем, кто «Настройки» прочесть не может.
+    Aloud,
     /// «Обновить до X»: есть, только когда вышла новая версия.
     Update,
 }
@@ -110,7 +112,7 @@ const CRASHED: &str = "В игре была ошибка: нажми «Нашё�
 const NOT_KEPT: &str = "Не записалось: мало места";
 const NOT_OPEN: &str = "Не открылось. Нажми ещё раз";
 
-const ITEMS: [(Pick, Rect); 23] = [
+const ITEMS: [(Pick, Rect); 24] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -133,8 +135,13 @@ const ITEMS: [(Pick, Rect); 23] = [
     (Report, (8, 330, 108, 26)),
     (About, (8, 298, 108, 26)),
     (Settings, (8, 266, 108, 26)),
+    (Aloud, (8, 234, 108, 26)),
     (Update, update::PLACE),
 ];
+
+/// Динамик на кнопке «Вслух»: с волнами он говорит, с крестиком молчит. По картинке её узнает и тот, кто не читает.
+const SPEAKS: [u8; 7] = [0x10, 0x32, 0xf1, 0xf5, 0xf1, 0x32, 0x10];
+const SILENT: [u8; 7] = [0x10, 0x30, 0xf5, 0xf2, 0xf5, 0x30, 0x10];
 
 impl Pick {
     /// Листают ли эту строку стрелками.
@@ -463,6 +470,33 @@ fn settings_are_kept_from_the_menu_to_the_next_launch() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Динамик в меню: нажал — голос здоровается, а нет его — меню говорит об этом под «Играть».
+#[test]
+fn the_speaker_in_the_menu_turns_the_reading_on_and_off() {
+    use crate::narrator::{Order, Report};
+    let dir = std::env::temp_dir().join(format!("mur-title-aloud-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = App::game(&dir).unwrap().at_menu();
+    let press = |app: &mut App| {
+        app.menu_pick(Aloud, 1);
+        app.advance(17);
+        std::iter::from_fn(|| app.asks_voice()).collect::<Vec<_>>()
+    };
+    let told = press(&mut app);
+    assert!(matches!(&told[..], [Order::Say(_)]), "{told:?}");
+    assert!(App::game(&dir).unwrap().profile.aloud);
+    app.hear_voice(Report {
+        is_busy: false,
+        is_missing: true,
+    });
+    let warning = |app: &App| app.menu.as_ref().unwrap().warning;
+    assert!(warning(&app).unwrap().starts_with("На этом устройстве"));
+    assert_eq!(press(&mut app), []);
+    assert_eq!(warning(&app), None);
+    assert!(!App::game(&dir).unwrap().profile.aloud);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Помощь световой мастерской остаётся включённой и после перезапуска: сам мир о ней молчит, а в файл её
 /// дописывает клиент.
 #[test]
@@ -688,12 +722,17 @@ impl App {
         }
     }
 
+    /// Сказать на открытых «Настройках», а закрыты они — под «Играть».
+    pub(crate) fn menu_tells(&mut self, words: &'static str) {
+        self.tell_settings(words);
+        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.settings.is_none()) {
+            menu.warning = Some(words);
+        }
+    }
+
     /// Телефон не разрешил уведомления, и зов выключился сам.
     pub(crate) fn menu_calls_denied(&mut self) {
-        self.tell_settings(DENIED);
-        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.settings.is_none()) {
-            menu.warning = Some(DENIED);
-        }
+        self.menu_tells(DENIED);
     }
 
     /// Лёг ли в буфер обмена узор из ателье или адреса со страницы «Взрослым».
@@ -1127,6 +1166,13 @@ impl App {
                 let calls = self.calls.as_ref().map(Calls::is_on);
                 menu.settings = Some(settings::Page::new(lang, self.home, calls));
             }
+            Aloud => {
+                menu.focus = Aloud;
+                let on = Variant::Bool(!self.profile.aloud);
+                if !self.set_setting("access", "aloud", on) {
+                    self.menu.as_mut().unwrap().warning = Some(NOT_KEPT);
+                }
+            }
             Update => {
                 menu.focus = Update;
                 self.press_update();
@@ -1365,6 +1411,25 @@ impl App {
                 Report => action(c, rect, "Нашёл ошибку?", selected),
                 About => action(c, rect, "Об игре", selected),
                 Settings => action(c, rect, "Настройки", selected),
+                Aloud => {
+                    let is_on = self.profile.aloud;
+                    let words = format!("Вслух: {}", if is_on { "да" } else { "нет" });
+                    let words = lang.shown(&words);
+                    let left = x + (w - text::width(&words, 1) - 12) / 2;
+                    let (rows, ink) = if is_on {
+                        (&SPEAKS, MINT)
+                    } else {
+                        (&SILENT, LIGHT)
+                    };
+                    panel(
+                        c,
+                        rect,
+                        if selected { MINT } else { BORDER },
+                        shade(selected, pressed),
+                    );
+                    c.symbol(left, y + 9, 1, rows, 8, ink);
+                    c.label(left + 12, y + 9, 1, &words, TEXT);
+                }
                 Update => {
                     if self.updates.found().is_some() {
                         update::draw_button(c, &self.updates, selected, pressed);

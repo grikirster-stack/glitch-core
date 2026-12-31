@@ -560,7 +560,7 @@ impl App {
     fn tell_of_voice(&mut self, words: &'static str) {
         match &mut self.scene {
             Some(scene) => scene.warn(words),
-            None => self.tell_settings(words),
+            None => self.menu_tells(words),
         }
     }
 
