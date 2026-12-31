@@ -85,6 +85,70 @@ fn a_frame_that_cannot_be_drawn_is_mended_too() {
     assert_eq!(trip.app.falls.len(), 1);
 }
 
+/// Окно исполняет нажатие сразу, не дожидаясь шага, и споткнуться можно и на нём.
+#[test]
+fn a_press_that_breaks_the_world_is_mended_too() {
+    let mut trip = begin("fence-press", Device::Keys);
+    let broken = |_: &mut App| -> bool {
+        panic!("проверка: окно сломалось нарочно")
+    };
+    assert!(!trip.app.feel(broken));
+    assert_eq!(trip.app.feel(|_| 7), 0, "сломанный мир никто не трогает");
+    trip.live(0.05);
+    assert!(trip.said(STUMBLED) && has_block(&mut trip));
+    assert_eq!(trip.app.feel(|_| 7), 7);
+}
+
+/// Игру закрывают, а мир ломается на самой записи: следующего кадра может не быть, и он поднимается сразу.
+#[test]
+fn a_world_that_breaks_on_its_way_to_the_disk_is_still_written() {
+    let mut trip = begin("fence-close", Device::Keys);
+    trip.app
+        .insist(|app| {
+            assert!(!app.falls.is_empty(), "проверка: запись сломалась нарочно");
+            app.put_aside()
+        })
+        .unwrap();
+    assert!(trip.app.file.exists() && !trip.app.first_write);
+    assert!(trip.said(STUMBLED) && has_block(&mut trip));
+    let hopeless = trip.app.insist(|_| -> io::Result<()> {
+        panic!("проверка: запись ломается всегда")
+    });
+    assert!(hopeless.is_err());
+}
+
+/// Рыбки этого шага на диск ещё не легли. Они остаются у котика и записываются, как всегда.
+#[test]
+fn fish_of_a_broken_step_are_not_lost() {
+    let mut trip = begin("fence-fish", Device::Keys);
+    let fish = trip.scene().world().purse.fish.unwrap();
+    trip.scene().world_mut_for_tests().purse.fish = Some(fish + 7);
+    break_step(&mut trip);
+    assert_eq!(trip.scene().world().purse.fish, Some(fish + 7));
+    trip.live(0.5);
+    trip.app.settle();
+    let kept = worlds::Wallet::default().open(&trip.app.worlds, &trip.app.profile);
+    assert_eq!(kept.fish, Some(fish + 7));
+}
+
+/// Поверх меню всё закрывается. Споткнулось оно снова и снова — игра закроется, как раньше.
+#[test]
+fn a_broken_menu_opens_at_its_first_page() {
+    let mut trip = Trip::new("fence-menu", Device::Keys);
+    trip.app.has_fence = true;
+    for _ in 0..MENU_FALLS {
+        trip.app.open_lobby(None);
+        assert!(trip.app.back() && trip.app.is_fenced());
+        trip.app.open_lobby(None);
+        trip.app.feel(|_| -> bool {
+            panic!("проверка: меню сломалось нарочно")
+        });
+        trip.live(0.05);
+        assert!(trip.app.in_menu() && !trip.app.back(), "страница закрылась");
+    }
+    assert!(!trip.app.is_fenced());
+}
+
 /// Мастерскую открыли издалека, и рисунок ломается. В первый раз всё, как было, а во второй камера обычная и обзора нет:
 /// так игра закрывалась до #2416.
 #[test]

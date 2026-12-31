@@ -776,6 +776,10 @@ impl App {
     }
 
     pub fn type_name(&mut self, ch: char) {
+        self.feel(|app| app.heed_letter(ch));
+    }
+
+    fn heed_letter(&mut self, ch: char) {
         if self.workshop_char(ch) {
             return;
         }
