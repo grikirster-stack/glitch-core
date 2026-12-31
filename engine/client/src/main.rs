@@ -482,6 +482,7 @@ mod tests {
         assert!(!world.exists());
         press(0x1b);
         press(0x74);
+        client.app.settle();
         assert!(world.is_file());
         std::fs::remove_dir_all(dir)
     }

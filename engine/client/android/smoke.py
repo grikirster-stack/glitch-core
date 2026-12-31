@@ -429,8 +429,13 @@ def test(adb):
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
     check(press(476, y=256) == paused, "Запись из паузы изменила мир")
-    check("mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split(),
-          "Кнопка «Сохранить» не записала мир Гор")
+    # Мир пишет отдельный поток: кнопка его не ждёт, а медленный эмулятор и подавно.
+    for _ in range(20):
+        written = "mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split()
+        if written:
+            break
+        time.sleep(0.5)
+    check(written, "Кнопка «Сохранить» не записала мир Гор")
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
     resume(saved)

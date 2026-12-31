@@ -56,6 +56,38 @@ pub enum Help {
     Shown,
 }
 
+/// Что помнит экран: до какого шага дошла помощь и включена ли она. Отдельно от мира: файл могут дописывать, когда сам
+/// мир уже ушёл вперёд.
+#[derive(Clone, Copy, Debug)]
+pub struct ScreenNotes {
+    latch: u8,
+    lit: bool,
+    fiber: bool,
+    shown: bool,
+}
+
+impl ScreenNotes {
+    /// Дописать это в файл мира. Нетронутую помощь новый мир не пишет.
+    pub fn save(self, file: &mut Variant) {
+        if file.get("game").is_none() {
+            file.set("game", Variant::Nil);
+        }
+        let Some(game) = file.get_mut("game") else {
+            return;
+        };
+        let mut set = |key: &str, value: Variant, is_blank: bool| {
+            if !is_blank || game.get(key).is_some() {
+                game.set(key, value);
+            }
+        };
+        set(LATCH, self.latch.into(), self.latch == 0);
+        set(FIBER, self.fiber.into(), !self.fiber);
+        set(LIT, self.lit.into(), !self.lit);
+        // Без этого поля начатую помощь мир включит сам — спрятанную надо записать.
+        set(SHOWN, self.shown.into(), !self.shown && self.latch <= 1);
+    }
+}
+
 /// Что помощь помнит.
 #[derive(Debug, Default)]
 pub(super) struct Memory {
@@ -86,20 +118,6 @@ impl Memory {
             shown: game.flag(SHOWN, started),
             ..Self::default()
         }
-    }
-
-    /// Нетронутую помощь новый мир не пишет.
-    fn save(&self, game: &mut Variant) {
-        let mut set = |key: &str, value: Variant, is_blank: bool| {
-            if !is_blank || game.get(key).is_some() {
-                game.set(key, value);
-            }
-        };
-        set(LATCH, self.latch.into(), self.latch == 0);
-        set(FIBER, self.fiber.into(), !self.fiber);
-        set(LIT, self.lit.into(), !self.lit);
-        // Без этого поля начатую помощь мир включит сам — спрятанную надо записать.
-        set(SHOWN, self.shown.into(), !self.shown && self.latch <= 1);
     }
 }
 
@@ -166,11 +184,17 @@ impl GameWorld {
     /// тот, кто кладёт файл на диск. В общем состоянии мира, например в записи края, из которого улетели, её
     /// быть не должно.
     pub fn save_screen(&self, file: &mut Variant) {
-        if file.get("game").is_none() {
-            file.set("game", Variant::Nil);
-        }
-        if let Some(game) = file.get_mut("game") {
-            self.focus.guide.save(game);
+        self.screen_notes().save(file);
+    }
+
+    /// То же самое отдельно от мира.
+    pub fn screen_notes(&self) -> ScreenNotes {
+        let guide = &self.focus.guide;
+        ScreenNotes {
+            latch: guide.latch,
+            lit: guide.lit,
+            fiber: guide.fiber,
+            shown: guide.shown,
         }
     }
 

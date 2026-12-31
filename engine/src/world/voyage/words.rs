@@ -11,7 +11,7 @@ use crate::{
     room::Fixture,
     terrain::Biome,
     words::capital,
-    world::{purse::LAP, work::words::plural},
+    world::{purse::LAP, work::words::plural, Deed},
 };
 use alloc::{format, string::String, vec::Vec};
 
@@ -227,20 +227,27 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КАБИНА И ПОЛЁТ
 
-    /// Что сделает E в кабине (`RocketCabin.hint_at`).
-    pub(in crate::world) fn cabin_words(&self) -> Option<String> {
+    /// Что сделает E в кабине (`RocketCabin.hint_at`). `shown` — что она сделает с тем, на что показывают мышью.
+    pub(in crate::world) fn cabin_words(&self, shown: Option<Deed>) -> Option<String> {
         let room = self.room()?;
         let at = self.hero.position;
         let left = self.voyage.countdown;
-        if room.leads_out(at) {
-            let words = match left {
-                Some(_) => "[E] — выскочить (отсчёт остановится)",
-                None => "[E] — выйти из котолёта",
-            };
-            return Some(words.into());
-        }
+        let leaves = || room.leads_out(at).then_some(Deed::Leave);
+        let thing = match shown.or_else(leaves) {
+            Some(Deed::Handle(thing)) => thing,
+            Some(_) => {
+                let words = match left {
+                    Some(_) => "[E] — выскочить (отсчёт остановится)",
+                    None => "[E] — выйти из котолёта",
+                };
+                return Some(words.into());
+            }
+            None => {
+                let called = self.called_thing(room);
+                called.or_else(|| room.thing_near(at))?.0
+            }
+        };
         let to = self.course();
-        let (thing, _) = self.called_thing(room).or_else(|| room.thing_near(at))?;
         Some(match thing.kind {
             Fixture::Seat => "[E] — сесть в кресло".into(),
             Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),

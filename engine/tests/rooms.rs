@@ -4,6 +4,7 @@ use mur_glitch_core::{
     catalog::{balance::NIGHT_END, Item},
     inventory::Stack,
     math::Vec2,
+    paws::Hands,
     room::{Fixture, Shop, Thing},
     skills::Skills,
     terrain::Biome,
@@ -185,4 +186,66 @@ fn a_visit_is_written_as_a_walk_by_the_door() {
     assert!(again.hero.position.distance_to(street) < 12.);
     live(&mut again, 0.2);
     assert_eq!(again.door_words(), "[E] — в гости: Мятка-садовница");
+}
+
+/// Мышью показали на вещь: и слова, и E — о ней, а не о той, что ближе. Не достаёт лапа — о ближней.
+#[test]
+fn a_shown_thing_wins_over_the_nearest() {
+    let kinds = [Kind::Scout, Kind::Smith, Kind::Elder, Kind::Garden];
+    let mut pairs = 0;
+    for kind in kinds {
+        let mut world = at_door(Biome::Meadow, kind, 0);
+        touch(&mut world);
+        let room = world.room().unwrap().clone();
+        let places = room
+            .things
+            .iter()
+            .map(|thing| (*thing, room.corner + room.middle(thing)));
+        let places: Vec<_> = places.collect();
+        for &(thing, place) in &places {
+            world.hero.position = place;
+            live(&mut world, 0.05);
+            let own = world.room_words();
+            // Хозяин ближе вещи — E ему. А лежанка уносит котика к себе.
+            let is_plain =
+                |thing: &Thing| !matches!(thing.kind, Fixture::Bed | Fixture::Counter(_));
+            if own.is_none() || !is_plain(&thing) {
+                continue;
+            }
+            for &(other, shown) in places.iter().filter(|(other, _)| is_plain(other)) {
+                // Рисунок вещи стоит на полу, а мышь — где-то на нём.
+                let shown = shown.offset(0., -4.);
+                let host = world.host().map(|npc| world.villagers[npc].body.at);
+                let is_hidden = host.is_some_and(|host| (host.x() - shown.x()).abs() < 20.);
+                let is_near = place.distance_to(shown) < 19. && thing.floor == other.floor;
+                if other == thing || is_hidden || !is_near {
+                    continue;
+                }
+                let words = world.room_words_under(shown).unwrap();
+                assert_ne!(Some(&words), own.as_ref(), "{thing:?} и {other:?}");
+                world.play(Input {
+                    hands: Hands {
+                        at: shown,
+                        ..Hands::default()
+                    },
+                    points: true,
+                    touch: true,
+                    ..Input::default()
+                });
+                assert_eq!(world.handled.map(|(thing, _)| thing), Some(other));
+                pairs += 1;
+                live(&mut world, 0.4);
+                world.hero.position = place;
+                live(&mut world, 0.05);
+            }
+        }
+        // У двери — тоже, а пустая стена ничего не меняет.
+        let door = room.threshold();
+        world.hero.position = door;
+        live(&mut world, 0.05);
+        let leaves = Some("[E] — выйти из домика".to_owned());
+        assert_eq!(world.room_words_under(door.offset(0., -60.)), leaves);
+        assert_eq!(world.room_words_under(door), leaves);
+    }
+    assert!(pairs > 3, "рядом стоящих вещей: {pairs}");
 }

@@ -169,7 +169,7 @@ pub use mission::{
 };
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help, StoryAct};
+pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
