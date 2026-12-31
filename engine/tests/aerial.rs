@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     aerial::{Site, Voice, CASE_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
     afar::Name,
+    body::center,
     catalog::{balance::DUSK_START, Machine, Tile},
     inventory::Stack,
     legacy_save::LegacySave,
@@ -61,6 +62,11 @@ impl Yard {
 
     fn site(&self) -> Site {
         self.world.aerial.site.expect("радисты здесь")
+    }
+
+    /// Стоят ли они в самом дворе, справа от ствола.
+    fn is_home(&self) -> bool {
+        self.site().mast.x == self.world.land.camp.x + 10
     }
 
     /// Встать рядом с этим радистом.
@@ -150,16 +156,18 @@ fn the_news_waits_until_the_aerial_is_in_sight() {
     assert_eq!((yard.told(), again.told()), (1, 0));
 }
 
-/// Место есть в любом мире, и стоят они рядом с двором, на твёрдой земле, где ничего не растёт и не построено.
+/// Место есть в любом мире: рядом с двором, на твёрдой земле, где ничего не растёт и не построено, а где там тесно — в
+/// самом дворе.
 #[test]
 fn every_world_has_a_place_for_them() {
     let mut far = Vec::new();
     for seed in 1..=60 {
         let yard = Yard::new(seed);
-        let Some(site) = yard.world.aerial.site else {
-            panic!("в мире {seed} антенне негде встать");
-        };
+        let site = yard.site();
         let (world, Cell { x, y }) = (&yard.world, site.mast);
+        if yard.is_home() {
+            continue;
+        }
         for (right, up) in [
             (-3, site.desk),
             (-2, site.desk),
@@ -176,9 +184,11 @@ fn every_world_has_a_place_for_them() {
             );
         }
         let away = x - world.land.camp.x;
-        assert!(away >= 19 || away <= -21, "мир {seed}: {away}");
+        let is_near = (19..=30).contains(&away) || (-32..=-21).contains(&away);
+        assert!(is_near, "мир {seed}: {away}");
         far.push(away.abs());
     }
+    assert!(far.len() > 50, "во дворе — только когда тесно: {far:?}");
     far.sort_unstable();
     println!("от лагеря до мачты: {far:?}");
     // Луг бывает и крутым, и заросшим, но обычно до них от указателя рукой подать.
@@ -201,6 +211,53 @@ fn they_make_room_for_the_player() {
     yard.world.build(Machine::Chest, second.mast).unwrap();
     yard.live(0.6);
     assert_ne!(yard.site(), second);
+}
+
+/// Поляну у дерева раскопали и застроили — Тим и Кир не уходят на край света, а встают во дворе, и доска улик с ними.
+/// Занял игрок и двор — подальше, а негде и там — остаются во дворе: без них не будет ни доски, ни театра.
+#[test]
+fn they_never_leave_the_story_without_them() {
+    let mut yard = Yard::new(31337);
+    let camp = yard.world.land.camp;
+    let dig = |yard: &mut Yard, away: std::ops::Range<i32>| {
+        for x in away.flat_map(|away| [camp.x - away, camp.x + away]) {
+            let grass = i32::from(yard.world.land.surface[x as usize]);
+            yard.world.set_tile(x, grass, Tile::AIR.0);
+        }
+        yard.live(0.6);
+    };
+    dig(&mut yard, 18..36);
+    assert!(yard.is_home(), "{:?}", yard.site());
+    yard.come(Voice::Kir);
+    while !yard.world.aerial.case.is_open() {
+        yard.live(0.5);
+        yard.press();
+    }
+    let (board, _) = yard.world.clue_board().expect("доска тоже здесь");
+    let post = center((camp.x + 14, camp.y));
+    assert!(
+        (board.x() - post.x()).abs() >= 32.,
+        "указатель виден: {board:?}"
+    );
+
+    let chest = Cell {
+        x: camp.x + 8,
+        ..camp
+    };
+    yard.world.hero.teleport(center((chest.x, chest.y)));
+    yard.world.build(Machine::Chest, chest).unwrap();
+    yard.live(0.6);
+    let away = (yard.site().mast.x - camp.x).abs();
+    assert!(away > 36, "{away}");
+    dig(&mut yard, 36..115);
+    assert!(yard.is_home());
+    // Место во дворе занято, но они там стоят и говорят, а освободится другое — посмотрят не сразу.
+    yard.live(12.);
+    assert!(yard.is_home());
+    yard.come(Voice::Kir);
+    yard.world.clock.day += 1;
+    yard.live(0.5);
+    assert!(yard.words().is_some());
 }
 
 #[test]

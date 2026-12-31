@@ -407,15 +407,10 @@ impl Walk {
             "Освободи место в рюкзаке" => self.make_room(card.icon),
             "Загляни в телескоп Звёздочки" if card.detail.starts_with("Вверх по лиане") =>
             {
-                self.climb(cell(at));
+                self.climb();
             }
-            "Загляни в телескоп Звёздочки" | "Открой карту в котолёте" =>
-            {
-                self.come(at);
-                self.tap();
-                let answer = self.world.fulfil(Command::PlantMeetingSeed(SCALE[0]));
-                assert_eq!(answer, Outcome::Is(true), "линза показывает дорогу");
-                self.live(STEP);
+            "Загляни в телескоп Звёздочки" | "Открой карту в котолёте" => {
+                self.look_up(at)
             }
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
@@ -435,17 +430,25 @@ impl Walk {
 
     // ------------------------------------------------------------------ ДЕЛА
 
-    /// Влезть по лиане на островок: первая твердь над её нижним концом, на которой можно стоять.
-    fn climb(&mut self, Cell { x, y }: Cell) {
-        let cells = &self.world.cells;
-        let is_floor = |&(x, y): &(i32, i32)| {
-            cells.solid(cells.tile(x, y + 1)) && (y - 1..=y).all(|y| !cells.solid(cells.tile(x, y)))
-        };
-        let rows = (2..y - 4).rev();
-        let mut spots = rows.flat_map(|y| (x - 3..=x + 3).map(move |x| (x, y)));
-        let top = spots.find(is_floor).expect("островок над лианой");
-        self.world.hero.teleport(center(top));
+    /// Влезть по лиане на островок Звёздочки.
+    fn climb(&mut self) {
+        let village = self.world.land.village.as_ref().expect("Мурград");
+        let Cell { x, y } = village.star;
+        self.world.hero.teleport(center((x + 2, y - 1)));
         self.live(STEP);
+    }
+
+    /// Посадить семечко через линзу. Из ямы под котолёт карточка сперва зовёт наверх, а телепортом ступеньку не найти:
+    /// тогда котик возвращается во двор и смотрит на неё снова.
+    fn look_up(&mut self, at: Vec2) {
+        self.come(at);
+        self.tap();
+        if self.world.fulfil(Command::PlantMeetingSeed(SCALE[0])) == Outcome::Is(true) {
+            return self.live(STEP);
+        }
+        self.go_out();
+        let camp = yard::bell_center(self.world.land.camp);
+        self.come(camp);
     }
 
     /// Выложить из рюкзака подарок терминала: истории нужны не они.

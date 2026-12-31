@@ -558,6 +558,34 @@ fn the_ground_glows_only_where_the_bell_is_too_far() {
     assert_eq!(evening.world.knock_spot(), Some(spot));
 }
 
+/// Котик стоит под деревом или у куста — земля светится рядом, а не за стволом: там её не разглядеть.
+#[test]
+fn the_ground_never_glows_behind_a_tree() {
+    let is_far = |evening: &Evening, x: i32| (x - evening.world.land.camp.x).abs() > 70;
+    let mut checked = 0;
+    for number in 0..200 {
+        let mut evening = Evening::new();
+        let mut plants = evening.world.plants.iter();
+        let Some(plant) = plants.nth(number) else {
+            break;
+        };
+        let Cell { x, y } = plant.ground;
+        if !is_far(&evening, x) || number % 9 != 0 {
+            continue;
+        }
+        evening.world.hero.teleport(center((x, y - 1)));
+        evening.live(6.);
+        let Some(spot) = evening.world.knock_spot() else {
+            continue;
+        };
+        let mut plants = evening.world.plants.iter().filter(|plant| plant.alive);
+        let below = (spot.x, spot.y + 1);
+        assert!(!plants.any(|plant| (plant.ground.x, plant.ground.y) == below));
+        checked += 1;
+    }
+    assert!(checked > 5, "{checked}");
+}
+
 /// Рядом свой дом: сундук, житель, грядка. Пока ждут ответа, E достаётся тому, что ближе, а потом — сперва
 /// всему остальному.
 #[test]
