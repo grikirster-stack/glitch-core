@@ -55,6 +55,10 @@ const TAB: [i32; 2] = [16, 26];
 /// Занято — стрелка отходит на столько точек и пробует столько раз.
 const NUDGE: i32 = 6;
 const TRIES: i32 = 24;
+/// Каждая точка к середине кадра так же плоха, как поворот на столько градусов мимо цели. Ближе `CLEAR` к середине
+/// стрелка не подходит: там котик.
+const NEARER: f64 = 0.5;
+const CLEAR: f64 = 58.;
 
 /// Левый верхний угол, ширина и высота в кадре.
 pub(super) type Area = [i32; 4];
@@ -410,6 +414,7 @@ impl Scene {
             .card_area()
             .is_some_and(|area| holds(grow(area, slop), at));
         if hit {
+            self.read_card_again();
             self.follow_card();
         }
         hit
@@ -606,10 +611,11 @@ impl Scene {
     }
 }
 
-/// Где встать стрелке к цели в стороне `side`. Плашек и кнопок она не закрывает: ищет место вдоль
-/// бокового края, а если его нет, отходит к середине кадра (`_arrow_place`).
+/// Где встать стрелке к цели в стороне `side`. Плашек и кнопок она не закрывает: ищет место вдоль бокового края и по дороге
+/// к середине кадра и встаёт там, откуда меньше обманет, в какой стороне цель. В Godot (`_arrow_place`) цель над самой
+/// головой уводила её к левому краю — и туда же шёл игрок.
 fn settle(
-    mut area: Area,
+    area: Area,
     side: Vec2,
     [left, top, right, bottom]: [i32; 4],
     (wide, tall): (i32, i32),
@@ -619,47 +625,35 @@ fn settle(
         return area;
     }
     let [x, y, across, down] = area;
-    let inside = |y: i32| y >= top + 4 && y + down <= tall - bottom - 4;
-    if side.y().abs() > side.x().abs() * 0.5 {
-        // Цель больше вверху или внизу: боковой край с её стороны, но не дальше середины.
-        let below = side.y() > 0.;
-        let x = if side.x() <= 0. {
-            left + 4
-        } else {
-            wide - right - 4 - across
-        };
-        for row in 0..TRIES {
-            let y = y + row * if below { -NUDGE } else { NUDGE };
-            let near = if below {
-                y * 10 >= tall * 4
-            } else {
-                (y + down) * 10 <= tall * 6
-            };
-            if !inside(y) || !near {
-                break;
-            }
-            if !busy([x, y, across, down]) {
-                return [x, y, across, down];
-            }
-        }
+    let from_middle = |[x, y, ..]: Area| {
+        let at = |from: i32, size: i32, whole: i32| f64::from(from * 2 + size - whole) / 2.;
+        Vec2::new(at(x, across, wide), at(y, down, tall))
+    };
+    // На сколько градусов это место в стороне от цели.
+    let turn = |area: Area| {
+        let at = from_middle(area);
+        let way = (at.x() * side.x() + at.y() * side.y()) / at.length().max(1.);
+        way.clamp(-1., 1.).acos().to_degrees()
+    };
+    let edge = if side.x() <= 0. {
+        left + 4
     } else {
-        for row in 1..=TRIES {
-            for y in [y + row * NUDGE, y - row * NUDGE] {
-                if inside(y) && !busy([x, y, across, down]) {
-                    return [x, y, across, down];
-                }
-            }
-        }
-    }
-    let step = |side: f64| (side * f64::from(NUDGE)).round() as i32;
-    for _ in 0..2 * TRIES {
-        if !busy(area) {
-            break;
-        }
-        area[0] -= step(side.x());
-        area[1] -= step(side.y());
-    }
-    area
+        wide - right - 4 - across
+    };
+    let rows = (top + 4..=tall - bottom - 4 - down).step_by(NUDGE as usize);
+    let beside = rows
+        .map(|y| [edge, y, across, down])
+        .map(|area| (area, turn(area)));
+    // Ближе к середине — ближе к котику: там стрелка мешает смотреть под лапы.
+    let inwards = (1..=2 * TRIES).map(|step| {
+        let back = |from: i32, side: f64| from - (side * f64::from(step * NUDGE)).round() as i32;
+        let area = [back(x, side.x()), back(y, side.y()), across, down];
+        (area, turn(area) + f64::from(step * NUDGE) * NEARER)
+    });
+    let inwards = inwards.take_while(|(area, _)| from_middle(*area).length() >= CLEAR);
+    let free = beside.chain(inwards).filter(|(area, _)| !busy(*area));
+    let best = free.min_by(|(_, a), (_, b)| a.total_cmp(b));
+    best.map_or(area, |(area, _)| area)
 }
 
 #[cfg(test)]
@@ -927,6 +921,24 @@ pub(super) mod tests {
                 assert!(x >= 0 && y >= 0 && x + wide <= shape.size.0 && y + tall <= shape.size.1);
                 let far = steps.parse::<i32>().unwrap();
                 assert!((187..=266).contains(&far), "{far}");
+            }
+        }
+    }
+
+    /// Цель над самой головой или прямо под лапами: стрелка встаёт над котиком или под ним. У бокового края она звала бы
+    /// не туда.
+    #[test]
+    fn a_goal_overhead_gets_its_arrow_overhead() {
+        for mut scene in screens() {
+            scene.now.card = Some(task(None));
+            let (hero, shape) = (scene.world.hero.position, scene.shape);
+            for down in [-1., 1.] {
+                let at = hero.offset(20., down * 3000.);
+                let Way { area, .. } = scene.way(at).unwrap();
+                let [x, y, wide, tall] = area;
+                let aside = x + wide / 2 - shape.size.0 / 2;
+                let away = f64::from(y + tall / 2 - shape.size.1 / 2) * down;
+                assert!(aside.abs() < 12 && away >= 40., "{shape:?}: {area:?}");
             }
         }
     }

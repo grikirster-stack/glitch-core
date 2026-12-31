@@ -699,6 +699,10 @@ fn a_homebody_needs_a_roof() {
     trip.world.bag.slots[2] = Stack::new(Item::STONE, 5);
     assert_eq!(trip.world.now(false).unwrap().paw, Some(Item::STONE));
     trip.world.bag.slots[7] = Stack::new(Item::LOG, 3);
+    // Что котик взял сам, из того и строит.
+    trip.world.bag.hold(Item::STONE);
+    assert_eq!(trip.world.now(false).unwrap().paw, Some(Item::STONE));
+    trip.world.bag.hold(Item::LOG);
     let Cell { x, y } = trip.world.land.den.unwrap().cell;
     for (i, x) in (x - 1..=x + 1).enumerate() {
         assert!(!trip.pal().is_friend, "крыша ещё не вся");

@@ -6,6 +6,7 @@ mod clipboard;
 mod files;
 mod icon;
 mod keys;
+mod narrator;
 mod pads;
 mod pulse;
 pub mod web;
@@ -19,7 +20,7 @@ use crate::desktop::{
 };
 use clipboard::Clipboard;
 use keys::{Layout, CTRL, SHIFT};
-use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
+use mur_episode::{narrator::voice::Voice, Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
 use std::{
     env, io,
@@ -58,6 +59,8 @@ struct Stage {
     hidden: bool,
     pads: Pads,
     requests: Requests,
+    /// Голос заводим, когда попросят читать в первый раз.
+    voice: Option<Voice>,
     package: Option<Receiver<News>>,
     choice: Option<files::Choice>,
 }
@@ -90,6 +93,7 @@ impl Stage {
             hidden: false,
             pads: Pads::default(),
             requests: Requests::default(),
+            voice: None,
             package: None,
             choice: None,
         })
@@ -249,6 +253,12 @@ impl Stage {
         }
         self.draw(client)?;
         let app = &mut client.app;
+        while let Some(order) = app.asks_voice() {
+            self.voice.get_or_insert_with(narrator::start).obey(order);
+        }
+        if let Some(voice) = &self.voice {
+            app.hear_voice(voice.report());
+        }
         if app.asks_quit() && app.close_requested()? {
             return Ok(true);
         }

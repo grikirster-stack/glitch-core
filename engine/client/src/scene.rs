@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aerial;
 mod aim;
+mod aloud;
 mod atom;
 mod bag;
 mod balls;
@@ -214,6 +215,8 @@ pub(crate) struct Scene {
     keys: Keymap,
     /// Громкость, от 0 до 3.
     sound: u8,
+    /// Настройка «Читать вслух». Без звука голос всё равно молчит.
+    reads_aloud: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -273,6 +276,7 @@ pub(crate) struct Scene {
     pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
+    aloud: aloud::Aloud,
     pause: Option<Pause>,
     /// Кнопка окна, которая ещё светится после нажатия.
     pressed: Option<Pressed>,
@@ -481,6 +485,7 @@ impl Scene {
             lang: Default::default(),
             keys: Keymap::default(),
             sound: 3,
+            reads_aloud: false,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -518,6 +523,7 @@ impl Scene {
             advisor: Advisor::default(),
             own_schemes: Vec::new(),
             paper: None,
+            aloud: Default::default(),
             pause: None,
             pressed: None,
             surprise: Surprise::default(),
@@ -1081,6 +1087,7 @@ impl Scene {
 
     /// Слова уже на языке экрана и с его кнопками: переводить и менять их второй раз нельзя.
     fn notify_shown(&mut self, text: &str, ink: Option<u32>) {
+        self.recite(text);
         self.notes
             .notify_with_ink(text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();
@@ -1273,7 +1280,8 @@ impl Scene {
         self.step_finale();
         self.step_answer();
         if self.is_still() {
-            return;
+            // Мир под итогом главы стоит, а сам итог можно и послушать.
+            return self.step_aloud();
         }
         self.step_grove();
         if self.editor.is_some() {
@@ -1316,6 +1324,7 @@ impl Scene {
         self.step_chat();
         self.step_board();
         self.step_clues();
+        self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

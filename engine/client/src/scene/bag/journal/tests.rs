@@ -583,6 +583,61 @@ fn the_diary_letters_and_notes_speak_every_language() {
     }
 }
 
+/// Просили читать вслух — открытая страница звучит сама, письмо — нотой своего автора, а приписка — голосом тени.
+#[test]
+fn an_open_page_is_read_aloud_and_the_next_one_starts_anew() {
+    use crate::{
+        narrator::{Line, Rank},
+        scene::{
+            aloud::{seat_tone, TWIN},
+            tests::live,
+        },
+    };
+    let mut pages = vec![Page::Chapter(0), Page::Chapter(1)];
+    pages.extend((0..PARTS).map(|part| Page::Letter { land: 2, part }));
+    let mut scene = reader(&pages, 0, Device::Keys);
+    let mut profile = Profile::read(&ConfigFile::default());
+    profile.aloud = true;
+    scene.obey(&profile);
+    let told = |scene: &mut Scene| -> Vec<Line> {
+        live(scene, 1.);
+        scene.take_aloud()
+    };
+    told(&mut scene);
+    scene.choose(Action::Journal);
+    let letter = told(&mut scene);
+    let is_whole = |lines: &[Line]| {
+        let (first, rest) = lines.split_first().unwrap();
+        first.rank == Rank::Page && rest.iter().all(|line| line.rank == Rank::Letter)
+    };
+    assert!(is_whole(&letter), "{letter:?}");
+    let tales = scene.world.tales();
+    let voiced = |text: String| letter.iter().find(|line| line.text == text).unwrap().tone;
+    for part in 0..PARTS {
+        assert_eq!(voiced(tales.letter_part(2, part).into()), seat_tone(2));
+    }
+    if let Some(twin) = tales.letter_twin(2) {
+        assert_eq!(voiced(twin.into()), TWIN);
+    }
+    assert_eq!(told(&mut scene), [], "второй раз не читает");
+
+    // Листают быстро: звучит та глава, на которой остановились.
+    scene.open_shelf(Shelf::Diary);
+    for row in [1, 0] {
+        live(&mut scene, 0.2);
+        scene.journal.as_mut().unwrap().row = Some(row);
+    }
+    let chapter = told(&mut scene);
+    assert!(is_whole(&chapter));
+    let words: Vec<_> = chapter.iter().map(|line| line.text.as_str()).collect();
+    let text = tales.chapters[0].text.split_whitespace();
+    assert!(words.contains(&text.collect::<Vec<_>>().join(" ").as_str()));
+    assert!(chapter.iter().all(|line| line.tone == 0));
+    // На полке с вещами слушать нечего.
+    scene.open_shelf(Shelf::Finds);
+    assert_eq!(told(&mut scene), []);
+}
+
 /// Журнал на каждом языке для вычитки: `MUR_FRAMES=папка cargo test journal_frames -- --ignored`.
 #[test]
 #[ignore = "пишет кадры на диск для глаз человека"]

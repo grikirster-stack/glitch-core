@@ -158,6 +158,36 @@ fn keys_open_the_window_walk_the_map_and_close_it() {
     assert!(trip.has(Place::Ryzh) && trip.scene().station.is_none());
 }
 
+/// Просили читать вслух: звучит и разговор, и что ответил прибор. О самом приборе второй раз не рассказывают.
+#[test]
+fn a_talk_and_an_answer_of_the_device_are_read_aloud() {
+    let mut trip = Trip::new("spoken", Hand::Keys);
+    trip.read_aloud();
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.listen();
+    trip.come(Place::Table);
+    trip.press(Action::Use);
+    let talk = trip.listen();
+    assert_eq!(talk.len(), 1, "{talk:?}");
+    assert_eq!(talk[0].tone, -4, "Бабушка говорит низко");
+    let told = |trip: &mut Trip| trip.scene().station_told().unwrap();
+    let start = told(&mut trip)[0].replace(['«', '»'], "");
+    assert_eq!(talk[0].text, start);
+
+    trip.skip_to(1, &[Place::Table, Place::Shutter, Place::Puddle]);
+    trip.come(Place::Roof);
+    trip.press(Action::Use);
+    let about = trip.listen();
+    assert!(about.len() == 1 && about[0].tone == 0, "{about:?}");
+    trip.press(Action::Enter);
+    let answer = trip.listen();
+    let [_, note] = told(&mut trip);
+    assert!(!note.is_empty() && answer.len() == 1, "{note}: {answer:?}");
+    assert_ne!(answer, about);
+    trip.press(Action::Left);
+    assert_eq!(trip.listen(), [], "шаг по карте — ещё не ответ");
+}
+
 /// Полосу открывает и закрывает одна и та же E: «Понятно!» — и дело сделано.
 #[test]
 fn the_key_that_opens_a_strip_presses_its_button() {

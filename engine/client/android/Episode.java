@@ -102,6 +102,8 @@ public final class Episode extends Activity {
     private static native void packageArrived(int bytes);
     private static native void packageReady(boolean done);
     private static native boolean asksRestart();
+    private static native String asksVoice();
+    private static native void hearVoice(boolean busy, boolean missing);
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -116,6 +118,8 @@ public final class Episode extends Activity {
 
     private GameView game;
     private Speaker speaker;
+    // Заводим, когда игра в первый раз просит прочесть вслух.
+    private Narrator narrator;
     // «Кто рядом играет?» друг спрашивает у всей сети сразу. Без этого разрешения часть телефонов
     // такие вопросы до игры не пускает, и мир на телефоне друзьям не виден.
     private WifiManager.MulticastLock hearing;
@@ -304,6 +308,15 @@ public final class Episode extends Activity {
             long at = Long.parseLong(part[1]) * 1000, soon = hurry();
             Bell.ring(this, soon == 0 ? at : System.currentTimeMillis() + soon, part[2], part[3], part[4]);
         }
+    }
+
+    // Чтение вслух: передать голосу всё, о чём просит игра, и рассказать ей, говорит ли он.
+    private void narrate() {
+        for (String order; (order = asksVoice()) != null; ) {
+            if (narrator == null) narrator = new Narrator(getApplicationContext());
+            narrator.obey(order);
+        }
+        if (narrator != null) hearVoice(narrator.busy(), narrator.missing());
     }
 
     // С Android 13 уведомления показывает только та игра, которой их разрешили. Спрашиваем, когда игрок сам включил зов.
@@ -537,6 +550,7 @@ public final class Episode extends Activity {
             speaker.on = false;
             speaker = null;
         }
+        if (narrator != null) narrator.obey("hush");
         if (game != null) {
             game.running = false;
             String error = pause();
@@ -554,6 +568,11 @@ public final class Episode extends Activity {
     @Override protected void onStop() {
         super.onStop();
         if (game != null) Log.i(TAG, "STOP " + summary());
+    }
+
+    @Override protected void onDestroy() {
+        if (narrator != null) narrator.close();
+        super.onDestroy();
     }
 
     // Звук живёт в своём потоке: рисунок кадра его не задерживает. На паузе он замолкает.
@@ -713,6 +732,7 @@ public final class Episode extends Activity {
             if (wanted != null) renew(wanted);
             if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
+            narrate();
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());
             postInvalidateOnAnimation();

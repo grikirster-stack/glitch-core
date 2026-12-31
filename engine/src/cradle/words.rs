@@ -73,10 +73,24 @@ pub fn grows(place: &Word) -> String {
     format!("Имя прочитано: {shape} «{name}»! Смотри, как тут всё растёт!")
 }
 
-/// Такое имя тут уже носят.
-pub fn taken(name: &str) -> String {
-    format!("«{name}» тут уже есть. Поставь на камень другие кубики!")
+/// Имя из стольких кубиков уже носит вот это место.
+pub fn taken(place: &Word, laid: usize) -> String {
+    let why = namesake(place);
+    if laid < 3 {
+        format!("{why}. Поставь третий кубик, с другим голосом!")
+    } else {
+        format!("{why}. Сломай один кубик и поставь другой!")
+    }
 }
+
+/// Кто его носит.
+pub fn namesake(place: &Word) -> String {
+    let (shape, name) = (place.shape.name().to_lowercase(), title(&place.notes));
+    format!("Тут уже есть {shape} «{name}»")
+}
+
+/// Последнее место без имени выросло.
+pub const WHOLE: &str = "Слышишь? Это поёт весь новый мир: теперь тут у всего есть имя!";
 
 #[cfg(test)]
 mod tests {
@@ -97,13 +111,16 @@ mod tests {
             .iter()
             .flat_map(|place| [true, false].map(|side| points(place, side)));
         let grown = places.iter().map(grows);
-        let plain = [LANDED, BACK, ENDLESS, INVITES, NO_ROOM];
+        let taken = places
+            .iter()
+            .flat_map(|place| [2, 3].map(|laid| taken(place, laid)));
+        let plain = [LANDED, BACK, ENDLESS, INVITES, NO_ROOM, WHOLE];
         let plain = plain
             .into_iter()
             .chain(MEMORIES)
             .chain(NAMELESS)
             .chain(COMPLETE);
-        let plain = plain.map(String::from).chain([taken("Мур-ви")]);
+        let plain = plain.map(String::from).chain(taken);
         gifts.chain(points).chain(grown).chain(plain).collect()
     }
 

@@ -7,6 +7,7 @@ mod save_as;
 
 use super::*;
 use crate::{
+    narrator::{Order, Report},
     scene::{paint::Gallery, tests::terrace, Press},
     screen::{Frame, Screen},
     tr::Lang,
@@ -281,8 +282,11 @@ fn calm_can_override_the_godot_profile_in_both_directions() {
     player.push(PadButton::Start);
     for button in [Button::Turn(Page::Settings), Button::Calm] {
         let sheet = player.scene().pause_sheet();
-        let row = sheet.buttons.iter().position(|b| b.0 == button).unwrap();
-        for _ in 0..row {
+        let at = sheet.buttons.iter().position(|b| b.0 == button).unwrap();
+        // «Звук» и «Вслух» стоят в одном ряду.
+        let mut rows: Vec<_> = sheet.buttons[..at].iter().map(|b| b.1 .1).collect();
+        rows.dedup();
+        for _ in rows {
             player.push(PadButton::Down);
         }
         player.push(PadButton::A);
@@ -719,6 +723,76 @@ fn a_problem_report_names_the_build_and_the_world_but_not_the_player() {
     // Отчёт не мешает коду для друга: его ответ — прежний.
     player.app.shared(false);
     assert!(player.told().starts_with("Не скопировалось"));
+}
+
+/// «Читать вслух» здоровается сразу, помнит выбор и честно говорит, почему молчит.
+#[test]
+fn reading_aloud_greets_the_player_and_admits_why_it_is_silent() {
+    fn orders(player: &mut Player) -> Vec<Order> {
+        player.app.advance(17);
+        std::iter::from_fn(|| player.app.asks_voice()).collect()
+    }
+    fn hear(player: &mut Player, is_busy: bool, is_missing: bool) {
+        player.app.hear_voice(Report {
+            is_busy,
+            is_missing,
+        });
+    }
+    let mut player = Player::start("aloud", Device::Touch);
+    assert!(player.app.back());
+    player.click("Настройки");
+    assert_eq!(orders(&mut player), [], "без просьбы не читает");
+    player.click("Вслух: нет");
+    let told = orders(&mut player);
+    let [Order::Say(speech)] = &told[..] else {
+        panic!("{told:?}");
+    };
+    assert_eq!(speech.text, "Мяу! Теперь я читаю вслух.");
+    assert_eq!((speech.lang, speech.loud), ("ru", 100));
+    assert!(App::open(&player.dir).unwrap().profile.aloud);
+    // Под голос звуки игры отходят на ступень, а самые тихие остаются.
+    let level = |player: &mut Player, sound: u8| {
+        player.app.profile.sound = sound;
+        player.app.loudness()
+    };
+    assert_eq!(
+        [3, 2, 1, 0].map(|sound| level(&mut player, sound)),
+        [2, 1, 1, 0]
+    );
+    player.app.profile.sound = 3;
+
+    // Окно закрыли — то, что в нём звучало, дослушивать незачем.
+    hear(&mut player, true, false);
+    assert!(player.app.back() && player.app.back());
+    assert_eq!(player.page(), None);
+    assert_eq!(orders(&mut player), [Order::Hush]);
+    assert_eq!(player.app.loudness(), 3);
+
+    // Русского голоса в телефоне нет. Включили ещё раз — вдруг его уже поставили.
+    assert!(player.app.back());
+    player.click("Настройки");
+    for _ in 0..2 {
+        hear(&mut player, false, false);
+        player.click("Вслух: да");
+        player.click("Вслух: нет");
+        assert!(!orders(&mut player).is_empty());
+        assert_eq!(player.told(), "");
+        hear(&mut player, false, true);
+        assert_eq!(
+            player.told(),
+            "На этом устройстве нет голоса для твоего языка"
+        );
+    }
+
+    // Без звука молчит и голос.
+    for _ in 0..3 {
+        player.click("Звук");
+    }
+    player.click("Вслух: да");
+    orders(&mut player);
+    player.click("Вслух: нет");
+    assert_eq!(player.told(), "Звук выключен, и голос молчит");
+    assert_eq!(orders(&mut player), []);
 }
 
 /// Надписи и кнопки внутри окна и не налезают друг на друга.

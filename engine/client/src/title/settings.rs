@@ -47,14 +47,15 @@ const GAP: i32 = 6;
 /// Поля у названия и у значения.
 const PAD: i32 = 8;
 const BACK: Rect = (450, 312, 160, 34);
-/// Нижний ряд, рядом с «Назад»: пятой паре настроек места нет. На телефоне здесь «Звать на телефон», как и в игре на
-/// Godot, а с клавиатурой — «Ступеньки».
-const LOW: Rect = (30, 312, 410, TALL);
+/// Нижний ряд, рядом с «Назад»: пятой паре настроек во всю ширину места нет. Слева «Читать вслух», а справа на телефоне
+/// «Звать на телефон», как и в игре на Godot, с клавиатурой — «Ступеньки».
+const LOW: [Rect; 2] = [(30, 312, 202, TALL), (238, 312, 202, TALL)];
 
 /// Что настраивают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     Sound,
+    Aloud,
     Calm,
     Fatigue,
     Marks,
@@ -71,8 +72,8 @@ use Spot::*;
 impl Spot {
     /// Все настройки, без «Назад».
     #[cfg(test)]
-    pub const ALL: [Self; 10] = [
-        Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
+    pub const ALL: [Self; 11] = [
+        Sound, Aloud, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
     ];
 }
 
@@ -165,6 +166,7 @@ impl Page {
         let yes = |on: bool| if on { "да" } else { "нет" };
         match spot {
             Sound => format!("Звук: {}", LOUDNESS[usize::from(profile.sound.min(3))]),
+            Aloud => format!("Читать вслух: {}", yes(profile.aloud)),
             Calm => format!("Меньше глитча и мерцания: {}", yes(profile.less_glitch)),
             Fatigue => format!("Усталость и сон: {}", yes(profile.fatigue)),
             Marks => format!("Знаки цвета на лучах: {}", yes(profile.color_marks)),
@@ -182,14 +184,15 @@ impl Page {
     fn note(spot: Spot) -> &'static str {
         match spot {
             Sound => "Громко, средне, тихо или без звука — для всей игры.",
+            Aloud => "Письма, облачка и карточку читает голос устройства.",
             Calm => "Без экранных глитч-эффектов; тени не мерцают",
             Fatigue => "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.",
             Hotbar => "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.",
             Chat => "Для взрослого: что ребёнок видит и пишет в игре по сети. Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».",
             Rentals => "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер.",
-            Steps => "Котик сам заходит на ступеньку в одну клетку — или только прыжком.",
+            Steps => "На ступеньку котик заходит сам или только прыжком.",
             Wheel => "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет",
-            Calls => "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера.",
+            Calls => "Позовёт раз в день, если хозяйство встало без тебя.",
             Marks | Back => "",
         }
     }
@@ -240,7 +243,8 @@ impl Page {
         } else {
             self.calls.map(|_| Calls)
         };
-        cells.extend(low.map(|spot| cell(spot, LOW)));
+        let low = [Some(Aloud), low].into_iter().zip(LOW);
+        cells.extend(low.filter_map(|(spot, rect)| Some(cell(spot?, rect))));
         cells.push(cell(Back, BACK));
         cells
     }
@@ -264,6 +268,7 @@ impl Page {
                 let next = profile.sound.min(3).checked_sub(1).unwrap_or(3);
                 set("sound", Variant::Int(next.into()))
             }
+            Aloud => set("aloud", Variant::Bool(!profile.aloud)),
             Calm => set("less_glitch", Variant::Bool(!profile.less_glitch)),
             Fatigue => set("fatigue", Variant::Bool(!profile.fatigue)),
             Marks => set("color_marks", Variant::Bool(!profile.color_marks)),
@@ -321,7 +326,8 @@ impl Page {
                 let (side, ahead) = if across == 0 {
                     ((u - x).abs(), (v - y).abs())
                 } else {
-                    ((v - y).abs(), (u - x).abs())
+                    // Вбок рамка идёт по своему ряду, хотя в соседнем кнопка может стоять ближе.
+                    (4 * (v - y).abs(), (u - x).abs())
                 };
                 ahead + 2 * side
             });
@@ -395,7 +401,7 @@ mod tests {
                     let calls = (device == Device::Touch).then_some(on);
                     let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    assert_eq!(cells.len(), 10, "{code} {device:?}");
+                    assert_eq!(cells.len(), 11, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
                         let words = &cell.label;
@@ -407,7 +413,7 @@ mod tests {
                             assert!(code == "ru" || !russian(words), "{code}: {words}");
                         }
                         let low = y + tall + 4 + cell.note.len() as i32 * LINE;
-                        let is_low = cell.spot == Back || cell.rect == LOW;
+                        let is_low = cell.spot == Back || LOW.contains(&cell.rect);
                         let most = if is_low { HEIGHT as i32 } else { BOTTOM };
                         assert!(low <= most, "{code}: {:?} до {low}", cell.spot);
                         for other in &cells[i + 1..] {
@@ -455,9 +461,8 @@ mod tests {
                 Action::Down,
                 Action::Left,
                 Action::Down,
-                Action::Up,
                 Action::Right,
-                Action::Down,
+                Action::Right,
             ] {
                 assert_eq!(page.key(action, &profile), None);
                 seen.push(page.focus);
