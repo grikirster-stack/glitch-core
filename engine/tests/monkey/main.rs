@@ -735,8 +735,11 @@ impl Monkey {
         let said = self.host.take_turn(&turn);
         let heard = self.guest.take_turn(&turn);
         assert_eq!(said, heard, "дела кончились по-разному");
-        // Дело этого же шага могло унести вещь из рюкзака: под курсор, на землю, в сундук.
-        let is_quiet = turn.crossings.is_empty() && turn.deeds.is_empty();
+        // Этот же шаг мог унести вещь из рюкзака: под курсор, на землю, в сундук или в стену.
+        let is_idle = |input: &Input| !input.hands.place && !input.touch;
+        let is_quiet = turn.crossings.is_empty()
+            && turn.deeds.is_empty()
+            && turn.inputs.iter().all(is_idle);
         if self.host.land.biome != land && is_quiet {
             // Стопка из-под курсора ложится в рюкзак, а в полном рюкзаке ей не место.
             let packed = packed.expect("край меняется только в полёте");

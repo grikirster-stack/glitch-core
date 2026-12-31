@@ -88,6 +88,8 @@ pub struct Profile {
     pub keys: Keymap,
     /// Код языка. Пусто — не выбирали.
     pub language: String,
+    /// Сколько строк страницы «Что нового» игрок уже видел. Пусто — ни разу её не открывал. У версии на Godot такой нет.
+    pub news: Option<i64>,
     /// Ноль — зум не меняли.
     pub zoom: f64,
 
@@ -299,6 +301,7 @@ impl Profile {
                 .chars()
                 .take(8)
                 .collect(),
+            news: int("ui", "news"),
             zoom: number("view", "zoom").unwrap_or(0.0),
 
             fish: int("wallet", "fish").unwrap_or(0).max(0),
