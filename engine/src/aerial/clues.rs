@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{afar::ROUND, lore::LETTER_COUNT};
 
-pub use art::{Corkboard, Easel, Yarn, BOARD, PINS};
+pub use art::{Corkboard, Easel, Yarn, BOARD, EASEL_TOP, PINS};
 
 /// Снимков на доске столько же, сколько писем.
 pub const SHOTS: usize = LETTER_COUNT as usize;

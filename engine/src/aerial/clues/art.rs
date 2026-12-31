@@ -78,6 +78,8 @@ const WIDER: f64 = 1.5;
 /// Снимок прилетает за столько секунд, а потом за столько же к нему тянут нитку.
 const LANDS_IN: f64 = 0.35;
 const PULLS: f64 = 0.7;
+/// Верх маленькой доски вместе с контуром над землёй: выше неё встают облачка.
+pub const EASEL_TOP: f64 = (LEGS + HIGH + 1.0) as f64;
 /// Клубок спрыгивает с доски и катится, столько точек в секунду, и столько секунд его видно.
 const FALLS: f64 = 0.5;
 const SPEED: f64 = 34.0;
@@ -382,8 +384,10 @@ fn ball(canvas: &mut Canvas, radius: f64, spin: f64) {
     for y in -half..half {
         canvas.rect(row(y), THREAD[1]);
     }
+    // Нитки: две дуги крутятся вместе с клубком. На маленьком хватит блика и тени.
+    let threads = if radius > 3.0 { -4..=4 } else { 0..=0 };
     for (turn, tint) in [(0.0, THREAD[2]), (0.5, THREAD[0])] {
-        for i in -4..=4 {
+        for i in threads.clone() {
             let along = f64::from(i) * 0.24;
             let angle = spin + turn * PI + along;
             let reach = radius * (0.66 - 0.22 * cos(along * 2.2));

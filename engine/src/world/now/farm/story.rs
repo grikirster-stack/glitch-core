@@ -314,12 +314,11 @@ impl GameWorld {
         Some(step("Прочитай терминал", Item::GARLAND, at, done, detail))
     }
 
-    /// Письмо сложено, а Кир его ещё не видел: у антенны ждёт доска улик. Каждый снимок — новый шаг.
+    /// Письмо сложено, а Кир его ещё не видел: у антенны ждёт доска улик. Каждый снимок — новый шаг. Пока радисты
+    /// говорят или показывают сказку, звать к ним незачем.
     fn clues_step(&self) -> Option<Step> {
-        let site = self
-            .aerial
-            .site
-            .filter(|_| self.theater_round().is_none())?;
+        let is_busy = self.aerial.talks() || self.theater_round().is_some();
+        let site = self.aerial.site.filter(|_| !is_busy)?;
         self.waiting_clue()?;
         let at = site.seat(Voice::Kir);
         let detail = "Кир ведёт дело «Кто стучит?»: на доске не хватает улики";
