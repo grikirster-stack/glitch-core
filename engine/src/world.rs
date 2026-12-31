@@ -93,6 +93,7 @@ mod spell;
 mod splash;
 mod star;
 mod statue;
+pub mod stretch;
 mod talk;
 mod terminal;
 mod theater;
@@ -564,6 +565,8 @@ pub struct GameWorld {
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     new_year: newyear::NewYear,
+    /// Как под этим краем спит Мурра.
+    pub murra: stretch::Murra,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
@@ -1209,6 +1212,7 @@ impl GameWorld {
             cradle: None,
             echo: Echo::default(),
             new_year: Default::default(),
+            murra: Default::default(),
             is_idle: false,
             bell_only: false,
             citizens,
@@ -1670,6 +1674,7 @@ impl GameWorld {
         self.hold_signal();
         self.step_seven();
         self.step_new_year();
+        self.step_murra();
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);

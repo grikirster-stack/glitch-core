@@ -78,7 +78,6 @@ impl Petals {
         eye: Vec2,
         dt: f64,
     ) {
-        use PlantKind::*;
         // Удары происходят при рубке до Plant._process. Сбор замечаем по убыли плодов.
         for _ in 0..plant.strikes.wrapping_sub(self.strikes) {
             self.shake(flora, plant, biome);
@@ -94,24 +93,15 @@ impl Petals {
         }
         self.fruit = plant.fruit;
 
-        let kind = plant.kind;
-        let dna = if plant.dna == 0 {
-            0
-        } else {
-            dna::clean(plant.dna)
-        };
-        let tree = Tree::variant(kind, self.number, biome);
-        let sheds = match kind {
-            Sakura | Spruce | Mushroom => true,
-            Apple => dna != 0 || tree == Tree::AppleAutumn,
-            Rubber => dna != 0,
-            _ => false,
-        };
-        if !sheds || !plant.is_grown(seconds) {
+        let Some((tree, dna)) = self.crown(plant, biome, seconds) else {
             self.falling.clear();
             return;
-        }
-        let rate = if kind == Sakura { 3. } else { 1.6 };
+        };
+        let rate = if plant.kind == PlantKind::Sakura {
+            3.
+        } else {
+            1.6
+        };
         // Даже под полной кроной Godot берёт следующее случайное число.
         if self.rng.chance(dt * rate) && self.falling.len() < 24 {
             self.spawn(flora, tree, dna, false);
@@ -122,6 +112,31 @@ impl Petals {
             p.x += (sin(self.time * 2. + p.phase) * 10. + drift) * dt;
             p.y < 0.
         });
+    }
+
+    /// Крона, с которой сыплются лепестки, листья, хвоя или споры, и её окрас. `None` — с этой ничего не падает.
+    fn crown(&self, plant: &Plant, biome: Biome, seconds: f64) -> Option<(Tree, i64)> {
+        use PlantKind::*;
+        let dna = if plant.dna == 0 {
+            0
+        } else {
+            dna::clean(plant.dna)
+        };
+        let tree = Tree::variant(plant.kind, self.number, biome);
+        let sheds = match plant.kind {
+            Sakura | Spruce | Mushroom => true,
+            Apple => dna != 0 || tree == Tree::AppleAutumn,
+            Rubber => dna != 0,
+            _ => false,
+        };
+        (sheds && plant.is_grown(seconds)).then_some((tree, dna))
+    }
+
+    /// Дерево поклонилось: всё, что с него падает, сыплется разом.
+    pub fn shed(&mut self, flora: &Flora, plant: &Plant, biome: Biome, seconds: f64) {
+        if let Some((tree, dna)) = self.crown(plant, biome, seconds) {
+            self.spawn(flora, tree, dna, true);
+        }
     }
 
     fn spawn(&mut self, flora: &Flora, tree: Tree, dna: i64, burst: bool) {
