@@ -8,6 +8,7 @@ use crate::{
     echo::{chant::Chant, song::title, song::Shape},
     math::Vec2,
     state::State,
+    worldgen::Cell,
 };
 use alloc::format;
 
@@ -94,7 +95,7 @@ impl GameWorld {
         let is_seen = self.singer.dream >= stage || !self.clock.is_night();
         let hero = self.hero.position;
         let (x, y) = cell_of(hero);
-        let is_deep = y - self.land.grass(x) > DEEP;
+        let is_deep = self.is_in_mine(Cell { x, y }, DEEP);
         if is_seen
             || self.rainbow.concert.is_some()
             || self.is_choir_busy()

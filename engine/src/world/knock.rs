@@ -42,6 +42,8 @@ use core::mem::{replace, take};
 const CALLS: i64 = 3;
 /// Котик глубже стольких клеток под травой колокольчика не слышит: стук подождёт.
 const DEEP: i32 = 6;
+/// Шахта это или широкая яма, видно по стольким столбцам с каждой стороны.
+const PIT: i32 = 4;
 /// Глава дневника об этом стуке, «Звоночки». Её терминал стоит в лагере.
 const DIARY: Page = Page::Chapter(1);
 const TICK: f64 = 0.5;
@@ -59,6 +61,8 @@ const HUSHED: (f64, f64) = (1.5, 4.0);
 const BURST: f64 = 0.2;
 /// До рассвета меньше стольких секунд — в первый раз уже не стучат: ответить котик не успеет.
 const LATE: f64 = 40.0;
+/// Ближе стольких точек к двери домика земля не светится: котик вошёл бы в гости, вместо того чтобы постучать.
+const DOORSTEP: f64 = 44.0;
 
 const FIRST: &str =
     "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!";
@@ -438,7 +442,18 @@ impl GameWorld {
     /// Котик в шахте или погиб: колокольчика ему не слышно.
     pub(super) fn is_far_below(&self, hero: &Hero) -> bool {
         let (x, y) = cell_of(hero.position);
-        hero.is_dead() || y - self.land.grass(x) > DEEP
+        hero.is_dead() || self.is_in_mine(Cell { x, y }, DEEP)
+    }
+
+    /// Глубже ли эта клетка стольких под травой, и земля ли над ней. Широкая яма под небом — не шахта: котик срыл холм под
+    /// двор и живёт там наверху. В Godot глубину мерили от травы, какой её застали в первый день.
+    pub(super) fn is_in_mine(&self, Cell { x, y }: Cell, deep: i32) -> bool {
+        let is_buried = |x: &i32| {
+            let mut above = (0..y - deep).rev();
+            above.any(|y| self.cells.solid(self.cells.tile(*x, y)))
+        };
+        let around = (x - PIT..=x + PIT).filter(is_buried);
+        y - self.land.grass(x) > deep && (self.bell_only || around.count() > PIT as usize)
     }
 
     /// За компьютером никого. В игре с друзьями этого не узнать, и стук не ждёт.
@@ -639,12 +654,13 @@ impl GameWorld {
         cells.into_iter().find(|&cell| self.takes_knock(cell))
     }
 
-    /// Можно ли постучать по земле в этой клетке: в ней ничего не стоит и не растёт, а под ней твердь.
+    /// Можно ли постучать по земле в этой клетке: в ней ничего не стоит и не растёт, под ней твердь, а рядом нет двери.
     fn takes_knock(&self, cell: Cell) -> bool {
         let Cell { x, y } = cell;
         self.is_free(cell, (0, 0))
             && self.cells.solid(self.cells.tile(x, y + 1))
             && !self.is_shaded(cell)
+            && !self.is_by_door(cell, DOORSTEP)
     }
 
     /// Стоит ли в этой клетке то, что не постройка и не блок: дерево, куст, указатель, терминал. За ними не разглядеть

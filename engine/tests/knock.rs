@@ -288,6 +288,39 @@ fn the_call_waits_until_somebody_can_hear_it() {
     assert_eq!(workshop.knock.stage, Stage::Quiet);
 }
 
+/// Котик срыл холм под двор: до прежней травы высоко, а над ним небо. Стучат ему, как всем, и отвечает он там же. А в
+/// узком колодце той же глубины тихо.
+#[test]
+fn a_yard_dug_into_a_hill_is_not_a_mine() {
+    const DOWN: i32 = 12;
+    let dig = |evening: &mut Evening, side: i32| {
+        evening.go_far();
+        let Cell { x, y } = evening.beside(0, 1);
+        for column in x - side..=x + side {
+            (0..y + DOWN).for_each(|row| evening.world.set_tile(column, row, Tile::AIR.0));
+            evening.world.set_tile(column, y + DOWN, Tile::STONE.0);
+        }
+        evening.world.hero.teleport(center((x, y + DOWN - 1)));
+        evening.live(3.);
+    };
+    let mut yard = Evening::new();
+    dig(&mut yard, 9);
+    assert!(yard.has("Под лапами кто-то стучит"), "{:?}", yard.said);
+    let spot = yard.world.knock_spot().expect("и земля светится");
+    assert_eq!(yard.deed(spot), Some(Deed::Knock));
+    let card = yard.world.now(false).unwrap();
+    assert_eq!(card.text, "Ответь на стук");
+
+    let mut shaft = Evening::new();
+    dig(&mut shaft, 1);
+    assert!(shaft.heard.is_empty(), "в колодце не слышно");
+    // В Godot глубину мерили только от травы.
+    let mut godot = Evening::new();
+    godot.world.bell_only = true;
+    dig(&mut godot, 9);
+    assert!(godot.heard.is_empty());
+}
+
 #[test]
 fn it_calls_with_words_three_evenings_and_once_more_after_loading() {
     let mut evening = Evening::new();
@@ -588,6 +621,34 @@ fn the_ground_never_glows_behind_a_tree() {
 
 /// Рядом свой дом: сундук, житель, грядка. Пока ждут ответа, E достаётся тому, что ближе, а потом — сперва
 /// всему остальному.
+/// У двери домика E зовёт в гости. Стоит котик на пороге — земля светится в стороне, и постучать можно.
+#[test]
+fn the_ground_never_glows_at_a_door() {
+    let mut evening = Evening::in_land(Biome::Snow);
+    let houses = evening.world.land.houses.len();
+    assert!(houses > 0);
+    let mut seen = 0;
+    for house in 0..houses {
+        let lot = &evening.world.land.houses[house];
+        let door = Vec2::new(
+            f64::from(lot.cell.x * 16) + lot.house.door + 11.,
+            f64::from(lot.cell.y * 16 - 11),
+        );
+        evening.world.knock = Default::default();
+        evening.world.hero.teleport(door);
+        evening.next_evening();
+        let Some(spot) = evening.world.knock_spot() else {
+            continue;
+        };
+        seen += 1;
+        let at = center((spot.x, spot.y));
+        assert!(at.distance_to(door) > 40., "дом {house}: {spot:?}");
+        evening.world.hero.teleport(at.offset(0., -3.));
+        assert_eq!(evening.deed(spot), Some(Deed::Knock), "дом {house}");
+    }
+    assert!(seen > 0, "хотя бы у одного дома есть где постучать");
+}
+
 #[test]
 fn the_glowing_ground_shares_the_key_with_things_around() {
     let mut evening = Evening::new();

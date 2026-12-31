@@ -4,7 +4,7 @@ use mur_glitch_core::{
     afar::Name,
     catalog::{
         balance::{DUSK_START, NIGHT_START},
-        Item,
+        Item, Machine,
     },
     daily::Date,
     echo::song::{Shape, Song, SCALE},
@@ -15,6 +15,7 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::Biome,
     world::{petal, GameWorld, KnockStage, Player, StarPhase, STEP},
+    worldgen::Cell,
 };
 
 const PLAYER: Player = Player {
@@ -230,7 +231,9 @@ fn the_paw_asks_for_a_petal_a_colour_and_a_deed() {
     assert!(world.echo.shore.is_some());
     // Цветок раскрылся. Дневник и Бабушка Мурлыка подождут, но со страницы не пропадут.
     assert_eq!(asks(&world, KNOCK).unwrap(), "Прочитай терминал");
-    assert_eq!(asks(&world, PAW).unwrap(), "Вырасти цветок света");
+    assert_eq!(asks(&world, PAW).unwrap(), "Сделай новый росток света");
+    world.bag.slots[0] = Stack::new(Item::LIGHT_BUD, 1);
+    assert_eq!(asks(&world, PAW).unwrap(), "Посади росток света");
     world.bag.slots[0] = Stack::new(petal(SCALE[1]), 1);
     assert_eq!(asks(&world, PAW).unwrap(), "Отнеси лепесток к озеру");
 
@@ -241,6 +244,13 @@ fn the_paw_asks_for_a_petal_a_colour_and_a_deed() {
     world.echo.song.remember(Shape::Lake);
     assert_eq!(asks(&world, VOICES).unwrap(), "Отнеси лепесток к озеру");
     world.bag.slots[0] = Stack::EMPTY;
+    assert_eq!(asks(&world, VOICES).unwrap(), "Сделай новый росток света");
+    let camp = world.land.camp;
+    let planted = (camp.x + 14..camp.x + 60).any(|x| {
+        let y = i32::from(world.land.surface[x as usize]) - 1;
+        world.build(Machine::LightBud, Cell { x, y }).is_ok()
+    });
+    assert!(planted);
     assert_eq!(asks(&world, VOICES).unwrap(), "Вырасти цветок нового цвета");
     assert!(detail(&world, VOICES).ends_with("горелка с медной рудой"));
     world.echo.song = song(6);

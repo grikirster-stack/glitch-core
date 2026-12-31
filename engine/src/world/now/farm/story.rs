@@ -45,6 +45,8 @@ const ASIDE: i32 = 2;
 const KEEPS: i32 = 16;
 /// Рядом с вентиляцией не сажают: оттуда лезут тени.
 const VENT: i32 = 6;
+/// Ближе стольких точек к двери домика росток не сажают: котик заходил бы в гости, вместо того чтобы сорвать лепестки.
+const PORCH: f64 = 68.0;
 /// Где ставить горелку, клетки от ростка: через одну слева, потом вплотную, а нет места — справа. Новая горелка
 /// светит вправо, и луч попадает в росток сам.
 const LAMPS: [i32; 6] = [-2, -1, -3, 2, 1, 3];
@@ -58,6 +60,7 @@ const WHO_KNOCKS: [u8; 2] = [5, 6];
 const IN_ROW: &str = "Луч идёт прямо или наискосок — поставь её в один ряд с ростком";
 const SHOWN: &str = "Рамка показывает место: оттуда луч сам попадёт в росток";
 const GROWS: &str = "Луч горелки растит росток света";
+const KEEP: &str = "Возьми их с собой: в другом краю, у озера, их кто-то ждёт";
 
 /// К какой части истории ведёт шаг. Счёт [зовов](Tale) у каждой свой: на «ответь» не уйдут зовы к подарку и
 /// ростку.
@@ -236,13 +239,20 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ
 
-    /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде.
+    /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде. А где воды нет — взять их с
+    /// собой: туда, где озеро есть, котик прилетит уже с подарком. В Godot цветок так и оставался в том краю.
     fn paw_step(&self) -> Option<Step> {
-        if !self.has_paw() || self.echo.song.color != 0 {
-            return None;
-        }
+        let is_far = || {
+            let has_none = self.echo.shore.is_none() && any_petal(&self.bag) == 0;
+            has_none && self.has_bloomed() && self.has_saga() && !self.bell_only
+        };
         let show = "Из воды тянется лапа: покажи ей цвет";
-        let words = [show, "Цветок раскрылся: нажми E", show];
+        let words = match self.has_paw() {
+            _ if self.echo.song.color != 0 => return None,
+            true => [show, "Цветок раскрылся: нажми E", show],
+            false if is_far() => [KEEP; 3],
+            false => return None,
+        };
         let petals: Vec<Item> = (1..=RAINBOW).map(petal).collect();
         let step = self.petal_step(any_petal(&self.bag), &petals, 70, words)?;
         Some(step.titled(PAW))
@@ -487,7 +497,7 @@ impl GameWorld {
     }
 
     /// Встанет ли росток на верхнюю землю в этой клетке, а горелка — сбоку от него, на стороне `side`. Место открытое:
-    /// ни дерева, ни указателя, ни радистов, ни забора Большого дерева, а вентиляция далеко.
+    /// ни дерева, ни указателя, ни радистов, ни забора Большого дерева, а вентиляция и двери домиков далеко.
     fn takes_bud(&self, site: Cell, side: i32) -> bool {
         let yard = worldgen::yard::area(self.land.camp);
         let is_in_yard = |x: i32| self.land.has_yard && (yard.x..yard.x + yard.w).contains(&x);
@@ -496,6 +506,7 @@ impl GameWorld {
                 && !is_in_yard(cell.x)
                 && !self.is_shaded(cell)
                 && !self.is_by_aerial(cell)
+                && !self.is_by_door(cell, PORCH)
         };
         let has_row = || {
             (1..=SITE.1).all(|step| {
