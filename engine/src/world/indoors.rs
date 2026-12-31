@@ -180,7 +180,10 @@ impl GameWorld {
                 let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
                 building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some()) || is_far
             }
-            _ => is_far,
+            Deed::Dismantle => is_far,
+            // Горелки для дуг стоят в двух шагах от котолёта: показали на горелку — ей и E. В Godot котик, который стоял
+            // у дверцы, вместо этого садился в котолёт.
+            _ => is_far || !self.bell_only && aim == target.cell,
         };
         let Some(Target { cell, .. }) = thing.filter(is_rival) else {
             return Some(hatch);

@@ -376,6 +376,28 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 # Помощь световой мастерской: подпись карточки «Шаг 3/7 · Световая мастерская».
 Световая мастерская	Light workshop	Taller de luz	Oficina de luz	Bengkel cahaya	Işık atölyesi
 Шаг	Step	Paso	Passo	Langkah	Adım
+Сделай панель	Craft a panel	Haz un panel	Faça um painel	Buat panel	Panel yap
+Сделай дверь	Craft a door	Haz una puerta	Faça uma porta	Buat pintu	Kapı yap
+Тапни рамку — котик поставит сам	Tap the frame: the kitty will place it	Toca el marco: el gatito lo pondrá	Toque na moldura: o gatinho coloca	Ketuk bingkainya: si kucing yang pasang	Çerçeveye dokun: kedicik koyar
+Щёлкни рамку правой кнопкой мыши	Right-click the frame	Haz clic derecho en el marco	Clique com o botão direito na moldura	Klik kanan bingkainya	Çerçeveye sağ tıkla
+Наведи на рамку и жми LT	Aim at the frame and press LT	Apunta al marco y pulsa LT	Mire na moldura e aperte LT	Arahkan ke bingkai dan tekan LT	Çerçeveye nişan al ve LT'ye bas
+Над грядкой, под открытым небом	Above the bed, under open sky	Encima del lecho, a cielo abierto	Acima do canteiro, a céu aberto	Di atas bedeng, di bawah langit terbuka	Tarhın üstünde, açık gök altında
+Поверни грядку	Turn the spore bed	Gira el lecho	Gire o canteiro	Putar bedengnya	Tarhı çevir
+Выход упёрся в стену. Тапай грядку, пока он не освободится	The output faces a wall. Tap the bed until it's clear	La salida da a una pared. Toca el lecho hasta que quede libre	A saída dá numa parede. Toque no canteiro até ela ficar livre	Keluarannya menghadap dinding. Ketuk bedeng sampai bebas	Çıkış duvara bakıyor. Önü açılana dek tarha dokun
+Выход упёрся в стену. Щёлкай грядку правой кнопкой мыши, пока он не освободится	The output faces a wall. Right-click the bed until it's clear	La salida da a una pared. Haz clic derecho en el lecho hasta que quede libre	A saída dá numa parede. Clique com o botão direito no canteiro até ela ficar livre	Keluarannya menghadap dinding. Klik kanan bedeng sampai bebas	Çıkış duvara bakıyor. Önü açılana dek tarha sağ tıkla
+Поставь панели над грядкой	Place panels above the bed	Pon paneles sobre el lecho	Ponha painéis acima do canteiro	Pasang panel di atas bedeng	Tarhın üstüne paneller koy
+Панели: %d из %d. Над коллектором — небо	Panels: %d of %d. Leave sky above the collector	Paneles: %d de %d. Sobre el colector, cielo	Painéis: %d de %d. Acima do coletor, céu	Panel: %d dari %d. Di atas pengumpul, langit	Paneller: %d/%d. Toplayıcının üstü gökyüzü
+Захлопни дверь	Shut the door	Cierra la puerta	Feche a porta	Tutup pintunya	Kapıyı kapat
+Открытая дверь тени не держит	An open door won't stop the shadows	Una puerta abierta no frena a las sombras	Porta aberta não segura as sombras	Pintu terbuka tak menahan bayangan	Açık kapı gölgeleri durdurmaz
+Тапни грядку — волокно ляжет в рюкзак	Tap the bed: the fiber goes into your backpack	Toca el lecho: la fibra irá a la mochila	Toque no canteiro: a fibra vai para a mochila	Ketuk bedeng: seratnya masuk ransel	Tarha dokun: lif çantana girer
+Тапай коллектор, пока луч не ляжет на грядку	Tap the collector until the beam lands on the bed	Toca el colector hasta que el rayo dé en el lecho	Toque no coletor até o raio cair no canteiro	Ketuk pengumpul sampai sinarnya jatuh ke bedeng	Işın tarha düşene dek toplayıcıya dokun
+Световая мастерская готова! Волокно само ложится в сундук	The light workshop is ready! Fiber drops into the chest by itself	¡El taller de luz está listo! La fibra cae sola en el cofre	A oficina de luz está pronta! A fibra cai sozinha no baú	Bengkel cahaya sudah siap! Serat masuk sendiri ke peti	Işık atölyesi hazır! Lif kendiliğinden sandığa düşüyor
+# Карточка «Сейчас»: где копать камень, глину и песок и куда сложить лишнее.
+Копай, где рамка	Dig where the frame is	Cava donde está el marco	Cave onde está a moldura	Gali di tempat bingkai	Çerçevenin olduğu yeri kaz
+Иди по стрелке и копай	Follow the arrow and dig	Sigue la flecha y cava	Siga a seta e cave	Ikuti panah lalu gali	Oku izle ve kaz
+песок под травой — иди по стрелке	sand under the grass: follow the arrow	arena bajo la hierba: sigue la flecha	areia sob a grama: siga a seta	pasir di bawah rumput: ikuti panah	çimenin altında kum: oku izle
+песок прямо под тобой — копай вниз	sand right under you: dig down	arena justo debajo de ti: cava hacia abajo	areia bem embaixo de você: cave para baixo	pasir tepat di bawahmu: gali ke bawah	kum tam altında: aşağı kaz
+Рюкзак полон: сложи лишнее в этот сундук	Backpack full: put extra things in this chest	La mochila está llena: guarda lo que sobre en este cofre	A mochila está cheia: guarde o que sobrar neste baú	Ransel penuh: simpan kelebihannya di peti ini	Çanta dolu: fazlasını bu sandığa koy
 # Советы котику: полный рюкзак, полный сундук и вода на лаве.
 Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук	Backpack full: what doesn't fit will wait on the ground. Put extra things in a chest	La mochila está llena: lo que no quepa esperará en el suelo. Guarda lo que sobre en un cofre	A mochila está cheia: o que não coube espera no chão. Guarde o que sobrar num baú	Ransel penuh: yang tak muat menunggu di tanah. Simpan kelebihannya di peti	Çanta dolu: sığmayan yerde bekler. Fazlasını sandığa koy
 Сундук не пуст: вынь из него всё — тогда заберёшь	The chest isn't empty: take everything out, then you can pick it up	El cofre no está vacío: saca todo y entonces podrás recogerlo	O baú não está vazio: tire tudo e aí você consegue pegá-lo	Peti belum kosong: keluarkan semua isinya, baru bisa diambil	Sandık boş değil: içindeki her şeyi çıkar, sonra onu alabilirsin

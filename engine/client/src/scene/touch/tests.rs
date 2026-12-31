@@ -367,6 +367,50 @@ fn slot_picks_the_tool_and_a_lifted_finger_builds_once() {
     assert_eq!(scene.world.cells.tile(cell.x, cell.y), Tile::AIR.0);
 }
 
+/// Вещь из лапы сюда не встаёт — лента говорит почему, а на клетке стоит крест. Раньше тап просто пропадал. Поставили
+/// последнюю — палец снова копает, но не сразу: лишний тап не должен копнуть то, что только что встало.
+#[test]
+fn a_tap_that_puts_nothing_says_why_and_an_empty_paw_digs_again() {
+    let mut scene = phone();
+    scene.world.bag.slots[0] = Stack::new(Item::STONE, 1);
+    scene.world.bag.selected = 0;
+    scene.suit_tool();
+    let said = |scene: &Scene, words: &str| {
+        let mut notes = scene.notes.notes().iter();
+        notes.any(|note| note.original() == words)
+    };
+    let wall = beside(&scene, 1, 0);
+    scene.world.set_tile(wall.x, wall.y, Tile::STONE.0);
+    let at = over(&scene, wall);
+    tap(&mut scene, at);
+    live(&mut scene, 0.1);
+    assert!(said(&scene, "Занято") && !said(&scene, "Подойди ближе"));
+    assert_eq!(scene.fingers.miss.unwrap().0, (wall.x, wall.y));
+    let at = over(&scene, beside(&scene, 9, 0));
+    tap(&mut scene, at);
+    live(&mut scene, 0.1);
+    assert!(said(&scene, "Подойди ближе"));
+    live(&mut scene, 1.);
+    assert!(scene.fingers.miss.is_none() && scene.tool == Tool::Build);
+
+    let free = beside(&scene, -2, 0);
+    let at = over(&scene, free);
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    assert_eq!(
+        scene.world.cells.tile(free.x, free.y),
+        Tile::STONE.0,
+        "последний камень встал"
+    );
+    assert!(scene.world.bag.selected_stack().is_empty() && scene.tool == Tool::Build);
+    live(&mut scene, 1.);
+    assert!(scene.tool == Tool::Dig);
+    // Строить с пустой лапой можно и дальше, если кнопку нажал сам игрок.
+    press(&mut scene, Key::Build);
+    live(&mut scene, 1.);
+    assert!(scene.tool == Tool::Build);
+}
+
 /// Горелку только что поставили, и палец ещё строит. Угля с собой нет — тап её поворачивает, как любую постройку. А
 /// есть — растапливает: иначе луч уйдёт от того, во что смотрел. Второй тап вдогонку её тоже не повернёт.
 #[test]
@@ -501,6 +545,41 @@ fn a_finger_in_the_frame_of_the_card_puts_what_it_asks_for() {
     assert_eq!(stands, Some(Machine::Mirror));
 }
 
+/// До рамки лапа не достаёт, а в лапе камень: он не встаёт где-нибудь по дороге, котика зовут подойти. Встал он в саму
+/// рамку — просят отойти.
+#[test]
+fn a_far_frame_calls_the_cat_closer_and_puts_nothing_on_the_way() {
+    let mut scene = phone();
+    let bag = &mut scene.world.bag;
+    (bag.slots[0], bag.slots[6]) = (Stack::new(Item::STONE, 5), Stack::new(Item::PANEL, 1));
+    bag.selected = 0;
+    scene.suit_tool();
+    let ask = |scene: &mut Scene, cell: Cell| {
+        scene.now.card = Some(mur_glitch_core::world::Card {
+            paw: Some(Item::PANEL),
+            ..crate::scene::now::tests::task(Some(center((cell.x, cell.y))))
+        });
+        scene.now.look_later();
+        let at = over(scene, cell);
+        tap(scene, at);
+        live(scene, 0.3);
+    };
+    let far = beside(&scene, 8, 0);
+    ask(&mut scene, far);
+    let said = |scene: &Scene, words: &str| {
+        let mut notes = scene.notes.notes().iter();
+        notes.any(|note| note.original() == words)
+    };
+    assert!(said(&scene, "Подойди ближе"));
+    assert_eq!(scene.world.bag.selected_stack(), Stack::new(Item::STONE, 5));
+    let own = beside(&scene, 0, 0);
+    ask(&mut scene, own);
+    assert!(said(&scene, "Тут стоит котик: отойди на шаг"));
+    let near = beside(&scene, 2, 0);
+    ask(&mut scene, near);
+    assert_eq!(scene.world.cells.tile(near.x, near.y), Tile::ROOM_PANEL.0);
+}
+
 /// Цель карточки закрыла кнопка пульта. Рамки под ней не видно, и к цели ведёт стрелка.
 #[test]
 fn a_goal_under_a_button_is_not_seen() {
@@ -546,6 +625,53 @@ fn a_mirror_behind_a_tree_still_turns() {
     tap(&mut scene, at);
     live(&mut scene, 0.3);
     assert_eq!(scene.direction(cell), Some(1));
+}
+
+/// Волокно готово, а до грядки далеко: котика зовут подойти, а выход грядки остаётся там, где стоял.
+#[test]
+fn a_ready_bed_calls_the_cat_closer_and_does_not_turn() {
+    let mut scene = phone();
+    let cell = beside(&scene, 5, 0);
+    scene.world.build(Machine::SporeBed, cell).unwrap();
+    let ready = |scene: &mut Scene, tray: i32| {
+        let i = scene.world.building_at(cell).unwrap();
+        let Work::SporeBed(bed) = &mut scene.world.buildings[i].work else {
+            panic!("это грядка");
+        };
+        std::mem::replace(&mut bed.tray, tray)
+    };
+    ready(&mut scene, 1);
+    let at = over(&scene, cell);
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    let mut notes = scene.notes.notes().iter();
+    assert!(notes.any(|note| note.original() == "Подойди ближе"));
+    assert_eq!((scene.direction(cell), ready(&mut scene, 1)), (Some(0), 1));
+    scene.world.hero.position = center((cell.x - 1, cell.y)).offset(0., -3.);
+    live(&mut scene, 0.3);
+    let at = over(&scene, cell);
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    assert_eq!((scene.direction(cell), ready(&mut scene, 0)), (Some(0), 0));
+    assert_eq!(scene.world.bag.count_of(Item::SPORE_FIBER), 1);
+}
+
+/// Коллектор висит над грядкой, а путь лапы к нему задевает дверь. Палец лежит на коллекторе — его и крутит, а дверь
+/// не копает.
+#[test]
+fn a_collector_behind_a_door_still_turns() {
+    let mut scene = phone();
+    let door = beside(&scene, 1, 0);
+    scene.world.set_tile(door.x, door.y, Tile::DOOR.0);
+    let cell = beside(&scene, 3, -1);
+    scene.world.build(Machine::Collector, cell).unwrap();
+    let at = over(&scene, cell);
+    let first = scene.world.aim_to_dig(scene.under(at), true).unwrap();
+    assert_eq!(first.cell, door, "дверь по дороге");
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    assert_eq!(scene.direction(cell), Some(1));
+    assert_eq!(scene.world.paws.progress, 0.);
 }
 
 #[test]

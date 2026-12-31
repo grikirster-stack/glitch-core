@@ -114,6 +114,7 @@ impl GameWorld {
             match kind {
                 Kind::Pylon => self.raise_pylon(cell),
                 Kind::OrderBox => self.note_station(cell),
+                Kind::Burner => self.face_new_burner(cell),
                 _ => {}
             }
         }

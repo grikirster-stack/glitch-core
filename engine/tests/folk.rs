@@ -95,6 +95,23 @@ fn a_villager_takes_what_he_asked_for_and_pays() {
     assert_eq!(again.favors, world.favors);
 }
 
+/// С кем котик ещё не говорил, тот сначала здоровается, даже если часть нужного уже в рюкзаке. В Godot первым словом
+/// нового знакомого бывало «Спасибо! Принеси ещё».
+#[test]
+fn a_new_face_says_hello_before_he_thanks() {
+    let mut world = visit(Biome::Meadow, ELDER);
+    world.bell_only = false;
+    hand(&mut world, Item::STONE, 4);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert!(words.starts_with("Мур-р, внучек!"), "{words}");
+    let thanks = "Спасибо! Принеси ещё: Камень × 16 (из 20)";
+    assert!(words.ends_with(thanks), "{words}");
+    hand(&mut world, Item::STONE, 2);
+    live(&mut world, 4.0);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert_eq!(words, "Спасибо! Принеси ещё: Камень × 14 (из 20)");
+}
+
 /// Сигнал ушёл к звёздам. Каждый житель радуется ему один раз, а Зелёнчик больше о нём не просит.
 #[test]
 fn everyone_is_glad_about_the_signal_once() {

@@ -1,7 +1,11 @@
 //! Лучи, без которых дело стоит: дуги Радужного ядра (scripts/world/arc_goal.gd) и белый луч
 //! к споровой грядке (scripts/world/beam_goal.gd).
 
-use super::{apart, cell_at, middle, Card};
+use super::{
+    apart, cell_at,
+    guide::{BY_MOUSE, BY_TAP},
+    middle, Card,
+};
 use crate::{
     beams::{Break, BLUE, GREEN, RED, STEPS, WHITE},
     catalog::{
@@ -17,7 +21,7 @@ use crate::{
 use alloc::{format, string::String, vec::Vec};
 
 /// Горелка дальше стольких клеток от ядра служит чему-то другому, если только не светит в него.
-const NEAR: i32 = 8;
+pub(super) const NEAR: i32 = 8;
 /// Дальше стольких клеток от ядра карточка сундук не вспоминает.
 const CHEST: i32 = 40;
 /// Котик ниже ядра больше чем на столько клеток — он в шахте, и топливо просят сразу на все
@@ -377,7 +381,7 @@ impl GameWorld {
     }
 
     /// Ближайший к грядке коллектор, чей луч до неё достанет.
-    fn near_collector(&self, bed: usize) -> Option<usize> {
+    pub(super) fn near_collector(&self, bed: usize) -> Option<usize> {
         let bed = self.buildings[bed].cell;
         let all = self.buildings.iter().enumerate();
         let away = all.filter(|(_, building)| building.kind == Kind::Collector);
@@ -411,11 +415,49 @@ impl GameWorld {
         best
     }
 
-    /// Грядка в темноте, а коллектора нет ни у неё, ни в рюкзаке: сперва сделать его.
-    pub(super) fn wants_collector(&self, bed: usize) -> bool {
+    /// Грядка в темноте, а коллектора у неё нет.
+    fn is_dark(&self, bed: usize) -> bool {
         self.bed(bed).is_some_and(|bed| !bed.lit && bed.tray == 0)
             && !self.buildings[bed].broken
             && self.near_collector(bed).is_none()
+    }
+
+    /// Волокно растёт только на грядке под белым лучом. Она или коллектор для неё уже в рюкзаке — рамка показывает,
+    /// куда их поставить. В Godot карточка на этом замолкала: «Споровая грядка: под белым лучом растит волокно».
+    pub(super) fn light_card(&self, item: Item) -> Option<Card> {
+        if item != Item::SPORE_FIBER || self.bell_only {
+            return None;
+        }
+        let (text, part, site) = match self.near_bed() {
+            None => {
+                let home = self.raid_home();
+                let wall = self.wall_site(home).unwrap_or(home);
+                let site = self.bed_site(wall, None);
+                ("Поставь грядку", Item::SPORE_BED, site)
+            }
+            Some(bed) if self.is_dark(bed) => {
+                let site = self.light_site(self.buildings[bed].cell);
+                ("Поставь коллектор у грядки", Item::COLLECTOR, site)
+            }
+            Some(_) => return None,
+        };
+        let how = if site.is_none() {
+            "На уровне грядки, под открытым небом"
+        } else if self.focus.touch {
+            BY_TAP
+        } else {
+            BY_MOUSE
+        };
+        let card = Card {
+            paw: Some(part),
+            ..Card::new(text, part, site.map(middle)).told(how)
+        };
+        (self.bag.count_of(part) > 0).then_some(card)
+    }
+
+    /// Грядка в темноте, а коллектора нет ни у неё, ни в рюкзаке: сперва сделать его.
+    pub(super) fn wants_collector(&self, bed: usize) -> bool {
+        self.is_dark(bed)
             && self.bag.count_of(Item::COLLECTOR) == 0
             && self.known().has_blueprint(Item::COLLECTOR)
     }

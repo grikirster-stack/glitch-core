@@ -366,12 +366,24 @@ impl GameWorld {
                 omen.unwrap_or_else(|| format!("{} {}", self.villager_hello(npc), self.ask(npc)));
             return (words, talk);
         }
+        // С кем ещё не говорили, тот сначала здоровается: в Godot первым его словом бывало «Спасибо!».
+        let is_met = level > 0 || brought > 0 || self.bell_only;
+        let hello = if is_met {
+            None
+        } else {
+            Some(self.villager_hello(npc))
+        };
         let give = have.min((need - brought).max(0));
         self.bag.remove(item, give as u32);
         let brought = brought + give;
         if brought < need {
             self.favors[npc].brought = brought;
-            return (format!("Спасибо! {}", self.ask(npc)), talk);
+            let thanks = format!("Спасибо! {}", self.ask(npc));
+            let words = match hello {
+                Some(hello) => format!("{hello} {thanks}"),
+                None => thanks,
+            };
+            return (words, talk);
         }
         self.favors[npc] = Favor {
             level: level + 1,

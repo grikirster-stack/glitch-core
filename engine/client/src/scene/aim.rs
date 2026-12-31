@@ -4,13 +4,18 @@ use crate::{render::Canvas, screen::Device};
 use mur_glitch_core::{art::SIZE, catalog::Rgba};
 
 impl Scene {
+    /// Красный крест на клетке: сюда лапа не достала или вещь не встала.
+    pub(super) fn draw_no(&self, canvas: &mut Canvas, cell: (i32, i32)) {
+        let (x, y) = self.place_of(cell);
+        let end = self.grown(SIZE) - 3;
+        let red = Rgba::opaque(hud::DANGER);
+        canvas.hud_line((x + 3, y + 3), (x + end, y + end), 3., red);
+        canvas.hud_line((x + end, y + 3), (x + 3, y + end), 3., red);
+    }
+
     pub(super) fn draw_cross(&self, canvas: &mut Canvas) {
-        if let Some(((cx, cy), _)) = self.world.paws.denied() {
-            let (x, y) = self.place_of((cx, cy));
-            let end = self.grown(SIZE) - 3;
-            let red = Rgba::opaque(hud::DANGER);
-            canvas.hud_line((x + 3, y + 3), (x + end, y + end), 3., red);
-            canvas.hud_line((x + end, y + 3), (x + 3, y + end), 3., red);
+        if let Some((cell, _)) = self.world.paws.denied() {
+            self.draw_no(canvas, cell);
         }
         let (x, y) = match self.device {
             // Курсора у геймпада нет: крестик стоит там, куда смотрит правый стик.
