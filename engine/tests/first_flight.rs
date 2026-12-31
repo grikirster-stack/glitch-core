@@ -55,11 +55,12 @@ struct Newbie {
 }
 
 impl Drop for Newbie {
-    /// Не долетел — видно, на чём остановился.
+    /// Не долетел — видно, на чём остановился и что было вокруг.
     fn drop(&mut self) {
         println!(
-            "{}",
-            self.log[self.log.len().saturating_sub(80)..].join("\n")
+            "{}\n{}",
+            self.log[self.log.len().saturating_sub(80)..].join("\n"),
+            self.surroundings()
         );
     }
 }
@@ -81,6 +82,23 @@ impl Newbie {
 
     fn note(&mut self, line: String) {
         self.log.push(line);
+    }
+
+    /// Земля вокруг котика: `#` — твердь, `@` — он сам, буква — постройка.
+    fn surroundings(&self) -> String {
+        let here = self.here();
+        let sign = |cell: Cell| match self.world.building_at(cell) {
+            _ if cell == here => '@'.to_string(),
+            Some(i) => format!("{:?}", self.world.buildings[i].kind)[..1].to_string(),
+            None if self.is_solid(cell) => "#".into(),
+            None => "·".into(),
+        };
+        let row = |y: i32| -> String {
+            let cells = (here.x - 14..=here.x + 14).map(|x| Cell { x, y });
+            cells.map(sign).collect()
+        };
+        let rows: Vec<String> = (here.y - 5..=here.y + 3).map(row).collect();
+        rows.join("\n")
     }
 
     // ------------------------------------------------------------------ ЛАПЫ
@@ -114,6 +132,14 @@ impl Newbie {
         while clock.time >= 1. {
             clock.time -= 1.;
             clock.day += 1;
+        }
+        // Созрело всё, что успело бы.
+        let clock = self.world.clock.seconds;
+        for plant in &mut self.world.plants {
+            let breed = plant.kind.breed();
+            if seconds >= breed.ripens && plant.is_grown(clock) {
+                plant.fruit = breed.full;
+            }
         }
     }
 
@@ -149,7 +175,7 @@ impl Newbie {
             right.abs() >= least && !self.world.space().blocked(Walker::Hero, place, SIZE)
         };
         let near = around.filter(fits);
-        let near = near.min_by_key(|(right, down)| (down.abs(), right.abs()));
+        let near = near.min_by_key(|(right, down)| right * right + down * down);
         match near {
             Some((right, down)) => {
                 let place = paws_at(goal.x + right, goal.y + down);
@@ -329,7 +355,8 @@ impl Newbie {
         } else if begins(&["Поднимись к вулкану"]) {
             self.stand(cell);
             self.live(2.);
-        } else if begins(&["Защищай ", "Котолёт заправляется"]) {
+        } else if begins(&["Защищай ", "Котолёт заправляется", "Печка печёт"])
+        {
             self.live(5.);
         } else if begins(&["Садись ", "Включи ", "Выключи "]) {
             self.come(cell, 0);

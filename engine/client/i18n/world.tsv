@@ -398,6 +398,16 @@ Back - открыть схему	Back - open the blueprint	Back - abrir el plano
 песок под травой — иди по стрелке	sand under the grass: follow the arrow	arena bajo la hierba: sigue la flecha	areia sob a grama: siga a seta	pasir di bawah rumput: ikuti panah	çimenin altında kum: oku izle
 песок прямо под тобой — копай вниз	sand right under you: dig down	arena justo debajo de ti: cava hacia abajo	areia bem embaixo de você: cave para baixo	pasir tepat di bawahmu: gali ke bawah	kum tam altında: aşağı kaz
 Рюкзак полон: сложи лишнее в этот сундук	Backpack full: put extra things in this chest	La mochila está llena: guarda lo que sobre en este cofre	A mochila está cheia: guarde o que sobrar neste baú	Ransel penuh: simpan kelebihannya di peti ini	Çanta dolu: fazlasını bu sandığa koy
+# Пироги по карточке.
+Поставь печку у базы	Place the oven at your base	Pon el horno junto a tu base	Ponha o forno perto da sua base	Pasang oven di dekat markas	Fırını üssüne koy
+Положи припасы в печку	Put the supplies in the oven	Mete los ingredientes en el horno	Ponha os ingredientes no forno	Masukkan bahan ke oven	Malzemeleri fırına koy
+Всё нужное само уйдёт из рюкзака	Everything needed goes from your backpack by itself	Lo necesario saldrá solo de la mochila	O que for preciso sai sozinho da mochila	Semua yang perlu diambil sendiri dari ransel	Gerekenler çantandan kendiliğinden gider
+Печка печёт — подожди	The oven is baking: wait a bit	El horno está horneando: espera un poco	O forno está assando: espere um pouco	Oven sedang memanggang: tunggu sebentar	Fırın pişiriyor: biraz bekle
+Готовое ляжет в сундук у печки или рядом	Baked goods will land in a chest by the oven or next to it	Lo horneado caerá en el cofre junto al horno o al lado	O que assar cai no baú perto do forno ou ao lado	Hasilnya masuk peti di dekat oven atau jatuh di sampingnya	Pişen şey fırının yanındaki sandığa ya da yanına düşer
+Почини печку	Fix the oven	Repara el horno	Conserte o forno	Perbaiki oven	Fırını onar
+плоды ещё зреют	fruit is still ripening	la fruta aún está madurando	a fruta ainda está amadurecendo	buahnya belum matang	meyveler daha olgunlaşıyor
+сок ещё набегает	sap is still dripping	la savia aún está goteando	a seiva ainda está escorrendo	getah masih menetes	öz hâlâ damlıyor
+Подожди рядом	Wait nearby	Espera cerca	Espere por perto	Tunggu di dekatnya	Yakınında bekle
 # Советы котику: полный рюкзак, полный сундук и вода на лаве.
 Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук	Backpack full: what doesn't fit will wait on the ground. Put extra things in a chest	La mochila está llena: lo que no quepa esperará en el suelo. Guarda lo que sobre en un cofre	A mochila está cheia: o que não coube espera no chão. Guarde o que sobrar num baú	Ransel penuh: yang tak muat menunggu di tanah. Simpan kelebihannya di peti	Çanta dolu: sığmayan yerde bekler. Fazlasını sandığa koy
 Сундук не пуст: вынь из него всё — тогда заберёшь	The chest isn't empty: take everything out, then you can pick it up	El cofre no está vacío: saca todo y entonces podrás recogerlo	O baú não está vazio: tire tudo e aí você consegue pegá-lo	Peti belum kosong: keluarkan semua isinya, baru bisa diambil	Sandık boş değil: içindeki her şeyi çıkar, sonra onu alabilirsin
