@@ -199,11 +199,12 @@ mod tests {
         (20270102, 0.3),
     ];
 
-    /// Мир дня с первой же секунды ведёт к своему заданию, и на любом языке.
+    /// Мир дня с первой же секунды говорит о своём задании, и на любом языке. Днём о ночном — чего ждать.
     #[test]
     fn the_card_speaks_of_the_task_in_every_language() {
         let mut goals = Vec::new();
-        for (number, hour) in DAYS {
+        let mornings = DAYS.map(|(number, _)| (number, 0.3));
+        for (number, hour) in DAYS.into_iter().chain(mornings) {
             goals.push(date(number).task().goal);
             let mut world = GameWorld::of_day(date(number), PLAYER);
             world.give_kit();
