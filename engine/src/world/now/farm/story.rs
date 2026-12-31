@@ -23,8 +23,8 @@ use crate::{
     paws::covers,
     words::capital,
     world::{
-        echo::any_petal, farm::flower::Bud, knock::Stage, petal, quests::ELDER, GameWorld, Work,
-        RAINBOW,
+        echo::any_petal, farm::flower::Bud, knock::Stage, petal, quests::ELDER, GameWorld, Port,
+        Work, RAINBOW,
     },
     worldgen::{self, Cell},
     yard,
@@ -87,10 +87,12 @@ pub(super) enum Part {
     StarShow,
     /// Принести письмо на доску улик.
     Clues,
+    /// Слетать в новый мир, где растёт семечко.
+    Cradle,
 }
 
 impl Part {
-    const COUNT: usize = 14;
+    const COUNT: usize = 15;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -163,7 +165,7 @@ impl GameWorld {
 
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
-        use Part::{Ask, Call, Clues, Diary, Gift, Names, Paw, StarCall};
+        use Part::{Ask, Call, Clues, Cradle, Diary, Gift, Names, Paw, StarCall};
         let day = self.clock.day;
         let meeting = self.meeting_step();
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
@@ -177,7 +179,7 @@ impl GameWorld {
             Stage::Quiet => &[Paw, Names],
             Stage::Called => &[Gift, Paw, Call, Names],
             Stage::Answered => &[Gift, Paw, Diary, Ask, Names],
-            _ => &[StarCall, Clues, Gift, Paw, Ask, Diary, Names],
+            _ => &[StarCall, Clues, Cradle, Gift, Paw, Ask, Diary, Names],
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
@@ -188,6 +190,7 @@ impl GameWorld {
                 Paw => (Paw, self.paw_step()?),
                 Names => (Names, self.names_step(&mut tale.names)?),
                 Clues => (Clues, self.clues_step()?),
+                Cradle => (Cradle, self.cradle_step()?),
                 // Вместо подарка бывает и помятый росток.
                 Gift | Part::Mend => self.gift_step(&mut tale.site)?,
                 // Что нужно звезде сейчас, знает она сама.
@@ -217,6 +220,18 @@ impl GameWorld {
             )
             .titled(MEETING),
         )
+    }
+
+    /// Семечко растёт, и в новый мир уже можно прилететь, а котик там ещё не был. Курс выбран — груз и заправку дальше
+    /// ведут обычные карточки котолёта.
+    fn cradle_step(&self) -> Option<Step> {
+        let is_news = self.can_fly(Port::Cradle) && !self.echo.song.visited;
+        if !is_news || self.course() == Some(Port::Cradle) || self.is_loaded() {
+            return None;
+        }
+        let (at, text) = self.lens_at_hand()?;
+        let detail = "Найди там новый мир и жми «Летим туда!»: в нём вырос твой цветок";
+        Some(step(text, Item::LENS, Some(at), 140, detail).titled(MEETING))
     }
 
     // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ

@@ -1,0 +1,175 @@
+//! Новый мир котёнка на экране: семеро и котёнок на поляне, цветок на грядке, имена островков, пунктир там, где имени ещё
+//! нет, круги от кубиков, облачко и буква E. Рисунок — в [`mur_glitch_core::cradle::art`], правила — в мире.
+#[cfg(test)]
+pub(super) mod tests;
+
+use super::{folk, Scene};
+use crate::text;
+use mur_glitch_core::{
+    canvas::{Canvas, Rect},
+    cradle::{
+        art::{self, Figure},
+        place_title, toy, voice,
+    },
+    catalog::Tile,
+    math::Vec2,
+    world::{Cradle, Deed, Host},
+};
+
+/// Ближе стольких точек видно, как его зовут.
+const NAMED: f64 = 64.;
+/// Котик на поляне, грядка и облачко за эти рамки не выходят.
+const AROUND: Rect = Rect::new(-40., -80., 80., 90.);
+const REACH: Rect = Rect::new(-190., -170., 380., 280.);
+/// Букв в строке облачка и его низ над лапками: у взрослых над головой ещё огонёк.
+const COLUMNS: usize = 26;
+const LOW: i32 = -52;
+const KITTEN_LOW: i32 = -34;
+/// Низ имени островка — на столько точек выше его камня.
+const TITLE: i32 = -22;
+
+impl Scene {
+    fn cradle(&self) -> Option<&Cradle> {
+        let is_seen = !self.world.hero.indoors;
+        self.world.cradle.as_ref().filter(|_| is_seen)
+    }
+
+    /// Кто стоит в кадре и где.
+    fn hosts_in(&self, frame: Rect, around: Rect) -> impl Iterator<Item = (Host, Vec2)> + '_ {
+        let hosts = Host::cats().map(|who| (who, self.world.host_place(who)));
+        hosts.filter(move |(_, at)| around.moved(*at).intersects(frame))
+    }
+
+    /// Подарил ли он уже свой кубик этому котику.
+    fn holds_gift(&self, seat: u8) -> bool {
+        self.world.bag.count_of(toy(seat.into())) == 0
+    }
+
+    /// Поляна: она стоит перед блоками, как жители.
+    pub(super) fn draw_cradle(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some(cradle) = self.cradle() else {
+            return;
+        };
+        let (world, is_calm) = (&self.world, self.less_glitch);
+        let hero = world.hero.position;
+        let speaker = cradle.speech();
+        for (who, at) in self.hosts_in(frame, AROUND) {
+            let age = speaker
+                .as_ref()
+                .filter(|(other, _)| *other == who)
+                .map(|(_, speech)| speech.age);
+            let show = Figure {
+                facing: if hero.x >= at.x { 1 } else { -1 },
+                speaks: age.is_some_and(|age| age < 1.6),
+                time: cradle.time,
+                is_calm,
+            };
+            sketch.move_to(at);
+            match who {
+                Host::Seat(seat) => {
+                    let holds = self.holds_gift(seat);
+                    art::draw_member(sketch, world.home, seat.into(), holds, show);
+                    let is_near = hero.distance_to(at) < NAMED;
+                    if let Some(name) = self.host_name(seat).filter(|_| is_near && age.is_none()) {
+                        // Огонёк над головой остаётся виден: имя — ниже лапок.
+                        sketch.move_to(at.offset(0., 38.));
+                        folk::draw_name(sketch, &name);
+                    }
+                }
+                Host::Kitten | Host::Flower => art::draw_kitten(sketch, show),
+            }
+        }
+        let bed = world.host_place(Host::Flower);
+        if AROUND.moved(bed).intersects(frame) {
+            sketch.move_to(bed);
+            art::draw_flower(sketch, world.echo.song.gift, cradle.sings());
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Позывной того из семёрки, кто тут стоит.
+    fn host_name(&self, seat: u8) -> Option<String> {
+        let (_, name) = self.world.answer_author(seat.into())?;
+        Some(self.lang.shout(self.lang.text(name)))
+    }
+
+    /// Островки: имя над камнем, а без имени — пунктир. Круги кубиков и искры — поверх.
+    pub(super) fn draw_isles(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some(cradle) = self.cradle() else {
+            return;
+        };
+        let (world, is_calm) = (&self.world, self.less_glitch);
+        let growing = cradle.growing();
+        let isles = world.land.isles.iter().zip(cradle.places()).enumerate();
+        for (i, (isle, place)) in isles {
+            if !isle.frame().intersects(frame) {
+                continue;
+            }
+            if place.notes.is_empty() {
+                art::draw_outline(sketch, isle, cradle.time, is_calm);
+                let is_free = |cell: &mur_glitch_core::worldgen::Cell| {
+                    voice(Tile(world.cells.tile(cell.x, cell.y))).is_none()
+                };
+                for (n, slot) in isle.slots().into_iter().enumerate() {
+                    if is_free(&slot) {
+                        art::draw_slot(sketch, slot, n < 2, cradle.time, is_calm);
+                    }
+                }
+                continue;
+            }
+            if let Some((_, row)) = growing.filter(|(other, _)| *other == i) {
+                art::draw_growth(sketch, isle, row, &place.notes, cradle.time);
+            }
+            let title = place_title(place);
+            let title = self.lang.shown(&title);
+            sketch.move_to(isle.plate_top());
+            let wide = text::width(&title, 1);
+            let area = Rect::new(
+                (-wide / 2 - 3) as f32,
+                (TITLE - 2) as f32,
+                (wide + 5) as f32,
+                11.,
+            );
+            sketch.rect(area, folk::DARK.alpha(0.6));
+            text::write(sketch, (-wide / 2, TITLE), &title, folk::CREAM);
+            sketch.move_to(Vec2::default());
+        }
+        for ring in &cradle.rings {
+            art::draw_ring(sketch, ring);
+        }
+    }
+
+    pub(super) fn draw_cradle_speech(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some((who, speech)) = self.cradle().and_then(Cradle::speech) else {
+            return;
+        };
+        let at = self.world.host_place(who);
+        if !REACH.moved(at).intersects(frame) {
+            return;
+        }
+        let low = if who == Host::Kitten { KITTEN_LOW } else { LOW };
+        sketch.move_to(at);
+        self.bubble(&speech, COLUMNS, low).draw(sketch, at, frame);
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Буква E встаёт у него под лапками.
+    pub(super) fn host_aimed(&self) -> Option<Vec2> {
+        let is_his = self.target()?.deed == Deed::Host;
+        let (_, at) = self.world.host_at_hand().filter(|_| is_his)?;
+        Some(at)
+    }
+
+    /// Плашка: что сделает клавиша E.
+    pub(super) fn host_words(&self) -> Option<String> {
+        if self.target()?.deed != Deed::Host {
+            return None;
+        }
+        let words = match self.world.host_at_hand()? {
+            (Host::Flower, _) => "E - послушать",
+            _ if self.world.holds_gift() => "E - познакомиться",
+            _ => "E - поговорить",
+        };
+        Some(words.into())
+    }
+}

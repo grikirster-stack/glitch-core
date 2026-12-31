@@ -322,6 +322,7 @@ impl GameWorld {
         if self.is_beyond() {
             self.ready_for_home();
             self.unload_treats(&traveler.treats);
+            self.echo.song.visited |= self.is_cradle();
             let step = match self.is_star() {
                 true => StoryStep::AfarVisit,
                 false => StoryStep::CradleVisit,

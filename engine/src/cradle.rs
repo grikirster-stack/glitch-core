@@ -5,6 +5,7 @@
 //! Здесь рисунки мест, поющие кубики и слова тех, кто встречает гостя. Земля — в `worldgen::cradle`, правила — в
 //! `world::cradle`. На Godot этого мира нет.
 
+pub mod art;
 pub mod words;
 
 use crate::{

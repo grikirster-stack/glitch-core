@@ -14,7 +14,7 @@ use crate::{
     cradle::{self, cube, toy, voice, words, Brick},
     echo::{
         chant::Chant,
-        song::{compose, pitch, title, Word, SCALE},
+        song::{compose, pitch, title, Shape, Word, SCALE},
     },
     godot::Variant,
     hero::{self, Traits},
@@ -48,22 +48,24 @@ const DAWN: f64 = 0.27;
 /// Сколько секунд расходится круг от кубика, который спел.
 pub const RING: f64 = 0.9;
 
-/// Кто ждёт на поляне: один из семёрки по порядку гаммы или котёнок.
+/// Кто ждёт на поляне: один из семёрки по порядку гаммы, котёнок или цветок из семечка.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Host {
     Seat(u8),
     Kitten,
+    Flower,
 }
 
 impl Host {
-    pub fn all() -> impl Iterator<Item = Self> {
+    /// Котики: семеро и котёнок.
+    pub fn cats() -> impl Iterator<Item = Self> {
         (0..SEATS.len() as u8).map(Self::Seat).chain([Self::Kitten])
     }
 
     fn number(self) -> usize {
         match self {
             Self::Seat(seat) => seat.into(),
-            Self::Kitten => SEATS.len(),
+            Self::Kitten | Self::Flower => SEATS.len(),
         }
     }
 }
@@ -134,7 +136,7 @@ impl Cradle {
             let notes: Vec<u8> = notes.filter_map(|note| u8::try_from(note.as_int()?).ok()).collect();
             let is_sung = notes.iter().all(|note| SCALE.contains(note)) && notes.len() <= 3;
             let shape = usize::try_from(saved.int("shape", -1)).ok();
-            let shape = shape.and_then(|shape| crate::echo::song::Shape::ALL.get(shape).copied())?;
+            let shape = shape.and_then(|shape| Shape::ALL.get(shape).copied())?;
             is_sung.then(|| Word {
                 shape,
                 color: notes.first().copied().unwrap_or(0),
@@ -142,7 +144,7 @@ impl Cradle {
             })
         };
         let places: Option<Vec<Word>> = file.list("places").iter().map(place).collect();
-        let places = places.filter(|places| places.len() == crate::echo::song::Shape::ALL.len())?;
+        let places = places.filter(|places| places.len() == Shape::ALL.len())?;
         Some(Self {
             is_told: file.flag("told", false),
             is_new: false,
@@ -287,12 +289,13 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КТО ТУТ ЖДЁТ
 
-    /// Точка под лапками того, кто стоит на поляне.
+    /// Точка под лапками того, кто стоит на поляне, а у цветка — под грядкой.
     pub fn host_place(&self, who: Host) -> Vec2 {
         let Cell { x, y } = self.land.camp;
         let aside = match who {
             Host::Seat(seat) => SEATS[usize::from(seat) % SEATS.len()],
             Host::Kitten => KITTEN,
+            Host::Flower => 0.0,
         };
         center((x, y)).offset(aside * TILE, TILE * 0.5)
     }
@@ -303,23 +306,25 @@ impl GameWorld {
             return None;
         }
         let hero = self.hero.position;
-        let hosts = Host::all().map(|who| (who, self.host_place(who).offset(0.0, -8.0)));
+        let hosts = Host::cats().chain([Host::Flower]);
+        let hosts = hosts.map(|who| (who, self.host_place(who).offset(0.0, -8.0)));
         let near = hosts.filter(|(_, at)| hero.distance_to(*at) < TALK);
         near.min_by(|(_, a), (_, b)| hero.distance_to(*a).total_cmp(&hero.distance_to(*b)))
     }
 
-    /// До кого на поляне достаёт клавиша E: середина его тела.
-    pub fn host_at_hand(&self) -> Option<Vec2> {
-        self.host_near().map(|(_, at)| at)
+    /// До кого на поляне достаёт клавиша E: кто это и середина его тела.
+    pub fn host_at_hand(&self) -> Option<(Host, Vec2)> {
+        self.host_near()
     }
 
     /// Держит ли тот, до кого достаёт E, кубик для этого котика.
-    pub(super) fn holds_gift(&self) -> bool {
+    pub fn holds_gift(&self) -> bool {
         let near = self.host_near().map(|(who, _)| who);
         matches!(near, Some(Host::Seat(seat)) if self.bag.count_of(toy(seat.into())) == 0)
     }
 
-    /// E у того, кто ждёт на поляне. Из семёрки каждый сперва даёт кубик со своим голосом, а потом рассказывает.
+    /// E у того, кто ждёт на поляне. Из семёрки каждый сперва даёт кубик со своим голосом, а потом рассказывает. Есть у
+    /// котика яблоко — они меняются.
     pub(super) fn ask_host(&mut self) {
         let (Some((who, at)), Some(cradle)) = (self.host_near(), &self.cradle) else {
             return;
@@ -331,12 +336,21 @@ impl GameWorld {
         let line = match who {
             Host::Seat(seat) => self.seat_line(seat.into()),
             Host::Kitten => self.kitten_line(),
+            Host::Flower => return self.wake_flower(at),
         };
         if let Some(cradle) = &mut self.cradle {
             cradle.say(who, line);
         }
         let pitch = if who == Host::Kitten { 1.35..=1.5 } else { 0.95..=1.15 };
         self.hear_from(at, Sound::CatMeow, -12.0, pitch);
+    }
+
+    /// Цветок поёт все имена подряд, от ближнего островка к дальнему: из них и вышла песня этого мира.
+    fn wake_flower(&mut self, at: Vec2) {
+        if let Some(cradle) = &mut self.cradle {
+            let notes = cradle.places.iter().flat_map(|place| place.notes.iter().copied());
+            cradle.chant = Chant::new(notes.collect(), Shape::Grove, at, false);
+        }
     }
 
     /// Котёнок радуется тому, кто прилетел.
@@ -362,7 +376,10 @@ impl GameWorld {
                 return words::NO_ROOM.into();
             }
             self.hear(Sound::Pickup, -8.0, pitch(SCALE[seat]));
-            return words::gift(seat);
+            return match self.bag.remove(Item::APPLE, 1) {
+                true => words::thanks(seat),
+                false => words::gift(seat),
+            };
         }
         let turn = self.next_turn(Host::Seat(seat as u8));
         let camp = self.land.camp.x;

@@ -18,6 +18,12 @@ pub fn gift(seat: usize) -> String {
     format!("«{syllable}» — это мой голос! Держи поющий кубик. Ставь сколько хочешь: он не кончится.")
 }
 
+/// То же, а котик принёс гостинец: яблоко — ему, кубик — котику.
+pub fn thanks(seat: usize) -> String {
+    let syllable = SYLLABLES[seat];
+    format!("Мур, яблоко! Вот спасибо! А это тебе: кубик с моим голосом, «{syllable}». Он не кончится!")
+}
+
 /// То же, а рюкзак полон.
 pub const NO_ROOM: &str = "У меня для тебя кубик, а рюкзак полный! Освободи местечко и приходи.";
 
@@ -49,7 +55,7 @@ pub const NAMELESS: [&str; 2] = [
 pub const COMPLETE: [&str; 3] = [
     "Теперь тут у всего есть имя. А сколько ещё места! Построй что хочешь.",
     "Наступи на кубик — он споёт. А если выложить дорожку, выйдет песенка!",
-    "Твоё семечко выросло и поёт по вечерам. Вдруг нас ещё кто-нибудь услышит?",
+    "Твоё семечко выросло и знает все наши имена. Подойди к цветку: он споёт!",
 ];
 
 /// Место прочитали, и оно растёт.
@@ -61,11 +67,6 @@ pub fn grows(place: &Word) -> String {
 /// Такое имя тут уже носят.
 pub fn taken(name: &str) -> String {
     format!("«{name}» тут уже есть. Поставь на камень другие кубики!")
-}
-
-/// Наступили на островок.
-pub fn arrives(place: &Word) -> String {
-    super::place_title(place)
 }
 
 #[cfg(test)]
@@ -82,7 +83,7 @@ mod tests {
             notes: vec![6, 7, 6],
         };
         let places = Shape::ALL.map(word);
-        let gifts = (0..7).map(gift);
+        let gifts = (0..7).flat_map(|seat| [gift(seat), thanks(seat)]);
         let points = places.iter().flat_map(|place| [true, false].map(|side| points(place, side)));
         let grown = places.iter().map(grows);
         let plain = [LANDED, BACK, ENDLESS, INVITES, NO_ROOM];

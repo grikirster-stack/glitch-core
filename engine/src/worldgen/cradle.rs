@@ -3,9 +3,13 @@
 
 use super::{Area, Cell, Shape as Land, World, CAMP};
 use crate::{
+    art::SIZE,
+    body::{center, TILE},
+    canvas::Rect,
     catalog::Rgba,
     cradle::{blocks, cells, sunk, tall, Brick, WIDE},
     echo::song::{Shape, Word},
+    math::Vec2,
     sky::Dome,
     state::State,
     terrain::{tile::*, Biome, Relief},
@@ -16,19 +20,20 @@ use crate::{
 const GLADE: i32 = 21;
 /// Островки, от ближних к дальним: на сколько клеток в стороне от поляны и на сколько выше земли под собой.
 const SPOTS: [(i32, i32); Shape::ALL.len()] = [
-    (28, 8),
-    (-31, 9),
-    (63, 10),
-    (-67, 11),
-    (99, 9),
-    (-103, 12),
-    (135, 11),
+    (34, 8),
+    (-34, 9),
+    (69, 10),
+    (-69, 11),
+    (104, 9),
+    (-104, 12),
+    (139, 11),
     (-139, 9),
-    (171, 10),
+    (174, 10),
 ];
 /// Полуширина островка.
 const HALF: i32 = 13;
-/// Столбцы от середины островка: дыра с лианой, камень, на котором стоит имя, и место, где всё растёт.
+/// Столбцы от середины островка: дыра с лианой, камень, на котором стоит имя, и место, где всё растёт. Так справа от
+/// поляны, а слева всё наоборот: лиана — с той стороны, откуда приходят.
 const HOLE: i32 = -12;
 const PLATE: i32 = -10;
 const YARD: i32 = -6;
@@ -46,6 +51,21 @@ pub struct Isle {
 }
 
 impl Isle {
+    /// Столбец, с которого начинается то, что справа от поляны стоит со столбца `from` и шириной в `wide`.
+    fn column(&self, from: i32, wide: i32) -> i32 {
+        let from = if self.cell.x < CAMP {
+            1 - from - wide
+        } else {
+            from
+        };
+        self.cell.x + from
+    }
+
+    /// Столбец, где висит лиана.
+    pub fn hole(&self) -> i32 {
+        self.column(HOLE, 1)
+    }
+
     /// Весь островок вместе с тем, что на нём.
     pub fn area(&self) -> Area {
         let rise = tall(self.shape);
@@ -57,28 +77,42 @@ impl Isle {
         }
     }
 
+    /// То же в точках мира, с именем над камнем.
+    pub fn frame(&self) -> Rect {
+        let Area { x, y, w, h } = self.area();
+        let [x, y, w, h] = [x, y - 2, w, h + 2].map(|side| (side * SIZE) as f32);
+        Rect::new(x, y, w, h)
+    }
+
+    /// Середина камня по верхнему краю, точка мира: над ней пишут имя.
+    pub fn plate_top(&self) -> Vec2 {
+        let plate = self.plate();
+        center((plate.x + 1, plate.y)).offset(0.0, 0.5 * TILE)
+    }
+
     /// Клетки над камнем, куда ставят имя, слева направо.
     pub fn slots(&self) -> [Cell; SLOTS as usize] {
+        let plate = self.plate();
         [0, 1, 2].map(|i| Cell {
-            x: self.cell.x + PLATE + i,
-            y: self.cell.y,
+            x: plate.x + i,
+            y: plate.y,
         })
     }
 
     /// Середина места, где всё растёт, по земле.
     pub fn yard(&self) -> Cell {
         Cell {
-            x: self.cell.x + YARD + WIDE / 2,
+            x: self.column(YARD, WIDE) + WIDE / 2,
             y: self.cell.y,
         }
     }
 
     /// Из чего оно сложено и где.
     pub fn bricks(&self) -> impl Iterator<Item = (Cell, Brick)> {
-        let Cell { x, y } = self.cell;
-        let top = y + 1 - tall(self.shape) + sunk(self.shape);
+        let left = self.column(YARD, WIDE);
+        let top = self.cell.y + 1 - tall(self.shape) + sunk(self.shape);
         let place = move |right, down| Cell {
-            x: x + YARD + right,
+            x: left + right,
             y: top + down,
         };
         cells(self.shape).map(move |(right, down, brick)| (place(right, down), brick))
@@ -87,7 +121,7 @@ impl Isle {
     /// Камень и имя на нём.
     fn plate(&self) -> Area {
         Area {
-            x: self.cell.x + PLATE,
+            x: self.column(PLATE, SLOTS),
             y: self.cell.y,
             w: SLOTS,
             h: 2,
@@ -145,8 +179,8 @@ impl World {
             self.raise_isle(self.isles[i], &place.notes);
         }
         self.place_lianas();
-        // Грядку, где растёт семечко, не раскопать.
-        self.protect(CAMP - 1, self.top(CAMP), 3, 1);
+        // Поляну не раскопать: на ней грядка, котолёт и все, кто ждёт гостей.
+        self.protect(CAMP - GLADE + 1, self.top(CAMP), GLADE * 2 - 1, 1);
     }
 
     fn raise_isle(&mut self, isle: Isle, notes: &[u8]) {
@@ -168,8 +202,8 @@ impl World {
                 self.set(x, grass + depth, LIGHT_CRYSTAL);
             }
         }
-        let hole = middle + HOLE;
-        for y in grass..grass + 4 {
+        let hole = isle.hole();
+        for y in grass..self.top(hole) {
             self.set(hole, y, AIR);
         }
         self.hang(hole, grass, self.top(hole));
@@ -245,19 +279,21 @@ mod tests {
                 let grass = isle.cell.y + 1;
                 // Под островком проходит котик.
                 for x in x..x + w {
-                    let below = (grass..land.top(x)).filter(|&y| solid(land.tile(x, y)));
+                    // Моховая кочка на траве не мешает.
+                    let hangs = |&y: &i32| solid(land.tile(x, y)) && land.tile(x, y) != MOSS;
+                    let below = (grass..land.top(x)).filter(hangs);
                     let bottom = below.max().unwrap_or(grass);
                     assert!(land.top(x) - bottom > 3, "{at}: столбец {x}");
                 }
                 assert!(y + h <= land.top(isle.cell.x) + 2, "{at}");
-                let hole = isle.cell.x + HOLE;
+                let hole = isle.hole();
                 let liana = land.lianas.iter().find(|liana| liana.top.x == hole).unwrap();
                 assert_eq!((liana.top.y, liana.top.y + liana.len), (grass, land.top(hole)));
                 let is_clear = (grass..land.top(hole)).all(|y| land.tile(hole, y) == AIR);
                 assert!(is_clear, "{at}: лиана во что-то упёрлась");
             }
             // Над котолётом небо, а на поляне ровно.
-            for x in CAMP - GLADE + 1..CAMP + 14 {
+            for x in CAMP - GLADE + 1..CAMP + GLADE {
                 assert_eq!(land.top(x), land.camp.y + 1);
                 assert!((0..land.camp.y).all(|y| land.tile(x, y) == AIR), "{home}: {x}");
             }

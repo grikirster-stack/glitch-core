@@ -1,0 +1,207 @@
+//! Что видно в новом мире кроме блоков: семеро и котёнок на поляне, цветок на грядке, пунктир там, где имени ещё нет, и
+//! круги от кубиков, которые только что спели. У котиков и грядки точка ноль — под лапками, у остального — угол мира.
+
+use super::voice;
+use crate::{
+    body::{center, TILE},
+    canvas::{Canvas, Rect},
+    cat::Outfit,
+    catalog::Rgba,
+    echo::{song::SCALE, tone},
+    math::{sin, Vec2},
+    reactions::Face,
+    seven::LANDS,
+    telescope::{
+        clearing::{actor, bed, flower, member, NEWBORN},
+        star,
+    },
+    world::{CubeRing, CUBE_RING},
+    worldgen::{Cell, Isle},
+};
+use core::f64::consts::TAU;
+
+/// Котёнок меньше взрослых, а цветок выше их всех.
+const SMALL: f64 = 0.75;
+const TALL: f32 = 2.0;
+/// Пунктир: светлый, чтобы его было видно и на рассветном небе, и на блоках.
+const DASH: Rgba = Rgba::rgb(1.0, 0.95, 0.8);
+/// Штрихи на стороне клетки: откуда начинаются и какой длины.
+const DASHES: [f64; 2] = [2.0, 10.0];
+const LONG: f32 = 4.0;
+
+/// Котик на поляне.
+#[derive(Clone, Copy, Debug)]
+pub struct Figure {
+    /// Вправо он смотрит или влево.
+    pub facing: i32,
+    /// Говорит, и лапа поднята.
+    pub speaks: bool,
+    /// Часы рисунка.
+    pub time: f64,
+    /// Меньше мерцания: все стоят смирно.
+    pub is_calm: bool,
+}
+
+/// Один из Первой семёрки, по порядку гаммы. `home` — номер дома: по нему шёрстка та же, что в линзе. Над головой —
+/// огонёк его голоса, а пока кубик не подарен — сам кубик.
+pub fn draw_member(canvas: &mut Canvas, home: i64, seat: usize, holds_gift: bool, show: Figure) {
+    let color = tone(SCALE[seat]);
+    let phase = (seat + 2) as f64 * 1.7;
+    actor(
+        canvas,
+        Vec2::default(),
+        1.0,
+        member(home, seat),
+        Outfit::of(LANDS[seat]),
+        Some(color),
+        None,
+        show.facing,
+        false,
+        show.speaks,
+        show.speaks.then_some(Face::Happy),
+        phase,
+        show.time,
+        show.is_calm,
+    );
+    let sway = if show.is_calm {
+        0.0
+    } else {
+        sin(show.time * 2.5 + seat as f64)
+    };
+    let light = Vec2::new(0.0, -38.0 + sway).rounded();
+    if !holds_gift {
+        canvas.disk(light, 6.0, Rgba::opaque(0x0C0D24).alpha(0.4));
+        star(canvas, light, color, 4.4, 1.0);
+        return;
+    }
+    let side = |from: f32, wide: f32| Rect::new(light.x - from, light.y - from, wide, wide);
+    canvas.disk(light, 11.0, color.alpha(0.25));
+    canvas.rect(side(6.0, 12.0), color.darkened(0.45));
+    canvas.rect(side(5.0, 10.0), color);
+    canvas.rect(side(3.0, 6.0), color.lightened(0.45));
+    canvas.rect(side(2.0, 2.0), Rgba::WHITE);
+}
+
+pub fn draw_kitten(canvas: &mut Canvas, show: Figure) {
+    let face = if show.speaks { Face::Sing } else { Face::Happy };
+    let hops = !show.is_calm && show.time % 6.0 < 0.5;
+    let up = if hops {
+        sin(show.time % 6.0 / 0.5 * TAU * 0.5) * 6.0
+    } else {
+        0.0
+    };
+    actor(
+        canvas,
+        Vec2::new(0.0, -up),
+        SMALL,
+        NEWBORN,
+        Outfit::default(),
+        None,
+        None,
+        show.facing,
+        false,
+        show.speaks,
+        Some(face),
+        0.0,
+        show.time,
+        show.is_calm,
+    );
+}
+
+/// Цветок из семечка. `sings` — какой голос сейчас звучит и насколько громко: он отзывается на песенки.
+pub fn draw_flower(canvas: &mut Canvas, color: u8, sings: (u8, f64)) {
+    canvas.enlarged(TALL, |canvas| {
+        bed(canvas);
+        let tip = flower(canvas, 1.0, tone(color));
+        let (voice, pulse) = sings;
+        if pulse > 0.0 {
+            canvas.disk(tip, 10.0 + 6.0 * pulse, tone(voice).alpha(0.35 * pulse));
+        }
+    });
+}
+
+fn corner(Cell { x, y }: Cell) -> Vec2 {
+    Vec2::new(f64::from(x) * TILE, f64::from(y) * TILE)
+}
+
+/// Как дышит пунктир.
+fn breath(time: f64, is_calm: bool) -> f64 {
+    if is_calm {
+        0.5
+    } else {
+        0.5 + 0.12 * sin(time * 1.6)
+    }
+}
+
+/// Чего ещё нет: контур места, которому не дали имени. `shown` — на сколько рядов оно уже выросло снизу.
+pub fn draw_outline(canvas: &mut Canvas, isle: &Isle, time: f64, is_calm: bool) {
+    let light = DASH.alpha(breath(time, is_calm));
+    let above = |cell: &Cell| cell.y <= isle.cell.y;
+    let holds = |cell: Cell| above(&cell) && isle.bricks().any(|(other, _)| other == cell);
+    for (cell, _) in isle.bricks().filter(|(cell, _)| above(cell)) {
+        let at = corner(cell);
+        canvas.rect(
+            Rect::new(at.x, at.y, TILE as f32, TILE as f32),
+            DASH.alpha(0.06),
+        );
+        for (dx, dy) in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+            let beside = Cell {
+                x: cell.x + dx,
+                y: cell.y + dy,
+            };
+            if holds(beside) || beside.y > isle.cell.y {
+                continue;
+            }
+            let far = |way: i32| if way > 0 { TILE - 1.0 } else { 0.0 };
+            for from in DASHES {
+                let dash = if dy != 0 {
+                    let at = at.offset(from, far(dy));
+                    Rect::new(at.x, at.y, LONG, 1.0)
+                } else {
+                    let at = at.offset(far(dx), from);
+                    Rect::new(at.x, at.y, 1.0, LONG)
+                };
+                canvas.rect(dash, light);
+            }
+        }
+    }
+}
+
+/// Место для кубика на камне. Третий кубик класть не обязательно, и его место бледнее.
+pub fn draw_slot(canvas: &mut Canvas, cell: Cell, is_needed: bool, time: f64, is_calm: bool) {
+    let share = if is_needed { 1.4 } else { 0.7 };
+    let light = DASH.alpha(breath(time, is_calm) * share);
+    let at = corner(cell);
+    for from in DASHES {
+        for side in [1.0, TILE - 2.0] {
+            let (row, column) = (at.offset(from, side), at.offset(side, from));
+            canvas.rect(Rect::new(row.x, row.y, LONG, 1.0), light);
+            canvas.rect(Rect::new(column.x, column.y, 1.0, LONG), light);
+        }
+    }
+}
+
+/// Кубик спел: круг его цвета расходится, а нотка улетает вверх.
+pub fn draw_ring(canvas: &mut Canvas, ring: &CubeRing) {
+    let share = (ring.age / CUBE_RING).clamp(0.0, 1.0);
+    let (at, color) = (center((ring.cell.x, ring.cell.y)), tone(ring.color));
+    let light = color.lightened(0.25).alpha(0.9 * (1.0 - share));
+    canvas.arc(at, 8.0 + 20.0 * share, (0.0, TAU), 32, 2.0, light);
+    let note = at.offset(3.0, -14.0 - 18.0 * share).rounded();
+    let mut dot = |x: f32, y: f32, w: f32, h: f32| {
+        canvas.rect(Rect::new(note.x + x, note.y + y, w, h), light);
+    };
+    dot(-3.0, 0.0, 4.0, 3.0);
+    dot(0.0, -7.0, 1.0, 8.0);
+    dot(1.0, -7.0, 2.0, 1.0);
+    dot(3.0, -6.0, 1.0, 3.0);
+}
+
+/// Искры на ряду, который только что вырос.
+pub fn draw_growth(canvas: &mut Canvas, isle: &Isle, row: i32, notes: &[u8], time: f64) {
+    for (cell, brick) in isle.bricks().filter(|(cell, _)| cell.y == row + 1) {
+        let color = brick.tile(notes).and_then(voice).map_or(DASH, tone);
+        let beat = 0.5 + 0.5 * sin(time * 9.0 + f64::from(cell.x) * 1.9);
+        star(canvas, center((cell.x, cell.y)), color, 2.0 + 3.0 * beat, 1.0);
+    }
+}

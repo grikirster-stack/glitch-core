@@ -253,7 +253,7 @@ impl Lookout {
         let (name, volume) = match self.chosen {
             SightSpot::Star(name) => (name, CLOSE),
             SightSpot::Land(_) if world.can_name_star() => (None, ASIDE),
-            SightSpot::Land(_) => return None,
+            SightSpot::Land(_) | SightSpot::Cradle => return None,
         };
         let Some(knock) = &mut self.knock else {
             self.rest -= STEP;
@@ -609,6 +609,7 @@ impl Scene {
         match under {
             Near::Land(land) => self.look_at(land.into()),
             Near::Murra => self.look_at(self.world.murra_sight()),
+            Near::Cradle => self.look_at(SightSpot::Cradle),
             Near::Star(seat) => {
                 if let Some(star) = self.world.sky_stars()[seat] {
                     self.look_at(star);
@@ -691,6 +692,7 @@ impl Scene {
         let color = match lookout.chosen {
             SightSpot::Land(land) if page.sighting.is_known => emblem(land).0,
             SightSpot::Land(_) => DIM,
+            SightSpot::Cradle => ink(tone(self.world.echo.song.gift)),
             SightSpot::Star(name) => ink(tone(name.map_or(0, |name| name.notes()[0]))),
         };
         canvas.centred(
@@ -814,7 +816,7 @@ mod tests {
     fn chosen(scene: &Scene) -> Biome {
         match scene.lookout.as_ref().unwrap().chosen {
             SightSpot::Land(land) => land,
-            SightSpot::Star(name) => panic!("линза смотрит на звезду {name:?}"),
+            other => panic!("линза смотрит на {other:?}"),
         }
     }
 

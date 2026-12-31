@@ -488,7 +488,7 @@ impl GameWorld {
     /// Котёнок звезды или тот, кто ждёт на поляне нового мира.
     fn pal_target(&self) -> Option<Target> {
         let pal = self.pal_at_hand().map(|at| (at, Deed::Pal));
-        let host = || Some((self.host_at_hand()?, Deed::Host));
+        let host = || Some((self.host_at_hand()?.1, Deed::Host));
         let (at, deed) = pal.or_else(host)?;
         let (x, y) = cell_of(at);
         let cell = Cell { x, y };
@@ -781,7 +781,7 @@ impl GameWorld {
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
             Some(Deed::Clues) => Some((self.clues_at_hand()?, CORK)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
-            Some(Deed::Host) => Some((self.host_at_hand()?, BOX)),
+            Some(Deed::Host) => Some((self.host_at_hand()?.1, BOX)),
             Some(Deed::Guest) => Some((self.guest_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),

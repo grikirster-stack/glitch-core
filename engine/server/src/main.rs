@@ -119,11 +119,13 @@ fn raise(
                     path,
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
-            } else if world.is_star() && !flags.is_universe {
-                return Err(show(
-                    path,
-                    "игра записана на звезде, а отсюда домой улетают только с --universe".into(),
-                ));
+            } else if world.is_beyond() && !flags.is_universe {
+                let place = match world.is_star() {
+                    true => "на звезде",
+                    false => "в новом мире",
+                };
+                let why = format!("игра записана {place}, а отсюда домой улетают только с --universe");
+                return Err(show(path, why));
             }
             (world, since, vault.alive_at(path))
         }

@@ -62,6 +62,7 @@ pub(super) fn slept(world: &GameWorld) -> String {
     let name = name(world);
     match world.harbour() {
         Port::Star(_) => format!("на звезде «{name}» никого, она ждёт первого котика"),
+        Port::Cradle => "в новом мире никого, он ждёт первого котика".into(),
         _ => format!("в крае «{name}» никого, он стоит до первого котика"),
     }
 }
@@ -70,6 +71,7 @@ pub(super) fn woke(world: &GameWorld, slept: i64, lived: f64) -> String {
     let (name, slept, lived) = (name(world), slept / 60, lived / 60.);
     match world.harbour() {
         Port::Star(_) => format!("звезда «{name}» спала {slept} мин, из них прожила {lived:.0}"),
+        Port::Cradle => format!("новый мир спал {slept} мин, из них прожил {lived:.0}"),
         _ => format!("край «{name}» спал {slept} мин, из них прожил {lived:.0}"),
     }
 }
@@ -92,8 +94,8 @@ impl Hall {
                         let name = home.port_name(port);
                         format!("край «{name}»: {}", crate::refusal(error))
                     })?;
-                    // Звезда, на которой никто не ждёт, подождёт гостей в файле.
-                    if world.is_star() && world.residents().is_empty() {
+                    // Звезда или новый мир, где никто не ждёт, подождут гостей в файле.
+                    if world.is_beyond() && world.residents().is_empty() {
                         self.attic.push(park);
                     } else {
                         self.add_room(world, park.left);
@@ -109,7 +111,7 @@ impl Hall {
         self.find_homes();
         self.show_lobby();
         let mut lands: Vec<&GameWorld> = self.worlds().collect();
-        lands.sort_by_key(|world| (world.is_star(), world.land.biome as u8));
+        lands.sort_by_key(|world| (world.is_beyond(), world.is_star(), world.land.biome as u8));
         Ok(lands.into_iter().map(name).collect())
     }
 
@@ -121,12 +123,12 @@ impl Hall {
         ports.map(|port| home.port_name(port)).collect()
     }
 
-    /// Игру записали на звезде, а новички начинают дома.
+    /// Игру записали на звезде или в новом мире, а новички начинают дома.
     fn start_at_home(&mut self) {
         let home = Port::Land(Biome::Meadow);
         let mut rooms = self.rooms.iter();
         let land = rooms.position(|room| room.world.harbour() == home);
-        if let Some(land) = land.filter(|_| self.world().is_star()) {
+        if let Some(land) = land.filter(|_| self.world().is_beyond()) {
             self.rooms.swap(0, land);
             self.host.describe(&self.rooms[0].world);
         }
@@ -178,6 +180,7 @@ impl Hall {
         let there = name(&self.rooms[room].world);
         let way = match to {
             Port::Star(_) => format!("к звезде «{there}»"),
+            Port::Cradle => "в новый мир".into(),
             _ => format!("в край «{there}»"),
         };
         if let Some(guest) = self.guests.iter_mut().find(|guest| guest.uid == uid) {
@@ -199,6 +202,7 @@ impl Hall {
                     let (name, seed) = (name(&world), world.land.seed);
                     let what = match to {
                         Port::Star(_) => "новая звезда",
+                        Port::Cradle => "впервые летят в",
                         _ => "новый край",
                     };
                     news.push(News::Universe(format!("{what} «{name}», сид {seed}")));
