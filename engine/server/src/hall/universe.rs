@@ -113,6 +113,14 @@ impl Hall {
         Ok(lands.into_iter().map(name).collect())
     }
 
+    /// Как зовут края, которые остались в файле закрытыми: возит туда только вселенная.
+    pub fn closed_lands(&self) -> Vec<String> {
+        let home = self.world();
+        let ports = self.attic.iter().filter_map(Park::port);
+        let ports = ports.filter(|&port| port != home.harbour());
+        ports.map(|port| home.port_name(port)).collect()
+    }
+
     /// Игру записали на звезде, а новички начинают дома.
     fn start_at_home(&mut self) {
         let home = Port::Land(Biome::Meadow);

@@ -368,6 +368,25 @@ fn the_owner_of_a_game_saved_on_a_star_starts_from_the_star() {
     assert_eq!(all.hall.repairs(), 0);
 }
 
+/// Обычный сервер в другие края не возит, но говорит владельцу, какие ждут в файле.
+#[test]
+fn a_usual_server_names_the_lands_it_leaves_closed() {
+    let mut home = launchpad();
+    home.join_universe();
+    let park = |world: &GameWorld, id: &str| Park {
+        id: id.into(),
+        file: save::encode(&world.save()),
+        left: NOON,
+    };
+    let snow = home.open_land(SNOW, None).unwrap();
+    let mut file = home.save();
+    // Дом, из которого улетали, лежит и среди прежних краёв.
+    Park::stow([park(&home, "meadow"), park(&snow, "snow")], &mut file);
+    let ether = Ether::new(Air::default());
+    let hall = hall(&ether, open(&file), NOON);
+    assert_eq!(hall.closed_lands(), ["Снег"]);
+}
+
 /// История у вселенной одна: последний кусочек письма нашли в Снегу, а сложено оно и дома.
 #[test]
 fn a_letter_folded_in_one_land_is_folded_in_all() {

@@ -296,6 +296,14 @@ fn run(args: Vec<String>) -> Result<(), String> {
         for land in hall.lands_mut() {
             is_changed |= settle_owners(land, flags.farm_lapse, stood);
         }
+    } else {
+        let closed = hall.closed_lands();
+        if !closed.is_empty() {
+            say!(
+                "СЕРВЕР: в файле ждут ещё края — «{}». Котолёт возит туда с --universe",
+                closed.join("», «")
+            );
+        }
     }
     // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.
     let locks_path = locks::path(vault.path());
