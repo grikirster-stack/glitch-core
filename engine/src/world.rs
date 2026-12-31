@@ -205,9 +205,9 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    lot, Answer, Arrival, Barter, Common, Departure, Guide, Hitch, Letter, Line, Load, Park, Pay,
-    Port, Rocket, Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Traveler,
-    Voyage, VoyageEvent, Watch, WorldId, ASKS, FLIGHT, GIVES,
+    lot, Answer, Arrival, Barter, Common, Departure, FarFriend, Guide, Hitch, Letter, Line, Load,
+    Park, Pay, Port, Rocket, Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade,
+    Traveler, Voyage, VoyageEvent, Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
 pub use way::Warmth;
 pub use wild::Wild;
@@ -502,6 +502,8 @@ pub struct GameWorld {
     pub sisters: Vec<Sister>,
     /// Этот мир — край вселенной: сервер держит и остальные, и котолёт летает туда. В файл не идёт, решает сервер.
     pub is_universe: bool,
+    /// Кто из друзей сейчас играет в других краях вселенной. Говорит это сервер, в файл не идёт.
+    pub far_friends: Vec<FarFriend>,
     /// Что за последний ход отправили в другие миры. Развозит это сервер, остальным оно ни к чему.
     #[state(skip)]
     pub outbox: Vec<(WorldId, Load)>,
@@ -1133,6 +1135,7 @@ impl GameWorld {
             voyage: Voyage::new(land.biome),
             sisters: Vec::new(),
             is_universe: false,
+            far_friends: Vec::new(),
             outbox: Vec::new(),
             flown: None,
             welcome: Welcome::default(),

@@ -2,7 +2,7 @@
 use mur_glitch_core::{
     body::{cell_of, center},
     catalog::{Item, Machine, Tile},
-    chat::{purr, Line, Mode as Chat, Words},
+    chat::{purr, Line, Mode as Chat, Words, PHRASES},
     godot::Variant,
     hero::Keys,
     inventory::Stack,
@@ -64,7 +64,7 @@ struct Cat {
     world: Option<GameWorld>,
     /// Что ему сказал мир.
     said: Vec<String>,
-    /// Что сказали другие и он сам своими словами: номер профиля и слова.
+    /// Что сказали другие и он сам своими словами, а из других краёв — и фразами: номер профиля и слова.
     heard: Vec<(i64, String)>,
 }
 
@@ -91,8 +91,12 @@ impl Cat {
                 (Next::Turn(turn), Some(world)) => {
                     world.take_turn(&turn);
                     for crossing in turn.crossings {
-                        if let Crossing::Say(uid, _, words) = crossing {
-                            self.heard.push((uid, words));
+                        match crossing {
+                            Crossing::Say(uid, _, words) => self.heard.push((uid, words)),
+                            Crossing::FarPhrase(uid, number) => {
+                                self.heard.push((uid, PHRASES[usize::from(number)].into()))
+                            }
+                            _ => {}
                         }
                     }
                     let seat = world.seat_of(self.visit.uid()).unwrap();

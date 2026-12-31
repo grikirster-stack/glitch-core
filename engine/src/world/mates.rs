@@ -99,6 +99,7 @@ macro_rules! own {
             voyage: _,
             sisters: _,
             is_universe: _,
+            far_friends: _,
             outbox: _,
             woke: _,
             mission: _,

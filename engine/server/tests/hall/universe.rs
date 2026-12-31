@@ -254,6 +254,76 @@ fn a_cat_flies_to_another_land_over_the_same_wire() {
     assert_eq!((all.hall.players(), all.hall.repairs()), (3, 0));
 }
 
+/// Мура в Снегу, Пушок дома: каждый знает, где другой, и слышит его — и готовую фразу, и свои слова. Кто пришёл позже, тот
+/// узнаёт это сразу.
+#[test]
+fn friends_hear_each_other_from_land_to_land() {
+    let (mut all, _) = Universe::raise(launchpad(), NOON);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    let mut pushok = Cat::new(&all.ether, 3, PUSHOK, "Пушок");
+    let still = Input::default();
+    let far = |cat: &mut Cat| -> Vec<(String, Port)> {
+        let friends = cat.world().far_friends.iter();
+        friends.map(|far| (far.nick.clone(), far.place)).collect()
+    };
+    let (home, snow) = (Port::Land(Biome::Meadow), Port::Land(SNOW));
+    all.live(&mut [&mut mura, &mut pushok], still, 120);
+    assert!(far(&mut mura).is_empty() && far(&mut pushok).is_empty());
+    all.board(&mut [&mut mura, &mut pushok]);
+    all.live(&mut [&mut mura, &mut pushok], still, 60);
+    assert_eq!(all.hall.sites(), 1, "отсчёт идёт, и Снег уже строится");
+    all.live(&mut [&mut mura, &mut pushok], still, 13 * 60);
+    assert_eq!(all.hall.sites(), 0);
+    assert_eq!(far(&mut mura), [("Пушок".into(), home)]);
+    assert_eq!(far(&mut pushok), [("Мура".into(), snow)]);
+
+    // Дома фраза идёт командой, а в Снег её слова доносит сервер.
+    let say = |words: Words| vec![Command::Say(words)];
+    pushok.step(still, say(Words::Phrase(3)));
+    mura.step(still, say(Words::Text(Line::new("тут ёлки"))));
+    all.live(&mut [&mut mura, &mut pushok], still, 60);
+    assert_eq!(mura.heard, [(PUSHOK, PHRASES[3].into())]);
+    assert_eq!(pushok.heard, [(MURA, "тут ёлки".into())]);
+
+    // Свой текст решает модератор: в обоих краях слышат одно, и поправку тоже.
+    all.hall.keep_text();
+    mura.step(still, say(Words::Text(Line::new("как там дома"))));
+    pushok.step(still, Vec::new());
+    all.live(&mut [&mut mura, &mut pushok], still, 60);
+    assert_eq!(pushok.heard.len(), 1, "пока он думает, не слышит никто");
+    let heard = Crossing::Say(MURA, 5, "как там дома".into());
+    all.hall.obey(vec![heard], false);
+    all.live(&mut [&mut mura, &mut pushok], still, 60);
+    for cat in [&mut mura, &mut pushok] {
+        assert_eq!(cat.heard.last(), Some(&(MURA, "как там дома".into())));
+    }
+    all.news.clear();
+    pushok.visit.report(&Report {
+        on: MURA,
+        reason: Reason::Other,
+        words: "как там дома".into(),
+    });
+    all.live(&mut [&mut mura, &mut pushok], still, 60);
+    let complaint = all.news.iter().find_map(|news| match news {
+        News::Report(complaint) => Some(complaint),
+        _ => None,
+    });
+    let said = complaint.and_then(|complaint| complaint.said.clone());
+    assert_eq!(said, Some((5, "как там дома".into())));
+
+    let mut klyopa = Cat::new(&all.ether, 4, 79, "Клёпа");
+    all.live(&mut [&mut klyopa, &mut mura, &mut pushok], still, 120);
+    assert_eq!(far(&mut klyopa), [("Мура".into(), snow)]);
+    assert_eq!(
+        far(&mut mura),
+        [("Пушок".into(), home), ("Клёпа".into(), home)]
+    );
+    pushok.visit.leave();
+    all.live(&mut [&mut klyopa, &mut mura], still, 60);
+    assert_eq!(far(&mut mura), [("Клёпа".into(), home)]);
+    assert_eq!(all.hall.repairs(), 0);
+}
+
 /// К звезде улетают по той же связи, что и в край. Кто на ней вышел из игры, тот и после перезапуска проснётся там, а
 /// пустая звезда ждёт гостей в файле.
 #[test]
