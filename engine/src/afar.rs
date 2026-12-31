@@ -18,7 +18,7 @@ use crate::{
     state::State,
     terrain::Biome,
 };
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 
 /// Слогов в имени.
 pub const SYLLABLES: usize = 3;
@@ -28,8 +28,19 @@ pub const ROUND: usize = 7;
 const GAPS: (f64, f64) = (0.46, 0.82);
 
 /// Имя звезды — три ступени гаммы, от «до» до «си». Из него и получается её мир: у тёзки он такой же.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, State)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Name([u8; SYLLABLES]);
+
+impl State for Name {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.0.write(out);
+    }
+
+    /// По сети может прийти и ступень, которой в гамме нет: такое имя не читается, и игра на нём не споткнётся.
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        Self::new(State::read(input)?)
+    }
+}
 
 impl Name {
     /// Столько разных имён можно составить.

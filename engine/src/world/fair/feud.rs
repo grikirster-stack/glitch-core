@@ -243,7 +243,7 @@ impl GameWorld {
             return;
         };
         self.fair.cancel_raids(id);
-        let nick = self.sower.nick.chars().take(crate::fair::NICK).collect();
+        let nick = self.yard_nick();
         let yard = self.fair.yard_mut(id);
         yard.nick = nick;
         let is_at_war = yard.feud.phase >= Phase::Ready;

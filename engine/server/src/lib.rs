@@ -3,7 +3,7 @@
 //! [`Hall`] держит мир и сеть и по шагу играет ходы. [`Vault`] пишет мир на диск, [`Diary`] — кто чем в нём занимался,
 //! [`Pulse`] раз в минуту говорит, хватает ли серверу сил, а [`Flags`] — как его подняли. С соседними серверами мир
 //! знакомит [`Links`]. Всеми файлами ведает [`Office`], и ходы диска не ждут. Склеивает всё это и ждёт остановки
-//! `main.rs`. [`trial`] проверяет готовый мир: заходит в него гостем. Вышла новая версия — [`Renewal`] ставит её сам.
+//! [`serve()`]. [`trial`] проверяет готовый мир: заходит в него гостем. Вышла новая версия — [`Renewal`] ставит её сам.
 
 mod bans;
 pub mod check;
@@ -21,6 +21,7 @@ pub mod moderation;
 mod office;
 mod pulse;
 pub mod renew;
+mod serve;
 pub mod signals;
 pub mod trial;
 mod vault;
@@ -39,7 +40,8 @@ pub use moderation::Moderation;
 pub use office::{Office, Papers, Reply, Round};
 pub use pulse::{Pulse, Sight};
 pub use renew::Renewal;
-pub use vault::{mark_alive, refusal, Vault};
+pub use serve::{serve, End};
+pub use vault::{mark_alive, refusal, Vault, LOCK, SLEPT};
 
 use mur_glitch_core::{skills::Skills, world::Player};
 use std::time::{SystemTime, UNIX_EPOCH};
