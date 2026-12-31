@@ -296,6 +296,34 @@ impl Scene {
         self.point_at_stage((x + wide / 2, y + tall / 2));
     }
 
+    /// Чем кончилось дело, для чтения вслух. Счёт одной жизни — не история.
+    pub(super) fn finale_words(&self) -> Vec<String> {
+        let finale = self.story.finale.as_ref();
+        let Some(About::Chapter(passed)) = finale.map(|finale| &finale.about) else {
+            return Vec::new();
+        };
+        let outro = self.outro_words(passed);
+        [self.passed_head(passed)]
+            .into_iter()
+            .chain(outro)
+            .collect()
+    }
+
+    fn passed_head(&self, passed: &Passed) -> String {
+        let (lang, number) = (self.lang, passed.chapter.number());
+        if lang == Default::default() {
+            return format!("Глава {number} пройдена");
+        }
+        let head = lang.text("ГЛАВА %d ПРОЙДЕНА");
+        head.replace("%d", &number.to_string())
+    }
+
+    fn outro_words(&self, passed: &Passed) -> Vec<String> {
+        let parts = passed.outro.split('\n');
+        let parts = parts.map(|part| self.translated(part).unwrap_or_else(|| part.to_owned()));
+        parts.collect()
+    }
+
     // ---------------------------------------------------------------- РИСУНОК
 
     /// Готовит звёзды к кадру.
@@ -352,23 +380,15 @@ impl Scene {
             par,
             deaths,
             fresh,
-            outro,
             stars,
             ..
         } = passed;
         let middle = STAGE.size.0 / 2;
-        let number = chapter.number();
         let lang = self.lang;
         let is_russian = lang == Default::default();
         // Время в строке словаря записано как «%d:%02d»: минуты и секунды.
         let timed = |key: &str, seconds: f64| lang.text(key).replace("%d:%02d", &clock(seconds));
-        let head = if is_russian {
-            format!("Глава {number} пройдена")
-        } else {
-            lang.text("ГЛАВА %d ПРОЙДЕНА")
-                .replace("%d", &number.to_string())
-        };
-        center(canvas, middle, 8, 3, &head, MINT);
+        center(canvas, middle, 8, 3, &self.passed_head(passed), MINT);
         let name = lang.text(chapter.book().title);
         let name = lang.fill("«{title}»", &[("title", name)]);
         center(canvas, middle, 36, 2, &name, LIGHT);
@@ -399,8 +419,7 @@ impl Scene {
         }
         y += 14;
         let letters = text::fit(600 / BIG);
-        for part in outro.split('\n') {
-            let part = self.translated(part).unwrap_or_else(|| part.to_owned());
+        for part in self.outro_words(passed) {
             for row in wrap(&part, letters) {
                 center(canvas, middle, y, BIG, &row, TEXT);
                 y += 7 * BIG + 4;

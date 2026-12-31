@@ -1,5 +1,6 @@
-//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, и новое дело на карточке
-//! «Сейчас». Слова те же, что на экране: на языке игрока и с подписями его кнопок.
+//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика, новое
+//! дело на карточке «Сейчас», а под окном — страницу журнала и итог главы. Слова те же, что на экране: на языке игрока и с
+//! подписями его кнопок.
 use super::{Scene, STEP};
 use crate::narrator::{Line, Rank};
 use mur_glitch_core::{
@@ -15,6 +16,8 @@ const NEAR: (f32, f32) = (300., 170.);
 /// Дело на карточке прочтут, когда оно продержится столько секунд. То же самое второй раз — не раньше, чем через столько.
 const SETTLES: f64 = 1.2;
 const AGAIN: f64 = 25.;
+/// Страницы листают быстро: читать начинают ту, на которой остановились.
+const LEAFS: f64 = 0.5;
 /// Стольким делам уже рассказали, как их делать.
 const KNOWN: usize = 64;
 
@@ -30,10 +33,39 @@ pub(super) fn seat_tone(seat: usize) -> i8 {
     seat as i8 * 2 - 6
 }
 
+/// Чьими словами написана страница.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Reader {
+    Teller,
+    /// Автор письма из этого края.
+    Seat(usize),
+    Twin,
+}
+
+impl Reader {
+    fn tone(self) -> i8 {
+        match self {
+            Self::Teller => 0,
+            Self::Seat(seat) => seat_tone(seat),
+            Self::Twin => TWIN,
+        }
+    }
+}
+
+/// Открытая страница.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Leaf {
+    /// Полка журнала и строка на ней.
+    Journal((usize, Option<usize>)),
+    Logbook,
+    Finale,
+}
+
 /// Кто говорит.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Who {
     Paper,
+    Alarm,
     Radist(Voice),
     Puppet(usize),
     Pal,
@@ -67,6 +99,8 @@ pub(super) struct Aloud {
     /// Что о карточке прочли последним и сколько секунд назад. И дела, о которых уже рассказали подробно.
     told: (String, f64),
     known: Vec<String>,
+    /// Что открыто под окном и сколько ещё ждём, не перелистнут ли.
+    leaf: (Option<Leaf>, f64),
     lines: Vec<Line>,
 }
 
@@ -76,9 +110,11 @@ impl Scene {
         if !self.aloud.is_on {
             return;
         }
-        // Окно закрывает и облачка, и листок, и карточку.
+        self.read_leaf();
+        // Окно закрывает и облачка, и листок, и карточку. Закроют его — листок читаем сначала.
         if self.has_window() {
             self.aloud.wait = SETTLES;
+            self.aloud.heard.retain(|(who, ..)| *who != Who::Paper);
             return;
         }
         let said = self.words_around();
@@ -96,6 +132,7 @@ impl Scene {
             if !was.iter().any(is_old) {
                 let rank = match who {
                     Who::Paper => Rank::Letter,
+                    Who::Alarm => Rank::Tale,
                     _ => Rank::Talk,
                 };
                 let text = text.clone();
@@ -119,6 +156,14 @@ impl Scene {
                 text,
                 age,
                 tone,
+            });
+        }
+        if let Some(text) = self.alarm_words() {
+            said.push(Said {
+                who: Who::Alarm,
+                text,
+                age: 0.,
+                tone: 0,
             });
         }
         let mut hear = |who: Who, tone: i8, words: &str, age: f64| {
@@ -193,6 +238,51 @@ impl Scene {
             }
         }
         said
+    }
+
+    /// Открыли страницу журнала или итог главы.
+    fn read_leaf(&mut self) {
+        let leaf = if self.has_finale() {
+            Some(Leaf::Finale)
+        } else if self.logbook.is_some() {
+            Some(Leaf::Logbook)
+        } else {
+            self.journal_place().map(Leaf::Journal)
+        };
+        let (last, wait) = &mut self.aloud.leaf;
+        if *last != leaf {
+            (*last, *wait) = (leaf, LEAFS);
+        }
+        let (Some(leaf), true) = (leaf, *wait > 0.) else {
+            return;
+        };
+        *wait -= STEP;
+        if *wait > 0. {
+            return;
+        }
+        let told = |words: Vec<String>| words.into_iter().map(|words| (words, Reader::Teller));
+        let words = match leaf {
+            Leaf::Journal(_) => self.journal_words(),
+            Leaf::Logbook => told(self.logbook_words()).collect(),
+            Leaf::Finale => told(self.finale_words()).collect(),
+        };
+        let ranks = std::iter::once(Rank::Page).chain(std::iter::repeat(Rank::Letter));
+        let lines = words.into_iter().zip(ranks);
+        self.aloud.lines.extend(lines.map(|((text, reader), rank)| {
+            let tone = reader.tone();
+            Line { rank, text, tone }
+        }));
+    }
+
+    /// В главе лента — у рассказчика, её и читают. В свободной игре в ней всякая мелочь.
+    pub(super) fn recite(&mut self, text: &str) {
+        if self.aloud.is_on && self.world.is_story() {
+            self.aloud.lines.push(Line {
+                rank: Rank::Tale,
+                text: text.into(),
+                tone: 0,
+            });
+        }
     }
 
     /// Новое дело читают вместе с тем, как его сделать, а знакомое — коротко.
@@ -328,6 +418,23 @@ mod tests {
         scene.hold_paper(true);
         live(&mut scene, 500.);
         assert!(scene.paper.is_none());
+    }
+
+    #[test]
+    fn a_window_interrupts_the_sheet_and_it_starts_again() {
+        let mut scene = listener();
+        terminal(&mut scene, 2);
+        read(&mut scene);
+        let first = told(&mut scene, Rank::Letter);
+        scene.choose(crate::Action::Bag);
+        live(&mut scene, 1.);
+        assert_eq!(told(&mut scene, Rank::Letter), []);
+        scene.close_window();
+        live(&mut scene, 0.1);
+        assert_eq!(told(&mut scene, Rank::Letter), first);
+        // А в ленте свободной игры — всякая мелочь.
+        scene.say("Котик нашёл яблоко");
+        assert_eq!(told(&mut scene, Rank::Tale), []);
     }
 
     #[test]

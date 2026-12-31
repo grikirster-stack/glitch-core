@@ -181,6 +181,13 @@ impl Scene {
         Some(([(all - wide) / 2, top, wide, tall], title, lines))
     }
 
+    /// То же для чтения вслух.
+    pub(super) fn alarm_words(&self) -> Option<String> {
+        let warning = self.alarm().filter(|warning| warning.is_shown())?;
+        let words = [warning.alarm.title(), warning.alarm.words()];
+        Some(words.map(|part| self.lang.text(part)).join(" · "))
+    }
+
     pub(super) fn draw_alarm(&self, canvas: &mut Canvas) {
         let Some(([x, y, wide, tall], title, lines)) = self.alarm_plate() else {
             return;
@@ -231,9 +238,7 @@ impl Scene {
                 // Перевод уже с кнопками этого устройства: лента его не переписывает.
                 Some(_) => {
                     let shown = self.tell(&line);
-                    self.notes
-                        .notify_with_ink(&shown, self.letters(), super::FULL_ROWS, None);
-                    self.arrange_notes();
+                    self.notify_shown(&shown, None);
                 }
                 None => {
                     let line = self.retell(&line);

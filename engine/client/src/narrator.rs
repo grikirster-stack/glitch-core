@@ -8,8 +8,10 @@ use std::collections::VecDeque;
 
 /// Сказали голосу говорить, а он ещё не начал: столько секунд считаем его занятым.
 const STARTS: f64 = 1.5;
-/// Больше стольких реплик в очереди не ждёт: пока их дочитали бы, разговор ушёл бы далеко.
-const WAITS: usize = 2;
+/// Больше стольких реплик в очереди не ждёт: пока их дочитали бы, разговор ушёл бы далеко. А рассказчик говорит о том,
+/// что уже случилось, и у него забывается самое давнее.
+const TALKS: usize = 2;
+const TALES: usize = 5;
 /// Самый неторопливый голос говорит столько букв в секунду, а раскачивается столько секунд. Дольше — он застрял:
 /// `spd-say` без звуковой службы не вернулся бы никогда.
 const SLOW: f64 = 5.;
@@ -24,8 +26,12 @@ pub enum Rank {
     Card,
     /// Облачко того, кто рядом.
     Talk,
-    /// Листок письма или дневника: его открыли сами.
+    /// Рассказчик главы.
+    Tale,
+    /// Листок письма или дневника.
     Letter,
+    /// Начало страницы, которую открыли сами: всё прежнее уже не о ней. Её продолжение — [`Self::Letter`].
+    Page,
 }
 
 /// Строка для голоса на языке игрока.
@@ -114,28 +120,41 @@ impl Narrator {
     /// Читает ли сейчас листок: тот подождёт, пока дочитают.
     pub fn reads_letter(&self) -> bool {
         let mut lines = self.now.iter().chain(&self.waits);
-        lines.any(|line| line.rank == Rank::Letter)
+        lines.any(|line| line.rank >= Rank::Letter)
     }
 
-    /// Прочесть это. Важное прерывает прочее, равное ждёт своей очереди, а карточка — тишины.
+    /// Прочесть это. Письмо прерывает разговор, разговор — карточку, а равное ждёт своей очереди.
     pub fn tell(&mut self, line: Line) {
         let text = spoken(&line.text);
-        if !self.is_on || text.is_empty() {
+        let line = Line { text, ..line };
+        let mut told = self.now.iter().chain(&self.waits);
+        if !self.is_on || line.text.is_empty() || told.any(|other| *other == line) {
             return;
         }
-        let line = Line { text, ..line };
-        if let Some(now) = self.now.take_if(|now| now.rank < line.rank) {
+        if line.rank == Rank::Page {
+            self.hush();
+        }
+        let gives_way = |now: &mut Line| match line.rank {
+            Rank::Letter => now.rank < Rank::Letter,
+            _ => now.rank == Rank::Card && line.rank > Rank::Card,
+        };
+        if let Some(now) = self.now.take_if(gives_way) {
             self.stop();
             // Разговор ушёл, а дело на карточке осталось: дочитаем, когда станет тихо.
             self.waits
                 .extend(Some(now).filter(|now| now.rank == Rank::Card));
         }
-        let talks = self.waits.iter().filter(|line| line.rank == Rank::Talk);
+        let same = |other: &Line| other.rank == line.rank;
+        let count = self.waits.iter().filter(|other| same(other)).count();
         match line.rank {
-            Rank::Talk if self.reads_letter() || talks.count() >= WAITS => return,
-            Rank::Talk => {}
-            Rank::Card => self.waits.retain(|other| other.rank != Rank::Card),
+            Rank::Card => self.waits.retain(|other| !same(other)),
+            Rank::Talk if self.reads_letter() || count >= TALKS => return,
+            Rank::Tale if count >= TALES => {
+                let oldest = self.waits.iter().position(same);
+                self.waits.remove(oldest.unwrap_or_default());
+            }
             Rank::Letter => self.waits.retain(|other| other.rank != Rank::Talk),
+            Rank::Talk | Rank::Tale | Rank::Page => {}
         }
         let place = self.waits.iter().position(|other| other.rank < line.rank);
         self.waits.insert(place.unwrap_or(self.waits.len()), line);
@@ -149,12 +168,11 @@ impl Narrator {
         }
     }
 
-    /// Окно закрыло и облачка, и листок: слушать под ним нечего.
+    /// Открыто ли окно. Оно закрывает и облачка, и листок, а закрытый журнал уже не читают.
     pub fn cover(&mut self, is_covered: bool) {
-        if is_covered && !self.is_covered {
+        if std::mem::replace(&mut self.is_covered, is_covered) != is_covered {
             self.hush();
         }
-        self.is_covered = is_covered;
     }
 
     fn stop(&mut self) {
@@ -335,13 +353,47 @@ mod tests {
         assert_eq!(later, ["тише"], "замолчать просят один раз");
         busy(&mut narrator, false);
         assert_eq!(heard(&mut narrator), ["два"]);
-        // Окно прерывает, а то, что прочтут уже в нём, — нет.
+        // Окно прерывает, а то, что прочтут уже в нём, — нет. Закрыли — тоже хватит.
         narrator.cover(true);
         assert_eq!(heard(&mut narrator), ["тише"]);
-        narrator.tell(line(Rank::Letter, "Теперь я читаю"));
+        narrator.tell(line(Rank::Page, "Теперь я читаю"));
         narrator.cover(true);
         assert_eq!(heard(&mut narrator), ["Теперь я читаю"]);
+        busy(&mut narrator, true);
         narrator.cover(false);
+        assert_eq!(heard(&mut narrator), ["тише"]);
+    }
+
+    #[test]
+    fn a_page_starts_anew_and_the_narrator_forgets_the_oldest_news() {
+        let mut narrator = reader();
+        for words in ["раз", "два", "три", "четыре", "пять", "шесть"] {
+            narrator.tell(line(Rank::Tale, words));
+        }
+        // Рассказчик не перебивает реплику, а она его ждёт.
+        narrator.tell(line(Rank::Talk, "Мяу!"));
+        narrator.tell(line(Rank::Tale, "шесть"));
+        for words in ["два", "три", "четыре", "пять", "шесть", "Мяу!"] {
+            assert_eq!(heard(&mut narrator), [words]);
+            busy(&mut narrator, true);
+            busy(&mut narrator, false);
+        }
+        narrator.tell(line(Rank::Talk, "Мур!"));
+        assert_eq!(heard(&mut narrator), ["Мур!"]);
+        busy(&mut narrator, true);
+        narrator.tell(line(Rank::Tale, "семь"));
+        assert_eq!(heard(&mut narrator), [""; 0]);
+        // Открыли страницу, а за ней другую: прежнюю не дочитывают.
+        for page in ["Первая", "Вторая"] {
+            narrator.tell(line(Rank::Page, page));
+            narrator.tell(line(Rank::Letter, "строка"));
+            assert_eq!(heard(&mut narrator), ["тише"]);
+            busy(&mut narrator, false);
+            assert_eq!(heard(&mut narrator), [page]);
+            busy(&mut narrator, true);
+        }
+        busy(&mut narrator, false);
+        assert_eq!(heard(&mut narrator), ["строка"]);
         assert_eq!(heard(&mut narrator), [""; 0]);
     }
 

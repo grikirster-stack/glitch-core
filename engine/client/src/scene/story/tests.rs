@@ -1,6 +1,9 @@
 //! Глава на экране: первые слова, стрелки, плашка о врагах и то, чего в главе не показывают.
 use super::*;
-use crate::{Action, App, Button, Gamepad, Screen};
+use crate::{
+    narrator::{Order, Report},
+    Action, App, Button, Gamepad, Screen,
+};
 use mur_glitch_core::{
     campaign::Station,
     canvas::Canvas as Sketch,
@@ -260,6 +263,46 @@ fn the_storyteller_is_heard_after_a_deed_in_a_window() {
     trip.live(0.2);
     assert!(trip.has(Station::Shutter));
     assert!(trip.said("Рыжий свет погас. А белый огонёк всё мигает"));
+}
+
+/// Просили читать вслух: в главе звучат и слова рассказчика, и путевой журнал, и чем всё кончилось.
+#[test]
+fn a_chapter_is_read_aloud_from_the_first_words_to_the_totals() {
+    fn told(trip: &mut Trip) -> String {
+        trip.live(0.1);
+        let orders = std::iter::from_fn(|| {
+            // Голос договаривает сразу: важно, что ему сказали, а не когда.
+            trip.app.hear_voice(Report::default());
+            trip.live(2.);
+            trip.app.asks_voice()
+        });
+        let words = orders.take(12).filter_map(|order| match order {
+            Order::Say(speech) => Some(speech.text),
+            Order::Hush => None,
+        });
+        words.collect::<Vec<_>>().join("\n")
+    }
+    let mut trip = Trip::new("aloud", Device::Touch);
+    trip.app.profile.aloud = true;
+    trip.app.begin_flight(Chapter::Postcard);
+    let first = told(&mut trip);
+    assert!(first.contains("Глава 1. Огонёк на скатерти"), "{first}");
+    let card = trip.scene().now.card.as_ref().unwrap().text.to_string();
+    assert!(first.contains(&card), "{card}: {first}");
+
+    trip.scene().open_logbook();
+    let log = told(&mut trip);
+    assert!(log.contains(&card), "{card}: {log}");
+    trip.scene().logbook = None;
+    trip.finish();
+    assert!(trip.scene().has_finale());
+    let end = told(&mut trip);
+    let outro = trip.scene().world.mission.as_ref().unwrap().outro();
+    let last = outro.split('\n').next_back().unwrap();
+    assert!(
+        end.contains("Глава 1 пройдена") && end.contains(last),
+        "{end}"
+    );
 }
 
 /// В главе говорит она сама: рассказ о каждой новой вещи вытеснил бы её слова из ленты.

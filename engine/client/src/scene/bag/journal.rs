@@ -19,6 +19,7 @@ use super::{
 use crate::{
     keys::Labels,
     render::Canvas,
+    scene::aloud::Reader,
     screen::{Device, STAGE},
     text::{self, wrap},
     tr::Lang,
@@ -52,6 +53,8 @@ const LOCKED: &str = "???";
 const STAR: (i32, i32) = (9, 4);
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
+/// Абзац целиком в одной строке: так страницу читают вслух.
+const WHOLE: usize = 1 << 20;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(in crate::scene) enum Shelf {
@@ -590,6 +593,31 @@ impl Scene {
             (Shelf::World, _) => self.lay_world(&mut leaf),
         }
         leaf.lines
+    }
+
+    /// Какую страницу дневника, писем или записок открыли. На других полках — вещи и счёт: слушать там нечего.
+    pub(in crate::scene) fn journal_place(&self) -> Option<(usize, Option<usize>)> {
+        let journal = self.journal.as_ref()?;
+        let is_told = matches!(journal.shelf, Shelf::Diary | Shelf::Letters | Shelf::Notes);
+        is_told.then_some((journal.shelf as usize, journal.row))
+    }
+
+    /// Она же для чтения вслух: абзацы и чей это голос — края, рассказчика или двойника.
+    pub(in crate::scene) fn journal_words(&self) -> Vec<(String, Reader)> {
+        let Some(journal) = &self.journal else {
+            return Vec::new();
+        };
+        let author = match (journal.shelf, journal.row) {
+            (Shelf::Letters, Some(land)) if land != CREW => Reader::Seat(land),
+            _ => Reader::Teller,
+        };
+        let lines = self.journal_leaf(journal, WHOLE).into_iter();
+        let lines = lines.filter(|line| !line.words.is_empty());
+        let told = lines.map(|line| {
+            let is_twin = line.ink == TWIN;
+            (line.words, if is_twin { Reader::Twin } else { author })
+        });
+        told.collect()
     }
 
     /// Страница истории: что делать сейчас, а ниже — главы, которые уже позади.

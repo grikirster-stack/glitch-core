@@ -1069,6 +1069,7 @@ impl Scene {
 
     /// Слова уже на языке экрана и с его кнопками: переводить и менять их второй раз нельзя.
     fn notify_shown(&mut self, text: &str, ink: Option<u32>) {
+        self.recite(text);
         self.notes
             .notify_with_ink(text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();
@@ -1256,7 +1257,8 @@ impl Scene {
         self.step_finale();
         self.step_answer();
         if self.is_still() {
-            return;
+            // Мир под итогом главы стоит, а сам итог можно и послушать.
+            return self.step_aloud();
         }
         self.step_grove();
         if self.editor.is_some() {
@@ -1299,6 +1301,7 @@ impl Scene {
         self.step_chat();
         self.step_board();
         self.step_clues();
+        self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
@@ -1414,7 +1417,6 @@ impl Scene {
         self.step_rocket();
         self.step_paper();
         self.step_now();
-        self.step_aloud();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();

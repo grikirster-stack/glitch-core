@@ -751,14 +751,11 @@ fn reading_aloud_greets_the_player_and_admits_why_it_is_silent() {
     assert_eq!((speech.lang, speech.loud), ("ru", 100));
     assert!(App::open(&player.dir).unwrap().profile.aloud);
 
-    // Открыли рюкзак — слушать под ним нечего.
+    // Окно закрыли — то, что в нём звучало, дослушивать незачем.
     hear(&mut player, true, false);
     assert!(player.app.back() && player.app.back());
     assert_eq!(player.page(), None);
-    assert!(!orders(&mut player).contains(&Order::Hush));
-    player.press(Action::Bag);
     assert_eq!(orders(&mut player), [Order::Hush]);
-    player.press(Action::Close);
 
     // Русского голоса в телефоне нет. Включили ещё раз — вдруг его уже поставили.
     assert!(player.app.back());

@@ -62,7 +62,6 @@ const WAIT_UNTIL_DONE: usize = 32;
 #[link(name = "ole32")]
 extern "system" {
     fn CoInitializeEx(reserved: Handle, kind: u32) -> i32;
-    fn CoUninitialize();
     fn CoCreateInstance(
         class: *const Guid,
         outer: Handle,
@@ -148,6 +147,7 @@ struct Sapi {
 impl Sapi {
     fn new() -> Option<Self> {
         unsafe {
+            // Поток голоса живёт до конца игры, и закрывать за собой ему нечего.
             CoInitializeEx(null_mut(), 0);
             let voice = Object::new(&VOICE)?;
             Some(Self { voice, lang: "" })
