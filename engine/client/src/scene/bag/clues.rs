@@ -325,10 +325,11 @@ impl Scene {
                 canvas.steered(area);
             }
         }
+        self.draw_clue_note(canvas, clues);
         match round {
-            Some(round) => self.draw_tale(canvas, round, chosen),
+            Some(round) => self.draw_tale(canvas, round),
             None => {
-                self.draw_clue_note(canvas, chosen);
+                self.draw_read(canvas, chosen);
                 self.draw_guesses(canvas, chosen);
             }
         }
@@ -344,42 +345,59 @@ impl Scene {
         }
     }
 
-    /// Что узнали из этого письма, а нет его — где искать.
-    fn draw_clue_note(&self, canvas: &mut Canvas, land: usize) {
-        let sheet = self.clue_sheet();
-        let is_pinned = self.world.aerial.case.pins().contains(&(land as u8));
-        let words = match (is_pinned, self.can_read(land)) {
-            (true, _) => CLUES[land].fact,
-            (false, true) => WAITS,
-            (false, false) => MISSING,
+    /// Чьё это и что оттуда узнали: о выбранном снимке — из письма, о портрете — строчка друга. А нет их ещё — где искать.
+    fn clue_note(&self, &Clues { page, chosen }: &Clues) -> [String; 2] {
+        let Some(round) = page.checked_sub(1) else {
+            let is_pinned = self.world.aerial.case.pins().contains(&(chosen as u8));
+            let words = match (is_pinned, self.can_read(chosen)) {
+                (true, _) => CLUES[chosen].fact,
+                (false, true) => WAITS,
+                (false, false) => MISSING,
+            };
+            return [letter_title(chosen as u8), words].map(|words| self.tell(words));
         };
-        self.draw_note(canvas, [letter_title(land as u8), words], 0);
+        match self.world.told_friends(round).get(chosen) {
+            Some((name, _)) => {
+                let name = format!("«{}»", name.title());
+                [&name, tale(round).lines[chosen]].map(|words| self.tell(words))
+            }
+            None => UNTOLD.map(|words| self.tell(words)),
+        }
+    }
+
+    /// Открытая доска для чтения вслух: дело и снимок.
+    pub(in crate::scene) fn clue_place(&self) -> Option<(usize, usize)> {
+        let clues = self.clues.as_ref()?;
+        Some((clues.page, clues.chosen))
+    }
+
+    pub(in crate::scene) fn clue_words(&self) -> Vec<String> {
+        let notes = self.clues.iter().map(|clues| self.clue_note(clues));
+        notes.flatten().collect()
+    }
+
+    fn draw_clue_note(&self, canvas: &mut Canvas, clues: &Clues) {
+        let rows = self
+            .clue_sheet()
+            .lay_note(&self.clue_note(clues), clues.page);
+        for ((at, size, rows), ink) in rows.into_iter().zip([title::GOLD, TEXT]) {
+            canvas.rows(at, size, &rows, ink);
+        }
+    }
+
+    /// Письмо, из которого снимок, можно и прочесть.
+    fn draw_read(&self, canvas: &mut Canvas, land: usize) {
         if self.can_read(land) {
-            let paper = (title::CHOSEN, title::MINT);
+            let (sheet, paper) = (self.clue_sheet(), (title::CHOSEN, title::MINT));
             let words = self.lang.text(READ);
             self.draw_push(canvas, (sheet.read, sheet.big), words, paper, true);
         }
     }
 
-    fn draw_note(&self, canvas: &mut Canvas, words: [&str; 2], page: usize) {
-        let words = words.map(|words| self.tell(words));
-        let rows = self.clue_sheet().lay_note(&words, page).into_iter();
-        for ((at, size, rows), ink) in rows.zip([title::GOLD, TEXT]) {
-            canvas.rows(at, size, &rows, ink);
-        }
-    }
-
-    /// Дело по сказке: строчка этого друга, вопрос, сколько друзей уже рассказали и что думает Кир. А дело закрыто —
-    /// его версия зачёркнута, и под ней ответ.
-    fn draw_tale(&self, canvas: &mut Canvas, round: usize, chosen: usize) {
+    /// Дело по сказке: вопрос, сколько друзей уже рассказали и что думает Кир. А дело закрыто — его версия зачёркнута, и
+    /// под ней ответ.
+    fn draw_tale(&self, canvas: &mut Canvas, round: usize) {
         let (sheet, told) = (self.clue_sheet(), self.world.told_friends(round));
-        match told.get(chosen) {
-            Some((name, _)) => {
-                let name = format!("«{}»", name.title());
-                self.draw_note(canvas, [&name, tale(round).lines[chosen]], round + 1);
-            }
-            None => self.draw_note(canvas, UNTOLD, round + 1),
-        }
         let (big, line) = (sheet.big, 7 * sheet.big + 4);
         let Area(x, y, wide, _) = sheet.guesses;
         let question = self.tell(tale(round).title);

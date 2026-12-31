@@ -19,7 +19,7 @@ use super::{
 use crate::{
     keys::Labels,
     render::Canvas,
-    scene::aloud::Reader,
+    scene::aloud,
     screen::{Device, STAGE},
     text::{self, wrap},
     tr::Lang,
@@ -602,20 +602,19 @@ impl Scene {
         is_told.then_some((journal.shelf as usize, journal.row))
     }
 
-    /// Она же для чтения вслух: абзацы и чей это голос — края, рассказчика или двойника.
-    pub(in crate::scene) fn journal_words(&self) -> Vec<(String, Reader)> {
+    /// Она же по абзацам, и каким тоном их читают: письмо — нотой автора, а приписку — голосом тени.
+    pub(in crate::scene) fn journal_words(&self) -> Vec<(String, i8)> {
         let Some(journal) = &self.journal else {
             return Vec::new();
         };
-        let author = match (journal.shelf, journal.row) {
-            (Shelf::Letters, Some(land)) if land != CREW => Reader::Seat(land),
-            _ => Reader::Teller,
+        let tone = match (journal.shelf, journal.row) {
+            (Shelf::Letters, Some(land)) if land != CREW => aloud::seat_tone(land),
+            _ => 0,
         };
         let lines = self.journal_leaf(journal, WHOLE).into_iter();
-        let lines = lines.filter(|line| !line.words.is_empty());
         let told = lines.map(|line| {
             let is_twin = line.ink == TWIN;
-            (line.words, if is_twin { Reader::Twin } else { author })
+            (line.words, if is_twin { aloud::TWIN } else { tone })
         });
         told.collect()
     }

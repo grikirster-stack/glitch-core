@@ -1,7 +1,7 @@
 //! Глава на экране: первые слова, стрелки, плашка о врагах и то, чего в главе не показывают.
 use super::*;
 use crate::{
-    narrator::{Order, Report},
+    narrator::{Order, Report, Speech},
     Action, App, Button, Gamepad, Screen,
 };
 use mur_glitch_core::{
@@ -124,6 +124,37 @@ impl Trip {
     pub fn click(&mut self, words: &str) {
         let at = self.scene().pause_button(words);
         self.tap(at);
+    }
+
+    /// Включить «Читать вслух».
+    pub fn read_aloud(&mut self) {
+        self.app.profile.aloud = true;
+        self.app.tune();
+        if let Some(scene) = &mut self.app.scene {
+            scene.obey(&self.app.profile);
+        }
+    }
+
+    /// Всё, что сейчас прочтут вслух. Голос договаривает сразу: важно, что ему сказали, а не когда.
+    pub fn listen(&mut self) -> Vec<Speech> {
+        self.live(1.5);
+        let mut heard = Vec::new();
+        for _ in 0..40 {
+            for is_busy in [true, false] {
+                self.app.hear_voice(Report {
+                    is_busy,
+                    is_missing: false,
+                });
+            }
+            self.live(0.05);
+            while let Some(order) = self.app.asks_voice() {
+                heard.extend(match order {
+                    Order::Say(speech) => Some(speech),
+                    Order::Hush => None,
+                });
+            }
+        }
+        heard
     }
 
     pub fn said(&mut self, words: &str) -> bool {
@@ -269,21 +300,11 @@ fn the_storyteller_is_heard_after_a_deed_in_a_window() {
 #[test]
 fn a_chapter_is_read_aloud_from_the_first_words_to_the_totals() {
     fn told(trip: &mut Trip) -> String {
-        trip.live(0.1);
-        let orders = std::iter::from_fn(|| {
-            // Голос договаривает сразу: важно, что ему сказали, а не когда.
-            trip.app.hear_voice(Report::default());
-            trip.live(2.);
-            trip.app.asks_voice()
-        });
-        let words = orders.take(12).filter_map(|order| match order {
-            Order::Say(speech) => Some(speech.text),
-            Order::Hush => None,
-        });
+        let words = trip.listen().into_iter().map(|speech| speech.text);
         words.collect::<Vec<_>>().join("\n")
     }
     let mut trip = Trip::new("aloud", Device::Touch);
-    trip.app.profile.aloud = true;
+    trip.read_aloud();
     trip.app.begin_flight(Chapter::Postcard);
     let first = told(&mut trip);
     assert!(first.contains("Глава 1. Огонёк на скатерти"), "{first}");

@@ -1,13 +1,14 @@
-//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика, новое
-//! дело на карточке «Сейчас», а под окном — страницу журнала и итог главы. Слова те же, что на экране: на языке игрока и с
-//! подписями его кнопок.
+//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика и новое
+//! дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик и итог главы. Слова
+//! те же, что на экране: на языке игрока и с подписями его кнопок.
 use super::{Scene, STEP};
 use crate::narrator::{Line, Rank};
 use mur_glitch_core::{
     aerial::Voice,
+    campaign::Station,
     canvas::Rect,
     math::Vec2,
-    world::{Host, Speaker, Villager},
+    world::{name_of, Host, Speaker, Stop, Villager, NPCS},
     yard,
 };
 
@@ -33,23 +34,26 @@ pub(super) fn seat_tone(seat: usize) -> i8 {
     seat as i8 * 2 - 6
 }
 
-/// Чьими словами написана страница.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Reader {
-    Teller,
-    /// Автор письма из этого края.
-    Seat(usize),
-    Twin,
+/// Тон жителя деревни.
+fn villager_tone(npc: usize) -> i8 {
+    (npc as i8 * 5) % 9 - 4
 }
 
-impl Reader {
-    fn tone(self) -> i8 {
-        match self {
-            Self::Teller => 0,
-            Self::Seat(seat) => seat_tone(seat),
-            Self::Twin => TWIN,
-        }
-    }
+/// Тон котика у станции главы: жители звучат так же, как дома. А о приборе говорит рассказчик.
+fn stop_tone(stop: Stop) -> i8 {
+    let name = match stop {
+        Stop::Station(Station::Iva) => return 4,
+        Stop::Station(Station::Tisha) => return -1,
+        Stop::Station(station) => name_of(station),
+        Stop::Crate | Stop::Sled => None,
+    };
+    let npc = NPCS.iter().position(|npc| Some(npc.name) == name);
+    npc.map_or(0, villager_tone)
+}
+
+/// Слова рассказчика.
+fn told(words: Vec<String>) -> Vec<(String, i8)> {
+    words.into_iter().map(|words| (words, 0)).collect()
 }
 
 /// Открытая страница.
@@ -58,7 +62,21 @@ enum Leaf {
     /// Полка журнала и строка на ней.
     Journal((usize, Option<usize>)),
     Logbook,
+    /// Дело на доске улик и снимок.
+    Clue((usize, usize)),
+    /// Станция главы и сколько раз её прибор менялся.
+    Station((Stop, u32)),
     Finale,
+}
+
+/// Что открыто под окном.
+#[derive(Default)]
+struct Open {
+    leaf: Option<Leaf>,
+    /// Сколько ещё ждём, не перелистнут ли.
+    wait: f64,
+    /// Слова этой станции уже прочли: теперь важно только то, что отвечает прибор.
+    is_known: bool,
 }
 
 /// Кто говорит.
@@ -99,8 +117,7 @@ pub(super) struct Aloud {
     /// Что о карточке прочли последним и сколько секунд назад. И дела, о которых уже рассказали подробно.
     told: (String, f64),
     known: Vec<String>,
-    /// Что открыто под окном и сколько ещё ждём, не перелистнут ли.
-    leaf: (Option<Leaf>, f64),
+    open: Open,
     lines: Vec<Line>,
 }
 
@@ -217,8 +234,7 @@ impl Scene {
         }
         for (npc, Villager { body, .. }) in self.villagers() {
             if let Some(speech) = self.show.speech(npc, body).filter(|_| is_near(body.at)) {
-                // Жителей восемь, и у каждого свой голос.
-                let tone = (npc as i8 * 5) % 9 - 4;
+                let tone = villager_tone(npc);
                 hear(Who::Villager(npc), tone, &speech.text, speech.age);
             }
         }
@@ -240,38 +256,47 @@ impl Scene {
         said
     }
 
-    /// Открыли страницу журнала или итог главы.
+    /// Под окном открыто то, что тоже можно послушать.
     fn read_leaf(&mut self) {
-        let leaf = if self.has_finale() {
-            Some(Leaf::Finale)
-        } else if self.logbook.is_some() {
-            Some(Leaf::Logbook)
-        } else {
-            self.journal_place().map(Leaf::Journal)
-        };
-        let (last, wait) = &mut self.aloud.leaf;
-        if *last != leaf {
-            (*last, *wait) = (leaf, LEAFS);
+        let is_logbook = self.logbook.is_some();
+        let leaf = (self.has_finale().then_some(Leaf::Finale))
+            .or_else(|| is_logbook.then_some(Leaf::Logbook))
+            .or_else(|| self.station_place().map(Leaf::Station))
+            .or_else(|| self.clue_place().map(Leaf::Clue))
+            .or_else(|| self.journal_place().map(Leaf::Journal));
+        let open = &mut self.aloud.open;
+        if open.leaf != leaf {
+            let is_same = match (open.leaf, leaf) {
+                (Some(Leaf::Station((was, _))), Some(Leaf::Station((stop, _)))) => was == stop,
+                _ => false,
+            };
+            open.is_known = is_same && (open.is_known || open.wait <= 0.);
+            (open.leaf, open.wait) = (leaf, LEAFS);
         }
-        let (Some(leaf), true) = (leaf, *wait > 0.) else {
+        let (Some(leaf), true) = (leaf, open.wait > 0.) else {
             return;
         };
-        *wait -= STEP;
-        if *wait > 0. {
+        open.wait -= STEP;
+        if open.wait > 0. {
             return;
         }
-        let told = |words: Vec<String>| words.into_iter().map(|words| (words, Reader::Teller));
-        let words = match leaf {
+        let is_known = open.is_known;
+        let words: Vec<(String, i8)> = match leaf {
             Leaf::Journal(_) => self.journal_words(),
-            Leaf::Logbook => told(self.logbook_words()).collect(),
-            Leaf::Finale => told(self.finale_words()).collect(),
+            Leaf::Station((stop, _)) => {
+                let [text, note] = self.station_told().unwrap_or_default();
+                let text = (!is_known).then(|| (text, stop_tone(stop)));
+                text.into_iter().chain([(note, 0)]).collect()
+            }
+            Leaf::Clue(_) => told(self.clue_words()),
+            Leaf::Logbook => told(self.logbook_words()),
+            Leaf::Finale => told(self.finale_words()),
         };
+        let words = words.into_iter().filter(|(text, _)| !text.is_empty());
         let ranks = std::iter::once(Rank::Page).chain(std::iter::repeat(Rank::Letter));
-        let lines = words.into_iter().zip(ranks);
-        self.aloud.lines.extend(lines.map(|((text, reader), rank)| {
-            let tone = reader.tone();
-            Line { rank, text, tone }
-        }));
+        let lines = words.zip(ranks);
+        let lines = lines.map(|((text, tone), rank)| Line { rank, text, tone });
+        self.aloud.lines.extend(lines);
     }
 
     /// В главе лента — у рассказчика, её и читают. В свободной игре в ней всякая мелочь.

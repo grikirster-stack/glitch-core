@@ -366,6 +366,19 @@ impl Scene {
         [text, readout, note]
     }
 
+    /// Открытая станция для чтения вслух: какая она и сколько раз её прибор уже менялся.
+    pub(in crate::scene) fn station_place(&self) -> Option<(Stop, u32)> {
+        let stop = self.station.as_ref()?.stop;
+        Some((stop, self.mission()?.version(stop)))
+    }
+
+    /// Что на ней сказано и что прибор ответил последним.
+    pub(in crate::scene) fn station_told(&self) -> Option<[String; 2]> {
+        let (stop, _, dial) = self.dial()?;
+        let [text, _, note] = self.station_words(stop, &dial);
+        Some([text, note])
+    }
+
     /// Сколько строк отдать словам: столько, чтобы и самый длинный рассказ прибора, и ответ на нажатие
     /// легли, не сдвинув кнопок. Рассказ меняется от первого же нажатия, а на карте — ещё и у флажков.
     fn station_rows(&self, stop: Stop) -> usize {

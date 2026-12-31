@@ -92,6 +92,7 @@ final class Narrator extends UtteranceProgressListener implements TextToSpeech.O
     @Override public void onStart(String id) {}
 
     @Override public void onDone(String id) {
+        Log.i(TAG, "VOICE done " + id);
         finish(Integer.parseInt(id));
     }
 

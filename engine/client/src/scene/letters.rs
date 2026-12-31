@@ -35,6 +35,8 @@ const TEETH: i32 = 6;
 const HELD: f64 = 60.;
 /// Конверт не выходит за клетку терминала дальше.
 const REACH: f32 = 42.;
+/// Играют и те, кто ещё не читает. Подсказка одна на мир, вместе с первой же страницей.
+const LISTEN: &str = "Хочешь послушать? Пауза → «Настройки» → «Вслух»";
 
 const EDGE: u32 = 0x4a3524;
 const TITLE: u32 = 0xa05a2c;
@@ -118,6 +120,9 @@ impl Scene {
                 Page::Chapter(_) => 0,
             };
             self.paper = Paper::new(sheets, at, tone);
+            if diary.pages().count() == 1 && !self.reads_aloud {
+                self.say(LISTEN);
+            }
         }
         let Some(mut paper) = self.paper.take() else {
             return;
