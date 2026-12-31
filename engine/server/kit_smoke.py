@@ -81,7 +81,8 @@ def publish(shelf, version, program):
 
 
 def journal(unit):
-    """Что служба записала с последнего запуска."""
+    """Что служба записала с последнего запуска. Она кончается раньше, чем журнал допишет её последние строки: дождёмся."""
+    subprocess.run(["sudo", "journalctl", "--sync"], check=True, timeout=60)
     run = systemctl("show", "--property=InvocationID", "--value", unit)
     log = subprocess.run(["journalctl", "--user-unit", unit, f"_SYSTEMD_INVOCATION_ID={run}", "-o", "cat", "--no-pager"],
                          capture_output=True, text=True, check=True).stdout
