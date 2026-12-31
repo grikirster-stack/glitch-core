@@ -33,6 +33,7 @@ const NAP: Duration = Duration::from_millis(50);
 const LATE: Duration = Duration::from_millis(250);
 /// Столько игроки читают, что сервер выключают.
 const NOTICE: Duration = Duration::from_secs(3);
+const STACK: usize = 16 << 20;
 /// Сколько раз за десять минут сервер, который сломался, поднимается сам, и сколько он перед этим ждёт.
 const FALLS: usize = 3;
 const SPAN: Duration = Duration::from_secs(10 * 60);
@@ -202,7 +203,21 @@ fn lot() -> u64 {
     RandomState::new().hash_one(())
 }
 
+/// Генератор края вложен глубоко, а у программы в Windows стопки всего мегабайт. Поэтому работаем в своём потоке, где её
+/// вдоволь.
 fn main() -> ExitCode {
+    let work = std::thread::Builder::new()
+        .name("server".into())
+        .stack_size(STACK)
+        .spawn(serve);
+    match work {
+        // Поток не вернулся — о том, что случилось, он уже сказал.
+        Ok(work) => work.join().unwrap_or(ExitCode::from(101)),
+        Err(_) => serve(),
+    }
+}
+
+fn serve() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         say!("{HELP}");

@@ -65,6 +65,14 @@ class Server:
     def interrupt(self):
         self.process.send_signal(STOP)
 
+    def fail(self, why):
+        """Что-то не так: показать журнал, пока папка с ним цела."""
+        code = self.process.poll()
+        self.process.kill()
+        self.process.wait()
+        self.output.close()
+        raise SystemExit(f"{why}. Сервер: код {code}, журнал:\n{self.text()}")
+
     def finish(self, stop):
         """Попросить остановиться: он всех предупредит, запишет мир и выйдет сам."""
         stop()
@@ -161,7 +169,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)
         server = Server(program, folder)
-        subprocess.run([visitors, f"127.0.0.1:{PORT}", "4", "10"], check=True, timeout=60)
+        guests = subprocess.run([visitors, f"127.0.0.1:{PORT}", "4", "10"], timeout=60)
+        if guests.returncode:
+            server.fail("гостей не пустили")
         rate = int(server.wait(HEALTH)[1])
         server.wait(r"^СЕРВЕР: никого нет, мир стоит до первого котика$")
         print(server.text())
