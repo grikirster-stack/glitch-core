@@ -324,11 +324,12 @@ impl GameWorld {
             return Some(Target { cell, deed });
         }
         let thing = self.find_thing(aim, points);
-        // Дерево у самого крыльца: показали на него — плоды, а не в гости. Показали на дверь — войти.
-        let picks = thing.is_some_and(|thing| thing.deed == Deed::Pick);
-        let shows_tree = points && picks && !self.bell_only && self.house_near().is_some();
-        if shows_tree && !self.shows_far_door(center((aim.x, aim.y))) {
-            return thing;
+        // Дерево, цветок света или ядро у самого крыльца: показали на них — им и E, а не в гости. Показали на дверь — войти.
+        let is_shown = |thing: &Target| thing.deed == Deed::Pick || thing.cell == aim;
+        let shown = thing.filter(|thing| points && !self.bell_only && is_shown(thing));
+        let at_porch = shown.is_some() && self.house_near().is_some();
+        if at_porch && !self.shows_far_door(center((aim.x, aim.y))) {
+            return shown;
         }
         let Some(door) = self.entrance(aim, thing) else {
             return thing;

@@ -143,6 +143,13 @@ impl GameWorld {
         lots.position(|lot| lot.door().distance_to(hero) < DOOR_REACH)
     }
 
+    /// Есть ли дверь домика ближе стольких точек от этой клетки. У двери E зовёт в гости, что бы ни стояло рядом.
+    pub(super) fn is_by_door(&self, Cell { x, y }: Cell, away: f64) -> bool {
+        let at = center((x, y));
+        let mut lots = self.land.houses.iter();
+        lots.any(|lot| lot.door().distance_to(at) < away)
+    }
+
     /// Дверца котолёта, у которой он стоит. Собранного и на земле.
     fn hatch_near(&self) -> Option<Vec2> {
         let rocket = self.voyage.rocket.as_ref()?;

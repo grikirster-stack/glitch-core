@@ -200,18 +200,26 @@ def test(adb):
         """Последняя такая строка за всё время: место кадра и пульта пишут, когда они меняются."""
         return [line for line in events() if line.startswith(kind + " ")][-1].split()[1:]
 
+    def send(kind, *gesture):
+        """Касание или кнопка и ответ игры на них. Под нагрузкой эмулятор их иногда теряет, поэтому один раз повторяем:
+        то, что сломано по-настоящему, промолчит и во второй раз."""
+        nonlocal offset
+        offset = len(events())
+        adb("shell", "input", *gesture)
+        state = find(kind, 20)
+        if state is None:
+            print("Телефон не донёс, повторяем:", *gesture, flush=True)
+            adb("shell", "input", *gesture)
+            state = wait(kind)
+        return numbers(state)
+
     def touch(start, duration=0, end=None):
         """Коснуться точки кадра, подержать палец или провести им."""
-        nonlocal offset
         left, top, width, height, wide, tall = map(float, last("AREA"))
         points = [str(round(value)) for x, y in (start, end or start)
                   for value in (left + width * x / wide, top + height * y / tall)]
-        offset = len(events())
-        if duration:
-            adb("shell", "input", "swipe", *points, str(duration))
-        else:
-            adb("shell", "input", "tap", *points[:2])
-        return numbers(wait("RELEASE"))
+        gesture = ("swipe", *points, str(duration)) if duration else ("tap", *points[:2])
+        return send("RELEASE", *gesture)
 
     def ticked():
         """Ответил ли телефон толчком на последнее касание."""
@@ -275,10 +283,7 @@ def test(adb):
             time.sleep(0.5)
 
     def back():
-        nonlocal offset
-        offset = len(events())
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        return numbers(wait("BACK"))
+        return send("BACK", "keyevent", "KEYCODE_BACK")
 
     def leave():
         """«В меню» в открытой паузе."""

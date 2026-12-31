@@ -52,6 +52,14 @@ fn todo(text: impl Into<String>, detail: impl Into<String>) -> Todo {
     }
 }
 
+/// Ростка в этом мире больше нет: его делают заново.
+fn new_bud() -> Todo {
+    todo(
+        "Сделай новый росток света",
+        "Его делают из двух цветков и фонаря",
+    )
+}
+
 /// Шаг карточки словами. Счёт карточка рисует сама, а здесь он стоит в строке.
 fn told(step: Step) -> Todo {
     let card = step.card;
@@ -147,10 +155,7 @@ impl GameWorld {
                 "Дождись утра",
                 "Тебя услышали! Утром загляни туда, где стучали",
             ),
-            Stage::Done => self.bud_todo().unwrap_or_else(|| {
-                let how = "Его делают из двух цветков и фонаря";
-                todo("Сделай новый росток света", how)
-            }),
+            Stage::Done => self.bud_todo().unwrap_or_else(new_bud),
         }
     }
 
@@ -172,12 +177,7 @@ impl GameWorld {
             return None;
         }
         let is_over = self.echo.song.color != 0;
-        let grow = || {
-            todo(
-                "Вырасти цветок света",
-                "Лапа в озере ждёт лепесток любого цвета",
-            )
-        };
+        let grow = || self.bud_todo().unwrap_or_else(new_bud);
         let next = (!is_over).then(|| self.lake_todo(self.paw_step(), grow));
         Some(StoryAct {
             title: PAW,
@@ -188,13 +188,14 @@ impl GameWorld {
 
     /// Дело у озера. Нет воды — нет и лапы, а нечего ей показать — сперва `grow`.
     fn lake_todo(&self, step: Option<Step>, grow: impl FnOnce() -> Todo) -> Todo {
-        if self.echo.shore.is_none() {
-            return todo(
+        match step {
+            Some(step) => told(step),
+            None if self.echo.shore.is_some() => grow(),
+            None => todo(
                 "Поищи озеро в другом краю",
                 "Из озера тянется лапа, а здесь ей негде жить",
-            );
+            ),
         }
-        step.map_or_else(grow, told)
     }
 
     /// Имена остальным местам за озером. Каждому нужны новый цвет и новое дело двора.
@@ -210,6 +211,9 @@ impl GameWorld {
                 .is_some();
             if has_petal && song.next_shape(Shape::Grove).is_none() {
                 return todo("Начни новое дело во дворе", self.paw_wants());
+            } else if self.own_bud().is_none() {
+                // Росток остался в том краю, где котик начинал, или его съели тени.
+                return self.bud_todo().unwrap_or_else(new_bud);
             }
             let mut colors = SCALE.into_iter();
             let fresh = colors.find(|&color| song.shape_of(color).is_none());
