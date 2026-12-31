@@ -2,8 +2,10 @@
 use super::*;
 use mur_glitch_core::{
     afar::Name,
+    cradle::toy,
+    echo::song::{Shape, SCALE},
     lore::{Page, PARTS},
-    world::{Park, Port},
+    world::{Host, Park, Port},
 };
 
 const SNOW: Biome = Biome::Snow;
@@ -305,6 +307,84 @@ fn a_star_is_open_while_someone_is_there() {
     assert_eq!(lands, ["Мурград"]);
     let file = all.hall.save().finish();
     assert!(file.get("parks").unwrap().get("star/6").is_some());
+}
+
+/// Мурград, где семечко уже посажено, а в трюме готового котолёта — гостинцы в новый мир.
+fn cradle_pad() -> GameWorld {
+    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    let song = &mut world.echo.song;
+    (song.color, song.beats) = (SCALE[0], 2);
+    for (shape, color) in Shape::ALL.into_iter().skip(1).zip(&SCALE[1..]) {
+        song.remember(shape);
+        assert!(song.learn(shape, *color, &[*color, SCALE[0], *color]));
+    }
+    assert!(song.plant(SCALE[2]));
+    ready(world, Port::Cradle)
+}
+
+/// В новый мир котёнка улетают по той же связи. Кубик подарили на сервере, а видит его и клиент: миры у них те же.
+#[test]
+fn a_cat_visits_the_new_world_over_the_same_wire() {
+    let (mut all, lands) = Universe::raise(cradle_pad(), NOON);
+    assert_eq!(lands, ["Мурград"]);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    let mut pushok = Cat::new(&all.ether, 3, PUSHOK, "Пушок");
+    let still = Input::default();
+    all.live(&mut [&mut mura, &mut pushok], still, 120);
+    all.board(&mut [&mut mura, &mut pushok]);
+    all.journal();
+    all.live(&mut [&mut mura, &mut pushok], still, 14 * 60);
+    assert!(mura.world().is_cradle() && !pushok.world().is_cradle());
+    let journal = all.journal();
+    assert!(journal[0].starts_with("впервые летят в «Новый мир», сид "));
+    assert_eq!(journal[1], "Мура летит в новый мир");
+    assert_eq!(journal[2], "новый мир спал 0 мин, из них прожил 0");
+
+    // Она идёт по поляне до того из семёрки, кто стоит за котёнком, и нажимает E.
+    let right = Input {
+        keys: Keys {
+            right: true,
+            ..Keys::default()
+        },
+        ..still
+    };
+    let host = Host::Seat(3);
+    let is_near = |cat: &mut Cat| {
+        let nearest = cat.world().host_at_hand();
+        nearest.is_some_and(|(who, _)| who == host)
+    };
+    for _ in 0..400 {
+        if is_near(&mut mura) {
+            break;
+        }
+        all.live(&mut [&mut mura, &mut pushok], right, 1);
+    }
+    all.live(&mut [&mut mura, &mut pushok], still, 20);
+    assert!(is_near(&mut mura));
+    let touch = Input {
+        touch: true,
+        ..still
+    };
+    all.live(&mut [&mut mura, &mut pushok], touch, 6);
+    all.live(&mut [&mut mura, &mut pushok], still, 600);
+    assert_eq!(mura.world().bag.count_of(toy(3)), 1);
+    assert_eq!(all.hall.repairs(), 0);
+
+    // Вышла — и новый мир ждёт в файле.
+    mura.visit.leave();
+    all.live(&mut [&mut pushok], still, 60);
+    assert_eq!(
+        all.journal(),
+        ["в новом мире никого, он ждёт первого котика"]
+    );
+    let file = all.hall.save().finish();
+    assert_eq!(entry(&file, MURA).unwrap().text("flown", ""), "cradle");
+    let (mut all, lands) = Universe::raise(open(&file), NOON);
+    assert_eq!(lands, ["Мурград", "Новый мир"]);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    all.live(&mut [&mut mura], still, 120);
+    assert!(mura.world().is_cradle());
+    assert_eq!(all.hall.repairs(), 0);
 }
 
 /// Игру записали на звезде: новичок всё равно начинает дома.

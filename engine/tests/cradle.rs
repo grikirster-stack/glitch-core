@@ -619,7 +619,9 @@ fn the_flower_sings_every_name() {
     let mut trip = Trip::landed();
     // Рядом стоит чей-то сундук, но цветок ближе.
     let Cell { x, y } = trip.world.land.camp;
-    trip.world.build(Machine::Chest, Cell { x: x - 2, y }).unwrap();
+    trip.world
+        .build(Machine::Chest, Cell { x: x - 2, y })
+        .unwrap();
     trip.meet(Host::Flower);
     let who = trip.world.host_at_hand().map(|(who, _)| who);
     assert_eq!(who, Some(Host::Flower));
