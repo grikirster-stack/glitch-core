@@ -100,6 +100,27 @@ pub(super) enum Miss {
 
 pub(super) const BEHIND: &str = "На пути луча другая постройка: поставь горелку с другой стороны";
 
+impl Miss {
+    /// Луч мимо ядра: что сделать с горелкой.
+    fn words(self) -> [&'static str; 2] {
+        match self {
+            Self::Row => [
+                "Переставь горелку",
+                "Луч идёт прямо или наискосок — поставь её в один ряд с ядром",
+            ],
+            Self::Turn => [
+                "Поверни горелку к ядру",
+                "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро",
+            ],
+            Self::Building => ["Переставь горелку", BEHIND],
+            Self::Blocks => [
+                "Убери блоки перед лучом",
+                "Между горелкой и ядром должно быть пусто",
+            ],
+        }
+    }
+}
+
 /// «Зелёная дуга: …»
 fn how(arc: usize, words: &str) -> String {
     let [name, ..] = NAMES[arc];
@@ -246,7 +267,13 @@ impl GameWorld {
             return Some(card("Включи горелку", Item::BURNER, i).told(switch));
         }
         if let Some(&i) = used.iter().find(|&&i| !self.hits_core(core, i)) {
-            let [text, detail] = self.aim_words(core, i)?;
+            let miss = self.miss(core, i)?;
+            let cramped =
+                matches!(miss, Miss::Row | Miss::Building).then(|| self.cramped_core(core, arc));
+            if let Some(cramped) = cramped.flatten() {
+                return Some(cramped);
+            }
+            let [text, detail] = miss.words();
             return Some(card(text, Item::BURNER, i).told(detail));
         }
         let alien = |&&i: &&usize| {
@@ -274,6 +301,9 @@ impl GameWorld {
     fn need_burner(&self, core: Cell, arc: usize, second: bool) -> Card {
         let item = Item::BURNER;
         if self.bag.count_of(item) > 0 {
+            if let Some(cramped) = self.cramped_core(core, arc) {
+                return cramped;
+            }
             let words = "рядом с ядром или в один ряд с ним";
             let card = Card::new("Поставь горелку у ядра", item, Some(middle(core)));
             return self.count_arcs(card.told(how(arc, words)));
@@ -326,23 +356,18 @@ impl GameWorld {
         (apart(cell, core) <= CHEST).then(|| card.told(how(arc, NAMES[arc][2])))
     }
 
-    /// Луч мимо ядра: что сделать с горелкой. `None` — путь чист, лучи вот-вот пересчитают.
-    fn aim_words(&self, core: Cell, i: usize) -> Option<[&'static str; 2]> {
-        Some(match self.miss(core, i)? {
-            Miss::Row => [
-                "Переставь горелку",
-                "Луч идёт прямо или наискосок — поставь её в один ряд с ядром",
-            ],
-            Miss::Turn => [
-                "Поверни горелку к ядру",
-                "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро",
-            ],
-            Miss::Building => ["Переставь горелку", BEHIND],
-            Miss::Blocks => [
-                "Убери блоки перед лучом",
-                "Между горелкой и ядром должно быть пусто",
-            ],
-        })
+    /// Ещё одной горелке у ядра светить неоткуда: вокруг вода, постройки или стены. Есть место лучше — ядро переносят, а
+    /// зажжённые дуги остаются. В Godot карточка звала переставлять горелку без конца.
+    fn cramped_core(&self, core: Cell, arc: usize) -> Option<Card> {
+        if self.bell_only || self.light_spot(core).is_some() {
+            return None;
+        }
+        let item = Item::RAINBOW_CORE;
+        let hatch = self.voyage.rocket.as_ref().map(|rocket| rocket.hatch())?;
+        let better = self.spot_by(cell_at(hatch), item)?;
+        let words = "рядом тесно для горелки — забери ядро и поставь, где свободно";
+        let card = Card::new("Перенеси ядро", item, Some(middle(core))).told(how(arc, words));
+        self.has_two_lights(better).then(|| self.count_arcs(card))
     }
 
     /// Почему луч горелки не попадает в клетку. `None` — путь чист.

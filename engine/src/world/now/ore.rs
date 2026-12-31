@@ -88,6 +88,12 @@ impl GameWorld {
         whole + i32::from(f64::from(whole) < deep)
     }
 
+    /// Жила или порода, которую показывает карточка.
+    pub(super) fn is_lode(&self, cell: Cell) -> bool {
+        let given = self.catalog.drop(Tile(self.cells.tile(cell.x, cell.y)));
+        (vein(given).is_some() || SOILS.contains(&given)) && !self.is_protected(cell.x, cell.y)
+    }
+
     /// Открытая туманом жила, до которой можно докопаться.
     fn is_vein(&self, cell: Cell) -> bool {
         self.explored[index(cell)] != 0 && !self.is_protected(cell.x, cell.y)

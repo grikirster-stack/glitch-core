@@ -4,7 +4,10 @@
 use super::{apart, cell_at, light::NEAR, middle};
 use crate::{
     beams::STEPS,
-    catalog::{balance::WORK_CHEST_CELLS, Item, Place},
+    catalog::{
+        balance::{BEAM_LEN, WORK_CHEST_CELLS},
+        Item, Place, Tile,
+    },
     hero::Ground,
     math::Vec2,
     world::{
@@ -24,6 +27,8 @@ const HIGH: i32 = 4;
 const SHORE: i32 = 32;
 /// Ядро ставят не ближе стольких клеток к дверце котолёта.
 const ASIDE: i32 = 4;
+/// На столько клеток вокруг ядра ничего, кроме горелок, не зовут ставить.
+const FLANK: i32 = 2;
 
 /// Ближайшая к этой подходящая клетка. Свой ряд ближе соседних, а из равных — клетка справа.
 pub(super) fn nearest(at: Cell, fits: impl Fn(Cell) -> bool) -> Option<Cell> {
@@ -36,13 +41,12 @@ fn nearest_within(at: Cell, wide: i32, fits: impl Fn(Cell) -> bool) -> Option<Ce
         x: at.x + right,
         y: at.y + down,
     });
-    let far = |cell: &Cell| {
-        (
-            (cell.x - at.x).abs() + 2 * (cell.y - at.y).abs(),
-            cell.x < at.x,
-        )
-    };
-    cells.filter(|&cell| fits(cell)).min_by_key(far)
+    let mut cells: Vec<Cell> = cells.collect();
+    cells.sort_by_key(|cell| {
+        let far = (cell.x - at.x).abs() + 2 * (cell.y - at.y).abs();
+        (far, cell.x < at.x)
+    });
+    cells.into_iter().find(|&cell| fits(cell))
 }
 
 impl GameWorld {
@@ -61,26 +65,50 @@ impl GameWorld {
         }
         let fits = |cell| self.is_spot(cell, item);
         let site = match item {
-            // Горелку ставят у ядра так, чтобы её луч до него дошёл. Новая смотрит вправо: слева её и поворачивать не надо.
-            Item::BURNER if self.rainbow.cell == Some(at) => {
-                let lights = |cell| fits(cell) && self.shines_from(cell, at);
-                let left = nearest(at, |cell| cell.y == at.y && cell.x < at.x && lights(cell));
-                left.or_else(|| nearest(at, lights))
-            }
-            // А ядру — место с двумя горелками по бокам и не у самой дверцы котолёта: там E зовёт на борт.
+            Item::BURNER if self.rainbow.cell == Some(at) => self.light_spot(at),
+            // А ядру — место с двумя горелками по бокам и не у самой дверцы котолёта: там E зовёт на борт. На площади Города
+            // трёх свободных клеток подряд нет — хватит и такого, куда обе досветят, хотя бы наискосок.
             Item::RAINBOW_CORE => {
-                let has_room = |cell: Cell| {
+                let has_sides = |cell: Cell| {
                     let mut row = (cell.x - 1..=cell.x + 1).map(|x| Cell { x, ..cell });
                     row.all(fits)
                 };
-                let aside = |cell: Cell| (cell.x - at.x).abs() >= ASIDE && has_room(cell);
-                let near = nearest_within(at, 2 * ASIDE, aside);
-                let near = near.or_else(|| nearest(at, has_room));
-                near.or_else(|| nearest_within(at, CORE - 1, aside))
+                let has_lights = |cell: Cell| fits(cell) && self.has_two_lights(cell);
+                let find = |suits: &dyn Fn(Cell) -> bool| {
+                    let aside = |cell: Cell| (cell.x - at.x).abs() >= ASIDE && suits(cell);
+                    let near = nearest_within(at, 2 * ASIDE, aside);
+                    let near = near.or_else(|| nearest(at, suits));
+                    near.or_else(|| nearest_within(at, CORE - 1, aside))
+                };
+                find(&has_sides).or_else(|| find(&has_lights))
             }
             _ => None,
         };
+        // Прилавок вплотную к ядру закрыл бы свет второй горелке.
+        let core = self.rainbow.cell.filter(|_| item != Item::BURNER);
+        let is_clear = |cell| fits(cell) && core.is_none_or(|core| apart(cell, core) > FLANK);
+        let site = site.or_else(|| nearest(at, is_clear));
         site.or_else(|| nearest(at, fits))
+    }
+
+    /// Место горелки у ядра: такое, откуда её луч до него дойдёт. Новая смотрит вправо: слева её и поворачивать не надо.
+    pub(super) fn light_spot(&self, core: Cell) -> Option<Cell> {
+        let lights = |cell| self.is_spot(cell, Item::BURNER) && self.shines_from(cell, core);
+        let is_left = |cell: Cell| cell.y == core.y && cell.x < core.x;
+        let left = nearest(core, |cell| is_left(cell) && lights(cell));
+        left.or_else(|| nearest(core, lights))
+    }
+
+    /// Встанут ли у ядра в этой клетке две горелки так, чтобы досветили обе: смеси зажигают двумя огнями сразу.
+    pub(super) fn has_two_lights(&self, core: Cell) -> bool {
+        let ways = STEPS.iter().filter(|(right, down)| {
+            let mut cells = (1..=NEAR).map(|far| Cell {
+                x: core.x - right * far,
+                y: core.y - down * far,
+            });
+            cells.any(|from| self.is_spot(from, Item::BURNER) && self.shines_from(from, core))
+        });
+        ways.take(2).count() == 2
     }
 
     /// Встанет ли сюда вещь: клетка пуста, под ней пол, и место ничьё.
@@ -119,18 +147,34 @@ impl GameWorld {
             && !plants.any(|plant| plant.stands() == (x, y + 1))
     }
 
-    /// Дойдёт ли луч отсюда до постройки.
+    /// Дойдёт ли луч отсюда до этой клетки.
     fn shines_from(&self, from: Cell, to: Cell) -> bool {
         self.way_of_light(from, to).is_some()
     }
 
-    /// Куда для этого повернуть горелку: прямо или наискосок, и ничего на пути.
+    /// Куда для этого повернуть горелку: прямо или наискосок, и ничего на пути. Стоит ли уже в клетке ядро, не важно.
     fn way_of_light(&self, from: Cell, to: Cell) -> Option<u8> {
         let (right, down) = (to.x - from.x, to.y - from.y);
         let is_straight = right == 0 || down == 0 || right.abs() == down.abs();
-        let way = (right.signum(), down.signum());
-        let dir = STEPS.iter().position(|&step| step == way)? as u8;
-        (is_straight && self.beam_path(from, dir).1 == Some(to)).then_some(dir)
+        let far = right.abs().max(down.abs());
+        if !is_straight || !(1..=BEAM_LEN).contains(&far) {
+            return None;
+        }
+        let (right, down) = (right.signum(), down.signum());
+        let dir = STEPS.iter().position(|&step| step == (right, down))?;
+        let space = self.space();
+        let solid = |x, y| space.def(x, y).solid;
+        for step in 1..=far {
+            let (x, y) = (from.x + right * step, from.y + down * step);
+            // Наискосок между двумя блоками луч не пролезает.
+            let is_pinched = right != 0 && down != 0 && solid(x, y - down) && solid(x - right, y);
+            let is_empty = self.cells.tile(x, y) == Tile::AIR.0;
+            let is_free = is_empty && self.building_at(Cell { x, y }).is_none();
+            if is_pinched || step < far && !is_free {
+                return None;
+            }
+        }
+        Some(dir as u8)
     }
 
     /// Горелка, которую поставили у ядра или у ростка, сразу смотрит туда, где ждут её луч. В Godot она всегда смотрела
