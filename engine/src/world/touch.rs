@@ -800,6 +800,16 @@ impl GameWorld {
         deed.map(|_| Tap::Far)
     }
 
+    /// Палец на грядке с волокном или на прессе с панелями, а E до них не достаёт. Обе постройки крутятся, и лапа с киркой
+    /// повернула бы их вместо того, чтобы отдать готовое.
+    pub fn is_far_yield(&self, at: Vec2) -> bool {
+        let Some(i) = self.building_at(self.aim_cell(at)) else {
+            return false;
+        };
+        let away = self.away(self.buildings[i].cell);
+        self.deed(i, 0.0) == Some(Deed::Collect) && self.deed(i, away).is_none()
+    }
+
     /// Шаг с клавишей E: `aim` — клетка под курсором, `held` — клавиша зажата.
     pub fn touch(&mut self, aim: Cell, held: bool) -> Option<Reply> {
         self.singer.pointer = center((aim.x, aim.y));

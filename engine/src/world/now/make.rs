@@ -113,6 +113,9 @@ impl GameWorld {
     /// делают лапками. `tail` — чем закончить строку, `keep` — как у [`Self::make_step`].
     pub(super) fn find(&self, card: Card, tail: &[String], keep: bool) -> Card {
         let item = card.icon;
+        if let Some(put) = self.light_card(item) {
+            return card.after(put);
+        }
         let plant = self.source_plant(item);
         let left = card.need.saturating_sub(card.have);
         let step = match plant {
@@ -150,8 +153,9 @@ impl GameWorld {
                 need,
                 chest,
             } => {
-                if let Some(lost) = self.spilled(raw) {
-                    return card.after(lost);
+                let first = self.spilled(raw).or_else(|| self.light_card(raw));
+                if let Some(first) = first {
+                    return card.after(first);
                 }
                 let mut words = vec![format!("{} {have}/{need}", self.catalog.item_name(raw))];
                 let how = match chest {

@@ -172,7 +172,7 @@ impl GameWorld {
     /// Ближайшая вода не дальше трёх клеток вбок. Смотрим сверху вниз сквозь воздух и лёд: в снегу
     /// рыбачат из лунки. У берега озеро промерзает до дна, и такие столбцы льда не в счёт: лунка за
     /// ними. Ноль — воды рядом нет.
-    fn find_water(&self, Cell { x, y }: Cell) -> (i32, i32) {
+    pub(in crate::world) fn find_water(&self, Cell { x, y }: Cell) -> (i32, i32) {
         let mut frozen = [0; 2];
         for reach in 1..=FAR {
             for (frozen, side) in frozen.iter_mut().zip([1, -1]) {

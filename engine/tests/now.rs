@@ -32,6 +32,15 @@ fn camp(biome: Biome) -> GameWorld {
 
 /// Ровный двор вдали от лагеря: доска склада, сундук рядом с ней и котик с пустым рюкзаком.
 fn yard() -> GameWorld {
+    let mut world = bare_yard();
+    build(&mut world, Machine::Storage, HOME);
+    build(&mut world, Machine::Chest, HOME + 1);
+    live(&mut world, 0.5);
+    world
+}
+
+/// Тот же двор, на котором ещё ничего не построили.
+fn bare_yard() -> GameWorld {
     let mut world = camp(Biome::Meadow);
     for x in HOME - 70..=HOME + 70 {
         for y in 0..FLOOR {
@@ -41,8 +50,6 @@ fn yard() -> GameWorld {
             world.set_tile(x, y, Tile::DIRT.0);
         }
     }
-    build(&mut world, Machine::Storage, HOME);
-    build(&mut world, Machine::Chest, HOME + 1);
     world.bag.slots.fill(Stack::EMPTY);
     stand(&mut world, HOME - 20);
     live(&mut world, 0.5);
@@ -120,7 +127,7 @@ fn newcomer_is_led_from_the_first_tree_to_the_store() {
     let place = card(&mut world);
     assert_eq!(place.text, "Поставь доску склада");
     let Cell { x, y } = world.land.camp;
-    assert_eq!(place.at, Some(center((x, y))));
+    assert_eq!(place.at, Some(center((x + 1, y))), "рядом с флажком базы");
 }
 
 #[test]
@@ -213,6 +220,64 @@ fn parcel_is_offered_for_a_minute_when_the_store_stands_still() {
     assert_eq!(told(&mut world), "Собери груз · Бревно 2/30");
 }
 
+/// Рамка «Поставь…» стоит на свободной клетке, а не на том, у чего просят поставить: тап по ней сразу ставит вещь.
+#[test]
+fn the_frame_shows_a_free_cell_beside_the_thing() {
+    let mut world = bare_yard();
+    build(&mut world, Machine::Storage, HOME);
+    give(&mut world, Item::CHEST, 1);
+    live(&mut world, 0.5);
+    let place = card(&mut world);
+    assert_eq!(place.text, "Поставь сундук у доски");
+    assert_eq!(
+        (place.at, place.paw),
+        (Some(floor(HOME + 1)), Some(Item::CHEST))
+    );
+    world.set_tile(HOME + 1, FLOOR - 1, Tile::STONE.0);
+    assert_eq!(
+        card(&mut world).at,
+        Some(floor(HOME - 1)),
+        "справа уже занято"
+    );
+    // Сверки с Godot ждут саму доску.
+    world.bell_only = true;
+    assert_eq!(card(&mut world).at, Some(floor(HOME)));
+}
+
+/// Дерево упало, брёвна лежат в стороне: сперва поднять их, а не бежать за новым деревом. Что магнит притянет сам, того
+/// карточка не показывает.
+#[test]
+fn what_already_lies_on_the_ground_is_picked_up_first() {
+    let mut world = yard();
+    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+    let lies = floor(HOME - 10);
+    let logs = Drop::new(Stack::new(Item::LOG, 3), lies);
+    world.drops.restore(logs);
+    let lost = card(&mut world);
+    assert_eq!(lost.text, "Подбери вещь с земли");
+    assert_eq!((lost.at, lost.have, lost.need), (Some(lies), 0, 30));
+    stand(&mut world, HOME - 13);
+    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+}
+
+/// Слитков на доску не хватает. Раньше карточка звала за медью в никуда: ни стрелки, ни слова, как глубоко копать.
+#[test]
+fn copper_for_the_store_is_looked_for_underground() {
+    let mut world = bare_yard();
+    give(&mut world, Item::LOG, 6);
+    let dig = card(&mut world);
+    assert_eq!((dig.text.as_str(), dig.at), ("Добудь медную руду", None));
+    let why = " · Из руды сделай слитки для склада";
+    assert!(dig.detail.starts_with("Жилы — с глубины"), "{}", dig.detail);
+    assert!(dig.detail.ends_with(why), "{}", dig.detail);
+    let ore = (HOME - 18, FLOOR + 2);
+    world.set_tile(ore.0, ore.1, Tile::COPPER_ORE.0);
+    live(&mut world, 0.5);
+    let seen = card(&mut world);
+    assert_eq!(seen.at, Some(center(ore)));
+    assert!(seen.detail.starts_with("Жила уже видна"), "{}", seen.detail);
+}
+
 #[test]
 fn full_bag_is_emptied_before_gathering_more() {
     let mut world = yard();
@@ -303,7 +368,18 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
     let core = pad.x - 8;
     build(&mut world, Machine::RainbowCore, core);
     live(&mut world, 0.1);
-    assert_eq!(told(&mut world), "Накопай 4 камня 0/4");
+    // Чего ещё не видел, то показывают: рамка — на камне, а потом на глине.
+    for (asks, item) in [
+        ("Накопай 4 камня 0/4", Item::STONE),
+        ("Накопай 2 глины 0/2", Item::CLAY),
+    ] {
+        assert_eq!(told(&mut world), asks);
+        let (x, y) = cell_of(card(&mut world).at.unwrap());
+        let tile = Tile(world.cells.tile(x, y));
+        assert_eq!(world.catalog.drop(tile), item);
+        give(&mut world, item, 4);
+    }
+    world.bag.slots.fill(Stack::EMPTY);
     give(&mut world, Item::BURNER, 1);
     let place = card(&mut world);
     assert_eq!(place.text, "Поставь горелку у ядра");
@@ -342,6 +418,27 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
     assert_eq!(card(&mut world).text, "Освободи небо над котолётом");
 }
 
+/// Горелка, которую поставили лапой справа от ядра, сразу смотрит на него. В Godot её крутили.
+#[test]
+fn a_new_burner_looks_at_the_core_by_itself() {
+    for (side, is_godot, dir) in [(2, false, 2), (-2, false, 0), (2, true, 0)] {
+        let mut world = launchpad();
+        world.bell_only = is_godot;
+        let core = world.voyage.rocket.as_ref().unwrap().cell.x - 8;
+        build(&mut world, Machine::RainbowCore, core);
+        // 0 — вправо, 2 — влево.
+        world.bag.slots[0] = Stack::new(Item::BURNER, 1);
+        world.bag.selected = 0;
+        let cell = Cell {
+            x: core + side,
+            y: FLOOR - 1,
+        };
+        world.build_held(cell).unwrap();
+        let burner = world.building_at(cell).unwrap();
+        assert_eq!(world.beams.placed()[burner].dir, dir, "{side}, {is_godot}");
+    }
+}
+
 /// Росток света у самого ядра: свою горелку карточка просит и для него, и для дуг.
 #[test]
 fn a_bud_keeps_its_burner_next_to_the_core() {
@@ -357,10 +454,8 @@ fn a_bud_keeps_its_burner_next_to_the_core() {
     live(&mut world, 0.1);
     let own = card(&mut world);
     assert_eq!(own.text, "Накопай 4 камня");
-    assert_eq!(
-        own.detail,
-        "Красная дуга: горелка рядом растит росток — ядру нужна своя"
-    );
+    let why = "Красная дуга: горелка рядом растит росток — ядру нужна своя";
+    assert!(own.detail.ends_with(why), "{}", own.detail);
     // Погасла, а смотрит всё туда же: ростку она ещё нужна.
     let Work::Burner(flame) = &mut world.buildings[burner].work else {
         panic!("здесь горелка");
