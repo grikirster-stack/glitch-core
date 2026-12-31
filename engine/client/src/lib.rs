@@ -8,6 +8,7 @@ mod buzz;
 mod calls;
 mod fence;
 mod gamepad;
+mod hearth;
 mod keep;
 mod keys;
 mod meter;
@@ -32,6 +33,7 @@ pub use buzz::Pulse;
 pub use calls::Errand;
 use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
+pub use hearth::Raise;
 use meter::Meter;
 use mur_glitch_core::campaign::Chapter;
 use mur_glitch_core::cat::Look;
@@ -61,6 +63,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 pub use tr::{set_launch_language, set_system_language};
 pub use update::{set_launch_channel, set_launch_version, Package};
 use worlds::flights;
+pub use worlds::CLOSED;
 
 /// Обычный кадр. Под экран другой формы он шире или выше.
 pub const WIDTH: usize = 640;
@@ -184,6 +187,9 @@ pub struct App {
     marks: atlas::marks::Card,
     history: Option<atlas::history::Card>,
     parcel: Option<atlas::parcel::Card>,
+    /// Страница «Дверь друзьям» и сервер, который держит мир за ней.
+    door: Option<atlas::hearth::Card>,
+    server: hearth::Server,
     workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
     worlds: PathBuf,
@@ -335,6 +341,8 @@ impl App {
             marks: atlas::marks::Card::Hidden,
             history: None,
             parcel: None,
+            door: None,
+            server: Default::default(),
             workshop: None,
             profile: worlds::profile(&worlds, None),
             calm_at_start: false,
@@ -522,6 +530,10 @@ impl App {
         }
         if self.history.is_some() {
             self.choose_copy(Action::Close);
+            return true;
+        }
+        if self.door.is_some() {
+            self.choose_door(Action::Close);
             return true;
         }
         if self.parcel.is_some() {
@@ -1221,6 +1233,8 @@ impl App {
         self.reload.cancel();
         self.history = None;
         self.parcel = None;
+        self.door = None;
+        self.server.look_away();
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
         self.release_keys();
@@ -1320,6 +1334,10 @@ impl App {
     /// Открыть мир игрока под этим номером. `false` — не открылся.
     fn reopen(&mut self, number: usize) -> bool {
         self.settle();
+        if self.server.keeps(&self.own[number]) {
+            self.enter_hearth();
+            return true;
+        }
         let path = &self.own[number];
         let player = worlds::player(&self.profile, self.home);
         let Ok((mut world, file)) = worlds::open_file(path, player, None) else {
@@ -1545,6 +1563,8 @@ impl App {
         self.version = None;
         let visited = scene.as_ref().is_some_and(|scene| scene.is_visiting());
         let end = scene.as_ref().and_then(|scene| scene.farewell());
+        // Из своего мира за открытой дверью выходят в меню, как из любого своего. О нём сказать нечего, пока он цел.
+        let visited = visited && !(self.step_outside() && end.is_none());
         if scene.is_some() {
             self.voice.hum(Vec::new());
             self.voice.sing(Vec::new());
@@ -1958,6 +1978,7 @@ impl App {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
         self.order = atlas::Order::new(&self.worlds, saves, &self.own);
+        self.find_hearth();
         self.read_profile();
         if let Some(menu) = &mut self.menu {
             menu.fish = worlds::Wallet::default()
@@ -1978,12 +1999,8 @@ impl App {
     }
 
     fn own_page(&self, number: usize) -> Page {
-        Page::own(
-            &self.own,
-            &self.order,
-            number,
-            worlds::player(&self.profile, self.home),
-        )
+        let player = worlds::player(&self.profile, self.home);
+        Page::own(&self.own, &self.order, number, player, &self.server)
     }
 
     /// Стрелки листают края этого сида, а за ними сад, или миры игрока, «Сид» — сиды, а за последним свои миры.
@@ -2012,7 +2029,7 @@ impl App {
 
     /// Открыта ли поверх карты страница о выбранном мире: его копии или файл.
     fn has_card(&self) -> bool {
-        self.history.is_some() || self.parcel.is_some()
+        self.history.is_some() || self.parcel.is_some() || self.door.is_some()
     }
 
     /// Подтверждение на другом устройстве тоже ждёт отпускания первой кнопки.
@@ -2063,6 +2080,10 @@ impl App {
             }
             if self.parcel.is_some() {
                 self.choose_parcel(action);
+                return;
+            }
+            if self.door.is_some() {
+                self.choose_door(action);
                 return;
             }
             if self.workshop.is_some() || !self.marks.open() && action == Action::WorkshopClock {
@@ -2885,7 +2906,10 @@ impl App {
                 && !self.removing_in_atlas().is_some_and(|button| {
                     self.keys[Action::Take as usize] || self.controller.holds(button)
                 });
-            if self.tap_parcel(x, y, fresh) || self.tap_copies(x, y, fresh) {
+            if self.tap_door(x, y, fresh)
+                || self.tap_parcel(x, y, fresh)
+                || self.tap_copies(x, y, fresh)
+            {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
@@ -3010,6 +3034,10 @@ impl App {
             return self.advance_menu(elapsed_ms);
         }
         if self.page.is_some() && self.scene.is_none() {
+            self.mind_hearth(elapsed_ms);
+            if self.door.is_some() {
+                self.server.look(elapsed_ms);
+            }
             let is_held = !self.touches.is_empty();
             return self.lights.step(elapsed_ms, is_held);
         }
@@ -3246,7 +3274,10 @@ impl App {
             } else if self.offers_favorite() {
                 self.draw_favorite(&mut stage);
             }
-            if !self.draw_copies(&mut stage) && !self.draw_parcel(&mut stage) {
+            if !self.draw_door(&mut stage)
+                && !self.draw_copies(&mut stage)
+                && !self.draw_parcel(&mut stage)
+            {
                 self.draw_marks(&mut stage);
                 self.draw_workshop(&mut stage);
             }

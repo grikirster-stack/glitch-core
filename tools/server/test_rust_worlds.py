@@ -38,7 +38,7 @@ def archive(program=b"server", name=rust_worlds.BINARY):
 class WorldTests(unittest.TestCase):
     def test_the_server_really_says_these_words(self):
         """По этим строкам журнала набор судит о мире: переписали их в сервере — перепишите и здесь."""
-        said = (REPO / "engine/server/src/main.rs").read_text(encoding="utf-8")
+        said = (REPO / "engine/server/src/serve.rs").read_text(encoding="utf-8")
         self.assertIn(rust_worlds.OPENED, said)
         self.assertIn(rust_worlds.WRITTEN, said)
 

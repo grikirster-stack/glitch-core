@@ -240,8 +240,9 @@ class Files(unittest.TestCase):
         self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)
         scout = (ENGINE / "server" / "src" / "renew" / "scout.rs").read_text("utf-8")
         code = (ENGINE / "release" / "release.py").read_text("utf-8")
-        for build in "server-windows", "server-linux-x86_64", "server-linux-aarch64":
-            self.assertIn(f'"{build}"\n}}', scout)
+        # Сервер внутри игры берёт из выпуска файлы игры.
+        for build in "server-windows", "server-linux-x86_64", "server-linux-aarch64", "windows", "linux":
+            self.assertIn(f'=> "{build}",', scout)
             self.assertIn(f'"{build}": place(', code)
 
 

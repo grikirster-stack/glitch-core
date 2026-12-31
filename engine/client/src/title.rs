@@ -26,7 +26,7 @@ use crate::{
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
-pub(crate) use lobby::{our_worlds, remember_worlds};
+pub(crate) use lobby::{our_worlds, remember_worlds, shown_title};
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,
@@ -37,6 +37,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::End;
 pub(crate) use portrait::kitty;
+use std::net::SocketAddr;
 use waiting::{Awaited, Waiting};
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
@@ -1034,8 +1035,27 @@ impl App {
         lobby.knows_rules = self.profile.knows_rules;
         lobby.pass.passport = self.profile.passport.clone();
         lobby.pass.zone = self.zone;
+        lobby.has_hearth = self.server.can_raise() && !self.own.is_empty();
         if let Some(menu) = &mut self.menu {
             (menu.lobby, menu.warning) = (Some(lobby), None);
+        }
+    }
+
+    /// Открыть там дорогу в свой мир за открытой дверью.
+    pub(super) fn go_home(&mut self, at: SocketAddr, title: &str) {
+        let me = self.me();
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.secret = self.profile.secret as u64;
+            lobby.go_home(at, title, me);
+        }
+    }
+
+    /// Дороги туда нет, и почему.
+    pub(super) fn tell_road(&mut self, words: &str) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.stop(words);
         }
     }
 
@@ -1073,6 +1093,7 @@ impl App {
                 self.menu_pick(if has_world { Resume } else { Free }, 1);
                 self.invite();
             }
+            Some(Plea::Hearth) => self.go_to_hearth(),
             Some(Plea::Knock(place, key)) => {
                 let me = self.me();
                 let secret = self.profile.secret as u64;
@@ -1088,11 +1109,7 @@ impl App {
 
     /// Постучаться к другу по этому проводу.
     #[cfg(test)]
-    pub(super) fn knock_over(
-        &mut self,
-        wire: Box<dyn mur_glitch_net::Wire>,
-        at: std::net::SocketAddr,
-    ) {
+    pub(super) fn knock_over(&mut self, wire: Box<dyn mur_glitch_net::Wire>, at: SocketAddr) {
         let me = self.me();
         let mut lobby = Lobby::default();
         lobby.secret = self.profile.secret as u64;
@@ -1108,16 +1125,27 @@ impl App {
         if self.updates.advance(ms) {
             self.launch_update();
         }
+        self.mind_hearth(ms);
         let menu = self.menu.as_mut().unwrap();
+        if menu.is_plain() {
+            self.server.look(ms);
+        }
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
         let mut lobby = menu.lobby.iter_mut();
         if lobby.any(|lobby| std::mem::take(&mut lobby.is_misfit)) {
             self.updates.hurry();
         }
+        let mut lobby = menu.lobby.iter_mut();
+        if lobby.any(|lobby| std::mem::take(&mut lobby.wants_heir)) {
+            return self.replace_server();
+        }
         if let Some((world, visit)) = came {
             let lobby = menu.lobby.take();
+            let is_home = lobby.as_ref().is_some_and(|lobby| lobby.is_home);
             let place = lobby.and_then(|lobby| lobby.place(visit.host()));
-            return self.visit(world, visit, place);
+            self.visit(world, visit, place);
+            self.server.is_inside = is_home;
+            return;
         }
         let awaited = menu.awaited(&self.updates, Lang::default());
         let done = awaited.map(|awaited| awaited.done);
@@ -1350,7 +1378,15 @@ impl App {
         };
         centered(c, 320, 20, 3, brand, MINT);
         c.lang = lang;
-        centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT);
+        match self.server.players() {
+            0 => centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT),
+            // Друзья уже там: об этом стоит сказать раньше, чем о геймпаде.
+            count => {
+                let slots = [("count", &*count.to_string())];
+                let words = lang.fill("Дверь открыта: котиков в твоём мире — {count}", &slots);
+                centered(c, 320, 55, 1, &words, GOLD);
+            }
+        }
         let held = self.touches.values().find_map(|touch| match touch {
             crate::Touch::Menu(target) => Some(*target),
             _ => None,
