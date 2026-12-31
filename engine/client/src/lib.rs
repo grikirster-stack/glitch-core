@@ -1456,6 +1456,10 @@ impl App {
         }
         self.scene = Some(Box::new(scene));
         self.change_screen();
+        // Новый игрок начинает с той игры, какая есть: в следующий раз расскажем только о том, что выйдет после.
+        if self.menu.as_ref().is_some_and(|menu| menu.is_new) {
+            self.see_news();
+        }
     }
 
     /// Не запоминаем попытки выхода. После ошибки запись можно повторить,
