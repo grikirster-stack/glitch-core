@@ -3,18 +3,13 @@
 //! кнопку и страницу рисует меню. Игра умеет и больше, чем на Godot: сама качает [`Package`]. На Windows и Linux она
 //! потом встаёт на место старой, а на Android отдаёт файл установщику телефона.
 //!
-//! Каждый выпуск обновляет файл канала (docs/adr/0015-release-channels.md, § 4.4): какая версия последняя, её страница
-//! и файл для каждой системы. `releases/latest` спрашивает версия на Godot, и пока главным выпуском может быть она сама.
-mod package;
-
+//! Что в файле канала и как его проверить, знает [`mur_renew`]: сервер спрашивает тот же файл.
 use mur_glitch_core::godot::Variant;
-pub use package::Package;
+pub(crate) use mur_renew::channel::is_version;
+use mur_renew::channel::{self, is_newer, Release, CHANNEL};
+pub use mur_renew::Package;
 use std::sync::OnceLock;
 
-/// Файл канала. Адрес постоянный: его кладёт выпуск (`engine/release/release.py`).
-const CHANNEL: &str =
-    "https://github.com/grikirster-stack/glitch-core/releases/download/rust-channel/rust.json";
-const FORMAT: &str = "glitch-channel/1";
 /// Как зовут программу в архиве для этой системы (`engine/release/release.py`).
 pub(crate) fn program(system: &str) -> &'static str {
     match system {
@@ -47,99 +42,9 @@ pub fn set_launch_channel(address: &str) {
     let _ = LAUNCH_CHANNEL.set(address.into());
 }
 
-/// Версия, о которой рассказал канал.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Release {
-    /// «0.94.1», без «v».
-    pub version: String,
-    /// Страница выпуска.
-    page: String,
-    /// Файл для этой системы. Нет его — ведём на страницу.
-    file: Option<String>,
-    /// Он же, если игра может поставить его сама.
-    package: Option<Package>,
-}
-
-impl Release {
-    pub fn link(&self) -> &str {
-        self.file.as_deref().unwrap_or(&self.page)
-    }
-
-    /// Ведёт ли ссылка прямо к файлу игры.
-    pub fn has_file(&self) -> bool {
-        self.file.is_some()
-    }
-}
-
-/// «1.2.3» или «v1.2.3» по частям. `None` — это не номер версии: «dev», «№449», «1.2», «1.2.3-rc», «1.02.3».
-fn parts(version: &str) -> Option<[u32; 3]> {
-    let version = version.trim();
-    let version = version.strip_prefix(['v', 'V']).unwrap_or(version);
-    let mut bits = version.split('.').map(|bit| {
-        let is_number = !bit.is_empty() && bit.bytes().all(|b| b.is_ascii_digit());
-        let is_plain = bit.len() == 1 || !bit.starts_with('0');
-        (is_number && is_plain).then(|| bit.parse().ok()).flatten()
-    });
-    let parts = [bits.next()??, bits.next()??, bits.next()??];
-    bits.next().is_none().then_some(parts)
-}
-
-/// Номер версии ли это. Сборку без номера — из PR или домашнюю — обновлять не на что.
-pub(crate) fn is_version(text: &str) -> bool {
-    parts(text).is_some()
-}
-
-/// Новее ли `other`, чем `current`. Не номер версии — не новее. 0.6.10 новее 0.6.9.
-fn is_newer(current: &str, other: &str) -> bool {
-    matches!((parts(current), parts(other)), (Some(a), Some(b)) if b > a)
-}
-
-/// Только https и только github.com: другую ссылку игра не откроет, что бы ни стояло в файле. Пробелов, кавычек и
-/// букв не из адреса в ней тоже не бывает: ссылка уйдёт в строку запуска браузера.
-fn is_github(address: &str) -> bool {
-    let path = address.strip_prefix("https://github.com/");
-    path.is_some_and(|path| {
-        path.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-._~/%+=&?".contains(&b))
-    })
-}
-
-/// Можно ли идти по этой ссылке. У проверки со своим файлом канала файлы лежат рядом с ним.
+/// Можно ли идти по этой ссылке.
 fn is_trusted(address: &str) -> bool {
-    let beside = |channel: &String| {
-        let folder = channel.rsplit_once('/').map_or("", |(folder, _)| folder);
-        !folder.is_empty()
-            && address
-                .strip_prefix(folder)
-                .is_some_and(|rest| rest.starts_with('/'))
-    };
-    is_github(address) || LAUNCH_CHANNEL.get().is_some_and(beside)
-}
-
-/// Ответ канала. `None` — это не он.
-fn open(text: &str) -> Option<Variant> {
-    let file = Variant::from_json(text)?;
-    let is_ours = file.text("format", "") == FORMAT && file.text("channel", "") == "rust";
-    is_ours.then_some(file)
-}
-
-/// Последняя версия из файла канала. `build` — чей файл из него взять. `None` — в нём нет версии и страницы.
-fn read(file: &Variant, build: &str) -> Option<Release> {
-    let version = file.text("build", "").trim();
-    let version = version.strip_prefix(['v', 'V']).unwrap_or(version);
-    let page = file.text("page", "");
-    if !is_version(version) || !is_github(page) {
-        return None;
-    }
-    let file = file.get("files").and_then(|files| files.get(build));
-    let file = file.map(|file| (file, file.text("url", "")));
-    let file = file.filter(|(_, link)| is_trusted(link));
-    Some(Release {
-        version: version.into(),
-        page: page.into(),
-        package: file.and_then(|(file, link)| Package::read(file, link)),
-        file: file.map(|(_, link)| link.into()),
-    })
+    channel::is_trusted(address, LAUNCH_CHANNEL.get().map(String::as_str))
 }
 
 /// Как идёт своя загрузка.
@@ -246,6 +151,13 @@ impl Updates {
         self.asking |= is_free && self.asked.is_some_and(is_stale);
     }
 
+    /// В мир не пустили: версии разные. Новая могла выйти только что, и часа уже не ждём. Но и не чаще раза в минуту.
+    pub fn hurry(&mut self) {
+        let is_fresh = |asked: i64| (0..60).contains(&(self.now - asked));
+        let is_known = self.found.is_some() || self.asked.is_some_and(is_fresh);
+        self.asking |= !is_known && self.current().is_some();
+    }
+
     /// Адрес, по которому пора спросить. Ответ — в [`Updates::answered`].
     pub fn asks(&mut self) -> Option<&'static str> {
         if !std::mem::take(&mut self.asking) {
@@ -258,10 +170,11 @@ impl Updates {
     /// Пришёл ответ, `None` — сети нет. `true` — «Обновить» его и ждало: пора открывать.
     pub fn answered(&mut self, body: Option<&[u8]>) -> bool {
         let text = body.and_then(|body| std::str::from_utf8(body).ok());
-        let file = text.and_then(open);
+        let file = text.and_then(channel::open);
         self.is_waiting = false;
         self.silences = if file.is_some() { 0 } else { self.silences + 1 };
-        let release = file.as_ref().and_then(|file| read(file, self.build));
+        let release = file.as_ref();
+        let release = release.and_then(|file| Release::read(file, self.build, is_trusted));
         // Свежее той, о которой уже знаем.
         let known = self.found.as_ref().map_or(&self.current, |f| &f.version);
         if let Some(release) = release.filter(|release| is_newer(known, &release.version)) {
@@ -371,7 +284,7 @@ impl Updates {
 #[cfg(test)]
 pub(crate) fn channel(version: &str) -> String {
     let releases = "https://github.com/grikirster-stack/glitch-core/releases";
-    let (size, sum) = (package::tests::ARCHIVE.len(), package::tests::SUM);
+    let (size, sum) = (mur_renew::sample::ARCHIVE.len(), mur_renew::sample::SUM);
     let file = |end: &str| {
         let name = format!("mur-glitch-v{version}-{end}");
         format!(
@@ -395,43 +308,6 @@ mod tests {
 
     const DOWNLOAD: &str =
         "https://github.com/grikirster-stack/glitch-core/releases/download/v0.94.1/";
-
-    fn read(text: &str, build: &str) -> Option<Release> {
-        super::read(&open(text)?, build)
-    }
-
-    #[test]
-    fn versions_are_compared_by_numbers() {
-        // Те же случаи, что в tools/menu_test.gd.
-        let newer = [
-            ("0.6.5", "0.6.6"),
-            ("0.6.9", "0.6.10"),
-            ("0.6.5", "v0.7.0"),
-            ("0.93.23", "0.94.0"),
-        ];
-        for (current, other) in newer {
-            assert!(is_newer(current, other), "{other} новее {current}");
-            assert!(!is_newer(other, current), "{current} не новее {other}");
-        }
-        for (current, other) in [("0.6.5", "0.6.5"), ("dev", "0.6.5"), ("0.6.5", "dev")] {
-            assert!(!is_newer(current, other), "{current} → {other}");
-        }
-        for text in [
-            "",
-            "dev",
-            "nightly",
-            "№449",
-            "1.2",
-            "1.2.3.4",
-            "1.2.3-rc",
-            "1.02.3",
-            "1..3",
-            "1.2.99999999999",
-        ] {
-            assert!(!is_version(text), "{text:?}");
-        }
-        assert!(is_version("0.94.0") && is_version(" v1.0.10 "));
-    }
 
     #[test]
     fn the_channel_names_a_file_for_each_build() {
@@ -457,48 +333,10 @@ mod tests {
             assert_eq!(release.package.as_ref().unwrap().url, link);
         }
         // Файла для этой системы в выпуске нет — ведём на его страницу.
-        let release = read(&text, "macos").unwrap();
+        let mut updates = Updates::of("0.94.0", "macos");
+        updates.answered(Some(text.as_bytes()));
+        let release = updates.found().unwrap();
         assert!(!release.has_file() && release.link().ends_with("/releases/tag/v0.94.1"));
-    }
-
-    #[test]
-    fn a_wrong_or_foreign_answer_is_not_an_update() {
-        let good = channel("0.94.1");
-        for (part, other) in [
-            ("glitch-channel/1", "glitch-channel/2"),
-            (r#""rust""#, r#""stable""#),
-            ("v0.94.1", "nightly"),
-            (r#""page": "https://"#, r#""page": "http://"#),
-            (
-                r#""page": "https://github.com/"#,
-                r#""page": "https://github.com.example/"#,
-            ),
-            (r#""page""#, r#""other""#),
-            ("{", "["),
-        ] {
-            let text = good.replacen(part, other, 1);
-            assert_ne!(text, good);
-            assert_eq!(read(&text, "windows"), None, "{other}");
-        }
-        for text in ["", "не json", "[]", "null", "{}"] {
-            assert_eq!(read(text, "windows"), None, "{text:?}");
-        }
-        // Файл с чужого сайта не берём, а страница остаётся.
-        let alien = good.replace(DOWNLOAD, "https://evil.example/");
-        let release = read(&alien, "windows").unwrap();
-        assert!(!release.has_file() && release.package.is_none());
-        for address in [
-            "https://github.com@evil.example/",
-            "https://evil.example/github.com/",
-            "https://github.com:8443/",
-            "https://github.com\\evil.example/",
-            "https://github.com",
-            "https://github.com/a b",
-            "https://github.com/a\" --flag",
-            "file:///C:/Windows",
-        ] {
-            assert!(!is_github(address), "{address}");
-        }
     }
 
     #[test]
@@ -589,6 +427,31 @@ mod tests {
     }
 
     #[test]
+    fn a_world_of_another_version_makes_the_game_ask_at_once() {
+        let mut updates = Updates::of("0.94.0", "android");
+        updates.remind(1_000);
+        assert!(updates.asks().is_some());
+        updates.answered(Some(channel("0.94.0").as_bytes()));
+        // Только что спрашивали.
+        updates.remind(1_059);
+        updates.hurry();
+        assert!(updates.asks().is_none());
+        updates.remind(1_060);
+        updates.hurry();
+        assert!(updates.asks().is_some());
+        updates.answered(Some(channel("0.94.1").as_bytes()));
+        assert!(updates.found().is_some());
+        // Кнопка «Обновить» уже на экране.
+        updates.remind(2_000);
+        updates.hurry();
+        assert!(updates.asks().is_none());
+        // Сборке без номера обновляться не на что.
+        let mut updates = Updates::of("", "android");
+        updates.hurry();
+        assert!(updates.asks().is_none());
+    }
+
+    #[test]
     fn a_game_without_a_number_never_goes_to_the_net() {
         for version in ["", "№449", "dev"] {
             let mut updates = Updates::of(version, "windows");
@@ -667,7 +530,7 @@ mod tests {
         assert!(!updates.asks_restart());
         updates.arrived(package.size + 5);
         assert_eq!(updates.load(), Load::Going(package.size, package.size));
-        assert!(package.open(package::tests::ARCHIVE).is_some());
+        assert!(package.open(mur_renew::sample::ARCHIVE).is_some());
         updates.loaded(true);
         assert_eq!(updates.load(), Load::Ready);
         updates.restart();
