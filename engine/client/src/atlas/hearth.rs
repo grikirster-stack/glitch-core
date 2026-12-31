@@ -104,7 +104,7 @@ impl App {
             (Action::Enter, Door::Open) => card.armed = false,
             (Action::Enter, Door::Elsewhere) => return self.go_to_hearth(),
             (Action::Take, Door::Open) => {
-                let is_empty = self.players_inside() == 0;
+                let is_empty = self.server.players() == 0;
                 if card.armed || is_empty {
                     card.armed = false;
                     self.door = Some(card);
@@ -131,13 +131,6 @@ impl App {
             self.page = Some(self.own_page(number));
             self.open_hearth();
         }
-    }
-
-    /// Сколько котиков сейчас за дверью.
-    fn players_inside(&self) -> usize {
-        let seen = self.server.seen.iter().flatten();
-        let about = seen.filter_map(|found| found.about.as_ref());
-        about.map(|about| usize::from(about.players)).sum()
     }
 
     /// Сказать на странице двери, почему не вышло. Её уже закрыли — на странице «Играть вместе».
@@ -209,9 +202,9 @@ impl App {
                 let inside = match &self.server.seen {
                     None => own("Спрашиваю…"),
                     Some(None) => own("Сервер спит. Войдёшь — и он проснётся."),
-                    Some(Some(_)) if self.players_inside() == 0 => own("Внутри пока никого."),
+                    Some(Some(_)) if self.server.players() == 0 => own("Внутри пока никого."),
                     Some(Some(_)) => {
-                        let count = self.players_inside().to_string();
+                        let count = self.server.players().to_string();
                         lang.fill("Внутри котиков: {count}.", &[("count", &count)])
                     }
                 };

@@ -1131,6 +1131,9 @@ impl App {
         }
         self.mind_hearth(ms);
         let menu = self.menu.as_mut().unwrap();
+        if menu.is_plain() {
+            self.server.look(ms);
+        }
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
         let mut lobby = menu.lobby.iter_mut();
         if lobby.any(|lobby| std::mem::take(&mut lobby.is_misfit)) {
@@ -1379,7 +1382,15 @@ impl App {
         };
         centered(c, 320, 20, 3, brand, MINT);
         c.lang = lang;
-        centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT);
+        match self.server.players() {
+            0 => centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT),
+            // Друзья уже там: об этом стоит сказать раньше, чем о геймпаде.
+            count => {
+                let slots = [("count", &*count.to_string())];
+                let words = lang.fill("Дверь открыта: котиков в твоём мире — {count}", &slots);
+                centered(c, 320, 55, 1, &words, GOLD);
+            }
+        }
         let held = self.touches.values().find_map(|touch| match touch {
             crate::Touch::Menu(target) => Some(*target),
             _ => None,

@@ -45,7 +45,7 @@ pub(crate) struct Server {
     /// Просьба к системе, которую она ещё не забрала.
     raise: Option<Raise>,
     leaving: Option<(Leaving, u32)>,
-    /// Кого видно за дверью: спрашиваем, пока открыта её страница. Внутри `None` — сервер молчит.
+    /// Кого видно за дверью: спрашиваем из главного меню и пока открыта её страница. Внутри `None` — сервер молчит.
     probe: Option<Probe>,
     pub seen: Option<Option<Found>>,
     clock: u32,
@@ -109,6 +109,13 @@ impl Server {
             _ => self.seen = Some(None),
         }
         self.probe = None;
+    }
+
+    /// Сколько котиков сейчас за дверью.
+    pub fn players(&self) -> usize {
+        let seen = self.seen.iter().flatten();
+        let about = seen.filter_map(|found| found.about.as_ref());
+        about.map(|about| usize::from(about.players)).sum()
     }
 
     /// Страницу двери закрыли.

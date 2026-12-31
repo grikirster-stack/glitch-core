@@ -128,11 +128,14 @@ impl Hearth {
             let mut save = save::decode(&fs::read(&kept)?).map_err(|_| broken())?;
             let slept = save.data.take(SLEPT).as_int();
             save.data.set_or_drop(SLEPT, None::<i64>);
-            let bytes = save::encode(&save.data);
             // Прежний файл остаётся среди копий этого мира.
             let old = MapFile::new(&self.world, fs::read(&self.world)?);
-            let day = save::decode(old.bytes()).map_err(|_| broken())?;
-            let _ = history::entry(own, &self.world, day.summary().day, old.bytes());
+            let known = save::decode(old.bytes()).map_err(|_| broken())?;
+            let known = known.summary();
+            let _ = history::entry(own, &self.world, known.day, old.bytes());
+            // В «Играть вместе» он назывался, как понятнее друзьям, а здесь — снова как раньше.
+            save.data.set("title", &*known.title);
+            let bytes = save::encode(&save.data);
             let update = old.update(own, &self.world)?.ok_or_else(broken)?;
             update.replace(bytes)?;
             // Сколько мир простоял без гостей, посчитает «Пока тебя не было».
@@ -188,6 +191,8 @@ mod tests {
     fn file(day: i64, slept: Option<i64>) -> Vec<u8> {
         let mut world = GameWorld::new(7, Biome::Meadow, PLAYER);
         world.clock.day = day;
+        // Имя миру даёт и сервер.
+        world.title = slept.map_or("", |_| "Дом").into();
         let mut tree = world.save();
         tree.set_or_drop(SLEPT, slept);
         save::encode(&tree)
@@ -232,7 +237,7 @@ mod tests {
         assert_eq!(Hearth::find(&own), None);
         let back = fs::read(&world).unwrap();
         let back = save::decode(&back).unwrap();
-        assert_eq!(back.summary().day, 9);
+        assert_eq!((back.summary().day, &*back.summary().title), (9, ""));
         assert!(back.data.get(SLEPT).is_none(), "второй сервер счёл бы его своим");
         assert_eq!(super::super::written(&world), 1_700_000_000);
         assert_eq!(history::count(&world), 1);

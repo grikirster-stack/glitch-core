@@ -209,6 +209,36 @@ fn a_stranger_on_the_same_port_is_not_taken_for_our_world() {
     drop(lock);
 }
 
+/// Друзья уже в мире, а хозяин ещё в меню: он видит это сразу.
+#[test]
+fn the_menu_says_who_is_inside() {
+    let mut trip = atlas("menu");
+    let lock = open(&mut trip);
+    key(&mut trip, Action::Close);
+    assert!(trip.app.in_menu());
+    let shot = |trip: &Trip| {
+        let (wide, tall) = trip.app.frame.size;
+        let mut dots = vec![0u32; (wide * tall) as usize];
+        trip.app.render(&mut dots);
+        // Строка под названием игры.
+        dots[(52 * wide) as usize..(66 * wide) as usize].to_vec()
+    };
+    let quiet = shot(&trip);
+    seat(&mut trip, 0);
+    assert!(shot(&trip) == quiet, "никого — и сказать нечего");
+    seat(&mut trip, 2);
+    assert!(shot(&trip) != quiet);
+    for code in LANGUAGES {
+        let words = Lang::from_code(code);
+        let words = words.fill(
+            "Дверь открыта: котиков в твоём мире — {count}",
+            &[("count", "8")],
+        );
+        assert!(!russian(&words) && text::width(&words, 1) < 420, "{code}: {words}");
+    }
+    drop(lock);
+}
+
 /// Дверь закрыли значком у часов, пока игры не было: мир возвращается, когда её открыли.
 #[test]
 fn a_door_closed_without_the_game_brings_the_world_home() {

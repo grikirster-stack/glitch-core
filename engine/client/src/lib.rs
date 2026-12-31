@@ -1224,6 +1224,7 @@ impl App {
         self.history = None;
         self.parcel = None;
         self.door = None;
+        self.server.look_away();
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
         self.release_keys();
