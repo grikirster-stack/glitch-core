@@ -61,6 +61,7 @@ impl Yard {
         let (built, guarded) = (self.built, self.guarded);
         let mut land = Land {
             workshop: false,
+            free: false,
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.sheath,

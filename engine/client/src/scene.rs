@@ -12,6 +12,7 @@ mod birds;
 mod cable;
 mod climb;
 mod clock;
+mod cradle;
 mod crew;
 mod deeds;
 mod discovery;

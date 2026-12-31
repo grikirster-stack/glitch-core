@@ -9,7 +9,7 @@ use crate::{
     telescope::{
         answer::{Gate, Voices},
         stars::{Speck, SEATS as SKY},
-        Beacon, Choir, News, Shot, View,
+        Beacon, Choir, Cradle, News, Shot, View,
     },
     terrain::Biome,
 };
@@ -26,10 +26,11 @@ pub enum Guide {
     Stargazer,
 }
 
-/// На что смотрит линза: край Мурры или звезда. Имени у звезды может ещё не быть.
+/// На что смотрит линза: край Мурры, новый мир или звезда. Имени у звезды может ещё не быть.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Spot {
     Land(Biome),
+    Cradle,
     Star(Option<Name>),
 }
 
@@ -44,6 +45,7 @@ impl Spot {
     pub fn port(self) -> Option<Port> {
         match self {
             Self::Land(land) => Some(Port::Land(land)),
+            Self::Cradle => Some(Port::Cradle),
             Self::Star(name) => name.map(Port::Star),
         }
     }
@@ -180,13 +182,14 @@ impl GameWorld {
         Some((land(from)[0], self.land.lore.crew[author].callsign))
     }
 
-    /// Всё, на что можно навести линзу, по кругу: края, звезда, которая стучит, и звёзды-друзья, новые
+    /// Всё, на что можно навести линзу, по кругу: края, новый мир, звезда, которая стучит, и звёзды-друзья, новые
     /// первыми.
     pub fn sights(&self) -> Vec<Spot> {
         let lands = Biome::ALL.into_iter().map(Spot::Land);
+        let cradle = self.sees_cradle().then_some(Spot::Cradle);
         let nameless = self.can_name_star().then_some(Spot::Star(None));
         let stars = self.star_names().map(|name| Spot::Star(Some(name)));
-        lands.chain(nameless).chain(stars).collect()
+        lands.chain(cradle).chain(nameless).chain(stars).collect()
     }
 
     /// Звёзды вокруг Мурры. У каждой своё место, и на небе она всегда там же, а девятая встаёт туда, где горела
@@ -208,6 +211,11 @@ impl GameWorld {
         sky
     }
 
+    /// Видно ли в линзу новый мир: дорога туда есть, или мы в нём стоим.
+    fn sees_cradle(&self) -> bool {
+        self.is_cradle() || self.can_fly(Port::Cradle)
+    }
+
     /// Куда вернуться от звёзд: к краю, где стоит котолёт. А на самой звезде — к Мурграду, оттуда к ней и прилетели.
     pub fn murra_sight(&self) -> Spot {
         Spot::Land(self.harbour().land().unwrap_or(Biome::Meadow))
@@ -217,6 +225,7 @@ impl GameWorld {
     pub fn course_sight(&self) -> Spot {
         let seen = |port: Port| match port {
             Port::Land(land) => Some(Spot::Land(land)),
+            Port::Cradle => Some(Spot::Cradle),
             Port::Star(name) => Some(Spot::Star(Some(name))),
             Port::World(_) => None,
         };
@@ -244,7 +253,7 @@ impl GameWorld {
             target: self.destination(),
             chosen: match chosen {
                 Spot::Land(land) => Some(land),
-                Spot::Star(_) => None,
+                Spot::Cradle | Spot::Star(_) => None,
             },
             star: chosen.beacon(),
             specks: self.sky_stars().map(|spot| spot.and_then(speck)),
@@ -253,6 +262,11 @@ impl GameWorld {
             open: Biome::ALL.map(|land| self.can_fly(land)),
             news: self.letter_news(),
             choir: self.choir(),
+            cradle: self.sees_cradle().then(|| Cradle {
+                is_here: self.is_cradle(),
+                is_chosen: chosen == Spot::Cradle,
+                is_target: course == Some(Port::Cradle),
+            }),
             is_calm: false,
             shot,
         }
@@ -261,7 +275,7 @@ impl GameWorld {
     /// Почему в этот край пока не полететь. `None` — дальше краёв нет.
     pub(super) fn shut_words(&self, to: Option<Biome>) -> String {
         let voyage = &self.voyage;
-        if self.is_star() {
+        if self.is_beyond() {
             "отсюда летают только домой".into()
         } else if to == Some(self.land.biome) {
             "мы здесь".into()
@@ -280,12 +294,13 @@ impl GameWorld {
         }
     }
 
-    /// То же и о звезде: к ней летают из дома.
+    /// То же о звезде и новом мире: к ним летают из дома.
     pub(super) fn shut_port_words(&self, to: Port) -> String {
         match to {
             Port::Land(to) => self.shut_words(Some(to)),
             to if to == self.harbour() => "мы здесь".into(),
             Port::Star(_) if !self.flies_out() => "к звёздам летают из Мурграда".into(),
+            Port::Cradle if !self.flies_out() => "в новый мир летают из Мурграда".into(),
             _ => self.shut_words(None),
         }
     }
@@ -293,6 +308,7 @@ impl GameWorld {
     pub fn sighting(&self, to: impl Into<Spot>) -> Sighting {
         let to = match to.into() {
             Spot::Land(to) => to,
+            Spot::Cradle => return self.cradle_sighting(),
             Spot::Star(name) => return self.star_sighting(name),
         };
         let [_, blurb] = land(to);
@@ -325,6 +341,25 @@ impl GameWorld {
 
     fn flight_offer(&self, to: Port) -> Option<Offer> {
         (self.can_fly(to) && self.course() != Some(to)).then_some(Offer::Fly)
+    }
+
+    /// Что видно в новом мире котёнка.
+    fn cradle_sighting(&self) -> Sighting {
+        let to = Port::Cradle;
+        let story = if to == self.harbour() {
+            "Мы здесь! Имена всему вокруг — твои."
+        } else if self.echo.song.visited {
+            "Там растёт твой цветок, а семёрка и котёнок ждут в гости."
+        } else {
+            "Там вырос твой цветок, и туда уже можно прилететь! Возьми гостинцы для семёрки."
+        };
+        Sighting {
+            name: self.port_name(to),
+            is_known: true,
+            story: story.into(),
+            cargo: self.course_cargo(to),
+            offer: self.flight_offer(to),
+        }
     }
 
     /// Что видно у звезды. Первый слог её имени — край, на который похож её мир.
@@ -390,6 +425,14 @@ impl GameWorld {
     pub fn guide_words(&self, guide: Guide, chosen: impl Into<Spot>) -> String {
         let chosen = match chosen.into() {
             Spot::Land(chosen) => chosen,
+            Spot::Cradle if self.can_fly(Port::Cradle) && self.course() != Some(Port::Cradle) => {
+                let words = match guide {
+                    Guide::Stargazer => "Мур! Там тебя все ждут. Собери гостинцы — и лети!",
+                    Guide::Computer => "Бип! Новый мир — на карте. Жми «Летим туда!»",
+                };
+                return words.into();
+            }
+            Spot::Cradle => Biome::Meadow,
             Spot::Star(name) => {
                 let star = self.star_guide_words(guide, name);
                 return star.unwrap_or_else(|| self.guide_words(guide, Biome::Meadow));

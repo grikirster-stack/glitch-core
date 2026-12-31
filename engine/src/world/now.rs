@@ -9,6 +9,7 @@
 //! комнату со споровой грядкой, пока игрок её не свернёт.
 
 mod calls;
+mod cradle;
 mod errand;
 mod farm;
 mod guide;
@@ -177,8 +178,8 @@ pub(super) struct Focus {
 }
 
 impl GameWorld {
-    /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской: там он сам
-    /// решает, что строить. И пока у Большого дерева идёт сказка, а у ядра поёт семёрка.
+    /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской и в новом мире, где всё названо: там он
+    /// сам решает, что строить. И пока у Большого дерева идёт сказка, а у ядра поёт семёрка.
     pub fn now(&mut self, touch: bool) -> Option<Card> {
         if self.is_workshop() || self.watches_show() || self.hears_song() {
             return None;
@@ -190,6 +191,8 @@ impl GameWorld {
         if self.is_star() {
             let card = self.sack_card().or_else(|| self.star_card());
             return card.map(|card| self.short(card));
+        } else if self.is_cradle() {
+            return self.cradle_card().map(|card| self.short(card));
         }
         // Шаг помощи световой мастерской готовит экран заранее (`note_guide`).
         if let Some(card) = self.guide_card() {

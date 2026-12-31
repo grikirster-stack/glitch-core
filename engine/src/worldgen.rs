@@ -3,6 +3,7 @@
 
 mod camp;
 mod city;
+pub(crate) mod cradle;
 mod hidden;
 pub mod house;
 mod lakes;
@@ -24,6 +25,7 @@ pub(crate) mod yard;
 
 pub(crate) use city::HEADROOM;
 pub use city::{Cable, City, Stroll};
+pub use cradle::Isle;
 pub use hidden::Place;
 pub use lakes::Lake;
 pub use nature::Murosaur;
@@ -40,6 +42,7 @@ pub use way::{Way, Well};
 
 use crate::afar::{Name, Temper};
 use crate::catalog::{Catalog, Machine as Kind, PackBlock};
+use crate::echo::song::Word;
 use crate::godot::Variant;
 use crate::inventory::Stack;
 use crate::lore::Lore;
@@ -174,6 +177,8 @@ pub(crate) enum Plan {
     Story,
     /// Звезда с этим именем, а живёт на ней котёнок такого нрава.
     Star(Name, Temper),
+    /// Новый мир котёнка: что стоит на его островках и как зовётся.
+    Cradle(Vec<Word>),
     /// Мир сервера со своим файлом: без двора у лагеря, курорта, вулкана и мурозавра.
     Town(Box<Shape>),
 }
@@ -263,6 +268,8 @@ pub struct World {
     pub has_city_cable: bool,
     /// Где на звезде живёт тот, кто стучит. В краях Мурры его дома нет.
     pub den: Option<Den>,
+    /// Парящие островки нового мира.
+    pub isles: Vec<Isle>,
 }
 
 impl World {
@@ -328,6 +335,7 @@ impl World {
     ) -> Self {
         let shape = match &plan {
             Plan::Town(shape) => Shape::clone(shape),
+            Plan::Cradle(_) => cradle::land(),
             _ => Shape::of(biome),
         };
         let is_flat = plan == Plan::Flat;
@@ -343,12 +351,14 @@ impl World {
         } else {
             Terrain::shaped(seed, biome, shape.relief)
         };
-        // Мурград — всегда дом, и каждый край мира сервера — тоже сам себе дом.
-        let home_seed = if biome == Biome::Meadow || matches!(plan, Plan::Town(_)) {
-            seed
-        } else {
-            home_seed
+        // Мурград — всегда дом, и каждый край мира сервера — тоже сам себе дом. Новый мир похож на луг, но семёрка там
+        // та же, что дома.
+        let is_home = match plan {
+            Plan::Cradle(_) => false,
+            Plan::Town(_) => true,
+            _ => biome == Biome::Meadow,
         };
+        let home_seed = if is_home { seed } else { home_seed };
         let mut world = Self {
             seed,
             biome,
@@ -393,10 +403,18 @@ impl World {
             sky_cache: None,
             has_city_cable: false,
             den: None,
+            isles: Vec::new(),
         };
-        if let Plan::Star(name, temper) = plan {
-            world.place_star(name, temper);
-            return world;
+        match &plan {
+            Plan::Star(name, temper) => {
+                world.place_star(*name, *temper);
+                return world;
+            }
+            Plan::Cradle(places) => {
+                world.place_cradle(places);
+                return world;
+            }
+            _ => {}
         }
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);

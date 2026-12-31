@@ -209,6 +209,7 @@ impl Scene {
         }
         let talk = self.talk_words().or_else(|| self.aerial_words());
         let talk = talk.or_else(|| self.pal_words());
+        let talk = talk.or_else(|| self.host_words());
         let talk = talk.or_else(|| self.treat_words());
         let lines = match (talk, self.subject()) {
             (Some(words), _) => Some(vec![words]),
@@ -655,6 +656,10 @@ impl Scene {
                     add(world.foreign_pond_words(Cell { x, y }));
                     None
                 }
+                paws::Event::Refused {
+                    why: paws::Refusal::Guarded,
+                    ..
+                } if world.is_cradle() => Some(words::KEPT),
                 paws::Event::Refused { why, .. } => {
                     let has_flask = world.bag.selected_stack().item == Item::FLASK;
                     Some(if has_flask {
@@ -831,6 +836,7 @@ impl Scene {
         } else if let Some(at) = self
             .radist_aimed()
             .or_else(|| self.pal_aimed())
+            .or_else(|| self.host_aimed())
             .or_else(|| self.guest_aimed())
         {
             self.key_place((at.x as i32, (y + 1) * SIZE))
@@ -886,6 +892,7 @@ impl Scene {
                 | Deed::Aerial
                 | Deed::Clues
                 | Deed::Pal
+                | Deed::Host
                 | Deed::Guest
                 | Deed::Ball
                 | Deed::Giant

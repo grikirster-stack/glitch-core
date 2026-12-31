@@ -206,8 +206,9 @@ impl GameWorld {
     }
 
     /// Срубить растение: брёвна, семечки и спелые плоды падают у ствола. Возвращает, сколько
-    /// вышло семечек.
+    /// вышло семечек. В новом мире семечки и так не кончаются, и у ствола ничего не остаётся.
     pub fn fell(&mut self, number: usize) -> Result<u32, Denial> {
+        let is_cradle = self.is_cradle();
         let is_foreign = self.orchard_of(&self.plants[number]).is_some();
         let plant = &mut self.plants[number];
         if !plant.alive {
@@ -218,6 +219,10 @@ impl GameWorld {
             return Err(Denial::Anchor);
         } else if plant.kind.is_fixed() {
             return Err(Denial::Fixed(plant.kind));
+        }
+        if is_cradle {
+            (plant.alive, plant.fruit) = (false, 0);
+            return Ok(0);
         }
         let breed = plant.kind.breed();
         let stage = plant.stage(self.clock.seconds);

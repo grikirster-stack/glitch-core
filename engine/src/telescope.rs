@@ -168,6 +168,17 @@ pub struct Choir {
     pub planted: Option<u8>,
 }
 
+/// Новый мир на карте полётов: он там с тех пор, как в нём посадили семечко.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Cradle {
+    /// Котолёт стоит там.
+    pub is_here: bool,
+    /// На него сейчас смотрят.
+    pub is_chosen: bool,
+    /// Туда полетит котолёт.
+    pub is_target: bool,
+}
+
 /// Звезда в линзе вместо Мурры.
 #[derive(Clone, Copy, Debug)]
 pub struct Beacon {
@@ -193,7 +204,7 @@ pub struct View {
     /// Часы рисунка.
     pub time: f64,
     pub is_night: bool,
-    /// Край, где стоит котолёт. `None` — он у звезды.
+    /// Край, где стоит котолёт. `None` — он у звезды или в новом мире.
     pub here: Option<Biome>,
     pub target: Option<Biome>,
     /// Край, который разглядывают.
@@ -208,6 +219,8 @@ pub struct View {
     pub open: [bool; 8],
     pub news: News,
     pub choir: Choir,
+    /// Дорога в новый мир. `None` — её ещё нет.
+    pub cradle: Option<Cradle>,
     /// Меньше мерцания: огонёк горит ровно.
     pub is_calm: bool,
     pub shot: Option<Shot>,
@@ -334,6 +347,9 @@ impl Telescope {
             route(canvas, globe, view);
             markers(canvas, globe, view);
         }
+        if let Some(cradle) = view.cradle {
+            newborn_marks(canvas, lens, globe, view, cradle);
+        }
         stars::course(canvas, lens, globe, view);
         if let Some(shot) = view.shot {
             let share = shot.age / FALL;
@@ -385,6 +401,10 @@ impl Telescope {
             }
             choir(canvas, center, radius * 0.97, view);
             return;
+        }
+        if view.cradle.is_some() {
+            // Дорога туда есть и днём, а без огоньков вокруг он похож на утреннюю луну.
+            canvas.faded(0.8, |canvas| newborn(canvas, center, radius * 0.97, view));
         }
         for i in 0..3 {
             let i = f64::from(i);
@@ -512,6 +532,11 @@ fn choir(canvas: &mut Canvas, center: Vec2, radius: f64, view: &View) {
         canvas.disk(at.rounded(), 5.0 + beat, BEAM[light].alpha(0.2));
         spark(canvas, at.rounded(), BEAM[light], 2.6 + beat);
     }
+    newborn(canvas, center, radius, view);
+}
+
+/// Новый мир: под знаком вопроса или под цветком.
+fn newborn(canvas: &mut Canvas, center: Vec2, radius: f64, view: &View) {
     let Some(light) = view.choir.newborn else {
         return;
     };
@@ -606,10 +631,7 @@ fn markers(canvas: &mut Canvas, globe: Globe, view: &View) {
     let spot = globe.spot();
     let here = view.here.map(|here| globe.land(number(here)));
     if let Some(here) = here {
-        let top = here.offset(0.0, -spot - 2.0);
-        canvas.stroke(top, top.offset(0.0, -14.0), 2.0, POLE);
-        let flag = [(1.0, -14.0), (11.0, -11.0), (1.0, -8.0)];
-        canvas.triangle(flag.map(|(x, y)| top.offset(x, y)), FLAG);
+        flag(canvas, here.offset(0.0, -spot - 2.0));
     }
     if let Some(target) = view.target.filter(|&target| view.here != Some(target)) {
         let at = globe.land(number(target));
@@ -638,6 +660,38 @@ fn frame(canvas: &mut Canvas, at: Vec2, side: f64) {
         canvas.stroke(corner, corner.offset(-x * 6.0, 0.0), 2.0, white);
         canvas.stroke(corner, corner.offset(0.0, -y * 6.0), 2.0, white);
     }
+}
+
+/// Где в линзе новый мир.
+fn newborn_at(lens: Lens) -> Vec2 {
+    (lens.center + GAP * (0.97 * lens.radius)).rounded()
+}
+
+/// Флажок, кольцо и уголки у нового мира — такие же, как у краёв, и котолёт на пути туда или обратно.
+fn newborn_marks(canvas: &mut Canvas, lens: Lens, globe: Globe, view: &View, cradle: Cradle) {
+    let at = newborn_at(lens);
+    if cradle.is_here {
+        flag(canvas, at.offset(0.0, -9.0));
+        if let Some(target) = view.target.filter(|_| view.star.is_none()) {
+            fly_over(canvas, globe, (at, globe.land(number(target))), view.time);
+        }
+    }
+    if cradle.is_target {
+        ring(canvas, at, 9.0, view.time);
+        if let Some(here) = view.here.filter(|_| view.star.is_none()) {
+            fly_over(canvas, globe, (globe.land(number(here)), at), view.time);
+        }
+    }
+    if cradle.is_chosen {
+        frame(canvas, at, 13.0);
+    }
+}
+
+/// Флажок «мы здесь» на палочке, которая растёт из этой точки.
+fn flag(canvas: &mut Canvas, top: Vec2) {
+    canvas.stroke(top, top.offset(0.0, -14.0), 2.0, POLE);
+    let flag = [(1.0, -14.0), (11.0, -11.0), (1.0, -8.0)];
+    canvas.triangle(flag.map(|(x, y)| top.offset(x, y)), FLAG);
 }
 
 /// Котолёт летит над Муррой дугой наружу, а не сквозь серединку.

@@ -60,6 +60,7 @@ impl GameWorld {
     pub fn port_name(&self, to: Port) -> String {
         match to {
             Port::Land(to) => self.host_land(to).unwrap_or(land(to)[0]).into(),
+            Port::Cradle => "Новый мир".into(),
             Port::Star(name) => name.title(),
             Port::World(id) => match self.sister(id) {
                 Some(sister) => sister.name.clone(),
@@ -73,6 +74,7 @@ impl GameWorld {
         let name = self.port_name(to);
         match to {
             Port::Land(_) => format!("в «{name}»"),
+            Port::Cradle => "в новый мир".into(),
             Port::Star(_) => format!("к звезде «{name}»"),
             Port::World(_) => format!("в мир «{name}»"),
         }
@@ -150,6 +152,10 @@ impl GameWorld {
         let to = match self.course() {
             None => return ["Лететь пока некуда".into(), String::new()],
             Some(Port::Land(to)) => to,
+            Some(to @ Port::Cradle) => {
+                let about = "Там цветёт твой цветок и ждёт семёрка. Возьми гостинцы!";
+                return [capital(&self.port_way(to)), about.into()];
+            }
             Some(to @ Port::Star(_)) => {
                 let about = "Там кто-то стучит и ждёт гостей. Возьми гостинцы!";
                 return [capital(&self.port_way(to)), about.into()];
@@ -417,6 +423,7 @@ impl VoyageEvent {
                 format!("Посадка! Облетели «{name}» — и снова дома.")
             }
             Self::Landed if world.is_star() => world.star_greeting(),
+            Self::Landed if world.is_cradle() => world.cradle_greeting(),
             Self::Landed => {
                 let here = world.land.biome;
                 let (name, [_, blurb]) = (world.port_name(here.into()), land(here));

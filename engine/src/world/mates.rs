@@ -114,6 +114,7 @@ macro_rules! own {
             aerial: _,
             afar: _,
             pal: _,
+            cradle: _,
             echo: _,
             new_year: _,
             is_idle: _,

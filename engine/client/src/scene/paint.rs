@@ -736,6 +736,8 @@ impl Scene {
         done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
+        self.draw_isles(&mut sketch, frame);
+        self.draw_cradle(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
         // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
         self.draw_props(&mut sketch);
@@ -896,6 +898,7 @@ impl Scene {
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
+        self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
@@ -1119,9 +1122,9 @@ impl Scene {
         }
     }
 
-    /// В мастерской карта своя и видна целиком.
+    /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет.
     fn is_foggy(&self) -> bool {
-        !self.world.clock.pace.is_workshop()
+        !self.world.clock.pace.is_workshop() && !self.world.is_cradle()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
