@@ -150,7 +150,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     } else {
         App::game(&dir).map(App::at_menu)
     };
-    match game.map(|app| app.with_calls().with_own_updates()) {
+    match game.map(|app| app.with_fence().with_calls().with_own_updates()) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());

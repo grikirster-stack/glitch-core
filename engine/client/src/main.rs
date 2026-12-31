@@ -306,7 +306,20 @@ fn number_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<
     result
 }
 
+/// Мир собирают глубоко вложенные вызовы, а у программы в Windows стопки всего мегабайт. Поэтому игра идёт в своём потоке,
+/// где её вдоволь. Окну всё равно, какой поток его открыл, лишь бы он один им и занимался.
 fn main() -> io::Result<()> {
+    const STACK: usize = 16 << 20;
+    let game = std::thread::Builder::new().name("game".into());
+    match game.stack_size(STACK).spawn(play) {
+        Ok(game) => game
+            .join()
+            .unwrap_or_else(|error| std::panic::resume_unwind(error)),
+        Err(_) => play(),
+    }
+}
+
+fn play() -> io::Result<()> {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
     // Язык на один запуск, как `--lang=en` у версии на Godot: для проверок и скриншотов.
     if let Some(code) = text_flag(&mut arguments, "--lang=") {
