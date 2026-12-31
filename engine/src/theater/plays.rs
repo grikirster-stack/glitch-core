@@ -7,13 +7,14 @@ use super::{
         Tosses,
     },
     Puppet::{
-        Antenna, Asleep, Ball, Choir, Eye, Fish, Glint, Hill, Kir, Kitten, Moon, Murra, Note, Paw,
-        Pupil, Purr, Radio, Snore, Sock, Star, Tag, Telescope, Thread, Tim, Tower, Tree, Waves,
+        Antenna, Asleep, Ball, Cheese, Choir, Drops, Eye, Fish, Glint, Hill, Jug, Kir, Kitten,
+        Moon, Mouse, Mug, Murra, Note, Paw, Pebble, Phases, Prints, Pupil, Purr, Radio, Slice,
+        Snore, Sock, Star, Sunny, Tag, Telescope, Thread, Tim, Torch, Tower, Trail, Tree, Waves,
         You,
     },
     Scene,
     Side::{Left, Right},
-    Voices,
+    Slice as Rest, Trail as Look, Voices,
 };
 use crate::afar::ROUND;
 
@@ -188,7 +189,62 @@ const CHOIR: [Scene; ROUND] = [
     &[prop(Tree, 0, 0, Still)],
 ];
 
-pub(super) static PLAYS: [Play; 5] = [
+/// «Кто пролил молоко?»
+const MILK: [Scene; ROUND] = [
+    &[
+        prop(Trail(Look::Milk), 0, 9, Still),
+        prop(Jug, -13, 14, Sways),
+    ],
+    &[
+        prop(Trail(Look::Milk), 0, 17, Still),
+        prop(Kitten(1), 6, 4, Hops),
+    ],
+    &[
+        prop(Trail(Look::Near), 0, 13, Still),
+        prop(Prints, 0, 13, Still),
+    ],
+    &[
+        prop(Trail(Look::Milk), 0, 16, Still),
+        prop(Kitten(3), -13, 5, Still),
+        prop(Pebble, 5, 3, Tossed),
+        prop(Note(3), 13, 5, Still),
+    ],
+    &[
+        prop(Trail(Look::Glows), 0, 16, Still),
+        prop(Mug, -14, 5, Still),
+        prop(Kitten(4), -2, 5, Sways),
+    ],
+    &[prop(Drops, 0, 13, Still)],
+    &[
+        prop(Trail(Look::Stars), 0, 13, Still),
+        prop(Kitten(6), -15, 7, Sways),
+        prop(Kitten(1), 15, 17, Hops),
+    ],
+];
+
+/// «Кто откусил луну?»
+const BITE: [Scene; ROUND] = [
+    &[
+        prop(Star, -15, 20, Still),
+        prop(Star, 15, 8, Still),
+        prop(Slice(Rest::Bitten), 0, 13, Still),
+    ],
+    &[prop(Cheese, 8, 14, Still), prop(Mouse, -11, 4, Hops)],
+    &[
+        prop(Star, 14, 20, Still),
+        prop(Slice(Rest::Horn), 0, 13, Sways),
+    ],
+    &[prop(Kitten(3), -15, 5, Sways), prop(Torch, -5, 7, Sways)],
+    &[
+        prop(Slice(Rest::Nail), 4, 14, Still),
+        prop(Kitten(4), -11, 5, Hops),
+        prop(Star, 18, 21, Still),
+    ],
+    &[prop(Sunny, 0, 13, Still)],
+    &[prop(Phases, 0, 14, Still)],
+];
+
+pub(super) static PLAYS: [Play; 7] = [
     Play {
         lines: BALL,
         picture: MURRA,
@@ -207,6 +263,14 @@ pub(super) static PLAYS: [Play; 5] = [
     },
     Play {
         lines: CHOIR,
+        picture: PICTURE,
+    },
+    Play {
+        lines: MILK,
+        picture: PICTURE,
+    },
+    Play {
+        lines: BITE,
         picture: PICTURE,
     },
 ];
