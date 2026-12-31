@@ -507,7 +507,8 @@ mod tests {
                     !solid(land.tile(x, y)) && solid(land.tile(x, y + 1)),
                     "{at}"
                 );
-                (all.push(site), own.push(cell));
+                all.push(site);
+                own.push(cell);
             }
             assert_eq!(land.own_spot(|x, y| land.tile(x, y) == AIR), None);
             // Из файла такая же земля вырастет сразу целиком.

@@ -567,7 +567,7 @@ impl GameWorld {
         if self.cradle.is_none() {
             return;
         }
-        let sole = f64::from(hero::SIZE.y()) * 0.5 + 2.0;
+        let sole = hero::SIZE.y() * 0.5 + 2.0;
         let (x, y) = cell_of(self.hero.position.offset(0.0, sole));
         let cell = Cell { x, y };
         let color = voice(Tile(self.cells.tile(x, y)))
