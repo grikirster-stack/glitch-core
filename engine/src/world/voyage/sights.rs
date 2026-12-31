@@ -351,7 +351,10 @@ impl GameWorld {
         let story = if to == self.harbour() {
             "Мы здесь! Имена всему вокруг — твои.".into()
         } else if let Some(name) = friend {
-            format!("Туда собирается «{}»: он хочет дачу рядом с котёнком.", name.title())
+            format!(
+                "Туда собирается «{}»: он хочет дачу рядом с котёнком.",
+                name.title()
+            )
         } else if song.homes > 0 {
             "Там горят окошки: это дачи твоих друзей со звёзд. И все ждут тебя в гости!".into()
         } else if song.visited {

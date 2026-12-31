@@ -446,7 +446,9 @@ impl Walk {
                 self.come(at);
                 self.press(at);
             }
-            "Дай имя месту" | "Дай имя рисунку котёнка" => self.name_isle(cell(at)),
+            "Дай имя месту" | "Дай имя рисунку котёнка" => {
+                self.name_isle(cell(at))
+            }
             "Построй другу дачу" => self.lay(card.paw.expect("блок"), cell(at)),
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
@@ -540,10 +542,15 @@ impl Walk {
         let names = (0..343).rev().map(|n| [n / 49, n / 7 % 7, n % 7]);
         let is_new = |seats: &[usize; 3]| cradle.namesake(&seats.map(|seat| SCALE[seat])).is_none();
         let has = |seat: &usize| self.world.bag.count_of(toy(*seat)) > 0;
-        let (known, other): (Vec<_>, Vec<_>) = names.filter(is_new).partition(|name| name.iter().all(has));
+        let (known, other): (Vec<_>, Vec<_>) =
+            names.filter(is_new).partition(|name| name.iter().all(has));
         let seats = known.first().or(other.first()).copied();
         let seats = seats.expect("имён больше, чем мест");
-        for seat in seats.into_iter().filter(|seat| !has(seat)).collect::<Vec<_>>() {
+        for seat in seats
+            .into_iter()
+            .filter(|seat| !has(seat))
+            .collect::<Vec<_>>()
+        {
             // Из двух кубиков имён немного: за третьим котик сходил к другому из семёрки.
             if self.world.bag.count_of(toy(seat)) == 0 {
                 self.give(toy(seat), 1);

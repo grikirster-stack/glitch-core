@@ -292,7 +292,10 @@ mod tests {
         assert!(!others.contains(&HELLO[0]));
         assert_eq!(others[0], others[3]);
         assert_eq!(chat(Temper::Silent, false, 0), Temper::Silent.small_talk());
-        assert_eq!(chat(Temper::Silent, false, 1), chat(Temper::Digger, false, 5));
+        assert_eq!(
+            chat(Temper::Silent, false, 1),
+            chat(Temper::Digger, false, 5)
+        );
         let told = |is_housed| (0..5).any(|asked| chat(Temper::Sweet, is_housed, asked) == COTTAGE);
         assert!(told(true) && !told(false), "о даче — тот, у кого она есть");
     }

@@ -2,6 +2,7 @@
 use super::*;
 use mur_glitch_core::{
     afar::{Name, Temper, ROUND},
+    body::TILE,
     cradle::homes::{self as plans, Home},
 };
 
@@ -75,9 +76,13 @@ fn a_friend_waits_beside_the_dashes_and_moves_in() {
             (who, speech.text),
             (Host::Friend(0), plans::advice(walls.len()))
         );
+        // Слова не закрывают пунктир: видно, куда класть.
         let scene = trip.scene();
-        let bubble = drawn(|sketch| scene.draw_cradle_speech(sketch, EVERYWHERE));
-        assert!(!bubble.is_empty());
+        let bubble = drawn(|sketch| scene.draw_cradle_speech(sketch, scene.frame()));
+        let plan = f64::from(home.cell.x) * TILE;
+        let plan = Rect::new(plan as f32, -1e5, (plans::WIDE * TILE as i32) as f32, 2e5);
+        let covers = |draw: &Draw| matches!(draw, Draw::Rect(area, _) if area.intersects(plan));
+        assert!(!bubble.is_empty() && !bubble.iter().any(covers));
 
         // Блок лёг — его пунктир погас.
         let world = &mut trip.scene().world;
@@ -106,9 +111,7 @@ fn the_houses_speak_every_language() {
         plans::advice(1),
         plans::advice(12),
         plans::HOUSEWARMING.into(),
-        "построил другу со звезды дачу в новом мире".into(),
     ];
-    lines.pop();
     for temper in Temper::ALL {
         lines.extend([temper.dream_home(), temper.moves_in()].map(String::from));
         lines.extend((0..6).map(|turn| plans::chat(&[temper], turn).into()));
@@ -158,15 +161,20 @@ fn the_houses_speak_every_language() {
 fn homes_frames() {
     let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
     std::fs::create_dir_all(&folder).unwrap();
+    // Стены и крыша у каждой дачи свои.
+    let song = |step: u8| Tile(Tile::CUSTOM_0.0 + step);
     let blocks = [
-        Tile::PLANKS,
-        Tile::ROOF,
-        Tile(Tile::CUSTOM_0.0 + 1),
-        Tile::GLASS,
-        Tile(Tile::CUSTOM_0.0 + 4),
-        Tile::STONE,
-        Tile(Tile::CUSTOM_0.0 + 6),
+        [Tile::PLANKS, Tile::ROOF],
+        [Tile::STONE, song(3)],
+        [Tile::PLANKS, song(1)],
+        [Tile::PLANKS, Tile::ROOF],
+        [song(4), song(5)],
+        [Tile::PANEL, song(0)],
+        [Tile::STONE, Tile::GRASS],
     ];
+    let block = |number: usize, home: &Home, y: i32| {
+        blocks[number % blocks.len()][usize::from(y < home.cell.y - 2)]
+    };
     for device in [Device::Keys, Device::Touch] {
         let save = |name: &str, trip: &mut Trip| {
             let (wide, tall) = trip.app.frame.size;
@@ -186,14 +194,14 @@ fn homes_frames() {
             trip.live(1.2);
             save(&format!("home{number}-1"), &mut trip);
             let walls: Vec<Cell> = home.walls().collect();
-            for (i, &Cell { x, y }) in walls.iter().enumerate().skip(walls.len() / 2) {
-                let tile = blocks[(number + i / 5) % blocks.len()];
+            for &Cell { x, y } in &walls[walls.len() / 2..] {
+                let tile = block(number, &home, y);
                 trip.scene().world.set_tile(x, y, tile.0);
             }
             trip.live(1.);
             save(&format!("home{number}-2"), &mut trip);
-            for (i, &Cell { x, y }) in walls.iter().enumerate().take(walls.len() / 2) {
-                let tile = blocks[(number + i / 5) % blocks.len()];
+            for &Cell { x, y } in &walls[..walls.len() / 2] {
+                let tile = block(number, &home, y);
                 trip.scene().world.set_tile(x, y, tile.0);
             }
             trip.live(1.6);
@@ -203,7 +211,9 @@ fn homes_frames() {
             stand_by(world, &home, -2);
             trip.live(0.6);
             save(&format!("home{number}-4"), &mut trip);
-            trip.live(8.);
+            stand_by(&mut trip.scene().world, &home, 2);
+            trip.live(7.);
+            save(&format!("home{number}-5"), &mut trip);
         }
     }
 }

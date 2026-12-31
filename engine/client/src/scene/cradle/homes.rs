@@ -49,6 +49,24 @@ impl Scene {
         }
     }
 
+    /// Кадр без пунктира: облачко друга отходит от плана, и видно, куда класть блоки. `None` — дача уже стоит.
+    pub(super) fn beside_dashes(&self, who: Host, frame: Rect) -> Option<Rect> {
+        let Host::Friend(number) = who else {
+            return None;
+        };
+        let homes = self.cradle()?.homes();
+        let home = homes.get(usize::from(number)).filter(|it| !it.is_built)?;
+        let left = (home.cell.x * TILE as i32) as f32;
+        let right = left + (WIDE * TILE as i32) as f32;
+        let is_before = self.world.host_place(who).x() < f64::from(left);
+        let (from, to) = if is_before {
+            (frame.x, frame.right().min(left))
+        } else {
+            (frame.x.max(right), frame.right())
+        };
+        Some(Rect::new(from, frame.y, to - from, frame.h))
+    }
+
     /// Сами друзья: стоят у будущей двери, а потом в комнате.
     pub(super) fn draw_settlers(&self, sketch: &mut Canvas, cradle: &Cradle, frame: Rect) {
         let speaker = cradle.speech();

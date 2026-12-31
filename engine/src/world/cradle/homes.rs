@@ -357,6 +357,10 @@ impl GameWorld {
                     self.set_tile(x, y, Tile::AIR.0);
                 }
                 self.backs[y as usize * WIDTH + x as usize] = PLANK_BACK;
+                // На траве под ногами выросли бы колокольчики: в доме пол дощатый.
+                if Tile(self.cells.tile(x, y + 1)) == Tile::GRASS {
+                    self.set_tile(x, y + 1, Tile::PLANKS.0);
+                }
             }
             return true;
         };

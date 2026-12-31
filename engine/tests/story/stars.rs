@@ -43,9 +43,7 @@ impl Walk {
     fn course_ahead(&self) -> Option<Port> {
         let is_ahead = |port: &Port| match port {
             Port::Star(_) => self.world.afar.phase == StarPhase::Named,
-            Port::Cradle => {
-                !self.world.echo.song.visited || self.world.awaited_friend().is_some()
-            }
+            Port::Cradle => !self.world.echo.song.visited || self.world.awaited_friend().is_some(),
             Port::Land(_) | Port::World(_) => false,
         };
         self.world.course().filter(is_ahead)

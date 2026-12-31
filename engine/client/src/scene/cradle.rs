@@ -27,7 +27,7 @@ const REACH: Rect = Rect::new(-190., -170., 380., 280.);
 const COLUMNS: usize = 26;
 const LOW: i32 = -52;
 const KITTEN_LOW: i32 = -34;
-const FRIEND_LOW: i32 = -30;
+const FRIEND_LOW: i32 = -36;
 /// Низ имени островка — на столько точек выше его камня, а рядом с котёнком — ещё выше.
 const TITLE: i32 = -22;
 const EARS: f64 = 14.;
@@ -180,8 +180,12 @@ impl Scene {
             Host::Friend(_) => FRIEND_LOW,
             _ => LOW,
         };
+        let bubble = self.bubble(&speech, COLUMNS, low);
+        let wide = bubble.place(at, frame).w;
+        let aside = self.beside_dashes(who, frame);
+        let room = aside.filter(|room| room.w >= wide).unwrap_or(frame);
         sketch.move_to(at);
-        self.bubble(&speech, COLUMNS, low).draw(sketch, at, frame);
+        bubble.draw(sketch, at, room);
         sketch.move_to(Vec2::default());
     }
 
