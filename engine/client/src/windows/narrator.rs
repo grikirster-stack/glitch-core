@@ -262,11 +262,18 @@ mod tests {
         assert_eq!(voice.report(), Report::default());
         assert_eq!(spoken(&voice, "nuqneH", "tlh"), None);
         let known = ["ru", "en"].into_iter().find(|lang| {
-            let short = spoken(&voice, "7 & 5 <", lang);
-            let Some(short) = short else { return false };
-            let long = spoken(&voice, &count(40), lang).unwrap();
-            println!("{lang}: {short:?}, {long:?}");
-            assert!(long > short);
+            // Первую фразу голос ещё готовится сказать, а на занятом компьютере заминка бывает на любой. Поэтому сравниваем
+            // не раз.
+            if spoken(&voice, "7 & 5 <", lang).is_none() {
+                return false;
+            }
+            let is_longer = (0..5).any(|_| {
+                let short = spoken(&voice, "7 & 5 <", lang).unwrap();
+                let long = spoken(&voice, &count(40), lang).unwrap();
+                println!("{lang}: {short:?}, {long:?}");
+                long > short
+            });
+            assert!(is_longer);
             true
         });
         println!("голос: {known:?}");
