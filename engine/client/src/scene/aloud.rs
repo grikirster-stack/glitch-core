@@ -14,12 +14,13 @@ use mur_glitch_core::{
 
 /// Дальше стольких точек по сторонам от котика и над ним облачка не читают: это уже не с ним говорят.
 const NEAR: (f32, f32) = (300., 170.);
-/// Дело на карточке прочтут, когда оно продержится столько секунд. То же самое второй раз — не раньше, чем через столько.
+/// Дело на карточке прочтут, когда оно продержится столько секунд. То же самое второй раз — не раньше, чем через столько:
+/// у дерева карточка говорит «зажми кнопку на стволе», шаг в сторону — снова «собери брёвна».
 const SETTLES: f64 = 1.2;
-const AGAIN: f64 = 25.;
+const AGAIN: f64 = 45.;
 /// Страницы листают быстро: читать начинают ту, на которой остановились.
 const LEAFS: f64 = 0.5;
-/// Стольким делам уже рассказали, как их делать.
+/// Столько дел помним: как их делать, уже рассказали.
 const KNOWN: usize = 64;
 
 /// На сколько голос выше обычного. Тим старше Кира, котята пищат, двойник — тень, а у семёрки каждый поёт своей нотой.
@@ -111,12 +112,12 @@ pub(super) struct Aloud {
     pub holds_paper: bool,
     /// Чьи слова уже отдали голосу и сколько секунд они висят.
     heard: Vec<(Who, String, f64)>,
+    clock: f64,
     /// Дело на карточке и сколько ещё ждём, не сменится ли оно.
     card: String,
     wait: f64,
-    /// Что о карточке прочли последним и сколько секунд назад. И дела, о которых уже рассказали подробно.
-    told: (String, f64),
-    known: Vec<String>,
+    /// Дела, которые уже прочли, и когда это было в последний раз.
+    known: Vec<(String, f64)>,
     open: Open,
     lines: Vec<Line>,
 }
@@ -127,6 +128,7 @@ impl Scene {
         if !self.aloud.is_on {
             return;
         }
+        self.aloud.clock += STEP;
         self.read_leaf();
         // Окно закрывает и облачка, и листок, и карточку. Закроют его — листок читаем сначала.
         if self.has_window() {
@@ -312,7 +314,6 @@ impl Scene {
 
     /// Новое дело читают вместе с тем, как его сделать, а знакомое — коротко.
     fn read_card(&mut self) {
-        self.aloud.told.1 += STEP;
         let card = self
             .now
             .card
@@ -327,17 +328,19 @@ impl Scene {
             return;
         }
         self.aloud.wait -= STEP;
-        let (last, ago) = &self.aloud.told;
-        if self.aloud.wait > 0. || *last == text && *ago < AGAIN {
-            return;
+        let is_fresh =
+            |(known, at): &(String, f64)| *known == text && self.aloud.clock - at < AGAIN;
+        if self.aloud.wait <= 0. && !self.aloud.known.iter().any(is_fresh) {
+            self.voice_card(text);
         }
-        self.voice_card(text);
     }
 
     fn voice_card(&mut self, text: String) {
-        let is_new = !self.aloud.known.contains(&text);
         let mut words = text.clone();
-        if is_new {
+        let place = self.aloud.known.iter().position(|known| known.0 == text);
+        if let Some(place) = place {
+            self.aloud.known.remove(place);
+        } else {
             let detail = || Some(self.tell(&self.now.card.as_ref()?.detail));
             if let Some(how) = self.advice().or_else(detail) {
                 words = format!("{words} · {how}");
@@ -345,9 +348,8 @@ impl Scene {
             if self.aloud.known.len() >= KNOWN {
                 self.aloud.known.remove(0);
             }
-            self.aloud.known.push(text.clone());
         }
-        self.aloud.told = (text, 0.);
+        self.aloud.known.push((text, self.aloud.clock));
         self.aloud.lines.push(Line {
             rank: Rank::Card,
             text: words,
@@ -361,7 +363,7 @@ impl Scene {
         let Some(text) = card.map(|card| self.tell(&card.text)) else {
             return;
         };
-        self.aloud.known.retain(|known| *known != text);
+        self.aloud.known.retain(|known| known.0 != text);
         self.voice_card(text);
     }
 
@@ -515,15 +517,20 @@ mod tests {
         put(&mut scene, "Неси груз на склад");
         step(&mut scene, 5.);
         assert_eq!(told(&mut scene, Rank::Card), []);
-        // Делали другое, а теперь снова это: хватит и названия.
+        // Делали другое, а теперь снова это. Только что уже слышали, а через минуту хватит и названия.
         put(&mut scene, "Поспи");
         step(&mut scene, 5.);
         assert!(is_long(&told(&mut scene, Rank::Card)[0]));
         put(&mut scene, "Неси груз на склад");
         step(&mut scene, 5.);
+        assert_eq!(told(&mut scene, Rank::Card), []);
+        put(&mut scene, "Поспи");
+        step(&mut scene, AGAIN);
+        put(&mut scene, "Неси груз на склад");
+        step(&mut scene, 5.);
         let again = told(&mut scene, Rank::Card);
-        assert_eq!(again.len(), 1);
-        assert_eq!(again[0].text, "Неси груз на склад");
+        assert_eq!(again.last().unwrap().text, "Неси груз на склад");
+        assert!(!again.iter().any(is_long), "{again:?}");
         // Нажали на карточку — рассказать подробно ещё раз.
         scene.read_card_again();
         assert!(is_long(&told(&mut scene, Rank::Card)[0]));
