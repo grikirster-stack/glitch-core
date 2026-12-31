@@ -415,14 +415,15 @@ fn lit_bells(scene: &Scene) -> Vec<usize> {
     (0..bells.len()).filter(|&i| is_lit(bells[i].at)).collect()
 }
 
-/// Вечером колокольчики друзей звенят по одному, по порядку, а колокольчик двора при этом висит тихо.
+/// Вечером колокольчик двора звенит за новую звезду, а потом колокольчики друзей поют по одному, по порядку, и он уже
+/// висит тихо.
 #[test]
 fn bells_of_friends_ring_one_by_one() {
     let mut trip = starry_yard("bells-ring", Device::Keys, 3, None);
     assert_eq!(trip.scene().world.star_bells().len(), 3);
     trip.scene().world.clock.time = DUSK;
     let mut order = Vec::new();
-    for _ in 0..120 {
+    for _ in 0..200 {
         trip.live(0.05);
         let scene = trip.scene();
         for bell in lit_bells(scene) {
@@ -430,7 +431,7 @@ fn bells_of_friends_ring_one_by_one() {
                 order.push(bell);
             }
         }
-        if order.len() == 1 {
+        if order.len() == 2 {
             assert_eq!(scene.sights.street.swing.remaining(), 0.);
         }
     }

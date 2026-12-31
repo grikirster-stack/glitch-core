@@ -143,10 +143,16 @@ fn no_bubble_covers_the_stage() {
     }
 }
 
-/// С места с краю видна вся сцена. Котик сидит к ней лицом, а E листает и отсюда. Пошёл — и он на лапах.
+/// С места с краю видна вся сцена, а с места среди гостей — тоже: туда садятся, когда рядом холм или обрыв. Котик
+/// сидит к ней лицом, а E листает и отсюда. Пошёл — и он на лапах.
 #[test]
 fn the_seat_is_beside_the_stage() {
-    let mut trip = premiere("theater-seat", Device::Touch, 0, theater::SEAT);
+    watch_from("theater-seat", theater::SEAT);
+    watch_from("theater-inner", theater::INNER);
+}
+
+fn watch_from(room: &str, seat: f64) {
+    let mut trip = premiere(room, Device::Touch, 0, seat);
     listen(&mut trip);
     assert_eq!(plate(&mut trip), "E - дальше");
     let roof = roof(site(&mut trip));

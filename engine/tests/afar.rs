@@ -464,8 +464,10 @@ fn a_bell_hangs_on_the_tree_and_the_next_star_knocks() {
         assert_eq!(yard.phase(), Phase::Calls, "звезда {number}");
         let own = yard.temper(number).rhythm();
         assert_eq!(yard.rhythm(|hit| hit.shines), own);
-        let bells = yard.hits.iter().filter(|hit| hit.bell > 0).count();
-        assert_eq!(bells, 3 * number, "сперва поют все прежние колокольчики");
+        let (first, song) = yard.hits.split_at(own.len());
+        assert!(first.iter().all(|hit| hit.shines), "сперва стучит звезда");
+        assert!(song.iter().all(|hit| hit.bell > 0), "а за ней поют друзья");
+        assert_eq!(song.len(), 3 * number);
         if number > 0 {
             assert!(yard.has(&format!(
                 "Стучит новая звезда: «{}»",
@@ -497,6 +499,32 @@ fn a_bell_hangs_on_the_tree_and_the_next_star_knocks() {
     assert_eq!(yard.world.afar.round(), [star(283)]);
     let yard = yard.reopened();
     assert_eq!(yard.world.afar.count(), ROUND + 1);
+}
+
+/// Чем больше друзей, тем длиннее вечерняя песня. Звезда уже отстучала — отвечают ей сразу, не дослушав.
+#[test]
+fn a_star_is_answered_over_the_song_of_the_friends() {
+    let mut yard = Yard::new();
+    let mut data = yard.world.save();
+    let mut afar = Variant::Nil;
+    afar.set("friends", (0..ROUND as i64 - 1).collect::<Variant>());
+    data.get_mut("game").unwrap().set("afar", afar);
+    yard = Yard::with(GameWorld::open(LegacySave { data }, PLAYER).unwrap());
+    yard.come_to_bell();
+    yard.next_evening();
+    assert_eq!(yard.world.bell_hint(), Some("Тс-с… слушай!"));
+    yard.press();
+    assert_eq!(yard.phase(), Phase::Calls, "она ещё стучит");
+    yard.live(3.);
+    assert_eq!(yard.world.bell_hint(), Some("[E] — ответить звезде"));
+    let songs = |yard: &Yard| yard.hits.iter().filter(|hit| hit.bell > 0).count();
+    let sung = songs(&yard);
+    assert!((1..18).contains(&sung), "друзья поют: {sung}");
+    yard.press();
+    assert_eq!(yard.phase(), Phase::Hears);
+    yard.live(8.);
+    assert_eq!(songs(&yard), sung, "и замолкают, пока говорит она");
+    assert!(yard.has("Звезда повторила твой стук!"));
 }
 
 /// «Запись прогона» видит каждый шаг знакомства, и каждый — один раз.
