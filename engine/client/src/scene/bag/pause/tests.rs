@@ -9,6 +9,7 @@ use super::*;
 use crate::{
     scene::{paint::Gallery, tests::terrace, Press},
     screen::{Frame, Screen},
+    tr::Lang,
     worlds, Action, App, Button as PadButton, Gamepad,
 };
 use mur_glitch_core::{
@@ -481,6 +482,29 @@ fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
     player.scene().world.clock.pace = Pace::Workshop;
     player.press(Action::Gift);
     assert!(player.page().is_none() && !player.scene().on_gifts((x, y)));
+}
+
+/// Справка говорит, что геймпад можно просто подключить, а тому, кто им уже играет, — нет. И на компьютере она остаётся
+/// одной страницей на любом языке.
+#[test]
+fn help_offers_a_gamepad_and_keeps_to_one_page() {
+    let is_offered = |device| {
+        let mut rows = help::rows(device, (true, false), false, false);
+        rows.any(|(key, _)| key == "Геймпад")
+    };
+    let homes = [Device::Keys, Device::Touch, Device::Gamepad];
+    assert_eq!(homes.map(is_offered), [true, true, false]);
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        let mut scene = terrace();
+        scene.lang = Lang::from_code(code);
+        scene.fit(shape(Device::Keys), Device::Keys);
+        scene.open_pause();
+        scene.turn_pause(Page::Help(0));
+        let sheet = scene.pause_sheet();
+        let mut buttons = sheet.buttons.iter();
+        let is_split = buttons.any(|(button, ..)| matches!(button, Button::Turn(Page::Help(_))));
+        assert!(!is_split, "{code}");
+    }
 }
 
 #[test]

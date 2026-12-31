@@ -60,6 +60,7 @@ impl GameWorld {
             let runs = input.keys.sprint && !self.traits.exhausted;
             self.hero.rustle(runs, STEP);
             self.hear_steps(runs);
+            self.step_on_cube();
         }
     }
 
@@ -75,7 +76,7 @@ impl GameWorld {
     pub fn liana_runs(&self, number: usize) -> Vec<(i32, i32)> {
         let liana = &self.land.lianas[number];
         let held = match liana.anchor {
-            Some(tree) => self.plants[tree].alive,
+            Some(tree) => self.plants.get(tree).is_some_and(|tree| tree.alive),
             None => number + 1 < self.land.lianas.len() || self.yard_stands(),
         };
         if held {

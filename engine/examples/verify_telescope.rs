@@ -49,6 +49,7 @@ fn main() {
                 knocks: news & 2 != 0,
                 is_cat: news & 4 != 0,
             },
+            cradle: None,
             choir: Choir {
                 voices,
                 newborn: Some(newborn).filter(|&light| light > 0),

@@ -6,7 +6,7 @@ use crate::{
     catalog::Item,
     math::Vec2,
     words::{capital, small},
-    world::{GameWorld, Plant},
+    world::{harvest::waiting, GameWorld, Plant},
     worldgen::{Cell, PlantKind},
 };
 use alloc::{format, string::String, vec, vec::Vec};
@@ -113,6 +113,11 @@ impl GameWorld {
     /// делают лапками. `tail` — чем закончить строку, `keep` — как у [`Self::make_step`].
     pub(super) fn find(&self, card: Card, tail: &[String], keep: bool) -> Card {
         let item = card.icon;
+        if let Some(put) = self.light_card(item) {
+            return card.after(put);
+        } else if let Some(baked) = self.bake_card(&card, tail) {
+            return baked;
+        }
         let plant = self.source_plant(item);
         let left = card.need.saturating_sub(card.have);
         let step = match plant {
@@ -136,6 +141,11 @@ impl GameWorld {
         let Step { deed, aim, dark } = step;
         let mut words = match deed {
             Deed::Make(part, count) => {
+                // Сделанное не влезло в рюкзак и легло под лапы: сырьё на второе такое карточка собирать не зовёт.
+                let spilled = self.spilled(part).filter(|_| !self.bell_only);
+                if let Some(spilled) = spilled {
+                    return card.after(spilled);
+                }
                 card.make = Some(part);
                 let name = self.catalog.item_name(part).to_lowercase();
                 vec![if part == item {
@@ -150,8 +160,9 @@ impl GameWorld {
                 need,
                 chest,
             } => {
-                if let Some(lost) = self.spilled(raw) {
-                    return card.after(lost);
+                let first = self.spilled(raw).or_else(|| self.light_card(raw));
+                if let Some(first) = first {
+                    return card.after(first);
                 }
                 let mut words = vec![format!("{} {have}/{need}", self.catalog.item_name(raw))];
                 let how = match chest {
@@ -204,6 +215,9 @@ impl GameWorld {
             hint.into()
         } else if vein(item).is_some() {
             capital(&self.ore_words(item))
+        } else if let Some(unripe) = self.unripe_plant(item) {
+            let waits = waiting(self.plants[unripe].kind);
+            format!("{} · Подожди рядом", capital(waits))
         } else {
             capital(&self.catalog.how_to_get(item, &known))
         }
@@ -214,7 +228,7 @@ impl GameWorld {
         if item == Item::SPORE_FIBER {
             return self.near_bed().map(|bed| self.bed_words(bed).1);
         }
-        match plant {
+        match plant.or_else(|| self.unripe_plant(item)) {
             Some(plant) => Some(trunk(&self.plants[plant])),
             None => self.ore_at(item),
         }
@@ -222,15 +236,17 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ РАСТЕНИЯ
 
-    /// Ближайшее по дороге растение, которое подходит.
+    /// Ближайшее по дороге растение, которое подходит. В сад соседей по ярмарке карточка не зовёт: там ничего не отдадут, а
+    /// в Godot она звала.
     fn near_plant(&self, fits: impl Fn(usize, &Plant) -> bool) -> Option<usize> {
         let here = self.here();
         let steps = |plant: &Plant| {
             let (x, y) = plant.stands();
             self.land.way_steps(here, Cell { x, y })
         };
+        let ours = |plant: &Plant| self.bell_only || self.orchard_of(plant).is_none();
         let all = self.plants.iter().enumerate();
-        let grown = all.filter(|(_, plant)| plant.is_grown(self.clock.seconds));
+        let grown = all.filter(|(_, plant)| plant.is_grown(self.clock.seconds) && ours(plant));
         let fits = grown.filter(|&(i, plant)| fits(i, plant));
         let near = fits.map(|(i, plant)| (i, steps(plant)));
         near.min_by_key(|&(_, steps)| steps).map(|(i, _)| i)
@@ -249,11 +265,22 @@ impl GameWorld {
         if item == Item::LOG {
             return self.near_tree();
         }
+        // Колосок и шишка — и плод, и семечко: в Godot стрелка вела и к незрелым, рубить их.
+        let is_picked = !self.bell_only && PlantKind::bears(item);
         self.near_plant(|_, plant| {
             let breed = plant.kind.breed();
             let ripe = breed.fruit == item && plant.fruit > 0;
-            ripe || breed.seed == item && !plant.anchor
+            ripe || !is_picked && breed.seed == item && !plant.anchor
         })
+    }
+
+    /// Всё обобрано, а новое ещё зреет: ближнее растение, которое его даст. В Godot стрелка пропадала, и карточка звала
+    /// срезать колоски, которых нет.
+    fn unripe_plant(&self, item: Item) -> Option<usize> {
+        if self.bell_only || self.source_plant(item).is_some() {
+            return None;
+        }
+        self.near_plant(|_, plant| plant.kind.breed().fruit == item)
     }
 
     /// Растёт ли в этом краю то, с чего берут вещь. Спелое ли, не спрашиваем: обобранный куст

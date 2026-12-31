@@ -111,7 +111,7 @@ fn each_step_from_stone_to_rainbow_restarts_the_minute() {
     w.close_bag();
     let put = w.now(true).unwrap();
     assert_eq!(put.text, "Поставь памятник у базы");
-    assert_eq!(put.at, Some(center((chest.x, chest.y))));
+    assert_eq!(put.at, Some(center((chest.x + 1, chest.y))));
     w.bag.hold(Item::STATUE);
     w.build_held(AT).unwrap();
     let i = w.building_at(AT).unwrap();

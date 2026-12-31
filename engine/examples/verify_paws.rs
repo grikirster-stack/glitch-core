@@ -217,6 +217,7 @@ fn main() {
             hero.hp = input.f64();
             let mut land = Land {
                 workshop,
+                free: workshop,
                 catalog: &catalog,
                 cells: &mut cells,
                 sheath: &mut sheath,

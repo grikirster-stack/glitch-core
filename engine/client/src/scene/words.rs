@@ -73,16 +73,18 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
         Plight::Sound => "Котик крепко спит… Проснётся, когда чуть отдохнёт",
         Plight::Startled => "Ай! Котика разбудили",
         Plight::Spared => "Девять жизней! Котик устоял. До рассвета подарок отдыхает",
+        Plight::Cradled => "Котёнок подхватил тебя у самой земли! В новом мире не пропадают",
         Plight::Caught => "Звезда подхватила котика! На звёздах не пропадают",
         Plight::Home => "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг",
         Plight::Fell => return None,
     })
 }
 
-/// Время суток (`Game.phase_name`). На иных звёздах солнце не двигается.
+/// Время суток (`Game.phase_name`). На иных звёздах и в новом мире солнце не двигается.
 pub(super) fn hour(clock: &Clock) -> &'static str {
     match clock.sun() {
         _ if clock.held.is_some() && clock.is_night() => "всегда ночь",
+        ..0.3 if clock.held.is_some() => "всегда утро",
         _ if clock.held.is_some() => "всегда день",
         _ if clock.is_night() => "ночь",
         _ if clock.is_dusk() => "сумерки",
@@ -91,6 +93,9 @@ pub(super) fn hour(clock: &Clock) -> &'static str {
         _ => "вечер",
     }
 }
+
+/// В новом мире не раскопать ни поляну, ни имена, ни деревца с лианами.
+pub(super) const KEPT: &str = "Это пусть останется: копай чуть в стороне!";
 
 /// Почему у лап ничего не вышло.
 pub(super) fn refusal(why: Refusal) -> &'static str {
@@ -340,8 +345,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, радистов, котёнка звезды и гостя с неё, Большого Мура, червя, гондолы, проката,
-        // фонтана, комнаты, лапы из озера, светящейся земли и станции главы свои подсказки.
+        // У растения, мячика, жителя, радистов, котёнка звезды и гостя с неё, тех, кто ждёт в новом мире, Большого Мура,
+        // червя, гондолы, проката, фонтана, комнаты, лапы из озера, светящейся земли и станции главы свои подсказки.
         Deed::Operate(_)
         | Deed::Paw
         | Deed::Knock
@@ -352,6 +357,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Aerial
         | Deed::Clues
         | Deed::Pal
+        | Deed::Host
         | Deed::Guest
         | Deed::Talk
         | Deed::Treat

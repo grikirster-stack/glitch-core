@@ -7,6 +7,7 @@ use crate::{
     math::{floor, Vec2},
     room::Fixture,
     terrain::Biome,
+    words::capital,
     world::{
         garden::CHOP_REACH,
         voyage::{flight::COUNTDOWN, siege::CORE, STORE},
@@ -201,8 +202,8 @@ impl GameWorld {
             return card.counted(watch.have as u32, watch.need as u32);
         }
         let fuel = self.voyage.fuel();
-        // На звезде двора нет: оттуда — только домой.
-        let to = self.course().filter(|_| !self.is_star());
+        // На звезде и в новом мире двора нет: оттуда — только домой.
+        let to = self.course().filter(|_| !self.is_beyond());
         if fuel >= 1.0 {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
@@ -360,8 +361,15 @@ impl GameWorld {
         }
         let stored = self.chest_card(Item::COPPER_ORE, all - ore);
         let card = stored.unwrap_or_else(|| {
-            let card = Card::new("Добудь медную руду", Item::COPPER_ORE, None);
-            self.gather(card.told("Из руды сделай слитки для склада"))
+            let (ore, why) = (Item::COPPER_ORE, "Из руды сделай слитки для склада");
+            // В Godot эта карточка никуда не вела: где медь и как глубоко, знала только строка о грузе.
+            let (at, detail) = if self.bell_only {
+                (None, why.into())
+            } else {
+                let how = capital(&self.ore_words(ore));
+                (self.ore_at(ore), format!("{how} · {why}"))
+            };
+            self.gather(Card::new("Добудь медную руду", ore, at).told(detail))
         });
         card.counted(ore, all)
     }

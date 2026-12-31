@@ -3,7 +3,7 @@
 //! `_host_process`, `travel` и `_landed` из scripts/world/voyage.gd).
 
 use super::{
-    cargo::treats,
+    cargo::parcel,
     is_sky,
     siege::SHIELD,
     universe::{PARKED, PARKS},
@@ -218,6 +218,9 @@ impl GameWorld {
             self.voyage.events.push(VoyageEvent::Landed);
             if self.is_star() {
                 self.jot_all(Memo::Story(StoryStep::AfarVisit));
+            } else if self.is_cradle() {
+                self.jot_all(Memo::Story(StoryStep::CradleVisit));
+                self.greet_from_cradle();
             }
             // На звезде живёт один котёнок, и одёжка у него своя.
             if outfit(self.land.biome).is_some() && !self.is_star() {
@@ -284,10 +287,11 @@ impl GameWorld {
     // ------------------------------------------------------------------ НОВЫЙ КРАЙ
 
     /// Прежний край ложится в запись, новый — из записи, если там уже были, или только что
-    /// построенный. Звёзды ждут в записи так же, как края.
+    /// построенный. Звёзды и новый мир ждут в записи так же, как края.
     fn travel(&mut self, to: Port) {
         self.each_cat(|world| {
             world.close_bag();
+            world.leave_toys();
             if world.hero.indoors {
                 world.leave_room();
             }
@@ -317,6 +321,7 @@ impl GameWorld {
         let is_known = known.is_some();
         let mut next = known.unwrap_or_else(|| match to {
             Port::Land(to) => self.discover(to, player),
+            Port::Cradle => self.discover_cradle(player),
             Port::Star(name) => self.discover_star(name, player),
             // К соседям улетает не мир, а котики.
             Port::World(_) => unreachable!("соседний мир у другого сервера"),
@@ -427,6 +432,7 @@ impl GameWorld {
         self.rainbow.heard = old.rainbow.heard;
         self.rainbow.look = old.rainbow.look;
         self.echo.follow(&mut old.echo, self.blooms > 0);
+        self.echo.song.visited |= self.is_cradle();
         self.afar = take(&mut old.afar);
         self.afar.theater.leave();
         self.afar.horn.hush();
@@ -448,8 +454,8 @@ impl GameWorld {
             ..Voyage::new(self.land.biome)
         };
         self.voyage.siege.wait = voyage.siege.wait;
-        // Звезда — не край Мурры, и края за неё не открывают.
-        if !self.is_star() && !self.voyage.visited.contains(&self.land.biome) {
+        // Звезда и новый мир — не края Мурры, и новых краёв за них не открывают.
+        if !self.is_beyond() && !self.voyage.visited.contains(&self.land.biome) {
             self.voyage.visited.push(self.land.biome);
         }
 
@@ -475,16 +481,13 @@ impl GameWorld {
         self.fair.first = take(&mut old.fair.first);
     }
 
-    /// Котолёт садится у лагеря, котики выходят к его дверце. У звезды он сразу готов в обратный путь: домой
-    /// улетают, когда захотят.
+    /// Котолёт садится у лагеря, котики выходят к его дверце. На звезде и в новом мире он сразу готов в обратный путь:
+    /// домой улетают, когда захотят.
     fn touch_down(&mut self) {
         self.land_rocket();
-        if self.is_star() {
+        if self.is_beyond() {
             self.ready_for_home();
-            let treats = treats(Biome::Meadow.into()).into_iter();
-            let treats: Vec<Stack> = treats
-                .map(|(item, count)| Stack::new(item, count))
-                .collect();
+            let treats = parcel(self.harbour(), Biome::Meadow.into());
             self.unload_treats(&treats);
             self.greet_friend();
         }
@@ -497,14 +500,14 @@ impl GameWorld {
         });
     }
 
-    /// Бак полон, а трюм считается загруженным: со звезды летят только домой.
+    /// Бак полон, а трюм считается загруженным: со звезды и из нового мира летят только домой.
     pub(super) fn ready_for_home(&mut self) {
         if let Some(rocket) = &mut self.voyage.rocket {
             (rocket.fuel, rocket.hold) = (1.0, Some(Biome::Meadow.into()));
         }
     }
 
-    /// Гостинцы из трюма ждут в сундуке у котолёта. Он остаётся на звезде: прилетели снова — в нём прибавилось.
+    /// Гостинцы из трюма ждут в сундуке у котолёта. Он остаётся там же: прилетели снова — в нём прибавилось.
     pub(super) fn unload_treats(&mut self, treats: &[Stack]) {
         if treats.is_empty() {
             return;
@@ -514,7 +517,12 @@ impl GameWorld {
         else {
             return;
         };
-        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell { x: x + right, y });
+        // В новом мире справа от котолёта грядка: сундук встаёт с другой стороны.
+        let side = if self.is_cradle() { -1 } else { 1 };
+        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell {
+            x: x + side * right,
+            y,
+        });
         let known = beside.iter().find_map(|&cell| {
             let chest = self.building_at(cell)?;
             (self.buildings[chest].kind == Kind::Chest).then_some(chest)
@@ -534,10 +542,10 @@ impl GameWorld {
         }
     }
 
-    /// Поставить котолёт на ровное место у лагеря.
+    /// Поставить котолёт на ровное место у лагеря. В новом мире место у него своё.
     pub(in crate::world) fn land_rocket(&mut self) {
         let (x, y) = cell_of(self.spawn);
-        let pad = self.find_pad(Cell { x, y });
+        let pad = self.cradle_pad().or_else(|| self.find_pad(Cell { x, y }));
         let pad = pad.unwrap_or_else(|| self.clear_pad(x + 6));
         self.park_rocket(pad, None);
     }

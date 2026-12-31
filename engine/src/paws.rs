@@ -124,8 +124,10 @@ pub enum Event {
 
 /// Мир под лапами. Чего не видно по клеткам, отвечают замыкания.
 pub struct Land<'a> {
-    /// В мастерской разрушают клетку в одно касание и строят без расхода запаса.
+    /// В мастерской разрушают клетку в одно касание.
     pub workshop: bool,
+    /// Строят без расхода запаса, и добычи не бывает: так в мастерской и в новом мире котёнка.
+    pub free: bool,
     pub catalog: &'a Catalog,
     pub cells: &'a mut Cells,
     /// Фон клеток, 0 — фона нет. Код — из Place::Sheath.
@@ -200,7 +202,7 @@ impl Land<'_> {
     fn fell(&mut self, cell: Cell, old: Tile) -> Vec<Cell> {
         let mut logs = Vec::new();
         for cell in floating_near(&self.space(), cell, old) {
-            if !self.workshop && self.tile(cell) == Tile::TREE {
+            if !self.free && self.tile(cell) == Tile::TREE {
                 logs.push(cell);
             }
             self.set(cell, Tile::AIR);
@@ -446,7 +448,7 @@ impl Paws {
             self.drop(Item::LOG, center(log));
         }
         self.events.push(Event::Broken { cell, tile });
-        if !land.workshop && loot != Item::NONE {
+        if !land.free && loot != Item::NONE {
             self.drop(loot, center(cell));
         }
     }
@@ -462,7 +464,10 @@ impl Paws {
             _ => Item::SHEATH,
         };
         self.events.push(Event::Stripped { cell });
-        self.drop(item, center(cell));
+        // В мастерской снятый фон падает и так: это правило Godot.
+        if land.workshop || !land.free {
+            self.drop(item, center(cell));
+        }
     }
 
     /// Применяет вещь из лапы к клетке. Блоки ставятся и дальше, пока кнопка зажата,
@@ -497,7 +502,7 @@ impl Paws {
                     return Ok(());
                 }
                 land.set(cell, tile);
-                if !land.workshop {
+                if !land.free {
                     bag.spend_held();
                 }
             }
@@ -508,7 +513,7 @@ impl Paws {
                     return Ok(());
                 };
                 *sheath = code;
-                if !land.workshop {
+                if !land.free {
                     bag.spend_held();
                 }
             }

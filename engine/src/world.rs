@@ -21,6 +21,7 @@ mod clock;
 mod clockwork;
 mod command;
 mod cow;
+mod cradle;
 mod daily;
 mod dawn;
 mod diary;
@@ -124,6 +125,7 @@ pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
+pub use cradle::{Cradle, Host, Ring as CubeRing, RING as CUBE_RING};
 pub use diary::{Diary, Told};
 pub use echo::{Echo, Shore as PawShore, Singer};
 pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
@@ -170,7 +172,7 @@ pub use mission::{
 };
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct};
+pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -553,6 +555,8 @@ pub struct GameWorld {
     pub afar: Afar,
     /// Котёнок, который живёт здесь, если этот мир — звезда.
     pub pal: Option<Pal>,
+    /// Новый мир котёнка, если мы в нём.
+    pub cradle: Option<Cradle>,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     new_year: newyear::NewYear,
@@ -807,6 +811,7 @@ impl GameWorld {
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
+        let cradle = Cradle::read(rest.get("game"));
         let is_beyond = pack::is_beyond(&rest);
         let mut host = None;
         let mut catalog = Catalog::new(biome);
@@ -824,12 +829,18 @@ impl GameWorld {
                 }
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
-            (None, None, None) => Plan::Full,
+            (None, None, None) => match &cradle {
+                Some(cradle) => {
+                    catalog = Catalog::with_pack(biome, &crate::cradle::blocks(), &[]);
+                    Plan::Cradle(cradle.places().to_vec())
+                }
+                None => Plan::Full,
+            },
         };
         let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
-            Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
+            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(_) => Place::Surface,
         };
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
@@ -926,9 +937,9 @@ impl GameWorld {
             world.start_keeper_work();
         }
         world.settle_core();
-        world.pal = pal;
-        // К звёздам летают из дома, и краем Мурры они не считаются.
-        let here = if world.is_star() {
+        (world.pal, world.cradle) = (pal, cradle);
+        // К звёздам и в новый мир летают из дома, и краями Мурры они не считаются.
+        let here = if world.is_beyond() {
             Biome::Meadow
         } else {
             biome
@@ -964,7 +975,7 @@ impl GameWorld {
         if let Some(story) = story {
             world.resume_chapter(story);
         }
-        if world.is_star() {
+        if world.is_beyond() {
             world.settle_quirk();
         }
         Ok(world)
@@ -1187,6 +1198,7 @@ impl GameWorld {
             aerial: Aerial::default(),
             afar: Afar::default(),
             pal: None,
+            cradle: None,
             echo: Echo::default(),
             new_year: Default::default(),
             is_idle: false,
@@ -1431,6 +1443,7 @@ impl GameWorld {
             self.scatter();
             self.note_paws();
             self.note_blocks();
+            self.note_cubes();
             self.hear_paws();
             self.denied = self.use_held(input).err();
         }
@@ -1444,7 +1457,7 @@ impl GameWorld {
         });
         let ores = mined.clone().filter(|item| ORES.contains(item)).count();
         let mined = mined.count();
-        if mined > 0 && !self.is_workshop() {
+        if mined > 0 && !self.builds_freely() {
             self.count("stats_mined", mined as i64);
             self.count("stats_ore", ores as i64);
         }
@@ -1544,10 +1557,10 @@ impl GameWorld {
         None
     }
 
-    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`).
+    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`). В новом мире она остаётся в лапе.
     /// Еда, ремонт и заправка тратят свой запас даже в мастерской.
     fn spend_placed(&mut self) {
-        if !self.is_workshop() {
+        if !self.builds_freely() {
             self.bag.spend_held();
         }
     }
@@ -1564,6 +1577,7 @@ impl GameWorld {
         let (shut, waters, lakes) = (self.shut_ponds(), &self.waters, &self.land.lakes);
         let mut land = Land {
             workshop: self.is_workshop(),
+            free: self.builds_freely(),
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.backs,
@@ -1624,8 +1638,8 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        // В главе кампании никто не приходит сам, а на звезде живёт один котёнок.
-        if !self.is_story() && !self.is_star() {
+        // В главе кампании никто не приходит сам, на звезде живёт один котёнок, а в новом мире все уже в сборе.
+        if !self.is_story() && !self.is_beyond() {
             self.call_birds();
             self.call_giant();
             self.tend_wilds();
@@ -1638,6 +1652,7 @@ impl GameWorld {
         self.tend_knock();
         self.tend_aerial();
         self.tend_pal();
+        self.tend_cradle();
         self.tend_guest();
         self.note_guests();
         self.tend_fair();

@@ -12,6 +12,7 @@ mod birds;
 mod cable;
 mod climb;
 mod clock;
+mod cradle;
 mod crew;
 mod deeds;
 mod discovery;
@@ -101,7 +102,7 @@ use letters::Paper;
 use links::Bonds;
 use mur_glitch_core::{
     art::{pal::BEAM, SIZE},
-    body::{center, Space},
+    body::{cell_of, center, Space},
     canvas::{Canvas, Rect},
     cat::{patch::Sewn, Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
@@ -856,9 +857,14 @@ impl Scene {
         self.press_at(self.aimed())
     }
 
-    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло.
+    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло, а рамка карточки — своей
+    /// вещи: лапа берёт её сама, как и под пальцем. С друзьями вещь ложится в лапу с ходом, и ставит её уже второй щелчок.
     fn press_at(&mut self, at: Vec2) -> bool {
-        !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some()
+        if !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some() {
+            return true;
+        }
+        let (x, y) = cell_of(at);
+        self.fill_frame(Cell { x, y }) && self.needed().is_some()
     }
 
     pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {

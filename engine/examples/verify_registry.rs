@@ -255,6 +255,7 @@ fn press(world: &mut GameWorld, place: Cell) -> Vec<String> {
     let at = |x, y| buildings.iter().find(|b| b.cell == Cell { x, y });
     let mut land = Land {
         workshop: world.is_workshop(),
+        free: world.is_workshop(),
         catalog: &world.catalog,
         cells: &mut world.cells,
         sheath: &mut world.backs,

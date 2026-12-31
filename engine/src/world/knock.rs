@@ -408,11 +408,11 @@ impl Knock {
 
 impl GameWorld {
     /// Живёт ли здесь тот, кто стучит. В мастерской, в главе кампании, в нарисованном мире и в «Мире дня»
-    /// его нет, а на звезде стучат по-своему.
+    /// его нет, на звезде стучат по-своему, а в новом мире все уже вместе.
     pub(super) fn has_saga(&self) -> bool {
         !self.is_drawn()
             && !self.is_story()
-            && !self.is_star()
+            && !self.is_beyond()
             && !self.on_paper
             && self.daily_date().is_none()
     }

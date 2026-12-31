@@ -725,15 +725,19 @@ impl Hero {
         let lip = gear.filter(|_| climb >= SKI_LAUNCH_MIN);
         let lip = lip.map(|gear| climb * gear.launch);
 
-        let steps = is_dry || swimming && ground.wades();
-        let hop = if self.jump_buffer <= 0. && steps && gear.is_none() {
-            self.hop_speed(space, traits, way)
+        let wades = swimming && ground.wades();
+        // Вода держит на плаву и в луже в клетку глубиной: дна под лапами нет, а берег — перед носом. Кто уже
+        // выпрыгивает, второй раз не отталкивается.
+        let floats = wades && !keys.down && self.velocity.y() >= 0. && !self.head_in_water(space);
+        let hop = if self.jump_buffer <= 0. && (is_dry || wades) && gear.is_none() {
+            self.hop_speed(space, traits, way, floats)
         } else {
             0.
         };
         let jumps = free && (self.jump_buffer > 0. || hop > 0.);
         let has_legs = !self.is(Form::Snail) && !self.is(Form::Ball);
-        let mut jumped = jumps && has_legs && (self.on_ground || self.coyote > 0.);
+        let stands = self.on_ground || self.coyote > 0. || hop > 0.;
+        let mut jumped = jumps && has_legs && stands;
         if jumped {
             // С прыгучей шляпки гриба и с резины прыжок выше. Подарок «Пружинные
             // лапки» к ним не добавляется, иначе посадка рядом стала бы ушибом.
@@ -1095,10 +1099,11 @@ impl Hero {
         move_toward(self.velocity.y(), target, SWIM_ACCEL * dt)
     }
 
-    /// Скорость прыжка на ступеньку перед носом. 0 — прыгать незачем или опасно.
-    fn hop_speed(&self, space: &Space, traits: &Traits, way: i32) -> f64 {
+    /// Скорость прыжка на ступеньку перед носом. 0 — прыгать незачем или опасно. `floats` — котик плывёт у берега.
+    fn hop_speed(&self, space: &Space, traits: &Traits, way: i32, floats: bool) -> f64 {
         use crate::body::SLOPE_STEP;
-        if !traits.auto_step || !self.on_ground || self.on_liana || way == 0 {
+        let rests = self.on_ground || floats;
+        if !traits.auto_step || !rests || self.on_liana || way == 0 {
             return 0.;
         }
         // Меряем телом: на горку и полублок котик шагает сам, прыгать незачем.

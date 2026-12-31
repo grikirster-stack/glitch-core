@@ -256,6 +256,21 @@ impl GameWorld {
         };
     }
 
+    /// Котик попал в этот мир: его меняет причуда места, а рюкзак в новом мире открыт весь — семь поющих кубиков не
+    /// должны спорить с тем, что котик привёз.
+    pub(super) fn settle_in(&mut self) {
+        self.tune();
+        self.bag.set_open(self.open_slots());
+    }
+
+    fn open_slots(&self) -> usize {
+        if self.builds_freely() {
+            crate::inventory::Inventory::SIZE
+        } else {
+            self.skills.bag_slots()
+        }
+    }
+
     /// Можно ли выучить следующий уровень навыка (`Skills.buy`). Ответ — сколько рыбок он стоит.
     pub fn can_learn(&self, skill: Skill) -> Result<u32, Unready> {
         if self.is_workshop() {
@@ -287,8 +302,7 @@ impl GameWorld {
     fn know(&mut self, skills: Skills) {
         let full = self.hero.hp >= self.traits.max_hp - 0.01;
         self.skills = skills;
-        self.tune();
-        self.bag.set_open(skills.bag_slots());
+        self.settle_in();
         let most = self.traits.max_hp;
         self.hero.hp = if full { most } else { self.hero.hp.min(most) };
     }

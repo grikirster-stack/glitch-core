@@ -242,7 +242,7 @@ impl Scene {
         let flown = flown.filter(|_| party.hop.is_none() && !party.stays)?;
         match flown.to {
             Port::World(to) => self.world.sister(to).cloned(),
-            Port::Land(_) | Port::Star(_) => None,
+            Port::Land(_) | Port::Cradle | Port::Star(_) => None,
         }
     }
 
@@ -529,6 +529,7 @@ impl Scene {
                     match flown.map(|flown| (flown.to, self.world.port_name(flown.to))) {
                         Some((Port::World(_), name)) => format!("{nick} летит в мир «{name}»."),
                         Some((Port::Star(_), name)) => format!("{nick} летит к звезде «{name}»."),
+                        Some((Port::Cradle, _)) => format!("{nick} летит в новый мир."),
                         Some((_, name)) => format!("{nick} летит в край «{name}»."),
                         None => format!("{nick} выходит из игры"),
                     }
