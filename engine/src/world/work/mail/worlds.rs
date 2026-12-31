@@ -44,7 +44,7 @@ impl Address {
         match Port::read(id)? {
             Port::Land(land) => Some(Self::Land(land)),
             Port::World(id) => Some(Self::World(id)),
-            Port::Star(_) => None,
+            Port::Cradle | Port::Star(_) => None,
         }
     }
 

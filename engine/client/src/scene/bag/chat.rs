@@ -169,7 +169,7 @@ impl Scene {
         if !self.is_shared() {
             return;
         }
-        if !self.has_company() {
+        if !self.has_listeners() {
             return self.say("Друзей пока нет");
         }
         if let Some(why) = self.why_silent(Mode::Phrases) {
@@ -554,8 +554,7 @@ impl Scene {
             let message = &party.talks.history[i];
             let Area(x, y, wide, tall) = plan.line(row);
             let room = wide - self.beside(message);
-            let words = format!("{}: {}", message.nick, message.text);
-            let mut rows = wrap(&words, text::fit(room / plan.big));
+            let mut rows = wrap(&message.line(), text::fit(room / plan.big));
             rows.truncate((tall / line) as usize);
             let top = y + (tall - rows.len() as i32 * line + 2) / 2;
             let ink = if message.is_own { GOOD } else { TEXT };

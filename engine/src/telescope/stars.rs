@@ -1,7 +1,9 @@
 //! Звёзды вокруг Мурры в линзе: та, что стучит и ждёт имени, и звёзды-друзья. А пока линза смотрит на звезду, Мурра —
 //! клубочек внизу слева. Любую можно тронуть пальцем и мышью. В Godot к звёздам не летали, и этот рисунок свой.
 
-use super::{fly_over, frame, nearest_land, ring, spark, Beacon, Globe, Lens, View, STAR};
+use super::{
+    fly_over, frame, nearest_land, newborn_at, ring, spark, Beacon, Globe, Lens, View, STAR,
+};
 use crate::{
     canvas::Canvas,
     math::{sin, Vec2},
@@ -36,6 +38,8 @@ pub struct Speck {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Near {
     Land(Biome),
+    /// Новый мир котёнка, если туда есть дорога.
+    Cradle,
     /// Звезда вдалеке: номер её места.
     Star(usize),
     /// Та, на которую смотрят.
@@ -65,7 +69,10 @@ pub fn near(lens: Lens, view: &View, at: Vec2) -> Option<Near> {
         let (land, away) = nearest_land(lens, view, at);
         [Some((Near::Land(land), away)), None]
     };
-    let all = stars.chain(under.into_iter().flatten());
+    let cradle = view
+        .cradle
+        .map(|_| (Near::Cradle, away(newborn_at(lens), THUMB)));
+    let all = stars.chain(under.into_iter().flatten()).chain(cradle);
     let nearest = all.min_by(|(_, a), (_, b)| a.total_cmp(b));
     nearest
         .filter(|&(_, away)| away < 1.0)
@@ -151,6 +158,7 @@ mod tests {
             open: [true; 8],
             news: News::default(),
             choir: Choir::default(),
+            cradle: None,
             is_calm: false,
             shot: None,
         }

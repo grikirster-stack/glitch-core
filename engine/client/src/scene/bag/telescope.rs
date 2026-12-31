@@ -65,6 +65,8 @@ const SIDE: i32 = 52;
 const LOW: i32 = 46;
 /// Котик ниже своей середины.
 const PAWS: i32 = 11;
+/// Скольких друзей, которые там, куда смотрит линза, называем по именам.
+const GUESTS: usize = 2;
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине.
 struct Sheet {
@@ -253,7 +255,7 @@ impl Lookout {
         let (name, volume) = match self.chosen {
             SightSpot::Star(name) => (name, CLOSE),
             SightSpot::Land(_) if world.can_name_star() => (None, ASIDE),
-            SightSpot::Land(_) => return None,
+            SightSpot::Land(_) | SightSpot::Cradle => return None,
         };
         let Some(knock) = &mut self.knock else {
             self.rest -= STEP;
@@ -390,9 +392,24 @@ impl Scene {
         let sighting = self.world.sighting(lookout.chosen);
         let says = match lookout.told() {
             Some(told) => told.to_owned(),
-            None => self.world.guide_words(lookout.guide, lookout.chosen),
+            None => {
+                let friends = self.friends_there(lookout.chosen);
+                friends.unwrap_or_else(|| self.world.guide_words(lookout.guide, lookout.chosen))
+            }
         };
         self.tube().page(self.lang, sighting, &says)
+    }
+
+    /// Кто из друзей сейчас там, куда смотрит линза: есть к кому слетать.
+    fn friends_there(&self, spot: SightSpot) -> Option<String> {
+        let port = spot.port()?;
+        let friends = self.world.far_friends.iter();
+        let friends = friends.filter(|friend| friend.place == port);
+        let nicks: Vec<&str> = friends.map(|friend| friend.nick.as_str()).collect();
+        let more = if nicks.len() > GUESTS { "…" } else { "" };
+        let first = nicks.chunks(GUESTS).next()?.join(", ") + more;
+        let words = "Там сейчас {nick}. Летим в гости?";
+        Some(self.lang.fill(words, &[("nick", &first)]))
     }
 
     /// Тронули карту в кабине или телескоп Звёздочки: линза смотрит туда, куда летим, а если некуда —
@@ -609,6 +626,7 @@ impl Scene {
         match under {
             Near::Land(land) => self.look_at(land.into()),
             Near::Murra => self.look_at(self.world.murra_sight()),
+            Near::Cradle => self.look_at(SightSpot::Cradle),
             Near::Star(seat) => {
                 if let Some(star) = self.world.sky_stars()[seat] {
                     self.look_at(star);
@@ -691,6 +709,7 @@ impl Scene {
         let color = match lookout.chosen {
             SightSpot::Land(land) if page.sighting.is_known => emblem(land).0,
             SightSpot::Land(_) => DIM,
+            SightSpot::Cradle => ink(tone(self.world.echo.song.gift)),
             SightSpot::Star(name) => ink(tone(name.map_or(0, |name| name.notes()[0]))),
         };
         canvas.centred(
@@ -782,7 +801,7 @@ mod tests {
         room::Room,
         telescope::{stars::Speck, Beacon},
         terrain::Biome,
-        world::Hitch,
+        world::{FarFriend, Hitch},
         worldgen::house::Kind,
     };
 
@@ -814,7 +833,7 @@ mod tests {
     fn chosen(scene: &Scene) -> Biome {
         match scene.lookout.as_ref().unwrap().chosen {
             SightSpot::Land(land) => land,
-            SightSpot::Star(name) => panic!("линза смотрит на звезду {name:?}"),
+            other => panic!("линза смотрит на {other:?}"),
         }
     }
 
@@ -1063,6 +1082,61 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Друг в другом краю — повод слетать: о нём говорят вместо обычных слов, и на любом языке влезают самые длинные ники.
+    #[test]
+    fn a_friend_far_away_is_a_reason_to_fly() {
+        let mut scene = launchpad();
+        let snow = SightSpot::Land(Biome::Snow);
+        assert_eq!(scene.friends_there(snow), None);
+        let far = |nick: &str, place: Biome| FarFriend {
+            uid: 0,
+            nick: nick.into(),
+            face: 0,
+            place: place.into(),
+        };
+        scene.world.far_friends = vec![far("Мура", Biome::Snow), far("Пушок", Biome::City)];
+        assert_eq!(
+            scene.friends_there(snow).unwrap(),
+            "Там сейчас Мура. Летим в гости?"
+        );
+        assert_eq!(scene.friends_there(SightSpot::Cradle), None);
+        assert_eq!(scene.friends_there(SightSpot::Star(None)), None);
+        scene.world.far_friends = ["Kisulya-0000001", "Kisulya-0000002", "Kisulya-0000003"]
+            .map(|nick| far(nick, Biome::Snow))
+            .to_vec();
+        let sighting = scene.world.sighting(snow);
+        for page in every_page() {
+            scene.lang = page.1;
+            let says = scene.friends_there(snow).unwrap();
+            assert!(says.contains("Kisulya-0000002…"), "{says}");
+            check_page(page, &sighting, &says, false);
+        }
+    }
+
+    /// Необязательный кадр для документации.
+    #[test]
+    fn a_frame_of_a_friend_far_away() {
+        let Some(folder) = std::env::var_os("MUR_HOP_SHOTS") else {
+            return;
+        };
+        let mut scene = by_the_map(0.4);
+        scene.world.voyage.visited = Biome::ALL[..4].to_vec();
+        scene.world.far_friends = vec![FarFriend {
+            uid: 1,
+            nick: "Мура".into(),
+            face: 0,
+            place: Biome::Snow.into(),
+        }];
+        press(&mut scene, Action::Use);
+        live(&mut scene, 2.);
+        let (wide, tall) = scene.shape.size;
+        let mut data = [wide as u32, tall as u32].map(u32::to_le_bytes).concat();
+        for dot in scene.shot() {
+            data.extend_from_slice(&dot.to_be_bytes()[1..]);
+        }
+        std::fs::write(std::path::Path::new(&folder).join("far-lens.rgb"), data).unwrap();
     }
 
     /// Окно под палец и под мышь на каждом языке.

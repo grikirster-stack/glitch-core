@@ -119,11 +119,16 @@ fn raise(
                     path,
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
-            } else if world.is_star() && !flags.is_universe {
-                return Err(show(
-                    path,
-                    "игра записана на звезде, а отсюда домой улетают только с --universe".into(),
-                ));
+            } else if world.is_beyond() && !flags.is_universe {
+                let place = match world.is_star() {
+                    true => "на звезде",
+                    false => "в новом мире",
+                };
+                let why = format!(
+                    "игра записана {place}, а сервер с одним краем оттуда не возит: уберите --universe=off, --links \
+                     и --link-id"
+                );
+                return Err(show(path, why));
             }
             (world, since, vault.alive_at(path))
         }
@@ -304,7 +309,10 @@ fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<b
     let mut hall = Hall::new(world, host, since);
     if flags.is_universe {
         let lands = hall.open_universe()?;
-        say!("ВСЕЛЕННАЯ: края — «{}»", lands.join("», «"));
+        say!(
+            "ВСЕЛЕННАЯ: края — «{}». Остальные откроет котолёт",
+            lands.join("», «")
+        );
         for land in hall.lands_mut() {
             is_changed |= settle_owners(land, flags.farm_lapse, stood);
         }
@@ -312,7 +320,7 @@ fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<b
         let closed = hall.closed_lands();
         if !closed.is_empty() {
             say!(
-                "СЕРВЕР: в файле ждут ещё края — «{}». Котолёт возит туда с --universe",
+                "СЕРВЕР: в файле ждут ещё края — «{}». Туда возит сервер без --universe=off, --links и --link-id",
                 closed.join("», «")
             );
         }

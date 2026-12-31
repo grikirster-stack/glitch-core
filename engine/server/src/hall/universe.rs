@@ -9,12 +9,25 @@ use super::{Hall, News, Room};
 use mur_glitch_core::{
     godot::Variant,
     terrain::Biome,
-    world::{save, Common, Crossing, GameWorld, Park, Port},
+    world::{save, Common, Crossing, FarFriend, GameWorld, Park, Port},
 };
-use std::{cmp::Reverse, collections::BTreeMap, mem::take};
+use std::{
+    cmp::Reverse,
+    collections::BTreeMap,
+    mem::take,
+    thread::{self, JoinHandle},
+};
 
 /// Раз в столько шагов края рассказывают друг другу, что нашли.
 const SHARE: u32 = 60;
+/// Стопка потока, который строит край: генератор вложен глубоко, а у потока её по умолчанию вчетверо меньше, чем у программы.
+const STACK: usize = 16 << 20;
+
+/// Край, который строят в стороне, пока котолёт летит. `None` в ответе — не вышло.
+pub(super) struct Site {
+    to: Port,
+    work: JoinHandle<Option<GameWorld>>,
+}
 
 /// Мир для файла. Остальные края вселенной упакует тот поток, который пишет файл: на восемь краёв уходит заметное время.
 #[derive(Clone)]
@@ -62,6 +75,7 @@ pub(super) fn slept(world: &GameWorld) -> String {
     let name = name(world);
     match world.harbour() {
         Port::Star(_) => format!("на звезде «{name}» никого, она ждёт первого котика"),
+        Port::Cradle => "в новом мире никого, он ждёт первого котика".into(),
         _ => format!("в крае «{name}» никого, он стоит до первого котика"),
     }
 }
@@ -70,6 +84,7 @@ pub(super) fn woke(world: &GameWorld, slept: i64, lived: f64) -> String {
     let (name, slept, lived) = (name(world), slept / 60, lived / 60.);
     match world.harbour() {
         Port::Star(_) => format!("звезда «{name}» спала {slept} мин, из них прожила {lived:.0}"),
+        Port::Cradle => format!("новый мир спал {slept} мин, из них прожил {lived:.0}"),
         _ => format!("край «{name}» спал {slept} мин, из них прожил {lived:.0}"),
     }
 }
@@ -92,8 +107,8 @@ impl Hall {
                         let name = home.port_name(port);
                         format!("край «{name}»: {}", crate::refusal(error))
                     })?;
-                    // Звезда, на которой никто не ждёт, подождёт гостей в файле.
-                    if world.is_star() && world.residents().is_empty() {
+                    // Звезда или новый мир, где никто не ждёт, подождут гостей в файле.
+                    if world.is_beyond() && world.residents().is_empty() {
                         self.attic.push(park);
                     } else {
                         self.add_room(world, park.left);
@@ -109,7 +124,7 @@ impl Hall {
         self.find_homes();
         self.show_lobby();
         let mut lands: Vec<&GameWorld> = self.worlds().collect();
-        lands.sort_by_key(|world| (world.is_star(), world.land.biome as u8));
+        lands.sort_by_key(|world| (world.is_beyond(), world.is_star(), world.land.biome as u8));
         Ok(lands.into_iter().map(name).collect())
     }
 
@@ -121,12 +136,12 @@ impl Hall {
         ports.map(|port| home.port_name(port)).collect()
     }
 
-    /// Игру записали на звезде, а новички начинают дома.
+    /// Игру записали на звезде или в новом мире, а новички начинают дома.
     fn start_at_home(&mut self) {
         let home = Port::Land(Biome::Meadow);
         let mut rooms = self.rooms.iter();
         let land = rooms.position(|room| room.world.harbour() == home);
-        if let Some(land) = land.filter(|_| self.world().is_star()) {
+        if let Some(land) = land.filter(|_| self.world().is_beyond()) {
             self.rooms.swap(0, land);
             self.host.describe(&self.rooms[0].world);
         }
@@ -175,15 +190,50 @@ impl Hall {
         };
         let room = self.reach(to, from, unix, news);
         self.host.usher(uid, room, Crossing::Land(traveler.into()));
+        self.is_stirred = true;
         let there = name(&self.rooms[room].world);
         let way = match to {
             Port::Star(_) => format!("к звезде «{there}»"),
+            Port::Cradle => "в новый мир".into(),
             _ => format!("в край «{there}»"),
         };
         if let Some(guest) = self.guests.iter_mut().find(|guest| guest.uid == uid) {
             guest.room = room;
             news.push(News::Universe(format!("{} летит {way}", guest.nick)));
         }
+    }
+
+    /// Пошёл отсчёт. Построить край — это доли секунды, а на Raspberry Pi и секунды: остальные котики замерли бы. Поэтому
+    /// строим его в стороне, пока котолёт летит.
+    pub(super) fn prepare(&mut self, from: usize) {
+        let world = &self.rooms[from].world;
+        let to = world.is_universe.then(|| world.leaves_for()).flatten();
+        let Some(to) = to else { return };
+        let is_open = self.rooms.iter().any(|room| room.world.harbour() == to);
+        if is_open || self.sites.iter().any(|site| site.to == to) {
+            return;
+        }
+        let file = self.attic.iter().find(|park| park.id == to.id());
+        let file = file.map(|park| park.file.clone());
+        let here = world.snapshot();
+        let build = move || {
+            let here = GameWorld::from_snapshot(&here)?;
+            here.open_land(to, file.as_deref()).ok()
+        };
+        // Потока не дали — построим, когда прилетят.
+        let work = thread::Builder::new().stack_size(STACK).spawn(build);
+        self.sites.extend(work.ok().map(|work| Site { to, work }));
+    }
+
+    /// Сколько краёв сейчас строится в стороне.
+    pub fn sites(&self) -> usize {
+        self.sites.len()
+    }
+
+    /// Построенный край. Ещё не готов — дождёмся.
+    fn built(&mut self, to: Port) -> Option<GameWorld> {
+        let number = self.sites.iter().position(|site| site.to == to)?;
+        self.sites.swap_remove(number).work.join().ok()?
     }
 
     /// Номер края, куда летят. Там ещё не были — край строится, спал — догоняет часы того, откуда летят.
@@ -194,11 +244,14 @@ impl Hall {
             None => match self.unpark(to, from) {
                 Some((world, left)) => self.add_room(world, left),
                 None => {
-                    let world = self.rooms[from].world.open_land(to, None);
+                    let world = self.built(to);
+                    let here = &self.rooms[from].world;
+                    let world = world.or_else(|| here.open_land(to, None).ok());
                     let world = world.expect("новый край строится без файла");
                     let (name, seed) = (name(&world), world.land.seed);
                     let what = match to {
                         Port::Star(_) => "новая звезда",
+                        Port::Cradle => "впервые летят в",
                         _ => "новый край",
                     };
                     news.push(News::Universe(format!("{what} «{name}», сид {seed}")));
@@ -220,8 +273,10 @@ impl Hall {
         let id = to.id();
         let number = self.attic.iter().position(|park| park.id == id)?;
         let Park { file, left, .. } = self.attic.remove(number);
-        let world = self.rooms[from].world.open_land(to, Some(&file));
-        Some((world.ok()?, left))
+        let world = self.built(to);
+        let here = &self.rooms[from].world;
+        let world = world.or_else(|| here.open_land(to, Some(&file)).ok());
+        Some((world?, left))
     }
 
     /// Котика видели в одном краю — двор его не заброшен и в остальных.
@@ -256,6 +311,34 @@ impl Hall {
             if common.lacks(&self.common) {
                 let news = Crossing::Common(self.common.clone().into());
                 self.host.cross_in(number, news);
+            }
+        }
+    }
+
+    /// Кто сейчас играет в других краях.
+    pub(super) fn far_from(&self, number: usize) -> Vec<FarFriend> {
+        let guests = self.guests.iter().filter(|guest| guest.room != number);
+        let friends = guests.map(|guest| FarFriend {
+            uid: guest.uid,
+            nick: guest.nick.clone(),
+            face: guest.face,
+            place: self.rooms[guest.room].world.harbour(),
+        });
+        friends.collect()
+    }
+
+    /// Кто-то пришёл, вышел или улетел: в каждом краю знают, кто теперь в остальных. Спящий край услышит об этом, когда
+    /// проснётся.
+    pub(super) fn share_friends(&mut self) {
+        if !take(&mut self.is_stirred) {
+            return;
+        }
+        for number in 0..self.rooms.len() {
+            let far = self.far_from(number);
+            let room = &mut self.rooms[number];
+            if room.slept.is_none() && room.far != far {
+                room.far.clone_from(&far);
+                self.host.cross_in(number, Crossing::FarFriends(far));
             }
         }
     }

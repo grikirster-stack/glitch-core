@@ -23,7 +23,8 @@ const TITLE: &str = "Мур-Глитч";
 const RELEASE: &str = env!("MUR_RELEASE");
 
 pub const HELP: &str = "\
-Сервер «Мур-Глитч»: мир, в который котики приходят играть. Без флагов — новый мир для всех, кто дома.
+Сервер «Мур-Глитч»: мир, в который котики приходят играть. Без флагов — новая игра для всех, кто дома: Мурград, а
+вокруг него остальные края, куда возит котолёт.
 
   mur-server --name=Мурград --max=8
 
@@ -37,10 +38,10 @@ pub const HELP: &str = "\
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
-  --universe           вселенная: сервер держит все края сразу. Котолёт увозит тех, кто в кабине, вместе с рюкзаком, а
-                       история и чертежи на все края одни. С --link-id вместе не бывает
-  --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
-                       С --link-id котолёт летает из мира в мир
+  --universe=off       держать один край. Иначе сервер держит их все: котолёт увозит тех, кто в кабине, вместе с
+                       рюкзаком, а чат, история и чертежи на все края одни. С --link-id вместе не бывает
+  --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров),
+                       а котолёт летает из мира в мир. С --universe каждый держит свои края, и друг к другу не летают
   --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
   --link-addr=АДРЕСА   где этот мир в интернете: узел:порт, несколько — через «|». По ним сюда прилетают от соседей
   --chat=text          чем говорят: text — фразы и свой текст с фильтром, phrases — только фразы, off — ничем
@@ -78,7 +79,7 @@ pub struct Flags {
     pub is_new: bool,
     pub load: Option<PathBuf>,
     pub folder: PathBuf,
-    /// Держать все края сразу, а не один.
+    /// Держать все края сразу, а не один. Так живёт любой сервер, у которого нет соседей.
     pub is_universe: bool,
     /// Папка, общая с соседними серверами, и имя этого мира в ней.
     pub links: Option<PathBuf>,
@@ -122,7 +123,7 @@ impl Flags {
             is_new: false,
             load: None,
             folder: home.into(),
-            is_universe: false,
+            is_universe: true,
             links: None,
             link_id: None,
             link_hosts: Vec::new(),
@@ -140,6 +141,7 @@ impl Flags {
             version: RELEASE.into(),
             channel: None,
         };
+        let mut universe = None;
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
             let value = value.trim();
@@ -219,7 +221,7 @@ impl Flags {
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
                 "--world" if !value.is_empty() => flags.world = Some(value.into()),
                 // У сервера на Godot здесь стоит её имя. Мир и там, и тут зовёт --name.
-                "--universe" => flags.is_universe = true,
+                "--universe" => universe = Some(value != "off"),
                 // Окна у него нет, а порт на роутере открывают руками.
                 "--" | "--headless" | "--no-upnp" => {}
                 _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
@@ -228,11 +230,14 @@ impl Flags {
         if flags.world.is_some() && flags.biome.is_some() {
             return Err("край мира называет его файл: уберите --biome или --world".into());
         }
-        if flags.is_universe && flags.link_id.is_some() {
+        if universe == Some(true) && flags.link_id.is_some() {
             return Err(
                 "из вселенной к соседям не летают: уберите --universe или --link-id".into(),
             );
         }
+        // Есть соседи — котолёт летает к ним.
+        let is_alone = flags.links.is_none() && flags.link_id.is_none();
+        flags.is_universe = universe.unwrap_or(is_alone);
         Ok(flags)
     }
 }
@@ -334,7 +339,13 @@ mod tests {
 
     #[test]
     fn a_universe_does_not_fly_to_other_servers() {
-        assert!(!read("").unwrap().is_universe);
+        // Поднял взрослый сервер двойным щелчком — и котолёт летает, как в своей игре.
+        assert!(read("").unwrap().is_universe);
+        assert!(!read("--universe=off").unwrap().is_universe);
+        // Есть соседи — он летает к ним.
+        for line in ["--links=/srv/links", "--link-id=murgrad"] {
+            assert!(!read(line).unwrap().is_universe, "{line}");
+        }
         // У сервера на Godot во флаге стояло её имя, а общая папка с модератором бывает и у вселенной.
         let flags = read("--universe=Мурра --links=/srv/links").unwrap();
         assert!(flags.is_universe && flags.links.is_some());

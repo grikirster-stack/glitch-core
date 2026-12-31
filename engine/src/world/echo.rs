@@ -164,6 +164,8 @@ pub struct Singer {
     guest: Option<Guest>,
     /// После скольких имён Гость уже прилетал.
     pub(super) dream: i64,
+    /// Поющий кубик нового мира, на котором он стоит.
+    pub(super) cube: Option<Cell>,
 }
 
 impl Singer {

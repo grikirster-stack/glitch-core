@@ -419,7 +419,8 @@ impl GameWorld {
         self.check_pickup(i).is_ok()
     }
 
-    /// Забрать постройку в рюкзак. То, что было внутри, высыпается на землю.
+    /// Забрать постройку в рюкзак. То, что было внутри, высыпается на землю. В новом мире за неё ничего не отдавали, и в
+    /// лапах её не прибавится.
     pub fn pick_up(&mut self, i: usize) -> Result<Taken, Denial> {
         let item = self.check_pickup(i)?;
         let lens = match &mut self.buildings[i].work {
@@ -432,7 +433,8 @@ impl GameWorld {
             self.melt_statue(i);
         }
         self.remove(i, false);
-        let dropped = !self.hand_over(Stack::new(item, count));
+        let paid = count - u32::from(self.is_cradle());
+        let dropped = !self.hand_over(Stack::new(item, paid));
         if !dropped {
             self.bag.hold(item);
         }
@@ -521,7 +523,7 @@ impl GameWorld {
         let Building { kind, cell, .. } = self.buildings[i];
         self.remove(i, true);
         self.hear(Sound::Break, -6.0, 0.8);
-        if let Some(item) = kind.item().filter(|_| luck < SPARED) {
+        if let Some(item) = kind.item().filter(|_| luck < SPARED && !self.is_cradle()) {
             self.spill(Stack::new(item, 1), beside(cell, OVER), true);
         }
     }

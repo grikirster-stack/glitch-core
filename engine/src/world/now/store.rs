@@ -202,8 +202,8 @@ impl GameWorld {
             return card.counted(watch.have as u32, watch.need as u32);
         }
         let fuel = self.voyage.fuel();
-        // На звезде двора нет: оттуда — только домой.
-        let to = self.course().filter(|_| !self.is_star());
+        // На звезде и в новом мире двора нет: оттуда — только домой.
+        let to = self.course().filter(|_| !self.is_beyond());
         if fuel >= 1.0 {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));

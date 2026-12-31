@@ -183,8 +183,8 @@ impl Sky {
     /// котиком из края в край. Зовём раз на кадр, после [`Sky::turn`].
     /// `own` — своя роща гостя: её видно из мира на сервере, у которого своей рощи нет.
     pub fn grow(&mut self, world: &GameWorld, own: Option<&crate::echo::song::Song>) {
-        if world.is_star() != self.murra.is_some() {
-            self.murra = world.is_star().then(|| globe::paint_murra(MURRA));
+        if world.is_beyond() != self.murra.is_some() {
+            self.murra = world.is_beyond().then(|| globe::paint_murra(MURRA));
         }
         self.grove = Grove::of(world, own, self.grove.take());
         self.round = round::dots(world, self.size, self.hour.phase);

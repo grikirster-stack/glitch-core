@@ -22,7 +22,7 @@ fn star() -> Name {
 }
 
 /// Котёнок Мурры знает все семь имён, а в новом мире растёт семечко: дальше стучат звёзды.
-fn whole_song() -> Song {
+pub fn whole_song() -> Song {
     let mut song = Song::default();
     (song.color, song.beats) = (SCALE[0], 2);
     (song.awake, song.fallen) = (true, true);

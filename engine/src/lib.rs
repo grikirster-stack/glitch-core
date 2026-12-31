@@ -66,6 +66,7 @@ pub mod bird;
 pub mod cabin;
 pub mod canvas;
 pub mod cat;
+pub mod cradle;
 pub mod critters;
 pub mod decor;
 pub mod dig;

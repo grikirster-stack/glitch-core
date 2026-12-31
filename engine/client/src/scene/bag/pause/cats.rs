@@ -52,6 +52,8 @@ struct Kitty {
     nick: String,
     /// Каков он собой. `None` — друг, которого сейчас нет в игре.
     look: Option<Look>,
+    /// Он в другом краю. Хозяйство у каждого края своё, и позвать в него можно только того, кто рядом.
+    is_far: bool,
     /// Общее ли с ним хозяйство.
     is_friend: bool,
     /// Вышил ли он что-нибудь в Ателье.
@@ -62,7 +64,7 @@ struct Kitty {
 pub(super) struct Row(pub(super) Area, pub(super) Option<Look>, pub(super) String);
 
 impl Scene {
-    /// Кто играет, а за ними — друзья хозяйства, которых сейчас нет: убрать можно и их.
+    /// Кто играет здесь, за ними — кто в других краях, а потом друзья хозяйства, которых сейчас нет: убрать можно и их.
     fn kitties(&self) -> Vec<Kitty> {
         let world = &self.world;
         let friends = world.farm_friends();
@@ -73,11 +75,21 @@ impl Scene {
                 uid,
                 nick: world.name_by(uid).into(),
                 look: Some(Look(world.face_of(who))),
+                is_far: false,
                 is_friend: friends.contains(&uid),
                 has_art: world.sewn_of(who).is_any(),
             }
         });
-        let away = friends.iter().filter(|&&uid| world.seat_of(uid).is_none());
+        let far = world.far_friends.iter().map(|friend| Kitty {
+            uid: friend.uid,
+            nick: format!("{} · {}", friend.nick, self.far_place(friend)),
+            look: Some(Look(friend.face)),
+            is_far: true,
+            is_friend: friends.contains(&friend.uid),
+            has_art: false,
+        });
+        let plays = |uid: i64| world.seat_of(uid).is_some() || world.far_friend(uid).is_some();
+        let away = friends.iter().filter(|&&uid| !plays(uid));
         let away = away.map(|&uid| {
             let name = match world.nick_by(uid) {
                 "" => self.lang.text("Котик"),
@@ -87,11 +99,12 @@ impl Scene {
                 uid,
                 nick: self.lang.text("%s · не в игре").replace("%s", name),
                 look: None,
+                is_far: false,
                 is_friend: true,
                 has_art: false,
             }
         });
-        here.chain(away).collect()
+        here.chain(far).chain(away).collect()
     }
 
     pub(super) fn lay_cats(&self, leaf: usize) -> Sheet {
@@ -138,8 +151,11 @@ impl Scene {
                 with: kitty.uid,
                 shares: !kitty.is_friend,
             };
-            buttons.push((deed, button, words.into()));
-            let mut room = plan.wide - plan.button - sizes.gap;
+            let mut room = plan.wide;
+            if kitty.is_friend || !kitty.is_far {
+                buttons.push((deed, button, words.into()));
+                room -= plan.button + sizes.gap;
+            }
             // Настройка «Рисунки других котиков» прячет сразу все, и тогда выбирать не из чего.
             if kitty.has_art && self.shows_drawings {
                 let words = if self.hidden.contains_key(&kitty.uid) {

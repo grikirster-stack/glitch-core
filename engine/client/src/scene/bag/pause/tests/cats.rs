@@ -4,7 +4,11 @@ use super::{
     *,
 };
 use crate::tr::Lang;
-use mur_glitch_core::{catalog::Machine, world::Reply};
+use mur_glitch_core::{
+    catalog::Machine,
+    terrain::Biome,
+    world::{FarFriend, Reply},
+};
 
 const OWN: i64 = 7;
 
@@ -117,6 +121,65 @@ fn a_kitty_shares_the_farm_right_from_the_pause() {
     scene.turn_pause(Page::Cats(0));
     let speech = scene.pause_sheet().speech;
     assert_eq!(speech[0].1, "Других котиков в игре пока нет.");
+}
+
+/// Во вселенной друг бывает и в другом краю: он в игре, и видно где. Хозяйство у каждого края своё: позвать туда можно
+/// только того, кто рядом, а передумать — всегда.
+#[test]
+fn a_kitty_in_another_land_is_on_the_page_too() {
+    let mut scene = hall(Device::Keys, Device::Keys, 2);
+    let farm = |scene: &Scene| {
+        let buttons = scene.pause_sheet().buttons.into_iter();
+        let farm = buttons.filter_map(|(button, _, words)| match button {
+            Button::Farm { with, .. } => Some((with - OWN, words)),
+            _ => None,
+        });
+        farm.collect::<Vec<_>>()
+    };
+    scene.turn_pause(Page::Cats(0));
+    click(&mut scene, "Делить хозяйство");
+    // Связь нужна кнопкам «Перекличка» и «Чат».
+    scene.invite(Ether::new(Air::default()).wire(1), PORT);
+    let far = |uid: i64, nick: &str, place: Biome| FarFriend {
+        uid,
+        nick: nick.into(),
+        face: 3,
+        place: place.into(),
+    };
+    scene.world.part(OWN + 1);
+    scene.world.far_friends = vec![
+        far(OWN + 1, "Pushok", Biome::Snow),
+        far(OWN + 9, "Ryzhik", Biome::City),
+    ];
+    scene.pretend_friends(&["Kisulya"]);
+    assert_eq!(
+        names(&scene),
+        ["Kisulya-0000002", "Pushok · Снег", "Ryzhik · Город котиков"]
+    );
+    assert_eq!(
+        farm(&scene),
+        [
+            (2, "Делить хозяйство".into()),
+            (1, "Не делить хозяйство".into())
+        ]
+    );
+    scene.turn_pause(Page::Menu);
+    let menu = scene.pause_sheet().buttons;
+    assert!(menu.iter().any(|(.., words)| words == "Котики в игре: 3"));
+
+    scene.turn_pause(Page::Cats(0));
+    frame(&mut scene, "far-cats");
+    // Рядом никого: позвать некого, а сказать есть кому.
+    scene.world.part(OWN + 2);
+    scene.pretend_friends(&[]);
+    scene.turn_pause(Page::Cats(0));
+    let has = |scene: &Scene, words: &str| {
+        let buttons = scene.pause_sheet().buttons;
+        buttons.iter().any(|(.., label)| label == words)
+    };
+    assert!(!has(&scene, "Перекличка") && has(&scene, "Чат"));
+    scene.world.far_friends.clear();
+    assert!(!has(&scene, "Чат"));
 }
 
 #[test]
