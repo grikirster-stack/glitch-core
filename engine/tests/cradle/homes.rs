@@ -239,13 +239,20 @@ fn at_home_they_say_who_is_waiting() {
             .unwrap();
         act.todos.into_iter().next()
     };
-    let todo = page(&trip).expect("есть что делать");
-    let first = friends(2)[0].title();
-    assert_eq!(todo.text, "Лети в новый мир");
-    assert!(todo.detail.contains(&first), "{}", todo.detail);
+    let [first, second] = friends(2)[..] else {
+        unreachable!()
+    };
+    // Первая дача построена, и зовёт уже второй друг.
+    for (homes, name) in [(0, first), (1, second)] {
+        trip.world.echo.song.homes = homes;
+        let todo = page(&trip).expect("есть что делать");
+        let words = format!("В новый мир собирается «{}»", name.title());
+        assert!(todo.detail.starts_with(&words), "{}", todo.detail);
+        assert_eq!(trip.world.awaited_friend(), Some(name));
+    }
     trip.world.echo.song.homes = 2;
     let todo = page(&trip).map(|todo| todo.text);
-    assert_ne!(todo.as_deref(), Some("Лети в новый мир"));
+    assert_eq!(todo.as_deref(), Some("Построй дома что-нибудь новое"));
 }
 
 /// Места под дачи хватает в любом новом мире: где лужа, друг её засыпает.

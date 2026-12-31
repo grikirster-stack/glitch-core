@@ -110,7 +110,7 @@ impl GameWorld {
     }
 
     /// Друг, которого дома ждут в новый мир: дач там меньше, чем друзей.
-    pub(in crate::world) fn awaited_friend(&self) -> Option<Name> {
+    pub fn awaited_friend(&self) -> Option<Name> {
         let built = usize::from(self.echo.song.homes);
         self.afar.friends_of(0).get(built).copied()
     }

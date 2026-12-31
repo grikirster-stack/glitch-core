@@ -129,9 +129,13 @@ fn the_houses_speak_every_language() {
     let mut world = with_friends(PLAYER, 1);
     await_friend(&mut world);
     tell(&mut world);
-    // Дома: туда собирается друг.
+    // Дома: туда собирается друг, и в линзе видно, есть ли у него дача.
     take_off(&mut world);
     tell(&mut world);
+    for homes in [0, 1] {
+        world.echo.song.homes = homes;
+        lines.push(world.sighting(SightSpot::Cradle).story);
+    }
     lines.push("В новый мир собирается «Мур-ви-лу». Лети и построй другу дачу!".into());
     let is_russian = |line: &str| line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
     let mut left = Vec::new();

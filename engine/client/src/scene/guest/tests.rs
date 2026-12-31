@@ -267,7 +267,7 @@ fn lines() -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for temper in Temper::ALL {
         lines.push(temper.hail().into());
-        lines.extend((0..4).map(|asked| chat(temper, asked).into()));
+        lines.extend((0..5).map(|asked| chat(temper, true, asked).into()));
     }
     lines.extend(Quirk::ALL.map(|quirk| quirk.wonder().into()));
     lines.extend((0..5).map(|visit| hello(visit).into()));
