@@ -164,3 +164,18 @@ Start, потом «Подарок рассвета»	Start, then “Dawn gift�
 Правила и политика данных целиком:	Full rules and data policy:	Normas y política de datos completas:	Regras e política de dados completas:	Aturan dan kebijakan data lengkap:	Kuralların ve veri politikasının tamamı:
 Часть кода перенесена из FastNoiseLite и Godot Engine. Их лицензии — в «Лицензиях».	Some code comes from FastNoiseLite and Godot Engine. Their licenses are under “Licenses”.	Parte del código viene de FastNoiseLite y Godot Engine. Sus licencias están en «Licencias».	Parte do código vem do FastNoiseLite e do Godot Engine. As licenças estão em “Licenças”.	Sebagian kode berasal dari FastNoiseLite dan Godot Engine. Lisensinya ada di “Lisensi”.	Kodun bir kısmı FastNoiseLite ve Godot Engine’den alındı. Lisansları “Lisanslar”da.
 идти; на ступеньку котик зайдёт сам	walk; your kitty steps up by itself	andar; tu gatito sube solo el escalón	andar; o gatinho sobe o degrau sozinho	jalan; kucingmu naik undakan sendiri	yürü; kedi basamağa kendi çıkar
+Запоминается сразу. Есть геймпад? Подключи: игра увидит его сама.	Saved right away. Got a gamepad? Just connect it, the game will notice.	Se guarda al instante. ¿Tienes un mando? Conéctalo: el juego lo verá solo.	Salvo na hora. Tem um controle? É só conectar: o jogo percebe sozinho.	Langsung tersimpan. Punya gamepad? Sambungkan saja, game langsung mengenalinya.	Hemen kaydedilir. Oyun kolun var mı? Bağla, oyun onu kendi görür.
+Геймпад	Gamepad	Mando	Controle	Gamepad	Oyun kolu
+подключи — игра увидит его сама	just connect it, the game will notice	conéctalo: el juego lo verá solo	é só conectar: o jogo percebe sozinho	sambungkan saja, game langsung mengenalinya	bağla, oyun onu kendi görür
+Правая по сундуку	Right-click a chest	Derecho en un cofre	Direito no baú	Kanan di peti	Sağ tuş, sandıkta
+открыть; дверь и лежанка — тоже, как и E	open it; doors and cat beds too, same as E	abrirlo; puertas y camitas también, como E	abrir; porta e caminha também, como E	buka; pintu dan kasur juga, sama dengan E	aç; kapı ve kedi yatağı da öyle, E gibi
+вниз: слезть с лианы, сесть на резину		bajar: de la liana, y sentarse en la goma	descer: do cipó, e sentar na borracha		
+Левая кнопка мыши		Botón izquierdo	Botão esquerdo		
+Правая кнопка мыши		Botón derecho	Botão direito		
+держи: копать, рубить дерево, бить тень			segure: cavar, cortar árvore, bater em sombra		
+действие рядом; рядом пусто — рюкзак		usar lo cercano; si no hay nada, la mochila			
+1 … 0, колесо мыши		1 … 0, rueda			1 … 0, tekerlek
+взять вещь в лапу (или клик по ячейке)		tomar una cosa en la pata (o clic en ella)			
+Карточка слева вверху		Tarjeta de arriba	Cartão no alto		
+журнал: дневник, письма, находки, хозяйство					defter: günlük, mektup, buluntu, çiftlik
+Ctrl и колесо,  +  −					Ctrl+tekerlek, + −
