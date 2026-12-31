@@ -154,7 +154,7 @@ mod tests {
     use crate::{
         scene::Trip,
         text,
-        title::languages::{russian, LANGUAGES},
+        title::languages::{drawn, russian, LANGUAGES},
         Device,
     };
     use mur_glitch_core::{
@@ -199,11 +199,12 @@ mod tests {
         (20270102, 0.3),
     ];
 
-    /// Мир дня с первой же секунды ведёт к своему заданию, и на любом языке.
+    /// Мир дня с первой же секунды говорит о своём задании, и на любом языке. Днём о ночном — чего ждать.
     #[test]
     fn the_card_speaks_of_the_task_in_every_language() {
         let mut goals = Vec::new();
-        for (number, hour) in DAYS {
+        let mornings = DAYS.map(|(number, _)| (number, 0.3));
+        for (number, hour) in DAYS.into_iter().chain(mornings) {
             goals.push(date(number).task().goal);
             let mut world = GameWorld::of_day(date(number), PLAYER);
             world.give_kit();
@@ -224,6 +225,26 @@ mod tests {
         for task in &TASKS {
             assert!(goals.contains(&task.goal), "{:?}", task.goal);
         }
+    }
+
+    /// Задание дня в ленте — последнее слово, и длинные рассказы его не заслоняют. А о самой Мурре говорят один раз.
+    #[test]
+    fn the_task_has_the_last_word_and_murra_is_introduced_once() {
+        let mut trip = Trip::new("daily-words", Device::Keys);
+        trip.app.enter_today();
+        trip.live(3.);
+        let shown = drawn(&trip.app);
+        let is_shown = shown.iter().any(|line| line.starts_with("Задание дня: "));
+        assert!(is_shown, "{shown:?}");
+        assert!(trip.said("Мурра, планета котиков"));
+
+        // В этом мире что-то сделали, и он записан.
+        trip.scene().touched = true;
+        trip.app.leave();
+        let world = GameWorld::of_day(date(20261217), PLAYER);
+        trip.app.begin(world, None);
+        trip.live(1.);
+        assert!(trip.said("Задание дня: ") && !trip.said("Мурра, планета котиков"));
     }
 
     /// Котик уже у цели: у двери, в комнате, у шахты или рядом с тенью.

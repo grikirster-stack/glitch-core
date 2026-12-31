@@ -1267,13 +1267,14 @@ impl App {
         self.file = worlds::target(&self.worlds, None, &world);
         self.version = None;
         self.first_write = true;
-        let is_first = self.own.is_empty() && self.profile.campaign_done.is_empty();
+        let is_first = self.own.is_empty();
+        let knows_keys = !is_first || !self.profile.campaign_done.is_empty();
         self.start_world(world, cell);
         if let Some(scene) = &mut self.scene {
-            if is_first {
+            if !knows_keys {
                 scene.teach_keys();
             }
-            scene.introduce(scene.world().daily_start());
+            scene.introduce(scene.world().daily_start(), is_first);
             // Начали не в лагере, а у места на карте — двора там не видно.
             if self.shows_yard && cell.is_none() {
                 scene.show_yard();
@@ -1429,12 +1430,13 @@ impl App {
         let seat = world.seat_of(visit.uid()).unwrap_or(0);
         world.pass_turn(seat);
         self.show_world(world, None, true);
+        let is_first = self.own.is_empty();
         if let Some(scene) = &mut self.scene {
             scene.join(visit);
             match scene.world().mission.as_ref().map(Mission::greeting) {
                 Some(said) => scene.begin_story(said),
                 None if scene.greet_guest_story() => (),
-                None => scene.introduce(scene.world().daily_hello()),
+                None => scene.introduce(scene.world().daily_hello(), is_first),
             }
         }
         self.stamp_passport();

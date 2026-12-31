@@ -5,6 +5,7 @@
 pub mod answer;
 pub mod answer_sky;
 pub mod clearing;
+pub mod ears;
 pub mod meeting;
 pub mod naming;
 pub mod stars;
@@ -21,6 +22,7 @@ use crate::{
 };
 use alloc::{rc::Rc, vec::Vec};
 use core::f64::consts::{PI, TAU};
+use ears::Flick;
 use stars::{Speck, CLEW_SIZE, SEATS};
 
 const NIGHT: [Rgba; 2] = [Rgba::opaque(0x0B0E24), Rgba::opaque(0x23285A)];
@@ -224,13 +226,16 @@ pub struct View {
     /// Меньше мерцания: огонёк горит ровно.
     pub is_calm: bool,
     pub shot: Option<Shot>,
+    /// Ушко Мурры дрогнуло.
+    pub flick: Option<Flick>,
 }
 
 /// Телескоп помнит своё небо и последние картинки планеты и звезды: печь их каждый кадр незачем.
 pub struct Telescope {
     /// Место в радиусах линзы и яркость.
     stars: Vec<(Vec2, f64)>,
-    globe: Option<(f64, Sight, Rc<Image>)>,
+    /// Планета такого радиуса и что на ней видно, а картинок три: ушки стоят, дрогнуло левое, дрогнуло правое.
+    globe: Option<(f64, Sight, [Option<Rc<Image>>; 3])>,
     beacon: BeaconArt,
     /// Мурра издалека и её радиус в точках.
     clew: Option<(i32, Rc<Image>)>,
@@ -346,6 +351,7 @@ impl Telescope {
             self.planet(canvas, globe, view);
             route(canvas, globe, view);
             markers(canvas, globe, view);
+            ears::hearts(canvas, globe, view);
         }
         if let Some(cradle) = view.cradle {
             newborn_marks(canvas, lens, globe, view, cradle);
@@ -439,10 +445,11 @@ impl Telescope {
         };
         let known = self.globe.take();
         let known = known.filter(|(radius, old, _)| (*radius, *old) == (globe.radius, sight));
-        let (.., picture) = self.globe.insert(known.unwrap_or_else(|| {
-            let picture = globe::paint(globe.radius, &sight);
-            (globe.radius, sight, Rc::new(picture))
-        }));
+        let known = known.unwrap_or_else(|| (globe.radius, sight, [const { None }; 3]));
+        let bent = view.flick.filter(|_| sight.is_cat).and_then(Flick::bent);
+        let (.., pictures) = self.globe.insert(known);
+        let picture = pictures[bent.map_or(0, |ear| 1 + ear)]
+            .get_or_insert_with(|| Rc::new(globe::paint(globe.radius, &sight, bent)));
         let dot = f64::from(globe::dot(globe.radius));
         let Globe { center, breath, .. } = globe;
         curl(canvas, picture, center, dot, breath);

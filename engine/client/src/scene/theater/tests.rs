@@ -1,7 +1,7 @@
 //! Кукольный театр глазами игрока: вывеска, гости, облачка, плашка и туман.
 use super::*;
 use crate::{
-    scene::{knock::tests::starry_yard, Trip},
+    scene::{knock::tests::starry_yard, pages::tests::poke, Trip},
     screen::Device,
     tr::Lang,
     worlds, Action,
@@ -12,7 +12,8 @@ use mur_glitch_core::{
         ROUND,
     },
     cat::{self, Stance},
-    catalog::balance::NIGHT_START,
+    catalog::{balance::NIGHT_START, Item},
+    inventory::Stack,
     legacy_save::LegacySave,
     theater,
     world::GameWorld,
@@ -170,6 +171,33 @@ fn watch_from(room: &str, seat: f64) {
     trip.live(0.2);
     assert_eq!(pose(&mut trip).stance, Stance::Free);
     trip.app.key(Action::Left, false);
+}
+
+/// Читают облачко — в него и нажимают: палец листает сказку от названия до конца. А с блоком в лапе он строит, хоть и
+/// сквозь облачко.
+#[test]
+fn a_finger_on_the_bubble_turns_the_page() {
+    let mut trip = premiere("theater-bubble-tap", Device::Touch, 0, theater::SEAT);
+    listen(&mut trip);
+    let words = |trip: &mut Trip| {
+        let theater = &trip.scene().world.afar.theater;
+        theater.speech().map(|(_, speech)| speech.text)
+    };
+    let title = words(&mut trip);
+    assert_eq!(title.as_deref(), Some(tale(0).title));
+    for line in tale(0).lines {
+        poke(&mut trip);
+        assert_eq!(words(&mut trip).as_deref(), Some(line));
+        trip.live(0.6);
+    }
+
+    let scene = trip.scene();
+    scene.world.bag.slots[0] = Stack::new(Item::STONE, 5);
+    scene.world.bag.hold(Item::STONE);
+    scene.suit_tool();
+    trip.live(0.1);
+    poke(&mut trip);
+    assert_eq!(words(&mut trip).as_deref(), Some(tale(0).lines[ROUND - 1]));
 }
 
 /// Антенны под балаганчиком не видно, а назавтра всё как было.

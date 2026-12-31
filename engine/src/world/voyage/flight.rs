@@ -72,7 +72,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-pub(super) const LUGGAGE: [&str; 20] = [
+pub(super) const LUGGAGE: [&str; 22] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -93,6 +93,8 @@ pub(super) const LUGGAGE: [&str; 20] = [
     "fair_rule",
     "one_life",
     "new_year",
+    "murra_stretch",
+    "murra_stretches",
 ];
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;
@@ -437,7 +439,7 @@ impl GameWorld {
         self.echo.follow(&mut old.echo, self.blooms > 0);
         self.echo.song.visited |= self.is_cradle();
         self.afar = take(&mut old.afar);
-        self.afar.theater.leave();
+        self.afar.theater.pack();
         self.afar.horn.hush();
 
         // Счёт склянок и реплик и случай у игры тоже одни.

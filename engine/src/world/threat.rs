@@ -47,6 +47,8 @@ const PULSE_STUN: f64 = 3.0;
 const PULSE_DAMAGE: f64 = 10.0;
 const PULSE_MOB: f64 = 30.0;
 const PULSE_PERIOD: f64 = 8.0;
+/// Тень вполсилы помнит о котике столько секунд.
+const EASY: f64 = 60.0;
 /// Рыбка за тень — герою не дальше стольких пикселей от точки удара.
 const CREDIT: f64 = 40.0;
 /// Решётки копатели грызут раз в столько секунд.
@@ -402,6 +404,7 @@ impl GameWorld {
             self.obey(event, &mut pack, dark);
         }
         self.phantoms = pack;
+        self.send_shade();
     }
 
     /// За кем тени могут прийти и сколько уже гонится за каждым. Все в гостях — остаётся хозяин мира.
@@ -461,6 +464,9 @@ impl GameWorld {
                 } else {
                     self.rouse(kind, at, number)
                 };
+                if !raid && self.has_easy_shades() {
+                    phantom.go_easy(EASY);
+                }
                 if let Some(seconds) = seek {
                     let near = self.cat_near(at, Hero::is_outside);
                     phantom.call(seconds, self.cat(near.unwrap_or(0)).position, true);

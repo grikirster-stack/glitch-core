@@ -16,6 +16,7 @@ use mur_glitch_core::{
     chat,
     clockwork::Cmd,
     craft::Line,
+    daily::Date,
     echo::song::{Shape, Song, SCALE},
     fair::Lane,
     godot::Variant,
@@ -376,7 +377,7 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
 fn noise(dice: &mut Dice) -> Command {
     loop {
         let bytes: Vec<u8> = (0..64).map(|_| dice.roll(256) as u8).collect();
-        let bytes = [&[dice.roll(40) as u8], &bytes[..]].concat();
+        let bytes = [&[dice.roll(64) as u8], &bytes[..]].concat();
         if let Some(command) = Command::read(&mut &bytes[..]) {
             return command;
         }
@@ -606,6 +607,13 @@ impl Monkey {
                 let cargo = dice.pick(&[Cargo::Bridge, Cargo::Light]);
                 let world = GameWorld::begin_chapter(chapter, player, cargo, dice.once_in(3));
                 (world, format!("глава {chapter:?}"))
+            }
+            // Мир дня: у каждого своё задание, и оно зовёт котёнка на крышу, а теней — к котику.
+            3 | 4 => {
+                let date = Date::of_clock((20_802 + i64::from(dice.roll(400))) * 86_400);
+                let mut world = GameWorld::of_day(date, player);
+                world.give_kit();
+                (world, date.title())
             }
             _ => {
                 let mut world = GameWorld::new(land, biome, player);

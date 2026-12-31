@@ -124,17 +124,13 @@ jobs:
           git tag "$TAG"
           git push origin "refs/tags/$TAG"
 
-  desktop:
-    name: Клиент Windows
-    needs: plan
+  # Тесты и программа собираются с разными настройками, общего у них ничего нет. Подряд это были двадцать семь минут, самая
+  # долгая часть и проверки PR, и выпуска, поэтому они идут рядом.
+  windows:
+    name: Тесты Windows
     runs-on: windows-latest
-    # Обычно это пятнадцать минут: десять идут тесты, пять собирается программа. Скачивание репозитория порой занимает
-    # ещё шесть.
+    # Обычно это четверть часа. Скачивание репозитория порой занимает ещё шесть минут.
     timeout-minutes: 30
-    env:
-      # Как сборка назовёт себя в углу меню и в отчёте «Нашёл ошибку?». У PR номера нет, и в сеть за новой версией
-      # такая сборка не ходит.
-      MUR_VERSION: ${{ needs.plan.outputs.version }}
     defaults:
       run:
         working-directory: engine
@@ -145,13 +141,36 @@ jobs:
         env:
           # Тесты считают целые миры: с оптимизацией они быстрее, чем дольше сборка (tools/engine_check.py).
           CARGO_PROFILE_DEV_OPT_LEVEL: 1
+          # Их полторы сотни программ, и свой линкер Rust связывает их быстрее, чем линкер Visual Studio.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
           # Тест сам импортирует ровно эти данные и проверяет вход в поляну от двери обсерватории.
           MUR_MEETING_SAVE: ${{ runner.temp }}/Meeting.mgw
+      # Мир этой поляны лежит и в выпуске.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-episode-meeting
+          path: ${{ runner.temp }}/Meeting.mgw
+          if-no-files-found: error
+
+  desktop:
+    name: Клиент Windows
+    needs: plan
+    runs-on: windows-latest
+    # Обычно это десять минут.
+    timeout-minutes: 30
+    env:
+      # Как сборка назовёт себя в углу меню и в отчёте «Нашёл ошибку?». У PR номера нет, и в сеть за новой версией
+      # такая сборка не ходит.
+      MUR_VERSION: ${{ needs.plan.outputs.version }}
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
       - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline
       - run: |
           $app = Start-Process -FilePath '.\target\release\mur-episode.exe' -WindowStyle Hidden -ArgumentList '--smoke' -Wait -PassThru
           Copy-Item -LiteralPath 'THIRD_PARTY.txt' -Destination 'target/release/' -ErrorAction Stop
-          Copy-Item -LiteralPath "$env:RUNNER_TEMP/Meeting.mgw" -Destination 'target/release/' -ErrorAction Stop
           exit $app.ExitCode
       # «Дверь друзьям»: игра сама держит мир сервером. Новую версию он ставит на место всей игры, поэтому пробуем и это.
       - name: Игра вместо сервера
@@ -173,7 +192,6 @@ jobs:
           path: |
             engine/target/release/mur-episode.exe
             engine/target/release/THIRD_PARTY.txt
-            engine/target/release/Meeting.mgw
           if-no-files-found: error
 
   # У старых телефонов (armeabi-v7a) адреса 32-битные. Эмулятора для них нет, поэтому тесты идут на обычном процессоре
@@ -553,7 +571,7 @@ jobs:
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, tag, desktop, linux, small, same, android, server, sign]
+    needs: [plan, tag, windows, desktop, linux, small, same, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -569,6 +587,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: mur-episode-windows
+          path: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: mur-episode-meeting
           path: windows
       - uses: actions/download-artifact@v4
         with:

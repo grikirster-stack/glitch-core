@@ -49,6 +49,7 @@ mod name;
 mod newyear;
 mod ninja;
 mod now;
+mod pages;
 mod paint;
 mod pal;
 mod party;
@@ -67,6 +68,7 @@ mod sight;
 mod ski;
 mod story;
 mod street;
+mod stretch;
 mod talk;
 mod tap;
 mod team;
@@ -369,6 +371,8 @@ pub(crate) struct Scene {
     /// То, что стоит за клетками.
     behind: Canvas,
     sights: Sights,
+    /// Мурра потягивается: по кадру бежит волна.
+    wave: Option<stretch::Wave>,
     climb: Climb,
     skis: Skis,
     /// Что котик уже сказал о падениях, лаве, воде и батуте.
@@ -579,6 +583,7 @@ impl Scene {
             seams: Vec::new(),
             behind: Canvas::default(),
             sights,
+            wave: None,
             climb: Climb::default(),
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),
@@ -1111,9 +1116,10 @@ impl Scene {
         }
     }
 
-    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
-    /// автор, а о Мурре тогда ни слова.
-    pub fn introduce(&mut self, about: Vec<String>) {
+    /// Котик здесь впервые. О самой игре рассказывают тому, у кого это первый мир, а потом — что известно об этом: свежее
+    /// лента держит дольше, и задание дня успевают прочесть. В Godot оно пропадало с экрана первым. О мире с файлом
+    /// рассказывает его автор, а о Мурре тогда ни слова.
+    pub fn introduce(&mut self, about: Vec<String>, is_first: bool) {
         if self.world.one_life().is_some() {
             self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
         }
@@ -1122,11 +1128,13 @@ impl Scene {
             self.say_with_ink(&title, Some(0xffe68c));
             return told.iter().for_each(|line| self.say(line));
         }
+        if is_first {
+            self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
+            self.say(
+                "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
+            );
+        }
         about.iter().for_each(|line| self.say(line));
-        self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
-        self.say(
-            "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
-        );
     }
 
     /// Мир открыли снова: что в нём достроилось, если его записала прежняя версия, и на чём остановились.

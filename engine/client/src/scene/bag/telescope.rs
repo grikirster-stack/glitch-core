@@ -2,6 +2,7 @@
 //! подсказывает Звёздочка или бортовой компьютер котолёта (scripts/ui/telescope_view.gd). Линзу рисует
 //! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
 mod answers;
+mod ears;
 mod meeting;
 mod naming;
 
@@ -202,6 +203,8 @@ pub(in crate::scene) struct Lookout {
     meeting: Option<meeting::Visit>,
     telescope: Telescope,
     falls: Falls,
+    /// Мурру чешут за ушком.
+    ears: ears::Ears,
     /// Сколько секунд сюда смотрят.
     time: f64,
     told: (String, f64),
@@ -241,6 +244,7 @@ impl Lookout {
         if let Some(star) = &mut view.star {
             star.light = light;
         }
+        view.flick = self.ears.flick(self.time, false);
         view
     }
 
@@ -291,6 +295,9 @@ pub(in crate::scene) struct Heard {
     /// Рядом с Муррой звезда ждёт имени, и вокруг неё горят звёзды с именами.
     nameless: bool,
     named: bool,
+    /// Её ушки уже показали, и столько раз за ними почесали.
+    has_ears: bool,
+    scratches: usize,
 }
 
 impl Heard {
@@ -430,6 +437,7 @@ impl Scene {
             meeting: None,
             telescope: Telescope::default(),
             falls: Falls::new((world.clock.seconds / STEP) as i64),
+            ears: ears::Ears::default(),
             time: 0.,
             told: Default::default(),
             marked: [false; 3],
@@ -466,6 +474,7 @@ impl Scene {
         }
         lookout.time += STEP;
         lookout.told.1 -= STEP;
+        lookout.ears.step();
         if lookout.meeting.is_some() {
             self.step_meeting();
             return;
@@ -499,6 +508,7 @@ impl Scene {
                 lookout.falls.wait_at_least(HUSH);
             }
         }
+        lookout.hint_at_ears(&mut self.heard, &view);
         if lookout.falls.step(STEP, is_night) {
             self.ask(Command::Wish);
         }
@@ -634,6 +644,7 @@ impl Scene {
             }
             Near::Close if self.lookout.as_ref().is_some_and(is_nameless) => self.fly_there(),
             Near::Close => {}
+            Near::Ear(ear) => self.scratch_murra(ear),
         }
     }
 
@@ -669,6 +680,7 @@ impl Scene {
             }
             let mut view = lookout.view(&self.world);
             view.is_calm = self.less_glitch;
+            view.flick = lookout.ears.flick(lookout.time, self.less_glitch);
             let sky = SKY[usize::from(!view.is_night)];
             lookout.sketch.clear();
             lookout.sketch.disk(lens.center, lens.radius, sky);
@@ -805,7 +817,7 @@ mod tests {
         worldgen::house::Kind,
     };
 
-    fn press(scene: &mut Scene, key: Action) {
+    pub(super) fn press(scene: &mut Scene, key: Action) {
         scene.step(|action| action == key, Press::default());
         live(scene, 0.05);
     }
