@@ -241,7 +241,7 @@ impl Renewal {
         }
     }
 
-    /// Поставить новую программу на место этой. Мир, каким его оставила прежняя, отложим: назад его не прочесть.
+    /// Поставить новую программу на место этой. Мир сперва отложим: после новой версии прежняя его уже не откроет.
     fn settle(&mut self, version: String) -> String {
         let kept = keep_before_renewal(&self.world);
         let noted = kept.and_then(|()| Note::write(&self.place, &version));

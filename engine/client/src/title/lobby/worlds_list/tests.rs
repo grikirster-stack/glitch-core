@@ -178,6 +178,8 @@ fn a_server_of_another_version_hears_the_knock_and_the_player_learns_what_to_do(
         "{}",
         lobby.told
     );
+    // И сама игра спросит, не вышла ли новая.
+    assert!(lobby.is_misfit);
 }
 
 #[test]

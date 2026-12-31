@@ -110,6 +110,8 @@ pub(crate) struct Lobby {
     focus: usize,
     told: String,
     remainder: u32,
+    /// Мир не пустил: версии разные. Меню заберёт это и спросит, не вышла ли новая игра.
+    pub is_misfit: bool,
     /// Тайна профиля: с ней стучимся, чтобы хозяин мира узнал своего котика.
     pub secret: u64,
     /// Паспорт котика: где он уже был, видно на карточках «Наших миров».
@@ -188,6 +190,7 @@ impl Lobby {
             recent,
             folder: Some(folder.to_owned()),
             told: told.into(),
+            is_misfit: matches!(end, Some(End::Refused(Refusal::Build))),
             ..Self::default()
         }
     }
@@ -551,6 +554,7 @@ impl Lobby {
                     }
                     let at = visit.host();
                     if let Status::Over(end) = visit.status() {
+                        self.is_misfit = matches!(end, End::Refused(Refusal::Build));
                         let by_code = self.typed.as_ref().is_some_and(|entry| !entry.is_address);
                         self.stop(match end {
                             End::Silent if by_code => {

@@ -151,6 +151,13 @@ impl Updates {
         self.asking |= is_free && self.asked.is_some_and(is_stale);
     }
 
+    /// В мир не пустили: версии разные. Новая могла выйти только что, и часа уже не ждём. Но и не чаще раза в минуту.
+    pub fn hurry(&mut self) {
+        let is_fresh = |asked: i64| (0..60).contains(&(self.now - asked));
+        let is_known = self.found.is_some() || self.asked.is_some_and(is_fresh);
+        self.asking |= !is_known && self.current().is_some();
+    }
+
     /// Адрес, по которому пора спросить. Ответ — в [`Updates::answered`].
     pub fn asks(&mut self) -> Option<&'static str> {
         if !std::mem::take(&mut self.asking) {
@@ -417,6 +424,31 @@ mod tests {
         updates.loaded(false);
         updates.remind(90_000);
         assert!(updates.asks().is_some());
+    }
+
+    #[test]
+    fn a_world_of_another_version_makes_the_game_ask_at_once() {
+        let mut updates = Updates::of("0.94.0", "android");
+        updates.remind(1_000);
+        assert!(updates.asks().is_some());
+        updates.answered(Some(channel("0.94.0").as_bytes()));
+        // Только что спрашивали.
+        updates.remind(1_059);
+        updates.hurry();
+        assert!(updates.asks().is_none());
+        updates.remind(1_060);
+        updates.hurry();
+        assert!(updates.asks().is_some());
+        updates.answered(Some(channel("0.94.1").as_bytes()));
+        assert!(updates.found().is_some());
+        // Кнопка «Обновить» уже на экране.
+        updates.remind(2_000);
+        updates.hurry();
+        assert!(updates.asks().is_none());
+        // Сборке без номера обновляться не на что.
+        let mut updates = Updates::of("", "android");
+        updates.hurry();
+        assert!(updates.asks().is_none());
     }
 
     #[test]

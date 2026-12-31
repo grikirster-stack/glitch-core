@@ -51,11 +51,11 @@ below.
 
 At startup the game makes one request to GitHub — the site where its code lives: "which version is
 the latest?" — and one more when you press "Update". "Mur-Glitch on Rust" also asks again by itself
-while the main menu is open: once an hour, or sooner if there was no connection. GitHub sees the
-device's network address, as any website does. There is nothing else in the request. The game from a
-store and "Mur-Glitch on Rust" get the addresses of our worlds in the same answer. The new version
-itself is downloaded from GitHub by your browser; "Mur-Glitch on Rust" downloads it itself, and only
-when you press "Update".
+while the main menu is open: once an hour, or sooner if there was no connection or a world turned you
+away because of a different version. GitHub sees the device's network address, as any website does.
+There is nothing else in the request. The game from a store and "Mur-Glitch on Rust" get the
+addresses of our worlds in the same answer. The new version itself is downloaded from GitHub by your
+browser; "Mur-Glitch on Rust" downloads it itself, and only when you press "Update".
 
 A home server, if an adult runs one, asks the same thing once an hour and installs the new version by
 itself. The `--update=off` flag turns this off.

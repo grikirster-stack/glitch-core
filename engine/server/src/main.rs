@@ -18,6 +18,7 @@ use mur_server::{
 use std::{
     hash::{BuildHasher, RandomState},
     io::{self, Write},
+    mem::take,
     net::Ipv4Addr,
     path::{Path, PathBuf},
     process::ExitCode,
@@ -323,13 +324,21 @@ fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<b
     if let Some(known) = known {
         hall.set_locks(known);
     }
-    // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY.
-    if is_changed || !vault.path().exists() {
+    // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY. А версия, которую
+    // только что поставили, — после: не поднимется она, и мир должна открыть прежняя.
+    let mut is_unwritten = is_changed || !vault.path().exists();
+    let mut write_first = |hall: &mut Hall, vault: &mut Vault| {
+        if !take(&mut is_unwritten) {
+            return Ok(());
+        }
         let first = vault.save(hall.save(), unix(started));
         first.and_then(|()| vault.finish()).map_err(|error| {
             let path = vault.path().display();
             format!("не могу записать {path}: {error}")
-        })?;
+        })
+    };
+    if !*is_fresh {
+        write_first(&mut hall, &mut vault)?;
     }
     // Модератор и запреты входа — в папке мира, а у нескольких серверов — в их общей.
     let common = flags.links.as_deref().unwrap_or(&flags.folder);
@@ -404,6 +413,7 @@ fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<b
     let (mut renewal, lines) = Renewal::open(&flags, &args, vault.path(), place);
     lines.iter().for_each(|line| say!("{line}"));
     *is_fresh = false;
+    write_first(&mut hall, &mut vault)?;
     let papers = Papers {
         world: vault.path().into(),
         stop,
