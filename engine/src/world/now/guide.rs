@@ -5,13 +5,16 @@
 //! Шаг простоял [`KEEP`] секунд игры — помощь сворачивается сама. Запись игры 23.12.2026: ребёнок задел
 //! «?», и «Поставь панель у лагеря» провисела тридцать шесть минут.
 //!
+//! Рамка каждого шага — на свободной клетке, где вещь и встанет, и вся мастерская помещается на пятачке у лагеря. В Godot
+//! (`_guide_at`) рамка оставалась на уже поставленной панели или на самой грядке, ставить туда было некуда.
+//!
 //! Помощь — память экрана, как HUD в Godot: свою у каждого котика ведёт [`GameWorld::note_guide`], а мир от
 //! неё не меняется и сам её не записывает: у друга в сетевой игре экран свой, а мир у обоих один до бита.
 //! Перед записью на диск её дописывает [`GameWorld::save_screen`]: защёлку шагов, первый белый луч на
 //! грядке, первое волокно с неё и включена ли помощь. Шаги считают по миру, а защёлка не возвращает к пройденному:
 //! снятая дверь каркас заново не просит.
 
-use super::{middle, Card, Focus};
+use super::{middle, spot::nearest, Card, Focus};
 use crate::{
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
@@ -35,15 +38,30 @@ const MEND: u8 = 9;
 /// Столько секунд игры шаг стоит, прежде чем помощь свернётся сама (`GUIDE_KEEP_SEC`).
 const KEEP: f64 = 300.0;
 /// Панель и дверь ищут не дальше стольких клеток от дома по каждой оси и ближе вдвое большего по обеим
-/// вместе (`_guide_nearest_tile`).
-const AROUND: i32 = 18;
+/// вместе (`_guide_nearest_tile`). В Godot было 18: ровного места под мастерскую так близко к указателю нет.
+const AROUND: i32 = 30;
 /// Грядка для шагов — ближе стольких клеток от дома по обеим осям вместе (`_guide_bed`).
 const BED: i32 = 48;
 /// Комната вокруг грядки: столько клеток в каждую сторону, в них дверь и хотя бы столько панелей.
 const ROOM: i32 = 4;
 const WALLS: usize = 6;
+/// Мастерская просит столько клеток в ряд: дверь, грядка, сундук у её выхода и стена. Коллектор встаёт над грядкой.
+const ROW: i32 = 4;
+/// Крыша — на столько клеток выше пола комнаты: котик проходит под ней и по низкой стене.
+const ROOF: i32 = 3;
+/// Как поставить вещь, на которую показывает рамка. Пальцем хватает касания: котик сам берёт вещь в лапу.
+pub(super) const BY_TAP: &str = "Тапни рамку — котик поставит сам";
+pub(super) const BY_MOUSE: &str = "Щёлкни рамку правой кнопкой мыши";
+/// Выход грядки упёрся в стену: её крутят, пока рядом с ним не станет пусто.
+const TURN: &str = "Выход упёрся в стену. Тапай грядку, пока он не освободится";
+/// Крутить постройку можно и «копая», и «строя»: в Godot совет слал искать кнопку «Строить».
+const TURN_LAMP: &str = "Тапай коллектор, пока луч не ляжет на грядку";
+const TURN_BY_MOUSE: &str =
+    "Выход упёрся в стену. Щёлкай грядку правой кнопкой мыши, пока он не освободится";
 const TITLE: &str = "Световая мастерская";
 const FOLDED: &str = "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели.";
+/// Урок пройден до конца, и помощь всё это время была включена.
+pub const WORKSHOP_DONE: &str = "Световая мастерская готова! Волокно само ложится в сундук";
 
 /// Что показать рядом с карточкой «Сейчас».
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -125,9 +143,25 @@ impl Memory {
 #[derive(Clone, Debug)]
 struct Step {
     number: u8,
+    /// Рисунок на карточке. Её же ставят, если шаг просит поставить.
+    icon: Item,
     line: &'static str,
     plate: String,
     at: Vec2,
+}
+
+/// Что уже стоит вокруг грядки.
+#[derive(Default)]
+struct Room {
+    panels: usize,
+    /// Дверь и закрыта ли она. Из двух — закрытая.
+    door: Option<(Cell, bool)>,
+}
+
+impl Room {
+    fn is_closed(&self) -> bool {
+        self.panels >= WALLS && self.door.is_some_and(|(_, is_shut)| is_shut)
+    }
 }
 
 /// Грядки, по которым считают шаги: ближняя к дому и та, что уже светилась или дала волокно.
@@ -166,12 +200,18 @@ impl GameWorld {
     }
 
     /// Что уже сделано и чему учить дальше (`HUD._note_guide_facts`). Экран спрашивает это раз в четверть
-    /// секунды, и когда помощь свёрнута, тоже. `touch` — играют пальцами. `Some` — помощь простояла на
-    /// одном шаге [`KEEP`] секунд и свернулась сама: эти слова — игроку.
+    /// секунды, и когда помощь свёрнута, тоже. `touch` — играют пальцами. `Some` — слова игроку: урок пройден
+    /// ([`WORKSHOP_DONE`]) или помощь простояла на одном шаге [`KEEP`] секунд и свернулась сама.
     pub fn note_guide(&mut self, touch: bool) -> Option<&'static str> {
         self.focus.touch = touch;
         let step = self.guide_step(touch);
-        self.focus.guide.step = step;
+        let guide = &mut self.focus.guide;
+        let was_last = guide.step.as_ref().is_some_and(|step| step.number == STEPS);
+        let is_done = guide.shown && was_last && step.is_none() && guide.latch >= DONE;
+        guide.step = step;
+        if is_done {
+            return Some(WORKSHOP_DONE);
+        }
         self.rest_guide()
     }
 
@@ -210,13 +250,7 @@ impl GameWorld {
     pub(super) fn guide_card(&self) -> Option<Card> {
         let guide = &self.focus.guide;
         let step = guide.step.as_ref().filter(|_| guide.shown)?;
-        let icon = match step.number {
-            3 | 5 => Item::SPORE_BED,
-            4 => Item::COLLECTOR,
-            6 => Item::CHEST,
-            2 | 7 => Item::DOOR,
-            _ => Item::PANEL,
-        };
+        let icon = step.icon;
         let mut card = Card::new(step.line, icon, Some(step.at))
             .told(step.plate.as_str())
             .titled(TITLE);
@@ -226,6 +260,9 @@ impl GameWorld {
         }
         // «Сделай коллектор»: нажатие на карточку открывает рецепт (`_card_recipe`).
         card.make = step.line.starts_with("Сделай").then_some(icon);
+        // Рамка шага уже стоит там, где нужно: двигать её к свободной клетке не надо.
+        let puts = super::PUTS.iter().any(|word| step.line.starts_with(word));
+        card.paw = puts.then_some(icon);
         Some(card)
     }
 
@@ -313,16 +350,15 @@ impl GameWorld {
         if latch <= 6 && !self.chest_at_out(work) {
             return 6;
         }
-        if latch <= 7 && !self.room_closed(work) {
+        if latch <= 7 && !self.room_around(self.buildings[work].cell).is_closed() {
             return 7;
         }
         DONE
     }
 
-    /// Слова шага и куда идти (`_fill_guide`, `_guide_first_beam`, `_guide_at`).
+    /// Слова шага и куда идти (`_fill_guide`, `_guide_first_beam`). Чего нет в рюкзаке, то сначала делают.
     fn fill_step(&self, number: u8, home: Cell, beds: Beds, touch: bool) -> Step {
-        let place = if touch { "тап" } else { "ПКМ" };
-        let take = if touch { "тап [E]" } else { "[E]" };
+        let put = if touch { BY_TAP } else { BY_MOUSE };
         let paused = beds.busy().map(|i| self.bed_pause(i)).unwrap_or_default();
         let or_paused = |plate: String| {
             if paused.is_empty() {
@@ -331,31 +367,66 @@ impl GameWorld {
                 paused.clone()
             }
         };
-        let tray = beds
-            .near
-            .and_then(|i| self.bed(i))
-            .map_or(0, |bed| bed.tray);
-        let mut collector = None;
+        let lacks = |item| self.bag.count_of(item) == 0;
+        let craft = |line| (line, String::from("Открой рецепт на карточке"));
+        let near = beds.near.map(|i| self.buildings[i].cell);
+        let work = beds.busy().map(|i| self.buildings[i].cell);
+        let tray = beds.near.and_then(|i| self.bed(i));
+        let tray = tray.map_or(0, |bed| bed.tray);
+        let panel = self.nearest_tile(home, &[Tile::ROOM_PANEL]);
+        let mut spot = None;
+        let mut icon = match number {
+            3 | 5 => Item::SPORE_BED,
+            4 => Item::COLLECTOR,
+            6 => Item::CHEST,
+            2 | 7 => Item::DOOR,
+            _ => Item::PANEL,
+        };
         let (line, plate) = match number {
-            1 => (
-                "Поставь панель у лагеря",
-                format!("Выбери панель для стены · {place} у лагеря"),
-            ),
-            2 => (
-                "Поставь дверь",
-                format!("Выбери дверь · {place} рядом с панелью"),
-            ),
-            3 if self.bag.count_of(Item::SPORE_BED) == 0 => {
-                ("Сделай споровую грядку", "Открой рецепт на карточке".into())
+            1 => {
+                spot = self.wall_site(home);
+                if lacks(Item::PANEL) {
+                    craft("Сделай панель")
+                } else {
+                    ("Поставь панель у лагеря", put.into())
+                }
             }
-            3 => ("Поставь грядку", format!("Выбери грядку · {place} у стены")),
+            2 => {
+                spot = panel.and_then(|panel| self.door_site(panel, home));
+                if lacks(Item::DOOR) {
+                    craft("Сделай дверь")
+                } else {
+                    ("Поставь дверь", put.into())
+                }
+            }
+            3 => {
+                let door = self.nearest_tile(home, &[Tile::DOOR, Tile::DOOR_OPEN]);
+                spot = self.bed_site(panel.unwrap_or(home), door);
+                if lacks(Item::SPORE_BED) {
+                    craft("Сделай споровую грядку")
+                } else {
+                    ("Поставь грядку", put.into())
+                }
+            }
             4 => {
                 let lead = beds.near.and_then(|bed| self.lead_beam(bed));
                 match lead.filter(|_| paused == "Нет белого луча") {
                     Some(lead) => {
-                        collector = lead.at.map(|i| middle(self.buildings[i].cell));
+                        let lamp = lead.at.map(|i| self.buildings[i].cell);
+                        let site = near.filter(|_| lamp.is_none());
+                        let site = site.and_then(|bed| self.light_site(bed));
+                        let is_over = site.zip(near).is_some_and(|(site, bed)| site.y < bed.y);
+                        spot = lamp.or(site);
                         let line = Some(lead.line).filter(|line| !line.is_empty());
-                        (line.unwrap_or("Подведи белый луч"), lead.plate.into())
+                        let plate = if is_over && !lacks(Item::COLLECTOR) {
+                            "Над грядкой, под открытым небом"
+                        } else if touch && lead.line == "Поверни коллектор к грядке"
+                        {
+                            TURN_LAMP
+                        } else {
+                            lead.plate
+                        };
+                        (line.unwrap_or("Подведи белый луч"), plate.into())
                     }
                     None => ("Подведи белый луч", paused.clone()),
                 }
@@ -366,21 +437,62 @@ impl GameWorld {
                 } else {
                     "Дождись первого волокна"
                 };
-                let plate = if tray > 0 {
-                    format!("Забери волокно: {take} у грядки")
-                } else {
-                    "Грядка растёт под белым лучом".into()
+                let plate = match tray {
+                    0 => "Грядка растёт под белым лучом",
+                    _ if touch => "Тапни грядку — волокно ляжет в рюкзак",
+                    _ => "Забери волокно: [E] у грядки",
                 };
-                (line, or_paused(plate))
+                (line, or_paused(plate.into()))
             }
-            6 => (
-                "Поставь сундук у выхода",
-                or_paused("Поставь сундук у выхода грядки".into()),
-            ),
-            7 => (
-                "Закрой комнату дверью",
-                "Закрой комнату дверью: панели и дверь".into(),
-            ),
+            6 => {
+                let out = beds.busy().map(|bed| self.bed_out(bed));
+                let is_free = |out: &Cell| self.is_free(*out, (0, 0));
+                spot = out.filter(is_free);
+                let sides = work.into_iter();
+                let mut sides = sides.flat_map(|bed| (0..4).map(move |dir| next_to(bed, dir)));
+                if spot.is_none() && sides.any(|side| is_free(&side)) {
+                    (spot, icon) = (work, Item::SPORE_BED);
+                    (
+                        "Поверни грядку",
+                        if touch { TURN } else { TURN_BY_MOUSE }.into(),
+                    )
+                } else if lacks(Item::CHEST) {
+                    craft("Сделай сундук")
+                } else {
+                    ("Поставь сундук у выхода", or_paused(put.into()))
+                }
+            }
+            7 => {
+                let bed = work.unwrap_or(home);
+                let room = self.room_around(bed);
+                match room.door {
+                    _ if room.panels < WALLS => {
+                        icon = Item::PANEL;
+                        spot = self.panel_site(bed);
+                        if lacks(Item::PANEL) {
+                            craft("Сделай панель")
+                        } else {
+                            let count = format!(
+                                "Панели: {} из {WALLS}. Над коллектором — небо",
+                                room.panels
+                            );
+                            ("Поставь панели над грядкой", count)
+                        }
+                    }
+                    Some((door, false)) => {
+                        spot = Some(door);
+                        ("Захлопни дверь", "Открытая дверь тени не держит".into())
+                    }
+                    _ => {
+                        spot = self.spot_by(bed, Item::DOOR);
+                        if lacks(Item::DOOR) {
+                            craft("Сделай дверь")
+                        } else {
+                            ("Закрой комнату дверью", put.into())
+                        }
+                    }
+                }
+            }
             _ => {
                 let plate = match self.raid.harm() {
                     Some(Harm::Section) => "Почини участок: дождись суток",
@@ -389,20 +501,104 @@ impl GameWorld {
                 ("Почини после налёта", plate.into())
             }
         };
-        let bed = beds.near.map(|i| middle(self.buildings[i].cell));
-        let panel = self.nearest_tile(home, &[Tile::ROOM_PANEL]);
-        let at = match (number, collector, bed) {
-            (1, ..) => middle(home),
-            (4, Some(collector), _) => collector,
-            (4..=6, _, Some(bed)) => bed,
-            _ => middle(panel.unwrap_or(home)),
+        let old = match number {
+            1 => None,
+            4..=6 => near,
+            _ => panel,
         };
         Step {
             number,
+            icon,
             line,
             plate,
-            at,
+            at: middle(spot.or(old).unwrap_or(home)),
         }
+    }
+
+    // ------------------------------------------------------------------ МЕСТО
+
+    /// Стена мастерской — дальний край ближайшего к лагерю ровного ряда, куда она войдёт вся: у грядки справа выход, а над
+    /// ней открытое небо. Нет такого ряда — просто свободная клетка у лагеря.
+    pub(super) fn wall_site(&self, home: Cell) -> Option<Cell> {
+        let starts = (1..=AROUND - ROW).flat_map(|far| [far, -far]);
+        let mut starts = starts.flat_map(|far| [0, -1, 1, -2, 2, -3, 3].map(|down| (far, down)));
+        let row = starts.find_map(|(far, down)| {
+            let side = far.signum();
+            let cell = |step: i32| Cell {
+                x: home.x + far + side * step,
+                y: home.y + down,
+            };
+            // Сундук у выхода — правее грядки, с какой бы стороны ни стояла дверь.
+            let bed = cell(if side > 0 { 1 } else { 2 });
+            let is_wide = (0..ROW).all(|step| self.is_spot(cell(step), Item::PANEL));
+            let is_lit = is_wide && self.is_free(bed, (0, -1)) && self.is_open(bed);
+            is_lit.then(|| cell(ROW - 1))
+        });
+        row.or_else(|| self.spot_by(home, Item::PANEL))
+    }
+
+    /// Дверь — на другом краю того же ряда: между ней и панелью встанут грядка и сундук. Тесно — рядом с панелью.
+    fn door_site(&self, panel: Cell, home: Cell) -> Option<Cell> {
+        let toward = if home.x < panel.x { -1 } else { 1 };
+        let mut sides = [toward, -toward].into_iter();
+        let row = sides.find_map(|side| {
+            let cell = |step: i32| Cell {
+                x: panel.x + side * step,
+                y: panel.y,
+            };
+            let is_wide = (1..ROW).all(|step| self.is_spot(cell(step), Item::DOOR));
+            is_wide.then(|| cell(ROW - 1))
+        });
+        row.or_else(|| self.spot_by(panel, Item::DOOR))
+    }
+
+    /// Грядке мало своей клетки: справа от неё, у выхода, встанет сундук, а рядом или сверху — коллектор. Лучше всего —
+    /// между дверью и панелью.
+    pub(super) fn bed_site(&self, panel: Cell, door: Option<Cell>) -> Option<Cell> {
+        let fits = |cell| {
+            self.is_spot(cell, Item::SPORE_BED)
+                && self.is_spot(next_to(cell, 0), Item::CHEST)
+                && self.light_site(cell).is_some()
+        };
+        let door = door.filter(|door| door.y == panel.y);
+        let inside = door.and_then(|door| {
+            let between = door.x.min(panel.x) + 1..door.x.max(panel.x);
+            let mut row = between.map(|x| Cell { x, y: panel.y });
+            row.find(|&cell| fits(cell))
+        });
+        let near = inside.or_else(|| nearest(panel, fits));
+        near.or_else(|| self.spot_by(panel, Item::SPORE_BED))
+    }
+
+    /// Откуда коллектору светить на грядку. Слева лучше: новый и так смотрит вправо. Тесно — над ней.
+    pub(super) fn light_site(&self, bed: Cell) -> Option<Cell> {
+        let cells = |way: (i32, i32)| {
+            let cell = move |far: i32| Cell {
+                x: bed.x + way.0 * far,
+                y: bed.y + way.1 * far,
+            };
+            (1..=ROOM)
+                .map(cell)
+                .take_while(|&cell| self.is_free(cell, (0, 0)))
+        };
+        let mut left = cells((-1, 0)).filter(|&cell| self.is_spot(cell, Item::COLLECTOR));
+        let mut over = cells((0, -1)).filter(|&cell| self.is_nobodys(cell));
+        let left = left.find(|&cell| self.is_open(cell));
+        left.or_else(|| over.find(|&cell| self.is_open(cell)))
+    }
+
+    /// Куда встанет следующая панель комнаты: крыша, под которой котик пройдёт, перешагнув и дверь, и низкую стену. Высокие
+    /// стены у лагеря перегородили бы дорогу в Мурград. Над коллектором — небо.
+    fn panel_site(&self, bed: Cell) -> Option<Cell> {
+        let lamp = self.building_at(bed).and_then(|i| self.near_collector(i));
+        let sky = lamp.map_or(bed.x, |i| self.buildings[i].cell.x);
+        let rows = [ROOF, ROOF + 1].into_iter();
+        let cells = rows.flat_map(|up| [2, 1, -1, 0, -2, 3, -3].map(|right| (right, up)));
+        let mut cells = cells.map(|(right, up)| Cell {
+            x: bed.x + right,
+            y: bed.y - up,
+        });
+        cells.find(|&cell| cell.x != sky && self.is_free(cell, (0, 0)) && self.is_nobodys(cell))
     }
 
     /// Ближайшая к дому клетка с одной из этих плиток. Ровня — первая по строкам (`_guide_nearest_tile`).
@@ -459,27 +655,31 @@ impl GameWorld {
         words.into()
     }
 
+    /// Клетка у выхода грядки: туда падает волокно.
+    fn bed_out(&self, bed: usize) -> Cell {
+        next_to(self.buildings[bed].cell, self.beams.placed()[bed].dir)
+    }
+
     /// У выхода грядки стоит сундук, а не где-то у лагеря.
     fn chest_at_out(&self, bed: usize) -> bool {
-        let out = next_to(self.buildings[bed].cell, self.beams.placed()[bed].dir);
-        let chest = self.building_at(out);
+        let chest = self.building_at(self.bed_out(bed));
         chest.is_some_and(|i| self.buildings[i].kind == Kind::Chest)
     }
 
-    /// Вокруг грядки закрытая дверь и панели, а не одна панель в стороне.
-    fn room_closed(&self, bed: usize) -> bool {
-        let Cell { x, y } = self.buildings[bed].cell;
-        let mut panels = 0;
-        let mut door = false;
+    /// Панели и дверь вокруг грядки, а не в стороне от неё.
+    fn room_around(&self, Cell { x, y }: Cell) -> Room {
+        let mut room = Room::default();
         for v in y - ROOM..=y + ROOM {
             for u in x - ROOM..=x + ROOM {
+                let door = Cell { x: u, y: v };
                 match Tile(self.cells.tile(u, v)) {
-                    Tile::ROOM_PANEL => panels += 1,
-                    Tile::DOOR => door = true,
+                    Tile::ROOM_PANEL => room.panels += 1,
+                    Tile::DOOR => room.door = Some((door, true)),
+                    Tile::DOOR_OPEN => room.door = room.door.or(Some((door, false))),
                     _ => {}
                 }
             }
         }
-        door && panels >= WALLS
+        room
     }
 }

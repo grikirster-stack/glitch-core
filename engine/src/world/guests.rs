@@ -109,7 +109,7 @@ impl GameWorld {
             home::change_marks(&mut world.entry, known.as_ref());
             world.welcome = world.welcome_back();
             // Причуда звезды осталась там, где звезда.
-            world.tune();
+            world.settle_in();
             world.open_guest_purse();
             world.return_to_yard();
         });
@@ -181,8 +181,8 @@ impl GameWorld {
         if self.is_workshop() {
             self.prepare_workshop();
         }
-        if self.is_star() {
-            self.tune();
+        if self.is_beyond() {
+            self.settle_in();
         }
         self.open_guest_purse();
         self.return_to_yard();
@@ -196,6 +196,7 @@ impl GameWorld {
         };
         let entry = self.as_cat(who, |world| {
             world.close_bag();
+            world.leave_toys();
             world.drop_grave();
             world.leave_yard();
             let flown = world.flown.as_ref().map(|flown| flown.to);

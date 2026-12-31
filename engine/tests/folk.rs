@@ -5,11 +5,13 @@ use mur_glitch_core::{
     body::cell_of,
     catalog::{Item, Machine, Tile},
     inventory::Stack,
+    math::Vec2,
+    paws::Hands,
     skills::Skills,
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Favor, GameWorld, Player, Purse, Reply, Talk,
+        Favor, GameWorld, Input, Plant, Player, Purse, Reply, Talk,
     },
     worldgen::Cell,
 };
@@ -95,7 +97,96 @@ fn a_villager_takes_what_he_asked_for_and_pays() {
     assert_eq!(again.favors, world.favors);
 }
 
+/// С кем котик ещё не говорил, тот сначала здоровается, даже если часть нужного уже в рюкзаке. В Godot первым словом
+/// нового знакомого бывало «Спасибо! Принеси ещё».
+#[test]
+fn a_new_face_says_hello_before_he_thanks() {
+    let mut world = visit(Biome::Meadow, ELDER);
+    world.bell_only = false;
+    hand(&mut world, Item::STONE, 4);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert!(words.starts_with("Мур-р, внучек!"), "{words}");
+    let thanks = "Спасибо! Принеси ещё: Камень × 16 (из 20)";
+    assert!(words.ends_with(thanks), "{words}");
+    hand(&mut world, Item::STONE, 2);
+    live(&mut world, 4.0);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert_eq!(words, "Спасибо! Принеси ещё: Камень × 14 (из 20)");
+}
+
 /// Сигнал ушёл к звёздам. Каждый житель радуется ему один раз, а Зелёнчик больше о нём не просит.
+/// Нажать E, показав на эту точку.
+fn press_at(world: &mut GameWorld, at: Vec2, points: bool) -> Option<Reply> {
+    let hands = Hands {
+        at,
+        ..Hands::default()
+    };
+    let press = Input {
+        hands,
+        touch: true,
+        points,
+        ..Input::default()
+    };
+    world.play(press);
+    let reply = world.reply;
+    world.play(Input::default());
+    reply
+}
+
+/// У дерева стоит житель, и E доставалась ему, сколько ни показывай на вишни. Теперь показали на крону — плоды, а на
+/// самого жителя — разговор.
+#[test]
+fn a_tree_beside_a_villager_gives_its_fruit() {
+    let (crown, face) = (-36.0, -12.0);
+    let ask = |up, points, bell_only| {
+        let mut world = visit(Biome::City, ELDER);
+        let root = ripe_tree(&world).root;
+        world.villagers[ELDER].body.at = root.offset(-6.0, face);
+        world.hero.teleport(root.offset(10.0, face));
+        world.bell_only = bell_only;
+        press_at(&mut world, root.offset(-6.0, up), points)
+    };
+    let picks = |reply| matches!(reply, Some(Reply::Picked(..)));
+    let talks = |reply| matches!(reply, Some(Reply::Talked(..)));
+    assert!(picks(ask(crown, true, false)), "показали на крону");
+    assert!(talks(ask(face, true, false)), "показали на жителя");
+    assert!(
+        talks(ask(crown, false, false)),
+        "просто E — тому, кто рядом"
+    );
+    assert!(talks(ask(crown, true, true)), "в Godot — всегда ему");
+}
+
+fn ripe_tree(world: &GameWorld) -> &Plant {
+    let mut plants = world.plants.iter();
+    let is_ripe = |plant: &&Plant| plant.fruit > 0 && plant.kind.is_tree();
+    plants.find(is_ripe).expect("в Городе есть вишни")
+}
+
+/// Вишня выросла у самого крыльца. Показали на ветку — плоды, на дверь — в гости.
+#[test]
+fn a_tree_at_the_door_gives_its_fruit() {
+    let mut world = visit(Biome::City, ELDER);
+    world.bell_only = false;
+    let lot = &world.land.houses[0];
+    let (left, floor) = (f64::from(lot.cell.x * 16), f64::from(lot.cell.y * 16));
+    let door = Vec2::new(left + lot.house.door + 11.0, floor - 16.0);
+    let ground = ripe_tree(&world).ground;
+    let mut plants = world.plants.iter_mut();
+    let tree = plants.find(|plant| plant.ground == ground).unwrap();
+    tree.root = door.offset(0.0, 12.0);
+    for villager in &mut world.villagers {
+        villager.body.at = Vec2::new(100.0, 100.0);
+    }
+    world.hero.teleport(door);
+    let branch = door.offset(16.0, -24.0);
+    let reply = press_at(&mut world, branch, true);
+    assert!(matches!(reply, Some(Reply::Picked(..))), "{reply:?}");
+    assert!(world.room().is_none());
+    press_at(&mut world, door, true);
+    assert!(world.room().is_some(), "дверь открылась");
+}
+
 #[test]
 fn everyone_is_glad_about_the_signal_once() {
     let mut world = visit(Biome::Meadow, GREENIE);

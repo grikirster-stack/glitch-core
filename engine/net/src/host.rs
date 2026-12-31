@@ -314,6 +314,8 @@ pub struct Host {
     locks: Locks,
     /// Замков прибавилось: серверу пора их записать.
     is_relocked: bool,
+    /// Стучалась игра с другой версией: её или этот мир пора обновить.
+    is_misfit: bool,
 }
 
 impl Host {
@@ -357,6 +359,7 @@ impl Host {
             refused: VecDeque::new(),
             locks: Locks::default(),
             is_relocked: false,
+            is_misfit: false,
         }
     }
 
@@ -453,8 +456,16 @@ impl Host {
     /// Сказать всем, кто играет.
     pub fn announce(&mut self, words: &str) {
         for world in 0..self.tables.len() {
-            self.cross_in(world, Crossing::Notice(words.into()));
+            // Мир без котиков от этих слов только проснулся бы.
+            if !self.is_idle(world) {
+                self.cross_in(world, Crossing::Notice(words.into()));
+            }
         }
+    }
+
+    /// Стучалась ли с прошлого раза игра с другой версией.
+    pub fn take_misfit(&mut self) -> bool {
+        take(&mut self.is_misfit)
     }
 
     /// Жалобы, пришедшие с прошлого раза: номер профиля того, кто жалуется, и сама жалоба.
@@ -654,6 +665,7 @@ impl Host {
                         () => Ok(()),
                     };
                     if let Err(why) = answer {
+                        self.is_misfit |= why == Refusal::Build;
                         self.post.send(from, &Packet::No { session, why });
                         continue;
                     }
@@ -1030,6 +1042,34 @@ mod tests {
         let long = "Котик-Великолепный";
         assert_eq!(polite(long, &[]), "Котик-Великолепн");
         assert_eq!(polite(long, &["Котик-Великолепн"]), "Котик-Великоле 2");
+    }
+
+    #[test]
+    fn a_game_of_another_build_is_refused_and_remembered_once() {
+        use crate::ether::Ether;
+        let ether = Ether::new(Default::default());
+        let mut server = Host::serve(ether.wire(1), "Мурград", 8);
+        let mut game = ether.wire(2);
+        assert!(!server.take_misfit());
+        let knock = Packet::Knock {
+            session: 7,
+            build: !BUILD,
+            key: 0,
+            pass: 0,
+        };
+        game.send(Ether::address(1), &knock.pack());
+        for _ in 0..10 {
+            ether.tick();
+            server.step(Input::default(), Vec::new(), 0);
+        }
+        let (_, answer) = game.receive().unwrap();
+        let why = Refusal::Build;
+        assert_eq!(
+            Packet::unpack(&answer),
+            Some(Packet::No { session: 7, why })
+        );
+        assert!(server.take_misfit());
+        assert!(!server.take_misfit());
     }
 
     #[test]

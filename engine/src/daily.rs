@@ -227,6 +227,15 @@ impl Date {
         }
     }
 
+    /// Какой Новый год сейчас празднуют: с 31 декабря по 14 января. `None` — обычный день.
+    pub fn new_year(self) -> Option<i64> {
+        match (self.month, self.day) {
+            (12, 31) => Some(self.year + 1),
+            (1, ..=14) => Some(self.year),
+            _ => None,
+        }
+    }
+
     /// «13 декабря».
     pub fn label(self) -> String {
         format!("{} {}", self.day, MONTHS[self.month as usize - 1])

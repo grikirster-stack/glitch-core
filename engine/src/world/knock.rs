@@ -408,11 +408,11 @@ impl Knock {
 
 impl GameWorld {
     /// Живёт ли здесь тот, кто стучит. В мастерской, в главе кампании, в нарисованном мире и в «Мире дня»
-    /// его нет, а на звезде стучат по-своему.
+    /// его нет, на звезде стучат по-своему, а в новом мире все уже вместе.
     pub(super) fn has_saga(&self) -> bool {
         !self.is_drawn()
             && !self.is_story()
-            && !self.is_star()
+            && !self.is_beyond()
             && !self.on_paper
             && self.daily_date().is_none()
     }
@@ -473,7 +473,7 @@ impl GameWorld {
             self.settle_gift();
         }
         let day = self.clock.day;
-        let is_singing = self.rainbow.concert.is_some();
+        let is_singing = self.rainbow.concert.is_some() || self.new_year_at().is_some();
         let knock = &mut self.knock;
         if knock.stage == Stage::Answered && day > knock.answered && !self.clock.is_night() {
             knock.stage = Stage::Gift;
@@ -652,7 +652,8 @@ impl GameWorld {
     pub(super) fn is_shaded(&self, cell: Cell) -> bool {
         let mut plants = self.plants.iter().filter(|plant| plant.alive);
         let mut terminals = self.land.terminals.iter();
-        plants.any(|plant| plant.stands() == (cell.x, cell.y))
+        // Дерево записано клеткой земли, на которой стоит.
+        plants.any(|plant| plant.stands() == (cell.x, cell.y + 1))
             || self.land.signs.iter().any(|sign| sign.cell == cell)
             || terminals.any(|terminal| terminal.cell == cell)
     }

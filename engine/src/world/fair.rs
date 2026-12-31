@@ -392,7 +392,8 @@ impl GameWorld {
 
     /// Бывает ли здесь ярмарка (`NeighborFair.available`).
     pub fn has_fair(&self) -> bool {
-        let is_free = !self.is_workshop() && !self.is_story() && !self.is_star() && !self.on_paper;
+        let is_free =
+            !self.is_workshop() && !self.is_story() && !self.is_beyond() && !self.on_paper;
         self.fair_rule() != FairRule::Off && is_free
     }
 

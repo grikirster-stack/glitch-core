@@ -118,7 +118,7 @@ impl GameWorld {
             step(
                 "Посмотри сказку в театре",
                 Item::GARLAND,
-                Some(site.root()),
+                Some(self.show_seat(site)),
                 self.star_done(),
                 detail,
             )

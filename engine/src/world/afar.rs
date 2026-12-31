@@ -195,6 +195,13 @@ impl Afar {
         self.friends.get(from..from + ROUND).unwrap_or_default()
     }
 
+    /// Кто из этого хоровода уже подружился с котиком: все семеро, трое или пока никто.
+    pub(super) fn friends_of(&self, round: usize) -> &[Name] {
+        let from = (round * ROUND).min(self.friends.len());
+        let to = (from + ROUND).min(self.friends.len());
+        &self.friends[from..to]
+    }
+
     /// Прежние хороводы: их сказки уже рассказаны.
     fn told_rounds(&self) -> impl Iterator<Item = &[Name]> {
         self.friends[..self.shown_round() * ROUND].chunks(ROUND)
@@ -238,6 +245,12 @@ impl Afar {
     pub(super) fn number_of(&self, name: Name) -> usize {
         let known = self.friends.iter().position(|&friend| friend == name);
         known.unwrap_or(self.friends.len())
+    }
+
+    /// Строчка общей сказки, которую рассказывает котёнок этой звезды.
+    pub(super) fn line_of(&self, name: Name) -> &'static str {
+        let number = self.number_of(name);
+        tale(number / ROUND).lines[number % ROUND]
     }
 
     /// Так уже зовут другую звезду. Когда все имена разобраны, они идут по второму кругу.
@@ -326,6 +339,9 @@ impl GameWorld {
 
     /// Где мы сейчас.
     pub fn harbour(&self) -> Port {
+        if self.is_cradle() {
+            return Port::Cradle;
+        }
         let land = Port::Land(self.land.biome);
         self.star_name().map_or(land, Port::Star)
     }
@@ -422,16 +438,16 @@ impl GameWorld {
         })
     }
 
-    /// Причуда звезды: солнце стоит, а котик меняется. Дома всё как обычно.
+    /// Причуда звезды и утро нового мира: солнце стоит, а котик меняется. Дома всё как обычно.
     pub(super) fn settle_quirk(&mut self) {
         let quirk = self.star_name().map(Name::quirk);
-        self.clock.held = quirk.and_then(Quirk::sun);
-        self.each_cat(Self::tune);
+        self.clock.held = quirk.and_then(Quirk::sun).or(self.cradle_sun());
+        self.each_cat(Self::settle_in);
     }
 
     /// Навыки и подарки вместе с правилами мира и причудой звезды.
     pub(super) fn quirky(&self, traits: Traits) -> Traits {
-        let traits = self.rules().change(traits);
+        let traits = self.cradle_traits(self.rules().change(traits));
         let name = self.star_name();
         name.map_or(traits, |name| name.quirk().change(traits))
     }

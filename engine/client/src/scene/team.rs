@@ -5,7 +5,11 @@ use crate::{
     render::{blend, Canvas},
     text,
 };
-use mur_glitch_core::{math::ceil, world::Command};
+use mur_glitch_core::{
+    cat::Look,
+    math::ceil,
+    world::{Command, FarFriend},
+};
 
 /// Высота шапки плашки и строки друга.
 const HEAD: i32 = 13;
@@ -32,22 +36,28 @@ impl Scene {
         self.is_shared() && self.world.lamp() == Some(false)
     }
 
-    /// Есть ли кого звать.
+    /// Есть ли кого звать: перекличка слышна только в этом краю.
     pub(super) fn has_company(&self) -> bool {
         self.friend_nicks().next().is_some()
     }
 
+    /// Есть ли кому сказать: чат слышат и в других краях вселенной.
+    pub(super) fn has_listeners(&self) -> bool {
+        self.has_company() || self.is_shared() && !self.world.far_friends.is_empty()
+    }
+
     /// Место плашки в кадре. На телефоне под миникартой кнопки, и плашки там нет.
     pub(super) fn team_area(&self) -> Option<Area> {
-        let rows = self.friend_nicks().count().min(SHOWN) as i32;
+        let (near, far, _) = self.mates();
+        let rows = (near.len() + far.len()) as i32;
         let [left, top, wide, tall] = self.map_area();
         let shown = rows > 0 && !self.by_touch();
         shown.then_some([left, top + tall + 3, wide, HEAD + rows * ROW])
     }
 
-    /// Друзья для плашки — ближайшие, но в том порядке, в каком вошли: пока все рядом, строки не прыгают. И сколько
-    /// друзей не влезло.
-    fn mates(&self) -> (Vec<&Friend>, usize) {
+    /// Друзья для плашки — ближайшие, но в том порядке, в каком вошли: пока все рядом, строки не прыгают. Осталось
+    /// место — за ними те, кто в других краях. Третье — сколько друзей не влезло.
+    fn mates(&self) -> (Vec<&Friend>, &[FarFriend], usize) {
         let friends = self.party.iter().flat_map(|party| &party.friends);
         let friends: Vec<&Friend> = friends.collect();
         let here = self.world.hero.position;
@@ -56,8 +66,11 @@ impl Scene {
         near.sort_by(|&one, &other| gap(one).total_cmp(&gap(other)));
         near.truncate(SHOWN);
         near.sort();
-        let more = friends.len() - near.len();
-        (near.into_iter().map(|i| friends[i]).collect(), more)
+        let far = &self.world.far_friends;
+        let room = far.len().min(SHOWN - near.len());
+        let more = friends.len() + far.len() - near.len() - room;
+        let near = near.into_iter().map(|i| friends[i]);
+        (near.collect(), &far[..room], more)
     }
 
     pub(super) fn draw_team(&self, canvas: &mut Canvas) {
@@ -72,7 +85,7 @@ impl Scene {
             left => (format!("Перекличка: {left} с"), BIO),
         };
         let words = self.tell(&words);
-        let (friends, more) = self.mates();
+        let (friends, far, more) = self.mates();
         let tail = if more > 0 {
             format!(" +{more}")
         } else {
@@ -81,16 +94,19 @@ impl Scene {
         let room = text::fit(wide - 8 - text::width(&tail, 1));
         let words = text::cut(&words, room) + &tail;
         canvas.label(left + 4, top + 3, 1, &words, color);
+        let here = friends.len() as i32;
+        for (row, friend) in (here..).zip(far) {
+            let y = top + HEAD + row * ROW;
+            let place = text::cut(&self.far_place(friend), text::fit(wide / 2));
+            let right = left + wide - 4 - text::width(&place, 1);
+            draw_tag(canvas, (left, y), Look(friend.face), &friend.nick, right);
+            canvas.label(right, y + 1, 1, &place, blend(hud::PLATE, hud::LINE, 154));
+        }
         for (row, friend) in (0..).zip(friends) {
             let y = top + HEAD + row * ROW;
-            let [r, g, b, _] = bytes(friend.look.tag());
-            let coat = u32::from_be_bytes([0, r, g, b]);
-            canvas.rect(left + 4, y + 1, 6, 6, hud::LINE);
-            canvas.rect(left + 5, y + 2, 4, 4, coat);
             let (from, long, thick) = HEALTH;
             let bar = left + wide - from;
-            let nick = text::cut(&friend.nick, text::fit(bar - left - 18));
-            canvas.label(left + 14, y + 1, 1, &nick, blend(coat, 0xffffff, 140));
+            draw_tag(canvas, (left, y), friend.look, &friend.nick, bar);
             if friend.hero.is_dead() {
                 let asleep = self.lang.text("спит");
                 let bar = bar.min(left + wide - 4 - text::width(asleep, 1));
@@ -119,10 +135,21 @@ impl Scene {
     }
 }
 
+/// Начало строки: квадратик цвета шёрстки и ник. Правее `right` он не заходит.
+fn draw_tag(canvas: &mut Canvas, (left, y): (i32, i32), look: Look, nick: &str, right: i32) {
+    let [r, g, b, _] = bytes(look.tag());
+    let coat = u32::from_be_bytes([0, r, g, b]);
+    canvas.rect(left + 4, y + 1, 6, 6, hud::LINE);
+    canvas.rect(left + 5, y + 2, 4, 4, coat);
+    let nick = text::cut(nick, text::fit(right - left - 18));
+    canvas.label(left + 14, y + 1, 1, &nick, blend(coat, 0xffffff, 140));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::scene::party::tests::Duo;
+    use mur_glitch_core::{terrain::Biome, world::Port};
 
     #[test]
     fn the_plate_keeps_the_nearest_friends_in_the_order_they_came() {
@@ -134,11 +161,33 @@ mod tests {
         for (friend, gap) in friends.iter_mut().zip([500., 20., 900., 10., 30.]) {
             friend.hero.position = here.offset(gap, 0.);
         }
-        let (mates, more) = scene.mates();
-        let nicks: Vec<&str> = mates.iter().map(|mate| &*mate.nick).collect();
-        assert_eq!((nicks, more), (vec!["Снежок", "Ириска", "Мята"], 2));
+        let nicks = |scene: &Scene| {
+            let (near, far, more) = scene.mates();
+            let near = near.iter().map(|friend| friend.nick.clone());
+            let far = far.iter().map(|friend| friend.nick.to_uppercase());
+            (near.chain(far).collect::<Vec<_>>(), more)
+        };
+        let names = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(nicks(scene), (names(&["Снежок", "Ириска", "Мята"]), 2));
         let [_, _, _, tall] = scene.team_area().unwrap();
         assert_eq!(tall, HEAD + SHOWN as i32 * ROW);
+
+        // Кто в другом краю, тот в плашке после ближних. Рядом никого — она о нём одном.
+        let far = |uid, nick: &str, place| FarFriend {
+            uid,
+            nick: nick.into(),
+            face: 7,
+            place: Port::Land(place),
+        };
+        scene.world.far_friends = vec![far(5, "Клёпа", Biome::Snow), far(6, "Рыжик", Biome::City)];
+        assert_eq!(nicks(scene), (names(&["Снежок", "Ириска", "Мята"]), 4));
+        scene.pretend_friends(&["Пушок"]);
+        assert_eq!(nicks(scene), (names(&["Пушок", "КЛЁПА", "РЫЖИК"]), 0));
+        scene.pretend_friends(&[]);
+        assert_eq!(nicks(scene), (names(&["КЛЁПА", "РЫЖИК"]), 0));
+        assert!(scene.has_listeners() && !scene.has_company());
+        let [_, _, _, tall] = scene.team_area().unwrap();
+        assert_eq!(tall, HEAD + 2 * ROW);
         duo.host.app.render(&mut vec![0; 640 * 360]);
     }
 }

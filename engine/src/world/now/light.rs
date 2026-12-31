@@ -1,7 +1,11 @@
 //! Лучи, без которых дело стоит: дуги Радужного ядра (scripts/world/arc_goal.gd) и белый луч
 //! к споровой грядке (scripts/world/beam_goal.gd).
 
-use super::{apart, cell_at, middle, Card};
+use super::{
+    apart, cell_at,
+    guide::{BY_MOUSE, BY_TAP},
+    middle, Card,
+};
 use crate::{
     beams::{Break, BLUE, GREEN, RED, STEPS, WHITE},
     catalog::{
@@ -17,7 +21,7 @@ use crate::{
 use alloc::{format, string::String, vec::Vec};
 
 /// Горелка дальше стольких клеток от ядра служит чему-то другому, если только не светит в него.
-const NEAR: i32 = 8;
+pub(super) const NEAR: i32 = 8;
 /// Дальше стольких клеток от ядра карточка сундук не вспоминает.
 const CHEST: i32 = 40;
 /// Котик ниже ядра больше чем на столько клеток — он в шахте, и топливо просят сразу на все
@@ -95,6 +99,27 @@ pub(super) enum Miss {
 }
 
 pub(super) const BEHIND: &str = "На пути луча другая постройка: поставь горелку с другой стороны";
+
+impl Miss {
+    /// Луч мимо ядра: что сделать с горелкой.
+    fn words(self) -> [&'static str; 2] {
+        match self {
+            Self::Row => [
+                "Переставь горелку",
+                "Луч идёт прямо или наискосок — поставь её в один ряд с ядром",
+            ],
+            Self::Turn => [
+                "Поверни горелку к ядру",
+                "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро",
+            ],
+            Self::Building => ["Переставь горелку", BEHIND],
+            Self::Blocks => [
+                "Убери блоки перед лучом",
+                "Между горелкой и ядром должно быть пусто",
+            ],
+        }
+    }
+}
 
 /// «Зелёная дуга: …»
 fn how(arc: usize, words: &str) -> String {
@@ -242,7 +267,13 @@ impl GameWorld {
             return Some(card("Включи горелку", Item::BURNER, i).told(switch));
         }
         if let Some(&i) = used.iter().find(|&&i| !self.hits_core(core, i)) {
-            let [text, detail] = self.aim_words(core, i)?;
+            let miss = self.miss(core, i)?;
+            let cramped =
+                matches!(miss, Miss::Row | Miss::Building).then(|| self.cramped_core(core, arc));
+            if let Some(cramped) = cramped.flatten() {
+                return Some(cramped);
+            }
+            let [text, detail] = miss.words();
             return Some(card(text, Item::BURNER, i).told(detail));
         }
         let alien = |&&i: &&usize| {
@@ -270,6 +301,9 @@ impl GameWorld {
     fn need_burner(&self, core: Cell, arc: usize, second: bool) -> Card {
         let item = Item::BURNER;
         if self.bag.count_of(item) > 0 {
+            if let Some(cramped) = self.cramped_core(core, arc) {
+                return cramped;
+            }
             let words = "рядом с ядром или в один ряд с ним";
             let card = Card::new("Поставь горелку у ядра", item, Some(middle(core)));
             return self.count_arcs(card.told(how(arc, words)));
@@ -322,23 +356,18 @@ impl GameWorld {
         (apart(cell, core) <= CHEST).then(|| card.told(how(arc, NAMES[arc][2])))
     }
 
-    /// Луч мимо ядра: что сделать с горелкой. `None` — путь чист, лучи вот-вот пересчитают.
-    fn aim_words(&self, core: Cell, i: usize) -> Option<[&'static str; 2]> {
-        Some(match self.miss(core, i)? {
-            Miss::Row => [
-                "Переставь горелку",
-                "Луч идёт прямо или наискосок — поставь её в один ряд с ядром",
-            ],
-            Miss::Turn => [
-                "Поверни горелку к ядру",
-                "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро",
-            ],
-            Miss::Building => ["Переставь горелку", BEHIND],
-            Miss::Blocks => [
-                "Убери блоки перед лучом",
-                "Между горелкой и ядром должно быть пусто",
-            ],
-        })
+    /// Ещё одной горелке у ядра светить неоткуда: вокруг вода, постройки или стены. Есть место лучше — ядро переносят, а
+    /// зажжённые дуги остаются. В Godot карточка звала переставлять горелку без конца.
+    fn cramped_core(&self, core: Cell, arc: usize) -> Option<Card> {
+        if self.bell_only || self.light_spot(core).is_some() {
+            return None;
+        }
+        let item = Item::RAINBOW_CORE;
+        let hatch = self.voyage.rocket.as_ref().map(|rocket| rocket.hatch())?;
+        let better = self.spot_by(cell_at(hatch), item)?;
+        let words = "рядом тесно для горелки — забери ядро и поставь, где свободно";
+        let card = Card::new("Перенеси ядро", item, Some(middle(core))).told(how(arc, words));
+        self.has_two_lights(better).then(|| self.count_arcs(card))
     }
 
     /// Почему луч горелки не попадает в клетку. `None` — путь чист.
@@ -377,7 +406,7 @@ impl GameWorld {
     }
 
     /// Ближайший к грядке коллектор, чей луч до неё достанет.
-    fn near_collector(&self, bed: usize) -> Option<usize> {
+    pub(super) fn near_collector(&self, bed: usize) -> Option<usize> {
         let bed = self.buildings[bed].cell;
         let all = self.buildings.iter().enumerate();
         let away = all.filter(|(_, building)| building.kind == Kind::Collector);
@@ -411,11 +440,49 @@ impl GameWorld {
         best
     }
 
-    /// Грядка в темноте, а коллектора нет ни у неё, ни в рюкзаке: сперва сделать его.
-    pub(super) fn wants_collector(&self, bed: usize) -> bool {
+    /// Грядка в темноте, а коллектора у неё нет.
+    fn is_dark(&self, bed: usize) -> bool {
         self.bed(bed).is_some_and(|bed| !bed.lit && bed.tray == 0)
             && !self.buildings[bed].broken
             && self.near_collector(bed).is_none()
+    }
+
+    /// Волокно растёт только на грядке под белым лучом. Она или коллектор для неё уже в рюкзаке — рамка показывает,
+    /// куда их поставить. В Godot карточка на этом замолкала: «Споровая грядка: под белым лучом растит волокно».
+    pub(super) fn light_card(&self, item: Item) -> Option<Card> {
+        if item != Item::SPORE_FIBER || self.bell_only {
+            return None;
+        }
+        let (text, part, site) = match self.near_bed() {
+            None => {
+                let home = self.raid_home();
+                let wall = self.wall_site(home).unwrap_or(home);
+                let site = self.bed_site(wall, None);
+                ("Поставь грядку", Item::SPORE_BED, site)
+            }
+            Some(bed) if self.is_dark(bed) => {
+                let site = self.light_site(self.buildings[bed].cell);
+                ("Поставь коллектор у грядки", Item::COLLECTOR, site)
+            }
+            Some(_) => return None,
+        };
+        let how = if site.is_none() {
+            "На уровне грядки, под открытым небом"
+        } else if self.focus.touch {
+            BY_TAP
+        } else {
+            BY_MOUSE
+        };
+        let card = Card {
+            paw: Some(part),
+            ..Card::new(text, part, site.map(middle)).told(how)
+        };
+        (self.bag.count_of(part) > 0).then_some(card)
+    }
+
+    /// Грядка в темноте, а коллектора нет ни у неё, ни в рюкзаке: сперва сделать его.
+    pub(super) fn wants_collector(&self, bed: usize) -> bool {
+        self.is_dark(bed)
             && self.bag.count_of(Item::COLLECTOR) == 0
             && self.known().has_blueprint(Item::COLLECTOR)
     }

@@ -206,9 +206,14 @@ fn the_letters_call_into_the_next_land() {
     assert!(detail(&home, LETTERS).contains("заданий 0 из 5"));
     (home.favors[0].level, home.favors[1].level) = (3, 2);
     live(&mut home, 0.5);
-    assert_eq!(asks(&home, LETTERS).unwrap(), "Лети в край «Грибной лес»");
+    // Радисты уже у дерева: сперва письмо на доску улик, а потом за следующим.
+    let mut acts = home.story_page().into_iter();
+    let letters = acts.find(|act| act.title == LETTERS).unwrap();
+    let todos: Vec<_> = letters.todos.iter().map(|todo| &todo.text).collect();
+    let next = "Лети в край «Грибной лес»";
+    assert_eq!(todos, ["Покажи письмо Тиму и Киру", next]);
 
-    let home = read(&home, letters(0..LETTER_COUNT));
+    let home = read(&home, self::letters(0..LETTER_COUNT));
     assert_eq!(asks(&home, LETTERS).unwrap(), "", "все письма сложены");
 }
 
@@ -305,6 +310,14 @@ fn the_stars_always_have_the_last_word() {
     assert!(world.echo.song.plant(SCALE[2]));
     live(&mut world, 0.1);
     let last = |world: &GameWorld| page(world).pop().unwrap();
+    // Семечко посажено, и в новый мир уже летают. Слетал — и дел там не осталось.
+    assert_eq!(
+        asks(&world, MEETING).unwrap(),
+        "Загляни в телескоп Звёздочки"
+    );
+    assert!(detail(&world, MEETING).contains("новый мир"));
+    assert_eq!(last(&world), (STARS, "Дождись вечера".into()));
+    world.echo.song.visited = true;
     assert_eq!(asks(&world, MEETING).unwrap(), "");
     assert_eq!(last(&world), (STARS, "Дождись вечера".into()));
     assert!(detail(&world, STARS).contains("Мигнёт звезда"));

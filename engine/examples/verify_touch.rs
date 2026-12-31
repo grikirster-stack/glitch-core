@@ -87,7 +87,10 @@ fn world(biome: Biome, seed: i64) -> GameWorld {
         skills: Skills::default(),
         auto_step: false,
     };
-    GameWorld::new(seed, biome, player)
+    let mut world = GameWorld::new(seed, biome, player);
+    // Здесь клетка фундамента рядом с пальцем — тоже цель, как в Godot. В самой игре лапа её обходит.
+    world.bell_only = true;
+    world
 }
 
 /// Тень и отряд заколдованных ниндзя, которых можно поставить куда угодно.

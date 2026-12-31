@@ -1,5 +1,5 @@
 //! Ответы на сигнал ядра. Не путать с [`super::super::muster`]: там перекликаются сами игроки.
-use super::super::{voyage::sights::SEATS, GameWorld, Memo, Phantom, StoryStep, STEP};
+use super::super::{voyage::sights::SEATS, GameWorld, Memo, Phantom, Port, StoryStep, STEP};
 use crate::{
     body::{center, TILE},
     catalog::Rgba,
@@ -83,6 +83,9 @@ impl GameWorld {
         let nick = self.sower.nick.clone();
         self.note("seed", &nick, 1);
         self.jot(Memo::Story(StoryStep::MeetingGift));
+        if self.can_fly(Port::Cradle) {
+            self.said.push(crate::cradle::words::INVITES.into());
+        }
         let name = title(&self.echo.song.tune(self.echo.song.color));
         let who = self.shown_nick();
         self.tell_friends(&format!("{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."));
@@ -175,10 +178,12 @@ impl GameWorld {
     // ------------------------------------------------------------------ КТО СЛУШАЕТ
 
     /// Где поёт семёрка, пока её слушают тени и ниндзя. Тени — сны того же котёнка, а ниндзя забыли свои имена: под
-    /// песню они стоят и никого не трогают. В Godot ночь шла своим чередом, и котика могли свалить посреди песни.
+    /// песню они стоят и никого не трогают. В Godot ночь шла своим чередом, и котика могли свалить посреди песни. Так же
+    /// слушают и новогодний бой колокольчика.
     pub fn song_at(&self) -> Option<Vec2> {
         let show = self.rainbow.concert.as_ref();
-        show.filter(|_| !self.bell_only).map(|show| show.at)
+        let show = show.filter(|_| !self.bell_only).map(|show| show.at);
+        show.or_else(|| self.new_year_at())
     }
 
     /// Слышно ли песню котику: дела подождут, пока она не кончится.

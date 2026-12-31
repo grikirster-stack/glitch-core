@@ -11,8 +11,8 @@ mod draw;
 mod dream;
 
 use super::{
-    farm::flower::color_of, finds::how_to_grow, petal, rainbow::seven, GameWorld, Memo, RaidStage,
-    StoryStep, STEP,
+    farm::flower::color_of, finds::how_to_grow, newyear, petal, rainbow::seven, GameWorld, Memo,
+    RaidStage, StoryStep, STEP,
 };
 use crate::{
     body::{cell_of, center},
@@ -164,6 +164,8 @@ pub struct Singer {
     guest: Option<Guest>,
     /// После скольких имён Гость уже прилетал.
     pub(super) dream: i64,
+    /// Поющий кубик нового мира, на котором он стоит.
+    pub(super) cube: Option<Cell>,
 }
 
 impl Singer {
@@ -224,7 +226,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ОЗЕРО
 
     /// Идёт ли здесь история и спокоен ли мир: в налёт, у запущенного ядра и на старте котолёта лапа прячется.
-    fn is_peaceful(&self) -> bool {
+    pub(super) fn is_peaceful(&self) -> bool {
         let voyage = &self.voyage;
         let flies = voyage.siege.fuels || voyage.countdown.is_some() || voyage.flight.is_some();
         self.raid.stage == RaidStage::Quiet && self.rainbow.hold.is_none() && !flies
@@ -676,7 +678,7 @@ impl GameWorld {
     /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом, о
     /// перекличке у ядра — её цветом. `None` — они не о голосах котёнка и семёрки.
     pub fn paw_ink(&self, words: &str) -> Option<Rgba> {
-        if let Some(ink) = seven::ink(words) {
+        if let Some(ink) = seven::ink(words).or_else(|| newyear::ink(words)) {
             return Some(ink);
         }
         let song = &self.echo.song;

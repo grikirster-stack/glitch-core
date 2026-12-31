@@ -121,11 +121,12 @@ impl Card {
     }
 
     fn online(found: &Found, lang: Lang) -> (String, u32, Option<SocketAddr>) {
+        // С другой версией не войти, но постучаться стоит: сервер узнает, что игры обновились, и обновится сам.
         let Some(about) = found.about.as_ref().filter(|_| found.is_same) else {
             return (
                 lang.text("В сети, но другая версия игры").into(),
                 GOLD,
-                None,
+                Some(found.at),
             );
         };
         if !about.host.is_empty() {

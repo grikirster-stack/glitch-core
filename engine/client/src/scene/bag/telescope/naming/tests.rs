@@ -16,7 +16,7 @@ use crate::{
     Action, Button, Screen,
 };
 use mur_glitch_core::{
-    afar::Temper,
+    afar::{tales::TALES, Temper},
     godot::Variant,
     legacy_save::LegacySave,
     telescope::stars::{near, Near},
@@ -240,6 +240,59 @@ fn words_of_every_star_fit_beside_the_lens() {
         }
         world.land.biome = Biome::Snow;
         look(world, SightSpot::Star(Some(name)), None);
+    }
+}
+
+/// И рассказ о новом мире: до первого полёта, с курсом туда и после.
+#[test]
+fn words_of_the_new_world_fit_beside_the_lens() {
+    let mut trip = lens("cradle-fits", Device::Keys, &[]);
+    let world = &mut trip.scene().world;
+    world.echo.song = crate::scene::cradle::tests::whole_song();
+    world.bell_only = false;
+    let spot = SightSpot::Cradle;
+    assert!(world.sights().contains(&spot));
+    let look = |world: &GameWorld, answer: Option<String>| {
+        let sighting = world.sighting(spot);
+        let guides = [Guide::Computer, Guide::Stargazer];
+        let says = guides.map(|guide| world.guide_words(guide, spot));
+        for says in says.into_iter().chain(answer) {
+            for page in every_page() {
+                check_page(page, &sighting, &says, false);
+            }
+        }
+    };
+    look(world, None);
+    let answer = world.set_course(Port::Cradle).words(world);
+    look(world, Some(answer));
+    world.echo.song.visited = true;
+    look(world, None);
+}
+
+/// У звезды друга можно перечитать его строчку сказки: любая из них влезает рядом с линзой, даже когда отсюда туда не
+/// летают.
+#[test]
+fn a_friend_repeats_his_line_beside_the_lens() {
+    let lines: Vec<&str> = TALES.iter().flat_map(|tale| tale.lines).collect();
+    let numbers = 0..lines.len() as i64;
+    let friends: Vec<Name> = numbers
+        .map(|step| Name::numbered(step * 9 + 2).unwrap())
+        .collect();
+    let mut trip = lens("name-lines", Device::Keys, &friends);
+    let world = &mut trip.scene().world;
+    for land in [Biome::Meadow, Biome::Snow] {
+        world.land.biome = land;
+        for (&name, line) in friends.iter().zip(&lines) {
+            let spot = SightSpot::Star(Some(name));
+            let sighting = world.sighting(spot);
+            assert!(sighting.story.contains(line), "{}", sighting.story);
+            let guides = [Guide::Computer, Guide::Stargazer];
+            for says in guides.map(|guide| world.guide_words(guide, spot)) {
+                for page in every_page() {
+                    check_page(page, &sighting, &says, false);
+                }
+            }
+        }
     }
 }
 

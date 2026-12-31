@@ -12,8 +12,9 @@ use crate::{
     world::{
         afar::Phase,
         finds::how_to_grow,
+        now::cradle,
         voyage::{words::land, TASKS},
-        GameWorld,
+        GameWorld, Port,
     },
 };
 use alloc::{format, string::String, vec, vec::Vec};
@@ -70,6 +71,8 @@ impl GameWorld {
     pub fn story_page(&self) -> Vec<StoryAct> {
         if self.is_star() {
             return self.star_act().into_iter().collect();
+        } else if self.is_cradle() {
+            return self.cradle_act().into_iter().collect();
         } else if !self.has_saga() {
             return Vec::new();
         }
@@ -253,10 +256,12 @@ impl GameWorld {
         } else {
             Some(self.flight_todo()?)
         };
+        // Дома письмо ждут ещё и у доски улик.
+        let clue = self.clues_step().map(told);
         Some(StoryAct {
             title: LETTERS,
             count: Some((whole, SEVEN)),
-            todos: next.into_iter().collect(),
+            todos: clue.into_iter().chain(next).collect(),
         })
     }
 
@@ -317,7 +322,7 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ НОВЫЙ МИР И ЗВЁЗДЫ
 
-    /// Прогулка в мир, который назвали сами.
+    /// Прогулка в мир, который назвали сами: сперва через линзу, а посадил там семечко — и на котолёте.
     fn meeting_act(&self) -> Option<StoryAct> {
         let is_over = self.echo.song.gift != 0;
         if !is_over && !self.heard_eighth() {
@@ -327,11 +332,45 @@ impl GameWorld {
             let look = "Как стемнеет, загляни в телескоп Звёздочки: там горят семь огоньков";
             todo(EVENING, look)
         };
-        let next = (!is_over).then(|| self.meeting_step().map_or_else(wait, told));
+        let next = if is_over {
+            self.cradle_todo_at_home()
+        } else {
+            Some(self.meeting_step().map_or_else(wait, told))
+        };
         Some(StoryAct {
             title: MEETING,
             count: None,
             todos: next.into_iter().collect(),
+        })
+    }
+
+    /// В новый мир уже можно прилететь, а котик там ещё не был. Ни счёта, ни срока у этого дела нет.
+    fn cradle_todo_at_home(&self) -> Option<Todo> {
+        if !self.can_fly(Port::Cradle) || self.echo.song.visited {
+            return None;
+        }
+        let fly = |how| todo("Лети в новый мир", how);
+        Some(if self.course() == Some(Port::Cradle) {
+            fly("Курс выбран: загрузи котолёт и садись")
+        } else {
+            let step = self.cradle_step().map(told);
+            step.unwrap_or_else(|| fly("Он на карте полётов: выбери его в котолёте"))
+        })
+    }
+
+    /// Котик в новом мире: у скольких мест тут уже есть имя и что осталось.
+    fn cradle_act(&self) -> Option<StoryAct> {
+        let places = self.cradle.as_ref()?.places();
+        let named = places.iter().filter(|place| !place.notes.is_empty());
+        let build = || {
+            let how = "Блоки тут не кончаются, а котолёт готов домой в любую минуту";
+            todo("Строй что хочешь", how)
+        };
+        let next = self.cradle_todo().map(|card| told(Step::new(card, 0)));
+        Some(StoryAct {
+            title: cradle::TITLE,
+            count: Some((named.count(), places.len())),
+            todos: vec![next.unwrap_or_else(build)],
         })
     }
 

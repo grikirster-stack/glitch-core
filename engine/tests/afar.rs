@@ -335,7 +335,7 @@ fn a_star_is_on_the_map_since_it_answered() {
         sights
             .filter_map(|spot| match spot {
                 SightSpot::Star(name) => Some(name),
-                SightSpot::Land(_) => None,
+                SightSpot::Land(_) | SightSpot::Cradle => None,
             })
             .collect::<Vec<_>>()
     };

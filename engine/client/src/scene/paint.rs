@@ -22,7 +22,7 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose},
+    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose, Stance},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     echo,
@@ -736,6 +736,8 @@ impl Scene {
         done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
+        self.draw_isles(&mut sketch, frame);
+        self.draw_cradle(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
         // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
         self.draw_props(&mut sketch);
@@ -896,6 +898,7 @@ impl Scene {
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
+        self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
@@ -903,6 +906,7 @@ impl Scene {
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
+        self.world.draw_new_year(&mut shine, self.less_glitch);
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
         self.draw_guest_lights(&mut shine, frame);
@@ -966,10 +970,13 @@ impl Scene {
         let (world, space) = (&self.world, self.space());
         let Shown { hero, doze, .. } = cat;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = Pose {
+        let mut pose = Pose {
             work: cat.gear.works,
             ..cat.gait.pose(hero, ride.stance)
         };
+        if let Some(facing) = world.sits_at_show(hero).filter(|_| !pose.work) {
+            (pose.stance, pose.facing) = (Stance::Sit, facing);
+        }
         if hero.is_dead() {
             return pose;
         }
@@ -1115,9 +1122,9 @@ impl Scene {
         }
     }
 
-    /// В мастерской карта своя и видна целиком.
+    /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет.
     fn is_foggy(&self) -> bool {
-        !self.world.clock.pace.is_workshop()
+        !self.world.clock.pace.is_workshop() && !self.world.is_cradle()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.

@@ -3,7 +3,7 @@
 //! scripts/machines.
 
 use super::{
-    giant, rainbow, terminal, Building, Cabin, FountainReply, GameWorld, Haven, Picked,
+    giant, rainbow, terminal, Building, Cabin, Card, FountainReply, GameWorld, Haven, Picked,
     PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
@@ -32,6 +32,19 @@ const BED_REACH: f64 = 26.0;
 /// Гондола, житель, могилка и растение стоят не по клеткам: на них показывают в такой рамке от
 /// середины гондолы и котика и от подножия могилки и растения (`USE_BOX`).
 pub(super) const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
+/// Доска улик от своей середины.
+const CORK: Rect = Rect::new(-19.0, -26.0, 38.0, 44.0);
+/// Показали на самого котика, если палец не дальше стольких точек от его середины.
+const FACE: (f64, f64) = (10.0, 11.0);
+/// Куда у дерева показать: ствол, крона и ветки по бокам, от его корня.
+const BRANCHES: [(f64, f64); 6] = [
+    (0.0, -10.0),
+    (0.0, -26.0),
+    (0.0, -40.0),
+    (16.0, -26.0),
+    (-16.0, -26.0),
+    (16.0, -10.0),
+];
 /// Столько секунд держат E, чтобы разобрать постройку.
 const HOLD: f64 = 0.9;
 /// Столько секунд чинит один камень.
@@ -106,6 +119,10 @@ pub enum Deed {
     Pal,
     /// Поговорить с другом со звезды, который в гостях.
     Guest,
+    /// Рассмотреть доску улик у антенны.
+    Clues,
+    /// Поговорить с тем, кто ждёт на поляне нового мира: с одним из семёрки или с котёнком.
+    Host,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -195,6 +212,8 @@ pub enum Reply {
     Caught(bool),
     /// Котёнок звезды ждёт, когда ему споют его имя: голоса выбирают в окне клиента.
     Sings,
+    /// Котик у доски улик: её окно открывает клиент.
+    Clues,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -284,6 +303,11 @@ impl GameWorld {
         self.find_target(aim, false)
     }
 
+    /// Кому достанется E от того, кто показал в эту точку.
+    pub fn target_shown(&self, at: Vec2) -> Option<Target> {
+        self.find_target(self.aim_cell(at), true)
+    }
+
     /// То же, когда на клетку показали щелчком или пальцем (`points`), а не просто навели.
     pub(super) fn find_target(&self, aim: Cell, points: bool) -> Option<Target> {
         if let Some(room) = self.room() {
@@ -300,6 +324,12 @@ impl GameWorld {
             return Some(Target { cell, deed });
         }
         let thing = self.find_thing(aim, points);
+        // Дерево у самого крыльца: показали на него — плоды, а не в гости. Показали на дверь — войти.
+        let picks = thing.is_some_and(|thing| thing.deed == Deed::Pick);
+        let shows_tree = points && picks && !self.bell_only && self.house_near().is_some();
+        if shows_tree && !self.shows_far_door(center((aim.x, aim.y))) {
+            return thing;
+        }
         let Some(door) = self.entrance(aim, thing) else {
             return thing;
         };
@@ -314,9 +344,11 @@ impl GameWorld {
     }
 
     fn find_thing(&self, aim: Cell, points: bool) -> Option<Target> {
-        // Пока с котёнком звезды не подружились, E рядом с ним — ему, а не лампе и не сундуку.
+        // Пока с котёнком звезды не подружились, E рядом с ним — ему, а не лампе и не сундуку. В новом мире так же с тем,
+        // кто ещё не подарил свой кубик.
         let pal = self.pal_target();
-        if pal.is_some() && self.pal.as_ref().is_some_and(|pal| !pal.is_friend) {
+        let is_stranger = self.pal.as_ref().is_some_and(|pal| !pal.is_friend);
+        if pal.is_some() && (is_stranger || self.holds_gift()) {
             return pal;
         }
         let bell = self.bell_at_hand();
@@ -354,6 +386,9 @@ impl GameWorld {
             return paw;
         }
         let paw = paw.filter(|_| self.critter_near().is_none());
+        if let Some(fruit) = self.fruit_shown(aim).filter(|_| points && !self.bell_only) {
+            return Some(fruit);
+        }
         let npc = self.talker();
         if self.closer_neighbour(npc) {
             let (x, y) = cell_of(self.neighbour.pos);
@@ -427,6 +462,14 @@ impl GameWorld {
                 return Some(target);
             }
         }
+        // Кто ждёт на поляне нового мира, спорит с постройками вокруг расстоянием.
+        let host = pal.filter(|target| target.deed == Deed::Host);
+        if let Some((target, (_, at))) = host.zip(self.host_at_hand()) {
+            let distance = self.hero.position.distance_to(at);
+            if best.is_none_or(|(away, _)| distance < away) {
+                return Some(target);
+            }
+        }
         let working = best.map(|(_, target)| target);
         let ripe = || {
             let (x, y) = self.plants[self.plant_for(aim)?].stands();
@@ -442,6 +485,11 @@ impl GameWorld {
         let fountain = || {
             let (x, y) = cell_of(self.fountain_at_hand()?);
             let (cell, deed) = (Cell { x, y }, Deed::Fountain);
+            Some(Target { cell, deed })
+        };
+        let clues = || {
+            let (x, y) = cell_of(self.clues_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Clues);
             Some(Target { cell, deed })
         };
         let aerial = || {
@@ -460,6 +508,7 @@ impl GameWorld {
         working
             .or(paw)
             .or(pal)
+            .or_else(clues)
             .or_else(aerial)
             .or_else(ripe)
             .or_else(grave)
@@ -469,9 +518,57 @@ impl GameWorld {
             .or_else(guest)
     }
 
+    /// Показали на само дерево — плоды с него, а не разговор с жителем рядом. В Godot E доставалась жителю, пока он не
+    /// отойдёт. Стоит он перед самым стволом и показали на него — разговор.
+    fn fruit_shown(&self, aim: Cell) -> Option<Target> {
+        let at = center((aim.x, aim.y));
+        let plant = &self.plants[self.plant_for(aim)?];
+        let spot = at - plant.root;
+        let is_ripe = plant.fruit > 0 && BOX.contains(spot.x, spot.y);
+        let villagers = self.villagers.iter().map(|villager| villager.body.at);
+        let wilds = self.wilds.iter().map(|wild| wild.position);
+        let mut bodies = villagers.chain(wilds).chain([self.neighbour.pos]);
+        let is_someone = bodies.any(|body| {
+            let away = at - body;
+            away.x().abs() <= FACE.0 && away.y().abs() <= FACE.1
+        });
+        let (x, y) = plant.stands();
+        let (cell, deed) = (Cell { x, y }, Deed::Pick);
+        (is_ripe && !is_someone).then_some(Target { cell, deed })
+    }
+
+    /// Карточка зовёт за плодами, дерево рядом, а E досталась бы жителю или двери дома: точка, показав на которую её отдадут
+    /// дереву. Игра показывает на неё сама, когда нажали E. `None` — просить не о чем.
+    pub fn asked_fruit(&self, card: &Card) -> Option<Vec2> {
+        let goal = card
+            .at
+            .filter(|_| !self.bell_only && self.room().is_none())?;
+        // Ради брёвен дерево рубят, а не трясут.
+        let log = Item::LOG;
+        if card.icon == log || card.detail.contains(self.catalog.item_name(log)) {
+            return None;
+        }
+        let mut plants = self.plants.iter();
+        let plant = plants.find(|plant| {
+            let trunk = plant.root.offset(0.0, -10.0);
+            trunk.distance_to(goal) < 1.0 && plant.fruit > 0 && plant.is_grown(self.clock.seconds)
+        })?;
+        let (x, y) = plant.stands();
+        let is_ours = |&at: &Vec2| {
+            let target = self.target_shown(at);
+            target.is_some_and(|target| target.deed == Deed::Pick && target.cell == Cell { x, y })
+        };
+        let aims = BRANCHES.map(|(right, up)| center(cell_of(plant.root.offset(right, up))));
+        aims.into_iter().find(is_ours)
+    }
+
+    /// Котёнок звезды или тот, кто ждёт на поляне нового мира.
     fn pal_target(&self) -> Option<Target> {
-        let (x, y) = cell_of(self.pal_at_hand()?);
-        let (cell, deed) = (Cell { x, y }, Deed::Pal);
+        let pal = self.pal_at_hand().map(|at| (at, Deed::Pal));
+        let host = || Some((self.host_at_hand()?.1, Deed::Host));
+        let (at, deed) = pal.or_else(host)?;
+        let (x, y) = cell_of(at);
+        let cell = Cell { x, y };
         Some(Target { cell, deed })
     }
 
@@ -759,7 +856,9 @@ impl GameWorld {
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
+            Some(Deed::Clues) => Some((self.clues_at_hand()?, CORK)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
+            Some(Deed::Host) => Some((self.host_at_hand()?.1, BOX)),
             Some(Deed::Guest) => Some((self.guest_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
@@ -785,6 +884,16 @@ impl GameWorld {
         let deed = self.deed(building.filter(|_| !turns)?, 0.0);
         let deed = deed.filter(|deed| acts(deed) && *deed != Deed::Launch);
         deed.map(|_| Tap::Far)
+    }
+
+    /// Палец на грядке с волокном или на прессе с панелями, а E до них не достаёт. Обе постройки крутятся, и лапа с киркой
+    /// повернула бы их вместо того, чтобы отдать готовое.
+    pub fn is_far_yield(&self, at: Vec2) -> bool {
+        let Some(i) = self.building_at(self.aim_cell(at)) else {
+            return false;
+        };
+        let away = self.away(self.buildings[i].cell);
+        self.deed(i, 0.0) == Some(Deed::Collect) && self.deed(i, away).is_none()
     }
 
     /// Шаг с клавишей E: `aim` — клетка под курсором, `held` — клавиша зажата.
@@ -876,9 +985,20 @@ impl GameWorld {
                 }
                 return None;
             }
+            (Deed::Clues, _) => {
+                key.used = true;
+                return fresh.then_some(Reply::Clues);
+            }
             (Deed::Pal, _) => {
                 key.used = true;
                 return if fresh { self.ask_pal() } else { None };
+            }
+            (Deed::Host, _) => {
+                key.used = true;
+                if fresh {
+                    self.ask_host();
+                }
+                return None;
             }
             (Deed::Guest, _) => {
                 key.used = true;

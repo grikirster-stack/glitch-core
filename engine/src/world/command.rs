@@ -137,6 +137,8 @@ pub enum Command {
     NameStar(Name),
     /// Спеть котёнку звезды имя: своё он узнает.
     SingToPal(Name),
+    /// На часах игрока наступил этот год.
+    NewYear(i64),
 }
 
 impl Command {
@@ -263,6 +265,7 @@ impl GameWorld {
             Command::PlantMeetingSeed(mask) => Outcome::Is(self.plant_meeting_seed(mask)),
             Command::NameStar(name) => Outcome::Is(self.name_star(name)),
             Command::SingToPal(name) => Outcome::Is(self.sing_to_pal(name)),
+            Command::NewYear(year) => Outcome::Is(self.call_new_year(year)),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

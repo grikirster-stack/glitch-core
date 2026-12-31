@@ -458,6 +458,12 @@ impl Scene {
                 canvas.rect(start + 4, first - 2, 3, 11, color);
                 canvas.rect(start, first + 2, 11, 3, color);
             }
+            // Новый мир — кружок цвета посаженного в нём цветка.
+            Some(Port::Cradle) => {
+                let color = ink(tone(world.echo.song.gift));
+                canvas.rect(start + 2, first - 2, 7, 11, color);
+                canvas.rect(start, first, 11, 7, color);
+            }
             // Соседний мир — цветом своего края, а пока туда не пускают — серым.
             Some(Port::World(id)) => {
                 let sister = world.sister(id);

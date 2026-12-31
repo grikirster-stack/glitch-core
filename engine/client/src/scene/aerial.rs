@@ -8,7 +8,7 @@ use super::{
     words, Scene,
 };
 use mur_glitch_core::{
-    aerial::{Show, Site, Voice, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
+    aerial::{Easel, Show, Site, Voice, EASEL_TOP, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
     canvas::{Canvas, Rect},
     fog,
     math::Vec2,
@@ -88,6 +88,7 @@ impl Scene {
                 self.draw_theater(sketch);
             }
         }
+        self.draw_easel(sketch);
         for who in [Voice::Tim, Voice::Kir] {
             if self.is_named_radist(site, who) {
                 let name = if who == Voice::Tim {
@@ -100,6 +101,23 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Доска улик рядом с Киром: нитку на ней видно издали.
+    fn draw_easel(&self, sketch: &mut Canvas) {
+        let Some((at, legs)) = self.world.clue_board() else {
+            return;
+        };
+        let case = &self.world.aerial.case;
+        sketch.move_to(at);
+        let easel = Easel {
+            case: self.world.board_case(),
+            yarn: self.world.yarn(),
+            legs,
+            age: case.age(),
+            calm: self.less_glitch,
+        };
+        easel.draw(sketch);
     }
 
     fn is_named_radist(&self, site: Site, who: Voice) -> bool {
@@ -137,6 +155,15 @@ impl Scene {
             LOW
         };
         let mast = site.root().x;
+        // Доску улик облачко не закрывает: на ней как раз вешают снимок.
+        let board = self.world.clue_board().map(|(board, _)| board);
+        let board = board.filter(|board| match who {
+            Voice::Horn => false,
+            Voice::Kir => board.x > mast,
+            Voice::Tim | Voice::Air => board.x < mast,
+        });
+        let above = |board: Vec2| (board.y() - EASEL_TOP - at.y()) as i32 - 3;
+        let low = board.map_or(low, |board| low.min(above(board)));
         let (left, right) = match who {
             Voice::Horn => (frame.x, frame.right()),
             Voice::Kir => (frame.x.max(mast + ASIDE), frame.right()),
@@ -164,10 +191,19 @@ impl Scene {
         (target.deed == Deed::Aerial).then(|| self.world.aerial_at_hand())?
     }
 
+    /// Куда встаёт буква E, если она откроет доску улик: под ножки, а на склоне — под ту, что длиннее.
+    pub(super) fn clues_aimed(&self) -> Option<Vec2> {
+        self.target().filter(|target| target.deed == Deed::Clues)?;
+        let (at, [left, right]) = self.world.clue_board()?;
+        Some(at.offset(0., left.max(right).into()))
+    }
+
     /// Плашка: с кем поговорит клавиша E, а гудит рупор или пришёл театр — что она сделает.
     pub(super) fn aerial_words(&self) -> Option<String> {
-        if self.target()?.deed != Deed::Aerial {
-            return None;
+        match self.target()?.deed {
+            Deed::Aerial => {}
+            Deed::Clues => return Some("E - доска улик".to_owned()),
+            _ => return None,
         }
         let show = self.theater_words().or_else(|| self.horn_words());
         let show = show.map(str::to_owned);

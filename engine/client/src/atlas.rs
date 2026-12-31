@@ -145,8 +145,11 @@ impl Own {
     }
 }
 
-/// Где стоит котик: в краю Мурры, в саду или на звезде, которой дали имя.
+/// Где стоит котик: в краю Мурры, в саду, в новом мире или на звезде, которой дали имя.
 fn whereabouts(world: &GameWorld) -> String {
+    if world.is_cradle() {
+        return "Новый мир".into();
+    }
     match world.star_name() {
         Some(star) => format!("Звезда «{}»", star.title()),
         None => Start::of(world).key(),

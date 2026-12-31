@@ -17,7 +17,7 @@ use crate::{
     atlas::{self, Start},
     calls::{Calls, DENIED},
     render::Canvas,
-    screen::STAGE,
+    screen::{Device, STAGE},
     text,
     tr::Lang,
     update::Updates,
@@ -92,6 +92,18 @@ pub(super) enum Pick {
     Update,
 }
 use Pick::*;
+
+/// Строка под названием: о чём игра, а потом по очереди — то, чего новички не находят сами.
+const LINES: [&str; 4] = [
+    "Мурра — планета котиков. Копай, строй и помогай Мурграду!",
+    "В игре не знаешь, куда идти? Нажми на карточку слева вверху",
+    GAMEPAD,
+    "Что нажимать, подскажет «Управление» на паузе",
+];
+/// Геймпад уже в лапах — о нём молчим.
+const GAMEPAD: &str = "Есть геймпад? Подключи — игра сама его увидит";
+/// Столько миллисекунд стоит каждая.
+const LINE: u64 = 8_000;
 
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
@@ -214,6 +226,14 @@ pub(crate) struct Menu {
 impl Menu {
     pub fn advance(&mut self, ms: u32) {
         self.elapsed += u64::from(ms.min(250));
+    }
+    /// Что сейчас написано под названием игры.
+    fn line(&self, device: Device) -> &'static str {
+        let is_held = device == Device::Gamepad;
+        let lines = LINES.iter().filter(|&&line| !is_held || line != GAMEPAD);
+        let count = lines.clone().count();
+        let turn = (self.elapsed / LINE) as usize % count;
+        lines.skip(turn).copied().next().unwrap()
     }
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
@@ -959,6 +979,10 @@ impl App {
         }
         let menu = self.menu.as_mut().unwrap();
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
+        let mut lobby = menu.lobby.iter_mut();
+        if lobby.any(|lobby| std::mem::take(&mut lobby.is_misfit)) {
+            self.updates.hurry();
+        }
         if let Some((world, visit)) = came {
             let lobby = menu.lobby.take();
             let place = lobby.and_then(|lobby| lobby.place(visit.host()));
@@ -1181,14 +1205,7 @@ impl App {
         };
         centered(c, 320, 20, 3, brand, MINT);
         c.lang = lang;
-        centered(
-            c,
-            320,
-            55,
-            1,
-            lang.text("Мурра — планета котиков. Копай, строй и помогай Мурграду!"),
-            LIGHT,
-        );
+        centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT);
         let held = self.touches.values().find_map(|touch| match touch {
             crate::Touch::Menu(target) => Some(*target),
             _ => None,

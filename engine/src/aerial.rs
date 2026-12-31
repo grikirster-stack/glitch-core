@@ -6,10 +6,17 @@
 //! начинается шестая глава, которую пишем сразу здесь (docs/adr/0039-answer-me.md).
 
 mod art;
+mod clues;
 mod horn;
 mod skits;
 
 pub use art::{Show, FRAME_AROUND};
+pub(crate) use clues::ROLLS;
+pub use clues::{
+    case_talks, guesses, star_case, BoardCase, CaseTalk, Clue, Corkboard, Easel, Skyboard, StarCase,
+    Yarn, BOARD, CASE_TALKS, CLUES, EASEL_TOP, FIRST_GUESS, PINS, SHOTS, STAR_CASES,
+};
+pub(crate) use skits::case_skit;
 pub use skits::{call, skit, CALLS, SKITS, STAR_NOISE, STAR_TALKS};
 
 use crate::{body::center, cat::Look, math::Vec2, state::State, worldgen::Cell};
@@ -140,9 +147,10 @@ mod tests {
     /// Реплику читают с облачка на телефоне: длинная закроет полэкрана.
     #[test]
     fn every_line_is_short_and_every_skit_is_a_talk() {
-        for (number, skit) in SKITS.iter().chain(&STAR_TALKS).chain(&CALLS).enumerate() {
+        let all = SKITS.iter().chain(&STAR_TALKS).chain(&CALLS).copied();
+        for (number, skit) in all.chain(case_talks()).enumerate() {
             assert!((2..=6).contains(&skit.len()), "сценка {number}");
-            for line in *skit {
+            for line in skit {
                 let long = line.words.chars().count();
                 assert!((3..=72).contains(&long), "{long}: {}", line.words);
                 assert!((2.4..=7.0).contains(&line.lasts()));
@@ -160,8 +168,8 @@ mod tests {
     /// Одну и ту же фразу за одну игру не слышат дважды.
     #[test]
     fn no_line_is_told_twice() {
-        let all = SKITS.iter().chain(&STAR_TALKS).chain(&CALLS);
-        let all = all.flat_map(|skit| skit.iter());
+        let all = SKITS.iter().chain(&STAR_TALKS).chain(&CALLS).copied();
+        let all = all.chain(case_talks()).flat_map(|skit| skit.iter());
         let words: alloc::vec::Vec<_> = all.map(|line| line.words).collect();
         for (i, line) in words.iter().enumerate() {
             let twin = words[..i].iter().position(|other| other == line);

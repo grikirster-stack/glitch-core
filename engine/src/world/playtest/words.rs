@@ -98,6 +98,10 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::HornCall => "услышал, как в рупор звонит друг со звезды",
         StoryStep::HornAnswer => "ответил другу в рупор",
         StoryStep::GuestSees => "показал гостю со звезды что-то во дворе",
+        StoryStep::Clue => "повесил снимок на доску улик",
+        StoryStep::CaseSolved => "раскрыл дело: стучит котёнок Мурры",
+        StoryStep::CradleVisit => "прилетел в новый мир котёнка",
+        StoryStep::CradleName => "дал имя месту в новом мире",
     }
 }
 

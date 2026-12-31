@@ -1,6 +1,7 @@
 """Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом. Потом — тот же мир
 домом вселенной, а за ним сервер, у которого замер диск. Потом — разговор: реплики читает настоящая служба
-tools/server/moderator.py, подставная у неё только модель. В конце — набор для наших миров (kit_smoke.py).
+tools/server/moderator.py, подставная у неё только модель. В конце — новая версия на место прежней (renew_smoke.py) и набор
+для наших миров (kit_smoke.py).
 
     python3 -B engine/server/smoke.py <mur-server> <visitors>
 
@@ -22,6 +23,7 @@ sys.path.insert(0, str(TOOLS))
 
 import kit_smoke  # noqa: E402
 import moderator  # noqa: E402
+import renew_smoke  # noqa: E402
 
 # Так останавливают службы и контейнеры. В Windows такого сигнала нет: там окно закрывают, а в консоли жмут Ctrl+C.
 STOP = signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM
@@ -59,6 +61,9 @@ class Server:
                 return found
             time.sleep(0.1)
         raise SystemExit(f"в журнале нет «{pattern}»:\n{self.text()}")
+
+    def interrupt(self):
+        self.process.send_signal(STOP)
 
     def finish(self, stop):
         """Попросить остановиться: он всех предупредит, запишет мир и выйдет сам."""
@@ -110,16 +115,15 @@ def talk(program, visitors):
 
 
 def universe(program, visitors):
-    """Мир обычного сервера становится домом вселенной и остаётся им после перезапуска."""
-    asleep = r"^ВСЕЛЕННАЯ: в крае «Мурград» никого, он стоит до первого котика$"
+    """Мир сервера с одним краем становится домом вселенной и остаётся им после перезапуска."""
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)
-        for flags in [], ["--universe"], ["--universe"]:
+        for flags in ["--universe=off"], [], []:
             server = Server(program, folder, *flags)
             subprocess.run([visitors, f"127.0.0.1:{PORT}", "2", "4"], check=True, timeout=60)
-            if flags:
-                server.wait(r"^ВСЕЛЕННАЯ: края — «Мурград»$")
-                server.wait(asleep)
+            if not flags:
+                server.wait(r"^ВСЕЛЕННАЯ: края — «Мурград». Остальные откроет котолёт$")
+            server.wait(r"^СЕРВЕР: никого нет, мир стоит до первого котика$")
             server.finish((folder / "server_stop").touch)
             print(server.text())
         assert "СЕРВЕР: продолжаю мир" in server.text(), server.text()
@@ -164,7 +168,7 @@ def main():
         # Один котик ещё играет, когда приходит сигнал.
         guest = subprocess.Popen([visitors, f"127.0.0.1:{PORT}", "1", "30"], stderr=subprocess.DEVNULL)
         server.wait(r"(?s)мир стоит.*вошёл Пушок")
-        server.finish(lambda: server.process.send_signal(STOP))
+        server.finish(server.interrupt)
         guest.kill()
 
         world = folder / "Проба.mgw"
@@ -194,6 +198,7 @@ def main():
     if hasattr(os, "mkfifo"):
         stuck_disk(program, visitors)
     talk(program, visitors)
+    renew_smoke.main(Server, program, visitors, PORT)
     kit_smoke.main(program)
 
 

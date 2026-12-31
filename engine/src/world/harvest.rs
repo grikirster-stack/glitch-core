@@ -21,7 +21,8 @@ fn name(kind: PlantKind) -> &'static str {
     }
 }
 
-fn waiting(kind: PlantKind) -> &'static str {
+/// Почему плодов пока нет.
+pub(super) fn waiting(kind: PlantKind) -> &'static str {
     match kind {
         Wheat => "колоски ещё зреют",
         Nest => "пыхтуны ещё не снесли яйцо",

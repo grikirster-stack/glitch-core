@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     aerial::Site,
-    canvas::{Canvas, Rect},
+    canvas::{Canvas, Draw, Rect},
     catalog::Rgba,
     math::{round, sin, Vec2},
 };
@@ -67,7 +67,9 @@ impl Booth {
     /// Сцена с куклами и занавес. Их освещает рампа: ночь их не гасит. Начало координат — земля под мачтой.
     pub fn inside(&self, canvas: &mut Canvas) {
         canvas.aside(self.middle(), |canvas| {
-            self.stage(canvas);
+            // Без движения куклы стоят так, как встали бы через секунду.
+            let time = if self.calm { 1.0 } else { self.age };
+            stage(canvas, (self.round, self.act), time, self.fur);
             self.curtain(canvas);
             self.flowers(canvas);
         });
@@ -111,48 +113,6 @@ impl Booth {
                 canvas.glow(halo, GOLD.alpha(0.35 * flicker));
             }
         });
-    }
-
-    /// Задник и куклы.
-    fn stage(&self, canvas: &mut Canvas) {
-        let back = Rect::new(-OPENING, -EDGE - TALL, OPENING * 2.0, TALL);
-        canvas.rect(back, STAGE[0]);
-        canvas.rect(
-            Rect {
-                y: back.bottom() - 9.0,
-                h: 9.0,
-                ..back
-            },
-            STAGE[1],
-        );
-        for (x, y) in [(-17, 22), (-6, 24), (4, 21), (18, 23), (10, 15), (-12, 13)] {
-            let at = Rect::new(x as f32, -EDGE - y as f32, 1.0, 1.0);
-            canvas.rect(at, CREAM[0].alpha(0.45));
-        }
-        // Без движения куклы стоят так, как встали бы через секунду.
-        let time = if self.calm { 1.0 } else { self.age };
-        for prop in scene(self.round, self.act) {
-            let (moved, spin) = prop.moves.at(time);
-            let (right, up) = prop.at;
-            let at = Vec2::new(f64::from(right), -f64::from(EDGE) - f64::from(up)) + moved;
-            let at = at.rounded();
-            let cue = Cue {
-                round: self.round,
-                fur: self.fur,
-                time,
-                spin,
-                room: (HALF - 2.0 - at.x()) as f32,
-            };
-            canvas.aside(at, |canvas| {
-                if let Some(low) = prop.what.stick() {
-                    let long = (-f64::from(EDGE) - at.y()) as f32 - low;
-                    if long > 0.0 {
-                        canvas.rect(Rect::new(0.0, low, 1.0, long), STICK);
-                    }
-                }
-                prop.what.draw(canvas, cue);
-            });
-        }
     }
 
     /// Конец сказки: зрители бросают на сцену цветы-звёзды. Летят они из-за ширмы и падают на край.
@@ -246,6 +206,77 @@ impl Booth {
         };
         canvas.rect(Rect::new(1.0, top - 4.0, 3.0, 2.0), GOLD);
         canvas.rect(Rect::new(4.0, top - 4.0 + wave.max(0.0), 2.0, 1.0), GOLD);
+    }
+}
+
+/// Задник и куклы через `time` секунд от начала сцены.
+fn stage(canvas: &mut Canvas, (round, act): (usize, Act), time: f64, fur: Rgba) {
+    let back = Rect::new(-OPENING, -EDGE - TALL, OPENING * 2.0, TALL);
+    canvas.rect(back, STAGE[0]);
+    canvas.rect(
+        Rect {
+            y: back.bottom() - 9.0,
+            h: 9.0,
+            ..back
+        },
+        STAGE[1],
+    );
+    for (x, y) in [(-17, 22), (-6, 24), (4, 21), (18, 23), (10, 15), (-12, 13)] {
+        let at = Rect::new(x as f32, -EDGE - y as f32, 1.0, 1.0);
+        canvas.rect(at, CREAM[0].alpha(0.45));
+    }
+    for prop in scene(round, act) {
+        let (moved, spin) = prop.moves.at(time);
+        let (right, up) = prop.at;
+        let at = Vec2::new(f64::from(right), -f64::from(EDGE) - f64::from(up)) + moved;
+        let at = at.rounded();
+        let cue = Cue {
+            round,
+            fur,
+            time,
+            spin,
+            room: (HALF - 2.0 - at.x()) as f32,
+        };
+        canvas.aside(at, |canvas| {
+            if let Some(low) = prop.what.stick() {
+                let long = (-f64::from(EDGE) - at.y()) as f32 - low;
+                if long > 0.0 {
+                    canvas.rect(Rect::new(0.0, low, 1.0, long), STICK);
+                }
+            }
+            prop.what.draw(canvas, cue);
+        });
+    }
+}
+
+/// Размер снимка со сцены.
+pub const SNAPSHOT: (f32, f32) = (OPENING * 2.0, TALL);
+
+/// Снимок со сцены: строчка сказки без балаганчика, в `larger` раз крупнее. Начало координат — левый верхний угол, и
+/// за края ничего не вылезает: куклы сложены из прямоугольников, и каждый обрезан.
+pub fn snapshot(
+    canvas: &mut Canvas,
+    (round, line): (usize, usize),
+    larger: f32,
+    time: f64,
+    fur: Rgba,
+) {
+    let mut whole = Canvas::default();
+    let corner = Vec2::new(OPENING.into(), (EDGE + TALL).into());
+    whole.aside(corner, |whole| {
+        stage(whole, (round, Act::Line(line)), time, fur);
+    });
+    for draw in whole.list {
+        let Draw::Rect(rect, color) = draw else {
+            continue;
+        };
+        let (left, top) = (rect.x.max(0.0), rect.y.max(0.0));
+        let right = rect.right().min(SNAPSHOT.0);
+        let bottom = rect.bottom().min(SNAPSHOT.1);
+        if left < right && top < bottom {
+            let [x, y, w, h] = [left, top, right - left, bottom - top].map(|side| side * larger);
+            canvas.rect(Rect::new(x, y, w, h), color);
+        }
     }
 }
 

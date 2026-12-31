@@ -1,5 +1,5 @@
-//! Мир и сеть вместе: сервер играет ходы, пока есть кому играть. Мир почти всегда один, а у [вселенной](universe) их до
-//! восьми, по одному на край.
+//! Мир и сеть вместе: сервер играет ходы, пока есть кому играть. У [вселенной](universe) миров столько, сколько краёв и
+//! звёзд открыли котики, а на сервере из созвездия — один.
 
 mod universe;
 
@@ -14,8 +14,8 @@ use mur_glitch_core::{
     godot::Variant,
     keeper::Charter,
     world::{
-        Arrival, Command, Common, Crossing, GameWorld, Input, KeeperPlan, Letter, Load, Outcome,
-        Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
+        Arrival, Command, Common, Crossing, FarFriend, GameWorld, Input, KeeperPlan, Letter, Load,
+        Outcome, Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
 use mur_glitch_net::{Caller, Host, Locks, Quota, Reason, Report, Traffic, Verdict};
@@ -121,6 +121,8 @@ struct Visitor {
     flies: bool,
     /// В каком он мире.
     room: usize,
+    /// Каков он собой: в других краях его котика рисуют рядом с ником.
+    face: u16,
 }
 
 impl Visitor {
@@ -148,6 +150,8 @@ struct Room {
     unsaved: u32,
     /// Сосед, который строит и своё.
     thinker: Option<Thinker>,
+    /// Кто из других краёв здесь уже известен.
+    far: Vec<FarFriend>,
 }
 
 impl Room {
@@ -158,6 +162,7 @@ impl Room {
             slept: Some(since),
             unsaved: 0,
             thinker: None,
+            far: Vec::new(),
         }
     }
 }
@@ -175,6 +180,10 @@ pub struct Hall {
     /// Что у краёв вселенной одно и через сколько шагов снова спросить их об этом.
     common: Common,
     look: u32,
+    /// Кто-то пришёл, вышел или улетел, и об этом ещё не сказали в других краях.
+    is_stirred: bool,
+    /// Края, которые строятся в стороне, пока туда летят.
+    sites: Vec<universe::Site>,
     /// Последние реплики. Только в памяти.
     said: VecDeque<Said>,
     /// Счёт жалоб по номерам профилей. Перезаход его не обнуляет.
@@ -200,6 +209,8 @@ impl Hall {
             attic,
             common: Common::default(),
             look: 0,
+            is_stirred: false,
+            sites: Vec::new(),
             said: VecDeque::new(),
             quotas: VecDeque::new(),
             letters: VecDeque::new(),
@@ -231,6 +242,7 @@ impl Hall {
             }
         }
         self.share_finds();
+        self.share_friends();
         for room in &mut self.rooms {
             let freed = room.world.take_freed().into_iter();
             news.extend(freed.map(|(who, count)| News::Freed(who, count)));
@@ -244,9 +256,10 @@ impl Hall {
             let day = std::mem::replace(&mut room.day, room.world.clock.day);
             if self.host.is_idle(number) && room.slept.is_none() {
                 room.slept = Some(unix);
-                news.push(match room.world.is_universe {
-                    true => News::Universe(universe::slept(&room.world)),
-                    false => News::Slept,
+                // Играют ещё где-то — назовём край, который опустел.
+                news.push(match self.host.is_asleep() {
+                    true => News::Slept,
+                    false => News::Universe(universe::slept(&room.world)),
                 });
                 news.push(News::Save("последний котик вышел"));
             } else if day != room.day {
@@ -263,12 +276,16 @@ impl Hall {
         self.wake(number, unix, news);
         self.note_crossings(number, &turn.crossings, unix, news);
         let world = &mut self.rooms[number].world;
-        let mut said = Vec::new();
+        let (mut said, mut echoes) = (Vec::new(), Vec::new());
         let is_awaited = world.keeps_settler();
         for (who, command, outcome) in world.take_turn(turn) {
             if let (Command::Say(words), Outcome::Heard(Some(text))) = (command, outcome) {
-                let is_phrase = matches!(words, Words::Phrase(_));
                 let uid = world.uid_of(who);
+                echoes.push(match words {
+                    Words::Phrase(number) => Crossing::FarPhrase(uid, number),
+                    Words::Text(_) => Crossing::Say(uid, 0, text.clone()),
+                });
+                let is_phrase = matches!(words, Words::Phrase(_));
                 let nick = world.nick_of(who).to_owned();
                 news.push(News::Heard(uid, is_phrase, text.clone()));
                 said.push(Said {
@@ -284,8 +301,12 @@ impl Hall {
             self.show_lobby();
         }
         said.into_iter().for_each(|said| self.remember(said));
+        for echo in echoes {
+            self.echo(number, &echo);
+        }
         self.watch_guests(number);
         self.rooms[number].world.share_turn();
+        self.prepare(number);
         self.watch_flights(number, unix, news);
         self.send_outbox(news);
         let room = &mut self.rooms[number];
@@ -295,10 +316,13 @@ impl Hall {
 
     /// Первый гость пришёл, а мир за это время подрос, как в одиночной игре.
     fn wake(&mut self, number: usize, unix: i64, news: &mut Vec<News>) {
-        let room = &mut self.rooms[number];
-        let Some(since) = room.slept.take() else {
+        let Some(since) = self.rooms[number].slept.take() else {
             return;
         };
+        let far = self.far_from(number);
+        let room = &mut self.rooms[number];
+        room.world.far_friends.clone_from(&far);
+        room.far = far;
         let slept = if since > 0 {
             unix.saturating_sub(since).max(0)
         } else {
@@ -580,7 +604,14 @@ impl Hall {
         }
     }
 
-    /// Решение модератора — туда, где этот котик, а о прежней реплике узнают все края: кто её слышал, мог и улететь.
+    /// Сказанное в одном краю слышно и в остальных, где сейчас играют.
+    fn echo(&mut self, from: usize, crossing: &Crossing) {
+        for number in (0..self.rooms.len()).filter(|&number| number != from) {
+            self.host.cross_in(number, crossing.clone());
+        }
+    }
+
+    /// Решение модератора — туда, где этот котик, а его слова и поправки к ним слышат все края.
     fn cross(&mut self, crossing: Crossing) {
         let uid = match &crossing {
             Crossing::Say(uid, ..) | Crossing::Tell(uid, _) => Some(*uid),
@@ -594,6 +625,9 @@ impl Hall {
         };
         let guest = self.guests.iter().find(|guest| guest.uid == uid);
         let room = guest.map_or(0, |guest| guest.room);
+        if matches!(crossing, Crossing::Say(..)) {
+            self.echo(room, &crossing);
+        }
         self.host.cross_in(room, crossing);
     }
 
@@ -618,7 +652,9 @@ impl Hall {
                         record: None,
                         flies: false,
                         room,
+                        face: guest.look.unwrap_or(0),
                     });
+                    self.is_stirred = true;
                     news.push(News::Joined(
                         nick.clone(),
                         self.last_peer,
@@ -632,6 +668,7 @@ impl Hall {
                     self.see(*uid, room, unix);
                     if let Some(i) = self.guests.iter().position(is_him) {
                         let guest = self.guests.remove(i);
+                        self.is_stirred = true;
                         let (nick, left) = (guest.nick.clone(), self.guests.len());
                         news.push(News::Left(nick, guest.peer, left));
                         let played = guest.played(unix).map(Box::new);
@@ -639,7 +676,9 @@ impl Hall {
                     }
                 }
                 Crossing::Say(uid, n, text) => {
-                    let guest = self.guests.iter().find(|guest| guest.uid == *uid);
+                    // Слышат его все края, а запомнить реплику надо один раз.
+                    let is_him = |guest: &&Visitor| guest.uid == *uid && guest.room == room;
+                    let guest = self.guests.iter().find(is_him);
                     if let Some(Visitor { nick, .. }) = guest {
                         self.remember(Said {
                             uid: *uid,
@@ -672,7 +711,7 @@ impl Hall {
                 Crossing::Notice(_) | Crossing::Tell(..) => (),
                 Crossing::Rest(_) | Crossing::Worlds(_) => (),
                 Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => (),
-                Crossing::Plan(_) => (),
+                Crossing::Plan(_) | Crossing::FarFriends(_) | Crossing::FarPhrase(..) => (),
             }
         }
     }
@@ -686,10 +725,20 @@ impl Hall {
         self.rooms.iter().all(|room| room.slept.is_some())
     }
 
+    /// Сказать всем, кто играет.
+    pub fn announce(&mut self, words: &str) {
+        self.host.announce(words);
+    }
+
     /// Сервер сейчас выключат: предупредить всех и больше никого не пускать.
     pub fn warn(&mut self, words: &str) {
-        self.host.announce(words);
+        self.announce(words);
         self.host.lock();
+    }
+
+    /// Стучалась ли с прошлого раза игра с другой версией.
+    pub fn take_misfit(&mut self) -> bool {
+        self.host.take_misfit()
     }
 
     pub fn close(&mut self) {

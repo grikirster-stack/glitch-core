@@ -12,6 +12,7 @@ mod birds;
 mod cable;
 mod climb;
 mod clock;
+mod cradle;
 mod crew;
 mod deeds;
 mod discovery;
@@ -44,6 +45,7 @@ mod links;
 mod lore_words;
 mod minimap;
 mod name;
+mod newyear;
 mod ninja;
 mod now;
 mod paint;
@@ -88,7 +90,7 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
+    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
     NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
     Surprise, Whom, Window,
 };
@@ -100,7 +102,7 @@ use letters::Paper;
 use links::Bonds;
 use mur_glitch_core::{
     art::{pal::BEAM, SIZE},
-    body::{center, Space},
+    body::{cell_of, center, Space},
     canvas::{Canvas, Rect},
     cat::{patch::Sewn, Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
@@ -247,6 +249,8 @@ pub(crate) struct Scene {
     /// Последний режим табло помним и после закрытия окна.
     display_dots: bool,
     board: Option<Board>,
+    /// Доска улик у антенны.
+    clues: Option<Clues>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -349,6 +353,8 @@ pub(crate) struct Scene {
     pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
+    /// О каком Новом годе и какому краю уже сказали.
+    new_year: Option<(i64, i64)>,
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
@@ -498,6 +504,7 @@ impl Scene {
             chat_panel: None,
             display_dots: false,
             board: None,
+            clues: None,
             lookout: None,
             chant: None,
             station: None,
@@ -564,6 +571,7 @@ impl Scene {
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),
             seed_tip: std::cell::Cell::new(true),
+            new_year: None,
             shine: Canvas::default(),
             sparks: Sparks::new(0),
             atoms: atom::Atoms::default(),
@@ -730,17 +738,35 @@ impl Scene {
         if self.world.hero.is_shaped() {
             return None;
         }
+        if let Some(at) = self.asked_fruit() {
+            return self.world.target_shown(at);
+        }
         match self.shown_indoors() {
             Some(at) => self.world.target_under(at),
             None => self.world.target(self.world.aim_cell(self.aimed())),
         }
     }
 
+    /// Карточка зовёт за вишней, а у дерева стоит житель или дверь дома: E достанется вишне, пока не показали на них
+    /// самих. Возвращает, куда для этого показать.
+    fn asked_fruit(&self) -> Option<Vec2> {
+        let card = self.now.card.as_ref()?;
+        // Дерево не рядом — и спорить не с кем. Спрашивают об этом несколько раз за кадр.
+        card.at
+            .filter(|at| at.distance_to(self.world.hero.position) < 40.)?;
+        let aim = self.world.aim_cell(self.aimed());
+        let rival = self.world.target(aim).filter(|rival| rival.cell != aim)?;
+        let is_rival = matches!(rival.deed, Deed::Talk | Deed::Enter | Deed::Neighbour);
+        is_rival.then(|| self.world.asked_fruit(card)).flatten()
+    }
+
     /// Растение рядом с котиком, которому достанется клавиша E.
     fn pickable(&self) -> Option<usize> {
         let picks = self.target()?.deed == Deed::Pick;
-        let aim = self.world.aim_cell(self.aimed());
-        self.world.plant_for(aim).filter(|_| picks)
+        let at = self.asked_fruit().unwrap_or(self.aimed());
+        self.world
+            .plant_for(self.world.aim_cell(at))
+            .filter(|_| picks)
     }
 
     /// Житель, с которым заговорит клавиша E.
@@ -849,9 +875,14 @@ impl Scene {
         self.press_at(self.aimed())
     }
 
-    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло.
+    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло, а рамка карточки — своей
+    /// вещи: лапа берёт её сама, как и под пальцем. С друзьями вещь ложится в лапу с ходом, и ставит её уже второй щелчок.
     fn press_at(&mut self, at: Vec2) -> bool {
-        !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some()
+        if !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some() {
+            return true;
+        }
+        let (x, y) = cell_of(at);
+        self.fill_frame(Cell { x, y }) && self.needed().is_some()
     }
 
     pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {
@@ -1156,13 +1187,18 @@ impl Scene {
                 ..Hands::default()
             };
         }
+        let fruit = self.using.then(|| self.asked_fruit()).flatten();
+        let fruit = fruit.filter(|_| tapped.is_none());
+        if let Some(at) = fruit {
+            hands.at = at;
+        }
         let pulse = std::mem::take(&mut self.pulse) || touch && self.holds_pulse();
         Input {
             keys,
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped.is_some() || self.using,
-            points: tapped.is_some() || self.shown_indoors().is_some(),
+            points: tapped.is_some() || fruit.is_some() || self.shown_indoors().is_some(),
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
@@ -1279,6 +1315,7 @@ impl Scene {
         self.step_display();
         self.step_chat();
         self.step_board();
+        self.step_clues();
         self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
@@ -1414,6 +1451,7 @@ impl Scene {
         match self.world.reply {
             Some(Reply::Station(stop)) => self.open_station(stop),
             Some(Reply::Sings) => self.open_chant(Whom::Pal),
+            Some(Reply::Clues) => self.open_clues(),
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);

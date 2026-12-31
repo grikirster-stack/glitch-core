@@ -1,7 +1,7 @@
 //! Груз на рейс в каждый край (scripts/world/biomes.gd).
 
-use super::super::Fruits;
-use crate::{catalog::Item, terrain::Biome};
+use super::{super::Fruits, Port};
+use crate::{catalog::Item, inventory::Stack, terrain::Biome};
 use alloc::vec::Vec;
 
 /// Обратный рейс в открытый край просит такую долю груза: каждого — хоть одну штуку.
@@ -80,10 +80,27 @@ fn full(land: Biome) -> &'static [(Item, u32)] {
 /// Гостинцы котёнку со звезды: угощение, свет и брёвна, из которых выйдут и ступеньки, и крыша. По прилёте
 /// они ждут в сундуке у котолёта.
 const TREATS: [(Item, u32); 3] = [(Item::LOG, 12), (Item::LAMP, 2), (Item::APPLE, 4)];
+/// Гостинцы в новый мир: по яблоку каждому из семёрки.
+const GIFTS: [(Item, u32); 1] = [(Item::APPLE, 7)];
 
-pub(super) fn treats(here: Fruits) -> Vec<(Item, u32)> {
-    let treats = TREATS.map(|(item, count)| (here.local(item), count));
-    treats.to_vec()
+/// Какие гостинцы везут туда. В края Мурры и к соседям — никаких.
+pub(super) fn treats(to: Port, here: Fruits) -> Vec<(Item, u32)> {
+    let list = match to {
+        Port::Star(_) => &TREATS[..],
+        Port::Cradle => &GIFTS,
+        Port::Land(_) | Port::World(_) => &[],
+    };
+    let list = list.iter();
+    list.map(|&(item, count)| (here.local(item), count))
+        .collect()
+}
+
+/// Они же стопками в трюме.
+pub(super) fn parcel(to: Port, here: Fruits) -> Vec<Stack> {
+    let treats = treats(to, here).into_iter();
+    treats
+        .map(|(item, count)| Stack::new(item, count))
+        .collect()
 }
 
 /// Список груза в край `to`. Собирают его здесь, поэтому плод, который тут не растёт, заменяет

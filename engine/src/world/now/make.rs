@@ -6,7 +6,7 @@ use crate::{
     catalog::Item,
     math::Vec2,
     words::{capital, small},
-    world::{GameWorld, Plant},
+    world::{harvest::waiting, GameWorld, Plant},
     worldgen::{Cell, PlantKind},
 };
 use alloc::{format, string::String, vec, vec::Vec};
@@ -113,6 +113,11 @@ impl GameWorld {
     /// делают лапками. `tail` — чем закончить строку, `keep` — как у [`Self::make_step`].
     pub(super) fn find(&self, card: Card, tail: &[String], keep: bool) -> Card {
         let item = card.icon;
+        if let Some(put) = self.light_card(item) {
+            return card.after(put);
+        } else if let Some(baked) = self.bake_card(&card, tail) {
+            return baked;
+        }
         let plant = self.source_plant(item);
         let left = card.need.saturating_sub(card.have);
         let step = match plant {
@@ -136,6 +141,11 @@ impl GameWorld {
         let Step { deed, aim, dark } = step;
         let mut words = match deed {
             Deed::Make(part, count) => {
+                // Сделанное не влезло в рюкзак и легло под лапы: сырьё на второе такое карточка собирать не зовёт.
+                let spilled = self.spilled(part).filter(|_| !self.bell_only);
+                if let Some(spilled) = spilled {
+                    return card.after(spilled);
+                }
                 card.make = Some(part);
                 let name = self.catalog.item_name(part).to_lowercase();
                 vec![if part == item {
@@ -150,8 +160,9 @@ impl GameWorld {
                 need,
                 chest,
             } => {
-                if let Some(lost) = self.spilled(raw) {
-                    return card.after(lost);
+                let first = self.spilled(raw).or_else(|| self.light_card(raw));
+                if let Some(first) = first {
+                    return card.after(first);
                 }
                 let mut words = vec![format!("{} {have}/{need}", self.catalog.item_name(raw))];
                 let how = match chest {
@@ -182,6 +193,9 @@ impl GameWorld {
 
     /// Как добыть вещь: на растении, в жиле, лапками.
     fn source_words(&self, item: Item, plant: Option<usize>) -> String {
+        if let Some((words, _)) = self.treeless().filter(|_| item == Item::LOG) {
+            return words.into();
+        }
         if item == Item::LOG && self.is_grove_far(plant) {
             return "Деревья далеко · посади семечко".into();
         }
@@ -204,6 +218,9 @@ impl GameWorld {
             hint.into()
         } else if vein(item).is_some() {
             capital(&self.ore_words(item))
+        } else if let Some(unripe) = self.unripe_plant(item) {
+            let waits = waiting(self.plants[unripe].kind);
+            format!("{} · Подожди рядом", capital(waits))
         } else {
             capital(&self.catalog.how_to_get(item, &known))
         }
@@ -213,8 +230,10 @@ impl GameWorld {
     fn source_at(&self, item: Item, plant: Option<usize>) -> Option<Vec2> {
         if item == Item::SPORE_FIBER {
             return self.near_bed().map(|bed| self.bed_words(bed).1);
+        } else if let Some((_, at)) = self.treeless().filter(|_| item == Item::LOG) {
+            return at;
         }
-        match plant {
+        match plant.or_else(|| self.unripe_plant(item)) {
             Some(plant) => Some(trunk(&self.plants[plant])),
             None => self.ore_at(item),
         }
@@ -222,15 +241,17 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ РАСТЕНИЯ
 
-    /// Ближайшее по дороге растение, которое подходит.
+    /// Ближайшее по дороге растение, которое подходит. В сад соседей по ярмарке карточка не зовёт: там ничего не отдадут, а
+    /// в Godot она звала.
     fn near_plant(&self, fits: impl Fn(usize, &Plant) -> bool) -> Option<usize> {
         let here = self.here();
         let steps = |plant: &Plant| {
             let (x, y) = plant.stands();
             self.land.way_steps(here, Cell { x, y })
         };
+        let ours = |plant: &Plant| self.bell_only || self.orchard_of(plant).is_none();
         let all = self.plants.iter().enumerate();
-        let grown = all.filter(|(_, plant)| plant.is_grown(self.clock.seconds));
+        let grown = all.filter(|(_, plant)| plant.is_grown(self.clock.seconds) && ours(plant));
         let fits = grown.filter(|&(i, plant)| fits(i, plant));
         let near = fits.map(|(i, plant)| (i, steps(plant)));
         near.min_by_key(|&(_, steps)| steps).map(|(i, _)| i)
@@ -243,17 +264,68 @@ impl GameWorld {
         self.near_plant(|i, plant| plant.kind.is_tree() && !plant.anchor && Some(i) != own)
     }
 
+    /// Деревья, которые дадут брёвна, когда подрастут, и те, что уже выросли.
+    fn trees(&self) -> impl Iterator<Item = &Plant> {
+        let own = self.yard_apple;
+        let all = self.plants.iter().enumerate();
+        let all = all.filter(move |&(i, plant)| plant.alive && !plant.anchor && Some(i) != own);
+        let all = all
+            .map(|(_, plant)| plant)
+            .filter(|plant| logs(plant.kind) > 0);
+        all.filter(|plant| self.orchard_of(plant).is_none())
+    }
+
+    /// Рубить нечего: слова об этом и росток, у которого ждать. `None` — деревья есть. В Адском и Костяном краю их считаные,
+    /// и в Godot карточка без стрелки звала рубить дерево, которого нет.
+    pub(super) fn treeless(&self) -> Option<(&'static str, Option<Vec2>)> {
+        if self.bell_only || self.near_tree().is_some() {
+            return None;
+        }
+        let here = self.hero.position;
+        let far = |plant: &&Plant| plant.root.distance_squared_to(here);
+        let young = self.trees().min_by(|a, b| far(a).total_cmp(&far(b)));
+        Some(match young {
+            Some(plant) => ("Дерево ещё растёт · Подожди рядом", Some(trunk(plant))),
+            None if self.has_tree_seed() => ("Деревьев не осталось · Посади семечко", None),
+            None => ("Деревьев не осталось · Новые взойдут на рассвете", None),
+        })
+    }
+
+    /// Хватит ли в этом краю брёвен ещё на столько, если сперва отложить на склад и груз.
+    pub(super) fn spares_logs(&self, count: u32) -> bool {
+        let voyage = &self.voyage;
+        let board = match voyage.board {
+            None => self.input(Item::STORAGE, Item::LOG),
+            Some(_) => 0,
+        };
+        let cargo = voyage.cargo.iter().filter(|line| line.item == Item::LOG);
+        let cargo: u32 = cargo.map(|line| line.short()).sum();
+        let standing: u32 = self.trees().map(|plant| logs(plant.kind)).sum();
+        self.bell_only || self.bag.count_of(Item::LOG) + standing >= count + board + cargo
+    }
+
     /// Растение, с которого берут вещь: брёвна — с любого дерева, плоды — где они созрели,
     /// семечко — с того, что рубят.
     pub(super) fn source_plant(&self, item: Item) -> Option<usize> {
         if item == Item::LOG {
             return self.near_tree();
         }
+        // Колосок и шишка — и плод, и семечко: в Godot стрелка вела и к незрелым, рубить их.
+        let is_picked = !self.bell_only && PlantKind::bears(item);
         self.near_plant(|_, plant| {
             let breed = plant.kind.breed();
             let ripe = breed.fruit == item && plant.fruit > 0;
-            ripe || breed.seed == item && !plant.anchor
+            ripe || !is_picked && breed.seed == item && !plant.anchor
         })
+    }
+
+    /// Всё обобрано, а новое ещё зреет: ближнее растение, которое его даст. В Godot стрелка пропадала, и карточка звала
+    /// срезать колоски, которых нет.
+    fn unripe_plant(&self, item: Item) -> Option<usize> {
+        if self.bell_only || self.source_plant(item).is_some() {
+            return None;
+        }
+        self.near_plant(|_, plant| plant.kind.breed().fruit == item)
     }
 
     /// Растёт ли в этом краю то, с чего берут вещь. Спелое ли, не спрашиваем: обобранный куст
@@ -283,9 +355,14 @@ impl GameWorld {
             let (x, y) = self.plants[tree].stands();
             self.land.way_steps(self.here(), Cell { x, y }) <= FAR
         });
+        !near && self.has_tree_seed()
+    }
+
+    /// В рюкзаке лежит семечко дерева.
+    fn has_tree_seed(&self) -> bool {
         let slots = self.bag.slots.iter().filter(|slot| !slot.is_empty());
         let mut kinds = slots.filter_map(|slot| PlantKind::from_seed(slot.item));
-        !near && kinds.any(|kind| logs(kind) > 0)
+        kinds.any(|kind| logs(kind) > 0)
     }
 }
 
