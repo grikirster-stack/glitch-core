@@ -8,7 +8,7 @@
 > translation of [the Russian one](../privacy.md): change them together.
 
 <!--/заготовка-->
-Version of 30 December 2026, translated from the Russian version of the same date.
+Version of 31 December 2026, translated from the Russian version of the same date.
 
 This page explains in plain words what data the game has, where it is kept and who it goes to.
 Everything said here has been checked against the game's code: the code is open, so you can check
@@ -44,6 +44,16 @@ it too — see the table at the end.
 
 All of this is erased together with the game or its data. It goes nowhere except in the cases
 below.
+
+"Found a bug?" in "Mur-Glitch on Rust" doesn't keep the report and doesn't send it anywhere. When you press it, the game
+puts on the clipboard its version, the phone model, the screen and the language, the frame rate, the land and the day of the
+world, where the hero is and how it feels, the game's latest messages and a note about its crash. There is no nickname, world
+name or address in it, and when you play with friends there are no messages either. Who to send the report to is up to you.
+
+"Read aloud" in "Mur-Glitch on Rust" — only if it was turned on. The game passes the words of the story on the screen to the
+voice that is already on the device: the phone's text-to-speech, or the voice of Windows or Linux. It doesn't read your
+friends' chat, doesn't record the voice and doesn't send these words to the internet itself. Which voice speaks is chosen in
+the device's settings.
 
 ## What goes to the internet
 
@@ -162,5 +172,7 @@ page has the same table, and the test compares them.
 | A retelling has only the line's own words | `tools/server/moderator.py` (`retell`), `scripts/core/cat_retell.gd` (`fix`) |
 | Moderator records and reports — 30 days | `tools/server/moderator.py` (`prune_journal`); the world also erases reports and its own decision log — `scripts/net/chat_watch.gd` (`prune_old`) |
 | Playtest recording — a file on the device | `scripts/core/playtest_log.gd`, diary — `scripts/core/play_diary.gd`; in the Rust game — `engine/client/src/record.rs` (`keep_diary`, `show_records`), the words — `engine/src/world/playtest.rs` |
+| The "Found a bug?" report — text on the clipboard, without a nickname and addresses | `engine/client/src/problem.rs` (`report`), `engine/client/src/lib.rs` (`ask_report`), the world and the hero — `engine/client/src/scene/bag/pause.rs` (`problem_lines`) |
 | Session diary — a file on the server, no chat and no uid, `--diary=off` turns it off | `scripts/net/server_diary.gd`; on the Rust server — `engine/server/src/diary.rs`, the fields — `engine/src/world/playtest/session.rs` |
 | The game schedules notifications itself on the device, and only when calls are on | `scripts/core/phone_calls.gd` (`leaving`), `scripts/core/phone_switch.gd` (`set_on`); in the Rust game — `engine/client/src/calls.rs` (`plan_call`, `switch_calls`) |
+| Only the game's words are read aloud, not the chat, and the device's own voice says them | `engine/client/src/scene/aloud.rs` (`words_around`, `read_leaf`), `engine/client/src/narrator.rs` (`Order`), on a phone — `engine/client/android/Episode.java` (`narrate`) |
