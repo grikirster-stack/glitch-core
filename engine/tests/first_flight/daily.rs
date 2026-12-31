@@ -2,7 +2,7 @@
 use crate::newbie::{Newbie, DEEDS, PLAYER};
 use mur_glitch_core::{
     body::{cell_of, center},
-    catalog::balance::PLAY_CYCLE,
+    catalog::balance::{DUSK_START, PLAY_CYCLE},
     daily::{Date, Goal, TASKS},
     hero::Keys,
     world::{Card, GameWorld, Input, STEP},
@@ -55,7 +55,7 @@ impl Newbie {
             self.come(cell, 0);
             self.live(1.);
         } else if begins(&["Рассей тень"]) {
-            self.world.hero.teleport(at.offset(-20., 0.));
+            self.world.hero.teleport(at.offset(-40., 0.));
             self.hands(at, true, false, STEP);
             self.live(0.4);
         } else if begins(&["Добудь руду"]) && self.is_solid(cell) {
@@ -90,6 +90,11 @@ impl Newbie {
             return false;
         }
         true
+    }
+
+    fn is_day_done(&self) -> bool {
+        let line = self.world.daily_line().expect("у мира дня есть задание");
+        line.starts_with("Задание дня выполнено")
     }
 
     /// Выкопать под собой несколько клеток — по-настоящему, лапами.
@@ -148,8 +153,7 @@ fn live_day(date: Date, pace: f64) -> Day {
     let from = newbie.world.clock.seconds;
     newbie.pain = 0.;
     for deeds in 0..DEEDS {
-        let line = newbie.world.daily_line().expect("у мира дня есть задание");
-        if line.starts_with("Задание дня выполнено") {
+        if newbie.is_day_done() {
             return Day {
                 goal,
                 deeds,
@@ -236,4 +240,39 @@ fn many_days_are_done_by_the_card() {
     }
     let stuck = told.iter().filter(|(_, day)| day.is_none());
     assert_eq!(stuck.count(), 0);
+}
+
+/// В первые ночи по всему миру бродит одна тень. Задание дня зовёт их само: котик, который весь день простоял у лагеря,
+/// рассеивает пять за одну ночь, и сил у него хватает.
+#[test]
+fn five_shades_come_to_the_camp_in_the_first_night() {
+    let shades = |date: &Date| date.task().goal == Goal::Shades;
+    for date in days().filter(shades).take(14) {
+        let world = GameWorld::of_day(date, PLAYER);
+        let mut newbie = Newbie::of(world, date.number(), 0.);
+        (newbie.is_brave, newbie.is_mortal) = (true, true);
+        newbie.world.clock.time = DUSK_START;
+        while newbie.world.clock.day == 1 && !newbie.is_day_done() {
+            let card = newbie.look();
+            if !newbie.obey_day(&card) {
+                newbie.live(1.);
+            }
+        }
+        let title = date.title();
+        assert!(
+            newbie.is_day_done(),
+            "{title}: {:?}",
+            newbie.world.daily_line()
+        );
+        println!(
+            "{title}: {:?}, здоровья было не меньше {}",
+            date.land(),
+            newbie.least_hp
+        );
+        assert!(
+            newbie.least_hp > 20.,
+            "{title}: здоровья {}",
+            newbie.least_hp
+        );
+    }
 }
