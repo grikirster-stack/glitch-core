@@ -366,13 +366,16 @@ impl Kitten {
 }
 
 impl GameWorld {
-    /// Раз в смену решает, чей малыш сегодня на крыше (`Game._tick_kitten`). Днём, со второй смены.
+    /// Раз в смену решает, чей малыш сегодня на крыше (`Game._tick_kitten`). Днём, со второй смены, а когда его ждёт
+    /// задание дня — с первой: в Godot малыша искали весь день, а он был дома.
     pub(super) fn call_kitten(&mut self) {
         let day = self.clock.day;
         if self.kitten.is_some() || self.kitten_day == Some(day) || self.clock.is_night() {
             return;
         }
-        if day < KITTEN_FROM_DAY.into() || self.is_workshop() || self.is_hosted() {
+        let is_early = day < KITTEN_FROM_DAY.into();
+        let is_wanted = !self.bell_only && self.awaits(Goal::Kitten);
+        if is_early && !is_wanted || self.is_workshop() || self.is_hosted() {
             return;
         }
         self.kitten = self.pick_kitten();
@@ -415,6 +418,12 @@ impl GameWorld {
     pub(super) fn move_kitten(&mut self) {
         let kitten = self.kitten.take();
         self.kitten = kitten.and_then(|mut kitten| kitten.step(self).then_some(kitten));
+    }
+
+    /// Где хозяин ждёт малыша этой смены.
+    pub(super) fn kitten_home(&self) -> Option<Vec2> {
+        let owner = self.kitten.as_ref()?.pet().owner;
+        Some(self.villagers.get(owner)?.home)
     }
 
     /// Котик, чей ход, донёс малыша до хозяина. Наград нет, остаются счёт и строка в хронике.
