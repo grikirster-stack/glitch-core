@@ -347,7 +347,7 @@ impl GameWorld {
     fn cradle_sighting(&self) -> Sighting {
         let to = Port::Cradle;
         let story = if to == self.harbour() {
-            "Мы здесь! У всего вокруг есть имя, и его дали вы."
+            "Мы здесь! Имена всему вокруг — твои."
         } else if self.echo.song.visited {
             "Там растёт твой цветок, а семёрка и котёнок ждут в гости."
         } else {

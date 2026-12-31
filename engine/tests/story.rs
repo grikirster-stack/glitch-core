@@ -1,6 +1,7 @@
-//! История «Отзовись!» целиком: от первого стука снизу до семечка в новом мире. Котик делает только то, о чём
-//! просит карточка «Сейчас», и ходит туда, куда она ведёт. Замолчит она раньше времени, попросит невозможного или
-//! поведёт не туда — дальше ему не пройти. Сами сцены проверяют tests/knock.rs, echo.rs, letter_goal.rs и seven.rs.
+//! История «Отзовись!» целиком: от первого стука снизу до семечка в новом мире и полёта туда. Котик делает только то,
+//! о чём просит карточка «Сейчас», и ходит туда, куда она ведёт. Замолчит она раньше времени, попросит невозможного или
+//! поведёт не туда — дальше ему не пройти. Сами сцены проверяют tests/knock.rs, echo.rs, letter_goal.rs, seven.rs и
+//! cradle.rs.
 use mur_glitch_core::{
     body::{cell_of, center},
     catalog::{
@@ -8,6 +9,7 @@ use mur_glitch_core::{
         Item, Machine, Tile,
     },
     chat::Mode,
+    cradle::toy,
     echo::song::{Shape, SCALE},
     godot::Variant,
     inventory::Stack,
@@ -19,7 +21,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Input, KnockStage, Memo,
-        Outcome, Park, Player, StoryStep, Turn, Work, STEP,
+        Outcome, Park, Player, Port, StoryStep, Turn, Work, STEP,
     },
     worldgen::Cell,
     yard,
@@ -39,12 +41,13 @@ const MINUTE: f64 = 61.;
 /// Молчит она столько дней подряд — звать ей больше некуда.
 const SILENCE: usize = 2;
 /// О чём бывают дела истории. Письма карточка отмечает конвертом.
-const TITLES: [&str; 5] = [
+const TITLES: [&str; 6] = [
     "Кто стучит?",
     "Кто там, в озере?",
     "Голоса за озером",
     "Кто отзовётся?",
     "Точка сбора",
+    "Новый мир",
 ];
 /// Не дальше стольких клеток от ростка карточка показывает место горелке.
 const BURNER: i32 = 3;
@@ -377,10 +380,15 @@ impl Walk {
             {
                 self.come(at);
                 self.tap();
-                let answer = self.world.fulfil(Command::PlantMeetingSeed(SCALE[0]));
-                assert_eq!(answer, Outcome::Is(true), "линза показывает дорогу");
+                self.use_lens();
                 self.live(STEP);
             }
+            "Возьми гостинцы с собой" => self.unpack(at),
+            "Поздоровайся с семёркой" => {
+                self.come(at);
+                self.press(at);
+            }
+            "Дай имя месту" => self.name_isle(cell(at)),
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
                 let chest = self.world.buildings[chest].chest.as_mut().unwrap();
@@ -406,6 +414,58 @@ impl Walk {
             self.live(0.4);
         }
         self.live(7.);
+    }
+
+    /// В линзе сперва сажают семечко у семёрки, а когда оно уже растёт — выбирают курс в новый мир.
+    fn use_lens(&mut self) {
+        if self.world.echo.song.gift == 0 {
+            let answer = self.world.fulfil(Command::PlantMeetingSeed(SCALE[0]));
+            assert_eq!(answer, Outcome::Is(true), "линза показывает дорогу");
+        } else {
+            let _ = self.world.set_course(Port::Cradle);
+            assert_eq!(self.world.course(), Some(Port::Cradle));
+        }
+    }
+
+    /// Забрать гостинцы из сундука у котолёта.
+    fn unpack(&mut self, at: Vec2) {
+        let chest = self.world.building_at(cell(at)).unwrap();
+        let chest = self.world.buildings[chest].chest.as_mut().unwrap();
+        let slots = chest.slots.iter_mut();
+        let apples = slots.filter(|slot| slot.item == Item::APPLE);
+        let count = apples.map(|slot| std::mem::replace(slot, Stack::EMPTY).count);
+        let count = count.sum();
+        assert_eq!(count, 7, "по яблоку каждому");
+        self.give(Item::APPLE, count);
+    }
+
+    /// Сложить на камне имя из трёх кубиков и подождать, пока место вырастет. Первый слог у каждого места свой.
+    fn name_isle(&mut self, stone: Cell) {
+        let cradle = self.world.cradle.as_ref().unwrap();
+        let named = cradle.places().iter().filter(|place| !place.notes.is_empty());
+        let first = 13 - named.count();
+        for (right, seat) in (0..3).zip([first, first - 1, first - 2]) {
+            let slot = Cell {
+                x: stone.x + right,
+                ..stone
+            };
+            let beside = center((stone.x + 4, stone.y));
+            self.world.hero.teleport(beside.offset(0., -3.));
+            self.live(0.1);
+            self.take(toy(seat));
+            let hands = Hands {
+                at: center((slot.x, slot.y)),
+                place: true,
+                ..Hands::default()
+            };
+            let input = Input {
+                hands,
+                ..Input::default()
+            };
+            self.act(input, STEP);
+            self.live(STEP);
+        }
+        self.live(8.);
     }
 
     /// Карточка ведёт к терминалу или к лиане по дороге к нему.
@@ -662,10 +722,16 @@ impl Walk {
         self.world.favors[0].level = 3;
         self.world.favors[1].level = 2;
         self.live(0.5);
+        self.depart(to.into());
+        self.world.clock.time = MORNING;
+    }
+
+    /// Бак полон, груз в трюме: сесть в котолёт и долететь.
+    fn depart(&mut self, to: Port) {
         let _ = self.world.set_course(to);
-        assert_eq!(self.world.destination(), Some(to));
+        assert_eq!(self.world.course(), Some(to));
         let rocket = self.world.voyage.rocket.as_mut().unwrap();
-        (rocket.fuel, rocket.hold) = (1., Some(to.into()));
+        (rocket.fuel, rocket.hold) = (1., Some(to));
         let Cell { x, y } = rocket.cell;
         let me = self.who;
         for who in (0..self.world.players()).chain([me]) {
@@ -685,8 +751,7 @@ impl Walk {
         } else {
             self.live(990. * STEP);
         }
-        assert_eq!(self.world.land.biome, to);
-        self.world.clock.time = MORNING;
+        assert_eq!(self.world.harbour(), to);
     }
 
     /// Середина полёта: сервер переносит котика в тот край, куда он летит. Что нашли в прежнем, там уже знают.
@@ -720,6 +785,28 @@ impl Walk {
         }
         self.fly(Biome::Meadow);
         self.follow();
+    }
+
+    /// Слетать туда, где растёт семечко. Карточка просит взять гостинцы, поздороваться с семёркой и дать имена обоим
+    /// местам, у которых их нет, а потом молчит: котик сам решает, что строить.
+    fn settle_new_world(&mut self) {
+        assert_eq!(self.world.course(), Some(Port::Cradle), "курс выбран в линзе");
+        self.go_out();
+        self.depart(Port::Cradle);
+        self.follow();
+        let cradle = self.world.cradle.as_ref().unwrap();
+        let places = cradle.places();
+        assert!(places.iter().all(|place| !place.notes.is_empty()), "{places:?}");
+        assert!(self.world.now(false).is_none());
+        assert_eq!(self.world.story_page()[0].count, Some((9, 9)));
+        assert_eq!(self.world.bag.count_of(Item::APPLE), 0, "семёрка угощена");
+        // Во вселенной посадка случается, пока котика ещё несут, и здесь её не видно.
+        let steps = [StoryStep::CradleName, StoryStep::CradleVisit];
+        let steps = &steps[..2 - usize::from(self.world.is_universe)];
+        assert!(steps.iter().all(|step| self.steps.contains(step)));
+        self.depart(Biome::Meadow.into());
+        assert!((0..7).all(|seat| self.world.bag.count_of(toy(seat)) == 0));
+        assert!(self.world.echo.song.visited);
     }
 
     /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере с одним
@@ -772,6 +859,7 @@ fn the_card_leads_to_the_new_world_in_one_sitting() {
     walk.prepare();
     walk.collect(&Biome::ALL[1..]);
     walk.finish();
+    walk.settle_new_world();
 }
 
 /// Друг в чужом мире доходит по своей карточке туда же.
@@ -811,6 +899,7 @@ fn the_card_leads_through_the_lands_of_a_universe() {
     walk.collect(&Biome::ALL[1..]);
     walk.finish();
     assert_eq!(walk.lands.len(), Biome::ALL.len() - 1);
+    walk.settle_new_world();
 }
 
 /// Сервер держит другой край, и в Мурград оттуда не попасть. Письма всё равно прилетают.

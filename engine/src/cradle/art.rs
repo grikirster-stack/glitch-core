@@ -28,6 +28,8 @@ const DASH: Rgba = Rgba::rgb(1.0, 0.95, 0.8);
 /// Штрихи на стороне клетки: откуда начинаются и какой длины.
 const DASHES: [f64; 2] = [2.0, 10.0];
 const LONG: f32 = 4.0;
+/// Рядов в рисунке места не больше.
+const ROWS: usize = 16;
 
 /// Котик на поляне.
 #[derive(Clone, Copy, Debug)]
@@ -133,12 +135,23 @@ fn breath(time: f64, is_calm: bool) -> f64 {
     }
 }
 
-/// Чего ещё нет: контур места, которому не дали имени. `shown` — на сколько рядов оно уже выросло снизу.
+/// Чего ещё нет: контур места, которому не дали имени.
 pub fn draw_outline(canvas: &mut Canvas, isle: &Isle, time: f64, is_calm: bool) {
     let light = DASH.alpha(breath(time, is_calm));
-    let above = |cell: &Cell| cell.y <= isle.cell.y;
-    let holds = |cell: Cell| above(&cell) && isle.bricks().any(|(other, _)| other == cell);
-    for (cell, _) in isle.bricks().filter(|(cell, _)| above(cell)) {
+    let above = || isle.bricks().map(|(cell, _)| cell).filter(|cell| cell.y <= isle.cell.y);
+    // Ряд рисунка — число, клетка в нём — бит: соседей у каждой клетки спрашивают четыре раза в каждом кадре.
+    let area = isle.area();
+    let spot = |cell: Cell| {
+        let (row, column) = (cell.y - area.y, cell.x - area.x);
+        let fits = (0..ROWS as i32).contains(&row) && (0..32).contains(&column);
+        fits.then(|| (row as usize, 1_u32 << column))
+    };
+    let mut rows = [0_u32; ROWS];
+    for (row, bit) in above().filter_map(spot) {
+        rows[row] |= bit;
+    }
+    let holds = |cell| spot(cell).is_some_and(|(row, bit)| rows[row] & bit != 0);
+    for cell in above() {
         let at = corner(cell);
         canvas.rect(
             Rect::new(at.x, at.y, TILE as f32, TILE as f32),

@@ -206,7 +206,8 @@ impl World {
         for y in grass..self.top(hole) {
             self.set(hole, y, AIR);
         }
-        self.hang(hole, grass, self.top(hole));
+        self.hang(hole, y - 1, self.top(hole));
+        self.raise_post(&isle);
         for (slot, &color) in isle.slots().iter().zip(notes) {
             self.set(slot.x, slot.y, crate::cradle::cube(color).0);
         }
@@ -223,6 +224,22 @@ impl World {
                 None => self.backs.push((Cell { x, y }, PLANK_BACK)),
             }
         }
+    }
+
+    /// Деревце у края: на его листве держится лиана, поэтому его не раскопать.
+    fn raise_post(&mut self, isle: &Isle) {
+        let (y, trunk) = (isle.cell.y, isle.column(HOLE - 1, 1));
+        self.set(trunk, y, TREE);
+        self.set(trunk, y - 1, TREE);
+        let crown = isle.column(HOLE - 1, 3);
+        for x in crown..crown + 3 {
+            self.set(x, y - 2, FOLIAGE);
+        }
+        let top = isle.column(HOLE - 1, 2);
+        for x in top..top + 2 {
+            self.set(x, y - 3, FOLIAGE);
+        }
+        self.protect(crown, y - 3, 3, 4);
     }
 
     /// Камень под именем не раскопать, а когда имя прочитано — и само имя.
@@ -288,8 +305,10 @@ mod tests {
                 assert!(y + h <= land.top(isle.cell.x) + 2, "{at}");
                 let hole = isle.hole();
                 let liana = land.lianas.iter().find(|liana| liana.top.x == hole).unwrap();
-                assert_eq!((liana.top.y, liana.top.y + liana.len), (grass, land.top(hole)));
-                let is_clear = (grass..land.top(hole)).all(|y| land.tile(hole, y) == AIR);
+                let ends = (liana.top.y, liana.top.y + liana.len);
+                assert_eq!(ends, (isle.cell.y - 1, land.top(hole)));
+                assert_eq!(land.tile(hole, liana.top.y - 1), FOLIAGE, "{at}: лиане не на чем висеть");
+                let is_clear = (ends.0..ends.1).all(|y| land.tile(hole, y) == AIR);
                 assert!(is_clear, "{at}: лиана во что-то упёрлась");
             }
             // Над котолётом небо, а на поляне ровно.

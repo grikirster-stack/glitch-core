@@ -429,7 +429,7 @@ impl GameWorld {
     pub(super) fn settle_quirk(&mut self) {
         let quirk = self.star_name().map(Name::quirk);
         self.clock.held = quirk.and_then(Quirk::sun).or(self.cradle_sun());
-        self.each_cat(Self::tune);
+        self.each_cat(Self::settle_in);
     }
 
     /// Навыки и подарки вместе с правилами мира и причудой звезды.

@@ -1122,9 +1122,9 @@ impl Scene {
         }
     }
 
-    /// В мастерской карта своя и видна целиком.
+    /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет.
     fn is_foggy(&self) -> bool {
-        !self.world.clock.pace.is_workshop()
+        !self.world.clock.pace.is_workshop() && !self.world.is_cradle()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.

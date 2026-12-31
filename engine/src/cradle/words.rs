@@ -31,7 +31,7 @@ pub const NO_ROOM: &str = "У меня для тебя кубик, а рюкза
 pub fn points(place: &Word, is_right: bool) -> String {
     let side = if is_right { "справа" } else { "слева" };
     let (shape, name) = (place.shape.name().to_lowercase(), title(&place.notes));
-    format!("Вон там, {side}, — {shape} «{name}»! Залезай по лиане и послушай, как поёт.")
+    format!("Вон там, {side}, — {shape} «{name}»! Залезай по лиане: там поёт каждый кубик.")
 }
 
 /// Что вспоминает каждый из семёрки, по порядку гаммы: звонарь, лекарь, рудокоп, мастер, летун, вожак, фонарщик. О том же
@@ -60,8 +60,8 @@ pub const COMPLETE: [&str; 3] = [
 
 /// Место прочитали, и оно растёт.
 pub fn grows(place: &Word) -> String {
-    let (shape, name) = (place.shape.name(), title(&place.notes));
-    format!("«{name}»! Имя прочитано — и растёт {}!", shape.to_lowercase())
+    let (shape, name) = (place.shape.name().to_lowercase(), title(&place.notes));
+    format!("Имя прочитано: {shape} «{name}»! Смотри, как тут всё растёт!")
 }
 
 /// Такое имя тут уже носят.

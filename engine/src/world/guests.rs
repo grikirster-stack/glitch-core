@@ -109,7 +109,7 @@ impl GameWorld {
             home::change_marks(&mut world.entry, known.as_ref());
             world.welcome = world.welcome_back();
             // Причуда звезды осталась там, где звезда.
-            world.tune();
+            world.settle_in();
             world.open_guest_purse();
             world.return_to_yard();
         });
@@ -182,7 +182,7 @@ impl GameWorld {
             self.prepare_workshop();
         }
         if self.is_beyond() {
-            self.tune();
+            self.settle_in();
         }
         self.open_guest_purse();
         self.return_to_yard();

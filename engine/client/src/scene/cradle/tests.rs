@@ -15,7 +15,9 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     paws::Hands,
     terrain::Biome,
-    world::{GameWorld, Guide, Input, KnockStage, Player, Port, SightSpot, VoyageEvent},
+    world::{
+        GameWorld, Guide, Hitch, Input, KnockStage, Player, Port, SightSpot, VoyageEvent,
+    },
     worldgen::Cell,
 };
 
@@ -223,6 +225,8 @@ fn chapter_lines() -> Vec<String> {
     look(&world);
     lines.push(told);
     lines.extend(events);
+    lines.push(Hitch::Empty(Port::Cradle).words(&world));
+    lines.push(world.flight_words());
 
     // Там: карточка на каждом шаге и блоки в рюкзаке.
     let mut world = landed(PLAYER);
@@ -254,6 +258,12 @@ fn chapter_lines() -> Vec<String> {
             "Котолёт → «Новый мир»",
             "[E] — красная кнопка: летим в новый мир!",
             "Летим в новый мир…",
+            "Рейс в новый мир! Кто в кабине — летит. 10… 9… 8…",
+            "Котолёт полетит в новый мир, если собрать груз. Поставь доску склада и сундуки рядом!",
+            "Это пусть останется: копай чуть в стороне!",
+            "всегда утро",
+            "E - послушать",
+            "Он на карте полётов: выбери его в котолёте",
             "Строй что хочешь",
             "Блоки тут не кончаются, а котолёт готов домой в любую минуту",
         ]

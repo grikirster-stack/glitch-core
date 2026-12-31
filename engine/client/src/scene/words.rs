@@ -80,10 +80,11 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     })
 }
 
-/// Время суток (`Game.phase_name`). На иных звёздах солнце не двигается.
+/// Время суток (`Game.phase_name`). На иных звёздах и в новом мире солнце не двигается.
 pub(super) fn hour(clock: &Clock) -> &'static str {
     match clock.sun() {
         _ if clock.held.is_some() && clock.is_night() => "всегда ночь",
+        ..0.3 if clock.held.is_some() => "всегда утро",
         _ if clock.held.is_some() => "всегда день",
         _ if clock.is_night() => "ночь",
         _ if clock.is_dusk() => "сумерки",
@@ -92,6 +93,9 @@ pub(super) fn hour(clock: &Clock) -> &'static str {
         _ => "вечер",
     }
 }
+
+/// В новом мире не раскопать ни поляну, ни имена, ни деревца с лианами.
+pub(super) const KEPT: &str = "Это пусть останется: копай чуть в стороне!";
 
 /// Почему у лап ничего не вышло.
 pub(super) fn refusal(why: Refusal) -> &'static str {

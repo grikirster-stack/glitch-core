@@ -106,6 +106,15 @@ impl Trip {
         }
     }
 
+    fn walk(&mut self, keys: Keys, seconds: f64) {
+        for _ in 0..(seconds / STEP).round() as usize {
+            self.play(Input {
+                keys,
+                ..Input::default()
+            });
+        }
+    }
+
     fn press(&mut self) {
         let hands = Hands {
             at: self.world.hero.position,
@@ -490,6 +499,61 @@ fn a_cube_sings_when_it_is_stepped_on() {
     assert!((dings[0] - 1.498).abs() < 0.01, "{dings:?}");
 }
 
+/// Рюкзак полон, а кубикам место есть: в новом мире он открыт весь. Дома лишние ячейки снова заперты.
+#[test]
+fn a_full_bag_still_has_room_for_the_cubes() {
+    let mut trip = Trip::new();
+    let open = trip.world.bag.open();
+    assert!(open < 30);
+    for slot in &mut trip.world.bag.slots[..open] {
+        *slot = Stack::new(Item::STONE, 5);
+    }
+    trip.fly();
+    assert_eq!(trip.world.bag.open(), 36);
+    for seat in 0..7 {
+        trip.meet(Host::Seat(seat as u8));
+        trip.press();
+        assert_eq!(trip.world.bag.count_of(toy(seat)), 1);
+    }
+    let mut trip = trip.reopened();
+    assert_eq!(trip.world.bag.open(), 36);
+    trip.fly();
+    assert_eq!(trip.world.bag.open(), open);
+    assert_eq!(trip.world.bag.count_of(Item::STONE), 5 * open as u32);
+}
+
+/// По лиане залезают с травы прямо на островок: справа и слева от поляны.
+#[test]
+fn a_liana_leads_from_the_grass_to_the_isle() {
+    let mut trip = Trip::landed();
+    for i in [0, 1, 2, 5] {
+        let isle = trip.world.land.isles[i];
+        let ground = above(&trip.world, isle.hole());
+        trip.stand(ground);
+        let up = Keys {
+            up: true,
+            ..Keys::default()
+        };
+        trip.walk(up, 6.);
+        let feet = trip.world.hero.position.y + 11.;
+        let grass = (isle.cell.y + 1) as f32 * 16.;
+        assert!(feet < grass + 2., "островок {i}: {feet} ниже травы {grass}");
+        // С лианы сходят к камню с именем.
+        let way = if isle.hole() < isle.cell.x { 1. } else { -1. };
+        let aside = Keys {
+            left: way < 0.,
+            right: way > 0.,
+            jump: true,
+            ..Keys::default()
+        };
+        trip.walk(aside, 0.4);
+        trip.live(1.);
+        let shift = (trip.world.hero.position.x - center((isle.hole(), 0)).x) * way as f32;
+        assert!(shift > 8., "островок {i}: {shift}");
+        assert!(trip.world.hero.position.y + 11. < grass + 2., "островок {i}");
+    }
+}
+
 #[test]
 fn a_fall_from_the_highest_isle_is_soft() {
     let mut trip = Trip::landed();
@@ -499,6 +563,20 @@ fn a_fall_from_the_highest_isle_is_soft() {
     trip.world.hero.teleport(center((edge.x, edge.y)));
     trip.live(3.);
     assert_eq!(trip.world.hero.hp, hp);
-    let keys = Keys::default();
-    trip.play(Input { keys, ..Input::default() });
+}
+
+/// Цветок поёт все имена подряд, от ближнего островка к дальнему.
+#[test]
+fn the_flower_sings_every_name() {
+    let mut trip = Trip::landed();
+    trip.meet(Host::Flower);
+    let words = |world: &GameWorld| world.host_at_hand().map(|(who, _)| who);
+    assert_eq!(words(&trip.world), Some(Host::Flower));
+    trip.heard.clear();
+    trip.press();
+    trip.live(12.);
+    let dings = trip.heard.iter().filter(|(sound, _)| *sound == Sound::KnockDing);
+    let song = whole_song();
+    let notes = song.words.iter().map(|word| word.notes.len()).sum::<usize>();
+    assert_eq!(dings.count(), notes + usize::from(song.beats));
 }

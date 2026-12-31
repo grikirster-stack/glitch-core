@@ -43,6 +43,8 @@ const READS: f64 = 1.1;
 const GROWS: f64 = 0.22;
 /// Насколько быстрее тут копают.
 const DIG: f64 = 2.5;
+/// На столько клеток вглубь земли видно карту.
+const SHOWN: usize = 4;
 /// Утро, которое не кончается.
 const DAWN: f64 = 0.27;
 /// Сколько секунд расходится круг от кубика, который спел.
@@ -241,6 +243,12 @@ impl GameWorld {
         let land = World::planned(plan, self.home, seed, Biome::Meadow, Some(Place::Surface));
         let mut next = Self::start(land, player);
         next.cradle = Some(Cradle::new(places));
+        // Тумана тут нет: островки и поляна сразу есть и на карте.
+        for (x, &grass) in next.land.surface.iter().enumerate() {
+            for y in 0..usize::from(grass) + SHOWN {
+                next.explored[y * WIDTH + x] = 1;
+            }
+        }
         next
     }
 
@@ -329,8 +337,9 @@ impl GameWorld {
         let (Some((who, at)), Some(cradle)) = (self.host_near(), &self.cradle) else {
             return;
         };
+        // Кубик ждёт каждого, даже если с соседом по игре только что говорили.
         let speaks = cradle.speech.as_ref().is_some_and(|(other, _)| *other == who);
-        if speaks && cradle.age < SKIP {
+        if speaks && cradle.age < SKIP && !self.holds_gift() {
             return;
         }
         let line = match who {

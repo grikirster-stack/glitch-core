@@ -656,6 +656,10 @@ impl Scene {
                     add(world.foreign_pond_words(Cell { x, y }));
                     None
                 }
+                paws::Event::Refused {
+                    why: paws::Refusal::Guarded,
+                    ..
+                } if world.is_cradle() => Some(words::KEPT),
                 paws::Event::Refused { why, .. } => {
                     let has_flask = world.bag.selected_stack().item == Item::FLASK;
                     Some(if has_flask {
