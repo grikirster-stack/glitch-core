@@ -34,6 +34,8 @@ const ARRIVES: f64 = 0.3;
 const SETTLE: f64 = 0.8;
 /// Раз в столько дней театр приходит со старой сказкой.
 const WEEK: i64 = 7;
+/// О сказке попросили, а досмотрели — балаганчик складывают, когда рядом нет никого и его уже не видно.
+const PACKS: f64 = 480.0;
 /// Шаги представления: гости собираются, Тим объявляет сказку, семь строчек, «ещё!» и конец.
 const OPENS: usize = 1;
 const FIRST: usize = 2;
@@ -43,6 +45,12 @@ const END: usize = MORE + 1;
 const ENCORE: &str = "Ура! А ещё раз расскажете?";
 const THE_END: &str = "Конец! А в небе ещё много звёзд, и каждая стучит по-своему.";
 const PURRS: &str = "Земля тихонько мурлычет: сказка понравилась и Мурре. Она улыбается во сне!";
+/// Почему старую сказку сейчас не покажут.
+const IS_ON: &str = "Сказка уже идёт! Садись и смотри.";
+const NEW_FIRST: &str = "Тим и Кир приготовили новую сказку. Сперва посмотри её!";
+const CALL_FIRST: &str = "Гудит рупор: звонит друг со звезды! Сперва ответь ему.";
+const GUEST_FIRST: &str = "У тебя гость! Погуляй с ним до сумерек, а сказку покажут потом.";
+pub const REPLAY_HITCHES: [&str; 4] = [IS_ON, NEW_FIRST, CALL_FIRST, GUEST_FIRST];
 
 /// Театр одной игры. Летит с котиком вместе со звёздами.
 #[derive(Clone, Debug, Default, State)]
@@ -58,6 +66,9 @@ pub struct Theater {
     /// Сколько секунд гости здесь и сколько назад они хлопали.
     age: f64,
     cheer: f64,
+    /// В какой день старую сказку попросили у доски улик. Весь день она не занимает: ушли котики — и на месте снова
+    /// антенна.
+    asked: Option<i64>,
 }
 
 /// Представление, которое сейчас идёт.
@@ -119,6 +130,12 @@ impl Theater {
     pub(super) fn leave(&mut self) {
         self.play = None;
         self.seats.clear();
+    }
+
+    /// Балаганчик сложили: на его месте антенна.
+    pub(super) fn pack(&mut self) {
+        self.leave();
+        self.asked = None;
     }
 
     fn words(&self, step: usize) -> Option<(Speaker, &'static str)> {
@@ -188,10 +205,35 @@ impl GameWorld {
             return Some(theater.seen as usize);
         }
         let today = self.clock.day;
-        if theater.day == today {
+        if theater.asked == Some(today) || theater.day == today {
             return Some(theater.round);
         }
         (today % WEEK == 0).then(|| (today / WEEK) as usize % told)
+    }
+
+    /// Что мешает показать ещё раз сказку, которую уже видели. `None` — можно просить.
+    pub fn replay_hitch(&self) -> Option<&'static str> {
+        if self.afar.theater.is_on() {
+            Some(IS_ON)
+        } else if self.has_premiere() {
+            Some(NEW_FIRST)
+        } else if self.horn_calls() {
+            Some(CALL_FIRST)
+        } else {
+            self.afar.horn.is_busy().then_some(GUEST_FIRST)
+        }
+    }
+
+    /// Попросили с доски улик показать эту сказку ещё раз: антенну накрывают балаганчиком, и слетаются те самые семеро.
+    pub(super) fn replay_tale(&mut self, round: usize) -> bool {
+        let is_seen = (round as i64) < self.afar.theater.seen;
+        let is_free = is_seen && self.hears_stars() && self.replay_hitch().is_none();
+        let Some(site) = self.aerial.site.filter(|_| is_free) else {
+            return false;
+        };
+        self.open_theater(site, round);
+        self.afar.theater.asked = Some(self.clock.day);
+        true
     }
 
     /// Что на сцене. `None` — театра сегодня нет.
@@ -267,8 +309,10 @@ impl GameWorld {
         let was = theater.age;
         theater.age += STEP;
         theater.cheer += STEP;
-        let is_first = theater.day != self.clock.day;
         let Some(play) = &mut theater.play else {
+            let today = self.clock.day;
+            theater.asked = theater.asked.filter(|&day| day == today && gap < PACKS);
+            let is_first = theater.day != today && theater.asked.is_none();
             // Пока звонит колокольчик или поёт семёрка, слушают и они.
             let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
             let calls = is_first || self.has_premiere();
@@ -368,8 +412,12 @@ impl GameWorld {
         let today = self.clock.day;
         let theater = &mut self.afar.theater;
         let round = theater.round;
-        (theater.cheer, theater.day) = (0.0, today);
-        self.afar.horn.rest_after(today);
+        theater.cheer = 0.0;
+        // О старой сказке просят когда угодно, и из-за неё друзья звонить не перестанут.
+        if is_new || theater.asked.is_none() {
+            theater.day = today;
+            self.afar.horn.rest_after(today);
+        }
         self.hear_from(site.root(), Sound::KnockPurr, -4.0, 0.8);
         let song = self.bell_song();
         if !song.is_empty() && !self.knock.is_ringing() {

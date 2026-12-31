@@ -437,7 +437,7 @@ impl GameWorld {
         self.echo.follow(&mut old.echo, self.blooms > 0);
         self.echo.song.visited |= self.is_cradle();
         self.afar = take(&mut old.afar);
-        self.afar.theater.leave();
+        self.afar.theater.pack();
         self.afar.horn.hush();
 
         // Счёт склянок и реплик и случай у игры тоже одни.

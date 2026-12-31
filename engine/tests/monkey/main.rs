@@ -374,7 +374,7 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
 fn noise(dice: &mut Dice) -> Command {
     loop {
         let bytes: Vec<u8> = (0..64).map(|_| dice.roll(256) as u8).collect();
-        let bytes = [&[dice.roll(40) as u8], &bytes[..]].concat();
+        let bytes = [&[dice.roll(64) as u8], &bytes[..]].concat();
         if let Some(command) = Command::read(&mut &bytes[..]) {
             return command;
         }

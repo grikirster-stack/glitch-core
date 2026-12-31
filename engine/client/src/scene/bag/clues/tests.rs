@@ -1,7 +1,11 @@
 //! Доска улик глазами игрока: клавиши, палец и геймпад, слова на всех языках и кадры для глаз. Когда на доску вешают
 //! снимок, проверяет ядро: tests/clues.rs.
 use super::*;
-use crate::{scene::Trip, tr::Lang, worlds, Action, Button};
+use crate::{
+    scene::{knock::tests::whole_song, Trip},
+    tr::Lang,
+    worlds, Action, Button,
+};
 use mur_glitch_core::{
     aerial::{case_talks, FIRST_GUESS, STAR_CASES},
     afar::{tales::TALES, Name},
@@ -9,7 +13,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     lore::{Page, PARTS},
     terrain::Biome,
-    world::{Deed, GameWorld, KnockStage},
+    world::{Deed, GameWorld, KnockStage, REPLAY_HITCHES},
 };
 
 const LANGUAGES: [&str; 6] = ["ru", "en", "es", "pt", "id", "tr"];
@@ -37,6 +41,9 @@ fn board(
     let mut world = GameWorld::new(31337, Biome::Meadow, player);
     world.clock.time = 0.4;
     world.knock.stage = KnockStage::Done;
+    if friends > 0 {
+        world.echo.song = whole_song();
+    }
     let mut data = world.save();
     let mut aerial = Variant::Nil;
     aerial.set("played", 1);
@@ -51,6 +58,10 @@ fn board(
         let names = (0..friends).map(|friend| friend * 47 % Name::COUNT);
         afar.set("friends", Variant::from_iter(names));
         afar.set("tales", shown);
+        // Сегодня никто не звонит: у доски не отвлекают.
+        let mut horn = Variant::Nil;
+        horn.set("next", 99);
+        afar.set("horn", horn);
     }
     let game = data.get_mut("game").unwrap();
     game.set("aerial", aerial);
@@ -193,6 +204,44 @@ fn the_arrows_turn_from_case_to_case() {
     }
 }
 
+/// Дело закрыто — на снимке со сцены горит кнопка: нажал, и сказку показывают тут же, рядом с доской. А когда нельзя, на
+/// месте строчки друга написано и прочитано вслух, почему.
+#[test]
+fn the_snapshot_brings_the_tale_back() {
+    let replays = |trip: &mut Trip| {
+        let scene = trip.scene();
+        let spots = scene.clue_spots(scene.clues.as_ref().expect("окно открыто"));
+        spots.iter().any(|(spot, _)| *spot == Spot::Replay)
+    };
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = tales(&format!("clues-replay-{home:?}"), home, "ru", 9, 1);
+        trip.press(Action::Use);
+        trip.live(0.1);
+        assert!(!replays(&mut trip), "второе дело ещё открыто");
+        tap(&mut trip, |sheet| sheet.back);
+        assert!(replays(&mut trip));
+        tap(&mut trip, |sheet| sheet.proof(0));
+        trip.live(0.2);
+        let scene = trip.scene();
+        assert!(!scene.has_window() && scene.world.afar.theater.is_on());
+        assert_eq!(scene.world.theater_round(), Some(0));
+
+        trip.read_aloud();
+        trip.scene().open_clues();
+        tap(&mut trip, |sheet| sheet.back);
+        trip.listen();
+        tap(&mut trip, |sheet| sheet.proof(0));
+        let words = [REPLAY, REPLAY_HITCHES[0]];
+        assert_eq!(trip.scene().clue_words(), words);
+        let heard = trip.listen().into_iter().map(|speech| speech.text);
+        assert_eq!(heard.collect::<Vec<_>>(), words);
+        tap(&mut trip, |sheet| sheet.photo(1, 3));
+        assert_eq!(trip.scene().clue_words()[1], TALES[0].lines[3]);
+        tap(&mut trip, |sheet| sheet.back);
+        assert!(!replays(&mut trip), "у писем показывать нечего");
+    }
+}
+
 /// Крестовиной добираются до любого места каждого дела: до портрета, стрелки, письма и крестика.
 #[test]
 fn the_pad_reaches_every_spot() {
@@ -238,7 +287,7 @@ fn every_word_is_translated_and_fits() {
     let guesses = CLUES.iter().map(|clue| clue.guess).chain([FIRST_GUESS]);
     let hunches = STAR_CASES.iter().flat_map(|case| [case.guess, case.answer]);
     let facts = CLUES.iter().map(|clue| clue.fact).chain([MISSING, WAITS]);
-    let heads = [NAME, SOLVED, GUESSES, GUESS, READ, "E - доска улик"];
+    let heads = [NAME, SOLVED, GUESSES, GUESS, READ, REPLAY, "E - доска улик"];
     let talks = case_talks().flat_map(|talk| talk.iter());
     let words = talks.map(|line| line.words);
     let words = words
@@ -246,6 +295,7 @@ fn every_word_is_translated_and_fits() {
         .chain(hunches.clone())
         .chain(facts.clone())
         .chain(UNTOLD)
+        .chain(REPLAY_HITCHES)
         .chain(heads);
     for code in LANGUAGES {
         let lang = Lang::from_code(code);
@@ -283,6 +333,9 @@ fn every_word_is_translated_and_fits() {
                 whole(["«Мур-мур-мур»", line], 1);
             }
             whole(UNTOLD, 1);
+            for hitch in REPLAY_HITCHES {
+                whole([REPLAY, hitch], 1);
+            }
             let line = 7 * sheet.big + 4;
             for tale in &TALES {
                 let question = lang.text(tale.title);
@@ -303,8 +356,11 @@ fn every_word_is_translated_and_fits() {
                 assert!(text::width(words, sheet.big) <= room, "{code}: {words}");
             }
         }
-        for way in ["ЛКМ по снимку - что узнали.", "ЛКМ по другу - его строчка."]
-        {
+        for way in [
+            "ЛКМ по снимку - что узнали.",
+            "ЛКМ по другу - его строчка.",
+            "ЛКМ по снимку - сказка ещё раз.",
+        ] {
             let way = lang.shown(&format!("{way} E - закрыть")).into_owned();
             let (_, rows) = text::settle(&way, 1, (DESK.note.2, 18));
             assert_eq!(rows.join(" "), way, "{code}");
@@ -323,6 +379,11 @@ fn everything_stays_inside_the_window() {
                 assert!(frame.encloses(photo.rect()));
                 let mut others = photos[..i].iter();
                 assert!(others.all(|other| !other.rect().intersects(photo.rect())));
+            }
+            if let Some(round) = page.checked_sub(1) {
+                let proof = sheet.proof(round).rect();
+                assert!(frame.encloses(proof));
+                assert!(photos.iter().all(|photo| !photo.rect().intersects(proof)));
             }
         }
         let Area(x, y, wide, tall) = sheet.guesses;

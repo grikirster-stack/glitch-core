@@ -139,6 +139,8 @@ pub enum Command {
     SingToPal(Name),
     /// На часах игрока наступил этот год.
     NewYear(i64),
+    /// Показать ещё раз сказку этого хоровода: о ней просят у доски улик.
+    ReplayTale(u16),
 }
 
 impl Command {
@@ -266,6 +268,7 @@ impl GameWorld {
             Command::NameStar(name) => Outcome::Is(self.name_star(name)),
             Command::SingToPal(name) => Outcome::Is(self.sing_to_pal(name)),
             Command::NewYear(year) => Outcome::Is(self.call_new_year(year)),
+            Command::ReplayTale(round) => Outcome::Is(self.replay_tale(round.into())),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

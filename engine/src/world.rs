@@ -199,7 +199,7 @@ pub use ski::{Best, Records, Run};
 pub use spell::Spell;
 pub use star::Star;
 pub use statue::{Statue, StatueReply};
-pub use theater::{Playbill, Speaker, Spectator, Theater};
+pub use theater::{Playbill, Speaker, Spectator, Theater, REPLAY_HITCHES};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
