@@ -103,6 +103,13 @@ impl GameWorld {
         }
     }
 
+    /// Который раз она потянулась, если радисты об этом ещё не говорили. Пока земля качается, они молчат.
+    pub(super) fn stretch_news(&self) -> Option<i64> {
+        let count = self.tally(COUNT);
+        let is_new = self.murra.stretch.is_none() && self.aerial.has_missed_stretch(count);
+        is_new.then_some(count)
+    }
+
     /// Утро, срок вышел, вокруг спокойно и тихо, а увидеть есть кому.
     fn is_stretch_time(&self) -> bool {
         let is_morning = MORNING.contains(&self.clock.until_night());

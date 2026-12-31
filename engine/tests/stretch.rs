@@ -1,6 +1,7 @@
 //! Мурра потягивается во сне: с какого утра, как часто, что об этом говорят и чему она не мешает. Волну на экране проверяет
 //! клиент: scene/stretch/tests.rs.
 use mur_glitch_core::{
+    aerial::{Voice, MURRA_TALKS},
     body::center,
     godot::Variant,
     inventory::Stack,
@@ -163,6 +164,40 @@ fn the_first_time_is_the_morning_after_the_last_letter() {
     assert_eq!(land.count, 0, "не сразу");
     assert!(land.morning());
     assert_eq!(land.told(), 1);
+}
+
+/// Радисты говорят о каждом таком утре один раз: дождутся, пока земля уляжется, и начинают сами. Дальше — о своём.
+#[test]
+fn the_radists_talk_about_it_once() {
+    let land = Land::new(Biome::Meadow, &ALL);
+    let mut data = land.world.save();
+    let mut aerial = Variant::Nil;
+    aerial.set("played", 1);
+    aerial.set("case", 2);
+    aerial.set("pins", Variant::from_iter(ALL.map(i64::from)));
+    data.get_mut("game").unwrap().set("aerial", aerial);
+    let mut land = Land::open(data);
+    land.live(1.);
+    let kir = land.world.aerial.site.unwrap().seat(Voice::Kir);
+
+    let firsts = MURRA_TALKS.map(|talk| talk[0].words);
+    let mut heard = Vec::new();
+    for _ in 0..9 {
+        land.world.clock.day += 1;
+        land.world.clock.time = MORNING;
+        land.world.hero.teleport(kir.offset(12., -1.));
+        for _ in 0..90 * 60 {
+            land.play(Input::default());
+            let line = land.world.aerial.line().map(|(line, _)| line.words);
+            if let Some(line) = line.filter(|line| firsts.contains(line)) {
+                assert!(land.world.murra.stretch.is_none(), "сперва пусть уляжется");
+                if heard.last() != Some(&line) {
+                    heard.push(line);
+                }
+            }
+        }
+    }
+    assert_eq!((land.count, heard), (3, firsts.to_vec()));
 }
 
 /// Не будит, не мешает и не потягивается при пустом зале: котик спит, ушёл в шахту или отошёл от компьютера — она подождёт.
