@@ -20,6 +20,7 @@ use crate::{
     worldgen::{Area, Cell},
 };
 use alloc::{format, string::String, vec::Vec};
+pub(super) use friends::{Farm, Nicks};
 use lapse::Lapse;
 pub use lapse::FARM_TERM;
 
@@ -108,8 +109,9 @@ impl Padlock {
 pub(super) struct Owners {
     /// О чём уже сказано.
     told: Vec<Told>,
-    /// Хозяева и друзья, с которыми они делят хозяйство.
-    friends: Vec<(i64, Vec<i64>)>,
+    /// Хозяева и друзья, с которыми они делят хозяйство, и как их всех зовут в остальных краях.
+    farms: Vec<Farm>,
+    nicks: Nicks,
     lapse: Lapse,
 }
 
@@ -174,11 +176,21 @@ impl GameWorld {
         uid > 0 && (uid == owner || self.is_farm_friend(owner, uid))
     }
 
-    /// Как зовут котика с этим номером: он играет или его рюкзак ждёт в файле мира. Пусто — не знаем.
+    /// Как зовут котика с этим номером: он играет, его рюкзак ждёт в файле мира или он знаком другому краю. Пусто — не
+    /// знаем.
     pub fn nick_by(&self, uid: i64) -> &str {
-        match self.seat_of(uid) {
+        let known = match self.seat_of(uid) {
             Some(who) => self.nick_of(who),
             None => self.parked_nick(uid),
+        };
+        let far = || match self.far_friend(uid) {
+            Some(friend) => &friend.nick,
+            None => self.owners.nicks.get(&uid).map_or("", String::as_str),
+        };
+        if known.is_empty() {
+            far()
+        } else {
+            known
         }
     }
 

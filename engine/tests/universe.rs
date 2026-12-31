@@ -21,6 +21,8 @@ use mur_glitch_core::{
 
 #[path = "universe/cradle.rs"]
 mod cradle;
+#[path = "universe/farms.rs"]
+mod farms;
 #[path = "universe/stars.rs"]
 mod stars;
 
