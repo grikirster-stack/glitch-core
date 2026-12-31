@@ -190,11 +190,14 @@ fn the_first_one_the_world_does_not_know_is_its_owner() {
     assert!(world.has_only_kit() && world.awaits_settler());
     world.part(PROBE);
 
+    world.share_turn();
     let mut twin = GameWorld::from_snapshot(&world.snapshot()).unwrap();
     for world in [&mut world, &mut twin] {
         enter(world, MURA, "Мурка");
+        world.share_turn();
     }
     assert!(world.snapshot() == twin.snapshot(), "у гостей всё то же");
+    world.pass_turn(world.seat_of(MURA).unwrap());
     assert_eq!(world.bag.slots[2], Stack::new(Item::COPPER_ORE, 33));
     assert_eq!(world.hero.position, world.spawn.offset(-160., -40.));
     assert_eq!((world.hero.hp, world.uid), (41., MURA));
