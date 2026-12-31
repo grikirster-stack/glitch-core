@@ -151,6 +151,7 @@ const WM_SETFOCUS: u32 = 7;
 const WM_KILLFOCUS: u32 = 8;
 const WM_PAINT: u32 = 15;
 const WM_CLOSE: u32 = 16;
+const WM_GETMINMAXINFO: u32 = 0x24;
 const WM_KEYDOWN: u32 = 0x100;
 const WM_KEYUP: u32 = 0x101;
 const WM_CHAR: u32 = 0x102;
@@ -168,6 +169,7 @@ const WM_DROPFILES: u32 = 0x233;
 const FOCUS_CHANGED: u32 = 0x8001;
 const CAPTURE_LOST: u32 = 0x8002;
 const CLOSE_REQUESTED: u32 = 0x8003;
+const OVERLAPPED: u32 = 0x00cf0000;
 
 // Процедура окна может вызываться также при перемещении и растягивании окна.
 // Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
@@ -206,6 +208,17 @@ unsafe fn client_size(window: Handle) -> Rect {
     let mut r = Rect::default();
     GetClientRect(window, &mut r);
     r
+}
+
+/// Размер окна вместе с рамкой и заголовком, если внутри нужно столько точек.
+fn window_size((wide, tall): (i32, i32)) -> Option<(i32, i32)> {
+    let mut r = Rect {
+        right: wide,
+        bottom: tall,
+        ..Rect::default()
+    };
+    let is_known = unsafe { AdjustWindowRect(&mut r, OVERLAPPED, 0) } != 0;
+    is_known.then_some((r.right - r.left, r.bottom - r.top))
 }
 
 /// Где в окне нарисован кадр.
@@ -276,6 +289,14 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
         }
         WM_CAPTURECHANGED => {
             PostMessageW(window, CAPTURE_LOST, 0, 0);
+        }
+        // Меньше обычного кадра окно не бывает: меню обрезалось бы по краям.
+        WM_GETMINMAXINFO => {
+            if let Some(least) = window_size((WIDTH as i32, HEIGHT as i32)) {
+                // MINMAXINFO — пять точек, четвёртая из них — наименьший размер окна.
+                let limits = lp as *mut [[i32; 2]; 5];
+                (*limits)[3] = [least.0, least.1];
+            }
         }
         _ => return DefWindowProcW(window, msg, wp, lp),
     }
@@ -601,20 +622,15 @@ pub fn window(client: &mut Client, hidden: bool, place: Option<&Place>) -> io::R
             menu: null_mut(),
             name: class.as_ptr(),
         };
-        const OVERLAPPED: u32 = 0x00cf0000;
         let size = View::fit(
             (GetSystemMetrics(0) - 32).clamp(WIDTH as i32, 2 * WIDTH as i32),
             (GetSystemMetrics(1) - 100).clamp(HEIGHT as i32, 2 * HEIGHT as i32),
             (WIDTH, HEIGHT),
         );
-        let mut r = Rect {
-            right: size.w,
-            bottom: size.h,
-            ..Rect::default()
-        };
-        if RegisterClassW(&wc) == 0 || AdjustWindowRect(&mut r, OVERLAPPED, 0) == 0 {
+        let size = window_size((size.w, size.h)).filter(|_| RegisterClassW(&wc) != 0);
+        let Some((wide_outside, tall_outside)) = size else {
             return Err(io::Error::last_os_error());
-        }
+        };
         let window = CreateWindowExW(
             0,
             class.as_ptr(),
@@ -622,8 +638,8 @@ pub fn window(client: &mut Client, hidden: bool, place: Option<&Place>) -> io::R
             OVERLAPPED,
             i32::MIN,
             0,
-            r.right - r.left,
-            r.bottom - r.top,
+            wide_outside,
+            tall_outside,
             null_mut(),
             null_mut(),
             instance,
