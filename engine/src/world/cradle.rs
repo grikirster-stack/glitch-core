@@ -653,7 +653,7 @@ impl GameWorld {
         let source = center((here.x, here.y)).offset(aside, 0.0);
         let words = words::taken(&place, laid);
         cradle.chant = Chant::new(place.notes, place.shape, source, false);
-        self.tell_all(&words);
+        self.recite_all(&words);
     }
 
     /// Выросло последнее место без имени: поёт весь новый мир.
@@ -666,7 +666,7 @@ impl GameWorld {
         }
         let at = center((isle.cell.x, isle.cell.y));
         cradle.chant = Chant::new(cradle.whole_song(), Shape::Grove, at, false);
-        self.tell_all(words::WHOLE);
+        self.recite_all(words::WHOLE);
     }
 
     /// Следующий ряд места, у которого появилось имя. Где стоит котик, там подождём, пока он отойдёт.

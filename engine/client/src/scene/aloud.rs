@@ -313,7 +313,11 @@ impl Scene {
     pub(super) fn recite(&mut self, text: &str, rank: Option<Rank>) {
         if let Some(rank) = rank.filter(|_| self.aloud.is_on) {
             let text = text.into();
-            self.aloud.lines.push(Line { rank, text, tone: 0 });
+            self.aloud.lines.push(Line {
+                rank,
+                text,
+                tone: 0,
+            });
         }
     }
 
@@ -515,7 +519,8 @@ mod tests {
     fn the_story_and_the_answers_are_read_from_the_feed() {
         let mut scene = listener();
         scene.world.recited = vec!["Снизу кто-то стучит!".into()];
-        for words in ["Снизу кто-то стучит!", "Пушок взял 5 бутербродов"] {
+        for words in ["Снизу кто-то стучит!", "Пушок взял 5 бутербродов"]
+        {
             scene.say(words);
         }
         let tale = told(&mut scene, Rank::Tale);

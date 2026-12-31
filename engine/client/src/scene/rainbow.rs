@@ -25,7 +25,7 @@ impl Scene {
     pub(super) fn hear_core(&mut self) {
         for event in self.world.rainbow.events.clone() {
             self.touched = true;
-            self.say_aloud(words::event(event), None, Some(Rank::Tale));
+            self.say_aloud(&words::event(event), None, Some(Rank::Tale));
         }
     }
 
