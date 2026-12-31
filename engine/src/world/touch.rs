@@ -587,7 +587,7 @@ impl GameWorld {
             (_, Work::Ember(_)) if held == Item::COAL && away >= REACH => {
                 return (away <= REPAIR_REACH).then_some(Deed::Load);
             }
-            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.land.biome) > 0 => {
+            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.fruits()) > 0 => {
                 return (away <= REPAIR_REACH).then_some(Deed::Load);
             }
             (_, Work::Pharos(pharos)) if held == Item::LENS && !pharos.lens => Deed::Use,
@@ -922,7 +922,10 @@ impl GameWorld {
                 return None;
             }
             (Deed::Launch, _) => {
-                if self.rainbow.hold.is_none() && self.rainbow.next_arc().is_some() {
+                if self.song_at().is_some() {
+                    key.used = true;
+                    return None;
+                } else if self.rainbow.hold.is_none() && self.rainbow.next_arc().is_some() {
                     key.used = true;
                     return fresh.then_some(Reply::Dim);
                 }
@@ -1185,16 +1188,22 @@ impl GameWorld {
         )
     }
 
-    /// В пустую топку котик сам достаёт уголь из рюкзака, что бы ни держал в лапе. Нет угля — говорит, что топливо
+    /// Чем котик растопит пустую горелку сам: углём, а в главе — топливом, которого ждёт следующая дуга.
+    pub fn kindling(&self) -> Item {
+        self.arc_fuel().unwrap_or(Item::COAL)
+    }
+
+    /// В пустую топку котик сам достаёт топливо из рюкзака, что бы ни держал в лапе. Нет его — говорит, что топливо
     /// кончилось: выключать там нечего. В Godot и в пустой топке щёлкает рубильник.
     fn feed_from_bag(&mut self, i: usize) -> Reply {
         let cell = self.buildings[i].cell;
-        let coal = Stack::new(Item::COAL, self.bag.count_of(Item::COAL));
-        let taken = self.fire_up(i, coal);
+        let item = self.kindling();
+        let fuel = Stack::new(item, self.bag.count_of(item));
+        let taken = self.fire_up(i, fuel);
         if taken == 0 {
             return Reply::Status(cell);
         }
-        self.bag.remove(Item::COAL, taken);
+        self.bag.remove(item, taken);
         self.hear_at(cell, Sound::Craft, -12.0, 1.0);
         Reply::Loaded(cell)
     }
@@ -1209,14 +1218,17 @@ impl GameWorld {
     }
 
     /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
-    /// в рюкзак, а то, что уже горело, пропадает.
+    /// в рюкзак, а то, что уже горело, пропадает. В главе лапа занята стеной или зеркалом, которые только что понадобились:
+    /// и с ними горелку включают, а у ядра, где крутят цвета, — и выключают.
     fn stoke(&mut self, i: usize, held: Stack) -> Reply {
+        let (is_story, tunes_arcs) = (self.is_story(), self.tunes_arcs());
         let building = &mut self.buildings[i];
         let cell = building.cell;
         let Work::Burner(burner) = &mut building.work else {
             return Reply::Foreign(cell);
         };
-        if held.is_empty() {
+        let any_paw = tunes_arcs || is_story && !burner.enabled;
+        if held.is_empty() || any_paw && !burner.burns(held.item) {
             burner.enabled = !burner.enabled;
             self.beams.mark_dirty();
             self.feed(i, Stack::EMPTY);

@@ -9,11 +9,12 @@ use super::*;
 use crate::{
     scene::{paint::Gallery, tests::terrace, Press},
     screen::{Frame, Screen},
-    Action, App, Button as PadButton, Gamepad,
+    worlds, Action, App, Button as PadButton, Gamepad,
 };
 use mur_glitch_core::{
     skills::Skills,
-    world::{GiftNews, Pace},
+    terrain::Biome,
+    world::{GameWorld, GiftNews, Pace},
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -219,6 +220,48 @@ fn settings_are_obeyed_at_once_and_remembered() {
     player.scene().resume();
     player.app.pause().unwrap();
     assert_eq!(player.page(), Some(Page::Menu));
+}
+
+/// С клавиатурой котик перешагивает сам, как и на телефоне: новая игра начинается между фонарём и терминалом, и ни A,
+/// ни D иначе никуда бы не вели. Не нравится — «Ступеньки: кнопкой».
+#[test]
+fn a_cat_on_the_keys_steps_over_the_lanterns() {
+    let mut player = Player::start("steps", Device::Keys);
+    let cat = worlds::player(&player.app.profile, Device::Keys);
+    let world = GameWorld::new(31337, Biome::Meadow, cat);
+    let start = world.hero.position;
+    player.app.begin(world, None);
+    let taught = "A и D — идти, пробел — прыжок, E — действие";
+    let mut said = player.scene().notes.notes().iter();
+    assert!(said.any(|note| note.original() == taught));
+
+    let walk = |player: &mut Player, way: Action| {
+        player.scene().world.hero.teleport(start);
+        player.live(2);
+        player.app.key(way, true);
+        player.live(12);
+        player.app.key(way, false);
+        (player.scene().world.hero.position.x() - start.x()).abs()
+    };
+    for way in [Action::Left, Action::Right] {
+        let away = walk(&mut player, way);
+        assert!(away > 100., "{way:?}: {away}");
+    }
+    player.press(Action::Close);
+    player.click("Настройки");
+    player.click("Ступеньки: сам");
+    player.press(Action::Close);
+    player.click("Управление");
+    let words = player.scene().pause_sheet().words;
+    assert!(!words.iter().any(|word| word.1 == help::STEPS_UP));
+    player.press(Action::Close);
+    player.press(Action::Close);
+    assert_eq!(player.page(), None);
+    for way in [Action::Left, Action::Right] {
+        let away = walk(&mut player, way);
+        assert!(away < 20., "{way:?}: {away}");
+    }
+    assert!(!App::open(&player.dir).unwrap().profile.auto_step);
 }
 
 #[test]

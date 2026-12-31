@@ -20,6 +20,7 @@ use std::{
 /// Больше файл не читаем: в нём одна строка на игрока.
 const BANS_BYTES: u64 = 1 << 20;
 
+#[derive(Clone)]
 pub struct Bans {
     path: PathBuf,
     key: [u64; 2],

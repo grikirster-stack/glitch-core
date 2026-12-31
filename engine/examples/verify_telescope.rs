@@ -56,6 +56,7 @@ fn main() {
             },
             is_calm: calm == 1,
             star: None,
+            specks: [None; 8],
             shot,
         };
         canvas.clear();

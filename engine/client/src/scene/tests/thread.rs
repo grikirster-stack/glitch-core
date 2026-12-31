@@ -1,5 +1,5 @@
 use super::*;
-use mur_glitch_core::world::petal;
+use mur_glitch_core::world::{petal, Card};
 use std::{
     fs,
     path::PathBuf,
@@ -81,6 +81,26 @@ fn thread_uses_two_fresh_presses_at_any_distance_but_first_turns_the_machine() {
         .notes()
         .iter()
         .any(|n| n.original().starts_with("Вшить в нашивку")));
+}
+
+/// С лепестком в лапе котик ходит к озеру и ищет, кто стучит. Пока на нитку лепестков мало, плашка повторяет совет
+/// карточки, а «у тебя 4» говорит, когда больше не о чем. Хватает — это уже дело, и оно первое.
+#[test]
+fn a_few_petals_do_not_hide_the_advice_of_the_card() {
+    let mut scene = petals();
+    let says = |scene: &mut Scene, advice: Option<&str>| {
+        let card = scene.world.now(false).unwrap();
+        scene.now.card = advice.map(|detail| Card {
+            detail: detail.into(),
+            ..card
+        });
+        scene.plate().unwrap().1.join(" ")
+    };
+    let more = std::mem::take(&mut scene.world.bag.slots[13]);
+    assert_eq!(says(&mut scene, Some("Иди к озеру")), "Иди к озеру");
+    assert!(says(&mut scene, None).contains("у тебя 4"));
+    scene.world.bag.slots[13] = more;
+    assert!(says(&mut scene, Some("Иди к озеру")).starts_with("ПКМ"));
 }
 
 #[test]

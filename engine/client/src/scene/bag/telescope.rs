@@ -32,7 +32,12 @@ use mur_glitch_core::{
     math::Vec2,
     room::Fixture,
     sound::{Cue, Sound},
-    telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
+    telescope::{
+        answer::Gate,
+        in_choir,
+        stars::{near, Near},
+        Choir, Falls, Lens, News, Telescope, View,
+    },
     world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP},
 };
 
@@ -40,8 +45,11 @@ use mur_glitch_core::{
 const TOLD: f64 = 4.;
 const NEWS: f64 = 6.;
 const HUSH: f64 = 6.5;
-/// Звезда в линзе стучит раз в столько секунд.
+/// Звезда в линзе стучит раз в столько секунд: та, на которую смотрят, — тихо, а та, что ждёт имени рядом с Муррой, —
+/// ещё тише.
 const KNOCKS: f64 = 2.6;
+const CLOSE: f32 = -18.;
+const ASIDE: f32 = -25.;
 
 const NOTE: u32 = 0xffc773;
 /// Небо под линзой, ночное и дневное: полосы самой линзы у края оставляют щёлки.
@@ -220,8 +228,16 @@ impl Lookout {
 
     fn view(&self, world: &GameWorld) -> View {
         let mut view = world.view(self.chosen, self.time, self.falls.shot());
+        let light = self.knock.as_ref().map_or(0., Chime::star);
+        let is_close = view.star.is_some();
+        for speck in view.specks.iter_mut().flatten() {
+            let is_nameless = speck.star.color == 0;
+            if speck.is_chosen || is_nameless && !is_close {
+                speck.star.light = light;
+            }
+        }
         if let Some(star) = &mut view.star {
-            star.light = self.knock.as_ref().map_or(0., Chime::star);
+            star.light = light;
         }
         view
     }
@@ -231,10 +247,13 @@ impl Lookout {
         (self.knock, self.rest) = (None, 0.4);
     }
 
-    /// Звезда, на которую смотрят, стучит своим ритмом: её слышно тихо-тихо.
+    /// Звезда, на которую смотрят, стучит своим ритмом: её слышно тихо-тихо. А пока смотрят на Мурру, рядом с ней
+    /// мигает и стучит та, что ждёт имени.
     fn listen(&mut self, world: &GameWorld) -> Option<Cue> {
-        let SightSpot::Star(name) = self.chosen else {
-            return None;
+        let (name, volume) = match self.chosen {
+            SightSpot::Star(name) => (name, CLOSE),
+            SightSpot::Land(_) if world.can_name_star() => (None, ASIDE),
+            SightSpot::Land(_) => return None,
         };
         let Some(knock) = &mut self.knock else {
             self.rest -= STEP;
@@ -251,7 +270,7 @@ impl Lookout {
         Some(Cue {
             sound: Sound::KnockDing,
             at: None,
-            volume: -18.,
+            volume,
             pitch: (2. * hit.voice()).into(),
         })
     }
@@ -267,9 +286,38 @@ pub(in crate::scene) struct Heard {
     planted: bool,
     /// В этот визит уже услышали ответ снизу, следующее открытие линзы его не повторяет.
     heard_knocks: bool,
+    /// Рядом с Муррой звезда ждёт имени, и вокруг неё горят звёзды с именами.
+    nameless: bool,
+    named: bool,
 }
 
 impl Heard {
+    /// Звёзды вокруг Мурры: их можно коснуться. Пока линза смотрит на звезду, об этом молчат.
+    fn stars(&mut self, view: &View, guide: Guide) -> Option<String> {
+        if view.star.is_some() {
+            return None;
+        }
+        let mut stars = view.specks.iter().flatten();
+        let has_nameless = stars.any(|speck| speck.star.color == 0);
+        let has_named = view.specks.iter().flatten().any(|s| s.star.color != 0);
+        let words = if has_nameless && !std::mem::replace(&mut self.nameless, true) {
+            match guide {
+                Guide::Stargazer => {
+                    "Смотри, рядом с Муррой мигает звезда! У неё ещё нет имени. Нажми на неё!"
+                }
+                Guide::Computer => "Бип! Рядом с Муррой мигает звезда без имени. Нажми на неё!",
+            }
+        } else if has_named && !has_nameless && !std::mem::replace(&mut self.named, true) {
+            match guide {
+                Guide::Stargazer => "Звёзды с именами горят вокруг Мурры. Нажми на любую!",
+                Guide::Computer => "Бип! Звёзды с именами — вокруг Мурры. Нажми на любую!",
+            }
+        } else {
+            return None;
+        };
+        Some(words.into())
+    }
+
     /// Что переменилось на рисунке. Письма важнее огоньков, а сами огоньки видно только ночью.
     fn news(&mut self, view: &View, guide: Guide) -> Option<String> {
         let said = |stargazer: &str, computer: &str| {
@@ -372,7 +420,10 @@ impl Scene {
             sketch: Default::default(),
             portrait: Default::default(),
         };
-        if let Some(words) = self.heard.news(&lookout.view(world), guide) {
+        // Письма и огоньки — новости о Мурре: пока линза смотрит на звезду, они подождут.
+        let view = lookout.view(world);
+        let news = || self.heard.news(&view, guide);
+        if let Some(words) = view.star.is_none().then(news).flatten() {
             lookout.tell(words, NEWS);
             lookout.falls.hold(HUSH);
         }
@@ -424,6 +475,12 @@ impl Scene {
                 Guide::Computer => "Бип! Семь огоньков загорятся, как стемнеет. Я подожду с тобой.",
             };
             lookout.tell(words.into(), TOLD);
+        }
+        if is_night && lookout.told().is_none() {
+            if let Some(words) = self.heard.stars(&view, lookout.guide) {
+                lookout.tell(words, NEWS);
+                lookout.falls.wait_at_least(HUSH);
+            }
         }
         if lookout.falls.step(STEP, is_night) {
             self.ask(Command::Wish);
@@ -529,20 +586,36 @@ impl Scene {
         let turn = turns.into_iter().find(|(area, _)| area.holds(at));
         let outside = !self.phone && !sheet.frame.holds(at);
         let point = Vec2::new(at.0.into(), at.1.into());
+        let under = near(sheet.lens(), &lookout.view(&self.world), point);
+        let in_choir = || in_choir(sheet.lens(), point) && under.is_none();
+        let is_open = self.world.answer_gate() != Gate::Closed;
         if sheet.close.holds(at) || outside {
             self.lookout = None;
-        } else if self.world.answer_gate() != mur_glitch_core::telescope::answer::Gate::Closed
-            && (self.answer_entry().holds(at)
-                || (mur_glitch_core::telescope::in_choir(sheet.lens(), point)
-                    && land_near(sheet.lens(), &lookout.view(&self.world), point).is_none()))
-        {
+        } else if is_open && (self.answer_entry().holds(at) || in_choir()) {
             self.try_answers(false);
         } else if let Some((_, step)) = turn {
             self.turn_telescope(step);
         } else if self.page(lookout).call.is_some_and(|area| area.holds(at)) {
             self.fly_there();
-        } else if let Some(land) = land_near(sheet.lens(), &lookout.view(&self.world), point) {
-            self.look_at(land.into());
+        } else if let Some(under) = under {
+            self.touch_sky(under);
+        }
+    }
+
+    /// Тронули в линзе край, звезду рядом с ним или клубочек Мурры. Звезда вблизи сама зовёт дать ей имя, а друг —
+    /// просто светит.
+    fn touch_sky(&mut self, under: Near) {
+        let is_nameless = |lookout: &Lookout| lookout.chosen == SightSpot::Star(None);
+        match under {
+            Near::Land(land) => self.look_at(land.into()),
+            Near::Murra => self.look_at(self.world.murra_sight()),
+            Near::Star(seat) => {
+                if let Some(star) = self.world.sky_stars()[seat] {
+                    self.look_at(star);
+                }
+            }
+            Near::Close if self.lookout.as_ref().is_some_and(is_nameless) => self.fly_there(),
+            Near::Close => {}
         }
     }
 
@@ -591,7 +664,7 @@ impl Scene {
         title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         canvas.play(&lookout.sketch.list, (0, 0), light, Material::Lit);
 
-        if self.world.answer_gate() != mur_glitch_core::telescope::answer::Gate::Closed {
+        if self.world.answer_gate() != Gate::Closed {
             self.draw_answer_entry(canvas);
         }
         let page = self.page(lookout);
@@ -610,6 +683,7 @@ impl Scene {
                 _ => "Летим туда!",
             };
             let words = self.lang.text(words);
+            let colors = (title::primary(false, false), title::MINT);
             self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         let Area(left, top, side, high) = sheet.back;
@@ -704,7 +778,13 @@ mod tests {
         screen::Device,
         Action,
     };
-    use mur_glitch_core::{room::Room, terrain::Biome, world::Hitch, worldgen::house::Kind};
+    use mur_glitch_core::{
+        room::Room,
+        telescope::{stars::Speck, Beacon},
+        terrain::Biome,
+        world::Hitch,
+        worldgen::house::Kind,
+    };
 
     fn press(scene: &mut Scene, key: Action) {
         scene.step(|action| action == key, Press::default());
@@ -796,7 +876,10 @@ mod tests {
         let (x, y, radius) = sheet.lens;
         let mut row = (x - radius..x + radius).filter_map(|left| {
             let at = (left, y - radius / 3);
-            let land = land_near(sheet.lens(), &view, Vec2::new(at.0.into(), at.1.into()))?;
+            let under = near(sheet.lens(), &view, Vec2::new(at.0.into(), at.1.into()))?;
+            let Near::Land(land) = under else {
+                return None;
+            };
             (land != Biome::Snow).then_some((land, at))
         });
         let (land, (x, y)) = row.next().unwrap();
@@ -945,6 +1028,18 @@ mod tests {
             Hitch::Empty(Biome::City.into()),
         ];
         let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words(&world)));
+        let mut view = world.view(Biome::Meadow, 0., None);
+        let mut stars = |color: u8| {
+            let star = Beacon { color, light: 0. };
+            view.specks[0] = Some(Speck {
+                star,
+                is_chosen: false,
+                is_target: false,
+            });
+            let guides = [Guide::Computer, Guide::Stargazer];
+            guides.map(|guide| Heard::default().stars(&view, guide).unwrap())
+        };
+        let stars = [stars(0), stars(1)].concat();
         for (here, visited) in Biome::ALL
             .into_iter()
             .flat_map(|here| [(here, 1), (here, 8)])
@@ -958,7 +1053,8 @@ mod tests {
                     let says = [Guide::Computer, Guide::Stargazer];
                     let says = says.map(|guide| world.guide_words(guide, chosen));
                     let answer = world.set_course(land).words(&world);
-                    for says in says.into_iter().chain([answer]).chain(short.clone()) {
+                    let says = says.into_iter().chain([answer]).chain(short.clone());
+                    for says in says.chain(stars.clone()) {
                         let is_left = chosen != land && says.starts_with("Летим в «");
                         for page in every_page() {
                             check_page(page, &sighting, &says, is_left);

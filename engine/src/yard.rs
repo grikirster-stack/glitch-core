@@ -45,6 +45,14 @@ pub fn near(camp: Cell, hero: Vec2, stands: bool) -> bool {
     stands && hero.distance_to(bell_center(camp)) <= 28.0
 }
 
+/// Середина батута слева от лагеря, верхний слой: он в три клетки шириной и в два слоя толщиной.
+pub fn trampoline(camp: Cell) -> Cell {
+    Cell {
+        x: camp.x - 16,
+        y: camp.y + 1,
+    }
+}
+
 pub fn home(camp: Cell) -> Cell {
     Cell {
         x: camp.x - 5,

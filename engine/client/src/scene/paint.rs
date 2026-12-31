@@ -6,7 +6,7 @@ mod statue;
 
 use super::{
     balls, crew, fair,
-    indoors::BACKDROP,
+    indoors::{lamplight, BACKDROP},
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     react::{draw_dig, Gear},
@@ -535,6 +535,11 @@ impl Scene {
         self.sky.grow(&self.world, own);
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
+        let ambient = if self.indoors.is_some() {
+            lamplight(ambient)
+        } else {
+            ambient
+        };
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
         self.settle_station();
@@ -732,9 +737,10 @@ impl Scene {
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
+        // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
+        self.draw_props(&mut sketch);
         self.draw_folk(&mut sketch, frame);
         self.draw_resident(&mut sketch, frame);
-        self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
         self.draw_strange(&mut sketch);
@@ -777,17 +783,26 @@ impl Scene {
         for shade in &world.phantoms {
             let at = shade.position;
             if near.contains(at.x, at.y) {
+                // Дослушавшие песню тают, а лазутчик — когда уходит.
+                let haze = if shade.is_spy() {
+                    shade.haze()
+                } else {
+                    world.listeners()
+                };
                 sketch.move_to(Vec2::default());
-                shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
+                sketch.faded(haze, |sketch| {
+                    shades::ground(sketch, &space, shade.kind, at, shade.on_ground);
+                });
                 sketch.move_to(at);
                 let mask = self.masked(shade);
                 let shown = Shade {
                     called: world.roll_call > 0.,
+                    listens: world.song_at().is_some(),
                     ..shade.shade()
                 };
                 let own = (self.look, Some(self.own_sewn()));
                 let (look, sewn) = mask.map_or(own, |(_, look, sewn)| (look, sewn));
-                sketch.faded(shade.haze(), |sketch| {
+                sketch.faded(haze, |sketch| {
                     let hero = (look, &pose, sewn.map(Sewn::embroidery));
                     shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
                 });

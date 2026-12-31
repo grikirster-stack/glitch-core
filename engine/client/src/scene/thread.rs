@@ -3,6 +3,15 @@ use super::{Input, Scene};
 use mur_glitch_core::{paws::Event, world::LightThread};
 
 impl Scene {
+    /// Лепестков на нитку ещё мало. «Нужно 6, у тебя 3» — справка, а не дело, и совет карточки «Сейчас» важнее: с
+    /// лепестком в лапе котик ходит к озеру и ищет, кто стучит.
+    pub(super) fn lacks_petals(&self) -> bool {
+        let bag = &self.world.bag;
+        let item = bag.selected_stack().item;
+        let thread = LightThread::from_petal(item);
+        thread.is_some_and(|thread| bag.count_of(item) < thread.price())
+    }
+
     pub(super) fn thread_hint(&self) -> Option<String> {
         if self.party.is_some() {
             return None;

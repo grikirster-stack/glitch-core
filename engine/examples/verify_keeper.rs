@@ -1,5 +1,6 @@
 //! Повтор игры из tools/keeper_reference.gd: сосед мира сервера живёт шесть смен, пока остальной мир стоит, а котик рядом
-//! ломает и дарит. Сверяем, чем сосед занят, что говорит, где стоит, какие клетки сменил, его запись, сундук и хронику.
+//! ломает и дарит. Сверяем, чем сосед занят, что говорит, где стоит, какие клетки сменил, о какой постройке просит, его
+//! запись, сундук и хронику.
 #[path = "common/world.rs"]
 mod look;
 
@@ -12,7 +13,9 @@ use mur_glitch_core::{
     math::Vec2,
     paws::Event,
     terrain::WIDTH,
-    world::{Barter, Command, GameWorld, Letter, Load, Outcome, Pay, Slot, Trade, WorldId},
+    world::{
+        Barter, Command, GameWorld, KeeperPlan, Letter, Load, Outcome, Pay, Slot, Trade, WorldId,
+    },
     worldgen::{Cell, PlantKind},
 };
 use std::time::{Duration, Instant};
@@ -48,7 +51,7 @@ fn main() {
     );
     println!(
         "Поставили {}, убрали {}, выкопали {}, срубили {}, посеяли {}, взяли из ничьих сундуков {}, подкинули угля {}, \
-         построили на вырост {}, с табличками помощников {}",
+         построили на вырост {}, придумали {}, с табличками помощников {}",
         sum(|world| world.keeper().unwrap().tally.fixed),
         sum(|world| world.keeper().unwrap().tally.tidied),
         sum(|world| world.keeper().unwrap().tally.dug),
@@ -57,6 +60,7 @@ fn main() {
         cases.iter().map(|case| case.int("taken", 0)).sum::<i64>(),
         sum(|world| world.keeper().unwrap().tally.fed),
         sum(|world| world.keeper().unwrap().numbers()[9]),
+        sum(|world| world.keeper().unwrap().invented()),
         sum(|world| world.plaques().len() as i64),
     );
 }
@@ -68,6 +72,7 @@ fn replay(case: &Variant) -> (usize, usize, GameWorld) {
     let save = LegacySave::read(file).expect("файл читается");
     let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
     world.sower = sower(case);
+    world.help_keeper();
     let mut lines = 0;
     for (number, scene) in case.list("life").iter().enumerate() {
         let when = format!("{title}, сцена {number}");
@@ -83,10 +88,10 @@ fn replay(case: &Variant) -> (usize, usize, GameWorld) {
                 return (1, lines, world);
             }
         }
-        let rust = live(&mut world);
+        let (rust, asks) = live(&mut world, scene.list("plans"));
         let godot: Vec<&str> = scene.text("log", "").split('\n').collect();
         lines += godot.len();
-        if !agree(&when, &godot, &rust, scene) {
+        if !agree(&when, &godot, &rust, scene) || !agree_on_asks(&when, scene.list("asks"), &asks) {
             return (1, lines, world);
         }
         let failures = compare_scene(&when, scene, &world)
@@ -227,9 +232,15 @@ fn open(world: &mut GameWorld) {
     world.fulfil(Command::OpenBag(Some(chest)));
 }
 
-/// Сцена: строка — раз, когда у соседа что-то сменилось.
-fn live(world: &mut GameWorld) -> Vec<String> {
+fn number(saved: &Variant) -> f64 {
+    saved.as_float().expect("число")
+}
+
+/// Сцена: строка — раз, когда у соседа что-то сменилось. Второе — о чём и на каком шаге он попросил.
+fn live(world: &mut GameWorld, plans: &[Variant]) -> (Vec<String>, Vec<(usize, Variant)>) {
     let charter = world.charter().unwrap().clone();
+    let mut asks = Vec::new();
+    let mut asked = world.keeper_ask().map(|(seq, _)| seq);
     let mut log = Vec::new();
     let mut last = String::new();
     let words = |world: &GameWorld| world.keeper().unwrap().voice().words(&charter);
@@ -238,6 +249,14 @@ fn live(world: &mut GameWorld) -> Vec<String> {
     for step in 0..STEPS {
         world.said.clear();
         world.step_keeper();
+        if let Some((seq, ask)) = world.keeper_ask().filter(|(seq, _)| Some(*seq) != asked) {
+            asked = Some(seq);
+            asks.push((step, ask));
+        }
+        let mut plans = plans.iter().filter_map(Variant::as_array);
+        if let Some(saved) = plans.find(|saved| number(&saved[0]) as usize == step) {
+            world.answer_keeper(&KeeperPlan::read(&saved[1]).expect("рисунок"));
+        }
         log.extend(world.said.iter().map(|line| format!("{step} > {line}")));
         let keeper = world.keeper().unwrap();
         if keeper.voice().writes {
@@ -269,7 +288,66 @@ fn live(world: &mut GameWorld) -> Vec<String> {
             log.push(format!("{step} @ {x} {y} {} {walks} {smoke}", spot.facing));
         }
     }
-    log
+    (log, asks)
+}
+
+/// Просьба без того, что у игры и ядра разное: час, имя мира в папке, а знаки примеров заменены блоками.
+fn plain(ask: &Variant) -> Variant {
+    let mut ask = ask.clone();
+    ask.set_or_drop("t", None::<Variant>);
+    let world = ask.get_mut("world").unwrap();
+    world.set_or_drop("id", None::<Variant>);
+    let examples = ask.list("examples").iter().map(|example| {
+        let legend = example.get("legend").unwrap();
+        let block = |sign: char| legend.text(&sign.to_string(), ".").to_owned();
+        let row = |row: &Variant| row.as_str().unwrap().chars().map(block).collect::<Vec<_>>();
+        let rows = example.list("rows").iter().map(|line| row(line).join(" "));
+        let rows = rows.map(|row| Variant::from(row.as_str()));
+        let mut plain = Variant::Nil;
+        plain.set("name", example.text("name", ""));
+        plain.set("rows", rows.collect::<Variant>());
+        plain
+    });
+    let examples: Variant = examples.collect();
+    ask.set("examples", examples);
+    ask
+}
+
+/// Числа из JSON все с точкой. Целые пусть будут целыми, а ключи — по порядку.
+fn whole(saved: &Variant) -> Variant {
+    match saved {
+        Variant::Float(number) if *number == f64::from(*number as i32) => {
+            Variant::Int(*number as i64)
+        }
+        Variant::Array(list) => list.iter().map(whole).collect(),
+        Variant::Dictionary(fields) => {
+            let mut fields = fields.clone();
+            fields
+                .0
+                .iter_mut()
+                .for_each(|(_, value)| *value = whole(value));
+            fields.0.sort_by_key(|(key, _)| format!("{key:?}"));
+            Variant::Dictionary(fields)
+        }
+        other => other.clone(),
+    }
+}
+
+/// О том же ли и на том же ли шаге он просит.
+fn agree_on_asks(when: &str, godot: &[Variant], rust: &[(usize, Variant)]) -> bool {
+    let steps = |asks: &mut dyn Iterator<Item = usize>| asks.collect::<Vec<_>>();
+    let godot = godot.iter().filter_map(Variant::as_array);
+    let one = steps(&mut godot.clone().map(|saved| number(&saved[0]) as usize));
+    let other = steps(&mut rust.iter().map(|(step, _)| *step));
+    if one != other {
+        eprintln!("{when}, просьбы на шагах\n  Godot {one:?}\n  Rust  {other:?}");
+        return false;
+    }
+    let wrong = godot.zip(rust).map(|(saved, (step, ask))| {
+        let [godot, rust] = [&saved[1], ask].map(|ask| whole(&plain(ask)));
+        compare_part(&format!("{when}, просьба на шаге {step}"), &godot, &rust)
+    });
+    wrong.sum::<usize>() == 0
 }
 
 /// Совпали ли строки. Дальше первой чужой сверять нечего: всё пойдёт по-другому.

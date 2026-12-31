@@ -7,7 +7,8 @@ use crate::tr::Lang;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     hero,
-    world::Speech,
+    math::Vec2,
+    world::{Phantom, Speech},
 };
 
 const ONE: &str = "Держи E у Радужного ядра — отзовётся «{name}»!";
@@ -34,6 +35,9 @@ impl Scene {
             hero.position.offset(0., -hero::SIZE.y() * 0.5 - over)
         });
         show.draw(sketch, shine, self.less_glitch, heads);
+        if world.song_at().is_some() {
+            show.draw_notes(sketch, self.less_glitch, self.listeners());
+        }
         if let Some((words, at, age, left)) = show.speech() {
             let speech = Speech {
                 text: self.seven_bubble(words),
@@ -44,6 +48,22 @@ impl Scene {
             let bubble = Bubble::told(&speech, &speech.text, width, 0, self.lang);
             sketch.aside(at, |sketch| bubble.draw(sketch, at, frame));
         }
+    }
+
+    /// Головы тех, кто слушает: теней и заколдованных ниндзя. Мотыльков в стае много, и нотка у них одна на всех.
+    fn listeners(&self) -> impl Iterator<Item = Vec2> + '_ {
+        let phantoms = &self.world.phantoms;
+        let leads = move |(i, shade): &(usize, &Phantom)| {
+            let mut others = phantoms[..*i].iter();
+            !shade.flies() || !others.any(|other| other.pack == shade.pack)
+        };
+        let shades = phantoms.iter().enumerate().filter(leads);
+        let shades = shades.map(|(_, shade)| (shade.position, shade.size().y()));
+        let ninjas = self.world.ninjas.iter();
+        let ninjas = ninjas.filter(|ninja| ninja.is_spelled());
+        let ninjas = ninjas.map(|ninja| (ninja.position, hero::SIZE.y()));
+        let heads = shades.chain(ninjas);
+        heads.map(|(at, tall)| at.offset(0., -0.5 * tall))
     }
 
     /// Сначала надпись и клавиша, потом позывной: позывной не может превратиться в кнопку стика.

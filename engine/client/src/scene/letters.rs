@@ -124,6 +124,12 @@ impl Scene {
         };
     }
 
+    /// Где висит листок. `None` — читать нечего, или его закрыло окно.
+    pub(super) fn paper_area(&self) -> Option<Area> {
+        let paper = self.paper.as_ref().filter(|_| !self.has_window())?;
+        Some(self.place_paper(paper).area)
+    }
+
     /// Листок встаёт над своим терминалом мимо полосок котика, миникарты и кнопок, а мышкой — и
     /// мимо карточки: пальцу буквы нужны крупные, и рядом с ней им тесно.
     fn place_paper(&self, paper: &Paper) -> Place {

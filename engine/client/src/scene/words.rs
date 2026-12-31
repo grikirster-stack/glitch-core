@@ -55,6 +55,9 @@ pub(super) const TIRED: &str = "Котик устал: пора на лежан�
 pub(super) const NIGHT_SLEEP: &str =
     "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит";
 
+/// Дом того, у кого стоит Радужное ядро, — у ядра.
+pub(super) const BY_CORE: &str = "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг";
+
 /// Что случилось с самим котиком. О гибели говорит экран передышки.
 pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     Some(match plight {
@@ -70,6 +73,7 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
         Plight::Sound => "Котик крепко спит… Проснётся, когда чуть отдохнёт",
         Plight::Startled => "Ай! Котика разбудили",
         Plight::Spared => "Девять жизней! Котик устоял. До рассвета подарок отдыхает",
+        Plight::Caught => "Звезда подхватила котика! На звёздах не пропадают",
         Plight::Home => "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг",
         Plight::Fell => return None,
     })
@@ -362,8 +366,12 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
 }
 
 /// Держат ли у этой вещи E, а не нажимают разок.
-pub(super) fn is_held(deed: Deed) -> bool {
-    matches!(deed, Deed::Launch | Deed::Read | Deed::Repair)
+pub(super) fn is_held(world: &GameWorld, deed: Deed) -> bool {
+    match deed {
+        Deed::Launch => world.core_waits(),
+        Deed::Read | Deed::Repair => true,
+        _ => false,
+    }
 }
 
 /// Цветок в лапе: у могилки его кладут, а не читают надпись.

@@ -105,7 +105,7 @@ impl GameWorld {
             Work::Burner(burner) => burner.burns(item),
             Work::Ember(_) => item == Item::COAL,
             Work::Press(press) => item == Item::SPORE_FIBER && press.room() > 0,
-            Work::Oven(oven) => oven.room(item, self.land.biome) > 0,
+            Work::Oven(oven) => oven.room(item, self.fruits()) > 0,
             Work::Feeder(feeder) => feeder.takes(item),
             _ => false,
         }
@@ -253,7 +253,7 @@ impl GameWorld {
 
     /// Сколько штук взяла постройка (`receive_item`).
     pub(in crate::world) fn receive_cargo(&mut self, n: usize, cargo: Stack) -> u32 {
-        let biome = self.land.biome;
+        let land = self.fruits();
         let building = &mut self.buildings[n];
         if building.chest.is_some() {
             return cargo.count - building.stow(&self.catalog, cargo).count;
@@ -261,7 +261,7 @@ impl GameWorld {
         match &mut building.work {
             Work::Burner(_) => self.feed(n, cargo),
             Work::Ember(_) if cargo.item == Item::COAL => self.feed_ember(n, cargo.count),
-            Work::Oven(oven) => oven.add(cargo, biome),
+            Work::Oven(oven) => oven.add(cargo, land),
             Work::Press(press) if cargo.item == Item::SPORE_FIBER => {
                 let taken = press.deliver(cargo.count);
                 building.progress = press.progress();

@@ -12,6 +12,7 @@ use crate::{
         temper, Name, Temper, ROUND,
     },
     body::{cell_of, center, TILE},
+    catalog::Tile,
     godot::Variant,
     hero::Hero,
     inventory::Stack,
@@ -175,6 +176,11 @@ impl Pal {
         self.goal.is_some()
     }
 
+    /// Проказник набегался: больше не убежит.
+    pub fn is_tired(&self) -> bool {
+        self.temper == Temper::Rascal && self.runs >= RUNS && self.goal.is_none()
+    }
+
     /// Он услышал гостя, и гость теперь знает, где он.
     pub fn is_met(&self) -> bool {
         self.is_met || self.is_friend
@@ -268,9 +274,10 @@ impl GameWorld {
         }
     }
 
-    /// Котёнок звезды, если мы на ней.
+    /// Котёнок звезды, если мы на ней. Улетает вся игра — он замер, а во вселенной улетают только те, кто в кабине.
     pub(in crate::world) fn tend_pal(&mut self) {
-        if self.on_paper || self.voyage.flight.is_some() {
+        let is_leaving = self.voyage.flight.is_some() && !self.takes_riders();
+        if self.on_paper || is_leaving {
             return;
         }
         let guest = self.pal_guest();
@@ -521,17 +528,42 @@ impl GameWorld {
         }
     }
 
-    /// Над сколькими столбцами его коробки из трёх уже есть крыша.
-    pub fn pal_roof(&self) -> u32 {
+    /// Столбцы его коробки, над которыми крыши ещё нет, и куда положить блок: на клетку выше ушек.
+    fn roof_gaps(&self) -> Vec<Cell> {
         let Some(at) = self.pal.as_ref().map(Pal::body) else {
-            return 0;
+            return Vec::new();
         };
         let (x, y) = cell_of(at);
-        let is_covered = |x: &i32| {
+        let is_open = |x: &i32| {
             let mut rows = y - ROOF..y;
-            rows.any(|y| self.cells.solid(self.cells.tile(*x, y)))
+            !rows.any(|y| self.cells.solid(self.cells.tile(*x, y)))
         };
-        (x - 1..=x + 1).filter(is_covered).count() as u32
+        let columns = (x - 1..=x + 1).filter(is_open);
+        columns.map(|x| Cell { x, y: y - 2 }).collect()
+    }
+
+    /// Над сколькими столбцами его коробки из трёх уже есть крыша.
+    pub fn pal_roof(&self) -> u32 {
+        3 - self.roof_gaps().len() as u32
+    }
+
+    /// Куда положить следующий блок крыши.
+    pub(in crate::world) fn roof_gap(&self) -> Option<Cell> {
+        self.roof_gaps().first().copied()
+    }
+
+    /// Свободная клетка рядом с ним, куда поставить лампу: лучше с той стороны, где котика нет.
+    pub(in crate::world) fn lamp_spot(&self) -> Option<Cell> {
+        let at = self.pal.as_ref()?.body();
+        let (x, y) = cell_of(at);
+        let away = if self.hero.position.x() > at.x() {
+            -1
+        } else {
+            1
+        };
+        let spots = [2 * away, away, -2 * away, -away];
+        let mut spots = spots.map(|aside| Cell { x: x + aside, y }).into_iter();
+        spots.find(|&Cell { x, y }| Tile(self.cells.tile(x, y)) == Tile::AIR)
     }
 
     /// Светло ли у него.

@@ -5,7 +5,7 @@
 //! В игре на Godot желанию радуется житель ближе 220 точек от чаши, но до ближайшего всегда дальше,
 //! и слов этих никто не слышал. Здесь радуется первый, к кому котик после желания подошёл.
 
-use super::{folk::Villager, quests::local, Cause, GameWorld, Omen, Reply};
+use super::{folk::Villager, Cause, Fruits, GameWorld, Omen, Reply};
 use crate::{
     catalog::{
         balance::{FOUNTAIN_DRINK_FATIGUE, FOUNTAIN_DRINK_HEAL},
@@ -18,7 +18,6 @@ use crate::{
     rng::Rng,
     sound::Sound,
     state::State,
-    terrain::Biome,
     worldgen::Cell,
 };
 use alloc::borrow::ToOwned;
@@ -72,7 +71,7 @@ pub enum Present {
 
 impl Present {
     /// Подарок зависит от мира, дня и котика: загадать то же самое заново ничего не даст.
-    pub fn of(seed: i64, day: i64, who: i64, biome: Biome) -> Self {
+    pub fn of(seed: i64, day: i64, who: i64, land: impl Into<Fruits>) -> Self {
         let parts = [seed, day, who].map(hash::int);
         let parts = parts.into_iter().chain([hash::text("wish")]);
         let mut rng = Rng::new(hash::list(parts).into());
@@ -84,7 +83,7 @@ impl Present {
         });
         match chosen.unwrap_or(PRESENTS[0]).0 {
             // Плоды — здешние: в снегу шишки, в грибном лесу грибы.
-            Self::Thing(item, count) => Self::Thing(local(item, biome), count),
+            Self::Thing(item, count) => Self::Thing(land.into().local(item), count),
             fish @ Self::Fish(_) => fish,
         }
     }
@@ -186,7 +185,7 @@ impl GameWorld {
             "" => self.uid.max(1),
             nick => hash::text(nick).into(),
         };
-        let present = Present::of(self.land.seed, day, who, self.land.biome);
+        let present = Present::of(self.land.seed, day, who, self.fruits());
         self.hear(Sound::CatMeow, -4.0, 1.25);
         match present {
             Present::Fish(count) => self.purse.earn(count, Cause::Fountain),

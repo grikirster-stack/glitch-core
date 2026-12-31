@@ -27,6 +27,10 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа.
+READS = {"cat", "dumpsys", "getprop"}
+
+
 def call(serial, *args, data=None, timeout=60):
     """Команда adb и её ответ байтами. Под нагрузкой эмулятор на секунду пропадает из виду. До него команда тогда не дошла,
     и её можно повторить."""
@@ -34,9 +38,10 @@ def call(serial, *args, data=None, timeout=60):
         answer = subprocess.run(["adb", "-s", serial, *args], input=data, capture_output=True, timeout=timeout)
         said = answer.stderr.decode("utf-8", "replace").strip()
         is_lost = said.endswith("device offline") or said.endswith(f"device '{serial}' not found")
-        if answer.returncode == 0 or not is_lost or not left:
+        is_cut = answer.returncode == 255 and not said and READS.intersection(args[1:2])
+        if answer.returncode == 0 or not (is_lost or is_cut) or not left:
             break
-        print(f"adb: {said}, повторяем", flush=True)
+        print(f"adb: {said or 'связь оборвалась'}, повторяем", flush=True)
         time.sleep(3)
     if answer.returncode:
         print(said, flush=True)
@@ -424,8 +429,13 @@ def test(adb):
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
     check(press(476, y=256) == paused, "Запись из паузы изменила мир")
-    check("mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split(),
-          "Кнопка «Сохранить» не записала мир Гор")
+    # Мир пишет отдельный поток: кнопка его не ждёт, а медленный эмулятор и подавно.
+    for _ in range(20):
+        written = "mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split()
+        if written:
+            break
+        time.sleep(0.5)
+    check(written, "Кнопка «Сохранить» не записала мир Гор")
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
     resume(saved)

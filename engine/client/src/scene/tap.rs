@@ -77,7 +77,7 @@ impl Scene {
     /// кнопку мыши.
     pub fn is_holding(&self) -> bool {
         let target = || self.world.target(self.world.aim_cell(self.tapped.at));
-        let is_held = || target().is_some_and(|target| words::is_held(target.deed));
+        let is_held = || target().is_some_and(|target| words::is_held(&self.world, target.deed));
         self.tapped.waits() || self.tapped.left > 0 && is_held()
     }
 

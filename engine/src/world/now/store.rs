@@ -5,6 +5,7 @@ use super::{apart, farm::Main, light::arc_words, make::trunk, middle, Card, PART
 use crate::{
     catalog::Item,
     math::{floor, Vec2},
+    room::Fixture,
     terrain::Biome,
     world::{
         garden::CHOP_REACH,
@@ -211,7 +212,12 @@ impl GameWorld {
                 let detail = format!("мир «{name}» сейчас {why} · выбери другой на доске склада");
                 Card::new("Рейса пока нет", Item::STORAGE, Some(door)).told(detail)
             } else if self.is_aboard(self.seated()) {
-                card("Жми красную кнопку!", "все на борту").counted(1, 1)
+                let ready = card("Жми красную кнопку!", "все на борту").counted(1, 1);
+                let button = self.place_in_room(Fixture::Button);
+                Card {
+                    at: button.or(ready.at),
+                    ..ready
+                }
             } else {
                 // Друзья уже в кабине — ждут только его.
                 let is_late = (0..self.players()).any(|who| self.is_aboard(who));

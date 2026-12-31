@@ -4,9 +4,10 @@
 use super::{
     picture::blinks,
     sketch::{Pen, INK, PAPER, STONE_DARK, WOOD, WOOD_DARK},
-    Chapter, Device, Station, TRIO,
+    things, Chapter, Device, Station, TRIO,
 };
 use crate::{
+    body::TILE,
     canvas::Canvas,
     catalog::Rgba,
     math::{sin, Vec2},
@@ -21,6 +22,20 @@ const IRON: Rgba = Rgba::opaque(0x55505C);
 /// Острие стрелки на столько пикселей выше станции, а над двором с зеркалами — ещё выше.
 const TIP: f64 = -28.0;
 const HIGH_TIP: f64 = -58.0;
+/// На столько клеток левее Рыжика метка у окна его кузницы. В Godot и метка, и окно стояли прямо на нём.
+pub const WINDOW: i32 = 2;
+/// Само окно висит на стене, чуть левее и выше метки.
+const SMITHY: (f64, f64) = (-3.0, -10.0);
+
+/// Где у печки греются Уголёк, Ива и Тиша. Саму её не закрывает никто.
+pub const WARM: [f64; 3] = [-24.0, -12.0, 15.0];
+
+/// Как рисовать: по-своему или точь-в-точь как в Godot. Второе нужно сверке рисунков.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Style {
+    Ours,
+    Godot,
+}
 
 /// Котик главы: у метки, в пути или уже дома.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -62,10 +77,10 @@ fn stage(world: &GameWorld) -> Option<&Mission> {
     (!has_landed).then_some(mission)
 }
 
-/// Все метки главы. Ответ — котики, которых надо поставить рядом с ними.
-pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
+/// Все метки главы. Ответ — котики, которых надо поставить рядом с метками.
+pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64, style: Style) -> Vec<Extra> {
     let Some(mission) = stage(world) else {
-        return at_home(world);
+        return at_home(world, style);
     };
     let chapter = mission.chapter;
     let mut cats = Vec::new();
@@ -94,7 +109,13 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
             found: &mission.found,
             age,
         };
-        canvas.aside(at, |canvas| prop.draw(canvas));
+        let (right, down) = match (station, style) {
+            (Station::Shutter, Style::Ours) => SMITHY,
+            (Station::Shutter, Style::Godot) => (f64::from(WINDOW) * TILE, 0.0),
+            _ => (0.0, 0.0),
+        };
+        let at = at.offset(right, down);
+        canvas.aside(at, |canvas| prop.draw(canvas, style));
     }
     if let Some(at) = world
         .stop_place(Stop::Crate)
@@ -104,7 +125,9 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
     }
     if chapter == Chapter::Cargo {
         for &at in &mission.party {
-            canvas.aside(at, |canvas| sled(canvas, &mission.found, mission.braked));
+            canvas.aside(at, |canvas| {
+                sled(canvas, &mission.found, mission.braked, style);
+            });
         }
         return cats;
     }
@@ -119,7 +142,7 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
 }
 
 /// Последняя глава пройдена: все трое греются у печки.
-fn at_home(world: &GameWorld) -> Vec<Extra> {
+fn at_home(world: &GameWorld, style: Style) -> Vec<Extra> {
     let mission = world
         .mission
         .as_ref()
@@ -128,7 +151,11 @@ fn at_home(world: &GameWorld) -> Vec<Extra> {
     let Some(stove) = snowy.and_then(|mission| mission.place(Station::Stove)) else {
         return Vec::new();
     };
-    let places = TRIO.into_iter().zip([-21.0, 0.0, 21.0]);
+    let places = match style {
+        Style::Ours => WARM,
+        Style::Godot => [-21.0, 0.0, 21.0],
+    };
+    let places = TRIO.into_iter().zip(places);
     let cats = places.map(|(station, x)| Extra {
         station,
         at: stove.offset(x, 0.0),
@@ -168,22 +195,24 @@ pub fn pin(canvas: &mut Canvas, at: Vec2, tip: f64, age: f64) {
     });
 }
 
-fn crate_at(pen: &mut Pen, (x, y): (f64, f64)) {
+pub(super) fn crate_at(pen: &mut Pen, (x, y): (f64, f64)) {
     pen.rect((x - 7.0, y - 7.0, 14.0, 11.0), WOOD);
     pen.rect((x - 2.0, y - 7.0, 3.0, 11.0), AMBER);
     pen.frame((x - 7.0, y - 7.0, 14.0, 11.0), 1.0, INK);
 }
 
 /// Сани с грузом: он едет до ангара.
-pub fn sled(canvas: &mut Canvas, found: &[Station], braked: bool) {
+fn sled(canvas: &mut Canvas, found: &[Station], braked: bool, style: Style) {
     let mut pen = Pen(canvas);
     pen.line((-14.0, 6.0), (13.0, 6.0), 2.0, LIGHT);
     pen.line((13.0, 6.0), (17.0, 2.0), 2.0, LIGHT);
     pen.rect((-12.0, 0.0, 24.0, 5.0), WOOD);
     if !found.contains(&Station::Unload) {
         for (station, x) in [(Station::Coal, -7.0), (Station::Lens, 7.0)] {
-            if found.contains(&station) {
-                crate_at(&mut pen, (x, -3.0));
+            match style {
+                _ if !found.contains(&station) => {}
+                Style::Ours => things::marked_crate(&mut pen, (x, -4.0), station),
+                Style::Godot => crate_at(&mut pen, (x, -3.0)),
             }
         }
     }
@@ -198,9 +227,12 @@ impl Prop<'_> {
     }
 
     /// Котика здесь нет: у метки с котиком рисуем только то, что стоит рядом с ним.
-    pub fn draw(&self, canvas: &mut Canvas) {
+    pub fn draw(&self, canvas: &mut Canvas, style: Style) {
         use Station::*;
         let mut pen = Pen(canvas);
+        if style == Style::Ours && things::draw(&mut pen, self) {
+            return;
+        }
         let is_done = self.has(self.station);
         match (self.chapter, self.station, self.device) {
             // Маяк — сам фонарь на башне, он за клетками мира.
@@ -275,7 +307,7 @@ fn shutter(pen: &mut Pen, is_shut: bool) {
     }
 }
 
-fn telescope(pen: &mut Pen) {
+pub(super) fn telescope(pen: &mut Pen) {
     pen.line((0.0, -7.0), (-6.0, 6.0), 2.0, WOOD);
     pen.line((0.0, -7.0), (6.0, 6.0), 2.0, WOOD);
     pen.line((-8.0, -4.0), (9.0, -13.0), 5.0, INK);

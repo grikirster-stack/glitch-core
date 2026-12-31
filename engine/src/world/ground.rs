@@ -117,6 +117,21 @@ impl Ground for GameWorld {
         }
     }
 
+    /// Лужа у лагеря — корытце между двумя вещами: без этого котик, который идёт сам, остался бы в ней.
+    fn wades(&self) -> bool {
+        !self.bell_only
+    }
+
+    /// Дома котолёт садится на батут у лагеря: ровного места под открытым небом рядом больше нет. Прыгнешь у дверцы —
+    /// и улетишь выше домика, а раскачаешься — разобьёшься за двором. Поэтому под котолётом резина не пружинит.
+    fn is_pressed(&self, x: i32, y: i32) -> bool {
+        let rocket = self.voyage.rocket.as_ref().filter(|_| !self.bell_only);
+        rocket.is_some_and(|rocket| {
+            let Cell { x: middle, y: over } = rocket.cell;
+            (x - middle).abs() <= 1 && y == over + 1
+        })
+    }
+
     /// Лианы не перекрываются, в клетке бывает только одна.
     fn has_liana(&self, x: i32, y: i32) -> bool {
         let row = |liana: &Liana| y - liana.top.y;

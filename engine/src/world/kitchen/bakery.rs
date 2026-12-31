@@ -37,10 +37,10 @@ fn capital(words: &str) -> String {
 impl GameWorld {
     /// Испечь одну закладку. Что именно, выбирает вещь в лапе. Возвращает, что скажет печь.
     pub(in crate::world) fn bake_in_bakery(&mut self) -> String {
-        let biome = self.land.biome;
+        let land = self.fruits();
         let held = self.bag.selected_stack().item;
-        let bake = Bake::chosen_by(held, biome).unwrap_or_default();
-        let parts = bake.parts(biome);
+        let bake = Bake::chosen_by(held, land).unwrap_or_default();
+        let parts = bake.parts(land);
         match plan(&self.bag, &[], &parts, 1) {
             Ok(taken) => {
                 for stack in taken {

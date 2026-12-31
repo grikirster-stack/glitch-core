@@ -22,7 +22,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Chronicle, GameWorld,
+        Chronicle, GameWorld, KeeperDuty, KeeperPlan, WorldFile,
     },
     worldgen::Cell,
 };
@@ -323,6 +323,26 @@ fn frames_with_the_neighbour() {
         live(&mut scene, 0.5);
         save(&mut scene, &format!("work-{shot:02}"));
     }
+
+    // Резиновый лес: на площадках слева от лагеря стоит то, что он придумал сам.
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
+    let mut scene = show(WorldFile::read(WORLDS[3]).unwrap().found(7, player));
+    let x = mur_glitch_core::terrain::WIDTH as i32 / 2 - 71;
+    let ground = |&y: &i32| scene.world.cells.solid(scene.world.cells.tile(x, y));
+    let y = (30..).find(ground).unwrap();
+    let works = |scene: &Scene| scene.world.keeper().unwrap().duty == KeeperDuty::Works;
+    for shot in 0..12 {
+        (0..4 * 60 * 60).for_each(|_| scene.world.step_keeper());
+        for _ in 0..3 * 60 * 60 {
+            if !works(&scene) {
+                scene.world.step_keeper();
+            }
+        }
+        scene.world.hero.position = center((x, y - 1));
+        scene.world.clock.time = 0.3;
+        live(&mut scene, 1.);
+        save(&mut scene, &format!("yard-{shot:02}"));
+    }
 }
 
 /// Всё, что сосед говорит и что о нём говорят, есть на каждом языке. Ники остаются как есть.
@@ -332,6 +352,7 @@ fn he_speaks_the_players_language_in_every_world() {
         .iter()
         .flat_map(|case| case.usual())
         .chain(["новую штуку"])
+        .chain(KeeperPlan::templates())
         .map(Into::into)
         .collect();
     for world in WORLDS {
@@ -398,6 +419,8 @@ fn he_speaks_the_players_language_in_every_world() {
     let events = [
         event("lib", "Ёлка с огнями", 1),
         event("lib", "Фонарная аллея", 1),
+        event("own", "Домик 2", 1),
+        event("own", "Крепостная стена", 1),
         event("own", "", 2),
         event("mine", "", 2),
         event("gift", "Tim", 12),

@@ -13,11 +13,11 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center},
-    catalog::{Form, Item, Place},
+    catalog::{Form, Place},
     hero::Keys,
     math::Vec2,
     paws::{Hands, REACH},
-    world::{Aim, Deed, Goal, Target, Work},
+    world::{Aim, Command, Deed, Goal, Target, Work},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -321,7 +321,12 @@ impl Scene {
             return false;
         }
         let target = self.target();
-        if let Some(Target { cell, .. }) = target.filter(|target| target.deed == Deed::Repair) {
+        if self.indoors.is_some() {
+            // Плашка говорит о ближней вещи, а палец мог остаться на соседней: она здесь — сама клавиша E.
+            self.fingers.pulses[Key::Use as usize] = TAP;
+        } else if let Some(Target { cell, .. }) =
+            target.filter(|target| target.deed == Deed::Repair)
+        {
             self.mend(cell, center((cell.x, cell.y)));
         } else if !self.has_mended() {
             self.taking = self.takeable();
@@ -361,19 +366,37 @@ impl Scene {
             return false;
         };
         let bag = &self.world.bag;
-        let has_fuel = burner.burns(bag.selected_stack().item) || bag.count_of(Item::COAL) > 0;
+        let has_fuel = burner.burns(bag.selected_stack().item);
+        let has_fuel = has_fuel || bag.count_of(self.world.kindling()) > 0;
         burner.is_out() && has_fuel
     }
 
     /// Палец встал на клетку призрака, которая ждёт блока: лапа ставит, что бы в ней ни лежало. Нужный блок котик
-    /// возьмёт сам, а нет его — скажет, чего не хватает.
+    /// возьмёт сам, а нет его — скажет, чего не хватает. Так же ждёт своей вещи и рамка карточки.
     fn follow_ghost(&mut self, point: Vec2) {
         let (x, y) = cell_of(point);
         let spot = self.world.ghost_at(Cell { x, y });
         let waits = spot.is_some_and(|spot| !spot.is_done && !self.world.is_blocked(spot));
+        let waits = waits || self.fill_frame(Cell { x, y });
         if waits && self.tool == Tool::Dig {
             (self.tool, self.fingers.is_led) = (Tool::Build, true);
         }
+    }
+
+    /// Палец в рамке карточки, а вещь, которую туда просят поставить, лежит в рюкзаке: котик берёт её в лапу.
+    fn fill_frame(&mut self, cell: Cell) -> bool {
+        let is_framed = self
+            .goal()
+            .is_some_and(|at| cell_of(at) == (cell.x, cell.y));
+        let paw = self.now.card.as_ref().and_then(|card| card.paw);
+        let Some(item) = paw.filter(|_| is_framed && self.world.can_place(cell)) else {
+            return false;
+        };
+        let is_put = self.world.catalog.item(item).place != Place::None;
+        if is_put && self.needed().is_some() {
+            self.ask(Command::Grab(item));
+        }
+        is_put
     }
 
     /// «Строить» включил призрак, а в лапе больше нечего ставить — палец снова копает.
@@ -393,7 +416,8 @@ impl Scene {
         let kindles = self.kindles(point);
         let builds = self.tool == Tool::Build && !kindles;
         let mut used = self.use_at(point, builds);
-        if kindles && used.is_none() {
+        let is_far = self.is_far_switch(point) || self.world.is_far_stop(point);
+        if used.is_none() && (kindles || is_far) {
             self.say("Подойди ближе");
             used = Some(point);
         } else if kindles {
@@ -406,6 +430,16 @@ impl Scene {
             Hold::Thing
         } else {
             Hold::Nothing
+        })
+    }
+
+    /// Палец на горелке базы, до которой E не дотянулась. Крутить её нельзя, и сказать надо не это.
+    fn is_far_switch(&self, at: Vec2) -> bool {
+        let building = self.world.building_at(self.world.aim_cell(at));
+        let building = building.map(|i| &self.world.buildings[i]);
+        building.is_some_and(|building| {
+            let is_burner = matches!(building.work, Work::Burner(_));
+            is_burner && building.permanent && !building.turn_free
         })
     }
 
@@ -496,7 +530,8 @@ impl Scene {
         paw.wait = paw.wait.saturating_sub(1);
         let hands = match paw.aim.filter(|_| paw.works() && !waits) {
             Some(aim) => {
-                let places = !paw.has_parried && (builds || paw.turn.is_some());
+                let places = aim.goal != Goal::Foe && (builds || paw.turn.is_some());
+                let places = places && !paw.has_parried;
                 Hands {
                     at: aim.at,
                     dig: !places,
@@ -552,16 +587,19 @@ impl Scene {
         } else if has_parried || waits {
             None
         } else if builds {
-            self.world.aim_to_place(tap)
+            // Тень рядом — не до стройки: её бьют и со стеной в лапе.
+            let foe = self.world.aim_to_strike(tap);
+            foe.or_else(|| self.world.aim_to_place(tap))
         } else {
             let turns = |i: usize| self.world.buildings[i].turns();
             let turns = self.pointed().is_some_and(turns);
             let aim = self.world.aim_to_dig(tap, is_loose);
-            // Зеркало поворачивает и лапа с киркой.
+            // Зеркало поворачивает и лапа с киркой. Крона, которая его заслонила, ему не помеха.
+            let aim = aim.filter(|aim| !turns || !matches!(aim.goal, Goal::Plant(_)));
             let (x, y) = cell_of(tap);
             aim.or_else(|| turns.then(|| Aim::at(Cell { x, y })))
         };
-        if let Some(Aim { cell, .. }) = aim.filter(|aim| builds || aim.goal == Goal::Cell) {
+        if let Some(Aim { cell, .. }) = aim.filter(|aim| aim.goal == Goal::Cell) {
             turn = self.next_direction(cell);
         }
         let paw = &mut self.fingers.paw;
@@ -595,7 +633,7 @@ impl Scene {
     }
 
     pub(super) fn draw_pad(&self, canvas: &mut Canvas) {
-        let alpha = self.fingers.shown() as f32;
+        let alpha = (self.fingers.shown() * (1. - self.stars_over())) as f32;
         if alpha <= 0. || self.world.hero.is_dead() {
             return;
         }
@@ -616,7 +654,7 @@ impl Scene {
         let done = self.world.key.progress();
         let holds = || {
             let target = self.target();
-            target.is_some_and(|target| words::is_held(target.deed))
+            target.is_some_and(|target| words::is_held(&self.world, target.deed))
         };
         let words = match key {
             Key::Jump => "прыжок",

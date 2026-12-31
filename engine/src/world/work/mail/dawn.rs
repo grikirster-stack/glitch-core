@@ -62,7 +62,7 @@ impl GameWorld {
     /// Ракета возвращается, забирает вчерашние заказы и улетает, а на доске появляются новые
     /// (`Mail.dawn`).
     pub(super) fn send_rocket(&mut self, owner: i64, day: i64, chests: &[usize]) -> Dawn {
-        let home = self.land.biome;
+        let home = self.fruits();
         let mut dawn = Dawn::default();
         let mail = self.mail_mut(owner);
         let is_new = mail.day < 0;
@@ -126,7 +126,7 @@ impl GameWorld {
         // Рецепт края найден — раз в несколько дней первый край просит зелья вместо своего.
         let is_brew_due = mail.potion < 0 || day - mail.potion >= MAIL_POTION_EVERY.into();
         if let Some(first) = mail.parcels.first_mut().filter(|_| is_known && is_brew_due) {
-            (first.item, first.count) = (brew::potion(home), MAIL_POTION_COUNT as u32);
+            (first.item, first.count) = (brew::potion(home.biome), MAIL_POTION_COUNT as u32);
             first.price = MAIL_POTION_FISH;
             mail.potion = day;
         }
@@ -143,7 +143,7 @@ impl GameWorld {
     /// Просили в тот день не то, что лежит в его сундуке, — на доске висели заказы одного из прошлых дней
     /// (`Mail.set_out`).
     pub(in crate::world) fn send_first_rocket(&mut self, owner: i64, store: usize) {
-        let (day, home) = (self.clock.day, self.land.biome);
+        let (day, home) = (self.clock.day, self.fruits());
         self.send_rocket(owner, day - 1, &[store]);
         for back in 2..DAYS_BACK {
             let parcels = self.mail_mut(owner).parcels.clone();

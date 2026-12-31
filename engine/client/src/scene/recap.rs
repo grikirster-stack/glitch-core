@@ -78,6 +78,7 @@ impl Scene {
             && self.respite.is_none()
             && !self.world.hero.is_dead()
             && self.world.voyage.flight.is_none()
+            && self.world.rainbow.concert.is_none()
             && self.waiting_words().is_none()
             && self.paper.is_none()
             && self.discovery.opacity() <= 0.

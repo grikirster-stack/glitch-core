@@ -36,6 +36,7 @@ pub mod fish;
 mod flask;
 mod folk;
 mod fountain;
+mod fruits;
 mod garden;
 mod ghost;
 mod giant;
@@ -137,6 +138,7 @@ pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use fountain::{FountainReply, Present};
+pub use fruits::Fruits;
 pub use garden::{Barren, Picked, Sower, Tended};
 pub use ghost::{Advice, Ghost, GhostCell};
 pub use giant::{Giant, Temper};
@@ -149,7 +151,8 @@ pub use guests::{
 };
 pub use hear::Ear;
 pub use keeper::{
-    Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
+    Duty as KeeperDuty, Idea as KeeperIdea, Job as KeeperJob, Keeper, Line as KeeperLine,
+    Plan as KeeperPlan, Stance as KeeperStance,
 };
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
@@ -165,7 +168,7 @@ pub use mission::{
 };
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help, StoryAct};
+pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -216,7 +219,7 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
-pub use pack::{Rules, WorldFile};
+pub use pack::{Review, Rules, WorldFile};
 
 use pack::{Pack, Tale};
 use phantom::Glimpse;
@@ -283,7 +286,7 @@ pub struct Player {
     /// Ячеек в быстром ряду.
     pub hotbar: usize,
     pub skills: Skills,
-    /// Самому запрыгивать на ступеньку, настройка телефона.
+    /// Самому запрыгивать на ступеньку в одну клетку. В Godot — только на телефоне.
     pub auto_step: bool,
 }
 

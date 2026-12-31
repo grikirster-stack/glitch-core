@@ -148,6 +148,11 @@ impl Concert {
         self.time >= self.leave + RISE + 0.7
     }
 
+    /// Насколько ещё видны те, кто пришёл послушать: огоньки улетают — и тени тают вместе с ними.
+    pub(crate) fn fades(&self) -> f64 {
+        1.0 - ((self.time - self.leave) / RISE).clamp(0.0, 1.0)
+    }
+
     pub(crate) fn say(&mut self, words: String, duration: f64, speaker: Option<u8>) {
         self.bubble = words;
         self.said = self.time;

@@ -1,8 +1,8 @@
 //! Страница «Мир» журнала: карточка мира (`world_card` из scripts/ui/journal_panel.gd) и хроника — что
 //! в нём случилось, смена за сменой (scripts/world/chronicle.gd). Хроника у каждого края своя и лежит
-//! в его файле. Рейсов и посылок между мирами здесь ещё нет, но о прежних она помнит.
+//! в его файле.
 
-use super::{voyage::words::land, work::Tone, GameWorld, News, STEP};
+use super::{keeper::is_template, voyage::words::land, work::Tone, GameWorld, News, STEP};
 use crate::{
     afar::{tales::tale, Name},
     catalog::Item,
@@ -352,7 +352,8 @@ impl Span {
         story
     }
 
-    /// Что он построил. Название своей постройки придумала модель: его видит только тот, у кого в чате разрешён свой текст.
+    /// Что он построил. Если название своей постройки придумала модель, его видит только тот, у кого в чате разрешён свой
+    /// текст.
     fn builds_story(&self, own_names: bool) -> Vec<String> {
         let mut story = Vec::new();
         let quote = |event: &Event| format!("«{}»", event.who);
@@ -362,7 +363,8 @@ impl Span {
             1 => story.push(format!("Новая постройка: {}", built[0])),
             _ => story.push(format!("Новые постройки: {}", built.join(", "))),
         }
-        let is_named = |event: &&Event| own_names && !event.who.is_empty();
+        let is_named =
+            |event: &&Event| !event.who.is_empty() && (own_names || is_template(&event.who));
         let own: Vec<String> = self.of("own").filter(is_named).map(quote).collect();
         let more = self.of("own").filter(|event| !is_named(event));
         let more: i64 = more.map(|event| event.count.max(1)).sum();

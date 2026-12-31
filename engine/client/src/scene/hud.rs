@@ -203,7 +203,7 @@ impl Scene {
                     "ПКМ — посадить семечко (трава, земля; пальма — песок)"
                 });
             }
-            if let Some(words) = self.thread_hint() {
+            if let Some(words) = self.thread_hint().filter(|_| !self.lacks_petals()) {
                 return hint(&words);
             }
         }
@@ -247,7 +247,7 @@ impl Scene {
                 if let Some(words) = self.flask_words().or_else(potion) {
                     return hint(&words);
                 }
-                if let Some(words) = self.thread_hint() {
+                if let Some(words) = self.thread_hint().filter(|_| !self.lacks_petals()) {
                     return hint(&words);
                 }
                 // На стук уже ответили, а земля светится до рассвета там, где котик живёт: о ней — после дел.
@@ -257,6 +257,7 @@ impl Scene {
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
                 let words = tired.or_else(|| self.ride_words(false));
                 let words = words.and_then(hint).or_else(advice);
+                let words = words.or_else(|| hint(&self.thread_hint()?));
                 // Гость ходит хвостиком весь день, и буква E стоит у его лапок: плашка о нём — когда больше не о чем.
                 words.or_else(|| Some((vec![self.guest_words()?], true)))
             }
@@ -815,6 +816,7 @@ impl Scene {
         }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
+            Deed::Launch => self.world.core_waits(),
             // О гондоле, дверце котолёта, вещах в комнате и лапе из озера говорит плашка.
             Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) | Deed::Paw => false,
             _ => true,

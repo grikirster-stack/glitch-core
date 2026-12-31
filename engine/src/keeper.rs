@@ -12,28 +12,35 @@ use crate::{
     inventory::Stack,
     state::State,
     worldgen::{
-        town::{aside, cut, exact, stacks, whole, Build},
+        town::{self, aside, cut, exact, stacks, whole, Build},
         Area, Cell,
     },
 };
 use alloc::{string::String, vec::Vec};
 
 /// На место этих слов в его фразе встают имя того, к кому он обращается, и название того, что он строит.
-const NICK: &str = "{nick}";
-const THING: &str = "{thing}";
+pub(crate) const NICK: &str = "{nick}";
+pub(crate) const THING: &str = "{thing}";
 /// Пределы файла мира (`WorldPack.KEEPER_*`): букв в имени и во фразе, фраз на случай, областей и клеток в них, нашивок,
 /// блоков для своих построек.
-const NAME: usize = 24;
-const LETTERS: usize = 90;
-const PHRASES: usize = 6;
-const AREAS: usize = 8;
-const AREA_CELLS: i32 = 4000;
-const PATCHES: usize = 12;
-const PALETTE: usize = 10;
-const STOCK: usize = 22;
-const SITES: i64 = 6;
+pub(crate) const NAME: usize = 24;
+pub(crate) const LETTERS: usize = 90;
+pub(crate) const PHRASES: usize = 6;
+pub(crate) const AREAS: usize = 8;
+pub(crate) const AREA_CELLS: i32 = 4000;
+pub(crate) const PATCHES: usize = 12;
+pub(crate) const PALETTE: usize = 10;
+pub(crate) const STOCK: usize = 22;
+pub(crate) const SITES: usize = 6;
+/// Букв о том, каков он, минут отдыха между своими постройками и сколько клеток в площадке: ширина и высота.
+pub(crate) const PROMPT: usize = 600;
+pub(crate) const REST: (f64, f64) = (2.0, 240.0);
+pub(crate) const SITE: [(i32, i32); 2] = [(6, 24), (4, 16)];
+pub(crate) const USUAL_SITE: (i32, i32) = (16, 10);
+/// Площадки одного мира стоят не ближе стольких столбцов друг к другу.
+pub(crate) const SITE_GAP: i32 = 2;
 /// Строк в билете порта: список должен помещаться на доске.
-const TICKET: usize = 6;
+pub(crate) const TICKET: usize = 6;
 
 /// Случай, на который у соседа есть слова. Порядок — как у `WorldPack.KEEPER_CASES`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -71,7 +78,7 @@ impl Case {
     ];
 
     /// Как случай зовут в файле мира.
-    const fn key(self) -> &'static str {
+    pub(crate) const fn key(self) -> &'static str {
         match self {
             Self::Hello => "hello",
             Self::Fix => "fix",
@@ -181,9 +188,22 @@ pub struct Charter {
     pub(crate) palette: Vec<Tile>,
     /// Рисунки, которые он вышивает себе на грудке.
     pub(crate) patches: Vec<Patch>,
-    /// Сколько площадок отвёл ему файл под то, что он придумает сам.
-    pub(crate) sites: i64,
+    pub(crate) yards: Yards,
+    /// Каков он и что любит строить. В игре этого текста нет: его читает служба, которая придумывает ему постройки.
+    pub prompt: String,
     phrases: Vec<(Case, Vec<String>)>,
+}
+
+/// Площадки под то, что он придумает сам.
+#[derive(Clone, Debug, PartialEq, State)]
+pub(crate) struct Yards {
+    /// Столбцы от середины мира. Пусто — поляну у таблички он ищет сам.
+    pub columns: Vec<i32>,
+    /// Сколько площадок у него всего. Ноль — своего он не строит.
+    pub count: i64,
+    pub size: (i32, i32),
+    /// Сколько секунд он отдыхает между своими постройками.
+    pub rest: f64,
 }
 
 /// Порт котолётов: где он и где его доска.
@@ -269,10 +289,39 @@ fn patches(saved: &Variant, name: &str) -> Vec<Patch> {
         .collect()
 }
 
-/// Места своих построек: файл назвал их сам или только сказал, сколько выбрать.
-fn sites(saved: &Variant) -> i64 {
-    let listed = saved.list("sites").len() as i64;
-    saved.int("auto_sites", listed).clamp(0, SITES)
+/// Места своих построек: файл назвал их сам или только сказал, сколько выбрать. `None` — площадки стоят вплотную, их
+/// слишком много или названо и то и другое (`WorldPack._parse_head`).
+fn yards(saved: &Variant) -> Option<Yards> {
+    let size = match saved.list("site") {
+        [wide, tall] => [wide, tall].map(|side| side.as_float().unwrap_or(0.0) as i32),
+        _ => USUAL_SITE.into(),
+    };
+    let [wide, tall] = [0, 1].map(|i| size[i].clamp(SITE[i].0, SITE[i].1));
+    let mut columns: Vec<i32> = Vec::new();
+    for column in saved.list("sites").iter().take(SITES) {
+        let column = column.as_float()?.clamp(-300.0, 300.0) as i32;
+        let is_near = |&other: &i32| (other - column).abs() < wide + SITE_GAP;
+        if columns.iter().any(is_near) {
+            return None;
+        }
+        columns.push(column);
+    }
+    let count = match saved.get("auto_sites") {
+        Some(_) if saved.get("sites").is_some() => return None,
+        Some(count) => {
+            let count = count.as_float()?;
+            let is_whole = count == f64::from(count as i32);
+            let whole = is_whole.then_some(count as i64)?;
+            Some(whole).filter(|count| (1..=SITES as i64).contains(count))?
+        }
+        None => columns.len() as i64,
+    };
+    Some(Yards {
+        columns,
+        count,
+        size: (wide, tall),
+        rest: number(saved, "rest", 10.0, REST) * 60.0,
+    })
 }
 
 fn areas(saved: &Variant) -> Vec<Area> {
@@ -325,7 +374,7 @@ impl Charter {
         let own = |key| -> Option<Vec<String>> {
             let mut known: Vec<String> = Vec::new();
             for name in saved.list(key) {
-                let name = cut(name.as_str()?, 40);
+                let name = cut(name.as_str()?, town::NAME);
                 builds.iter().find(|build| build.name == name)?;
                 if !known.contains(&name) {
                     known.push(name);
@@ -368,6 +417,10 @@ impl Charter {
                 palette.push(tile);
             }
         }
+        let yards = yards(saved)?;
+        if yards.count > 0 && palette.is_empty() {
+            return None;
+        }
         Some(Self {
             look: look(saved),
             at: exact(saved, "at"),
@@ -383,7 +436,8 @@ impl Charter {
             port,
             palette,
             patches: patches(saved, &name),
-            sites: sites(saved),
+            yards,
+            prompt: cut(saved.text("prompt", ""), PROMPT),
             phrases: phrases(saved),
             name,
         })
@@ -397,6 +451,11 @@ impl Charter {
     /// Держит ли он эту постройку.
     pub(crate) fn holds(&self, name: &str) -> bool {
         self.keeps.is_empty() || self.keeps.iter().any(|kept| kept == name)
+    }
+
+    /// Строит ли он то, что придумал сам: есть где и из чего.
+    pub fn invents(&self) -> bool {
+        self.yards.count > 0
     }
 
     /// Что он говорит в этом случае: словами файла мира, а нет их — обычными.

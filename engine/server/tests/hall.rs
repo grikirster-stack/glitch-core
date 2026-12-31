@@ -21,12 +21,17 @@ use mur_glitch_net::{
     End, Host, Next, Reason, Report, Status, Visit,
 };
 use mur_server::{
-    links::{Beat, Links, Own},
+    links::{Links, Own},
+    mark_alive,
     moderation::{Mode, NOTE_LINE},
     trial::Trial,
-    Complaint, Diary, Hall, Moderation, News, Played, Vault,
+    Bans, Complaint, Desk, Diary, Hall, Heads, Moderation, News, Office, Papers, Played, Vault,
 };
-use std::path::{Path, PathBuf};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -220,6 +225,66 @@ fn folder(name: &str) -> PathBuf {
         }
     }
     unreachable!()
+}
+
+/// Сервер, каким его собирает `main.rs`, только за столом с бумагами никого: работаем за ним тут же.
+struct Server {
+    hall: Hall,
+    vault: Vault,
+    papers: Papers,
+    office: Office,
+    journal: Vec<String>,
+}
+
+impl Server {
+    /// `common` — общая папка: модератор, запреты входа, созвездие, рисунки соседу. Мир лежит в ней же.
+    fn new(hall: Hall, common: &Path, title: &str) -> Self {
+        let folder = common.join(title);
+        let vault = Vault::new(&folder, title).unwrap();
+        let papers = Papers {
+            world: vault.path().into(),
+            stop: folder.join("server_stop"),
+            started: SystemTime::now(),
+            watch: None,
+            links: None,
+            heads: Heads::new(common),
+            bans: Bans::open(common).unwrap(),
+            diary: Diary::new(&folder, title),
+        };
+        Self {
+            hall,
+            vault,
+            papers,
+            office: Office::default(),
+            journal: Vec::new(),
+        }
+    }
+
+    fn step(&mut self, now: i64, clock: f64) -> Vec<News> {
+        let (hall, office) = (&mut self.hall, &mut self.office);
+        let news = hall.step(now);
+        office.note(hall, news.clone(), now, clock);
+        office.write(hall, &mut self.vault, now, clock);
+        let reply = self.papers.work(office.errand(hall, now, clock));
+        office.hand(hall, reply, clock);
+        self.journal.append(&mut office.journal);
+        news
+    }
+
+    /// Остановить. В ответе — журнал за всё время и записался ли мир.
+    fn close(self, now: i64, clock: f64) -> (Vec<String>, io::Result<()>) {
+        let Self {
+            mut hall,
+            mut vault,
+            papers,
+            office,
+            mut journal,
+        } = self;
+        let desk = Desk::new(papers, Papers::work);
+        let (last, saved) = office.close(&mut hall, &mut vault, desk, now, clock);
+        journal.extend(last);
+        (journal, saved)
+    }
 }
 
 /// Взрослый потом прочтёт, чем был занят каждый котик, а мир о дневниках не знает.
@@ -488,19 +553,15 @@ fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
     std::fs::remove_dir_all(folder).unwrap();
 }
 
-/// Сервер отмечает, что жив, — раз в пять минут. По отметке, а без неё по файлу мира видно, сколько он простоял.
+/// Сервер отмечает, что жив. По отметке, а без неё по файлу мира видно, сколько он простоял.
 #[test]
 fn a_living_server_leaves_a_stamp_beside_the_world() {
     let folder = folder("stamp");
-    let mut vault = Vault::new(&folder, "Дом").unwrap();
+    let vault = Vault::new(&folder, "Дом").unwrap();
     let stamp = folder.join("Дом.alive");
     assert_eq!(vault.alive_at(vault.path()), 0, "ни мира, ни отметки");
-    for (now, expected) in [(NOON, NOON), (NOON + 299, NOON), (NOON + 300, NOON + 300)] {
-        vault.beat(now, false);
-        assert_eq!(vault.alive_at(vault.path()), expected);
-    }
-    vault.beat(NOON + 301, true);
-    assert_eq!(vault.alive_at(vault.path()), NOON + 301);
+    mark_alive(vault.path(), NOON);
+    assert_eq!(vault.alive_at(vault.path()), NOON);
 
     // Чужому файлу, из которого взяли мир, эта отметка ни о чём не говорит, а испорченная — никакому.
     let other = folder.join("чужой.sav");
@@ -559,14 +620,14 @@ fn a_farm_without_its_cat_becomes_everyones_and_the_journal_knows() {
     assert_eq!(hall.repairs(), 0);
 }
 
-/// Сервер с модератором, как в `main.rs`, и котики в гостях.
+/// Сервер с модератором и котики в гостях.
 struct Watched {
     ether: Ether,
-    hall: Hall,
-    watch: Moderation,
+    server: Server,
+    /// Папка модератора.
+    folder: PathBuf,
     cats: Vec<Cat>,
     steps: u32,
-    journal: Vec<String>,
 }
 
 impl Watched {
@@ -578,9 +639,7 @@ impl Watched {
         for _ in 0..steps {
             self.steps += 1;
             let (now, clock) = (self.now(), f64::from(self.steps) / 60.);
-            let news = self.hall.step(now);
-            let journal = self.hall.consult(&mut self.watch, &news, now, clock);
-            self.journal.extend(journal);
+            self.server.step(now, clock);
             for cat in &mut self.cats {
                 cat.step(Input::default(), Vec::new());
             }
@@ -597,7 +656,7 @@ impl Watched {
     fn answer(&self, verdicts: &str) {
         let alive = self.now();
         let text = format!(r#"{{"alive":{alive},"hold":true,"verdicts":[{verdicts}]}}"#);
-        std::fs::write(self.watch.folder().join("lines.json"), text).unwrap();
+        std::fs::write(self.folder.join("lines.json"), text).unwrap();
     }
 }
 
@@ -608,15 +667,17 @@ fn own_words_pass_the_censor_before_anyone_hears_them() {
     hall.keep_text();
     let root = folder("censor");
     let watch = Moderation::open(Mode::Act, &root, "Мурград", NOON).unwrap();
+    let folder = watch.folder().to_owned();
+    let mut server = Server::new(hall, &root, "Мурград");
+    server.papers.watch = Some(watch);
     let cats = [(2, 77, "Мура"), (3, 78, "Пушок")];
     let cats = cats.map(|(wire, uid, nick)| Cat::new(&ether, wire, uid, nick));
     let mut room = Watched {
         ether,
-        hall,
-        watch,
+        server,
+        folder,
         cats: cats.into(),
         steps: 0,
-        journal: Vec::new(),
     };
     room.live(300);
     room.answer("");
@@ -633,7 +694,8 @@ fn own_words_pass_the_censor_before_anyone_hears_them() {
     assert!(room.cats.iter().all(|cat| cat.heard == heard));
     let told = |cat: &Cat| cat.said.iter().any(|said| said == NOTE_LINE);
     assert_eq!([told(&room.cats[0]), told(&room.cats[1])], [false, true]);
-    assert_eq!(room.journal.len(), 1);
+    let judged = |line: &&String| line.starts_with("МОДЕРАТОР:");
+    assert_eq!(room.server.journal.iter().filter(judged).count(), 1);
 
     // На мурчание можно пожаловаться, а взрослый прочтёт, что было сказано на самом деле.
     let report = Report {
@@ -643,7 +705,7 @@ fn own_words_pass_the_censor_before_anyone_hears_them() {
     };
     room.cats[0].visit.report(&report);
     room.live(30);
-    let reports = std::fs::read_to_string(room.watch.folder().join("reports.jsonl")).unwrap();
+    let reports = std::fs::read_to_string(room.folder.join("reports.jsonl")).unwrap();
     assert!(reports.contains(bad) && reports.contains("\"n\":1"));
 
     // Цензор замолчал — свой текст закрыт у всех, и у того, кто вошёл только что. Вернулся — открыт.
@@ -670,7 +732,8 @@ fn own_words_pass_the_censor_before_anyone_hears_them() {
     room.live(30);
     let last = (77, "ау".to_string());
     assert!(room.cats.iter().all(|cat| cat.heard.last() == Some(&last)));
-    assert_eq!(room.hall.repairs(), 0);
+    assert_eq!(room.server.hall.repairs(), 0);
+    drop(room);
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -762,14 +825,12 @@ fn a_report_is_checked_against_what_the_server_heard() {
     );
 }
 
+#[path = "hall/heads.rs"]
+mod heads;
+#[path = "hall/office.rs"]
+mod office;
 #[path = "hall/universe.rs"]
 mod universe;
-
-/// Сервер созвездия: мир с портом и его карточка в общей папке.
-struct Port {
-    hall: Hall,
-    links: Links,
-}
 
 const MURGRAD: &str = include_str!("../../../worlds/murgrad.json");
 const SPACE: &str = include_str!("../../../worlds/kosmosklon.json");
@@ -780,53 +841,32 @@ fn found(text: &str) -> GameWorld {
     world
 }
 
-impl Port {
-    fn new(ether: &Ether, folder: &Path, wire: u8, id: &str, mut world: GameWorld) -> Self {
-        let title = if id == "murgrad" {
-            "Мурград"
-        } else {
-            "Космосклон"
-        };
-        world.open_to_guests(Chat::Text);
-        // Новички появляются у дверцы котолёта.
-        let pad = world.voyage.rocket.as_ref().unwrap().cell;
-        world.spawn = center((pad.x, pad.y)).offset(0., -4.);
-        let own = Own {
-            id: WorldId::named(id).unwrap(),
-            name: title.into(),
-            biome: world.land.biome,
-            port: 24640 + u16::from(wire),
-            hosts: Vec::new(),
-            seats: 8,
-        };
-        let links = Links::open(folder, own, now()).unwrap();
-        let mut hall = Hall::new(world, Host::serve(ether.wire(wire), title, 8), now());
-        hall.meet(links.arrivals());
-        Self { hall, links }
-    }
-
-    /// Шаг сервера, как его делает `main.rs`.
-    fn step(&mut self, clock: f64) -> Vec<News> {
-        let news = self.hall.step(now());
-        for item in &news {
-            match item {
-                News::Flew(uid, _, to, is_paid) => {
-                    self.links.send(*uid, *to, *is_paid, now()).unwrap();
-                }
-                News::Posted(to, load) => self.links.dispatch(*to, load, now()).unwrap(),
-                News::Opened(envelope) => self.links.done(envelope),
-                _ => {}
-            }
-        }
-        if self.links.is_due(clock) {
-            let (home, trade) = (self.hall.at_home(), self.hall.trade());
-            let Beat { sisters, envelopes } = self.links.step(&home, trade, now(), clock);
-            self.hall.show_worlds(sisters);
-            let envelopes = envelopes.into_iter();
-            envelopes.for_each(|envelope| self.hall.deliver(envelope));
-        }
-        news
-    }
+/// Сервер созвездия: мир с портом и его карточка в общей папке.
+fn port(ether: &Ether, folder: &Path, wire: u8, id: &str, mut world: GameWorld) -> Server {
+    let title = if id == "murgrad" {
+        "Мурград"
+    } else {
+        "Космосклон"
+    };
+    world.open_to_guests(Chat::Text);
+    // Новички появляются у дверцы котолёта.
+    let pad = world.voyage.rocket.as_ref().unwrap().cell;
+    world.spawn = center((pad.x, pad.y)).offset(0., -4.);
+    let own = Own {
+        id: WorldId::named(id).unwrap(),
+        name: title.into(),
+        biome: world.land.biome,
+        port: 24640 + u16::from(wire),
+        hosts: Vec::new(),
+        seats: 8,
+    };
+    let links = Links::open(folder, own, now()).unwrap();
+    let mut hall = Hall::new(world, Host::serve(ether.wire(wire), title, 8), now());
+    hall.hold_door();
+    let mut server = Server::new(hall, folder, title);
+    server.papers.links = Some(links);
+    server.office = Office::new(true);
+    server
 }
 
 fn now() -> i64 {
@@ -840,16 +880,16 @@ fn a_cat_flies_from_one_server_to_another() {
     let folder = std::env::temp_dir().join(format!("mur-flight-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     let ether = Ether::new(Air::default());
-    let mut home = Port::new(&ether, &folder, 1, "murgrad", found(MURGRAD));
-    let mut snow = Port::new(&ether, &folder, 9, "kosmosklon", found(SPACE));
+    let mut home = port(&ether, &folder, 1, "murgrad", found(MURGRAD));
+    let mut snow = port(&ether, &folder, 9, "kosmosklon", found(SPACE));
     let mut cat = Cat::new(&ether, 2, 77, "Мура");
     let mut clock = 0.;
     let mut live = |cat: &mut Cat, input: Input, deeds: &[Command], steps: u32| {
         let mut news = Vec::new();
         for step in 0..steps {
             clock += 1. / 60.;
-            news.extend(home.step(clock));
-            news.extend(snow.step(clock));
+            news.extend(home.step(now(), clock));
+            news.extend(snow.step(now(), clock));
             let deeds = deeds.iter().filter(|_| step == 0);
             cat.step(input, deeds.cloned().collect());
             ether.tick();
@@ -920,7 +960,7 @@ fn a_cat_flies_from_one_server_to_another() {
     let mut there = Cat::at(&ether, 3, 9, 77, "Мура");
     let news = live(&mut there, still, &[], 300);
     let landed = news.iter().find_map(|item| match item {
-        News::Landed(nick, from) => Some((nick.as_str(), from.as_str())),
+        News::Landed(_, nick, from) => Some((nick.as_str(), from.as_str())),
         _ => None,
     });
     assert_eq!(landed, Some(("Мура", "Мурград")), "{news:?}");
@@ -930,6 +970,7 @@ fn a_cat_flies_from_one_server_to_another() {
     assert_eq!(there.world().voyage.hold_of(77), [stack]);
     let mut said = there.said.iter();
     assert!(said.any(|line| line.contains("твой груз: 1 стопка")));
+    snow.close(now(), clock).1.unwrap();
     let mut left = std::fs::read_dir(folder.join("rust/cargo/kosmosklon")).unwrap();
     assert!(
         left.next().is_none(),
@@ -1009,8 +1050,8 @@ fn a_rocket_brings_a_parcel_to_another_server() {
     // Дальше за миром присматривает сторож, а Мура войдёт сама.
     (here.uid, here.sower.nick) = (0, String::new());
 
-    let mut home = Port::new(&ether, &folder, 1, "murgrad", here);
-    let mut snow = Port::new(&ether, &folder, 9, "kosmosklon", there);
+    let mut home = port(&ether, &folder, 1, "murgrad", here);
+    let mut snow = port(&ether, &folder, 9, "kosmosklon", there);
     let mut cat = Cat::new(&ether, 2, 77, "Мура");
     let mut clock = 0.;
     let mut news = Vec::new();
@@ -1018,8 +1059,8 @@ fn a_rocket_brings_a_parcel_to_another_server() {
     while !said.contains("доплатил") {
         clock += 1. / 60.;
         assert!(clock < 60., "плата не пришла: {news:?}");
-        news.extend(home.step(clock));
-        news.extend(snow.step(clock));
+        news.extend(home.step(now(), clock));
+        news.extend(snow.step(now(), clock));
         cat.step(Input::default(), Vec::new());
         said.extend(cat.said.drain(..));
         ether.tick();
@@ -1055,6 +1096,9 @@ fn a_rocket_brings_a_parcel_to_another_server() {
         ..trade
     };
     assert_eq!(snow.hall.trade(), Some(left));
+    for server in [home, snow] {
+        server.close(now(), clock).1.unwrap();
+    }
     for to in ["murgrad", "kosmosklon"] {
         let mut left = std::fs::read_dir(folder.join("rust/parcels").join(to)).unwrap();
         assert!(left.next().is_none(), "записи розданы и стёрты");

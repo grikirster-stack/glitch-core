@@ -246,10 +246,10 @@ impl Scene {
         }
     }
 
-    /// Котика уже унесли в другой край вселенной, а сам край ещё в дороге.
+    /// Котика уже унесли в другой край вселенной или к звезде, а само место ещё в дороге.
     fn is_crossing(&self) -> bool {
         let flown = self.world.flown.as_ref();
-        flown.is_some_and(|flown| matches!(flown.to, Port::Land(_)))
+        flown.is_some_and(|flown| !matches!(flown.to, Port::World(_)))
     }
 
     /// Мир вокруг котика стоит, движутся только звёзды.
@@ -321,11 +321,11 @@ impl Scene {
         let lands = std::mem::take(&mut party.lands);
         let greets = std::mem::take(&mut party.greets_later);
         if lands {
-            // Те же слова, что и там, где улетает вся игра.
+            // Те же слова, что и там, где улетает вся игра. На звезде живёт один котёнок, и одёжка у него своя.
             let letter = self.world.letter_event();
             let events = [
                 Some(VoyageEvent::Landed),
-                Some(VoyageEvent::Dressed),
+                Some(VoyageEvent::Dressed).filter(|_| !self.world.is_star()),
                 letter,
             ];
             for event in events.into_iter().flatten() {
@@ -365,10 +365,10 @@ impl Scene {
         self.party.as_ref()?.over
     }
 
-    /// Мир для файла, пока играют друзья, идёт глава или в окне держат вещь. Перед записью вещи из окон кладут в рюкзак и
-    /// будят погибших, а трогать настоящий мир нельзя: у остальных он остался бы прежним, а главу записывают посреди
-    /// дела. `None` — игра обычная.
-    pub(crate) fn copy_to_save(&mut self) -> Option<GameWorld> {
+    /// Снимок мира для файла, пока играют друзья, идёт глава или в окне держат вещь. Перед записью вещи из окон кладут в
+    /// рюкзак и будят погибших, а трогать настоящий мир нельзя: у остальных он остался бы прежним, а главу записывают
+    /// посреди дела. Поэтому пишут копию из снимка ([`crate::worlds::clerk::copy`]). `None` — игра обычная.
+    pub(crate) fn shot_to_save(&mut self) -> Option<Vec<u8>> {
         // Вещь под курсором в файл не попала бы, а окно на рассвете не закрывают: пишем копию, где она уже в рюкзаке.
         let is_simple = self.world.hand.is_empty() || self.map_start.is_some();
         if self.party.is_none() && !self.world.is_story() && is_simple {
@@ -376,14 +376,9 @@ impl Scene {
         }
         self.recall();
         self.world.share_turn();
-        let copy = GameWorld::from_snapshot(&self.world.snapshot());
+        let shot = self.world.snapshot();
         self.take_seat();
-        let mut copy = copy?;
-        // Друзья из копии уходят со всем, что держат. Иначе стопка у них под курсором в файл не попала бы.
-        copy.close_to_friends();
-        copy.close_bag();
-        copy.wake_home();
-        Some(copy)
+        Some(shot)
     }
 
     /// Что сказать, пока хозяина не слышно.
@@ -533,6 +528,7 @@ impl Scene {
                     let (nick, flown) = (self.world.nick_of(who), self.world.departure_of(who));
                     match flown.map(|flown| (flown.to, self.world.port_name(flown.to))) {
                         Some((Port::World(_), name)) => format!("{nick} летит в мир «{name}»."),
+                        Some((Port::Star(_), name)) => format!("{nick} летит к звезде «{name}»."),
                         Some((_, name)) => format!("{nick} летит в край «{name}»."),
                         None => format!("{nick} выходит из игры"),
                     }
@@ -542,6 +538,7 @@ impl Scene {
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
                 Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Letter(_) => continue,
                 Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => continue,
+                Crossing::Plan(_) => continue,
             };
             self.say(&words);
         }

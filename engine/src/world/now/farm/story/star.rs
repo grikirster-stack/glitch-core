@@ -8,6 +8,7 @@ use crate::{
     aerial::Voice,
     catalog::Item,
     math::Vec2,
+    room::Fixture,
     world::{afar::Phase, GameWorld, Port},
     worldgen::house::Kind,
     yard,
@@ -138,14 +139,22 @@ impl GameWorld {
         Some(step.titled(TITLE))
     }
 
-    /// Ближайшая линза: телескоп Звёздочки или карта в готовом котолёте, и что с ней делать.
+    /// Ближайшая линза: телескоп Звёздочки или карта в готовом котолёте, и что с ней делать. Котик уже внутри —
+    /// рамка стоит на самой линзе, а не на двери.
     pub(super) fn lens_at_hand(&self) -> Option<(Vec2, &'static str)> {
+        const HOUSE: &str = "Загляни в телескоп Звёздочки";
+        const CABIN: &str = "Открой карту в котолёте";
+        if let Some(at) = self.place_in_room(Fixture::Map) {
+            return Some((at, CABIN));
+        } else if let Some(at) = self.place_in_room(Fixture::Telescope) {
+            return Some((at, HOUSE));
+        }
         let mut houses = self.land.houses.iter();
         let observatory = houses.find(|lot| lot.house.kind == Kind::Stars);
-        let house = observatory.map(|lot| (lot.door(), "Загляни в телескоп Звёздочки"));
+        let house = observatory.map(|lot| (lot.door(), HOUSE));
         let rocket = self.voyage.rocket.as_ref();
         let cabin = rocket.filter(|rocket| rocket.build >= 1.0);
-        let cabin = cabin.map(|rocket| (rocket.hatch(), "Открой карту в котолёте"));
+        let cabin = cabin.map(|rocket| (rocket.hatch(), CABIN));
         let away = |at: Vec2| self.hero.position.distance_squared_to(at);
         house
             .into_iter()

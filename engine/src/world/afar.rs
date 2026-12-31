@@ -5,8 +5,8 @@
 //!
 //! Имя, мир по нему, нравы и сказки — в [`crate::afar`], как это звучит — в [`crate::knock`]. Правил здесь три:
 //! звезда ждёт сколько угодно вечеров, наград за неё нет, и конца у этой истории тоже нет. На Godot её нет вовсе,
-//! поэтому сверки с ней включают [`GameWorld::bell_only`]. Мир на сервере никуда не летает, и звёзды там пока
-//! молчат.
+//! поэтому сверки с ней включают [`GameWorld::bell_only`]. Сервер с одним краем никуда не летает, и звёзды там молчат, а
+//! во вселенной стучат: одна на всех, как и у друзей.
 
 mod guest;
 mod horn;
@@ -36,7 +36,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::mem::take;
+use core::{cmp::Reverse, mem::take};
 
 /// Столько вечеров звезда зовёт словами.
 const CALLS: i64 = 3;
@@ -235,7 +235,7 @@ impl Afar {
     }
 
     /// Какая она по счёту, от нуля. Та, с которой знакомятся, — следующая за друзьями.
-    fn number_of(&self, name: Name) -> usize {
+    pub(super) fn number_of(&self, name: Name) -> usize {
         let known = self.friends.iter().position(|&friend| friend == name);
         known.unwrap_or(self.friends.len())
     }
@@ -243,6 +243,34 @@ impl Afar {
     /// Так уже зовут другую звезду. Когда все имена разобраны, они идут по второму кругу.
     pub fn is_taken(&self, name: Name) -> bool {
         self.friends.len() < Name::COUNT as usize && self.friends.contains(&name)
+    }
+}
+
+/// Что о звёздах знают все края вселенной: с кем уже подружились и докуда дошло знакомство с той, что стучит. Театр и
+/// рупор живут только дома.
+#[derive(Clone, Debug, Default, PartialEq, State)]
+pub(super) struct Stars {
+    friends: Vec<Name>,
+    phase: Phase,
+    name: Option<Name>,
+    calls: i64,
+    said: i64,
+    answered: i64,
+}
+
+impl Stars {
+    /// Кто дальше: у кого друзей больше, а поровну — кто зашёл дальше с новой звездой. Двое в разных краях назвали её
+    /// в одну секунду — верным станет одно имя, у всех одно и то же.
+    fn rank(&self) -> (usize, Phase, Reverse<i64>) {
+        let name = self.name.map_or(-1, Name::number);
+        (self.friends.len(), self.phase, Reverse(name))
+    }
+
+    /// Узнать то, что знает другой край, если он зашёл дальше.
+    pub(super) fn absorb(&mut self, other: &Self) {
+        if other.rank() > self.rank() {
+            self.clone_from(other);
+        }
     }
 }
 
@@ -319,9 +347,66 @@ impl GameWorld {
         names.into_iter()
     }
 
+    /// Долетит ли котолёт отсюда до звезды. На сервере с одним краем он облетает планету и садится там же.
+    pub(super) fn reaches_stars(&self) -> bool {
+        !self.is_served() || self.is_universe
+    }
+
     /// Есть ли отсюда дорога к этой звезде: летают к ним из Мурграда.
     pub(super) fn knows_way(&self, name: Name) -> bool {
-        self.has_prologue() && !self.is_served() && self.star_names().any(|known| known == name)
+        self.has_prologue() && self.reaches_stars() && self.star_names().any(|known| known == name)
+    }
+
+    /// Что из этого уже знают все. Колокольчик, который котёнок подарил на звезде, домой ещё везут ([`Self::carried_bell`]).
+    pub(super) fn known_stars(&self) -> Stars {
+        let afar = &self.afar;
+        let phase = if self.is_star() {
+            afar.phase.min(Phase::Named)
+        } else {
+            afar.phase
+        };
+        Stars {
+            friends: afar.friends.clone(),
+            phase,
+            name: afar.name,
+            calls: afar.calls,
+            said: afar.said,
+            answered: afar.answered,
+        }
+    }
+
+    /// В другом краю вселенной о звёздах узнали новое.
+    pub(super) fn follow_stars(&mut self, stars: &Stars) {
+        let mine = Stars {
+            phase: self.afar.phase,
+            ..self.known_stars()
+        };
+        if stars.rank() > mine.rank() {
+            let stars = stars.clone();
+            let afar = &mut self.afar;
+            (afar.friends, afar.phase, afar.name) = (stars.friends, stars.phase, stars.name);
+            (afar.calls, afar.said, afar.answered) = (stars.calls, stars.said, stars.answered);
+        }
+    }
+
+    /// Кто из друзей гостил последним, помнит только дом. Прилетишь к нему — он вспомнит, как гостил.
+    pub(super) fn recall_guest(&mut self, home: &Self) {
+        self.afar.horn.last = home.afar.horn.last.or(self.afar.horn.last);
+    }
+
+    /// Колокольчик, который подарил котёнок этой звезды. Кто отсюда улетает, тот его и везёт.
+    pub(super) fn carried_bell(&self) -> Option<Name> {
+        let bell = self
+            .star_name()
+            .filter(|_| self.afar.phase == Phase::Found)?;
+        self.afar.name.filter(|&name| name == bell)
+    }
+
+    /// Колокольчик привезли домой. Привёз его кто-то раньше — второй такой же ни к чему.
+    pub(super) fn bring_bell(&mut self, name: Name) {
+        if self.afar.name == Some(name) && self.afar.phase == Phase::Named {
+            self.befriend_star(name);
+        }
     }
 
     /// Нрав котёнка этой звезды.
@@ -358,7 +443,7 @@ impl GameWorld {
         self.echo.song.gift != 0
             && self.knock.stage > Stage::Called
             && !self.bell_only
-            && !self.is_served()
+            && self.reaches_stars()
             && self.has_prologue()
     }
 
@@ -491,7 +576,7 @@ impl GameWorld {
 
     /// Видно ли на небе хоровод: ту звезду, что стучит, и тех, с кем подружились.
     pub fn sees_round(&self) -> bool {
-        self.afar.is_met() && self.has_saga() && !self.is_served()
+        self.afar.is_met() && self.has_saga() && self.reaches_stars()
     }
 
     /// Как ярко звезда мигает сейчас: от нуля до единицы.
@@ -509,7 +594,7 @@ impl GameWorld {
     /// Видно ли звезду в телескоп и на карте кабины: с первого ответа, в любом краю этой игры.
     pub fn sees_star(&self) -> bool {
         let is_away = self.is_star() || self.has_seven();
-        self.afar.phase >= Phase::Hears && is_away && !self.is_served()
+        self.afar.phase >= Phase::Hears && is_away && self.reaches_stars()
     }
 
     /// Ждёт ли она имени.

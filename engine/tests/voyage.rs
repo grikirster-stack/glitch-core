@@ -527,6 +527,40 @@ fn a_ruin_beside_the_hatch_is_mended() {
     assert_eq!(world.tap(door, true), Some(Tap::Use));
 }
 
+/// Котолёт готов, и карточка зовёт на борт: E берёт дверцу издали. Тому, что ближе, она уступает, а пока бак пуст, зовёт
+/// только вблизи — как в Godot всегда.
+#[test]
+fn a_ready_rocket_is_boarded_from_two_cells_away() {
+    let mut world = ready_rocket();
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    let nowhere = Cell { x: 0, y: 0 };
+    let enters = |world: &GameWorld| {
+        let target = world.target(nowhere);
+        target.is_some_and(|target| target.deed == Deed::Enter)
+    };
+    let door = center((hatch.x, hatch.y));
+    world.hero.position = door.offset(-34., 0.);
+    assert!(enters(&world));
+    world.bell_only = true;
+    assert!(!enters(&world));
+    world.bell_only = false;
+    let fuel = |world: &mut GameWorld, fuel: f64| {
+        world.voyage.rocket.as_mut().unwrap().fuel = fuel;
+    };
+    fuel(&mut world, 0.4);
+    assert!(!enters(&world));
+    fuel(&mut world, 1.);
+
+    let chest = Cell {
+        x: hatch.x - 3,
+        ..hatch
+    };
+    world.build(Machine::Chest, chest).unwrap();
+    assert!(!enters(&world), "сундук ближе");
+    world.hero.position = door.offset(-20., 0.);
+    assert!(enters(&world));
+}
+
 #[test]
 fn old_land_waits_and_everything_on_the_cat_flies() {
     let mut world = ready_rocket();
@@ -846,6 +880,51 @@ fn a_game_from_another_land_finds_its_way_to_the_story() {
     // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
     let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
     assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
+}
+
+/// Дома котолёт садится на батут у лагеря. Пока он там стоит, резина под ним не пружинит: прыгнешь у дверцы — и не
+/// улетишь выше домика. И Пушок о батуте молчит. А без котолёта батут снова батут.
+#[test]
+fn the_rocket_presses_the_trampoline_it_stands_on() {
+    let mut world = from_bones(Biome::Meadow, KnockStage::Quiet);
+    let pad = world.voyage.rocket.as_ref().unwrap().cell;
+    assert_eq!(pad.x, world.land.camp.x - 16);
+    assert_eq!(Tile(world.cells.tile(pad.x, pad.y + 1)), Tile::RUBBER);
+
+    let floor = center((pad.x, pad.y)).offset(0., -3.);
+    // Прыжок держат шесть секунд. На сколько клеток котик поднялся?
+    let jump = |world: &mut GameWorld| {
+        world.hero.teleport(floor);
+        live(world, 0.3);
+        let mut top = world.hero.position.y();
+        for _ in 0..360 {
+            let mut input = Input::default();
+            input.keys.jump = true;
+            world.play(input);
+            top = top.min(world.hero.position.y());
+        }
+        (floor.y() - top) / 16.
+    };
+    assert!(jump(&mut world) < 4.);
+    world.bell_only = true;
+    assert!(jump(&mut world) > 8., "в Godot пружинит и под котолётом");
+    world.bell_only = false;
+
+    let tips = |world: &mut GameWorld| -> Vec<String> {
+        give(world, Item::APPLE, 1);
+        let mut told = (0..9).filter_map(|_| world.ask_neighbour());
+        let _ = told.by_ref().take(2).count();
+        told.collect()
+    };
+    let is_trampoline = |line: &String| line.starts_with("Видишь батут");
+    let told = tips(&mut world);
+    assert!(
+        told.len() == 7 && !told.iter().any(is_trampoline),
+        "{told:?}"
+    );
+    world.voyage.rocket = None;
+    assert!(tips(&mut world).iter().any(is_trampoline));
+    assert!(jump(&mut world) > 8.);
 }
 
 /// Игру начали в Костяном краю, дошли там до этого места истории — и улетели.

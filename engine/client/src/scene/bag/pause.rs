@@ -766,7 +766,7 @@ impl Scene {
         // экран узнаёт, с кем играет: спрашиваем и сам мир.
         if self.party.is_none() && !self.world.is_open_to_friends() {
             self.world.tires = profile.fatigue;
-            self.world.traits.auto_step = self.phone && profile.auto_step;
+            self.world.traits.auto_step = profile.auto_step;
         }
     }
 
@@ -1242,7 +1242,7 @@ impl Scene {
         if !alone {
             list.push((Button::Drawings, drawings_words(self.shows_drawings).into()));
         }
-        if self.phone && alone {
+        if alone {
             let steps = self.world.traits.auto_step;
             let how = if steps { "сам" } else { "кнопкой" };
             list.push((Button::Steps, format!("Ступеньки: {how}")));

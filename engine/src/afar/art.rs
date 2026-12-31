@@ -46,6 +46,8 @@ const FLOOR_IN: f32 = 5.0;
 const SACK_ASIDE: f32 = 22.0;
 /// Круг стука расходится за столько секунд на столько точек.
 const RINGS: (f64, f64) = (1.1, 64.0);
+/// А из-за края кадра волна видна столько секунд и заходит на столько точек.
+const ECHO: (f64, f64) = (1.1, 160.0);
 /// Столько секунд он прыгает от радости.
 const JOY: f64 = 3.0;
 /// Середина его тела над точкой под лапками.
@@ -277,6 +279,33 @@ impl Portrait {
             if reach > 0.0 {
                 let radius = 8.0 + wide * reach;
                 canvas.arc(MIDDLE, radius, (0.0, TAU), 33, 1.5, color.alpha(fades));
+            }
+        }
+    }
+
+    /// Котёнок за краем кадра, и волна его стука идёт с той стороны, где он: без звука иначе не узнать, куда идти.
+    /// Чем он ближе, тем она ярче, `loud` — от нуля до единицы. Начало координат — на самом краю.
+    pub fn echo(&self, canvas: &mut Canvas, loud: f64) {
+        let (lasts, wide) = ECHO;
+        if self.struck >= lasts {
+            return;
+        }
+        let [first, second, _] = self.name.notes().map(tone);
+        let share = self.struck / lasts;
+        let fades = (1.0 - share) * (0.45 + 0.45 * loud);
+        let share = if self.calm { 0.6 } else { share };
+        for (i, color) in [first, second, first].into_iter().enumerate() {
+            let reach = share - 0.17 * i as f64;
+            if reach > 0.0 {
+                let radius = 12.0 + wide * reach;
+                canvas.arc(
+                    Vec2::default(),
+                    radius,
+                    (0.0, TAU),
+                    49,
+                    2.5,
+                    color.alpha(fades),
+                );
             }
         }
     }
