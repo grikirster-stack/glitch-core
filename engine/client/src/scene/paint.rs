@@ -194,6 +194,13 @@ impl Gallery {
         }
     }
 
+    /// Значок вещи на странице меню: квадрат с такой стороной.
+    pub(crate) fn show(&self, canvas: &mut Canvas, item: Item, (x, y): (i32, i32), side: i32) {
+        let to = Rect::new(x as f32, y as f32, side as f32, side as f32);
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        canvas.picture(self.album.icon(item), to, whole, [255; 4], (0, 0));
+    }
+
     /// Что стоит в мире. Фасады домов пекутся здесь же.
     pub fn street(&self, land: &World) -> Street {
         Street::new(land, &self.tiles)
