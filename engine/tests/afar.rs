@@ -15,6 +15,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     sound::Sound,
+    state::State,
     terrain::Biome,
     world::{
         Answer, Command, GameWorld, Input, KnockStage, Memo, Outcome, Player, Port, Record,
@@ -187,6 +188,20 @@ impl Yard {
 
 fn star(number: i64) -> Name {
     Name::numbered(number).unwrap()
+}
+
+/// По сети имя звезды приходит любым. Ступеней в гамме семь, а обезьянка прислала сто двадцать вторую — и игра на ней упала.
+#[test]
+fn a_name_from_the_network_is_sung_or_is_not_a_name() {
+    let mut bytes = Vec::new();
+    let named = Command::NameStar(Name::new([1, 2, 6]).unwrap());
+    named.write(&mut bytes);
+    assert_eq!(Command::read(&mut &bytes[..]), Some(named));
+    for wrong in [[122, 178, 69], [0, 0, 7]] {
+        let last = bytes.len() - wrong.len();
+        bytes[last..].copy_from_slice(&wrong);
+        assert_eq!(Command::read(&mut &bytes[..]), None, "{wrong:?}");
+    }
 }
 
 /// Пока семечко не посажено, вечером тихо звенит старый позывной.
