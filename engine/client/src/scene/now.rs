@@ -18,7 +18,7 @@ use mur_glitch_core::{
     catalog::Item,
     letters,
     math::Vec2,
-    world::{Card, Command, Help},
+    world::{Card, Command, Help, WORKSHOP_DONE},
 };
 
 /// Карточка смотрит, что изменилось, раз в столько секунд.
@@ -103,6 +103,12 @@ impl Now {
     pub fn look_again(&mut self) {
         self.wait = 0.;
     }
+
+    /// Минуту держаться карточки, которую дал тест.
+    #[cfg(test)]
+    pub fn look_later(&mut self) {
+        self.wait = 60.;
+    }
 }
 
 impl Scene {
@@ -116,8 +122,10 @@ impl Scene {
                 self.cues.append(&mut self.world.ear.cues);
             }
             let touch = self.by_touch();
-            if let Some(words) = self.world.note_guide(touch) {
-                self.say(words);
+            match self.world.note_guide(touch) {
+                Some(WORKSHOP_DONE) => self.celebrate(WORKSHOP_DONE),
+                Some(words) => self.say(words),
+                None => {}
             }
             self.now.card = self.world.now(touch);
             self.ready_paw();
@@ -178,6 +186,10 @@ impl Scene {
                 ("Открой рецепт на карточке", "Back - открыть рецепт"),
                 ("Открой схему на карточке", "Back - открыть схему"),
                 ("Нажми на карточку", "Нажми Back"),
+                (
+                    "Щёлкни рамку правой кнопкой мыши",
+                    "Наведи на рамку и жми LT",
+                ),
                 ("левую кнопку мыши", "RT"),
                 ("правой кнопкой мыши", "LT"),
                 ("Правая кнопка мыши", "LT"),
@@ -216,10 +228,16 @@ impl Scene {
         told.fold(line, |line, (mouse, own)| line.replace(mouse, own))
     }
 
+    /// В главе и на уроке световой мастерской подсказка всегда стоит под самой карточкой: над быстрым рядом её
+    /// заслоняла бы плашка любой вещи по дороге.
+    fn teaches(&self) -> bool {
+        self.world.is_story() || self.world.help() == Help::Shown
+    }
+
     /// Как сделать то, о чём карточка. Главное в этой строке — первое, и что не влезло,
-    /// пропадает справа. В главе эта подсказка всегда стоит под самой карточкой.
+    /// пропадает справа.
     pub(super) fn advice(&self) -> Option<String> {
-        let card = self.now.card.as_ref().filter(|_| !self.world.is_story())?;
+        let card = self.now.card.as_ref().filter(|_| !self.teaches())?;
         let mut words = if card.title == "Кто отзовётся?" {
             self.seven_advice(&card.detail)
         } else if card.title == "Точка сбора" {
@@ -271,9 +289,9 @@ impl Scene {
         parts.collect::<Vec<_>>().join(" · ")
     }
 
-    /// Подсказка главы, строками.
+    /// Подсказка главы или урока, строками.
     pub(super) fn hint_rows(&self) -> Vec<String> {
-        let card = self.now.card.as_ref().filter(|_| self.world.is_story());
+        let card = self.now.card.as_ref().filter(|_| self.teaches());
         card.map_or(Vec::new(), |card| {
             text::wrap(&self.tell(&card.detail), HINT_LETTERS)
         })
@@ -398,8 +416,9 @@ impl Scene {
     }
 
     /// Показать, что нужно карточке: рецепт в рюкзаке, страницу тетради схем, строку на доске хозяйства или место,
-    /// куда идти. Идти некуда, а зовёт она к истории — её страницу в журнале: там сказано подробнее. А просит
-    /// поставить вещь, которая лежит в рюкзаке, — котик берёт её в лапу, и место, если его видно, камера не двигает.
+    /// куда идти. Идти некуда, а зовёт она к истории — её страницу в журнале: там сказано подробнее. А нет и её —
+    /// ответит лента: подсказку над быстрым рядом могла заслонить плашка. Просит карточка поставить вещь, которая
+    /// лежит в рюкзаке, — котик берёт её в лапу, и место, если его видно, камера не двигает.
     pub fn follow_card(&mut self) {
         if !self.is_up() {
             return;
@@ -427,6 +446,8 @@ impl Scene {
             self.now.look = Some((at, LOOK));
         } else if self.is_tale(&card.title) {
             self.open_tale();
+        } else if let Some(words) = self.advice().filter(|_| taken.is_none()) {
+            self.notify_shown(&words, None);
         }
     }
 
@@ -646,7 +667,7 @@ pub(super) mod tests {
         body::center, craft::Line, inventory::Stack, terrain::Biome, world::KnockStage,
     };
 
-    fn task(at: Option<Vec2>) -> Card {
+    pub(in crate::scene) fn task(at: Option<Vec2>) -> Card {
         Card {
             text: "Неси груз на склад".into(),
             title: "Котолёт → «Костяной край»".into(),
@@ -740,6 +761,10 @@ pub(super) mod tests {
             let guide = scene.now.card.clone().unwrap();
             assert_eq!(guide.title, "Световая мастерская", "{shape:?}");
             assert!(scene.card_words().unwrap()[1].starts_with("Шаг "));
+            // Как сделать шаг, написано под карточкой: над быстрым рядом слова заслоняла плашка терминала.
+            assert!(!scene.hint_rows().is_empty() && scene.advice().is_none());
+            let card = scene.card_area().unwrap();
+            assert!(scene.pad.leaves(card, |_| true), "{shape:?}: {card:?}");
             let [x, y, wide, tall] = scene.help_area().unwrap();
             assert!(scene.press_help((x + wide - 1, y + tall / 2)));
             assert_eq!(scene.world.help(), Help::Folded);
@@ -752,17 +777,15 @@ pub(super) mod tests {
     #[test]
     fn the_workshop_help_speaks_every_language() {
         let said = [
+            "Тапни рамку — котик поставит сам",
+            "Щёлкни рамку правой кнопкой мыши",
+            "Сделай панель",
             "Поставь панель у лагеря",
-            "Выбери панель для стены · ПКМ у лагеря",
-            "Выбери панель для стены · тап у лагеря",
+            "Сделай дверь",
             "Поставь дверь",
-            "Выбери дверь · ПКМ рядом с панелью",
-            "Выбери дверь · тап рядом с панелью",
             "Сделай споровую грядку",
             "Открой рецепт на карточке",
             "Поставь грядку",
-            "Выбери грядку · ПКМ у стены",
-            "Выбери грядку · тап у стены",
             "Подведи белый луч",
             "Нет белого луча",
             "Ночь: свет гаснет",
@@ -772,24 +795,32 @@ pub(super) mod tests {
             "Сделай коллектор",
             "Поставь коллектор у грядки",
             "На уровне грядки, под открытым небом",
+            "Над грядкой, под открытым небом",
             "Почини коллектор",
             "Открой небо над коллектором",
             "Убери крышу над коллектором",
             "Поставь коллектор на уровне грядки",
             "Оставь прямой проход для луча",
             "Поверни коллектор к грядке",
-            "«Строить» · тап по коллектору",
+            "Тапай коллектор, пока луч не ляжет на грядку",
             "Правая кнопка мыши по коллектору",
             "Проверь путь от коллектора до грядки",
             "Дождись первого волокна",
             "Грядка растёт под белым лучом",
             "Забери волокно",
             "Забери волокно: [E] у грядки",
-            "Забери волокно: тап [E] у грядки",
+            "Тапни грядку — волокно ляжет в рюкзак",
+            "Поверни грядку",
+            "Выход упёрся в стену. Тапай грядку, пока он не освободится",
+            "Выход упёрся в стену. Щёлкай грядку правой кнопкой мыши, пока он не освободится",
+            "Сделай сундук",
             "Поставь сундук у выхода",
-            "Поставь сундук у выхода грядки",
+            "Поставь панели над грядкой",
+            "Панели: 2 из 6. Над коллектором — небо",
+            "Захлопни дверь",
+            "Открытая дверь тени не держит",
             "Закрой комнату дверью",
-            "Закрой комнату дверью: панели и дверь",
+            WORKSHOP_DONE,
             "Почини после налёта",
             "Почини участок: дождись суток",
             "Почини: камень или хлам на устройство",
@@ -915,6 +946,32 @@ pub(super) mod tests {
         }
     }
 
+    /// Правая кнопка мыши в рамке карточки сама берёт в лапу вещь, о которой та просит, а мимо рамки ставит то, что в лапе.
+    #[test]
+    fn a_right_click_in_the_frame_takes_the_thing_itself() {
+        let mut scene = terrace();
+        let deep = scene.world.bag.open() - 1;
+        scene.world.bag.slots[0] = Stack::new(Item::STONE, 5);
+        scene.world.bag.slots[deep] = Stack::new(Item::CHEST, 1);
+        scene.world.bag.selected = 0;
+        let near = center(cell_of(scene.world.hero.position.offset(32., 0.)));
+        scene.now.card = Some(Card {
+            text: "Поставь сундук у доски".into(),
+            paw: Some(Item::CHEST),
+            ..task(Some(near))
+        });
+        scene.now.wait = 60.;
+        let beside = scene.seen_at(near.offset(-64., 0.)).unwrap();
+        assert!(!scene.click((beside.0 + 4, beside.1 + 4), true));
+        assert_eq!(scene.world.bag.selected_stack().item, Item::STONE);
+        let frame = scene.seen_at(near).unwrap();
+        assert!(
+            !scene.click((frame.0 + 4, frame.1 + 4), true),
+            "дальше — дело лап"
+        );
+        assert_eq!(scene.world.bag.selected_stack().item, Item::CHEST);
+    }
+
     /// Уголь не ставят: лёг он в лапу — палец уже не строит, и тап по горелке её топит, а не поворачивает.
     #[test]
     fn coal_in_the_paw_leaves_the_finger_free_to_press() {
@@ -941,6 +998,9 @@ pub(super) mod tests {
         scene.now.card = Some(task(None));
         scene.follow_card();
         assert!(!scene.has_window(), "этот груз не об истории");
+        // Идти некуда — нажатие всё равно не пропадает: лента повторяет, как это сделать.
+        let mut notes = scene.notes.notes().iter();
+        assert!(notes.any(|note| note.original().starts_with("Открой доску")));
         scene.now.card = Some(Card {
             title: "Кто стучит?".into(),
             ..task(None)
