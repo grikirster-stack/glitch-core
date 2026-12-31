@@ -8,6 +8,7 @@ use mur_glitch_core::{
     echo::song::{Shape, SCALE},
     inventory::Stack,
     lore::{Page, PARTS},
+    night::{Pending, Shadow},
     skills::Skills,
     terrain::Biome,
     world::{
@@ -153,6 +154,33 @@ fn launch(world: &mut GameWorld, uid: i64) -> Vec<String> {
 
 fn bag(world: &mut GameWorld, uid: i64, item: Item) -> u32 {
     as_cat(world, uid, |world| world.bag.count_of(item))
+}
+
+/// Последний котик улетел из края, где в вентиляции уже гудело. Следующий слышит этот гул, и тень выходит как всегда. А
+/// раньше на первом же шаге падал весь сервер.
+#[test]
+fn a_vent_that_hummed_for_nobody_waits_for_the_next_cat() {
+    let mut town = town();
+    let gone = vec![Crossing::Part(MURA), Crossing::Part(PUSHOK)];
+    turn(&mut town, gone, &[]);
+    town.clock.time = 0.85;
+    let vent = town.land.vents[0];
+    town.night.pending.push(Pending {
+        cell: vent,
+        kind: Shadow::Echo,
+        seconds: 1.,
+        raid: false,
+    });
+    let guests = vec![join(&town, 13, "Клёпа")];
+    turn(&mut town, guests, &[]);
+    let hears = |town: &mut GameWorld| {
+        let hums = as_cat(town, 13, |world| world.ear.hums());
+        let at = center((vent.x, vent.y));
+        hums.iter().filter(|hum| hum.at == at).count()
+    };
+    assert_eq!(hears(&mut town), 1);
+    live(&mut town, 2.);
+    assert_eq!(hears(&mut town), 0, "тень вышла");
 }
 
 #[test]

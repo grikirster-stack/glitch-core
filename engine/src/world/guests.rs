@@ -100,7 +100,7 @@ impl GameWorld {
         if self.seat_of(uid).is_some() {
             return None;
         }
-        let hums = self.ear.of_guest();
+        let hums = self.ear.of_guest(&self.night);
         let (who, known) = self.seat(Guest::blank(uid, self.player()));
         self.as_cat(who, |world| {
             world.take_cat(&mut cat);
@@ -126,7 +126,7 @@ impl GameWorld {
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
         mate.traits = self.rules.change(mate.traits);
-        mate.ear = self.ear.of_guest();
+        mate.ear = self.ear.of_guest(&self.night);
         self.mates.push(mate);
         if matches!(self.warden, Warden::Alone) {
             self.relieve_warden();
@@ -215,9 +215,11 @@ impl GameWorld {
         self.forget_news();
         self.drops.events.clear();
         let is_last = self.players() == 1;
+        let hums = self.ear.of_guest(&self.night);
         self.warden = match core::mem::take(&mut self.warden) {
-            // Вышел последний гость — сторож снова на месте.
-            Warden::Aside(warden) if is_last => {
+            // Вышел последний гость — сторож снова на месте. Что гудит в вентиляциях, он без гостей не слышал.
+            Warden::Aside(mut warden) if is_last => {
+                warden.ear = hums;
                 self.mates.push(*warden);
                 Warden::Alone
             }
