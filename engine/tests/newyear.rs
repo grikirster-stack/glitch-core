@@ -41,10 +41,7 @@ fn live(world: &mut GameWorld, seconds: f64) -> Seen {
         seen.said.append(&mut world.said);
         seen.rockets += world.fireworks.len();
         let strikes = &world.knock.strikes;
-        seen.bells += strikes
-            .iter()
-            .filter(|hit| hit.rings && hit.bell == 0)
-            .count();
+        seen.bells += strikes.iter().filter(|hit| hit.rings && hit.bell == 0).count();
         seen.below += strikes.iter().filter(|hit| hit.knocks).count();
     }
     seen
@@ -163,11 +160,7 @@ fn nobody_misses_it_in_a_mine_or_with_friends() {
         world.step();
         for (seat, count) in [0, friend].into_iter().zip(&mut heard) {
             world.pass_turn(seat);
-            *count += world
-                .said
-                .drain(..)
-                .filter(|line| line.contains("Бьёт двенадцать"))
-                .count();
+            *count += world.said.drain(..).filter(|line| line.contains("Бьёт двенадцать")).count();
         }
         world.share_turn();
     }

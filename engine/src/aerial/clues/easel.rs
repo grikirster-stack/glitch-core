@@ -83,15 +83,7 @@ impl Easel<'_> {
         );
         let inside = board.grow(-2.0);
         canvas.rect(inside, CORK[1]);
-        let crumbs = [
-            (5, 4),
-            (21, 7),
-            (12, 17),
-            (25, 21),
-            (3, 22),
-            (17, 12),
-            (8, 10),
-        ];
+        let crumbs = [(5, 4), (21, 7), (12, 17), (25, 21), (3, 22), (17, 12), (8, 10)];
         for (x, y) in crumbs {
             canvas.rect(
                 Rect::new(inside.x + x as f32, inside.y + y as f32, 2.0, 1.0),
@@ -166,16 +158,7 @@ impl Easel<'_> {
 
 /// «?» в семь точек высотой.
 fn question(canvas: &mut Canvas, color: Rgba) {
-    let dots = [
-        (-1, -2),
-        (0, -3),
-        (1, -3),
-        (2, -2),
-        (2, -1),
-        (1, 0),
-        (0, 1),
-        (0, 3),
-    ];
+    let dots = [(-1, -2), (0, -3), (1, -3), (2, -2), (2, -1), (1, 0), (0, 1), (0, 3)];
     for (x, y) in dots {
         dot(canvas, x as f32, y as f32, color);
     }
