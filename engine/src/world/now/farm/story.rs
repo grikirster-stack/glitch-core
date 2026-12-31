@@ -15,6 +15,7 @@ use super::{
     apart, middle, Step, STORY_TIMES,
 };
 use crate::{
+    aerial::Voice,
     beams::RED,
     catalog::{balance::COAL_BURN, Item},
     echo::song::Shape,
@@ -84,10 +85,12 @@ pub(super) enum Part {
     StarBell,
     /// Досмотреть сказку в кукольном театре.
     StarShow,
+    /// Принести письмо на доску улик.
+    Clues,
 }
 
 impl Part {
-    const COUNT: usize = 13;
+    const COUNT: usize = 14;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -160,7 +163,7 @@ impl GameWorld {
 
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
-        use Part::{Ask, Call, Diary, Gift, Names, Paw, StarCall};
+        use Part::{Ask, Call, Clues, Diary, Gift, Names, Paw, StarCall};
         let day = self.clock.day;
         let meeting = self.meeting_step();
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
@@ -174,7 +177,7 @@ impl GameWorld {
             Stage::Quiet => &[Paw, Names],
             Stage::Called => &[Gift, Paw, Call, Names],
             Stage::Answered => &[Gift, Paw, Diary, Ask, Names],
-            _ => &[StarCall, Gift, Paw, Ask, Diary, Names],
+            _ => &[StarCall, Clues, Gift, Paw, Ask, Diary, Names],
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
@@ -184,6 +187,7 @@ impl GameWorld {
                 Ask => (Ask, self.ask_step()?),
                 Paw => (Paw, self.paw_step()?),
                 Names => (Names, self.names_step(&mut tale.names)?),
+                Clues => (Clues, self.clues_step()?),
                 // Вместо подарка бывает и помятый росток.
                 Gift | Part::Mend => self.gift_step(&mut tale.site)?,
                 // Что нужно звезде сейчас, знает она сама.
@@ -308,6 +312,26 @@ impl GameWorld {
         let detail = "Там дневник Первой семёрки: они тоже слышали этот стук";
         let done = if is_today { 90 } else { 110 };
         Some(step("Прочитай терминал", Item::GARLAND, at, done, detail))
+    }
+
+    /// Письмо сложено, а Кир его ещё не видел: у антенны ждёт доска улик. Каждый снимок — новый шаг. Пока радисты
+    /// говорят или показывают сказку, звать к ним незачем.
+    fn clues_step(&self) -> Option<Step> {
+        let is_busy = self.aerial.talks() || self.theater_round().is_some();
+        let site = self.aerial.site.filter(|_| !is_busy)?;
+        self.waiting_clue()?;
+        let at = site.seat(Voice::Kir);
+        let detail = "Кир ведёт дело «Кто стучит?»: на доске не хватает улики";
+        let done = 10 * self.aerial.case.pins().len() as i32;
+        let mut step = step(
+            "Покажи письмо Тиму и Киру",
+            Item::NONE,
+            Some(at),
+            done,
+            detail,
+        );
+        step.card.letter = true;
+        Some(step)
     }
 
     /// Письма семёрки уже сказали сами — спрашивать не о чем.

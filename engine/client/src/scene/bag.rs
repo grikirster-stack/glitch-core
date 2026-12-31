@@ -4,6 +4,7 @@
 mod board;
 mod chat;
 mod clockwork;
+mod clues;
 mod display;
 mod draw;
 mod journal;
@@ -38,6 +39,7 @@ use mur_glitch_core::{
 pub(super) use board::Board;
 pub(super) use chat::ChatPanel;
 pub(super) use clockwork::ClockworkPanel;
+pub(super) use clues::Clues;
 pub(super) use display::ScreenPanel;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(super) use logbook::Logbook;
@@ -310,7 +312,7 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        let other = self.sample.is_some() || self.board.is_some();
+        let other = self.sample.is_some() || self.board.is_some() || self.clues.is_some();
         let other = other || self.lookout.is_some() || self.chant.is_some();
         let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
@@ -464,7 +466,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
-        (self.sample, self.board) = (None, None);
+        (self.sample, self.board, self.clues) = (None, None, None);
         (self.lookout, self.chant) = (None, None);
         (self.station, self.logbook) = (None, None);
         (self.journal, self.schemes) = (None, None);
@@ -576,6 +578,8 @@ impl Scene {
             }
         } else if self.board.is_some() {
             self.press_board();
+        } else if self.clues.is_some() {
+            self.press_clues();
         } else if self.chant.is_some() {
             if !second {
                 self.press_chant();

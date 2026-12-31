@@ -350,6 +350,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Giant
         | Deed::Neighbour
         | Deed::Aerial
+        | Deed::Clues
         | Deed::Pal
         | Deed::Guest
         | Deed::Talk
@@ -563,9 +564,12 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Fountain(wish) => fountain::reply(world, wish),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
-        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour | Reply::Station(_) | Reply::Sings => {
-            String::new()
-        }
+        Reply::Read(..)
+        | Reply::Rang(_)
+        | Reply::Neighbour
+        | Reply::Station(_)
+        | Reply::Sings
+        | Reply::Clues => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

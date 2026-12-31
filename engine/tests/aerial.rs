@@ -1,7 +1,7 @@
 //! Радисты Тим и Кир у Большого дерева: когда приходят, где ставят антенну и как ведут сценку. Рисунок и сами
 //! реплики проверяют тесты `aerial`.
 use mur_glitch_core::{
-    aerial::{Site, Voice, SKITS, STAR_NOISE, STAR_TALKS},
+    aerial::{Site, Voice, CASE_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
     afar::Name,
     catalog::{balance::DUSK_START, Machine, Tile},
     inventory::Stack,
@@ -229,18 +229,18 @@ fn a_skit_starts_by_itself_and_goes_on_by_the_key() {
     assert_eq!(yard.words(), None);
     assert!(yard.meows >= SKITS[0].len());
 
-    // Второй раз за день сами не начинают, но на E отвечают следующей сценкой.
+    // Второй раз за день сами не начинают, но на E отвечают следующей сценкой. После знакомства это доска улик.
     yard.live(5.);
     assert_eq!(yard.words(), None);
     yard.press();
-    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+    assert_eq!(yard.words(), Some(CASE_TALKS[0][0].words));
     // Котик ушёл — договаривать некому.
     yard.leave();
     assert_eq!(yard.words(), None);
     yard.world.clock.day += 1;
     yard.come(Voice::Kir);
     yard.live(0.1);
-    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 2][0].words));
+    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 1][0].words));
 }
 
 /// Пройти все сценки можно за один раз, и ни одна не повторится раньше, чем кончатся остальные.
@@ -250,7 +250,7 @@ fn skits_go_round_without_repeats() {
     yard.come(Voice::Kir);
     yard.live(0.1);
     let mut heard = vec![yard.words().unwrap()];
-    while heard.len() < SKITS.len() - 1 {
+    while heard.len() < SKITS.len() {
         while yard.words().is_some() {
             yard.live(0.5);
             yard.press();
@@ -259,8 +259,9 @@ fn skits_go_round_without_repeats() {
         heard.push(yard.words().unwrap());
     }
     let all: Vec<&str> = SKITS.iter().map(|skit| skit[0].words).collect();
+    // Звёзды слушают вечером, а вместо них вторым идёт дело на доске улик.
     let mut expected = all.clone();
-    expected.remove(STAR_NOISE);
+    expected[STAR_NOISE] = CASE_TALKS[0][0].words;
     assert_eq!(heard, expected);
 }
 
@@ -284,7 +285,8 @@ fn some_evenings_they_hear_the_stars() {
         }
         assert!(yard.words().is_some(), "день {day}");
     }
-    assert_eq!(stars, [2, 6, 10]);
+    // Второй вечер занял Кир: он открывал дело.
+    assert_eq!(stars, [3, 7]);
 }
 
 /// Свежая новость о звезде — раньше остальных сценок, и об одном дважды не говорят.
@@ -301,6 +303,9 @@ fn news_of_a_star_comes_first_and_only_once() {
     yard.come(Voice::Kir);
     yard.live(0.1);
     assert_eq!(yard.words(), Some(SKITS[0][0].words), "сперва знакомятся");
+    finish(&mut yard);
+    yard.press();
+    assert_eq!(yard.words(), Some(CASE_TALKS[0][0].words), "потом дело");
     finish(&mut yard);
     yard.press();
     assert_eq!(yard.words(), Some(STAR_TALKS[0][0].words));
@@ -336,7 +341,7 @@ fn their_place_in_the_talk_is_saved() {
     again.live(2.);
     assert_eq!(again.words(), None, "сегодня уже говорили");
     again.press();
-    assert_eq!(again.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+    assert_eq!(again.words(), Some(CASE_TALKS[0][0].words));
 }
 
 /// Своя постройка рядом важнее разговора, а мышкой и пальцем заговорить можно, показав на самого котика.
