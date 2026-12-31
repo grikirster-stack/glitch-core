@@ -28,7 +28,7 @@ const STOP: &str = "server_stop";
 /// Дверь закрыли, пока игры не было: значком у часов. Мир вернётся, когда её откроют.
 pub const CLOSED: &str = "closed";
 /// С какого часа мир стоял без гостей: так сервер помечает свой файл.
-const SLEPT: &str = "server_slept_at";
+pub(super) const SLEPT: &str = "server_slept_at";
 
 /// Открытая дверь.
 #[derive(Clone, Debug, PartialEq)]
@@ -221,6 +221,17 @@ mod tests {
         assert_eq!(hearth.kept().as_deref(), Some(vault.path()));
         drop(vault);
         assert!(!hearth.is_lit());
+        fs::remove_dir_all(own).unwrap();
+    }
+
+    /// Файл с сервера принесли руками: пометка о том, с какого часа он спал, на следующем сервере прожила бы лишнее.
+    #[test]
+    fn a_file_brought_from_a_server_forgets_when_it_slept() {
+        let (own, _) = home("received", 3);
+        let came = file(4, Some(1_700_000_000));
+        let path = super::super::receive(&own, &came, "Дом.mgw", PLAYER).unwrap();
+        let save = save::decode(&fs::read(path).unwrap()).unwrap();
+        assert_eq!((save.summary().day, save.data.get(SLEPT)), (4, None));
         fs::remove_dir_all(own).unwrap();
     }
 

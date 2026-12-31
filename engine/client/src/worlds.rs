@@ -472,6 +472,8 @@ pub(crate) fn receive(
         written,
     });
     let mut save = with_parks(save, parks.collect());
+    // Файл мог вернуться с сервера, а следующий сервер принял бы его пометку за свою.
+    save.data.set_or_drop(hearth::SLEPT, None::<i64>);
     let named = save.summary().title;
     let stem = Path::new(name).file_stem().unwrap_or_default();
     for title in [&title, &named, &*stem.to_string_lossy(), "Мир друга"] {
