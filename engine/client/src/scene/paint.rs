@@ -22,7 +22,7 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose},
+    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose, Stance},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     echo,
@@ -967,10 +967,13 @@ impl Scene {
         let (world, space) = (&self.world, self.space());
         let Shown { hero, doze, .. } = cat;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = Pose {
+        let mut pose = Pose {
             work: cat.gear.works,
             ..cat.gait.pose(hero, ride.stance)
         };
+        if let Some(facing) = world.sits_at_show(hero).filter(|_| !pose.work) {
+            (pose.stance, pose.facing) = (Stance::Sit, facing);
+        }
         if hero.is_dead() {
             return pose;
         }

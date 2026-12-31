@@ -1273,12 +1273,18 @@ Godot идут с `bell_only`: там под песню дерутся, как �
 | смотришь на звезду, а компьютер твердит: «У планеты ушки и хвост» — письма складывали давно | новости о Мурре ждут, пока линза вернётся к Мурре |
 | дома котолёт всегда садится на [батут у лагеря](../home-yard.md#занятия-первой-минуты-этап-д3а): прыгнул у дверцы — улетел выше домика, раскачался — разбился за двором. С вещами в мешке и до утра | под котолётом резина не пружинит, а улетел он — батут снова батут. Подвинуть площадку нельзя: ядро заправляет котолёт не дальше шестнадцати клеток |
 | карточка ведёт к котолёту, а у дверцы растёт яблоня: шаг в сторону — и E трясёт яблоки | пока карточка ведёт в кабину, дверца берёт E с двух клеток. Тому, что ближе, она уступает |
+| в театре карточка ведёт к мачте, ровно к середине сцены, и котик всю сказку закрывает собой кукол | его место с краю, рядом с котятами. Пока сказка идёт, котик сидит на траве и смотрит на сцену, пошёл — встал |
+| новая игра начинается между фонарём и терминалом, а перешагивать сам котик умел только на телефоне: с клавиатуры ни A, ни D никуда не вели. А из лужи у лагеря он сам не выходил нигде | «Ступеньки: сам» — с любым управлением, вброд и по дну тоже. В первом мире лента говорит, чем ходить |
 
 ![Звёзды вокруг Мурры ночью и клубочек Мурры, пока линза смотрит на звезду](../img/shots/rust_sky_stars.png)
 
-Правила — [`world/indoors.rs`](../../engine/src/world/indoors.rs), [`telescope/stars.rs`](../../engine/src/telescope/stars.rs)
-и [`world/ground.rs`](../../engine/src/world/ground.rs), проверки — [`tests/rooms.rs`](../../engine/tests/rooms.rs),
-[`tests/voyage.rs`](../../engine/tests/voyage.rs), [`scene/indoors.rs`](../../engine/client/src/scene/indoors.rs) и
+![Котик сидит с краю, рядом с котятами, и смотрит на сцену](../img/shots/rust_theater_seat.png)
+
+Правила — [`world/indoors.rs`](../../engine/src/world/indoors.rs), [`telescope/stars.rs`](../../engine/src/telescope/stars.rs),
+[`world/ground.rs`](../../engine/src/world/ground.rs) и [`world/theater.rs`](../../engine/src/world/theater.rs), проверки —
+[`tests/rooms.rs`](../../engine/tests/rooms.rs), [`tests/voyage.rs`](../../engine/tests/voyage.rs),
+[`tests/theater.rs`](../../engine/tests/theater.rs), [`scene/indoors.rs`](../../engine/client/src/scene/indoors.rs),
+[`scene/theater/tests.rs`](../../engine/client/src/scene/theater/tests.rs) и
 [`naming/tests.rs`](../../engine/client/src/scene/bag/telescope/naming/tests.rs).
 
 ## ADR-038: что берём и что меняем

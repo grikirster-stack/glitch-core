@@ -13,17 +13,20 @@ use crate::{
     body::{cell_of, TILE},
     echo::song::pitch,
     godot::Variant,
+    hero::Hero,
     knock::Chime,
     math::Vec2,
     sound::Sound,
     state::State,
-    theater::{Act, MIDDLE, SEATS},
+    theater::{Act, MIDDLE, SEAT, SEATS},
 };
 use alloc::{format, vec::Vec};
 
 /// Ближе этого театр начинает сам, а дальше — замолкает.
 const MEETS: f64 = 96.0;
 const LEAVES: f64 = 250.0;
+/// Ближе этого котик садится смотреть.
+const SITS: f64 = 130.0;
 /// Реплику, которую только что начали, E не проглатывает.
 const SKIP: f64 = 0.4;
 /// Гости слетают по одному раз в столько секунд, и потом ещё немного рассаживаются.
@@ -228,6 +231,21 @@ impl GameWorld {
         let is_near = |site: Site| site.root().distance_to(self.hero.position) < LEAVES;
         let is_quiet = self.afar.theater.is_on() && !self.clock.is_night();
         is_quiet && self.aerial.site.is_some_and(is_near)
+    }
+
+    /// Котик присел посмотреть сказку вместе с котятами, чтобы не закрывать сцену. Ответ — куда он смотрит, а `None` —
+    /// он на ногах.
+    pub fn sits_at_show(&self, hero: &Hero) -> Option<i32> {
+        let site = self.aerial.site.filter(|_| self.afar.theater.is_on())?;
+        let rests = hero.on_ground && hero.velocity.x().abs() < 1.0 && hero.gear.is_none();
+        let sits = rests && site.root().distance_to(hero.position) < SITS;
+        let is_left = hero.position.x() < site.root().x() + MIDDLE;
+        sits.then_some(if is_left { 1 } else { -1 })
+    }
+
+    /// Свободное место на траве, с краю от гостей: туда ведёт карточка.
+    pub(super) fn show_seat(&self, site: Site) -> Vec2 {
+        self.seat_near(site, SEAT).offset(0.0, -0.5 * TILE)
     }
 
     /// Шаг театра. `gap` — далеко ли до него ближайшему котику.
