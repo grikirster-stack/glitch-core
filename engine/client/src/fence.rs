@@ -1,6 +1,6 @@
 //! Ошибка в мире не закрывает игру. Он тут же поднимается из самого себя: ломается обычно то, чего в записи нет, и тогда не
-//! пропадает ничего. Не помогло — берём файл, а не помог и он — игра возвращается в меню. На сервере так же поднимается край
-//! (engine/server/src/hall/fence.rs), и там об этом подробнее.
+//! пропадает ничего. Сломался снова — ещё раз, но с обычной камерой. Не помогло и это — берём файл, а не помог и он — игра
+//! возвращается в меню. На сервере так же поднимается край (engine/server/src/hall/fence.rs), и там об этом подробнее.
 
 use crate::{problem, scene::Scene, worlds, App};
 use mur_glitch_core::{
@@ -24,6 +24,7 @@ const TRIAL: usize = 60;
 const STUMBLED: &str = "Игра споткнулась и тут же поднялась. Всё на месте, играем дальше!";
 const RAISED: &str = "Игра споткнулась, и мир вернулся к последней записи.";
 const LOST: &str = "Игра споткнулась. Мир записан и ждёт тебя";
+const UNSAVED: &str = "Игра споткнулась. Попробуй ещё раз";
 const AGAIN: &str = "Игра споткнулась. Зайди снова: твой котик ждёт там же";
 
 /// Мир из записи, которую он сделал сам, если он проживёт в ней хотя бы секунду.
@@ -80,26 +81,36 @@ impl App {
             return self.leave_broken(scene);
         }
         let player = worlds::player(&self.profile, self.home);
-        let own = (soon == 0)
+        let own = (soon < 2)
             .then(|| salvage(scene.map_to_save(), player))
             .flatten();
-        let (is_host, is_editing) = (scene.is_shared(), scene.editing());
+        // Во второй раз — с обычной камерой и без обзора мастерской: вдруг дело во взгляде, а не в мире.
+        let is_editing = scene.editing() && soon == 0;
+        if soon > 0 {
+            self.profile.zoom = 0.;
+        }
+        let is_host = scene.is_shared();
         let (touched, start) = (scene.touched, scene.map_start.take());
         let mission = scene.world().mission.as_ref();
         let chapter = mission.map(|mission| mission.chapter);
         // Друзья узнают сразу, что мир закрылся: их игра споткнулась на том же ходу.
         drop(scene);
-        let words = if let Some(world) = own {
-            self.start_local(world, None, is_editing);
-            if let Some(scene) = &mut self.scene {
+        let is_up = self.tries(|app| {
+            let Some(world) = own else { return false };
+            app.start_local(world, None, is_editing);
+            if let Some(scene) = &mut app.scene {
                 (scene.touched, scene.map_start) = (touched, start);
             }
+            true
+        });
+        let words = if is_up {
             STUMBLED
-        } else if soon < 2 && self.reopen_file(chapter) {
+        } else if soon < 3 && self.tries(|app| app.reopen_file(chapter)) {
             RAISED
         } else {
             self.exit_scene();
-            self.refusal = Some(LOST);
+            let is_kept = chapter.is_some() || self.file.exists();
+            self.refusal = Some(if is_kept { LOST } else { UNSAVED });
             return;
         };
         if is_host {
@@ -108,6 +119,11 @@ impl App {
         if let Some(scene) = &mut self.scene {
             scene.say(words);
         }
+    }
+
+    /// Открыть мир заново. `false` — его нет, или игра споткнулась и на этом.
+    fn tries(&mut self, open: impl FnOnce(&mut Self) -> bool) -> bool {
+        catch_unwind(AssertUnwindSafe(|| open(self))).unwrap_or(false)
     }
 
     /// Открыть заново тот же файл, а главу — с последнего дела. `false` — мира в файле ещё нет, или он не открылся.
