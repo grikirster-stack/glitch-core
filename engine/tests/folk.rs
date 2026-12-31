@@ -2,7 +2,7 @@
 //! Полная сверка с Godot — examples/verify_folk.rs.
 use mur_glitch_core::{
     beams::Device,
-    body::cell_of,
+    body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     inventory::Stack,
     math::Vec2,
@@ -185,6 +185,32 @@ fn a_tree_at_the_door_gives_its_fruit() {
     assert!(world.room().is_none());
     press_at(&mut world, door, true);
     assert!(world.room().is_some(), "дверь открылась");
+}
+
+/// Горелка стоит у самого крыльца. Показали на неё пальцем — ей и E, а не показали — в гости, как и было.
+#[test]
+fn a_thing_at_the_door_answers_when_it_is_shown() {
+    let porch = |shows: bool, is_godot: bool| {
+        let mut world = visit(Biome::City, ELDER);
+        world.bell_only = is_godot;
+        let lot = &world.land.houses[0];
+        let door = f64::from(lot.cell.x * 16) + lot.house.door + 11.0;
+        let (x, y) = ((door / 16.0) as i32 + 1, lot.cell.y - 1);
+        (y - 1..=y).for_each(|y| world.set_tile(x, y, Tile::AIR.0));
+        world.set_tile(x, y + 1, Tile::STONE.0);
+        world.build(Machine::Burner, Cell { x, y }).unwrap();
+        for villager in &mut world.villagers {
+            villager.body.at = Vec2::new(100.0, 100.0);
+        }
+        world
+            .hero
+            .teleport(Vec2::new(door, f64::from(y * 16) + 4.0));
+        press_at(&mut world, center((x, y)), shows);
+        world.room().is_some()
+    };
+    assert!(!porch(true, false), "горелка");
+    assert!(porch(false, false), "дверь");
+    assert!(porch(true, true), "в Godot дверь важнее всего");
 }
 
 #[test]
