@@ -1,6 +1,9 @@
 //! Глава на экране: первые слова, стрелки, плашка о врагах и то, чего в главе не показывают.
 use super::*;
-use crate::{Action, App, Button, Gamepad, Screen};
+use crate::{
+    narrator::{Order, Report, Speech},
+    Action, App, Button, Gamepad, Screen,
+};
 use mur_glitch_core::{
     campaign::Station,
     canvas::Canvas as Sketch,
@@ -121,6 +124,37 @@ impl Trip {
     pub fn click(&mut self, words: &str) {
         let at = self.scene().pause_button(words);
         self.tap(at);
+    }
+
+    /// Включить «Читать вслух».
+    pub fn read_aloud(&mut self) {
+        self.app.profile.aloud = true;
+        self.app.tune();
+        if let Some(scene) = &mut self.app.scene {
+            scene.obey(&self.app.profile);
+        }
+    }
+
+    /// Всё, что сейчас прочтут вслух. Голос договаривает сразу: важно, что ему сказали, а не когда.
+    pub fn listen(&mut self) -> Vec<Speech> {
+        self.live(1.5);
+        let mut heard = Vec::new();
+        for _ in 0..40 {
+            for is_busy in [true, false] {
+                self.app.hear_voice(Report {
+                    is_busy,
+                    is_missing: false,
+                });
+            }
+            self.live(0.05);
+            while let Some(order) = self.app.asks_voice() {
+                heard.extend(match order {
+                    Order::Say(speech) => Some(speech),
+                    Order::Hush => None,
+                });
+            }
+        }
+        heard
     }
 
     pub fn said(&mut self, words: &str) -> bool {
@@ -260,6 +294,36 @@ fn the_storyteller_is_heard_after_a_deed_in_a_window() {
     trip.live(0.2);
     assert!(trip.has(Station::Shutter));
     assert!(trip.said("Рыжий свет погас. А белый огонёк всё мигает"));
+}
+
+/// Просили читать вслух: в главе звучат и слова рассказчика, и путевой журнал, и чем всё кончилось.
+#[test]
+fn a_chapter_is_read_aloud_from_the_first_words_to_the_totals() {
+    fn told(trip: &mut Trip) -> String {
+        let words = trip.listen().into_iter().map(|speech| speech.text);
+        words.collect::<Vec<_>>().join("\n")
+    }
+    let mut trip = Trip::new("aloud", Device::Touch);
+    trip.read_aloud();
+    trip.app.begin_flight(Chapter::Postcard);
+    let first = told(&mut trip);
+    assert!(first.contains("Глава 1. Огонёк на скатерти"), "{first}");
+    let card = trip.scene().now.card.as_ref().unwrap().text.to_string();
+    assert!(first.contains(&card), "{card}: {first}");
+
+    trip.scene().open_logbook();
+    let log = told(&mut trip);
+    assert!(log.contains(&card), "{card}: {log}");
+    trip.scene().logbook = None;
+    trip.finish();
+    assert!(trip.scene().has_finale());
+    let end = told(&mut trip);
+    let outro = trip.scene().world.mission.as_ref().unwrap().outro();
+    let last = outro.split('\n').next_back().unwrap();
+    assert!(
+        end.contains("Глава 1 пройдена") && end.contains(last),
+        "{end}"
+    );
 }
 
 /// В главе говорит она сама: рассказ о каждой новой вещи вытеснил бы её слова из ленты.

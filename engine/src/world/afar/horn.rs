@@ -270,7 +270,7 @@ impl GameWorld {
             age: 0.0,
         });
         if horn.missed < TRIES {
-            self.tell_all(&format!(
+            self.recite_all(&format!(
                 "Гудит рупор у Большого дерева: звонит «{}», твой друг со звезды!",
                 name.title()
             ));

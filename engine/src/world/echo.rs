@@ -412,7 +412,7 @@ impl GameWorld {
             self.singer.from = hero.offset(-side * START.0, START.1);
         }
         if take(&mut self.singer.is_called) {
-            self.said.push(CALLS.into());
+            self.recite(CALLS);
         }
         self.singer.fall = (self.singer.fall - STEP).max(0.0);
         let is_paw_near = self.echo.song.awake && (hero.x() - paw.x()).abs() < SIGHT;
@@ -502,7 +502,7 @@ impl GameWorld {
         }
         let color = any_petal(&self.bag);
         if color == 0 {
-            return self.said.push(EMPTY.into());
+            return self.recite(EMPTY);
         }
         let trial = Trial {
             color,
@@ -542,12 +542,14 @@ impl GameWorld {
                 let has_more = song.words.len() < EXTRA;
                 self.singer.sing(tune, shape, shore.at(), true);
                 if shape == Shape::Grove && pointed.is_none() && has_more {
-                    self.said.extend(self.paw_clue());
+                    self.paw_clue()
+                        .into_iter()
+                        .for_each(|clue| self.recite(clue));
                 }
                 return;
             }
             let Some(shape) = song.next_shape(Shape::Grove) else {
-                return self.said.push(self.paw_wants().into());
+                return self.recite(self.paw_wants());
             };
             let last = song.words.last().map(|word| word.color);
             self.try_name(Trial {
@@ -556,7 +558,7 @@ impl GameWorld {
                 second: last.unwrap_or(song.color),
                 size: 0,
             });
-            return self.said.push(CHOOSE.into());
+            return self.recite(CHOOSE);
         };
         match pointed {
             Some(Pick::Shape) => {
@@ -594,7 +596,7 @@ impl GameWorld {
             let song = i64::from(color) * 10 + tune.len() as i64;
             self.note("grove", "", song);
         } else if !song.learn(trial.shape, color, &tune) {
-            return self.said.push(TAKEN.into());
+            return self.recite(TAKEN);
         }
         self.jot(Memo::Story(match trial.shape {
             Shape::Grove => StoryStep::Grove,
@@ -608,14 +610,14 @@ impl GameWorld {
         });
         let (name, place) = (title(&tune), trial.shape.name());
         let count = self.echo.song.words.len() + 1;
-        self.said.push(match trial.shape {
+        self.recite(match trial.shape {
             Shape::Grove => {
                 format!("«{name}!» Смотри, за озером выросла роща. Она поёт за тобой!")
             }
             _ => format!("{place} «{name}»! Голосов теперь {count} из 7."),
         });
         let nick = self.shown_nick();
-        self.tell_friends(&format!(
+        self.recite_friends(&format!(
             "{nick} даёт имя за озером: {place} «{name}»! Голосов теперь {count} из 7."
         ));
     }
@@ -923,7 +925,7 @@ impl GameWorld {
             .sing(tune, shape.unwrap_or_default(), paw, false);
         self.jot(Memo::Story(StoryStep::Glint));
         if !core::mem::replace(&mut self.lessons.glint, true) {
-            self.said.push(GLINT.into());
+            self.recite(GLINT);
         }
     }
 

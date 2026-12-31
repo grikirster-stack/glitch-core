@@ -10,6 +10,12 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- «Обновить»: игра скачала новую версию и отдаёт её установщику телефона. Без спроса он ничего не поставит. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Чтение вслух: без этой строки телефон не покажет игре, какие голоса в нём стоят. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <!-- Незашифрованная сеть — только тестовой сборке: файл канала на проверке отдаёт сам компьютер.
          В выпуске этого нет (build.py). -->
     <application android:label="Мур-Глитч на Rust" android:debuggable="true"

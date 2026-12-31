@@ -118,7 +118,7 @@ impl GameWorld {
         let song = &self.echo.song;
         let tune = song.tune(song.color);
         let latest = song.words.last().map(|word| title(&word.notes));
-        self.said.push(format!(
+        self.recite(format!(
             "Гость во сне: «{}… Там у вещей не было имён. Теперь они зовут друг друга. {}!»",
             title(&tune),
             latest.unwrap_or_default(),

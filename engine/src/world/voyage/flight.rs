@@ -267,7 +267,7 @@ impl GameWorld {
         }
         self.count_cargo();
         if !crew.is_empty() {
-            self.tell_all(&lap_words(&crew.join(", ")));
+            self.recite_all(&lap_words(&crew.join(", ")));
         }
         self.catch_letter();
         self.voyage.events.push(VoyageEvent::Landed);
@@ -392,6 +392,7 @@ impl GameWorld {
         self.hero_light = old.hero_light;
         self.ear = take(&mut old.ear);
         self.said = take(&mut old.said);
+        self.recited = take(&mut old.recited);
         self.memos = take(&mut old.memos);
         self.purse = take(&mut old.purse);
         self.carry_guide(&old.focus);

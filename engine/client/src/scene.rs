@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aerial;
 mod aim;
+mod aloud;
 mod atom;
 mod bag;
 mod balls;
@@ -84,6 +85,7 @@ pub(crate) use words::color;
 
 use crate::{
     keys::Labels,
+    narrator::Rank,
     pad::Pad,
     screen::{Device, Frame, STAGE},
     text, Action,
@@ -214,6 +216,8 @@ pub(crate) struct Scene {
     keys: Keymap,
     /// Громкость, от 0 до 3.
     sound: u8,
+    /// Настройка «Читать вслух». Без звука голос всё равно молчит.
+    reads_aloud: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -273,6 +277,7 @@ pub(crate) struct Scene {
     pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
+    aloud: aloud::Aloud,
     pause: Option<Pause>,
     /// Кнопка окна, которая ещё светится после нажатия.
     pressed: Option<Pressed>,
@@ -481,6 +486,7 @@ impl Scene {
             lang: Default::default(),
             keys: Keymap::default(),
             sound: 3,
+            reads_aloud: false,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -518,6 +524,7 @@ impl Scene {
             advisor: Advisor::default(),
             own_schemes: Vec::new(),
             paper: None,
+            aloud: Default::default(),
             pause: None,
             pressed: None,
             surprise: Surprise::default(),
@@ -1069,6 +1076,11 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+        self.say_aloud(text, ink, self.tale_rank(text));
+    }
+
+    /// То же, но какие это слова, решает тот, кто говорит. `None` — вслух их не читают.
+    fn say_aloud(&mut self, text: &str, ink: Option<u32>, rank: Option<Rank>) {
         let text = &self.with_lore_words(text);
         let text = self
             .seven_news(text)
@@ -1076,6 +1088,7 @@ impl Scene {
                 Some(shown) => self.labels().line_in(self.lang, text, &shown),
                 None => self.labels().line(text),
             });
+        self.recite(&text, rank);
         self.notify_shown(&text, ink);
     }
 
@@ -1273,7 +1286,8 @@ impl Scene {
         self.step_finale();
         self.step_answer();
         if self.is_still() {
-            return;
+            // Мир под итогом главы стоит, а сам итог можно и послушать.
+            return self.step_aloud();
         }
         self.step_grove();
         if self.editor.is_some() {
@@ -1316,6 +1330,7 @@ impl Scene {
         self.step_chat();
         self.step_board();
         self.step_clues();
+        self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
@@ -1405,7 +1420,8 @@ impl Scene {
         }
         self.climb.watch(&self.world.hero);
         for words in self.news() {
-            self.say(&words);
+            let rank = self.tale_rank(&words).unwrap_or(Rank::Answer);
+            self.say_aloud(&words, None, Some(rank));
         }
         self.hear_way();
         self.hear_cuts();

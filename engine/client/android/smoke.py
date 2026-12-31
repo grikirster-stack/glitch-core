@@ -27,8 +27,9 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа.
-READS = {"cat", "dumpsys", "getprop"}
+# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа. Файлы и снимки тоже
+# берём через `shell`: `exec-out` об обрыве молчит и выдаёт половину файла за целый.
+READS = {"cat", "dumpsys", "getprop", "screencap"}
 
 
 def call(serial, *args, data=None, timeout=60):
@@ -297,7 +298,7 @@ def test(adb):
     open_menu()
     wait("SOUND")
     # Название игры мятное. Поменяйся красный с синим местами, оно пожелтело бы, а игра ничего бы не заметила.
-    screen = adb("exec-out", "screencap", binary=True)
+    screen = adb("shell", "screencap", binary=True)
     mint, yellow = (screen.count(bytes([*dot, 255])) for dot in [(0x61, 0xf5, 0xd2), (0xd2, 0xf5, 0x61)])
     check(mint > 2000 and not yellow, f"Цвета кадра не те: мятных точек {mint}, жёлтых {yellow}")
     check(press(62, y=343).get("menu") == 1, "«Нашёл ошибку?» не оставило игру в главном меню")
@@ -342,6 +343,23 @@ def test(adb):
     # После перезапуска без сохранений кнопка «Миры» открывает первый край.
     offset = len(events())
     open_menu()
+    # «Настройки», «Читать вслух»: голос телефона заводится и отвечает, знает ли он язык игрока. Какие голоса стоят на
+    # эмуляторе, решает не игра, поэтому договорил ли он, только записываем.
+    press(62, y=279)
+    press(130, y=324)
+    deadline = time.monotonic() + 40
+    while True:
+        voice = [line for line in events()[offset:] if line.startswith("VOICE ")]
+        if voice == ["VOICE none"] or len(voice) > 1:
+            break
+        check(time.monotonic() < deadline, f"Голос телефона не отозвался: {voice}")
+        time.sleep(0.3)
+    print(voice, "договорил:", find("VOICE done", 10), flush=True)
+    settings = ConfigParser(interpolation=None)
+    settings.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+    check(settings.get("access", "aloud", fallback=None) == "true", "«Читать вслух» не запомнилось")
+    press(130, y=324)
+    check(back().get("menu") == 1, "«Назад» не закрыло «Настройки»")
     # «Играть вместе»: правила, потом код друга. Копировать ещё нечего, и «Вставить» код не меняет.
     press(390, y=322)
     press(150, y=329)
@@ -608,7 +626,8 @@ def test(adb):
     pad("menu")
     leave()
     press(62, y=279)
-    press(60, y=324)
+    # Слева от «Звать на телефон» — «Читать вслух».
+    press(260, y=324)
     check(wait("BELL") == "ask", "Выключатель зова не спросил про уведомления")
     memory = ConfigParser(interpolation=None)
     memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
@@ -647,9 +666,13 @@ def main():
     try:
         wait_for_launcher(adb)
         test(adb)
+    except Exception:
+        # Зависшую игру система закрывает сама и записывает, чем был занят каждый её поток. Первый — главный.
+        print(adb("shell", "su 0 sh -c 'cat /data/anr/* | head -n 400'"), flush=True)
+        raise
     finally:
         try:
-            (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            (OUT / "episode.png").write_bytes(adb("shell", "screencap", "-p", binary=True))
         finally:
             adb("uninstall", PACKAGE)
 

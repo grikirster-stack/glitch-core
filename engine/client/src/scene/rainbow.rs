@@ -5,6 +5,7 @@ use super::{
     Scene,
 };
 use crate::{
+    narrator::Rank,
     render::{blend, Canvas},
     text,
 };
@@ -24,7 +25,7 @@ impl Scene {
     pub(super) fn hear_core(&mut self) {
         for event in self.world.rainbow.events.clone() {
             self.touched = true;
-            self.announce(words::event(event));
+            self.say_aloud(&words::event(event), None, Some(Rank::Tale));
         }
     }
 

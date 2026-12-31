@@ -41,6 +41,7 @@ fn profile_written_by_godot_opens_completely() {
         drawings: true,
         hidden: Default::default(),
         less_glitch: true,
+        aloud: false,
         ui_scale: 1.1,
         hotbar: 6,
         sound: 1,

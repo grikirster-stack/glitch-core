@@ -402,6 +402,9 @@ impl GameWorld {
         } else {
             "Сруби дерево и подбери брёвна"
         };
+        if let Some(sow) = self.sow_card() {
+            return sow;
+        }
         let (detail, at) = self.treeless().unwrap_or((detail, tree.map(trunk)));
         self.gather(Card::new(text, Item::LOG, at).told(detail))
     }

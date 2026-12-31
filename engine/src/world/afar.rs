@@ -539,16 +539,16 @@ impl GameWorld {
         }
         match (self.afar.count(), self.afar.calls) {
             (0, 1) => {
-                self.tell_all(FIRST);
+                self.recite_all(FIRST);
                 self.quote_neighbour(NEIGHBOUR_CALLS, "");
             }
             (_, 1) => {
                 let sound = self.star_temper().sound();
-                self.tell_all(&format!(
+                self.recite_all(&format!(
                     "Стучит новая звезда: «{sound}». Ответь — позвони в колокольчик у Большого дерева!"
                 ));
             }
-            _ => self.tell_all(AGAIN),
+            _ => self.recite_all(AGAIN),
         }
     }
 
@@ -585,7 +585,7 @@ impl GameWorld {
     /// Отзвучало. На первый ответ звезды Пушок посылает к телескопу.
     pub(super) fn finish_star(&mut self) {
         if take(&mut self.afar.is_replying) {
-            self.tell_all(REPLIED);
+            self.recite_all(REPLIED);
             self.quote_neighbour(NEIGHBOUR_HEARS, NAMELESS);
         }
     }
@@ -635,7 +635,7 @@ impl GameWorld {
         self.said
             .push(format!("Звезда «{title}» загорелась на карте полётов!"));
         let who = self.shown_nick();
-        self.tell_friends(&format!("{who} даёт звезде имя: «{title}»!"));
+        self.recite_friends(&format!("{who} даёт звезде имя: «{title}»!"));
         true
     }
 
@@ -679,13 +679,13 @@ impl GameWorld {
         }
         self.start_chime(Chime::of(score, false));
         self.hear(Sound::Pickup, -6.0, 1.3);
-        self.tell_all(&format!(
+        self.recite_all(&format!(
             "Колокольчик «{}» висит на Большом дереве. Теперь он звенит каждый вечер!",
             name.title()
         ));
         if self.afar.count() % ROUND == 0 {
             let told = tale(self.afar.shown_round());
-            self.tell_all(&format!(
+            self.recite_all(&format!(
                 "Сказка «{}» сложилась! Тим и Кир ставят у дерева кукольный театр: пойдём смотреть!",
                 told.title
             ));

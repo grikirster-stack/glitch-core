@@ -61,6 +61,13 @@ impl Scene {
         }
     }
 
+    /// Открытый журнал для чтения вслух, по абзацам.
+    pub(in crate::scene) fn logbook_words(&self) -> Vec<String> {
+        let pages = self.logbook.iter().map(|open| &open.pages);
+        let parts = pages.flat_map(|pages| [&pages.now].into_iter().chain(&pages.lines));
+        parts.map(|part| self.tell(part)).collect()
+    }
+
     /// Абзацы журнала строками под это окно, между ними по пустой.
     fn log_lines(&self, pages: &Pages) -> Vec<(String, u32)> {
         let sheet = self.paper_sheet();

@@ -165,6 +165,8 @@ enum Button {
     Share,
     Quit,
     Sound,
+    /// Читать ли историю вслух.
+    Aloud,
     Fatigue,
     Marks,
     Calm,
@@ -541,6 +543,7 @@ impl Scene {
                 let next = self.sound.checked_sub(1).unwrap_or(3);
                 return set("sound", Variant::Int(next.into()));
             }
+            Button::Aloud => return set("aloud", Variant::Bool(!self.reads_aloud)),
             Button::Fatigue => {
                 let tires = !self.world.tires;
                 return set("fatigue", Variant::Bool(tires));
@@ -742,6 +745,8 @@ impl Scene {
         self.lang = crate::tr::Lang::from_code(&profile.language);
         self.keys = profile.keys;
         self.sound = profile.sound;
+        self.aloud.is_on = profile.aloud && profile.sound > 0;
+        self.reads_aloud = profile.aloud;
         self.color_marks = profile.color_marks;
         if profile.less_glitch && !self.less_glitch {
             self.shake = 0.;
@@ -1252,6 +1257,16 @@ impl Scene {
         }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
         let mut sheet = self.stack("Настройки", "Запоминается сразу", list, None);
+        // Чтение вслух — в одном ряду со звуком: своей строке на телефоне места нет.
+        if let Some((_, sound, _)) = sheet.buttons.first_mut() {
+            let Area(x, y, wide, tall) = *sound;
+            let gap = self.sizes().gap;
+            let half = (wide - gap) / 2;
+            *sound = Area(x, y, half, tall);
+            let aloud = Area(x + half + gap, y, wide - half - gap, tall);
+            let words = format!("Вслух: {}", yes(self.reads_aloud));
+            sheet.buttons.insert(1, (Button::Aloud, aloud, words));
+        }
         // Отчёт о проблеме — в одном ряду с «Назад»: кнопки под палец не становятся ниже.
         if let Some((_, back, _)) = sheet.buttons.last_mut() {
             let Area(x, y, wide, tall) = *back;

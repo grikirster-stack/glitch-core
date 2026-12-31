@@ -411,6 +411,8 @@ impl GameWorld {
             Some(Card::new(text, part, at).told(why).counted(have, need))
         };
         match part {
+            // Рубить нечего — двор подождёт, пока деревья подрастут.
+            Item::LOG if self.treeless().is_some() => return None,
             Item::LOG => return gather("Собери брёвна", self.near_tree()),
             Item::STONE => return gather("Накопай камня", None),
             Item::FLOWER => return gather("Собери цветы", Some(self.source_plant(part)?)),

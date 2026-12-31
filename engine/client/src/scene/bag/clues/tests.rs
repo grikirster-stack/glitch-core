@@ -111,6 +111,34 @@ fn the_board_opens_and_leads_to_the_letter() {
     }
 }
 
+/// Просили читать вслух: о каждом снимке рассказывают, как только его выбрали, а сказку звезды — её другом.
+#[test]
+fn a_chosen_photo_is_read_aloud() {
+    let mut trip = case("clues-aloud", Device::Keys, "ru", &[0, 1], &[0, 1]);
+    trip.read_aloud();
+    let heard = |trip: &mut Trip| {
+        let words = trip.listen().into_iter().map(|speech| speech.text);
+        words.collect::<Vec<_>>()
+    };
+    heard(&mut trip);
+    trip.press(Action::Use);
+    let first = heard(&mut trip);
+    let words = trip.scene().clue_words().into_iter();
+    let bare = |words: &str| words.replace(['«', '»'], "");
+    assert_eq!(first, words.map(|words| bare(&words)).collect::<Vec<_>>());
+    assert_eq!(first.len(), 2);
+    tap(&mut trip, |sheet| sheet.photo(0, 5));
+    let other = heard(&mut trip);
+    assert!(other.len() == 2 && other != first, "{other:?}");
+    assert_eq!(heard(&mut trip), [""; 0]);
+
+    let mut trip = tales("tales-aloud", Device::Keys, "ru", 2, 0);
+    trip.read_aloud();
+    trip.press(Action::Use);
+    let tale = heard(&mut trip);
+    assert!(tale.contains(&bare(TALES[0].lines[1])), "{tale:?}");
+}
+
 /// Рамка геймпада ходит по снимкам: какой под ней, о том и рассказывают.
 #[test]
 fn the_pad_walks_from_photo_to_photo() {

@@ -94,7 +94,7 @@ impl Scene {
         hint
     }
 
-    fn seven_bubble(&self, line: &str) -> String {
+    pub(super) fn seven_bubble(&self, line: &str) -> String {
         let lang = self.lang;
         if lang == Lang::default() {
             return line.into();
