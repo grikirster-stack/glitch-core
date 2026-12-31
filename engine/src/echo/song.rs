@@ -102,6 +102,8 @@ pub struct Song {
     pub late: Vec<Word>,
     /// Что там нарисовал котёнок сам, по порядку: угол уголка двора или номер сна ([`crate::cradle::drawing::Drawing::sign`]).
     pub drawn: Vec<Cell>,
+    /// Сколько там дач у друзей со звёзд.
+    pub homes: u8,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -196,6 +198,9 @@ impl Song {
                 song.draw(Cell { x, y });
             }
         }
+        if song.visited {
+            song.homes = u8::try_from(file.int("homes", 0)).unwrap_or(0);
+        }
         song
     }
 
@@ -246,6 +251,9 @@ impl Song {
         if !self.drawn.is_empty() {
             let drawn = self.drawn.iter().map(|&sign| Variant::from(sign));
             file.set("drawn", drawn.collect::<Variant>());
+        }
+        if self.homes != 0 {
+            file.set("homes", self.homes);
         }
         Some(file)
     }
@@ -356,6 +364,7 @@ impl Song {
         }
         let drawn = mine.drawn.iter().chain(&other.drawn);
         drawn.for_each(|&sign| self.draw(sign));
+        self.homes = mine.homes.max(other.homes);
     }
 
     /// Котёнок нарисовал в новом мире что-то сам. Туда уже летали: рисует он к возвращению гостя.

@@ -349,22 +349,27 @@ impl GameWorld {
     }
 
     /// В новый мир уже можно прилететь. Ни счёта, ни срока у этого дела нет, а пока там есть место, котёнок повторяет то, что
-    /// котик построил дома.
+    /// котик построил дома. Собрался туда друг со звезды — сперва к нему.
     fn cradle_todo_at_home(&self) -> Option<Todo> {
         let song = &self.echo.song;
-        if !self.can_fly(Port::Cradle) || song.drawn.len() >= DRAWINGS {
+        let friend = self.awaited_friend().filter(|_| song.visited);
+        if !self.can_fly(Port::Cradle) {
             return None;
-        } else if song.visited {
+        } else if song.visited && friend.is_none() {
             let how = "И слетай в новый мир: котёнок повторит это на своём островке";
-            return Some(todo("Построй дома что-нибудь новое", how));
+            let has_room = song.drawn.len() < DRAWINGS;
+            return has_room.then(|| todo("Построй дома что-нибудь новое", how));
         }
-        let fly = |how| todo("Лети в новый мир", how);
-        Some(if self.course() == Some(Port::Cradle) {
-            fly("Курс выбран: загрузи котолёт и садись")
-        } else {
-            let step = self.cradle_step().map(told);
-            step.unwrap_or_else(|| fly("Он на карте полётов: выбери его в котолёте"))
-        })
+        let fly = |how: String| todo("Лети в новый мир", how);
+        if self.course() == Some(Port::Cradle) {
+            return Some(fly("Курс выбран: загрузи котолёт и садись".into()));
+        }
+        let why = match friend {
+            Some(name) => format!("Туда собирается «{}»: построй другу дачу", name.title()),
+            None => "Он на карте полётов: выбери его в котолёте".into(),
+        };
+        let step = self.cradle_step().map(told);
+        Some(step.unwrap_or_else(|| fly(why)))
     }
 
     /// Котик в новом мире: у скольких мест тут уже есть имя и что осталось.
@@ -392,7 +397,7 @@ impl GameWorld {
         }
         let next = if !self.has_prologue() {
             todo(HOME, "Звёздам отвечает колокольчик под Большим деревом")
-        } else if let Some((_, step)) = self.star_step() {
+        } else if let Some(step) = self.horn_step().or_else(|| Some(self.star_step()?.1)) {
             told(step)
         } else {
             match (self.afar.phase, self.afar.name()) {

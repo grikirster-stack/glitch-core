@@ -227,7 +227,7 @@ impl Scene {
         if let Some((host, speech)) = host.filter(|(host, _)| is_near(world.host_place(*host))) {
             let tone = match host {
                 Host::Seat(seat) => seat_tone(seat.into()),
-                Host::Kitten => KITTEN,
+                Host::Kitten | Host::Friend(_) => KITTEN,
                 Host::Flower => 0,
             };
             hear(Who::Host(host), tone, &speech.text, speech.age);

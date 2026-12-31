@@ -25,6 +25,7 @@ const TREE: [u8; 7] = [0x38, 0x7c, 0xfe, 0xfe, 0x7c, 0x10, 0x38];
 const PHONE: [u8; 7] = [0x3c, 0xa5, 0xa5, 0xa5, 0xa5, 0xbd, 0x3c];
 const PINK: u32 = 0xff8fa8;
 const GREEN: u32 = 0x8fd66a;
+const HOUSE: [u8; 7] = [0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x6c, 0x6c];
 
 /// Новинка: картинка, имя и что с ней делать.
 struct News {
@@ -39,7 +40,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 20] = [
+const NEWS: [News; 21] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -134,6 +135,11 @@ const NEWS: [News; 20] = [
         Sign(TREE, GREEN),
         "Деревья кланяются",
         "Все семь писем сложены? Однажды утром деревья поклонятся. Кто это?",
+    ),
+    news(
+        Sign(HOUSE, GOLD),
+        "Новоселье у друзей со звёзд",
+        "Друзья прилетают в новый мир. Положи блоки на пунктир — и домик готов!",
     ),
     news(
         Sign(PHONE, PINK),
@@ -274,6 +280,16 @@ mod tests {
         trip.app.menu_pick(Pick::Update, 1);
         let page = trip.app.menu.as_ref().unwrap().about.as_ref().unwrap();
         assert_eq!(page.fresh, 2);
+    }
+
+    /// На русском компьютере файла настроек нет, пока в них ничего не меняли. Кто записал мир, тот уже не новичок.
+    #[test]
+    fn a_world_on_the_disk_is_enough_to_be_an_old_friend() {
+        let mut trip = Trip::new("news-wanderer", Device::Keys);
+        std::fs::create_dir_all(&trip.app.worlds).unwrap();
+        std::fs::write(trip.app.worlds.join("meadow_31337.mgw"), "").unwrap();
+        trip.app = App::game(&trip.folder).unwrap().at_menu();
+        assert!(corner(&trip.app));
     }
 
     #[test]

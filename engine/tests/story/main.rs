@@ -4,6 +4,7 @@
 //! cradle.rs. Звёзды и театр — в [`stars`].
 use mur_glitch_core::{
     aerial::Voice,
+    afar::ROUND,
     body::{cell_of, center},
     catalog::{
         balance::{DUSK_START, NIGHT_END},
@@ -329,7 +330,7 @@ impl Walk {
         while let Some(card) = self.ask() {
             let asked = format!("{}: {} — {}", card.title, card.text, card.detail);
             self.asked.push(asked);
-            assert!(self.asked.len() < 300, "карточка ходит по кругу");
+            assert!(self.asked.len() < 900, "карточка ходит по кругу");
             self.obey(&card);
             if self.reopens {
                 self.reopen(&[]);
@@ -445,7 +446,10 @@ impl Walk {
                 self.come(at);
                 self.press(at);
             }
-            "Дай имя месту" => self.name_isle(cell(at)),
+            "Дай имя месту" | "Дай имя рисунку котёнка" => {
+                self.name_isle(cell(at))
+            }
+            "Построй другу дачу" => self.lay(card.paw.expect("блок"), cell(at)),
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
                 let chest = self.world.buildings[chest].chest.as_mut().unwrap();
@@ -532,15 +536,27 @@ impl Walk {
         self.give(Item::APPLE, count);
     }
 
-    /// Сложить на камне имя из трёх кубиков и подождать, пока место вырастет. Первый слог у каждого места свой.
+    /// Сложить на камне имя из трёх кубиков, какого ещё нет, и подождать, пока место вырастет.
     fn name_isle(&mut self, stone: Cell) {
         let cradle = self.world.cradle.as_ref().unwrap();
-        let named = cradle
-            .places()
-            .iter()
-            .filter(|place| !place.notes.is_empty());
-        let first = 13 - named.count();
-        for (right, seat) in (0..3).zip([first, first - 1, first - 2]) {
+        let names = (0..343).rev().map(|n| [n / 49, n / 7 % 7, n % 7]);
+        let is_new = |seats: &[usize; 3]| cradle.namesake(&seats.map(|seat| SCALE[seat])).is_none();
+        let has = |seat: &usize| self.world.bag.count_of(toy(*seat)) > 0;
+        let (known, other): (Vec<_>, Vec<_>) =
+            names.filter(is_new).partition(|name| name.iter().all(has));
+        let seats = known.first().or(other.first()).copied();
+        let seats = seats.expect("имён больше, чем мест");
+        for seat in seats
+            .into_iter()
+            .filter(|seat| !has(seat))
+            .collect::<Vec<_>>()
+        {
+            // Из двух кубиков имён немного: за третьим котик сходил к другому из семёрки.
+            if self.world.bag.count_of(toy(seat)) == 0 {
+                self.give(toy(seat), 1);
+            }
+        }
+        for (right, seat) in (0..3).zip(seats) {
             let slot = Cell {
                 x: stone.x + right,
                 ..stone
@@ -957,8 +973,8 @@ impl Walk {
         self.follow();
     }
 
-    /// Слетать туда, где растёт семечко. Карточка просит взять гостинцы, поздороваться с семёркой и дать имена обоим
-    /// местам, у которых их нет, а потом молчит: котик сам решает, что строить.
+    /// Слетать туда, где растёт семечко. Карточка просит взять гостинцы, поздороваться с семёркой, дать имена местам, у
+    /// которых их нет, и построить дачи друзьям со звёзд, а потом молчит: котик сам решает, что строить.
     fn settle_new_world(&mut self) {
         assert_eq!(
             self.world.course(),
@@ -968,6 +984,13 @@ impl Walk {
         self.go_out();
         self.depart(Port::Cradle);
         self.follow();
+        // Друзья со звёзд слетают по одному и в тишине: карточка о них узнаёт, когда они уже здесь.
+        for _ in 0..ROUND {
+            if self.world.awaited_friend().is_some() {
+                self.live(20.);
+                self.follow();
+            }
+        }
         let cradle = self.world.cradle.as_ref().unwrap();
         let places = cradle.places();
         assert!(
@@ -975,15 +998,19 @@ impl Walk {
             "{places:?}"
         );
         assert!(self.world.now(false).is_none());
-        assert_eq!(self.world.story_page()[0].count, Some((9, 9)));
+        let (named, all) = self.world.story_page()[0].count.unwrap();
+        assert!(named == all && all >= 9, "{named} из {all}");
         assert_eq!(self.world.bag.count_of(Item::APPLE), 0, "семёрка угощена");
+        let homes = self.world.cradle.as_ref().unwrap().homes();
+        assert_eq!(homes.len(), self.world.afar.count().min(ROUND), "дачи");
+        assert!(homes.iter().all(|home| home.is_built), "{homes:?}");
         // Во вселенной посадка случается, пока котика ещё несут, и здесь её не видно.
         let steps = [StoryStep::CradleName, StoryStep::CradleVisit];
         let steps = &steps[..2 - usize::from(self.world.is_universe)];
         assert!(steps.iter().all(|step| self.steps.contains(step)));
         self.depart(Biome::Meadow.into());
         assert!((0..7).all(|seat| self.world.bag.count_of(toy(seat)) == 0));
-        assert!(self.world.echo.song.visited);
+        assert!(self.world.echo.song.visited && self.world.awaited_friend().is_none());
     }
 
     /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере с одним

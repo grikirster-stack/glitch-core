@@ -127,7 +127,7 @@ impl GameWorld {
     }
 
     /// Друг со звезды звонит в первый раз. О следующих звонках карточка молчит: их и так слышно.
-    fn horn_step(&self) -> Option<Step> {
+    pub(super) fn horn_step(&self) -> Option<Step> {
         let site = self.aerial.site.filter(|_| self.is_first_call())?;
         let step = step(
             "Ответь другу со звезды",
