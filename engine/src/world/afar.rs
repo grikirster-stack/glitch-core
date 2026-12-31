@@ -195,6 +195,13 @@ impl Afar {
         self.friends.get(from..from + ROUND).unwrap_or_default()
     }
 
+    /// Кто из этого хоровода уже подружился с котиком: все семеро, трое или пока никто.
+    pub(super) fn friends_of(&self, round: usize) -> &[Name] {
+        let from = (round * ROUND).min(self.friends.len());
+        let to = (from + ROUND).min(self.friends.len());
+        &self.friends[from..to]
+    }
+
     /// Прежние хороводы: их сказки уже рассказаны.
     fn told_rounds(&self) -> impl Iterator<Item = &[Name]> {
         self.friends[..self.shown_round() * ROUND].chunks(ROUND)
@@ -238,6 +245,12 @@ impl Afar {
     pub(super) fn number_of(&self, name: Name) -> usize {
         let known = self.friends.iter().position(|&friend| friend == name);
         known.unwrap_or(self.friends.len())
+    }
+
+    /// Строчка общей сказки, которую рассказывает котёнок этой звезды.
+    pub(super) fn line_of(&self, name: Name) -> &'static str {
+        let number = self.number_of(name);
+        tale(number / ROUND).lines[number % ROUND]
     }
 
     /// Так уже зовут другую звезду. Когда все имена разобраны, они идут по второму кругу.

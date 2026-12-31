@@ -111,8 +111,7 @@ impl Scene {
         let case = &self.world.aerial.case;
         sketch.move_to(at);
         let easel = Easel {
-            pins: case.pins(),
-            is_solved: case.is_solved(),
+            case: self.world.board_case(),
             yarn: self.world.yarn(),
             legs,
             age: case.age(),

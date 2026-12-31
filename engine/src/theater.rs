@@ -10,7 +10,7 @@ mod art;
 mod plays;
 mod puppets;
 
-pub use art::Booth;
+pub use art::{snapshot, Booth, SNAPSHOT};
 
 use crate::{afar::ROUND, math::Vec2};
 
