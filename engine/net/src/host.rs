@@ -416,6 +416,36 @@ impl Host {
         friend.deeds.clear();
     }
 
+    /// Мир под этим номером сломался, и его подняли заново. `seats` — кто в нём есть, номера профилей по местам: каждый получит его
+    /// с этим ходом. Кого в нём не оказалось, тому стучаться снова.
+    pub fn mend(&mut self, number: usize, seats: &[i64]) {
+        let table = &self.tables[number];
+        // Кто входит со следующим ходом, того в мире и не могло быть.
+        let coming = table
+            .crossings
+            .iter()
+            .filter_map(|crossing| match crossing {
+                Crossing::Join(guest) => Some(guest.uid),
+                Crossing::Land(traveler) => Some(traveler.uid),
+                _ => None,
+            });
+        let seats: Vec<i64> = seats.iter().copied().chain(coming).collect();
+        for i in (0..self.friends.len()).rev() {
+            let friend = &self.friends[i];
+            if friend.table == number && friend.is_seated() && !seats.contains(&friend.uid) {
+                let Friend { session, at, .. } = *friend;
+                self.post.send(at, &Packet::Bye { session });
+                self.dismiss(i);
+            }
+        }
+        let friends = self.friends.iter().filter(|friend| friend.table == number);
+        let table = &mut self.tables[number];
+        table.astray = friends.map(|friend| friend.session).collect();
+        table.seats = seats;
+        (table.ready, table.fresh) = (None, 0);
+        table.checks.clear();
+    }
+
     /// Рисунков в этом мире не будет ни на ком: гости входят без вышивки.
     pub fn hide_drawings(&mut self) {
         self.shows_drawings = false;

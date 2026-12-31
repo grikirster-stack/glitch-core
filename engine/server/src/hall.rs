@@ -1,8 +1,10 @@
 //! Мир и сеть вместе: сервер играет ходы, пока есть кому играть. У [вселенной](universe) миров столько, сколько краёв и
 //! звёзд открыли котики, а на сервере из созвездия — один.
 
+mod fence;
 mod universe;
 
+pub use fence::{Fall, RAISED};
 pub use universe::Draft;
 
 use crate::{
@@ -66,6 +68,8 @@ pub enum News {
     Settled(String),
     /// Что случилось в краях вселенной, словами для журнала.
     Universe(String),
+    /// Край сломался, и его подняли из записи.
+    Fell(Box<Fall>),
 }
 
 /// Сессия одного котика, от входа до выхода.
@@ -152,6 +156,9 @@ struct Room {
     thinker: Option<Thinker>,
     /// Кто из других краёв здесь уже известен.
     far: Vec<FarFriend>,
+    /// Когда его поднимали из записи, секунды Unix, и сколько ходов подряд он сломается нарочно, для проверки.
+    falls: Vec<i64>,
+    breaks: u32,
 }
 
 impl Room {
@@ -163,6 +170,8 @@ impl Room {
             unsaved: 0,
             thinker: None,
             far: Vec::new(),
+            falls: Vec::new(),
+            breaks: 0,
         }
     }
 }
@@ -193,6 +202,8 @@ pub struct Hall {
     opened: Vec<Envelope>,
     /// Как дом зовут в папке просьб. `None` — своего тут соседи не строят.
     folder: Option<String>,
+    /// Откуда взять край, если он сломается.
+    spare: Option<fence::Spare>,
 }
 
 impl Hall {
@@ -216,6 +227,7 @@ impl Hall {
             letters: VecDeque::new(),
             opened: Vec::new(),
             folder: None,
+            spare: None,
         }
     }
 
@@ -271,14 +283,18 @@ impl Hall {
         news
     }
 
-    /// Сыграть ход одного из миров.
-    fn play(&mut self, number: usize, turn: &Turn, unix: i64, news: &mut Vec<News>) {
+    fn play_turn(&mut self, number: usize, turn: &Turn, unix: i64, news: &mut Vec<News>) {
         self.wake(number, unix, news);
         self.note_crossings(number, &turn.crossings, unix, news);
-        let world = &mut self.rooms[number].world;
+        let Room { world, breaks, .. } = &mut self.rooms[number];
         let (mut said, mut echoes) = (Vec::new(), Vec::new());
         let is_awaited = world.keeps_settler();
-        for (who, command, outcome) in world.take_turn(turn) {
+        let deeds = world.take_turn(turn);
+        if *breaks > 0 {
+            *breaks -= 1;
+            panic!("проверка: край сломался нарочно");
+        }
+        for (who, command, outcome) in deeds {
             if let (Command::Say(words), Outcome::Heard(Some(text))) = (command, outcome) {
                 let uid = world.uid_of(who);
                 echoes.push(match words {

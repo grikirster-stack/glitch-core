@@ -8,7 +8,7 @@ use mur_glitch_net::{own_address, spell, Host, Udp};
 use mur_renew::Place;
 use mur_server::{
     check::Question,
-    farms,
+    crash, farms,
     links::{Links, Own},
     locks, moderation, refusal,
     renew::{give_back, hand_over, Note},
@@ -20,6 +20,7 @@ use std::{
     io::{self, Write},
     mem::take,
     net::Ipv4Addr,
+    panic::{catch_unwind, resume_unwind, AssertUnwindSafe},
     path::{Path, PathBuf},
     process::ExitCode,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -32,6 +33,10 @@ const NAP: Duration = Duration::from_millis(50);
 const LATE: Duration = Duration::from_millis(250);
 /// Столько игроки читают, что сервер выключают.
 const NOTICE: Duration = Duration::from_secs(3);
+/// Сколько раз за десять минут сервер, который сломался, поднимается сам, и сколько он перед этим ждёт.
+const FALLS: usize = 3;
+const SPAN: Duration = Duration::from_secs(10 * 60);
+const PAUSE: Duration = Duration::from_secs(1);
 
 /// Строка журнала, пока никто ещё не играет или уже никто: дальше его ведёт [`Journal`]. `println` уронил бы сервер, которому
 /// некуда писать.
@@ -209,9 +214,11 @@ fn main() -> ExitCode {
     if let Some(code) = check(&args) {
         return code;
     }
+    crash::watch();
     let place = Place::find();
     let mut is_fresh = place.as_ref().and_then(Note::read) == Some(Note::Fresh);
-    let heir = match run(args, place.clone(), &mut is_fresh) {
+    let work = |args, is_fresh: &mut bool| run(args, place.clone(), is_fresh);
+    let heir = match watch_over(args, &mut is_fresh, PAUSE, work) {
         Ok(is_renewed) => place.filter(|_| is_renewed),
         Err(why) => {
             eprintln!("СЕРВЕР: не поднялся. {why}");
@@ -263,6 +270,74 @@ fn visit(place: &str) -> ExitCode {
     }
 }
 
+/// Держать мир, а сломался сервер целиком — поднять его снова, с последней записи. Не помогло несколько раз подряд — выходим: дальше
+/// нужен человек. Версию, которая упала, не успев подняться, меняем на прежнюю.
+fn watch_over(
+    mut args: Vec<String>,
+    is_fresh: &mut bool,
+    pause: Duration,
+    mut run: impl FnMut(Vec<String>, &mut bool) -> Result<bool, String>,
+) -> Result<bool, String> {
+    let mut falls: Vec<Instant> = Vec::new();
+    loop {
+        let work = AssertUnwindSafe(|| run(args.clone(), is_fresh));
+        let error = match catch_unwind(work) {
+            Ok(done) => return done,
+            Err(error) => error,
+        };
+        let note = crash::note(unix(SystemTime::now()));
+        if let Some(path) = note {
+            eprintln!("ОШИБКА: что случилось — {}", path.display());
+        }
+        if *is_fresh {
+            return Err("эта версия сломалась, не успев подняться".into());
+        }
+        falls.retain(|fall| fall.elapsed() < SPAN);
+        falls.push(Instant::now());
+        if falls.len() > FALLS {
+            resume_unwind(error);
+        }
+        // Мир уже есть, и второй раз начинать его заново нельзя.
+        args.retain(|arg| arg != "--new-world");
+        eprintln!("ОШИБКА: сервер сломался. Поднимаю мир снова, с последней записи");
+        std::thread::sleep(pause);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Держать мир, который ломается `times` раз подряд. В ответе — чем кончилось и с какими флагами его поднимали.
+    fn keep(times: usize, is_fresh: bool) -> (Result<bool, String>, Vec<Vec<String>>) {
+        let mut runs = Vec::new();
+        let args = ["--name=Мурра", "--new-world"].map(String::from).to_vec();
+        let work = |args, _: &mut bool| {
+            runs.push(args);
+            assert!(runs.len() > times, "проверка: сервер сломался нарочно");
+            Ok(true)
+        };
+        let mut is_fresh = is_fresh;
+        let end = watch_over(args, &mut is_fresh, Duration::ZERO, work);
+        (end, runs)
+    }
+
+    #[test]
+    fn a_broken_server_stands_up_again_and_never_starts_the_world_anew() {
+        let (end, runs) = keep(FALLS, false);
+        assert_eq!((end, runs.len()), (Ok(true), FALLS + 1));
+        assert_eq!(runs[0].len(), 2);
+        assert!(runs[1..].iter().all(|args| args == &["--name=Мурра"]));
+        assert!(catch_unwind(|| keep(FALLS + 1, false)).is_err());
+    }
+
+    #[test]
+    fn a_new_version_that_breaks_at_once_gives_the_place_back() {
+        let (end, runs) = keep(1, true);
+        assert!(end.is_err() && runs.len() == 1);
+    }
+}
+
 /// Держать мир, пока не остановят. `true` — на место этой программы встала новая, и мир пора отдать ей. `is_fresh` — эта сама
 /// только что встала на место прежней и ещё не поднималась.
 fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<bool, String> {
@@ -279,6 +354,7 @@ fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<b
     let port = wire.port();
     let mut vault = Vault::new(&flags.folder, &flags.title)
         .map_err(|why| format!("не могу занять папку {}: {why}", flags.folder.display()))?;
+    crash::beside(vault.path());
     let file = match &flags.world {
         Some(name) => {
             let (file, remarks) = worlds::read(name)?;
@@ -418,6 +494,9 @@ fn run(args: Vec<String>, place: Option<Place>, is_fresh: &mut bool) -> Result<b
             address(own)
         );
     }
+    // Сломается край — поднимем его отсюда.
+    let world = vault.path().to_owned();
+    hall.keep_spare(move |land| Vault::spare(&world, land));
     let (mut renewal, lines) = Renewal::open(&flags, &args, vault.path(), place);
     lines.iter().for_each(|line| say!("{line}"));
     *is_fresh = false;
@@ -523,6 +602,10 @@ fn tell(news: &News, hall: &Hall, flags: &Flags) -> Option<String> {
             format!("СЕРВЕР: вошёл хозяин мира, {nick}: рюкзак и двор из файла теперь за ним")
         }
         News::Universe(line) => format!("ВСЕЛЕННАЯ: {line}"),
+        News::Fell(fall) => format!(
+            "ОШИБКА: край «{}» сломался, и я поднял его из последней записи. Котиков в нём — {}, играют дальше",
+            fall.land, fall.players
+        ),
         News::Save(_) | News::Heard(..) | News::Asks(..) => return None,
         News::Posted(..) | News::Played(_) => return None,
     })

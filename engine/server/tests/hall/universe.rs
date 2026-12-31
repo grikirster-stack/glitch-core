@@ -22,7 +22,7 @@ fn open(tree: &Variant) -> GameWorld {
 }
 
 /// Мурград, где новички появляются у готового котолёта: бак полон, в трюме груз для Снега.
-fn launchpad() -> GameWorld {
+pub fn launchpad() -> GameWorld {
     ready(GameWorld::new(31337, Biome::Meadow, PLAYER), SNOW.into())
 }
 
@@ -71,16 +71,16 @@ fn ready(mut world: GameWorld, to: Port) -> GameWorld {
 }
 
 /// Сервер-вселенная и её котики. Время идёт само.
-struct Universe {
-    ether: Ether,
-    hall: Hall,
+pub struct Universe {
+    pub ether: Ether,
+    pub hall: Hall,
     steps: u32,
-    news: Vec<News>,
+    pub news: Vec<News>,
 }
 
 impl Universe {
     /// Поднять сервер из этого мира. Второе — какие края в нём открылись.
-    fn raise(world: GameWorld, since: i64) -> (Self, Vec<String>) {
+    pub fn raise(world: GameWorld, since: i64) -> (Self, Vec<String>) {
         let ether = Ether::new(Air::default());
         let mut hall = hall(&ether, world, since);
         let lands = hall.open_universe().unwrap();
@@ -93,7 +93,7 @@ impl Universe {
         (universe, lands)
     }
 
-    fn live(&mut self, cats: &mut [&mut Cat], input: Input, steps: u32) {
+    pub fn live(&mut self, cats: &mut [&mut Cat], input: Input, steps: u32) {
         for _ in 0..steps {
             self.steps += 1;
             let news = self.hall.step(NOON + i64::from(self.steps / 60));
@@ -107,7 +107,7 @@ impl Universe {
     }
 
     /// Первый из котиков садится в котолёт, у которого стоит, и жмёт красную кнопку.
-    fn board(&mut self, cats: &mut [&mut Cat]) {
+    pub fn board(&mut self, cats: &mut [&mut Cat]) {
         let still = Input::default();
         let touch = Input {
             touch: true,

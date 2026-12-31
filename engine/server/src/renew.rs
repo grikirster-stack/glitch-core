@@ -506,8 +506,10 @@ mod tests {
     #[test]
     fn the_game_knows_the_words_of_the_server() {
         let table = include_str!("../../client/i18n/world.tsv");
-        let mut rows = table.lines().map(|row| row.split('\t'));
-        assert!(rows.any(|mut row| row.next() == Some(NOTICE)));
+        for words in [NOTICE, crate::RAISED] {
+            let mut rows = table.lines().map(|row| row.split('\t'));
+            assert!(rows.any(|mut row| row.next() == Some(words)), "{words}");
+        }
         let words = format!("msgid \"{}\"", crate::LEAVES);
         assert!(include_str!("../../../i18n/en.po").contains(&words));
     }

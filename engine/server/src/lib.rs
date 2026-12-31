@@ -7,6 +7,7 @@
 
 mod bans;
 pub mod check;
+pub mod crash;
 mod desk;
 mod diary;
 pub mod farms;
@@ -30,7 +31,7 @@ pub use bans::Bans;
 pub use desk::Desk;
 pub use diary::Diary;
 pub use flags::{Flags, HELP};
-pub use hall::{Complaint, Draft, Hall, News, Played};
+pub use hall::{Complaint, Draft, Fall, Hall, News, Played, RAISED};
 pub use head::Heads;
 pub use journal::Journal;
 pub use links::Links;

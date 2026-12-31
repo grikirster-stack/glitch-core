@@ -66,7 +66,7 @@ impl Draft {
     }
 }
 
-fn name(world: &GameWorld) -> String {
+pub(super) fn name(world: &GameWorld) -> String {
     world.port_name(world.harbour())
 }
 
