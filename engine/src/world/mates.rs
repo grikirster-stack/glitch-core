@@ -118,6 +118,7 @@ macro_rules! own {
             cradle: _,
             echo: _,
             new_year: _,
+            murra: _,
             is_idle: _,
             bell_only: _,
             citizens: _,

@@ -26,15 +26,22 @@ const fn horn(words: &'static str) -> Line {
 /// Номер сценки про стук, который доносится не снизу. Её играют только в сумерки и ночью.
 pub const STAR_NOISE: usize = 1;
 
-/// Сценка с таким номером. За общими идут [`STAR_TALKS`], а за ними — разговоры у доски улик, [`case_talks`].
+/// Сценка с таким номером. За общими идут [`STAR_TALKS`], за ними — разговоры у доски улик, [`case_talks`], а в конце
+/// — [`MURRA_TALKS`].
 pub fn skit(number: usize) -> &'static [Line] {
     let common = SKITS.iter().chain(&STAR_TALKS).copied();
-    common.chain(case_talks()).nth(number).unwrap_or_default()
+    let mut talks = common.chain(case_talks()).chain(MURRA_TALKS);
+    talks.nth(number).unwrap_or_default()
 }
 
 /// Номер сценки, в которой идёт этот разговор у доски улик.
 pub(crate) const fn case_skit(talk: usize) -> usize {
     SKITS.len() + STAR_TALKS.len() + talk
+}
+
+/// Номер сценки о том, как Мурра потянулась в этот раз, от нуля.
+pub(crate) fn murra_skit(time: usize) -> usize {
+    case_skit(case_talks().count()) + time % MURRA_TALKS.len()
 }
 
 /// Первая — знакомство, вторая — [`STAR_NOISE`], остальные идут по кругу.
@@ -250,6 +257,27 @@ pub const STAR_TALKS: [&[Line]; 6] = [
         kir("Семь колокольчиков! А если придёт восьмой?").with(Gasps),
         tim("Наши лампочки считают до семи. Восьмой — и снова ноль."),
         kir("Значит, начнём новый хоровод!").with(Cheers),
+    ],
+];
+
+/// Что они скажут, когда Мурра потянулась во сне. Дальше — по кругу. До последнего письма об этом ни слова.
+pub const MURRA_TALKS: [&[Line]; 3] = [
+    &[
+        kir("Тим, антенна сама качнулась! Это не я!").with(Gasps),
+        tim("Вся земля качнулась. Это Мурра потянулась во сне."),
+        kir("Целая планета — и лапки вперёд?"),
+        tim("И лапки вперёд. Запиши: утро, потягушки."),
+        kir("Записываю лёжа. Тоже тянусь!").with(Cheers),
+    ],
+    &[
+        tim("Сегодня нас приподняло на целую лапу!").with(Gasps),
+        kir("А я как раз пил чай. Теперь его пьёт мой шарф."),
+        tim("В следующий раз пей через соломинку."),
+    ],
+    &[
+        kir("А если она перевернётся на другой бок?").with(Gasps),
+        tim("Коты спят на одном боку, пока им хорошо."),
+        kir("Тогда чешем ушко дальше!").with(Cheers),
     ],
 ];
 
