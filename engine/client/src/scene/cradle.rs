@@ -5,7 +5,7 @@ mod homes;
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{folk, Scene};
+use super::{folk, pages::Said, Scene};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
@@ -168,12 +168,18 @@ impl Scene {
     }
 
     pub(super) fn draw_cradle_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some((who, speech)) = self.cradle().and_then(Cradle::speech) else {
-            return;
-        };
+        if let Some((at, bubble, room)) = self.host_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
+        }
+    }
+
+    pub(super) fn host_bubble(&self, frame: Rect) -> Option<Said> {
+        let (who, speech) = self.cradle().and_then(Cradle::speech)?;
         let at = self.world.host_place(who);
         if !REACH.moved(at).intersects(frame) {
-            return;
+            return None;
         }
         let low = match who {
             Host::Kitten => KITTEN_LOW,
@@ -184,9 +190,7 @@ impl Scene {
         let wide = bubble.place(at, frame).w;
         let aside = self.beside_dashes(who, frame);
         let room = aside.filter(|room| room.w >= wide).unwrap_or(frame);
-        sketch.move_to(at);
-        bubble.draw(sketch, at, room);
-        sketch.move_to(Vec2::default());
+        Some((at, bubble, room))
     }
 
     /// Буква E встаёт у него под лапками.

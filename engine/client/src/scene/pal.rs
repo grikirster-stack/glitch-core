@@ -3,7 +3,7 @@
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{folk, Scene};
+use super::{folk, pages::Said, Scene};
 use mur_glitch_core::{
     afar::{art, art::Portrait, Temper},
     body::cell_of,
@@ -115,16 +115,16 @@ impl Scene {
     }
 
     pub(super) fn draw_pal_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some((pal, speech)) = self
-            .pal_in(frame, REACH)
-            .and_then(|pal| Some((pal, pal.speech()?)))
-        else {
-            return;
-        };
-        sketch.move_to(pal.at);
-        self.bubble(&speech, COLUMNS, LOW)
-            .draw(sketch, pal.at, frame);
-        sketch.move_to(Vec2::default());
+        if let Some((at, bubble, room)) = self.pal_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
+        }
+    }
+
+    pub(super) fn pal_bubble(&self, frame: Rect) -> Option<Said> {
+        let pal = self.pal_in(frame, REACH)?;
+        Some((pal.at, self.bubble(&pal.speech()?, COLUMNS, LOW), frame))
     }
 
     /// Буква E встаёт у него под лапками.

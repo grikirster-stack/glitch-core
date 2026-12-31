@@ -269,6 +269,7 @@ impl GameWorld {
             }),
             is_calm: false,
             shot,
+            flick: None,
         }
     }
 

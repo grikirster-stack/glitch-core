@@ -1,7 +1,7 @@
 //! Новый мир глазами игрока: кого видно на поляне, что на островках, буква E, облачко и дорога туда через линзу.
 use super::*;
 use crate::{
-    scene::{rocket::tests::PLAYER, Trip},
+    scene::{pages::tests::poke, rocket::tests::PLAYER, Trip},
     screen::Device,
     tr::Lang,
     worlds, Action,
@@ -250,6 +250,13 @@ fn the_key_brings_a_cube_and_a_word() {
             panic!("облачко есть");
         };
         assert!(edge.x < at.x && at.x < edge.right() && edge.bottom() < at.y - 40.);
+        // Палец по облачку — тоже E: он рассказывает дальше.
+        if device == Device::Touch {
+            trip.live(0.5);
+            poke(&mut trip);
+            let cradle = trip.scene().world.cradle.as_ref().unwrap();
+            assert_ne!(cradle.speech().unwrap().1.text, words::gift(4));
+        }
     }
 }
 

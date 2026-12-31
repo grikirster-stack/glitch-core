@@ -63,8 +63,8 @@ enum Leaf {
     /// Полка журнала и строка на ней.
     Journal((usize, Option<usize>)),
     Logbook,
-    /// Дело на доске улик и снимок.
-    Clue((usize, usize)),
+    /// Дело на доске улик, снимок и почему сказку сейчас не покажут.
+    Clue((usize, usize, Option<&'static str>)),
     /// Станция главы и сколько раз её прибор менялся.
     Station((Stop, u32)),
     Finale,

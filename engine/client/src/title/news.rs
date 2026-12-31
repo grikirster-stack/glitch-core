@@ -19,6 +19,9 @@ const STAR: [u8; 7] = [0x10, 0x10, 0xfe, 0x7c, 0x38, 0x6c, 0x44];
 const MOON: [u8; 7] = [0x38, 0x70, 0xe0, 0xe0, 0xe2, 0x7e, 0x3c];
 const SHIELD: [u8; 7] = [0xfe, 0xee, 0xc6, 0xee, 0x7c, 0x38, 0x10];
 const SUN: [u8; 7] = [0x92, 0x54, 0x38, 0xfe, 0x38, 0x54, 0x92];
+const PLAY: [u8; 7] = [0x40, 0x60, 0x70, 0x78, 0x70, 0x60, 0x40];
+const HEART: [u8; 7] = [0x6c, 0xfe, 0xfe, 0xfe, 0x7c, 0x38, 0x10];
+const PINK: u32 = 0xff8fa8;
 const HOUSE: [u8; 7] = [0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x6c, 0x6c];
 
 /// Новинка: картинка, имя и что с ней делать.
@@ -34,7 +37,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 17] = [
+const NEWS: [News; 19] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -114,6 +117,16 @@ const NEWS: [News; 17] = [
         Sign(SUN, GOLD),
         "Карточка знает задание дня",
         "Открой «Мир дня» — она шаг за шагом приведёт тебя к цели.",
+    ),
+    news(
+        Sign(PLAY, GOLD),
+        "Сказку покажут ещё раз",
+        "На доске улик у разгаданной сказки — кнопка. Нажми и смотри снова!",
+    ),
+    news(
+        Sign(HEART, PINK),
+        "Погладь планету",
+        "Все семь писем сложены? Наведи телескоп на Мурру и погладь её!",
     ),
     news(
         Sign(HOUSE, GOLD),
