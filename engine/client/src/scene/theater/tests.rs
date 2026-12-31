@@ -11,6 +11,7 @@ use mur_glitch_core::{
         tales::{tale, TALES},
         ROUND,
     },
+    cat::{self, Stance},
     catalog::balance::NIGHT_START,
     legacy_save::LegacySave,
     theater,
@@ -140,6 +141,29 @@ fn no_bubble_covers_the_stage() {
             }
         }
     }
+}
+
+/// С места с краю видна вся сцена. Котик сидит к ней лицом, а E листает и отсюда. Пошёл — и он на лапах.
+#[test]
+fn the_seat_is_beside_the_stage() {
+    let mut trip = premiere("theater-seat", Device::Touch, 0, theater::SEAT);
+    listen(&mut trip);
+    assert_eq!(plate(&mut trip), "E - дальше");
+    let roof = roof(site(&mut trip));
+    let half = theater::HALF as f32;
+    let booth = Rect::new(roof.x - half, roof.y, half * 2., ROOF as f32);
+    let pose = |trip: &mut Trip| trip.scene().draw_hero(&mut Canvas::default(), |_, _| ());
+    let sits = pose(&mut trip);
+    assert_eq!((sits.stance, sits.facing), (Stance::Sit, 1));
+    let at = trip.scene().world.hero.position;
+    let body = cat::frame(&sits);
+    let body = Rect::new(body.x + at.x, body.y + at.y, body.w, body.h);
+    assert!(!body.intersects(booth), "{body:?} и сцена {booth:?}");
+
+    trip.app.key(Action::Left, true);
+    trip.live(0.2);
+    assert_eq!(pose(&mut trip).stance, Stance::Free);
+    trip.app.key(Action::Left, false);
 }
 
 /// Антенны под балаганчиком не видно, а назавтра всё как было.
