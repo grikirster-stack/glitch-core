@@ -1,6 +1,7 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod clipboard;
 mod files;
+mod narrator;
 mod pads;
 mod speakers;
 pub mod web;
@@ -308,6 +309,8 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
     let mut pads = Pads::new();
     let mut requests = Requests::default();
     let mut package = None;
+    // Голос заводим, когда попросят читать в первый раз.
+    let mut voice = None;
     let mut hidden = false;
     // Слушается игрока только окно впереди.
     let mut focused = client.last.is_some();
@@ -359,6 +362,12 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                 let r = client_size(msg.window);
                 draw(client, (r.right, r.bottom));
                 InvalidateRect(msg.window, null_mut(), 0);
+                while let Some(order) = client.app.asks_voice() {
+                    voice.get_or_insert_with(narrator::start).obey(order);
+                }
+                if let Some(voice) = &voice {
+                    client.app.hear_voice(voice.report());
+                }
                 if client.app.asks_quit() {
                     PostMessageW(window, WM_CLOSE, 0, 0);
                 }

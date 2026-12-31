@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aerial;
 mod aim;
+mod aloud;
 mod atom;
 mod bag;
 mod balls;
@@ -214,6 +215,8 @@ pub(crate) struct Scene {
     keys: Keymap,
     /// Громкость, от 0 до 3.
     sound: u8,
+    /// Настройка «Читать вслух». Без звука голос всё равно молчит.
+    reads_aloud: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -273,6 +276,7 @@ pub(crate) struct Scene {
     pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
+    aloud: aloud::Aloud,
     pause: Option<Pause>,
     /// Кнопка окна, которая ещё светится после нажатия.
     pressed: Option<Pressed>,
@@ -481,6 +485,7 @@ impl Scene {
             lang: Default::default(),
             keys: Keymap::default(),
             sound: 3,
+            reads_aloud: false,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -518,6 +523,7 @@ impl Scene {
             advisor: Advisor::default(),
             own_schemes: Vec::new(),
             paper: None,
+            aloud: Default::default(),
             pause: None,
             pressed: None,
             surprise: Surprise::default(),
@@ -1408,6 +1414,7 @@ impl Scene {
         self.step_rocket();
         self.step_paper();
         self.step_now();
+        self.step_aloud();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();

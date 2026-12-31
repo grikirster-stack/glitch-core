@@ -64,7 +64,7 @@ impl Scene {
     }
 
     /// Кто из них говорит словами: в сценке или в разговоре с другом со звезды.
-    fn aerial_line(&self) -> Option<(Voice, Speech)> {
+    pub(super) fn aerial_line(&self) -> Option<(Voice, Speech)> {
         let line = self.world.aerial.line();
         let line = line.map(|(line, speech)| (line.who, speech));
         let call = || {

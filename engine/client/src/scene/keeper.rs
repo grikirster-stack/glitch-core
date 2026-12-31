@@ -15,7 +15,7 @@ use mur_glitch_core::{
     keeper::Charter,
     math::Vec2,
     worker,
-    world::{Keeper, KeeperDuty, KeeperStance},
+    world::{Keeper, KeeperDuty, KeeperStance, Speech},
 };
 
 /// Котик с блоком в лапках не выходит за эту рамку вокруг своих лап.
@@ -116,16 +116,21 @@ impl Scene {
         sketch.move_to(Vec2::default());
     }
 
-    /// Облачко соседа и где он сам. `None` — молчит, его не видно или его не слушают.
-    pub(super) fn resident_bubble(&self) -> Option<(folk::Bubble, Vec2)> {
+    /// Что говорит сосед и где он сам. `None` — молчит, его не видно или его не слушают.
+    pub(super) fn resident_speech(&self) -> Option<(Vec2, Speech)> {
         let resident = self.resident_outside()?;
         if self.unheard.contains_key(&resident.charter.ear()) {
             return None;
         }
         let words = self.resident_words(&resident);
-        let speech = resident.keeper.voice().speech(words)?;
+        Some((resident.middle(), resident.keeper.voice().speech(words)?))
+    }
+
+    /// Его облачко и где он сам.
+    pub(super) fn resident_bubble(&self) -> Option<(folk::Bubble, Vec2)> {
+        let (at, speech) = self.resident_speech()?;
         let bubble = folk::Bubble::told(&speech, &speech.text, COLUMNS, LOW, self.lang);
-        Some((bubble, resident.middle()))
+        Some((bubble, at))
     }
 
     pub(super) fn draw_resident_speech(&self, sketch: &mut Canvas, frame: Rect) {

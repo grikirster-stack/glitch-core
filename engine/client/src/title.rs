@@ -658,7 +658,10 @@ impl App {
             None => {}
             Some(settings::Plea::Close) => self.menu.as_mut().unwrap().settings = None,
             Some(settings::Plea::Set(section, key, value)) => {
-                let written = self.set_setting(section, key, value);
+                self.tell_settings("");
+                if !self.set_setting(section, key, value) {
+                    self.tell_settings(NOT_KEPT);
+                }
                 if key == "sound" {
                     // Сразу слышно, как стало.
                     self.voice.play(Cue {
@@ -668,7 +671,6 @@ impl App {
                         pitch: 1.0.into(),
                     });
                 }
-                self.tell_settings(if written { "" } else { NOT_KEPT });
             }
             Some(settings::Plea::Call(on)) => {
                 let written = self.switch_calls(on);
@@ -678,7 +680,7 @@ impl App {
     }
 
     /// Ответить на открытой странице «Настройки».
-    fn tell_settings(&mut self, words: &'static str) {
+    pub(crate) fn tell_settings(&mut self, words: &'static str) {
         let calls = self.is_called();
         let page = self.menu.as_mut().and_then(|menu| menu.settings.as_mut());
         if let Some(page) = page {

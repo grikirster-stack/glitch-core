@@ -1,7 +1,11 @@
 //! Письма и дневник там, где их читают (scripts/world/letter_marks.gd): конверты над терминалами
 //! края, чьё письмо ещё не сложено, и листок над тем, который котик только что прочёл. Рисунок
 //! конверта и слова листков — engine/src/letters.rs.
-use super::{now::Area, Scene, STEP};
+use super::{
+    aloud::{seat_tone, TWIN},
+    now::Area,
+    Scene, STEP,
+};
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
     body::center,
@@ -27,6 +31,8 @@ const NARROW: usize = 18;
 /// Рваный край: ширина зубчика, высота и шаг.
 const TOOTH: (i32, i32) = (3, 2);
 const TEETH: i32 = 6;
+/// Голос читает листок дольше, чем глаза, но если он застрял, листок не висит дольше стольких секунд.
+const HELD: f64 = 60.;
 /// Конверт не выходит за клетку терминала дальше.
 const REACH: f32 = 42.;
 
@@ -44,6 +50,8 @@ pub(super) struct Paper {
     at: Vec2,
     left: f64,
     age: f64,
+    /// Тон того, кто его написал.
+    tone: i8,
 }
 
 /// Листок, разложенный по кадру.
@@ -55,7 +63,7 @@ struct Place {
 }
 
 impl Paper {
-    fn new(sheets: Vec<Sheet>, at: Vec2) -> Option<Self> {
+    fn new(sheets: Vec<Sheet>, at: Vec2, tone: i8) -> Option<Self> {
         let mut rest = sheets.into_iter();
         let sheet = rest.next()?;
         Some(Self {
@@ -64,12 +72,13 @@ impl Paper {
             rest,
             at,
             age: 0.,
+            tone,
         })
     }
 
     /// Дочитали: на том же месте следующий.
     fn turn(self) -> Option<Self> {
-        Self::new(self.rest.collect(), self.at)
+        Self::new(self.rest.collect(), self.at, self.tone)
     }
 }
 
@@ -104,7 +113,11 @@ impl Scene {
                 sheet.title = self.lang.shown(&sheet.title).into_owned();
             }
             let at = letters::above(center((cell.x, cell.y)));
-            self.paper = Paper::new(sheets, at);
+            let tone = match page {
+                Page::Letter { land, .. } => seat_tone(land.into()),
+                Page::Chapter(_) => 0,
+            };
+            self.paper = Paper::new(sheets, at, tone);
         }
         let Some(mut paper) = self.paper.take() else {
             return;
@@ -112,8 +125,13 @@ impl Scene {
         if !self.has_window() {
             paper.left -= STEP;
             paper.age += STEP;
+            if self.aloud.holds_paper && paper.age < HELD {
+                paper.left = paper.left.max(FADE);
+            }
         }
-        if paper.at.distance_to(self.world.hero.position) > FAR {
+        // Кому читают вслух, тот слушает и на ходу.
+        let is_left = paper.at.distance_to(self.world.hero.position) > FAR;
+        if is_left && !self.aloud.is_on {
             paper.rest = Vec::new().into_iter();
             paper.left = paper.left.min(FADE);
         }
@@ -122,6 +140,20 @@ impl Scene {
         } else {
             paper.turn()
         };
+    }
+
+    /// Что на листке, для чтения вслух: слова, тон автора и сколько секунд он висит.
+    pub(super) fn paper_words(&self) -> Option<(String, i8, f64)> {
+        let paper = self.paper.as_ref().filter(|paper| paper.age > 0.)?;
+        let Sheet {
+            title,
+            text,
+            is_twin,
+        } = &paper.sheet;
+        // «Письмо из края «Снег» · 1/3»: счёт кусочков голосу ни к чему.
+        let title = title.split(" · ").next().unwrap_or_default();
+        let words = [title, &self.labels().line(text)].join(" · ");
+        Some((words, if *is_twin { TWIN } else { paper.tone }, paper.age))
     }
 
     /// Где висит листок. `None` — читать нечего, или его закрыло окно.
@@ -252,7 +284,7 @@ pub(super) mod tests {
         cell
     }
 
-    fn read(scene: &mut Scene) {
+    pub(in crate::scene) fn read(scene: &mut Scene) {
         for _ in 0..138 {
             scene.step(|action| action == Action::Use, Press::default());
         }
@@ -314,7 +346,7 @@ pub(super) mod tests {
             let away = (-6..=6).flat_map(|x| (-4..=2).map(move |y| (x * 40, y * 30)));
             for ((right, down), sheet) in away.zip(sheets.iter().cycle()) {
                 let at = hero.offset(right.into(), down.into());
-                let paper = Paper::new(vec![sheet.clone()], at).unwrap();
+                let paper = Paper::new(vec![sheet.clone()], at, 0).unwrap();
                 let Place { area, big, rows } = scene.place_paper(&paper);
                 let shape = scene.shape;
                 let [west, north, east, _] = shape.insets;

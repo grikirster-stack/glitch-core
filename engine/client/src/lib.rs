@@ -9,6 +9,7 @@ mod gamepad;
 mod keep;
 mod keys;
 mod meter;
+pub mod narrator;
 mod pad;
 mod passport;
 mod problem;
@@ -191,6 +192,8 @@ pub struct App {
     rental_limit: Option<i32>,
     rental_minutes: i32,
     voice: Voice,
+    /// Кто читает историю вслух, если просили.
+    narrator: narrator::Narrator,
     /// Последний замеченный остаток в игре и на навыки. У карты это разные кошельки.
     fish: (Option<i64>, Option<i64>),
     /// Не удалось записать новый остаток. Повторяем при следующем изменении и при записи мира.
@@ -331,6 +334,7 @@ impl App {
             own: Vec::new(),
             order: atlas::Order::default(),
             voice: Voice::default(),
+            narrator: Default::default(),
             fish: (None, None),
             purse_pending: false,
             purse_ahead: false,
@@ -522,6 +526,48 @@ impl App {
     /// Выбрали ли с прошлого вопроса «Выход из игры».
     pub fn asks_quit(&mut self) -> bool {
         std::mem::take(&mut self.quitting)
+    }
+
+    /// Что сказать голосом системы. Спрашивают, пока есть что.
+    pub fn asks_voice(&mut self) -> Option<narrator::Order> {
+        self.narrator.next()
+    }
+
+    /// Говорит ли голос сейчас и знает ли он язык игрока. Кто умеет, рассказывает об этом каждый кадр.
+    pub fn hear_voice(&mut self, report: narrator::Report) {
+        let was_missing = self.narrator.is_missing();
+        self.narrator.hear(report);
+        if self.narrator.is_missing() && !was_missing {
+            self.tell_of_voice("На этом устройстве нет голоса для твоего языка");
+        }
+    }
+
+    /// Чтение вслух включили: голос здоровается, и сразу слышно, какой он. А не слышно — сказать почему.
+    fn greet_aloud(&mut self) {
+        if !self.narrator.is_on() {
+            return self.tell_of_voice("Звук выключен, и голос молчит");
+        }
+        let lang = tr::Lang::from_code(&self.profile.language);
+        self.narrator.tell(narrator::Line {
+            rank: narrator::Rank::Letter,
+            text: lang.text("Мяу! Теперь я читаю вслух.").into(),
+            tone: 3,
+        });
+    }
+
+    fn tell_of_voice(&mut self, words: &'static str) {
+        match &mut self.scene {
+            Some(scene) => scene.warn(words),
+            None => self.tell_settings(words),
+        }
+    }
+
+    /// Слушаться настроек звука и чтения вслух.
+    fn tune(&mut self) {
+        let Profile { sound, aloud, .. } = self.profile;
+        self.voice.set_level(sound);
+        let lang = tr::Lang::from_code(&self.profile.language);
+        self.narrator.obey(aloud, lang.code(), sound);
     }
 
     /// Нажали ли с прошлого вопроса «Вставить». Скопированное знает система, и оно придёт в [`App::paste`].
@@ -1374,7 +1420,7 @@ impl App {
         self.flight = flights::mark(&world);
         self.pending_pass = false;
         self.chance = None;
-        self.voice.set_level(self.profile.sound);
+        self.tune();
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
         self.purse_ahead = false;
@@ -1434,6 +1480,7 @@ impl App {
         let end = scene.as_ref().and_then(|scene| scene.farewell());
         if scene.is_some() {
             self.voice.hum(Vec::new());
+            self.narrator.hush();
         }
         self.change_screen();
         if self.menu.is_some() {
@@ -1738,7 +1785,10 @@ impl App {
         self.profile.schemes = before.schemes;
         // Рыбок за навык возьмём, только когда он уже записан.
         self.keep_purse();
-        self.voice.set_level(self.profile.sound);
+        self.tune();
+        if key == "aloud" && self.profile.aloud && !before.aloud {
+            self.greet_aloud();
+        }
         if let Some(scene) = &mut self.scene {
             scene.obey(&self.profile);
         }
@@ -2840,6 +2890,7 @@ impl App {
     }
 
     pub fn advance(&mut self, elapsed_ms: u32) {
+        self.narrator.step(f64::from(elapsed_ms.min(250)) / 1000.);
         if self.in_menu() {
             self.lights.put_out();
             return self.advance_menu(elapsed_ms);
@@ -2932,6 +2983,10 @@ impl App {
             };
             self.voice.hum(hums);
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
+            self.narrator.cover(scene.has_window());
+            let lines = scene.take_aloud().into_iter();
+            lines.for_each(|line| self.narrator.tell(line));
+            scene.hold_paper(self.narrator.reads_letter());
             let colors = scene.discovery.seen;
             let day = scene.history_day();
             if scene.dawned() && !scene.is_visiting() {
