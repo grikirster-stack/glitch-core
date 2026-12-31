@@ -24,6 +24,8 @@ use std::{
 };
 
 const STEP: Duration = Duration::from_nanos(1_000_000_000 / 60);
+/// Столько шагов ждём, пока впустят всех.
+const PATIENCE: u32 = 30 * 60;
 /// Раз в столько шагов последний котик говорит следующую реплику.
 const TALK: usize = 4 * 60;
 const NAMES: [&str; 12] = [
@@ -156,7 +158,9 @@ fn main() {
     let began = Instant::now();
     let mut due = began;
     let mut positions = vec![Vec2::default(); cats.len()];
-    for tick in 0..seconds * 60 {
+    // Время идёт, когда впустили всех: на занятом компьютере дорога до мира бывает и в несколько секунд.
+    let (mut tick, mut patience) = (0, PATIENCE);
+    while tick < seconds * 60 {
         if tick.is_multiple_of(40) {
             if let Some(world) = &cats[0].world {
                 for (index, cat) in cats.iter().enumerate() {
@@ -178,23 +182,28 @@ fn main() {
                 cat.step(tick, i == 0, positions[i], deeds);
             }
         }
+        // Отстали — не догоняем: за пропущенные шаги никто бы не ответил, и показалось бы, что связь пропала.
+        due = (due + STEP).max(Instant::now());
+        std::thread::sleep(due - Instant::now());
+        let is_in = |cat: &Cat| cat.visit.status() == Status::Playing;
+        if tick >= count * 20 && patience > 0 && !cats.iter().all(is_in) {
+            patience -= 1;
+            continue;
+        }
         if tick % 600 == 599 {
-            let playing = |cat: &&Cat| cat.visit.status() == Status::Playing;
             let first = &cats[0];
             let elapsed = began.elapsed().as_secs_f64().max(0.001);
             println!(
                 "{:3.0} с: играют {}/{count}, ходов у первого {}, дорога {:.0} мс, к нему {:.1} КБ/с, от него {:.1}",
                 elapsed,
-                cats.iter().filter(playing).count(),
+                cats.iter().filter(|cat| is_in(cat)).count(),
                 first.turns,
                 first.visit.lag() * 1000.,
                 first.visit.traffic().received as f64 / elapsed / 1024.,
                 first.visit.traffic().sent as f64 / elapsed / 1024.,
             );
         }
-        // Отстали — не догоняем: за пропущенные шаги никто бы не ответил, и показалось бы, что связь пропала.
-        due = (due + STEP).max(Instant::now());
-        std::thread::sleep(due - Instant::now());
+        tick += 1;
     }
     let odd: Vec<_> = cats.iter().map(|cat| cat.visit.status()).collect();
     for cat in &mut cats {

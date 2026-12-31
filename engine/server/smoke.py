@@ -115,16 +115,15 @@ def talk(program, visitors):
 
 
 def universe(program, visitors):
-    """Мир обычного сервера становится домом вселенной и остаётся им после перезапуска."""
-    asleep = r"^ВСЕЛЕННАЯ: в крае «Мурград» никого, он стоит до первого котика$"
+    """Мир сервера с одним краем становится домом вселенной и остаётся им после перезапуска."""
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)
-        for flags in [], ["--universe"], ["--universe"]:
+        for flags in ["--universe=off"], [], []:
             server = Server(program, folder, *flags)
             subprocess.run([visitors, f"127.0.0.1:{PORT}", "2", "4"], check=True, timeout=60)
-            if flags:
-                server.wait(r"^ВСЕЛЕННАЯ: края — «Мурград»$")
-                server.wait(asleep)
+            if not flags:
+                server.wait(r"^ВСЕЛЕННАЯ: края — «Мурград». Остальные откроет котолёт$")
+            server.wait(r"^СЕРВЕР: никого нет, мир стоит до первого котика$")
             server.finish((folder / "server_stop").touch)
             print(server.text())
         assert "СЕРВЕР: продолжаю мир" in server.text(), server.text()
