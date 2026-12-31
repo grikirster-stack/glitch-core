@@ -267,7 +267,7 @@ impl GameWorld {
         self.ring_name(at, 2.0);
         if is_new {
             self.hear_from(at, Sound::CatMeow, -10.0, 1.5..=1.7);
-            self.tell_all(&format!(
+            self.recite_all(&format!(
                 "«{}» у тебя в гостях до сумерек! Покажи ему двор: он пойдёт за тобой.",
                 name.title()
             ));
@@ -303,7 +303,7 @@ impl GameWorld {
         let Some(guest) = self.afar.horn.guest.take() else {
             return;
         };
-        self.tell_all(&format!(
+        self.recite_all(&format!(
             "Гость уже дома: звезда «{}» мигнула тебе с неба.",
             guest.name.title()
         ));

@@ -2,6 +2,7 @@
 //! engine/src/world/voyage.rs, рисунок — engine/src/rocket.rs, окно склада — `bag/board.rs`, а как
 //! идёт заправка, говорит карточка «Сейчас» в `now.rs`.
 use super::Scene;
+use crate::narrator::Rank;
 use mur_glitch_core::{
     art::SIZE,
     body::center,
@@ -26,7 +27,8 @@ impl Scene {
                     continue;
                 }
             }
-            self.announce(event.words(&self.world).replace("[E]", "E"));
+            let words = event.words(&self.world).replace("[E]", "E");
+            self.say_aloud(&words, None, Some(Rank::Tale));
         }
     }
 

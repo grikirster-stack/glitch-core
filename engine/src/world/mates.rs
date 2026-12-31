@@ -225,6 +225,7 @@ own! {
     roof: Roof,
     ear: Ear,
     said: Vec<String>,
+    recited: Vec<String>,
     lessons: Lessons,
     singer: Singer,
     effort: Effort,
@@ -362,6 +363,7 @@ impl Mate {
             roof: Roof::default(),
             ear: Ear::default(),
             said: Vec::new(),
+            recited: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
             effort: Effort::default(),
@@ -599,6 +601,36 @@ impl GameWorld {
             if who != own {
                 mate.said.push(words.into());
             }
+        }
+    }
+
+    /// Сказать словами истории: их слышит и тот, кто не читает ([`GameWorld::recited`]).
+    pub(super) fn recite(&mut self, words: impl Into<String>) {
+        let words = words.into();
+        self.recited.push(words.clone());
+        self.said.push(words);
+    }
+
+    /// То же всем.
+    pub(super) fn recite_all(&mut self, words: &str) {
+        self.recite(words);
+        self.recite_friends(words);
+    }
+
+    /// То же одному, как [`Self::tell_one`].
+    pub(super) fn recite_one(&mut self, uid: i64, words: &str) {
+        if let Some(who) = self.seat_of(uid) {
+            self.as_cat(who, |world| world.recite(words));
+        }
+    }
+
+    /// То же всем, кроме котика, чей ход.
+    pub(super) fn recite_friends(&mut self, words: &str) {
+        let own = self.seated();
+        let mates = self.mates.iter_mut().enumerate();
+        for (_, mate) in mates.filter(|(who, _)| *who != own) {
+            mate.recited.push(words.into());
+            mate.said.push(words.into());
         }
     }
 

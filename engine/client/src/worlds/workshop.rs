@@ -365,7 +365,9 @@ mod tests {
             let other = scope.spawn(create);
             match (create(), other.join().unwrap()) {
                 (Ok(path), Err(e)) | (Err(e), Ok(path)) => {
-                    assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+                    // Второй опоздал: мастерская уже есть, а на занятом компьютере первый её ещё пишет.
+                    let refusals = [io::ErrorKind::AlreadyExists, io::ErrorKind::WouldBlock];
+                    assert!(refusals.contains(&e.kind()), "{e}");
                     path
                 }
                 result => panic!("два окна создавали мастерскую: {result:?}"),

@@ -371,7 +371,7 @@ impl GameWorld {
             self.afar.theater.seen += 1;
             let nick = self.sower.nick.clone();
             self.note_thing(["tale", &nick, &format!("{round}")], 1);
-            self.tell_all(PURRS);
+            self.recite_all(PURRS);
             self.each_cat(|world| {
                 if world.hero.position.distance_to(site.root()) < LEAVES {
                     world.jot(Memo::Story(StoryStep::AfarTale));

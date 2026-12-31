@@ -13,6 +13,7 @@ use super::{
     Scene, STEP,
 };
 use crate::{
+    narrator::Rank,
     render::{blend, Canvas},
     screen::Device,
     text::{self, wrap},
@@ -238,6 +239,7 @@ impl Scene {
                 // Перевод уже с кнопками этого устройства: лента его не переписывает.
                 Some(_) => {
                     let shown = self.tell(&line);
+                    self.recite(&shown, Some(Rank::Tale));
                     self.notify_shown(&shown, None);
                 }
                 None => {

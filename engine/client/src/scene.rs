@@ -85,6 +85,7 @@ pub(crate) use words::color;
 
 use crate::{
     keys::Labels,
+    narrator::Rank,
     pad::Pad,
     screen::{Device, Frame, STAGE},
     text, Action,
@@ -1075,6 +1076,11 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+        self.say_aloud(text, ink, self.tale_rank(text));
+    }
+
+    /// То же, но какие это слова, решает тот, кто говорит. `None` — вслух их не читают.
+    fn say_aloud(&mut self, text: &str, ink: Option<u32>, rank: Option<Rank>) {
         let text = &self.with_lore_words(text);
         let text = self
             .seven_news(text)
@@ -1082,12 +1088,12 @@ impl Scene {
                 Some(shown) => self.labels().line_in(self.lang, text, &shown),
                 None => self.labels().line(text),
             });
+        self.recite(&text, rank);
         self.notify_shown(&text, ink);
     }
 
     /// Слова уже на языке экрана и с его кнопками: переводить и менять их второй раз нельзя.
     fn notify_shown(&mut self, text: &str, ink: Option<u32>) {
-        self.recite(text);
         self.notes
             .notify_with_ink(text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();
@@ -1414,7 +1420,8 @@ impl Scene {
         }
         self.climb.watch(&self.world.hero);
         for words in self.news() {
-            self.say(&words);
+            let rank = self.tale_rank(&words).unwrap_or(Rank::Answer);
+            self.say_aloud(&words, None, Some(rank));
         }
         self.hear_way();
         self.hear_cuts();
