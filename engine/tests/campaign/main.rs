@@ -24,6 +24,8 @@ use mur_glitch_core::{
 };
 use std::collections::{BTreeSet, VecDeque};
 
+mod newbie;
+
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),

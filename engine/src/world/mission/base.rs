@@ -321,6 +321,39 @@ impl GameWorld {
         self.open_porches(Cell { x, y }, side);
     }
 
+    /// Куда идти к станции на лестнице. Котик под ней или с другой стороны — к подножию, у подножия — на нижнюю ступень, а
+    /// на крыльцо запрыгивают отовсюду. `None` — он уже на лестнице, или её нет. В Godot стрелка сразу смотрела на
+    /// станцию: придёшь от маяка — она зовёт сквозь площадку вверх, а ступени с другой стороны.
+    pub(in crate::world) fn way_upstairs(&self, station: Cell) -> Option<Cell> {
+        let mission = self.mission.as_ref().filter(|_| !self.bell_only)?;
+        let side = mission.homeward(station);
+        let is_log = |x: i32, y: i32| self.space().tile(x, y) == LOG;
+        let step = |k: i32| (station.x + side * 3 * k, station.y + 1 + 2 * k);
+        let steps = (1..STEPS).map(step);
+        let (last, row) = steps.take_while(|&(x, y)| is_log(x, y)).last()?;
+        let (x, y) = cell_of(self.hero.position);
+        // Сколько клеток до нижней ступени: положительные — снаружи.
+        let away = (x - last) * side;
+        let is_climbing = away <= 1 && (x - station.x) * side >= -1 && y < row;
+        if is_climbing || y <= station.y + 1 {
+            return None;
+        }
+        let foot = last + side * 2;
+        let is_porch = self.is_solid(last, row + 1);
+        Some(if away >= 0 || is_porch {
+            Cell {
+                x: last,
+                y: row - 1,
+            }
+        } else {
+            let ground = self.ground_below(foot, row - HEADROOM - 1);
+            Cell {
+                x: foot,
+                y: ground - 1,
+            }
+        })
+    }
+
     /// Одна ступень вместе с зазором до следующей: оступился — упал на две клетки, а не до земли.
     fn lay_step(&mut self, near: i32, far: i32, row: i32, side: i32) {
         let gap = near - side;
