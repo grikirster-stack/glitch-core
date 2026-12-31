@@ -16,7 +16,7 @@ const CHRONICLE: &str = r#"{"v": 1, "base": {}, "list": [
      "ev": [["lib", "Беседка", "", 1], ["own", "", "", 2]]}]}"#;
 
 /// Ближайшее к дому место, где встанет эта постройка.
-fn place(world: &mut GameWorld, kind: Machine) {
+pub(super) fn place(world: &mut GameWorld, kind: Machine) {
     let home = mur_glitch_core::body::cell_of(world.spawn);
     let columns = (3..60).flat_map(|far| [home.0 + far, home.0 - far]);
     let mut cells = columns.flat_map(|x| (home.1 - 9..home.1 + 9).map(move |y| Cell { x, y }));
@@ -81,10 +81,10 @@ fn forest(me: mur_glitch_core::world::Guest, days: i64) -> GameWorld {
 }
 
 /// Сервер и котик, который на него вернулся.
-struct Return {
+pub(super) struct Return {
     ether: Ether,
-    server: Server,
-    cat: Player,
+    pub server: Server,
+    pub cat: Player,
 }
 
 impl Return {
@@ -94,11 +94,16 @@ impl Return {
 
     /// Он вернулся через столько дней.
     fn with(name: &str, days: i64, set_up: impl FnOnce(&mut App)) -> Self {
-        let ether = Ether::new(Air::default());
         let mut cat = Player::new(name, "Мура");
         set_up(&mut cat.app);
-        let me = cat.app.me();
-        let server = Server::new(&ether, HOME, forest(me, days));
+        let world = forest(cat.app.me(), days);
+        Self::to(world, cat)
+    }
+
+    /// Этот котик вошёл в этот мир.
+    pub fn to(world: GameWorld, mut cat: Player) -> Self {
+        let ether = Ether::new(Air::default());
+        let server = Server::new(&ether, HOME, world);
         cat.app.knock_over(ether.wire(2), Ether::address(HOME));
         let mut all = Self { ether, server, cat };
         all.live(120);
@@ -114,7 +119,7 @@ impl Return {
     }
 
     /// Надписи на экране.
-    fn shown(&mut self) -> Vec<String> {
+    pub fn shown(&mut self) -> Vec<String> {
         let (wide, tall) = self.cat.app.frame.size;
         let mut pixels = vec![0; (wide * tall) as usize];
         self.cat.scene().settle();

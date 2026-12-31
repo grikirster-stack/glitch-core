@@ -520,6 +520,64 @@ fn a_saved_world_opens_with_the_things_of_everyone_who_played() {
     assert_eq!(world.bag.slots[5], Stack::new(Item::BUTTON, 5));
 }
 
+/// Мир из одиночной игры: рюкзак и двор хозяина ждут его, а не пробу и не подругу, которая зашла после него.
+#[test]
+fn a_world_from_the_game_finds_its_owner_among_the_guests() {
+    let mut own = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    own.give_kit();
+    own.bag.slots[20] = Stack::new(Item::BUTTON, 5);
+    let (x, y) = cell_of(own.spawn);
+    let mut cells = (3..40).map(|far| Cell { x: x + far, y });
+    let chest = cells.find(|&cell| own.build(Machine::Chest, cell).is_ok());
+    let chest = chest.unwrap();
+    let file = save::decode(&save::encode(&own.save())).unwrap();
+    let mut world = GameWorld::open(file, PLAYER).unwrap();
+    world.unix = NOON;
+    assert!(world.await_settler(NOON - 3 * HOUR));
+    world.take_purse(Purse::default(), 7);
+    world.open_to_guests(Chat::Text);
+
+    let ether = Ether::new(Air::default());
+    let mut hall = hall(&ether, world, NOON - 3 * HOUR);
+    let mut trial = Trial::new(ether.wire(2), Ether::address(1));
+    let mut news = Vec::new();
+    for step in 0..14 * 60 {
+        news.extend(hall.step(NOON + step / 60));
+        let _ = trial.step();
+        ether.tick();
+    }
+    let is_settled = |news: &News| matches!(news, News::Settled(_));
+    assert!(!news.iter().any(is_settled), "{news:?}");
+
+    let mut mura = Cat::new(&ether, 3, 77, "Мура");
+    let news = live(&ether, &mut hall, &mut [&mut mura], 120, NOON + 60);
+    assert!(news.contains(&News::Settled("Мура".into())), "{news:?}");
+    let mut pushok = Cat::new(&ether, 4, 78, "Пушок");
+    let news = live(
+        &ether,
+        &mut hall,
+        &mut [&mut mura, &mut pushok],
+        1300,
+        NOON + 70,
+    );
+    assert!(!news.iter().any(is_settled), "{news:?}");
+    let button = |cat: &mut Cat| cat.world().bag.count_of(Item::BUTTON);
+    assert_eq!((button(&mut mura), button(&mut pushok)), (5, 0));
+    let Some(GuestStory::Return(welcome)) = mura.world().guest_story() else {
+        panic!("хозяйку не встретили");
+    };
+    assert_eq!(welcome.seconds, 3 * HOUR + 60);
+    assert!(welcome.farm[0].words.contains("переехал на сервер"));
+    let world = mura.world();
+    let owner = |world: &GameWorld| {
+        let i = world.building_at(chest)?;
+        world.buildings[i].chest.as_ref()?.owner
+    };
+    assert_eq!(owner(world), Some(77));
+    assert_eq!(owner(hall.world()), Some(77));
+    assert_eq!(hall.repairs(), 0);
+}
+
 #[test]
 fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
     let folder = folder("sleep");

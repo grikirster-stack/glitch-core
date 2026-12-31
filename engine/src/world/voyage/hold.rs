@@ -40,6 +40,13 @@ impl Holds {
         self.rows.remove(&uid).unwrap_or_default()
     }
 
+    fn make_over(&mut self, from: i64, to: i64) {
+        let row = self.ship(from);
+        if !row.is_empty() {
+            self.rows.entry(to).or_default().extend(row);
+        }
+    }
+
     fn keep(&mut self, uid: i64, mut row: Vec<Stack>) {
         row.retain(|stack| !stack.is_empty());
         if row.is_empty() {
@@ -86,6 +93,11 @@ impl Holds {
 }
 
 impl Voyage {
+    /// Груз котика `from` теперь везёт котик `to`.
+    pub(in crate::world) fn make_over(&mut self, from: i64, to: i64) {
+        self.holds.make_over(from, to);
+    }
+
     /// Что лежит в отсеке этого котика.
     pub fn hold_of(&self, uid: i64) -> &[Stack] {
         self.holds.of(uid)

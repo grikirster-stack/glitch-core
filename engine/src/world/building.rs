@@ -18,7 +18,7 @@ use crate::{
     state::State,
     worldgen::{self, Cell},
 };
-use alloc::{vec, vec::Vec};
+use alloc::{string::ToString, vec, vec::Vec};
 
 /// Соседи по ярмарке (`NetCodec.FAIR_FISHER_UID`, `FAIR_TRADER_UID`). Их сундуки служат
 /// только их постройкам, а сундуки игрока — его.
@@ -178,6 +178,58 @@ impl Building {
         let memory = Some(memory).filter(|memory| *memory != Variant::Nil);
         file.set_or_drop("beam_memory", memory);
         file
+    }
+
+    /// Помнит ли постройка хозяина. У остальных знают, и то не всегда, только кто поставил.
+    pub(super) fn has_owner(&self) -> bool {
+        self.chest.is_some()
+            || self.kind == Kind::LightBud
+            || matches!(
+                self.work,
+                Work::Place(_) | Work::Pail(_) | Work::Mail(_) | Work::Burrow(_) | Work::Statue(_)
+            )
+    }
+
+    /// Каким именем её подписал хозяин. Пусто — не подписывал.
+    pub(super) fn owner_nick(&self) -> &str {
+        match &self.work {
+            Work::Place(place) => &place.nick,
+            Work::Pail(pail) => &pail.nick,
+            Work::Mail(pad) => &pad.nick,
+            Work::Burrow(home) => &home.nick,
+            Work::Statue(statue) => &statue.owner_nick,
+            _ => self.record.text("owner_nick", ""),
+        }
+    }
+
+    /// Отдать постройку другому хозяину. `None` вместо номера — она теперь ничья, вместо имени — имя прежнее.
+    pub(super) fn give_to(&mut self, owner: Option<i64>, nick: Option<&str>) {
+        if let Some(chest) = &mut self.chest {
+            chest.owner = owner;
+        }
+        let nick = nick.unwrap_or(self.owner_nick()).to_string();
+        self.record.set_or_drop("owner_uid", owner);
+        if self.record.get("owner_nick").is_some() {
+            let nick = owner.map(|_| nick.as_str());
+            self.record.set_or_drop("owner_nick", nick);
+        }
+        match &mut self.work {
+            Work::Place(place) => (place.owner, place.nick) = (owner, nick),
+            Work::Pail(pail) => (pail.owner, pail.nick) = (owner, nick),
+            Work::Mail(pad) => (pad.owner, pad.nick) = (owner, nick),
+            Work::Burrow(home) => (home.owner, home.nick) = (owner, nick),
+            Work::Statue(statue) => {
+                (statue.owner_uid, statue.owner_nick) = (owner.unwrap_or(-1), nick);
+            }
+            _ => (),
+        }
+    }
+
+    /// Записать, кто её поставил. Хозяина мира в файле не подписывают.
+    pub(super) fn sign(&mut self, builder: i64) {
+        self.builder = builder;
+        let builder = Some(builder).filter(|&uid| uid != 0);
+        self.record.set_or_drop("by", builder);
     }
 
     /// Сложить сюда вещи, как в рюкзак: сначала к таким же, потом в пустые ячейки. В ящик заказа

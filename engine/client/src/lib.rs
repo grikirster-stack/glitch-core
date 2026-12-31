@@ -1231,6 +1231,8 @@ impl App {
         let Ok((mut world, file)) = worlds::open_file(path, player, None) else {
             return false;
         };
+        // Мир погостил на сервере: рюкзак и двор там были за номером профиля.
+        world.settle_home(self.profile.uid);
         // Копируем проверенный файл до расчёта «Пока тебя не было». У одной жизни прежних копий нет.
         let is_kept = path.parent() == Some(&self.worlds) && worlds::is_own(path);
         if is_kept && world.one_life().is_none() {

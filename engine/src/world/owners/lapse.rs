@@ -171,6 +171,17 @@ fn place_words((right, down): (i32, i32)) -> String {
 }
 
 impl Owners {
+    /// Срок котика `from` теперь идёт у котика `to`: он вошёл под своим номером. У хозяина мира дома сроков нет.
+    pub(in crate::world) fn make_over(&mut self, from: i64, to: i64) {
+        let Lapse { seen, freed, .. } = &mut self.lapse;
+        if let Some(at) = seen.remove(&from).filter(|_| to > 0) {
+            seen.entry(to).or_insert(at);
+        }
+        if let Some(note) = freed.remove(&from).filter(|_| to > 0) {
+            freed.insert(to, note);
+        }
+    }
+
     /// Раздел `lapse` файла мира.
     pub(in crate::world) fn read(saved: Option<&Variant>) -> Self {
         let mut owners = Self::default();
@@ -213,7 +224,7 @@ impl GameWorld {
     }
 
     /// Чьи постройки и пруды тут есть. `true` — есть и то, у чего бывает хозяин: сундук, копилка, место, нора.
-    fn masters(&self) -> BTreeMap<i64, bool> {
+    pub(in crate::world) fn masters(&self) -> BTreeMap<i64, bool> {
         let mut masters = BTreeMap::new();
         for i in 0..self.buildings.len() {
             if let Some(uid) = self.builder_of(i) {
@@ -487,23 +498,14 @@ impl GameWorld {
         }
         let building = &mut self.buildings[i];
         if let Some(chest) = &mut building.chest {
-            (chest.owner, chest.padlock) = (None, Padlock::Off);
+            chest.padlock = Padlock::Off;
             chest.solvers.clear();
         }
-        match &mut building.work {
-            Work::Place(place) => (place.owner, place.nick) = (None, String::new()),
-            Work::Pail(pail) => (pail.owner, pail.nick) = (None, String::new()),
-            Work::Mail(pad) => (pad.owner, pad.nick) = (None, String::new()),
-            Work::Burrow(home) => {
-                // Червь уходит к диким: место под ручных не вечное.
-                (home.owner, home.nick, home.worm) = (None, String::new(), None);
-            }
-            Work::Statue(statue) => (statue.owner_uid, statue.owner_nick) = (-1, String::new()),
-            _ => (),
+        if let Work::Burrow(home) = &mut building.work {
+            // Червь уходит к диким: место под ручных не вечное.
+            home.worm = None;
         }
-        for key in ["owner_uid", "owner_nick"] {
-            building.record.set_or_drop(key, None::<i64>);
-        }
+        building.give_to(None, Some(""));
         let cells = &mut self.owners.lapse.cells;
         if cells.len() < CELLS && !cells.contains(&building.cell) {
             cells.push(building.cell);
@@ -511,7 +513,7 @@ impl GameWorld {
     }
 
     /// О хозяине мир ничего не знал: его срок — с этой минуты.
-    pub(super) fn count_from_now(&mut self, uid: i64) {
+    pub(in crate::world) fn count_from_now(&mut self, uid: i64) {
         if self.unix > 0 {
             self.owners.lapse.seen.entry(uid).or_insert(self.unix);
         }

@@ -19,7 +19,7 @@ pub(super) use heist::Pick;
 pub use sites::Bot;
 pub(super) use traps::{SEEN_SLACK, STRANGER};
 
-use super::{GameWorld, Work};
+use super::{guests::moving::change, GameWorld, Work};
 use crate::{
     catalog::{Item, Machine as Kind},
     fair::{is_drill, Id, Lane, Outcome, Phase, Yard, MERCHANT, MOST_YARDS},
@@ -272,6 +272,24 @@ impl Fair {
     pub fn id_of(&self, uid: i64) -> Option<Id> {
         let mut members = self.members.iter();
         members.find_map(|&(owner, id)| (owner == uid).then_some(id))
+    }
+
+    /// Двор котика `from` теперь у котика `to`. У того уже есть свой — всё остаётся как было.
+    pub(super) fn make_over(&mut self, from: i64, to: i64) {
+        if self.id_of(to).is_some() {
+            return;
+        }
+        let members = self.members.iter_mut().map(|(uid, _)| uid);
+        let marks = [
+            &mut self.traded,
+            &mut self.kitted,
+            &mut self.invited,
+            &mut self.raided,
+        ];
+        let marks = marks.into_iter().flatten();
+        members.chain(marks).for_each(|uid| change(uid, from, to));
+        self.spies.make_over(from, to);
+        self.traps.make_over(from, to);
     }
 
     /// Чей это двор. `None` — Снежка или Ириски.
