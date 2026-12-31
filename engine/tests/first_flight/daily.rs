@@ -22,7 +22,12 @@ impl Newbie {
         let text = card.text.as_str();
         let begins = |words: &[&str]| words.iter().any(|word| text.starts_with(word));
         let Some(at) = card.at else {
-            let waits = begins(&["Дождись рассвета", "Скоро придут тени", "Найди секретик"]);
+            let waits = begins(&[
+                "Дождись ночи",
+                "Дождись рассвета",
+                "Скоро придут тени",
+                "Найди секретик",
+            ]);
             if waits {
                 self.live(1.);
             }
@@ -240,6 +245,28 @@ fn many_days_are_done_by_the_card() {
     }
     let stuck = told.iter().filter(|(_, day)| day.is_none());
     assert_eq!(stuck.count(), 0);
+}
+
+/// Днём ночное задание говорит, чего ждать, и отпускает заниматься своим.
+#[test]
+fn a_task_of_the_night_tells_its_plan_by_day_and_lets_go() {
+    let nights = [
+        (20261215, "Спрячешься в домике"),
+        (20261220, "Тени придут к тебе сами"),
+    ];
+    for (number, how) in nights {
+        let date = Date::of_world(number).unwrap();
+        let mut newbie = Newbie::of(GameWorld::of_day(date, PLAYER), number, 0.);
+        let card = newbie.look();
+        assert_eq!(
+            (card.title.as_str(), card.text.as_str()),
+            ("Задание дня", "Дождись ночи")
+        );
+        assert!(card.detail.starts_with(how), "{card:?}");
+        newbie.live(26.);
+        let card = newbie.look();
+        assert!(card.title.starts_with("Котолёт → "), "{card:?}");
+    }
 }
 
 /// В первые ночи по всему миру бродит одна тень. Задание дня зовёт их само: котик, который весь день простоял у лагеря,
