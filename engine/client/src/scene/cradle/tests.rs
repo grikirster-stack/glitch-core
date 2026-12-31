@@ -9,8 +9,11 @@ use crate::{
 use mur_glitch_core::{
     body::center,
     canvas::Draw,
-    cradle::words,
-    echo::song::{Shape, Song, Word, SCALE},
+    cradle::{
+        drawing::{Corner, Drawing, NIGHTS},
+        words, Model, Site,
+    },
+    echo::song::{Shape, Song, SCALE},
     godot::Variant,
     legacy_save::LegacySave,
     lore::{Page, PARTS},
@@ -46,6 +49,20 @@ pub(in crate::scene) fn whole_song() -> Song {
     song
 }
 
+/// Уголок двора: домик с окном и дверью.
+fn corner() -> Corner {
+    let rows = [
+        "......BBB........",
+        ".....BBBBB.......",
+        "....AAAAAAA......",
+        "....Ap%p%pA......",
+        "....Appppp.......",
+        "....Appppp.......",
+    ];
+    let from = Cell { x: 300, y: 60 };
+    Corner::read(from, rows.map(String::from).into()).unwrap()
+}
+
 /// Дом, откуда уже есть дорога в новый мир. `rocket` — у лагеря стоит котолёт, загруженный для полёта туда.
 fn home(player: Player, rocket: bool) -> GameWorld {
     let mut world = GameWorld::new(HOME, Biome::Meadow, player);
@@ -63,21 +80,78 @@ fn home(player: Player, rocket: bool) -> GameWorld {
     let tech = data.get_mut("tech").unwrap();
     tech.set("read_chapters", Variant::from_iter(pages.map(Page::number)));
     if rocket {
-        let voyage = data.get_mut("voyage").unwrap();
-        voyage.set("rocket_cell", Cell { x: pad, y });
-        voyage.set("rocket_build", 1.);
-        voyage.set("fuel", 1.);
-        voyage.set("loaded_for", "cradle");
-        voyage.set("target", "cradle");
+        load(&mut data, Cell { x: pad, y });
     }
     let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
     (world.rainbow.sends, world.rainbow.heard) = (1, u8::MAX);
     world
 }
 
+/// Котолёт стоит на этой клетке, готовый лететь в новый мир.
+fn load(data: &mut Variant, pad: Cell) {
+    let voyage = data.get_mut("voyage").unwrap();
+    voyage.set("rocket_cell", pad);
+    voyage.set("rocket_build", 1.);
+    voyage.set("fuel", 1.);
+    voyage.set("loaded_for", "cradle");
+    voyage.set("target", "cradle");
+}
+
 /// Новый мир, где котолёт только что сел.
 pub(in crate::scene) fn landed(player: Player) -> GameWorld {
     let mut world = home(player, true);
+    take_off(&mut world);
+    assert!(world.is_cradle(), "котолёт сел");
+    world
+}
+
+/// Имена тут есть у всего, а котик слетал домой, что-то там построил и вернулся: котёнок ждёт у своего рисунка.
+fn returned(player: Player, build: impl Fn(&mut GameWorld)) -> GameWorld {
+    let mut world = landed(player);
+    for (isle, second) in [(2, SCALE[1]), (3, SCALE[2])] {
+        lay(&mut world, isle, &[SCALE[0], second]);
+        (0..400).for_each(|_| world.play(Input::default()));
+    }
+    take_off(&mut world);
+    build(&mut world);
+    let pad = world.voyage.rocket.as_ref().unwrap().cell;
+    let mut data = world.save();
+    load(&mut data, pad);
+    let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
+    take_off(&mut world);
+    assert!(world.is_cradle() && world.land.isles.len() == 10);
+    world
+}
+
+/// Домик на траве слева от лагеря: дощатые стены, крыша, окна и дверь.
+fn build_house(world: &mut GameWorld) {
+    let rows = [
+        "...***.......",
+        "..*****......",
+        ".=======.....",
+        ".=%.%.%=.=.=.",
+        ".=.....|.=.=.",
+        ".=.....|=====",
+    ];
+    let left = world.land.camp.x - 70;
+    let grass = (left..left + 13).map(|x| world.land.surface[x as usize]);
+    let floor = i32::from(grass.min().unwrap()) - 1;
+    for (y, row) in (floor - 5..).zip(rows) {
+        for (x, sign) in (left..).zip(row.bytes()) {
+            let tile = match sign {
+                b'*' => Tile::ROOF,
+                b'=' => Tile::PLANKS,
+                b'%' => Tile::GLASS,
+                b'|' => Tile::DOOR,
+                _ => Tile::AIR,
+            };
+            world.set_tile(x, y, tile.0);
+        }
+    }
+}
+
+/// Сесть в котолёт, нажать красную кнопку и долететь.
+fn take_off(world: &mut GameWorld) {
     let hatch = world.voyage.rocket.as_ref().unwrap().cell;
     let press = |world: &mut GameWorld, at: Vec2| {
         world.hero.teleport(at);
@@ -92,18 +166,16 @@ pub(in crate::scene) fn landed(player: Player) -> GameWorld {
         });
         world.play(Input::default());
     };
-    press(&mut world, center((hatch.x, hatch.y)));
+    press(world, center((hatch.x, hatch.y)));
     let corner = world.room().expect("котик в кабине").corner;
-    press(&mut world, corner.offset(168., -11.));
+    press(world, corner.offset(168., -11.));
     assert!(world.voyage.countdown.is_some(), "красная кнопка нажата");
     for _ in 0..990 {
         world.play(Input::default());
     }
-    assert!(world.is_cradle(), "котолёт сел");
     world.said.clear();
     world.voyage.events.clear();
     world.ear.cues.clear();
-    world
 }
 
 /// Котик стоит рядом с одним из тех, кто ждёт на поляне.
@@ -233,6 +305,46 @@ fn a_taken_name_shows_whose_it_is() {
     assert_eq!(titles(&mut trip), named + 1);
 }
 
+/// Котёнок рисует сам: вместо поляны он ждёт у пунктира на новом островке, а с именем домик вырастает.
+#[test]
+fn the_kitten_waits_beside_his_own_drawing() {
+    let mut trip = Trip::new("cradle-own", Device::Touch);
+    let player = worlds::player(&trip.app.profile, Device::Touch);
+    trip.app.start_world(returned(player, build_house), None);
+    let scene = trip.scene();
+    let kitten = scene.world.host_place(Host::Kitten);
+    let isle = scene.world.land.isles[9].clone();
+    assert!(isle.frame().contains(kitten.x, kitten.y - 8.));
+    // Клетка пунктира чуть подсвечена.
+    let dashes = |scene: &Scene| {
+        let isles = drawn(|sketch| scene.draw_isles(sketch, isle.frame()));
+        let is_cell = |draw: &&Draw| matches!(draw, Draw::Rect(area, _) if area.w == 16.);
+        isles.iter().filter(is_cell).count()
+    };
+    let above = isle.bricks().count();
+    assert_eq!(dashes(scene), above + 3, "рисунок и три места на камне");
+    // Рядом с котёнком — буква E, и он говорит, чей это двор.
+    scene.world.hero.teleport(kitten.offset(-12., -11.));
+    trip.live(0.3);
+    let scene = trip.scene();
+    assert_eq!(scene.plate_words().unwrap().0, ["E - поговорить"]);
+    let near = scene.hosts_in(isle.frame(), AROUND);
+    assert_eq!(near.map(|(who, _)| who).collect::<Vec<_>>(), [Host::Kitten]);
+    trip.press(Action::Use);
+    trip.live(0.1);
+    let speech = trip.scene().world.cradle.as_ref().unwrap().speech();
+    let (who, speech) = speech.unwrap();
+    assert!(who == Host::Kitten && speech.text.starts_with("Узнаёшь?"));
+
+    lay(&mut trip.scene().world, 9, &[SCALE[6], SCALE[3]]);
+    trip.live(8.);
+    assert!(trip.said("Котёнок построил это сам — впервые!"));
+    assert_eq!(dashes(trip.scene()), 0, "пунктира больше нет");
+    let world = &trip.scene().world;
+    let title = world.cradle.as_ref().unwrap().places()[9].title();
+    assert_eq!(title, "Уголок «Ви-ра»");
+}
+
 /// Имена есть у всего: лента говорит, что поёт весь новый мир, и на камне перед котиком отзываются кубики.
 #[test]
 fn the_whole_world_sings_when_everything_has_a_name() {
@@ -248,28 +360,43 @@ fn the_whole_world_sings_when_everything_has_a_name() {
 /// Всё, что говорят в новом мире, и всё, что о нём говорит игра.
 fn chapter_lines() -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
-    let word = |shape| Word {
-        shape,
-        color: 6,
-        notes: vec![6, 7, 6],
-    };
-    for place in Shape::ALL.map(word) {
+    let known = Shape::ALL.into_iter().map(Model::Known);
+    let dreams = (0..NIGHTS as u8).map(Drawing::Dream);
+    let drawings = [Drawing::Corner(corner())].into_iter().chain(dreams);
+    for model in known.chain(drawings.map(Model::Own)) {
+        let site = |notes| Site {
+            model: model.clone(),
+            notes,
+        };
+        let place = site(vec![6, 7, 6]);
         lines.extend([true, false].map(|side| words::points(&place, side)));
         lines.extend([2, 3].map(|laid| words::taken(&place, laid)));
-        lines.extend([words::grows(&place), place_title(&place)]);
+        lines.extend([words::grows(&place), place.title()]);
+        if model.is_own() {
+            let both = [place, site(vec![])];
+            lines.extend(
+                both.iter()
+                    .flat_map(|site| [0, 1].map(|turn| words::drawn(site, turn))),
+            );
+        }
     }
     lines.extend((0..7).flat_map(|seat| [words::gift(seat), words::thanks(seat)]));
     let plain = [
         words::LANDED,
         words::BACK,
+        words::BACK_TO_DRAWING,
+        words::BUILDER,
         words::ENDLESS,
         words::INVITES,
         words::NO_ROOM,
         words::WHOLE,
+        words::FIRST_OWN,
+        words::NEXT_OWN,
+        words::LAST_OWN,
     ];
     let plain = plain.into_iter().chain(words::MEMORIES);
     let plain = plain.chain(words::NAMELESS).chain(words::COMPLETE);
-    lines.extend(plain.map(Into::into));
+    lines.extend(plain.chain(words::BUILT).map(Into::into));
 
     // Дома: линза, доска склада и страница истории.
     let mut world = home(PLAYER, false);
@@ -428,7 +555,7 @@ fn cradle_frames() {
                 Host::Kitten,
             );
             let world = &mut trip.scene().world;
-            let isle = world.land.isles[2];
+            let isle = world.land.isles[2].clone();
             let at = center((isle.slots()[2].x + 2, isle.cell.y));
             world.hero.teleport(at.offset(0., -3.));
             for seat in 0..7 {
@@ -457,6 +584,50 @@ fn cradle_frames() {
             trip.live(1.);
             save("song", &mut trip);
         }
+        for night in 0..=NIGHTS {
+            let name = format!("own{night}");
+            if !is_wanted(&name) {
+                continue;
+            }
+            let mut trip = Trip::new(&format!("cradle-{name}-{device:?}"), device);
+            let player = worlds::player(&trip.app.profile, device);
+            let world = returned(player, |world| {
+                // Нулевой — домик, а дальше сны по порядку.
+                if night == 0 {
+                    return build_house(world);
+                }
+                let nights = (0..night - 1).map(|night| Cell {
+                    x: -1,
+                    y: night as i32,
+                });
+                world.echo.song.drawn.extend(nights);
+            });
+            trip.app.start_world(world, None);
+            let world = &mut trip.scene().world;
+            for seat in [3, 5, 6] {
+                let stack = mur_glitch_core::inventory::Stack::new(toy(seat), 1);
+                world.bag.add(&world.catalog, stack);
+            }
+            let isle = world.land.isles[9].clone();
+            let kitten = world.host_place(Host::Kitten);
+            world.hero.teleport(kitten.offset(-14., -11.));
+            trip.live(0.4);
+            trip.press(Action::Use);
+            trip.live(1.);
+            save(&format!("{name}-1"), &mut trip);
+            lay(
+                &mut trip.scene().world,
+                9,
+                &[SCALE[night % 7], SCALE[(night + 3) % 7]],
+            );
+            trip.live(2.6);
+            save(&format!("{name}-2"), &mut trip);
+            trip.live(5.);
+            let at = center((isle.yard().x, isle.cell.y));
+            trip.scene().world.hero.teleport(at.offset(110., -3.));
+            trip.live(0.5);
+            save(&format!("{name}-3"), &mut trip);
+        }
         for i in 0..9 {
             let name = format!("isle{i}");
             if !is_wanted(&name) {
@@ -469,7 +640,7 @@ fn cradle_frames() {
                 Host::Kitten,
             );
             let scene = trip.scene();
-            let isle = scene.world.land.isles[i];
+            let isle = scene.world.land.isles[i].clone();
             let at = center((isle.yard().x, isle.cell.y));
             scene.world.hero.teleport(at.offset(-70., -3.));
             trip.live(1.);

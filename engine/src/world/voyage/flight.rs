@@ -309,6 +309,7 @@ impl GameWorld {
             parked.set(&here, self.unix);
         }
         let player = self.player();
+        let seen = self.corner_for(to);
         let there = to.id();
         let file = parks.get(&there).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
@@ -345,6 +346,7 @@ impl GameWorld {
         self.settle_quirk();
         self.note_absent();
         self.touch_down();
+        self.draw_next(seen);
         if is_known {
             // Край рос, пока котик был в другом.
             let away = Some(left).filter(|&left| left > 0);

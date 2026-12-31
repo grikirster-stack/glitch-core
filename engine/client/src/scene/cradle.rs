@@ -10,7 +10,7 @@ use mur_glitch_core::{
     catalog::{Rgba, Tile},
     cradle::{
         art::{self, Figure},
-        place_title, toy, voice,
+        toy, voice,
     },
     math::Vec2,
     world::{Cradle, Deed, Host},
@@ -25,8 +25,9 @@ const REACH: Rect = Rect::new(-190., -170., 380., 280.);
 const COLUMNS: usize = 26;
 const LOW: i32 = -52;
 const KITTEN_LOW: i32 = -34;
-/// Низ имени островка — на столько точек выше его камня.
+/// Низ имени островка — на столько точек выше его камня, а рядом с котёнком — ещё выше.
 const TITLE: i32 = -22;
+const EARS: f64 = 14.;
 /// Цвет имени, которое уже носит другое место.
 const ELSEWHERE: Rgba = Rgba::opaque(0xffb48a);
 
@@ -122,7 +123,10 @@ impl Scene {
             if !isle.frame().intersects(frame) {
                 continue;
             }
-            if place.notes.is_empty() {
+            // У своего рисунка стоит котёнок: имя — выше его ушек.
+            let above = if place.model.is_own() { -EARS } else { 0. };
+            let plate = isle.plate_top().offset(0., above);
+            if place.is_nameless() {
                 art::draw_outline(sketch, isle, cradle.time, is_calm);
                 let is_free = |cell: &mur_glitch_core::worldgen::Cell| {
                     voice(Tile(world.cells.tile(cell.x, cell.y))).is_none()
@@ -136,22 +140,22 @@ impl Scene {
                 let taken = cradle.refused().filter(|(isle, _)| *isle == i);
                 if let Some((_, other)) = taken {
                     let is_right = world.land.isles[other].cell.x > isle.cell.x;
-                    let name = place_title(&cradle.places()[other]);
+                    let name = cradle.places()[other].title();
                     let name = self.lang.shown(&name);
                     let title = if is_right {
                         format!("{name} →")
                     } else {
                         format!("← {name}")
                     };
-                    draw_title(sketch, isle.plate_top(), &title, ELSEWHERE);
+                    draw_title(sketch, plate, &title, ELSEWHERE);
                 }
                 continue;
             }
             if let Some((_, row)) = growing.filter(|(other, _)| *other == i) {
                 art::draw_growth(sketch, isle, row, &place.notes, cradle.time);
             }
-            let title = self.lang.shown(&place_title(place)).into_owned();
-            draw_title(sketch, isle.plate_top(), &title, folk::CREAM);
+            let title = self.lang.shown(&place.title()).into_owned();
+            draw_title(sketch, plate, &title, folk::CREAM);
         }
         for ring in &cradle.rings {
             art::draw_ring(sketch, ring);

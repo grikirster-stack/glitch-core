@@ -5,16 +5,24 @@
 //! Правил четыре. Имя складывают из поющих кубиков, и по нему вырастает место. Поставленный блок не кончается: котёнок
 //! повторяет за гостем. Унести отсюда ничего нельзя: имя — не сила. И бояться тут некого: снов у котёнка ещё не было.
 //!
+//! Имена есть у всех — и к следующему возвращению котёнок рисует что-то сам ([`own`]).
+//!
 //! Рисунки мест, кубики и слова — в [`crate::cradle`], земля — в `worldgen::cradle`. На Godot этого мира нет.
+
+mod own;
 
 use super::{GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
     body::{cell_of, center, TILE},
     catalog::{Item, Tile},
-    cradle::{self, cube, toy, voice, words, Brick},
+    cradle::{
+        self, cube,
+        drawing::{Corner, Drawing, NIGHTS},
+        toy, voice, words, Brick, Model, Site,
+    },
     echo::{
         chant::Chant,
-        song::{compose, pitch, Shape, Word, SCALE},
+        song::{compose, pitch, Shape, DRAWINGS, SCALE},
     },
     godot::Variant,
     hero::{self, Traits},
@@ -95,8 +103,12 @@ struct Growth {
 /// Новый мир: что стоит на его островках и кто что сказал.
 #[derive(Clone, Debug, PartialEq, State)]
 pub struct Cradle {
-    /// Места по порядку островков. Нот нет — имени тоже.
-    places: Vec<Word>,
+    /// Места по порядку островков: сперва девять, которые тут были с самого начала, за ними рисунки котёнка.
+    places: Vec<Site>,
+    /// Где висят островки, на которых он рисует.
+    own: Vec<Cell>,
+    /// Рисунок, который вырос только что: котёнок ещё стоит рядом и радуется.
+    proud: Option<usize>,
     /// Часы рисунка.
     pub time: f64,
     /// Кто говорит, что и сколько секунд.
@@ -116,9 +128,11 @@ pub struct Cradle {
 }
 
 impl Cradle {
-    pub(super) fn new(places: Vec<Word>) -> Self {
+    pub(super) fn new(places: Vec<Site>) -> Self {
         Self {
             places,
+            own: Vec::new(),
+            proud: None,
             time: 0.0,
             speech: None,
             age: 0.0,
@@ -136,48 +150,58 @@ impl Cradle {
     pub(super) fn read(game: Option<&Variant>) -> Option<Self> {
         let file = game?.get("cradle")?;
         let place = |saved: &Variant| {
-            let notes = saved.list("notes").iter();
-            let notes: Vec<u8> = notes
-                .filter_map(|note| u8::try_from(note.as_int()?).ok())
-                .collect();
-            let is_sung = notes.iter().all(|note| SCALE.contains(note)) && notes.len() <= 3;
             let shape = usize::try_from(saved.int("shape", -1)).ok();
             let shape = shape.and_then(|shape| Shape::ALL.get(shape).copied())?;
-            is_sung.then(|| Word {
-                shape,
-                color: notes.first().copied().unwrap_or(0),
-                notes,
+            Some(Site {
+                model: Model::Known(shape),
+                notes: read_notes(saved)?,
             })
         };
-        let places: Option<Vec<Word>> = file.list("places").iter().map(place).collect();
+        let places: Option<Vec<Site>> = file.list("places").iter().map(place).collect();
         let places = places.filter(|places| places.len() == Shape::ALL.len())?;
-        Some(Self {
+        let mut cradle = Self {
             is_told: file.flag("told", false),
             is_new: false,
             ..Self::new(places)
-        })
+        };
+        for saved in file.list("own").iter().take(DRAWINGS) {
+            // Рисунок новее этой сборки пропускаем: клетки островка из файла никуда не денутся.
+            if let Some((site, cell)) = own::read(saved) {
+                cradle.places.push(site);
+                cradle.own.push(cell);
+            }
+        }
+        Some(cradle)
     }
 
     fn save(&self) -> Variant {
-        let place = |place: &Word| {
+        let (known, own) = self.places.split_at(Shape::ALL.len());
+        let place = |place: &Site| {
             let mut file = Variant::Nil;
-            file.set("shape", place.shape as i64);
-            let notes = place.notes.iter().map(|&note| Variant::Int(note.into()));
-            file.set("notes", Variant::Array(notes.collect()));
+            file.set("shape", place.model.shape() as i64);
+            file.set("notes", save_notes(place));
             file
         };
         let mut file = Variant::Nil;
-        file.set(
-            "places",
-            Variant::Array(self.places.iter().map(place).collect()),
-        );
+        file.set("places", known.iter().map(place).collect::<Variant>());
         file.set("told", self.is_told);
+        // Прежние сборки ждут ровно девять мест, поэтому рисунки лежат отдельно.
+        if !own.is_empty() {
+            let own = own.iter().zip(&self.own);
+            let own = own.map(|(site, &cell)| own::save(site, cell));
+            file.set("own", own.collect::<Variant>());
+        }
         file
     }
 
     /// Места по порядку островков.
-    pub fn places(&self) -> &[Word] {
+    pub fn places(&self) -> &[Site] {
         &self.places
+    }
+
+    /// Где висят островки, на которых рисует котёнок.
+    pub fn own_cells(&self) -> &[Cell] {
+        &self.own
     }
 
     /// Кто сейчас говорит и что.
@@ -254,6 +278,21 @@ impl Cradle {
     }
 }
 
+/// Имя места из файла. `None` — такого не споёшь.
+fn read_notes(saved: &Variant) -> Option<Vec<u8>> {
+    let notes = saved.list("notes").iter();
+    let notes: Vec<u8> = notes
+        .filter_map(|note| u8::try_from(note.as_int()?).ok())
+        .collect();
+    let is_sung = notes.iter().all(|note| SCALE.contains(note)) && notes.len() <= 3;
+    is_sung.then_some(notes)
+}
+
+fn save_notes(site: &Site) -> Variant {
+    let notes = site.notes.iter().map(|&note| Variant::Int(note.into()));
+    notes.collect()
+}
+
 /// Имя из кубиков на камне. «Ми-на», «ра-на» и «ви-на» котёнок допевает сам, а один кубик — ещё не имя.
 fn read_name(sung: &[u8]) -> Option<Vec<u8>> {
     match *sung {
@@ -290,7 +329,7 @@ impl GameWorld {
     pub(super) fn discover_cradle(&self, player: super::Player) -> Self {
         let places = cradle::places(&self.echo.song);
         let seed = i64::from(crate::hash::text(&format!("{}/cradle", self.home))) % 2_000_000_000;
-        let plan = Plan::Cradle(places.clone());
+        let plan = Plan::Cradle(places.clone(), Vec::new());
         let land = World::planned(plan, self.home, seed, Biome::Meadow, Some(Place::Surface));
         let mut next = Self::start(land, player);
         next.cradle = Some(Cradle::new(places));
@@ -348,8 +387,12 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КТО ТУТ ЖДЁТ
 
-    /// Точка под лапками того, кто стоит на поляне, а у цветка — под грядкой.
+    /// Точка под лапками того, кто стоит на поляне, а у цветка — под грядкой. Котёнок, который что-то нарисовал, ждёт у рисунка.
     pub fn host_place(&self, who: Host) -> Vec2 {
+        if let Some(isle) = self.kitten_isle().filter(|_| who == Host::Kitten) {
+            let Cell { x, y } = isle.porch();
+            return center((x, y)).offset(0.0, TILE * 0.5);
+        }
         let Cell { x, y } = self.land.camp;
         let aside = match who {
             Host::Seat(seat) => SEATS[usize::from(seat) % SEATS.len()],
@@ -419,18 +462,28 @@ impl GameWorld {
         }
     }
 
-    /// Котёнок радуется тому, кто прилетел.
+    /// Котёнок радуется тому, кто прилетел. А если он ждёт у своего рисунка, радуется за него мастер.
     pub(super) fn greet_from_cradle(&mut self) {
-        let line = self.kitten_line();
+        let (who, line) = if self.kitten_isle().is_some() {
+            (Host::Seat(own::MASTER), words::BUILDER.into())
+        } else {
+            (Host::Kitten, self.kitten_line())
+        };
         if let Some(cradle) = &mut self.cradle {
-            cradle.say(Host::Kitten, line);
+            cradle.say(who, line);
         }
     }
 
     /// Что говорит лента после посадки: в первый раз и во все остальные.
     pub(super) fn cradle_greeting(&self) -> String {
         let is_new = self.cradle.as_ref().is_some_and(|cradle| cradle.is_new);
-        let words = if is_new { words::LANDED } else { words::BACK };
+        let words = if self.kitten_isle().is_some() {
+            words::BACK_TO_DRAWING
+        } else if is_new {
+            words::LANDED
+        } else {
+            words::BACK
+        };
         words.into()
     }
 
@@ -463,14 +516,21 @@ impl GameWorld {
 
     fn kitten_line(&mut self) -> String {
         let turn = self.next_turn(Host::Kitten) as usize;
-        let cradle = self.cradle.as_ref();
-        let waits =
-            cradle.is_some_and(|cradle| cradle.places.iter().any(|place| place.notes.is_empty()));
-        if waits {
-            words::NAMELESS[turn % words::NAMELESS.len()].into()
-        } else {
-            words::COMPLETE[turn % words::COMPLETE.len()].into()
+        let Some(cradle) = &self.cradle else {
+            return String::new();
+        };
+        if let Some(site) = cradle.shown() {
+            return words::drawn(site, turn);
         }
+        let waits = cradle.places.iter().any(Site::is_nameless);
+        let lines = if waits {
+            &words::NAMELESS[..]
+        } else if cradle.own.len() < DRAWINGS {
+            &words::COMPLETE[..]
+        } else {
+            &words::BUILT[..]
+        };
+        lines[turn % lines.len()].into()
     }
 
     /// Который раз с ним говорят, считая от нуля.
@@ -578,7 +638,7 @@ impl GameWorld {
             return;
         };
         let isles = self.land.isles.iter().zip(&cradle.places).enumerate();
-        let mut nameless = isles.filter(|(_, (_, place))| place.notes.is_empty());
+        let mut nameless = isles.filter(|(_, (_, place))| place.is_nameless());
         let found = nameless.find_map(|(i, (isle, _))| {
             let sung = self.plate(isle);
             (sung.len() > 1).then_some((i, sung))
@@ -610,15 +670,17 @@ impl GameWorld {
         if let Some(other) = cradle.namesake(sung) {
             return self.answer_from(other, i, sung.len());
         }
-        let isle = self.land.isles[i];
+        let isle = self.land.isles[i].clone();
         let place = &mut cradle.places[i];
-        (place.color, place.notes) = (notes[0], notes.clone());
+        place.notes.clone_from(&notes);
         let place = place.clone();
-        self.echo.song.finish(place.shape, &notes);
+        if let Model::Known(shape) = place.model {
+            self.echo.song.finish(shape, &notes);
+        }
         cradle.reading = None;
         cradle.chant = Chant::new(
             notes.clone(),
-            place.shape,
+            place.model.shape(),
             center((isle.cell.x, isle.cell.y)),
             false,
         );
@@ -652,21 +714,38 @@ impl GameWorld {
         let aside = if there.x > here.x { CALLS } else { -CALLS };
         let source = center((here.x, here.y)).offset(aside, 0.0);
         let words = words::taken(&place, laid);
-        cradle.chant = Chant::new(place.notes, place.shape, source, false);
+        cradle.chant = Chant::new(place.notes, place.model.shape(), source, false);
         self.recite_all(&words);
     }
 
-    /// Выросло последнее место без имени: поёт весь новый мир.
+    /// Выросло последнее место без имени: поёт весь новый мир. Если это рисунок котёнка, он тут же и радуется.
     fn sing_names(&mut self, isle: &Isle) {
         let Some(cradle) = &mut self.cradle else {
             return;
         };
-        if cradle.places.iter().any(|place| place.notes.is_empty()) {
+        if isle.model.is_own() {
+            cradle.proud = cradle
+                .places
+                .iter()
+                .position(|site| site.model == isle.model);
+        }
+        if cradle.places.iter().any(Site::is_nameless) {
             return;
         }
         let at = center((isle.cell.x, isle.cell.y));
         cradle.chant = Chant::new(cradle.whole_song(), Shape::Grove, at, false);
-        self.recite_all(words::WHOLE);
+        let words = match cradle.own.len() {
+            0 => words::WHOLE,
+            1 => words::FIRST_OWN,
+            DRAWINGS => words::LAST_OWN,
+            _ => words::NEXT_OWN,
+        };
+        // Радуется котёнок сразу, а не с того места, где кончился прошлый разговор.
+        if let Some(site) = cradle.shown().cloned() {
+            cradle.asked[Host::Kitten.number()] = 1;
+            cradle.say(Host::Kitten, words::drawn(&site, 0));
+        }
+        self.recite_all(words);
     }
 
     /// Следующий ряд места, у которого появилось имя. Где стоит котик, там подождём, пока он отойдёт.
@@ -684,7 +763,7 @@ impl GameWorld {
         let Growth { isle, row, .. } = *growth;
         let notes = cradle.places[isle].notes.clone();
         let late = core::mem::take(&mut growth.late);
-        let isle = self.land.isles[isle];
+        let isle = self.land.isles[isle].clone();
         let bricks = isle
             .bricks()
             .filter(|(cell, _)| cell.y == row || late.contains(cell));

@@ -14,6 +14,7 @@ use super::{cargo::parcel, flight::LUGGAGE, Departure, GameWorld, Port, Rocket};
 use crate::{
     afar::Name,
     catalog::{Item, ItemSet},
+    cradle::drawing::Corner,
     echo::song::Song,
     godot::{Dictionary, Variant},
     inventory::Stack,
@@ -71,6 +72,8 @@ pub struct Traveler {
     treats: Vec<Stack>,
     /// Колокольчик, который котёнок подарил.
     bell: Option<Name>,
+    /// Уголок двора, который котёнок повторит в новом мире.
+    seen: Option<Corner>,
 }
 
 /// Друг, который сейчас играет в другом краю вселенной.
@@ -326,6 +329,7 @@ impl GameWorld {
             from: self.harbour(),
             treats: cargo.clone(),
             bell: self.carried_bell(),
+            seen: self.corner_for(to),
             cat: self.as_cat(who, Self::copy_cat),
         };
         Some((to, traveler))
@@ -350,6 +354,7 @@ impl GameWorld {
                 false => StoryStep::CradleVisit,
             };
             self.as_cat(who, |world| world.jot(Memo::Story(step)));
+            self.draw_next(traveler.seen.clone());
             self.greet_from_cradle();
         }
         if let Some(bell) = traveler.bell {

@@ -4,8 +4,12 @@
 use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Tile},
-    cradle::{cube, toy, words},
-    echo::song::{Shape, Song, SCALE},
+    cradle::{
+        cube,
+        drawing::{Drawing, NIGHTS},
+        toy, words, Model, Site,
+    },
+    echo::song::{Shape, Song, DRAWINGS, SCALE},
     godot::Variant,
     hero::Keys,
     inventory::Stack,
@@ -238,6 +242,58 @@ impl Trip {
         Self::open(decode(&file).unwrap().data)
     }
 
+    /// Дать имена всему, у чего их нет: каждый раз другое.
+    fn name_all(&mut self) {
+        self.take_cubes();
+        for seats in [
+            [5, 3],
+            [5, 4],
+            [5, 6],
+            [6, 3],
+            [6, 4],
+            [6, 5],
+            [3, 4],
+            [3, 5],
+            [3, 6],
+        ] {
+            let places = self.world.cradle.as_ref().unwrap().places();
+            let sung = seats.map(|seat| SCALE[seat]);
+            if places.iter().any(|place| place.notes.starts_with(&sung)) {
+                continue;
+            } else if !places.iter().any(Site::is_nameless) {
+                break;
+            }
+            let (_, slots) = self.nameless();
+            self.name(slots, &seats);
+            self.stand(Cell {
+                x: slots[0].x + 1,
+                y: slots[0].y - 1,
+            });
+            self.live(7.);
+        }
+        let places = self.world.cradle.as_ref().unwrap().places();
+        assert!(!places.iter().any(Site::is_nameless));
+    }
+
+    /// Слетать домой, сделать там `deed` и вернуться.
+    fn return_after(mut self, deed: impl Fn(&mut GameWorld)) -> Self {
+        self.fly();
+        assert_eq!(self.world.harbour(), Port::Land(Biome::Meadow));
+        deed(&mut self.world);
+        let mut data = self.world.save();
+        let pad = self.world.voyage.rocket.as_ref().unwrap().cell;
+        load(&mut data, "cradle", pad);
+        let mut trip = Self::open(data);
+        trip.fly();
+        assert_eq!(trip.world.harbour(), Port::Cradle);
+        trip
+    }
+
+    /// Рисунки котёнка и чьи они.
+    fn drawings(&self) -> &[Site] {
+        &self.world.cradle.as_ref().unwrap().places()[Shape::ALL.len()..]
+    }
+
     fn card(&mut self) -> Option<(String, u32)> {
         self.world.now(false).map(|card| (card.text, card.have))
     }
@@ -433,7 +489,7 @@ fn blocks_never_run_out_and_nothing_falls_out_of_them() {
 fn a_name_on_the_stone_grows_a_place() {
     let mut trip = Trip::landed();
     let (i, slots) = trip.nameless();
-    let isle = trip.world.land.isles[i];
+    let isle = trip.world.land.isles[i].clone();
     assert!(isle
         .bricks()
         .all(|(cell, _)| cell.y > isle.cell.y || trip.tile(cell) == Tile::AIR));
@@ -499,7 +555,7 @@ fn a_name_is_taken_only_once() {
     // Котёнок далеко, на поляне: говорит лента, а озеро отзывается со своей стороны.
     let cradle = trip.world.cradle.as_ref().unwrap();
     let (at, owner) = cradle.refused().expect("имя занято");
-    assert_eq!((at, cradle.places()[owner].shape), (i, Shape::Lake));
+    assert_eq!((at, cradle.places()[owner].model.shape()), (i, Shape::Lake));
     assert!(cradle.places()[i].notes.is_empty());
     let words = words::taken(&cradle.places()[owner], 3);
     assert_eq!(words.matches("«На-лу-на»").count(), 1);
@@ -629,7 +685,7 @@ fn a_third_cube_makes_a_new_name() {
 fn a_growing_place_waits_until_the_cat_steps_aside() {
     let mut trip = Trip::landed();
     let (i, slots) = trip.nameless();
-    let isle = trip.world.land.isles[i];
+    let isle = trip.world.land.isles[i].clone();
     trip.name(slots, &[5, 2]);
     // Котик стоит там, где вырастет стена.
     let solid = |(cell, brick): (Cell, mur_glitch_core::cradle::Brick)| {
@@ -698,8 +754,8 @@ fn a_full_bag_still_has_room_for_the_cubes() {
 #[test]
 fn a_liana_leads_from_the_grass_to_the_isle() {
     let mut trip = Trip::landed();
-    for i in [0, 1, 2, 5] {
-        let isle = trip.world.land.isles[i];
+    for i in 0..trip.world.land.isles.len() {
+        let isle = trip.world.land.isles[i].clone();
         let ground = above(&trip.world, isle.hole());
         trip.stand(ground);
         let up = Keys {
@@ -733,7 +789,7 @@ fn a_liana_leads_from_the_grass_to_the_isle() {
 fn a_fall_from_the_highest_isle_is_soft() {
     let mut trip = Trip::landed();
     let hp = trip.world.hero.hp;
-    let isle = trip.world.land.isles[5];
+    let isle = trip.world.land.isles[5].clone();
     let edge = Cell {
         x: isle.cell.x + 20,
         y: isle.cell.y,
@@ -771,4 +827,158 @@ fn the_flower_sings_every_name() {
         .map(|word| word.notes.len())
         .sum::<usize>();
     assert_eq!(dings.count(), notes + usize::from(song.beats));
+}
+
+// ------------------------------------------------------------------ КОТЁНОК СТРОИТ САМ
+
+/// Домик, который котик построил у себя дома: крыша, стены из досок, окна и дверь.
+const HOUSE: [&str; 6] = [
+    "...***...",
+    "..*****..",
+    ".=======.",
+    ".=%.%.%=.",
+    ".=.....|.",
+    ".=.....|.",
+];
+
+/// Поставить такой домик на траву в стороне от лагеря, расчистив для него место.
+fn build_house(world: &mut GameWorld, aside: i32) {
+    let left = world.land.camp.x + aside;
+    let grass = (left..left + 9).map(|x| above(world, x).y).min().unwrap();
+    for (y, row) in (grass - 5..).zip(HOUSE) {
+        for (x, sign) in (left..).zip(row.bytes()) {
+            let tile = match sign {
+                b'*' => Tile::ROOF,
+                b'=' => Tile::PLANKS,
+                b'%' => Tile::GLASS,
+                b'|' => Tile::DOOR,
+                _ => Tile::AIR,
+            };
+            world.set_tile(x, y, tile.0);
+        }
+    }
+}
+
+/// Котик построил дома домик, а котёнок повторил его в новом мире — и ждёт у пунктира, пока у домика нет имени.
+#[test]
+fn the_kitten_builds_what_the_cat_has_built_at_home() {
+    let mut trip = Trip::landed();
+    trip.name_all();
+    assert!(trip.drawings().is_empty() && trip.has(words::WHOLE));
+    let mut trip = trip.return_after(|world| build_house(world, -70));
+    let [site] = trip.drawings() else {
+        panic!("рисунков {}", trip.drawings().len());
+    };
+    let Model::Own(Drawing::Corner(corner)) = &site.model else {
+        panic!("{site:?}");
+    };
+    let picture = [
+        ".......BBB.......",
+        "......BBBBB......",
+        ".....AAAAAAA.....",
+        ".....A%.%.%A.....",
+        ".....A...........",
+        ".....A...........",
+    ];
+    assert_eq!(corner.rows, picture);
+    assert_eq!(trip.world.echo.song.drawn, [corner.from]);
+
+    // Встречает мастер, а котёнок ждёт на новом островке, рядом с камнем.
+    assert!(trip.has(words::BACK_TO_DRAWING), "{:?}", trip.said);
+    let hello = trip.speech();
+    assert_eq!(hello, Some((Host::Seat(3), words::BUILDER.into())));
+    let isle = trip.world.land.isles.last().unwrap().clone();
+    let kitten = trip.world.host_place(Host::Kitten);
+    let camp = center((trip.world.land.camp.x, 0)).x;
+    assert!((kitten.x - camp).abs() > 150. * 16., "котёнок на поляне");
+    trip.meet(Host::Kitten);
+    trip.press();
+    let Some((Host::Kitten, line)) = trip.speech() else {
+        panic!("котёнок молчит");
+    };
+    assert!(line.starts_with("Узнаёшь? Это твой двор!"), "{line}");
+
+    // Два кубика уже есть — карточка ведёт к рисунку, и не просит обойти всех семерых.
+    let card = trip.card().map(|(text, _)| text);
+    assert_eq!(card.as_deref(), Some("Поздоровайся с семёркой"));
+    for seat in 0..2 {
+        trip.meet(Host::Seat(seat));
+        trip.press();
+    }
+    let card = trip.card().map(|(text, _)| text);
+    assert_eq!(card.as_deref(), Some("Дай имя рисунку котёнка"));
+
+    // Имя прочитано — и домик вырос таким же, только поёт.
+    trip.name_all();
+    assert!(trip.has(words::FIRST_OWN), "{:?}", trip.said);
+    let site = trip.drawings()[0].clone();
+    let is_same = |trip: &Trip| {
+        isle.bricks().all(|(cell, brick)| {
+            let tile = brick.tile(&site.notes);
+            tile.is_none_or(|tile| trip.tile(cell) == tile)
+        })
+    };
+    assert!(is_same(&trip) && isle.bricks().count() == 8 + 7 + 5 + 2);
+    let Some((Host::Kitten, line)) = trip.speech() else {
+        panic!("котёнок молчит");
+    };
+    assert!(line.starts_with("Выросло!") || line.starts_with("Построй дома"));
+
+    // Из файла островок поднимется там же, со своей лианой и под тем же именем.
+    let again = trip.reopened();
+    assert_eq!(again.drawings(), trip.drawings());
+    assert_eq!(again.world.land.isles, trip.world.land.isles);
+    assert!(is_same(&again));
+    // Последней в списке стоит лиана Большого дерева, а его тут нет.
+    let lianas = &again.world.land.lianas;
+    let own = lianas.len() - 2;
+    assert_eq!(lianas[own].top.x, isle.hole());
+    assert!(!again.world.liana_runs(own).is_empty());
+    assert!(again.world.liana_runs(own + 1).is_empty());
+
+    // Нового дома не построил — второй раз тот же домик котёнок не рисует.
+    let trip = again.return_after(|_| {});
+    let models: Vec<_> = trip.drawings().iter().map(|site| &site.model).collect();
+    assert_eq!(models.len(), 2);
+    assert_eq!(models[1], &Model::Own(Drawing::Dream(0)));
+}
+
+/// Дома пусто — котёнок рисует сны. Островков у него семь, а дальше у него есть свой двор.
+#[test]
+fn the_kitten_draws_seven_dreams_and_no_more() {
+    let mut trip = Trip::landed();
+    for night in 0..DRAWINGS {
+        trip.name_all();
+        trip = trip.return_after(|_| {});
+        // Имени ещё нет — ничего нового он не рисует.
+        trip = trip.return_after(|_| {});
+        assert_eq!(trip.drawings().len(), night + 1);
+        let model = &trip.drawings()[night].model;
+        assert_eq!(model, &Model::Own(Drawing::Dream((night % NIGHTS) as u8)));
+        let song = &trip.world.echo.song;
+        assert_eq!(song.drawn.len(), night + 1);
+    }
+    trip.name_all();
+    assert!(trip.has(words::LAST_OWN), "{:?}", trip.said);
+    let trip = trip.return_after(|world| {
+        build_house(world, -70);
+        let page = world.story_page();
+        let meeting = page.iter().find(|act| act.title == "Точка сбора").unwrap();
+        assert!(meeting.todos.is_empty(), "рисовать больше негде");
+    });
+    assert_eq!(trip.drawings().len(), DRAWINGS);
+    let hello = trip.speech();
+    assert_eq!(hello, Some((Host::Kitten, words::BUILT[0].into())));
+    assert!(trip.has(words::BACK), "{:?}", trip.said);
+}
+
+/// Страница истории дома зовёт построить что-нибудь новое, пока у котёнка есть место.
+#[test]
+fn the_page_at_home_asks_to_build_something_new() {
+    let mut trip = Trip::landed();
+    trip.name_all();
+    trip.fly();
+    let page = trip.world.story_page();
+    let meeting = page.iter().find(|act| act.title == "Точка сбора").unwrap();
+    assert_eq!(meeting.todos[0].text, "Построй дома что-нибудь новое");
 }

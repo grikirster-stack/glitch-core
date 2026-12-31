@@ -1,5 +1,6 @@
 //! Земля нового мира (docs/adr/0039-answer-me.md, глава 5): поляна, где садится котолёт, и парящие островки, у каждого лиана
-//! до самой травы. Что на островках стоит, нарисовано в [`crate::cradle`]. На Godot этого мира нет.
+//! до самой травы. Что на островках стоит, нарисовано в [`crate::cradle`]. Девять островков есть всегда, а за ними по одному
+//! появляются те, на которых котёнок рисует сам. На Godot этого мира нет.
 
 use super::{Area, Cell, Shape as Land, World, CAMP};
 use crate::{
@@ -7,8 +8,8 @@ use crate::{
     body::{center, TILE},
     canvas::Rect,
     catalog::Rgba,
-    cradle::{blocks, cells, sunk, tall, Brick, WIDE},
-    echo::song::{Shape, Word},
+    cradle::{blocks, Brick, Model, Site, WIDE},
+    echo::song::{Shape, DRAWINGS},
     math::Vec2,
     sky::Dome,
     state::State,
@@ -30,24 +31,34 @@ const SPOTS: [(i32, i32); Shape::ALL.len()] = [
     (-139, 9),
     (174, 10),
 ];
+/// Дальше, до самых краёв карты, — островки, на которых рисует котёнок: на сколько клеток в стороне. Висят они выше деревьев:
+/// те выросли тут раньше.
+const OWN: [i32; DRAWINGS] = [-174, 209, -209, 244, -244, 279, -279];
+/// На сколько клеток выше травы они висят и на сколько сдвигаются вбок, если на месте лианы что-то стоит.
+const OWN_HEIGHTS: core::ops::RangeInclusive<i32> = 17..=21;
+const OWN_SHIFTS: [i32; 9] = [0, 1, -1, 2, -2, 3, -3, 4, -4];
 /// Полуширина островка.
 const HALF: i32 = 13;
 /// Столбцы от середины островка: дыра с лианой, камень, на котором стоит имя, и место, где всё растёт. Так справа от
 /// поляны, а слева всё наоборот: лиана — с той стороны, откуда приходят.
 const HOLE: i32 = -12;
 const PLATE: i32 = -10;
+const PORCH: i32 = -7;
 const YARD: i32 = -6;
 /// Столько слогов бывает в имени.
 pub(crate) const SLOTS: i32 = 3;
+/// Сколько рядов над травой островка занимает самый высокий рисунок и сколько под ней — сам островок.
+const ROOF: i32 = 13;
+const DEEP: i32 = 6;
 /// Код дощатой стены позади (`World.SHEATH_*`).
 pub(crate) const PLANK_BACK: u8 = 2;
 
 /// Островок: что на нём стоит или вырастет.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Isle {
     /// Клетка над травой посередине.
     pub cell: Cell,
-    pub shape: Shape,
+    pub model: Model,
 }
 
 impl Isle {
@@ -68,7 +79,7 @@ impl Isle {
 
     /// Весь островок вместе с тем, что на нём.
     pub fn area(&self) -> Area {
-        let rise = tall(self.shape);
+        let rise = self.model.tall();
         Area {
             x: self.cell.x - HALF,
             y: self.cell.y - rise,
@@ -107,15 +118,24 @@ impl Isle {
         }
     }
 
+    /// Где стоит котёнок, когда ждёт у своего рисунка: между камнем и местом, где всё растёт.
+    pub fn porch(&self) -> Cell {
+        Cell {
+            x: self.column(PORCH, 1),
+            y: self.cell.y,
+        }
+    }
+
     /// Из чего оно сложено и где.
-    pub fn bricks(&self) -> impl Iterator<Item = (Cell, Brick)> {
+    pub fn bricks(&self) -> impl Iterator<Item = (Cell, Brick)> + '_ {
         let left = self.column(YARD, WIDE);
-        let top = self.cell.y + 1 - tall(self.shape) + sunk(self.shape);
+        let top = self.cell.y + 1 - self.model.tall() + self.model.sunk();
         let place = move |right, down| Cell {
             x: left + right,
             y: top + down,
         };
-        cells(self.shape).map(move |(right, down, brick)| (place(right, down), brick))
+        let cells = self.model.cells();
+        cells.map(move |(right, down, brick)| (place(right, down), brick))
     }
 
     /// Камень и имя на нём.
@@ -154,8 +174,9 @@ pub(super) fn land() -> Land {
 }
 
 impl World {
-    /// `places` — что на каком островке и как оно зовётся. Без имени на островке пусто.
-    pub(super) fn place_cradle(&mut self, places: &[Word]) {
+    /// `places` — что на каком островке и как оно зовётся. Без имени на островке пусто. `own` — где висят те, на которых рисует
+    /// котёнок: в `places` они идут последними, и на землю под ними это никак не влияет.
+    pub(super) fn place_cradle(&mut self, places: &[Site], own: &[Cell]) {
         self.flatten(CAMP, GLADE, None);
         self.camp = Cell {
             x: CAMP,
@@ -170,20 +191,64 @@ impl World {
                     x,
                     y: ground.unwrap_or(0) - up - 1,
                 },
-                shape: place.shape,
+                model: place.model.clone(),
             });
         }
         // Деревья под островками не растут: кроны упёрлись бы в них.
         self.place_plants(1., 0.6);
         for (i, place) in places.iter().take(self.isles.len()).enumerate() {
-            self.raise_isle(self.isles[i], &place.notes);
+            self.raise_isle(&self.isles[i].clone(), &place.notes);
         }
         self.place_lianas();
         // Поляну не раскопать: на ней грядка, котолёт и все, кто ждёт гостей.
         self.protect(CAMP - GLADE + 1, self.top(CAMP), GLADE * 2 - 1, 1);
+        for (place, &cell) in places.iter().skip(SPOTS.len()).zip(own) {
+            self.raise_own(place, cell);
+        }
     }
 
-    fn raise_isle(&mut self, isle: Isle, notes: &[u8]) {
+    /// Ещё один островок: на нём рисует котёнок. Мир вокруг уже стоит.
+    pub(crate) fn raise_own(&mut self, place: &Site, cell: Cell) {
+        let isle = Isle {
+            cell,
+            model: place.model.clone(),
+        };
+        self.raise_isle(&isle, &place.notes);
+        // Последней в списке всегда остаётся лиана Большого дерева, хоть его тут и нет.
+        let last = self.lianas.len().saturating_sub(1);
+        self.lianas
+            .splice(last..last, self.village_lianas.drain(..));
+        self.isles.push(isle);
+    }
+
+    /// Где повиснет следующий островок котёнка: чем ближе к поляне, тем лучше. `is_free` — пуста ли клетка сейчас. `None` — места
+    /// на карте больше нет: там или его островки, или что-то построено.
+    pub(crate) fn own_spot(&self, is_free: impl Fn(i32, i32) -> bool) -> Option<Cell> {
+        let asides = OWN
+            .iter()
+            .flat_map(|aside| OWN_SHIFTS.map(|shift| CAMP + aside + shift));
+        let mut spots = asides.flat_map(|x| {
+            let ground = (x - HALF..=x + HALF).map(|x| self.top(x)).min();
+            let ground = ground.unwrap_or(0);
+            OWN_HEIGHTS.map(move |up| Cell {
+                x,
+                y: ground - up - 1,
+            })
+        });
+        spots.find(|&cell| {
+            let isle = Isle {
+                cell,
+                model: Model::Known(Shape::Grove),
+            };
+            let (hole, roof) = (isle.hole(), cell.y - ROOF);
+            let mut air = (roof..=cell.y + DEEP)
+                .flat_map(|y| (cell.x - HALF - 1..=cell.x + HALF + 1).map(move |x| (x, y)));
+            let mut way = (cell.y..self.top(hole)).map(|y| (hole, y));
+            roof > 4 && air.all(|(x, y)| is_free(x, y)) && way.all(|(x, y)| is_free(x, y))
+        })
+    }
+
+    fn raise_isle(&mut self, isle: &Isle, notes: &[u8]) {
         let Cell { x: middle, y } = isle.cell;
         let grass = y + 1;
         for x in middle - HALF..=middle + HALF {
@@ -207,14 +272,14 @@ impl World {
             self.set(hole, y, AIR);
         }
         self.hang(hole, y - 1, self.top(hole));
-        self.raise_post(&isle);
+        self.raise_post(isle);
         for (slot, &color) in isle.slots().iter().zip(notes) {
             self.set(slot.x, slot.y, crate::cradle::cube(color).0);
         }
         for Cell { x, y } in isle.slots() {
             self.set(x, y + 1, STONE);
         }
-        self.protect_name(&isle, !notes.is_empty());
+        self.protect_name(isle, !notes.is_empty());
         if notes.is_empty() {
             return;
         }
@@ -263,13 +328,13 @@ mod tests {
     use super::*;
     use crate::{
         catalog::Tile,
-        cradle::voice,
+        cradle::{drawing::Drawing, voice},
         worldgen::{Place, Plan, W},
     };
     use alloc::{format, vec, vec::Vec};
 
     /// Первые семь мест названы, у двух последних имени нет. Стоят они в том же порядке, что в игре.
-    fn places() -> Vec<Word> {
+    fn places() -> Vec<Site> {
         let word = |(i, shape)| {
             let color = i as u8 + 1;
             let notes = if i == 2 || i == 3 {
@@ -277,18 +342,46 @@ mod tests {
             } else {
                 vec![color.min(7), 1]
             };
-            Word {
-                shape,
-                color,
-                notes,
-            }
+            let model = Model::Known(shape);
+            Site { model, notes }
         };
         (0..).zip(Shape::ALL).map(word).collect()
     }
 
-    fn cradle(home: i64, places: Vec<Word>) -> World {
-        let plan = Plan::Cradle(places);
+    fn cradle(home: i64, places: Vec<Site>) -> World {
+        grown(home, places, vec![])
+    }
+
+    /// То же, а ещё — островки, на которых рисует котёнок.
+    fn grown(home: i64, places: Vec<Site>, own: Vec<Cell>) -> World {
+        let plan = Plan::Cradle(places, own);
         World::planned(plan, home, home + 7, Biome::Meadow, Some(Place::Surface))
+    }
+
+    /// Под островком проходит котик, а по лиане до него можно долезть.
+    fn check_isle(land: &World, isle: &Isle, at: &str) {
+        let Area { x, y, w, h } = isle.area();
+        assert!(y > 4 && x > 8 && x + w < W - 8, "{at}: за краем");
+        let grass = isle.cell.y + 1;
+        for x in x..x + w {
+            // Моховая кочка на траве не мешает.
+            let hangs = |&y: &i32| solid(land.tile(x, y)) && land.tile(x, y) != MOSS;
+            let below = (grass..y + h).filter(hangs);
+            let bottom = below.max().unwrap_or(grass);
+            assert!(land.top(x) - bottom > 3, "{at}: столбец {x}");
+        }
+        let hole = isle.hole();
+        let mut lianas = land.lianas.iter();
+        let liana = lianas.find(|liana| liana.top.x == hole).unwrap();
+        let ends = (liana.top.y, liana.top.y + liana.len);
+        assert_eq!(ends, (isle.cell.y - 1, land.top(hole)), "{at}");
+        assert_eq!(
+            land.tile(hole, liana.top.y - 1),
+            FOLIAGE,
+            "{at}: лиане не на чем висеть"
+        );
+        let is_clear = (ends.0..ends.1).all(|y| land.tile(hole, y) == AIR);
+        assert!(is_clear, "{at}: лиана во что-то упёрлась");
     }
 
     #[test]
@@ -299,33 +392,9 @@ mod tests {
             assert!(land.ruins.is_empty() && land.village.is_none() && land.terminals.is_empty());
             for (i, isle) in land.isles.iter().enumerate() {
                 let at = format!("дом {home}, островок {i}");
-                let Area { x, y, w, h } = isle.area();
-                assert!(y > 6 && x > 8 && x + w < W - 8, "{at}: за краем");
-                let grass = isle.cell.y + 1;
-                // Под островком проходит котик.
-                for x in x..x + w {
-                    // Моховая кочка на траве не мешает.
-                    let hangs = |&y: &i32| solid(land.tile(x, y)) && land.tile(x, y) != MOSS;
-                    let below = (grass..land.top(x)).filter(hangs);
-                    let bottom = below.max().unwrap_or(grass);
-                    assert!(land.top(x) - bottom > 3, "{at}: столбец {x}");
-                }
-                assert!(y + h <= land.top(isle.cell.x) + 2, "{at}");
-                let hole = isle.hole();
-                let liana = land
-                    .lianas
-                    .iter()
-                    .find(|liana| liana.top.x == hole)
-                    .unwrap();
-                let ends = (liana.top.y, liana.top.y + liana.len);
-                assert_eq!(ends, (isle.cell.y - 1, land.top(hole)));
-                assert_eq!(
-                    land.tile(hole, liana.top.y - 1),
-                    FOLIAGE,
-                    "{at}: лиане не на чем висеть"
-                );
-                let is_clear = (ends.0..ends.1).all(|y| land.tile(hole, y) == AIR);
-                assert!(is_clear, "{at}: лиана во что-то упёрлась");
+                check_isle(&land, isle, &at);
+                let Area { y, h, .. } = isle.area();
+                assert!(y > 6 && y + h <= land.top(isle.cell.x) + 2, "{at}");
             }
             // Над котолётом небо, а на поляне ровно.
             for x in CAMP - GLADE + 1..CAMP + GLADE {
@@ -348,7 +417,7 @@ mod tests {
                 .iter()
                 .filter_map(|slot| voice(Tile(land.tile(slot.x, slot.y))))
                 .collect();
-            assert_eq!(sung, place.notes, "{:?}", place.shape);
+            assert_eq!(sung, place.notes, "{:?}", place.model);
             assert!(isle
                 .slots()
                 .iter()
@@ -359,18 +428,57 @@ mod tests {
                 let tile = land.tile(x, y);
                 match brick.tile(&place.notes).filter(|_| !place.notes.is_empty()) {
                     Some(wanted) => assert_eq!(tile, wanted.0),
-                    None if y <= isle.cell.y => assert_eq!(tile, AIR, "{:?}", place.shape),
+                    None if y <= isle.cell.y => assert_eq!(tile, AIR, "{:?}", place.model),
                     None => {}
                 }
             }
         }
         // Земля у мира одна и та же, какие бы имена ему ни дали.
-        let bare = places.iter().map(|place| Word {
+        let bare = places.iter().map(|place| Site {
             notes: vec![],
             ..place.clone()
         });
         let bare = cradle(3, bare.collect());
         assert_eq!((bare.surface, &bare.isles), (land.surface, &land.isles));
         assert_eq!(bare.lianas, land.lianas);
+    }
+    #[test]
+    fn a_new_isle_finds_a_place_and_the_rest_of_the_land_does_not_move() {
+        for home in 0..24 {
+            let first = cradle(home, places());
+            let (mut land, mut all, mut own) = (cradle(home, places()), places(), vec![]);
+            for night in 0..DRAWINGS as u8 {
+                let is_free = |x: i32, y: i32| land.tile(x, y) == AIR;
+                let at = format!("дом {home}, рисунок {night}");
+                let cell = land.own_spot(is_free).expect(&at);
+                let site = Site {
+                    model: Model::Own(Drawing::Dream(night)),
+                    notes: vec![],
+                };
+                land.raise_own(&site, cell);
+                check_isle(&land, land.isles.last().unwrap(), &at);
+                // Котёнок ждёт на островке, а не в камне и не в небе.
+                let Cell { x, y } = land.isles.last().unwrap().porch();
+                assert!(
+                    !solid(land.tile(x, y)) && solid(land.tile(x, y + 1)),
+                    "{at}"
+                );
+                (all.push(site), own.push(cell));
+            }
+            assert_eq!(land.own_spot(|x, y| land.tile(x, y) == AIR), None);
+            // Из файла такая же земля вырастет сразу целиком.
+            let whole = grown(home, all, own);
+            assert!(whole.tiles == land.tiles && whole.isles == land.isles);
+            assert_eq!(whole.lianas, land.lianas);
+            assert_eq!(whole.protected, land.protected);
+            // Девять прежних островков, деревья и трава стоят где стояли.
+            assert!(whole.surface == first.surface && whole.isles[..9] == first.isles);
+            let old = first.lianas.len() - 1;
+            assert_eq!(whole.lianas[..old], first.lianas[..old]);
+            assert_eq!(whole.lianas.last(), first.lianas.last());
+            assert_eq!(whole.plants, first.plants);
+            let mut cells = whole.tiles.iter().zip(&first.tiles);
+            assert!(cells.all(|(now, was)| now == was || *was == AIR), "{home}");
+        }
     }
 }

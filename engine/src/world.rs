@@ -756,6 +756,7 @@ impl GameWorld {
     }
 
     fn start(mut land: World, player: Player) -> Self {
+        land.remember_wild();
         let ores = Ores::count(&land.tiles);
         let tiles = core::mem::take(&mut land.tiles);
         let cells = Cells::new(&land.catalog(), tiles);
@@ -836,7 +837,7 @@ impl GameWorld {
             (None, None, None) => match &cradle {
                 Some(cradle) => {
                     catalog = Catalog::with_pack(biome, &crate::cradle::blocks(), &[]);
-                    Plan::Cradle(cradle.places().to_vec())
+                    Plan::Cradle(cradle.places().to_vec(), cradle.own_cells().to_vec())
                 }
                 None => Plan::Full,
             },
@@ -844,11 +845,12 @@ impl GameWorld {
         let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
-            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(_) => Place::Surface,
+            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(..) => Place::Surface,
         };
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
+        land.remember_wild();
         if let Some(host) = &host {
             land.blocks.clone_from(&host.shape.blocks);
         }
