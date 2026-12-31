@@ -750,12 +750,23 @@ fn reading_aloud_greets_the_player_and_admits_why_it_is_silent() {
     assert_eq!(speech.text, "Мяу! Теперь я читаю вслух.");
     assert_eq!((speech.lang, speech.loud), ("ru", 100));
     assert!(App::open(&player.dir).unwrap().profile.aloud);
+    // Под голос звуки игры отходят на ступень, а самые тихие остаются.
+    let level = |player: &mut Player, sound: u8| {
+        player.app.profile.sound = sound;
+        player.app.loudness()
+    };
+    assert_eq!(
+        [3, 2, 1, 0].map(|sound| level(&mut player, sound)),
+        [2, 1, 1, 0]
+    );
+    player.app.profile.sound = 3;
 
     // Окно закрыли — то, что в нём звучало, дослушивать незачем.
     hear(&mut player, true, false);
     assert!(player.app.back() && player.app.back());
     assert_eq!(player.page(), None);
     assert_eq!(orders(&mut player), [Order::Hush]);
+    assert_eq!(player.app.loudness(), 3);
 
     // Русского голоса в телефоне нет. Включили ещё раз — вдруг его уже поставили.
     assert!(player.app.back());

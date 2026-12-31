@@ -138,6 +138,8 @@ pub struct Mixer {
     ear: Vec2,
     width: f32,
     level: usize,
+    /// Насколько громкой была прошлая порция. Уровень меняется и посреди звука: под голос, который читает вслух.
+    loud: Option<f32>,
     /// Случай для высоты: два удара подряд звучат чуть по-разному.
     rng: Rng,
 }
@@ -154,6 +156,7 @@ impl Mixer {
             ear: Vec2::default(),
             width: 1.0,
             level: LEVELS.len() - 1,
+            loud: None,
             rng: Rng::new(0),
         }
     }
@@ -294,6 +297,12 @@ impl Mixer {
         }
         self.voices.retain(|voice| !voice.over);
         let loud = LEVELS[self.level].map_or(0.0, linear);
-        out.map(|pair| pair.map(|value| value * loud))
+        let before = self.loud.replace(loud).unwrap_or(loud);
+        for (i, pair) in out.iter_mut().enumerate() {
+            let share = i as f32 / STEP as f32;
+            let loud = before + (loud - before) * share;
+            *pair = pair.map(|value| value * loud);
+        }
+        out
     }
 }

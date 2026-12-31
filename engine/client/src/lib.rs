@@ -192,8 +192,9 @@ pub struct App {
     rental_limit: Option<i32>,
     rental_minutes: i32,
     voice: Voice,
-    /// Кто читает историю вслух, если просили.
+    /// Кто читает историю вслух, если просили, и отошли ли под его голос звуки игры.
     narrator: narrator::Narrator,
+    is_ducked: bool,
     /// Последний замеченный остаток в игре и на навыки. У карты это разные кошельки.
     fish: (Option<i64>, Option<i64>),
     /// Не удалось записать новый остаток. Повторяем при следующем изменении и при записи мира.
@@ -335,6 +336,7 @@ impl App {
             order: atlas::Order::default(),
             voice: Voice::default(),
             narrator: Default::default(),
+            is_ducked: false,
             fish: (None, None),
             purse_pending: false,
             purse_ahead: false,
@@ -565,9 +567,19 @@ impl App {
     /// Слушаться настроек звука и чтения вслух.
     fn tune(&mut self) {
         let Profile { sound, aloud, .. } = self.profile;
-        self.voice.set_level(sound);
         let lang = tr::Lang::from_code(&self.profile.language);
         self.narrator.obey(aloud, lang.code(), sound);
+        self.voice.set_level(self.loudness());
+    }
+
+    /// Громкость звуков игры. Под голос они на ступень тише, иначе слов не разобрать, но совсем не молчат.
+    fn loudness(&self) -> u8 {
+        let sound = self.profile.sound;
+        if self.narrator.speaks() {
+            sound.saturating_sub(1).max(sound.min(1))
+        } else {
+            sound
+        }
     }
 
     /// Нажали ли с прошлого вопроса «Вставить». Скопированное знает система, и оно придёт в [`App::paste`].
@@ -2891,6 +2903,10 @@ impl App {
 
     pub fn advance(&mut self, elapsed_ms: u32) {
         self.narrator.step(f64::from(elapsed_ms.min(250)) / 1000.);
+        let speaks = self.narrator.speaks();
+        if std::mem::replace(&mut self.is_ducked, speaks) != speaks {
+            self.voice.set_level(self.loudness());
+        }
         if self.in_menu() {
             self.lights.put_out();
             return self.advance_menu(elapsed_ms);

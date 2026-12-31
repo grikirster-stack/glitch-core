@@ -117,6 +117,11 @@ impl Narrator {
         self.is_on && self.report.is_missing
     }
 
+    /// Говорит ли голос прямо сейчас.
+    pub fn speaks(&self) -> bool {
+        self.now.is_some()
+    }
+
     /// Читает ли сейчас листок: тот подождёт, пока дочитают.
     pub fn reads_letter(&self) -> bool {
         let mut lines = self.now.iter().chain(&self.waits);
