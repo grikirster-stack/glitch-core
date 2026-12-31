@@ -2,7 +2,7 @@
 //! (scripts/world/star_echo_song.gd, docs/adr/0038-star-seed.md). Имя одно на всю игру и не помнит ни ростка,
 //! ни озера: оба можно потерять при перестройке двора и смене края.
 
-use crate::{godot::Variant, math::pow, state::State, world::RAINBOW};
+use crate::{godot::Variant, math::pow, state::State, world::RAINBOW, worldgen::Cell};
 use alloc::{string::String, vec::Vec};
 
 /// Цвета лепестков по ступеням мяу-пианино, от «до» до «си» (`Herbarium.ORDER`).
@@ -14,6 +14,8 @@ pub const SYLLABLES: [&str; 7] = ["Лу", "На", "Ми", "Ра", "Мур", "Л�
 /// Столько имён можно дать кроме имени рощи, а потом ещё столько — уже в самом новом мире.
 pub const EXTRA: usize = 6;
 const LATE: usize = Shape::ALL.len() - 1 - EXTRA;
+/// Столько островков в новом мире занимает котёнок своими рисунками.
+pub const DRAWINGS: usize = 7;
 /// После скольких имён прилетает Гость: число вместе с рощей.
 const DREAMS: [i64; 3] = [3, 5, 7];
 
@@ -98,6 +100,8 @@ pub struct Song {
     pub visited: bool,
     /// Имена, которые последним местам дали уже там.
     pub late: Vec<Word>,
+    /// Что там нарисовал котёнок сам, по порядку: угол уголка двора или номер сна ([`crate::cradle::drawing::Drawing::sign`]).
+    pub drawn: Vec<Cell>,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -187,6 +191,11 @@ impl Song {
             let word = Word::read(word);
             word.map(|word| song.finish(word.shape, &word.notes));
         }
+        for sign in file.list("drawn") {
+            if let Variant::Vector2i([x, y]) = *sign {
+                song.draw(Cell { x, y });
+            }
+        }
         song
     }
 
@@ -233,6 +242,10 @@ impl Song {
         if !self.late.is_empty() {
             let late = self.late.iter().map(Word::save);
             file.set("late", late.collect::<Variant>());
+        }
+        if !self.drawn.is_empty() {
+            let drawn = self.drawn.iter().map(|&sign| Variant::from(sign));
+            file.set("drawn", drawn.collect::<Variant>());
         }
         Some(file)
     }
@@ -340,6 +353,15 @@ impl Song {
         }
         for word in mine.late.iter().chain(&other.late) {
             self.finish(word.shape, &word.notes);
+        }
+        let drawn = mine.drawn.iter().chain(&other.drawn);
+        drawn.for_each(|&sign| self.draw(sign));
+    }
+
+    /// Котёнок нарисовал в новом мире что-то сам. Туда уже летали: рисует он к возвращению гостя.
+    pub fn draw(&mut self, sign: Cell) {
+        if self.visited && self.drawn.len() < DRAWINGS && !self.drawn.contains(&sign) {
+            self.drawn.push(sign);
         }
     }
 

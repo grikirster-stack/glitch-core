@@ -3,6 +3,7 @@
 //! книги он приносит с собой.
 
 pub(super) mod home;
+mod mend;
 pub(super) mod moving;
 pub(super) mod story;
 

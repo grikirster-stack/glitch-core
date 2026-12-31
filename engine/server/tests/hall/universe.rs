@@ -22,7 +22,7 @@ fn open(tree: &Variant) -> GameWorld {
 }
 
 /// Мурград, где новички появляются у готового котолёта: бак полон, в трюме груз для Снега.
-fn launchpad() -> GameWorld {
+pub fn launchpad() -> GameWorld {
     ready(GameWorld::new(31337, Biome::Meadow, PLAYER), SNOW.into())
 }
 
@@ -71,16 +71,16 @@ fn ready(mut world: GameWorld, to: Port) -> GameWorld {
 }
 
 /// Сервер-вселенная и её котики. Время идёт само.
-struct Universe {
-    ether: Ether,
-    hall: Hall,
+pub struct Universe {
+    pub ether: Ether,
+    pub hall: Hall,
     steps: u32,
-    news: Vec<News>,
+    pub news: Vec<News>,
 }
 
 impl Universe {
     /// Поднять сервер из этого мира. Второе — какие края в нём открылись.
-    fn raise(world: GameWorld, since: i64) -> (Self, Vec<String>) {
+    pub fn raise(world: GameWorld, since: i64) -> (Self, Vec<String>) {
         let ether = Ether::new(Air::default());
         let mut hall = hall(&ether, world, since);
         let lands = hall.open_universe().unwrap();
@@ -93,7 +93,7 @@ impl Universe {
         (universe, lands)
     }
 
-    fn live(&mut self, cats: &mut [&mut Cat], input: Input, steps: u32) {
+    pub fn live(&mut self, cats: &mut [&mut Cat], input: Input, steps: u32) {
         for _ in 0..steps {
             self.steps += 1;
             let news = self.hall.step(NOON + i64::from(self.steps / 60));
@@ -107,7 +107,7 @@ impl Universe {
     }
 
     /// Первый из котиков садится в котолёт, у которого стоит, и жмёт красную кнопку.
-    fn board(&mut self, cats: &mut [&mut Cat]) {
+    pub fn board(&mut self, cats: &mut [&mut Cat]) {
         let still = Input::default();
         let touch = Input {
             touch: true,
@@ -455,6 +455,59 @@ fn a_cat_visits_the_new_world_over_the_same_wire() {
     all.live(&mut [&mut mura], still, 120);
     assert!(mura.world().is_cradle());
     assert_eq!(all.hall.repairs(), 0);
+}
+
+/// Дома стоит домик, а в новом мире имена есть у всего: к возвращению котика котёнок повторил домик на своём островке. Новый
+/// островок видят и сервер, и клиент.
+#[test]
+fn the_kitten_repeats_a_house_over_the_same_wire() {
+    let mut home = cradle_pad();
+    home.join_universe();
+    home.echo.song.visited = true;
+    let left = home.land.camp.x - 60;
+    let y = i32::from(home.land.surface[left as usize]) - 12;
+    for (x, down) in (0..7).flat_map(|x| (0..4).map(move |down| (x, down))) {
+        let tile = if down == 0 { Tile::ROOF } else { Tile::PLANKS };
+        home.set_tile(left + x, y + down, tile.0);
+    }
+    let mut cradle = home.open_land(Port::Cradle, None).unwrap().save();
+    let game = cradle.get_mut("game").unwrap();
+    let Some(Variant::Array(places)) = game.get_mut("cradle").unwrap().get_mut("places") else {
+        panic!("в новом мире нет мест");
+    };
+    for (n, place) in (3..).zip(places) {
+        if place.list("notes").is_empty() {
+            let notes = [SCALE[6], SCALE[n % 6]].map(i64::from).map(Variant::from);
+            place.set("notes", notes.into_iter().collect::<Variant>());
+        }
+    }
+    let park = Park {
+        id: "cradle".into(),
+        file: save::encode(&cradle),
+        left: NOON,
+    };
+    let mut file = home.save();
+    Park::stow([park], &mut file);
+
+    let (mut all, _) = Universe::raise(open(&file), NOON);
+    let mut mura = Cat::new(&all.ether, 2, MURA, "Мура");
+    let mut pushok = Cat::new(&all.ether, 3, PUSHOK, "Пушок");
+    let still = Input::default();
+    all.live(&mut [&mut mura, &mut pushok], still, 120);
+    all.board(&mut [&mut mura, &mut pushok]);
+    all.live(&mut [&mut mura, &mut pushok], still, 14 * 60);
+    let world = mura.world();
+    assert!(world.is_cradle());
+    let places = world.cradle.as_ref().unwrap().places();
+    assert_eq!((places.len(), world.land.isles.len()), (10, 10));
+    assert_eq!(places[9].model.name(), "Уголок");
+    let camp = f64::from(world.land.camp.x) * 16.;
+    let kitten = f64::from(world.host_place(Host::Kitten).x);
+    assert!((kitten - camp).abs() > 150. * 16., "котёнок ждёт у рисунка");
+    // Дома знают, что этот домик уже повторили.
+    all.live(&mut [&mut mura, &mut pushok], still, 1300);
+    assert_eq!(all.hall.repairs(), 0);
+    assert_eq!(pushok.world().echo.song.drawn.len(), 1);
 }
 
 /// Игру записали на звезде: новичок всё равно начинает дома.
