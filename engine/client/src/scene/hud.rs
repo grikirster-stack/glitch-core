@@ -828,6 +828,7 @@ impl Scene {
             self.key_place((x + half, (y + 1) * SIZE))
         } else if let Some(at) = self
             .radist_aimed()
+            .or_else(|| self.clues_aimed())
             .or_else(|| self.pal_aimed())
             .or_else(|| self.guest_aimed())
         {
@@ -882,6 +883,7 @@ impl Scene {
             Deed::Talk
                 | Deed::Neighbour
                 | Deed::Aerial
+                | Deed::Clues
                 | Deed::Pal
                 | Deed::Guest
                 | Deed::Ball

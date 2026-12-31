@@ -8,7 +8,7 @@ use super::{
     words, Scene,
 };
 use mur_glitch_core::{
-    aerial::{Show, Site, Voice, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
+    aerial::{Easel, Show, Site, Voice, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
     canvas::{Canvas, Rect},
     fog,
     math::Vec2,
@@ -88,6 +88,7 @@ impl Scene {
                 self.draw_theater(sketch);
             }
         }
+        self.draw_easel(sketch);
         for who in [Voice::Tim, Voice::Kir] {
             if self.is_named_radist(site, who) {
                 let name = if who == Voice::Tim {
@@ -100,6 +101,24 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Доска улик рядом с Киром: нитку на ней видно издали.
+    fn draw_easel(&self, sketch: &mut Canvas) {
+        let Some((at, legs)) = self.world.clue_board() else {
+            return;
+        };
+        let case = &self.world.aerial.case;
+        sketch.move_to(at);
+        let easel = Easel {
+            pins: case.pins(),
+            is_solved: case.is_solved(),
+            yarn: self.world.yarn(),
+            legs,
+            age: case.age(),
+            calm: self.less_glitch,
+        };
+        easel.draw(sketch);
     }
 
     fn is_named_radist(&self, site: Site, who: Voice) -> bool {
@@ -164,10 +183,18 @@ impl Scene {
         (target.deed == Deed::Aerial).then(|| self.world.aerial_at_hand())?
     }
 
+    /// Середина доски улик, если E откроет её: буква встаёт под ножками.
+    pub(super) fn clues_aimed(&self) -> Option<Vec2> {
+        let target = self.target()?;
+        (target.deed == Deed::Clues).then(|| self.world.clues_at_hand())?
+    }
+
     /// Плашка: с кем поговорит клавиша E, а гудит рупор или пришёл театр — что она сделает.
     pub(super) fn aerial_words(&self) -> Option<String> {
-        if self.target()?.deed != Deed::Aerial {
-            return None;
+        match self.target()?.deed {
+            Deed::Aerial => {}
+            Deed::Clues => return Some("E - доска улик".to_owned()),
+            _ => return None,
         }
         let show = self.theater_words().or_else(|| self.horn_words());
         let show = show.map(str::to_owned);

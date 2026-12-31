@@ -111,6 +111,8 @@ impl Scene {
             self.draw_sample(&mut stage, sample);
         } else if let Some(board) = &self.board {
             self.draw_board(&mut stage, board);
+        } else if let Some(clues) = &self.clues {
+            self.draw_clues(&mut stage, clues);
         } else if let Some(chant) = &self.chant {
             self.draw_chant(canvas, light, chant);
         } else if self.at_meeting() {

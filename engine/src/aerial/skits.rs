@@ -2,6 +2,7 @@
 //! магниты и счётчики и устроены. Игрока ни в одной реплике не называют «он» или «она».
 
 use super::{
+    clues::CASE_TALKS,
     Act::{Calls, Cheers, Dances, Fox, Gasps},
     Line, Voice,
 };
@@ -25,12 +26,15 @@ const fn horn(words: &'static str) -> Line {
 /// Номер сценки про стук, который доносится не снизу. Её играют только в сумерки и ночью.
 pub const STAR_NOISE: usize = 1;
 
-/// Сценка с таким номером. За общими идут [`STAR_TALKS`].
+/// Сценка с таким номером. За общими идут [`STAR_TALKS`], а за ними — разговоры у доски улик, [`CASE_TALKS`].
 pub fn skit(number: usize) -> &'static [Line] {
-    match SKITS.get(number) {
-        Some(skit) => skit,
-        None => STAR_TALKS[number - SKITS.len()],
-    }
+    let mut all = SKITS.iter().chain(&STAR_TALKS).chain(&CASE_TALKS);
+    all.nth(number).copied().unwrap_or_default()
+}
+
+/// Номер сценки, в которой идёт этот разговор у доски улик.
+pub(crate) const fn case_skit(talk: usize) -> usize {
+    SKITS.len() + STAR_TALKS.len() + talk
 }
 
 /// Первая — знакомство, вторая — [`STAR_NOISE`], остальные идут по кругу.
