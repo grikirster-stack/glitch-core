@@ -479,7 +479,7 @@ impl Scene {
     pub(super) fn goal(&self) -> Option<Vec2> {
         let at = self.now.card.as_ref()?.at.filter(|_| !self.has_window())?;
         let is_here = match self.world.room().filter(|_| self.indoors.is_some()) {
-            Some(room) => room.has_thing_at(at),
+            Some(room) => room.thing_at(at).is_some(),
             None => self.indoors.is_none(),
         };
         is_here.then_some(at)
@@ -500,9 +500,17 @@ impl Scene {
         (across && down && !covered()).then_some((x, y))
     }
 
+    /// Что обводят рамкой: в кабине — саму красную кнопку или экран карты, а не пол, где у них стоит котик.
+    pub(super) fn framed(&self) -> Option<Vec2> {
+        let at = self.goal()?;
+        let room = self.world.room().filter(|_| self.indoors.is_some());
+        let thing = room.and_then(|room| room.thing_at(at));
+        Some(at.offset(0., -thing.map_or(0., |thing| thing.kind.up())))
+    }
+
     /// Рамка на клетке цели или стрелка к ней.
     pub(super) fn draw_way(&self, canvas: &mut Canvas) {
-        let Some(at) = self.goal() else {
+        let Some(at) = self.framed() else {
             return;
         };
         if let Some((x, y)) = self.seen_at(at) {

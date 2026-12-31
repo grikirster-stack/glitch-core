@@ -107,6 +107,19 @@ pub enum Fixture {
     Gears,
 }
 
+impl Fixture {
+    /// На сколько точек выше лапок котика видно то, что в кабине трогают: сама красная кнопка — не тумба под ней.
+    pub fn up(self) -> f64 {
+        match self {
+            Self::Seat => 12.0,
+            Self::Map => 30.0,
+            Self::Button => 20.0,
+            Self::Hold => 14.0,
+            _ => 0.0,
+        }
+    }
+}
+
 /// Что и где стоит: левый столбец, ширина в клетках и этаж, считая с нуля.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Thing {
@@ -367,10 +380,10 @@ impl Room {
         Some((thing, self.corner + self.middle(&thing)))
     }
 
-    /// Стоит ли в этой точке вещь комнаты.
-    pub fn has_thing_at(&self, at: Vec2) -> bool {
-        let mut things = self.things.iter();
-        things.any(|thing| (self.corner + self.middle(thing)).distance_to(at) < 1.0)
+    /// Вещь комнаты, которая стоит в этой точке.
+    pub fn thing_at(&self, at: Vec2) -> Option<&Thing> {
+        let is_here = |thing: &&Thing| (self.corner + self.middle(thing)).distance_to(at) < 1.0;
+        self.things.iter().find(is_here)
     }
 
     /// Котик у самой двери.
