@@ -9,7 +9,7 @@ use crate::{
     hero::{Feats, Hero, Voice},
     inventory::Moved,
     math::Vec2,
-    night::vents_near,
+    night::{vents_near, Night},
     paws::Event,
     sound::{
         mixer::{Hum, HEARING},
@@ -68,13 +68,22 @@ impl Ear {
         }
     }
 
-    /// Что слышно тому, кто только что пришёл: вентиляции, откуда вот-вот выйдут тени.
-    pub(super) fn of_guest(&self) -> Self {
-        Self {
-            warned: self.warned.clone(),
+    /// Что слышно тому, кто только что пришёл: вентиляции, откуда вот-вот выйдут тени. Называет их сама очередь ночи:
+    /// последний котик улетел, и слушать их здесь было некому.
+    pub(super) fn of_guest(&self, night: &Night) -> Self {
+        let mut ear = Self {
             hummed: self.hummed,
             ..Self::default()
+        };
+        for (place, exit) in night.pending.iter().enumerate() {
+            let Cell { x, y } = exit.cell;
+            let known = self.warned.get(place);
+            match known.filter(|hum| hum.at == center((x, y))) {
+                Some(&hum) => ear.warned.push(hum),
+                None => ear.warn(exit.cell),
+            }
         }
+        ear
     }
 
     /// Котик улетел в другой край: прежних вентиляций не слышно, а гудят тамошние.
@@ -96,12 +105,14 @@ impl Ear {
 
     /// Тень, которая ждала своей очереди на этом месте, уже не выйдет.
     pub(super) fn hush(&mut self, place: usize) {
-        self.warned.remove(place);
+        if place < self.warned.len() {
+            self.warned.remove(place);
+        }
     }
 
     /// Замолчать вентиляциям, откуда тени уже вышли. Ждут ещё `left`, и выходят они по очереди.
     pub(super) fn quiet(&mut self, left: usize) {
-        let gone = self.warned.len() - left;
+        let gone = self.warned.len().saturating_sub(left);
         self.warned.drain(..gone);
     }
 
