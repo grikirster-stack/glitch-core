@@ -688,6 +688,36 @@ fn a_sweet_tooth_makes_friends_over_a_treat() {
     assert_eq!(trip.world.bag.count_of(Item::APPLE), 1);
 }
 
+/// Рюкзак к звёздам полон почти у каждого. Гостинцы брать некуда — карточка просит освободить место, а не зовёт к
+/// сундуку снова и снова.
+#[test]
+fn a_full_bag_makes_room_for_the_treats() {
+    let mut trip = Trip::landed(star([5, 0, 5]), Temper::Sweet);
+    trip.world.bag.slots.fill(Stack::new(Item::STONE, 99));
+    let crammed = "Освободи место в рюкзаке";
+    let how = "Рюкзак полон: сложи лишнее в этот сундук";
+    assert_eq!(trip.card(), (crammed.into(), how.into()));
+    trip.meet(-20.);
+    trip.press();
+    assert_eq!(trip.card().0, crammed);
+    trip.world.bag.slots[3] = Stack::EMPTY;
+    assert_eq!(trip.card().0, "Возьми гостинец из сундука");
+}
+
+/// Нашёл котёнка, пошёл к сундуку за бревном и закрыл игру: назавтра карточка помнит, чего он ждёт.
+#[test]
+fn a_kitten_once_found_is_not_lost_again() {
+    let mut trip = Trip::landed(star([2, 6, 4]), Temper::Homebody);
+    trip.world.bag.slots.fill(Stack::EMPTY);
+    trip.meet(-40.);
+    let wish = trip.card();
+    assert_eq!(wish.0, "Возьми брёвна из сундука");
+    trip.at_the_chest();
+    let mut trip = trip.reopened();
+    trip.live(0.1);
+    assert_eq!(trip.card(), wish);
+}
+
 #[test]
 fn a_homebody_needs_a_roof() {
     let mut trip = Trip::landed(star([2, 6, 4]), Temper::Homebody);

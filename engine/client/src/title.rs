@@ -776,6 +776,10 @@ impl App {
     }
 
     pub fn type_name(&mut self, ch: char) {
+        self.feel(|app| app.heed_letter(ch));
+    }
+
+    fn heed_letter(&mut self, ch: char) {
         if self.workshop_char(ch) {
             return;
         }
@@ -954,6 +958,14 @@ impl App {
         lobby.pass.zone = self.zone;
         if let Some(menu) = &mut self.menu {
             (menu.lobby, menu.warning) = (Some(lobby), None);
+        }
+    }
+
+    /// Сказать на странице «Играть вместе», почему игра в гостях кончилась.
+    pub(super) fn tell_lobby(&mut self, words: &str) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.say(words);
         }
     }
 

@@ -18,7 +18,7 @@ use crate::{
     math::Vec2,
     sound::Sound,
     state::State,
-    theater::{Act, MIDDLE, SEAT, SEATS},
+    theater::{Act, INNER, MIDDLE, SEAT, SEATS},
 };
 use alloc::{format, vec::Vec};
 
@@ -248,9 +248,17 @@ impl GameWorld {
         sits.then_some(if is_left { 1 } else { -1 })
     }
 
-    /// Свободное место на траве, с краю от гостей: туда ведёт карточка.
-    pub(super) fn show_seat(&self, site: Site) -> Vec2 {
-        self.seat_near(site, SEAT).offset(0.0, -0.5 * TILE)
+    /// Свободное место на траве, с краю от гостей: туда ведёт карточка. Ровной земли там обещать нельзя: в каждом пятом
+    /// мире рамка стояла бы внутри холма или над обрывом.
+    pub fn show_seat(&self, site: Site) -> Vec2 {
+        let is_open = |seat: &Vec2| {
+            let (x, y) = cell_of(seat.offset(0.0, -0.5 * TILE));
+            let solid = |y: i32| self.cells.solid(self.cells.tile(x, y));
+            solid(y + 1) && !solid(y) && !solid(y - 1)
+        };
+        let aside = Some(self.seat_near(site, SEAT)).filter(is_open);
+        let seat = aside.unwrap_or_else(|| self.seat_near(site, INNER));
+        seat.offset(0.0, -0.5 * TILE)
     }
 
     /// Шаг театра. `gap` — далеко ли до него ближайшему котику.
@@ -365,7 +373,7 @@ impl GameWorld {
         self.hear_from(site.root(), Sound::KnockPurr, -4.0, 0.8);
         let song = self.bell_song();
         if !song.is_empty() && !self.knock.is_ringing() {
-            self.start_chime(Chime::of(song, true));
+            self.start_chime(Chime::of(Vec::new(), true).then_song(song, 0.0));
         }
         if is_new && round as i64 == self.afar.theater.seen {
             self.afar.theater.seen += 1;

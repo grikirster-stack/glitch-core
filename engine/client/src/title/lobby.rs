@@ -195,6 +195,11 @@ impl Lobby {
         }
     }
 
+    /// Сказать здесь, чем кончилась прошлая игра, если связь ни при чём.
+    pub fn say(&mut self, words: &str) {
+        self.told = words.into();
+    }
+
     fn shows_rules(&self) -> bool {
         !self.knows_rules || self.reads_rules
     }

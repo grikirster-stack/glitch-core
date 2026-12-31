@@ -2,6 +2,7 @@
 pub(in crate::scene) mod hop;
 mod monkey;
 mod moving;
+mod stumble;
 mod universe;
 mod welcome;
 

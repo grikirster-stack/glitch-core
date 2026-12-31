@@ -385,6 +385,11 @@ impl Knock {
         self.chime.is_some()
     }
 
+    /// Звучит ли то, на что ждут ответа. Песня колокольчиков после него не в счёт.
+    fn is_calling(&self) -> bool {
+        self.chime.as_ref().is_some_and(|chime| !chime.sings())
+    }
+
     /// Ударили ли на последнем шаге в колокольчик двора. Когда по земле стучит лапа, он висит тихо, а в чужом
     /// краю его и нет.
     pub fn rings_bell(&self) -> bool {
@@ -614,7 +619,7 @@ impl GameWorld {
         } else {
             self.knock.said
         };
-        let calls = self.awaits_answer() && said == day && !self.knock.is_ringing();
+        let calls = self.awaits_answer() && said == day && !self.knock.is_calling();
         let words = if is_star { afar::INVITES } else { INVITES };
         for who in 0..self.players() {
             let uid = self.uid_of(who);

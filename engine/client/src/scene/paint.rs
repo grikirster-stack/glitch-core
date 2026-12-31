@@ -1017,6 +1017,10 @@ impl Scene {
 
     /// Мир с помехами и погодой. Холст подробнее кадра в [`Scene::grain`] раз.
     pub fn draw_land(&self, canvas: &mut Canvas) {
+        #[cfg(test)]
+        if self.breaks.1.take() {
+            panic!("проверка: рисунок сломался нарочно");
+        }
         let grain = canvas.size.0 as f32 / self.shape.size.0 as f32;
         let field = self.field();
         if canvas.size == field {

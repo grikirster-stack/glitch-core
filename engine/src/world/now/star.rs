@@ -66,7 +66,7 @@ impl GameWorld {
         let chest = self.chest_with(gift, self.hero.position)?;
         let place = middle(self.buildings[chest].cell);
         let is_near = place.distance_to(self.hero.position) < BESIDE;
-        is_near.then(|| Card::new(PACK, gift, Some(place)).told(PACKED))
+        is_near.then(|| self.make_space(Card::new(PACK, gift, Some(place)).told(PACKED)))
     }
 
     /// Стучит — но где? Чем ближе, тем громче, и каждый стук говорит, теплее стало или холоднее. Говорит он это и
@@ -121,7 +121,7 @@ impl GameWorld {
         if let Some((item, words)) = gift.filter(|_| !self.has_gift(temper)) {
             if let Some(chest) = self.chest_with(item, self.hero.position) {
                 let place = Some(middle(self.buildings[chest].cell));
-                return Card::new(words, item, place).told(detail);
+                return self.make_space(Card::new(words, item, place).told(detail));
             }
         }
         let is_tired = self.pal.as_ref().is_some_and(|pal| pal.is_tired());
