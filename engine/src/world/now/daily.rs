@@ -20,6 +20,8 @@ use alloc::vec::Vec;
 const TITLE: &str = "Задание дня";
 /// Секретик в комнате сперва ищут сами, а через столько секунд его покажет рамка.
 const HINT: f64 = 20.0;
+/// Столько секунд днём карточка говорит, что задание ждёт ночи, а потом ведёт, как в любом мире.
+const PLAN: f64 = 25.0;
 /// Столбец для шахты вниз ищут не дальше стольких клеток, а из-под земли роют до него вбок не дальше стольких.
 const SHAFTS: i32 = 200;
 const TUNNEL: i32 = 12;
@@ -37,6 +39,8 @@ const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRY
 pub(super) struct Memory {
     /// В каком доме ищут секретик и с какой секунды.
     search: Option<(usize, f64)>,
+    /// С какой секунды говорят о ночном задании.
+    told: Option<f64>,
 }
 
 impl GameWorld {
@@ -86,10 +90,18 @@ impl GameWorld {
         houses.find(|lot| lot.house.kind == kind)
     }
 
-    /// Ночь пережидают в своём домике, а где его нет — у лагеря. Днём готовиться к ней зовёт обычная карточка.
-    fn shelter_step(&self) -> Option<Card> {
+    /// Днём ночного задания не сделать. Карточка говорит об этом, пока мир только открыли, и отпускает заниматься своим.
+    fn night_plan(&mut self, how: &str) -> Option<Card> {
+        let now = self.clock.seconds;
+        let since = *self.focus.daily.told.get_or_insert(now);
+        let card = Card::new("Дождись ночи", Item::LAMP, None);
+        (now - since < PLAN).then(|| card.told(how))
+    }
+
+    /// Ночь пережидают в своём домике, а где его нет — у лагеря.
+    fn shelter_step(&mut self) -> Option<Card> {
         if !self.clock.is_dusk() && !self.clock.is_night() {
-            return None;
+            return self.night_plan("Спрячешься в домике, а пока займись двором");
         }
         Some(if !self.hero.is_outside() {
             Card::new("Дождись рассвета", Item::CAT_BED, None).told("Сюда тени не войдут")
@@ -148,12 +160,13 @@ impl GameWorld {
         Some(card.told("Прыгай и держи W: окно, скат, труба"))
     }
 
-    /// Тени приходят ночью сами. Днём о них молчим.
-    fn shade_step(&self) -> Option<Card> {
-        if !self.clock.is_night() {
+    /// Тени приходят ночью сами.
+    fn shade_step(&mut self) -> Option<Card> {
+        if self.clock.is_dusk() {
             let card = Card::new("Скоро придут тени", Item::LAMP, None);
-            let is_soon = self.clock.is_dusk();
-            return is_soon.then(|| card.told("Встреть их у лагеря"));
+            return Some(card.told("Встреть их у лагеря"));
+        } else if !self.clock.is_night() {
+            return self.night_plan("Тени придут к тебе сами, а пока займись двором");
         } else if !self.hero.is_outside() {
             return Some(Card::new("Выйди к теням", Item::LAMP, None).told("Они бродят снаружи"));
         }

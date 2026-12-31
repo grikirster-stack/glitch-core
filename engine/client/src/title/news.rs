@@ -276,6 +276,16 @@ mod tests {
         assert_eq!(page.fresh, 2);
     }
 
+    /// На русском компьютере файла настроек нет, пока в них ничего не меняли. Кто записал мир, тот уже не новичок.
+    #[test]
+    fn a_world_on_the_disk_is_enough_to_be_an_old_friend() {
+        let mut trip = Trip::new("news-wanderer", Device::Keys);
+        std::fs::create_dir_all(&trip.app.worlds).unwrap();
+        std::fs::write(trip.app.worlds.join("meadow_31337.mgw"), "").unwrap();
+        trip.app = App::game(&trip.folder).unwrap().at_menu();
+        assert!(corner(&trip.app));
+    }
+
     #[test]
     fn the_button_waits_until_the_page_is_opened_and_then_is_gone() {
         let mut trip = old_friend("news-friend");
