@@ -756,7 +756,7 @@ impl GameWorld {
     }
 
     fn start(mut land: World, player: Player) -> Self {
-        land.remember_wild();
+        land.remember_untouched();
         let ores = Ores::count(&land.tiles);
         let tiles = core::mem::take(&mut land.tiles);
         let cells = Cells::new(&land.catalog(), tiles);
@@ -850,7 +850,7 @@ impl GameWorld {
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
-        land.remember_wild();
+        land.remember_untouched();
         if let Some(host) = &host {
             land.blocks.clone_from(&host.shape.blocks);
         }

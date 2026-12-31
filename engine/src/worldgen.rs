@@ -273,7 +273,7 @@ pub struct World {
     /// Клетки двора, какими их поставил генератор: по ним видно, что построил котик. По сети их не посылают — гость посадит
     /// такую же землю сам.
     #[state(skip)]
-    wild: Box<[u8]>,
+    untouched: Box<[u8]>,
 }
 
 impl World {
@@ -408,7 +408,7 @@ impl World {
             has_city_cable: false,
             den: None,
             isles: Vec::new(),
-            wild: Box::default(),
+            untouched: Box::default(),
         };
         match &plan {
             Plan::Star(name, temper) => {
@@ -483,17 +483,17 @@ impl World {
     }
 
     /// Земля только что построена и сейчас станет живым миром. Каким двор был до котика, она запомнит.
-    pub(crate) fn remember_wild(&mut self) {
+    pub(crate) fn remember_untouched(&mut self) {
         if self.has_yard {
-            self.wild = self.tiles.clone();
+            self.untouched = self.tiles.clone();
         }
     }
 
     /// Клетки, какими их поставил генератор. Не запомнили — строим землю ещё раз: это сотня миллисекунд, а на телефоне и
     /// больше. `home` — сид дома.
-    pub(crate) fn wild_tiles(&self, home: i64) -> Cow<'_, [u8]> {
-        if !self.wild.is_empty() {
-            return Cow::Borrowed(&self.wild);
+    pub(crate) fn untouched_tiles(&self, home: i64) -> Cow<'_, [u8]> {
+        if !self.untouched.is_empty() {
+            return Cow::Borrowed(&self.untouched);
         }
         let land = Self::planned(Plan::Full, home, self.seed, self.biome, self.refuge);
         Cow::Owned(land.tiles.into_vec())

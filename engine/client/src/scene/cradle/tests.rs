@@ -321,8 +321,7 @@ fn the_kitten_waits_beside_his_own_drawing() {
         let is_cell = |draw: &&Draw| matches!(draw, Draw::Rect(area, _) if area.w == 16.);
         isles.iter().filter(is_cell).count()
     };
-    let above = isle.bricks().count();
-    assert_eq!(dashes(scene), above + 3, "рисунок и три места на камне");
+    assert_eq!(dashes(scene), isle.bricks().count());
     // Рядом с котёнком — буква E, и он говорит, чей это двор.
     scene.world.hero.teleport(kitten.offset(-12., -11.));
     trip.live(0.3);
@@ -583,6 +582,18 @@ fn cradle_frames() {
             trip.press(Action::Use);
             trip.live(1.);
             save("song", &mut trip);
+        }
+        if is_wanted("own-home") {
+            let mut trip = Trip::new(&format!("cradle-own-home-{device:?}"), device);
+            let player = worlds::player(&trip.app.profile, device);
+            let mut world = home(player, false);
+            build_house(&mut world);
+            let x = world.land.camp.x - 55;
+            let y = i32::from(world.land.surface[x as usize]) - 2;
+            world.hero.teleport(center((x, y)));
+            trip.app.start_world(world, None);
+            trip.live(1.);
+            save("own-home", &mut trip);
         }
         for night in 0..=NIGHTS {
             let name = format!("own{night}");

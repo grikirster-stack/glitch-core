@@ -77,8 +77,8 @@ impl GameWorld {
     fn best_corner(&self) -> Option<Corner> {
         let backs = self.land.backs.iter().map(|&(cell, _)| cell);
         let backs: BTreeSet<_> = backs.map(|Cell { x, y }| (y, x)).collect();
-        let wild = self.land.wild_tiles(self.home);
-        let cells = (0..).zip(self.cells.tiles().iter().zip(wild.iter()));
+        let untouched = self.land.untouched_tiles(self.home);
+        let cells = (0..).zip(self.cells.tiles().iter().zip(untouched.iter()));
         let built = cells.filter_map(|(i, (&tile, &was)): (usize, _)| {
             let cell = Cell {
                 x: (i % WIDTH) as i32,
