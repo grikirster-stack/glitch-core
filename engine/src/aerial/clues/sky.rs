@@ -28,6 +28,8 @@ const CAPTION: f32 = 12.0;
 /// Во сколько раз шаг в одну сторону бывает больше, чем в другую: иначе картинку не узнать.
 const STRETCH: f64 = 1.4;
 const SKY: [Rgba; 2] = [c(0x1E2458), c(0x2B3270)];
+/// Треугольник кнопки «показать»: столбцы слева направо и половина высоты каждого.
+const ARROW: [f32; 8] = [5.0, 5.0, 4.0, 3.0, 3.0, 2.0, 1.0, 0.0];
 /// Весёлый он всегда: столько секунд назад подружились.
 const LONG_AGO: f64 = 1e6;
 
@@ -74,7 +76,7 @@ impl Skyboard<'_> {
     }
 
     /// Снимок ответа вместе с полями.
-    fn proof(round: usize) -> Rect {
+    pub fn proof(round: usize) -> Rect {
         let (_, (x, y)) = star_case(round).proof;
         let (wide, tall) = (LARGER * SNAPSHOT.0, LARGER * SNAPSHOT.1);
         let (wide, tall) = (wide + 2.0 * EDGE, tall + EDGE + CAPTION);
@@ -145,6 +147,19 @@ impl Skyboard<'_> {
         round_of(canvas, pin, 3.0, THREAD[2]);
         round_of(canvas, pin, 2.0, THREAD[1]);
         dot(canvas, pin.0 - 1.0, pin.1 - 1.0, THREAD[0]);
+        self.play_button(canvas, (paper.right() - 13.0, paper.bottom() - 15.0));
+    }
+
+    /// Сказку можно попросить ещё раз. Кнопку с треугольником знают и те, кто ещё не читает.
+    fn play_button(&self, canvas: &mut Canvas, (x, y): (f32, f32)) {
+        let is_big = !self.calm && self.time * 1.6 % 1.0 < 0.5;
+        let radius = if is_big { 11.0 } else { 10.0 };
+        round_of(canvas, (x, y), radius + 1.0, NIGHT);
+        round_of(canvas, (x, y), radius, GOLD);
+        for (i, half) in (0..).zip(ARROW) {
+            let left = x - 3.0 + i as f32;
+            canvas.rect(Rect::new(left, y - half, 1.0, half * 2.0 + 1.0), NIGHT);
+        }
     }
 
     /// Мелкие звёзды листа: всегда на одних местах, а мигают по очереди.

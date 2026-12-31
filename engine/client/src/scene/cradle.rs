@@ -3,7 +3,7 @@
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{folk, Scene};
+use super::{folk, pages::Said, Scene};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
@@ -163,17 +163,19 @@ impl Scene {
     }
 
     pub(super) fn draw_cradle_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some((who, speech)) = self.cradle().and_then(Cradle::speech) else {
-            return;
-        };
-        let at = self.world.host_place(who);
-        if !REACH.moved(at).intersects(frame) {
-            return;
+        if let Some((at, bubble, room)) = self.host_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
         }
+    }
+
+    pub(super) fn host_bubble(&self, frame: Rect) -> Option<Said> {
+        let (who, speech) = self.cradle().and_then(Cradle::speech)?;
+        let at = self.world.host_place(who);
         let low = if who == Host::Kitten { KITTEN_LOW } else { LOW };
-        sketch.move_to(at);
-        self.bubble(&speech, COLUMNS, low).draw(sketch, at, frame);
-        sketch.move_to(Vec2::default());
+        let is_seen = REACH.moved(at).intersects(frame);
+        is_seen.then(|| (at, self.bubble(&speech, COLUMNS, low), frame))
     }
 
     /// Буква E встаёт у него под лапками.

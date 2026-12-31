@@ -255,7 +255,7 @@ impl GameWorld {
         let is_stage = self.theater_round().is_some();
         if !is_stage {
             // Утро: гости разлетелись по своим звёздам.
-            self.afar.theater.leave();
+            self.afar.theater.pack();
         }
         if site == old && is_stage == self.aerial.is_stage {
             return;

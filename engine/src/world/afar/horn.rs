@@ -170,6 +170,11 @@ impl Horn {
         self.call.is_some()
     }
 
+    /// Друг говорит в рупор, вот-вот слетит или уже гостит.
+    pub(in crate::world) fn is_busy(&self) -> bool {
+        self.is_on() || self.is_expected || self.guest.is_some()
+    }
+
     /// Насколько рупор выехал.
     pub fn out(&self) -> f64 {
         self.out

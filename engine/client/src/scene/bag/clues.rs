@@ -22,6 +22,7 @@ use mur_glitch_core::{
     canvas::{self, Rect},
     lore::letter_title,
     math::Vec2,
+    world::Command,
 };
 
 const NAME: &str = "Доска улик";
@@ -34,6 +35,9 @@ const WAITS: &str = "Письмо у тебя! Покажи его Тиму и �
 /// У сказки звёзд версия одна. А звезда, которой ещё нет, — под знаками вопроса.
 const GUESS: &str = "Версия Кира";
 const UNTOLD: [&str; 2] = ["???", "Эту строчку знает звезда, которая ещё не стучала."];
+
+/// Заголовок над словами о том, почему сказку сейчас не покажут.
+const REPLAY: &str = "Сказка ещё раз";
 
 /// Ушёл дальше стольких точек от доски — окно закрылось.
 const REACH: f64 = 90.;
@@ -94,6 +98,8 @@ static DESK: Sheet = Sheet {
 enum Spot {
     Photo(usize),
     Read,
+    /// Снимок со сцены: показать сказку ещё раз.
+    Replay,
     /// Прежнее дело и следующее.
     Turn(i32),
     Close,
@@ -105,6 +111,8 @@ pub(in crate::scene) struct Clues {
     page: usize,
     /// Какой снимок или портрет рассматривают.
     chosen: usize,
+    /// Почему сказку сейчас не покажут.
+    told: Option<&'static str>,
 }
 
 /// Строки: где первая, какими буквами и они сами.
@@ -135,6 +143,13 @@ impl Sheet {
         let (left, top) = self.board;
         Area(left + x as i32, top + y as i32, w as i32, h as i32)
     }
+
+    /// Место снимка со сцены.
+    fn proof(&self, round: usize) -> Area {
+        let Rect { x, y, w, h } = Skyboard::proof(round);
+        let (left, top) = self.board;
+        Area(left + x as i32, top + y as i32, w as i32, h as i32)
+    }
 }
 
 impl Scene {
@@ -162,7 +177,11 @@ impl Scene {
                 last.map_or(0, |&land| land.into())
             }
         };
-        self.clues = Some(Clues { page, chosen });
+        self.clues = Some(Clues {
+            page,
+            chosen,
+            told: None,
+        });
     }
 
     fn turn_case(&mut self, step: i32) {
@@ -195,6 +214,9 @@ impl Scene {
         if page == 0 && self.can_read(clues.chosen) {
             spots.push((Spot::Read, sheet.read));
         }
+        let case = &self.world.aerial.case;
+        let closed = page.checked_sub(1).filter(|&round| case.is_closed(round));
+        spots.extend(closed.map(|round| (Spot::Replay, sheet.proof(round))));
         if self.world.aerial.case.cases() > 1 {
             spots.extend([(Spot::Turn(-1), sheet.back), (Spot::Turn(1), sheet.next)]);
         }
@@ -217,6 +239,7 @@ impl Scene {
         match spot {
             Some(Spot::Photo(land)) => self.choose_clue(land),
             Some(Spot::Read) => self.read_clue(),
+            Some(Spot::Replay) => self.replay_tale(),
             Some(Spot::Turn(step)) => self.turn_case(step),
             Some(Spot::Close) => self.clues = None,
             None if is_outside => self.clues = None,
@@ -226,9 +249,24 @@ impl Scene {
 
     fn choose_clue(&mut self, land: usize) {
         if let Some(clues) = &mut self.clues {
-            clues.chosen = land;
+            (clues.chosen, clues.told) = (land, None);
         }
         self.chirp(1.2);
+    }
+
+    /// Сказку показывают тут же, рядом с доской. А не могут — вместо строчки друга написано, почему.
+    fn replay_tale(&mut self) {
+        self.chirp(1.2);
+        let hitch = self.world.replay_hitch();
+        let Some(clues) = self.clues.as_mut().filter(|clues| clues.page > 0) else {
+            return;
+        };
+        let round = clues.page as u16 - 1;
+        clues.told = hitch;
+        if hitch.is_none() {
+            self.clues = None;
+            self.ask(Command::ReplayTale(round));
+        }
     }
 
     /// Само письмо — в журнале.
@@ -336,8 +374,9 @@ impl Scene {
         if !self.phone {
             let way = self.tell(match self.device {
                 Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть",
-                _ if round.is_some() => "ЛКМ по другу - его строчка. E - закрыть",
-                _ => "ЛКМ по снимку - что узнали. E - закрыть",
+                _ if round.is_none() => "ЛКМ по снимку - что узнали. E - закрыть",
+                _ if is_solved => "ЛКМ по снимку - сказка ещё раз. E - закрыть",
+                _ => "ЛКМ по другу - его строчка. E - закрыть",
             });
             let hint = (sheet.note.0, y + tall - 24);
             let (size, rows) = text::settle(&way, 1, (sheet.note.2, 18));
@@ -346,7 +385,7 @@ impl Scene {
     }
 
     /// Чьё это и что оттуда узнали: о выбранном снимке — из письма, о портрете — строчка друга. А нет их ещё — где искать.
-    fn clue_note(&self, &Clues { page, chosen }: &Clues) -> [String; 2] {
+    fn clue_note(&self, &Clues { page, chosen, told }: &Clues) -> [String; 2] {
         let Some(round) = page.checked_sub(1) else {
             let is_pinned = self.world.aerial.case.pins().contains(&(chosen as u8));
             let words = match (is_pinned, self.can_read(chosen)) {
@@ -356,6 +395,9 @@ impl Scene {
             };
             return [letter_title(chosen as u8), words].map(|words| self.tell(words));
         };
+        if let Some(told) = told {
+            return [REPLAY, told].map(|words| self.tell(words));
+        }
         match self.world.told_friends(round).get(chosen) {
             Some((name, _)) => {
                 let name = format!("«{}»", name.title());
@@ -365,10 +407,10 @@ impl Scene {
         }
     }
 
-    /// Открытая доска для чтения вслух: дело и снимок.
-    pub(in crate::scene) fn clue_place(&self) -> Option<(usize, usize)> {
+    /// Открытая доска для чтения вслух: дело, снимок и почему не покажут сказку.
+    pub(in crate::scene) fn clue_place(&self) -> Option<(usize, usize, Option<&'static str>)> {
         let clues = self.clues.as_ref()?;
-        Some((clues.page, clues.chosen))
+        Some((clues.page, clues.chosen, clues.told))
     }
 
     pub(in crate::scene) fn clue_words(&self) -> Vec<String> {
