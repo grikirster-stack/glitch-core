@@ -5,7 +5,7 @@ use super::{bag::Wish, crew::lift, folk::Bubble, Scene, FULL_ROWS};
 use crate::screen::Device;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    chat::{clean, Line, Mode, Note, Words, LONGEST},
+    chat::{clean, Line, Mode, Note, Words, LONGEST, PHRASES},
     godot::{Dictionary, Variant},
     math::Vec2,
     world::{Command, Speech, STEP},
@@ -29,6 +29,8 @@ pub(super) struct Message {
     pub nick: String,
     pub text: String,
     pub is_own: bool,
+    /// Из какого края он говорит, на языке игрока. Пусто — он здесь.
+    place: String,
     /// Номер реплики у сервера: по нему её поправят. Ноль — поправок не будет.
     n: u64,
 }
@@ -41,7 +43,19 @@ impl Message {
             nick,
             text,
             is_own: false,
+            place: String::new(),
             n: 0,
+        }
+    }
+
+    /// «Мура: привет», а издалека — «Мура (Снег): привет».
+    pub fn line(&self) -> String {
+        let Self {
+            nick, text, place, ..
+        } = self;
+        match place.as_str() {
+            "" => format!("{nick}: {text}"),
+            place => format!("{nick} ({place}): {text}"),
         }
     }
 
@@ -129,7 +143,7 @@ impl Scene {
 
     /// Есть ли с кем поговорить и можно ли.
     pub(super) fn can_chat(&self) -> bool {
-        self.has_company() && self.chat_mode() > Mode::Off
+        self.has_listeners() && self.chat_mode() > Mode::Off
     }
 
     pub(super) fn say_phrase(&mut self, phrase: usize) {
@@ -177,8 +191,20 @@ impl Scene {
     /// То же, но что услышат, решил сервер. Фильтруем и сами: он мог быть и чужим.
     pub(super) fn hear_line(&mut self, uid: i64, n: u64, text: &str) {
         let text = clean(text, LONGEST).text;
-        if let Some(who) = self.world.seat_of(uid).filter(|_| !text.is_empty()) {
-            self.show_talk(who, Mode::Text, n, text);
+        if text.is_empty() {
+            return;
+        }
+        match self.world.seat_of(uid) {
+            Some(who) => self.show_talk(who, Mode::Text, n, text),
+            None => self.show_far_talk(uid, Mode::Text, n, text),
+        }
+    }
+
+    /// Друг сказал готовую фразу в другом краю.
+    pub(super) fn hear_far_phrase(&mut self, uid: i64, phrase: u8) {
+        if let Some(words) = PHRASES.get(usize::from(phrase)) {
+            let text = self.lang.text(words).to_owned();
+            self.show_far_talk(uid, Mode::Phrases, 0, text);
         }
     }
 
@@ -191,9 +217,9 @@ impl Scene {
         let Some(message) = history.find(|message| n != 0 && message.n == n) else {
             return;
         };
-        let old = std::mem::replace(&mut message.text, text.clone());
-        let note = |words: &str| format!("{}: {words}", message.nick);
-        let (old, new) = (note(&old), note(&text));
+        let old = message.line();
+        message.text.clone_from(&text);
+        let new = message.line();
         let mut bubbles = talks.bubbles.iter_mut();
         if let Some((.., speech)) = bubbles.find(|(_, known, _)| *known == n) {
             // Новые слова читают заново.
@@ -228,15 +254,39 @@ impl Scene {
             text: text.clone(),
         };
         talks.bubbles.push((uid, n, speech));
-        // Свои слова видно над котиком, а друг мог сказать и издалека.
-        let note = (!is_own).then(|| format!("{nick}: {text}"));
-        talks.keep(Message {
+        self.keep_talk(Message {
             uid,
             nick,
             text,
             is_own,
+            place: String::new(),
             n,
         });
+    }
+
+    /// Говорит друг из другого края вселенной. Котика его тут нет, поэтому и облачка нет.
+    fn show_far_talk(&mut self, uid: i64, least: Mode, n: u64, text: String) {
+        if self.chat_mode() < least || self.unheard.contains_key(&uid) {
+            return;
+        }
+        let Some(friend) = self.world.far_friend(uid) else {
+            return;
+        };
+        self.keep_talk(Message {
+            uid,
+            nick: friend.nick.clone(),
+            text,
+            is_own: false,
+            place: self.far_place(friend),
+            n,
+        });
+    }
+
+    /// Сообщение — в окно чата, а чужое и в ленту: свои слова видно над котиком, а друг мог сказать и издалека.
+    fn keep_talk(&mut self, message: Message) {
+        let Some(party) = &mut self.party else { return };
+        let note = (!message.is_own).then(|| message.line());
+        party.talks.keep(message);
         if let Some(note) = note {
             // Подписи клавиш здесь не меняем: буква E тут просто буква.
             self.notes.notify(&note, self.letters(), FULL_ROWS);

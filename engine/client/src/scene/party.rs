@@ -473,6 +473,7 @@ impl Scene {
         for crossing in &turn.crossings {
             match crossing {
                 Crossing::Say(uid, n, text) => self.hear_line(*uid, *n, text),
+                Crossing::FarPhrase(uid, phrase) => self.hear_far_phrase(*uid, *phrase),
                 Crossing::Mend(n, text) => self.mend_talk(*n, text),
                 Crossing::Tell(uid, words) if *uid == self.world.uid => self.heed_refusal(words),
                 _ => {}
@@ -513,6 +514,11 @@ impl Scene {
             let mut crossings = turn.crossings.iter();
             crossings.any(|crossing| matches!(crossing, Crossing::Arrive(who, _) if *who == uid))
         };
+        let landing = turn.crossings.iter().filter_map(|crossing| match crossing {
+            Crossing::Land(traveler) => Some(traveler.uid),
+            _ => None,
+        });
+        let landing: Vec<i64> = landing.collect();
         for crossing in &turn.crossings {
             let words = match crossing {
                 Crossing::Join(guest) if flew(guest.uid) => continue,
@@ -534,9 +540,14 @@ impl Scene {
                         None => format!("{nick} выходит из игры"),
                     }
                 }
+                Crossing::FarFriends(friends) => {
+                    self.meet_far_friends(friends, &landing);
+                    continue;
+                }
                 // Это мир скажет сам.
                 Crossing::Notice(_) | Crossing::Tell(..) => continue,
                 Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
+                Crossing::FarPhrase(..) => continue,
                 Crossing::Worlds(_) | Crossing::Arrive(..) | Crossing::Letter(_) => continue,
                 Crossing::Land(_) | Crossing::Common(_) | Crossing::Seen(_) => continue,
                 Crossing::Plan(_) => continue,
