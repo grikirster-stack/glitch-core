@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn the_game_knows_the_words_of_the_server() {
         let table = include_str!("../../client/i18n/world.tsv");
-        for words in [NOTICE, crate::RAISED] {
+        for words in [NOTICE, crate::RAISED, crate::STUMBLED] {
             let mut rows = table.lines().map(|row| row.split('\t'));
             assert!(rows.any(|mut row| row.next() == Some(words)), "{words}");
         }

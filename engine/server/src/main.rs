@@ -602,10 +602,14 @@ fn tell(news: &News, hall: &Hall, flags: &Flags) -> Option<String> {
             format!("СЕРВЕР: вошёл хозяин мира, {nick}: рюкзак и двор из файла теперь за ним")
         }
         News::Universe(line) => format!("ВСЕЛЕННАЯ: {line}"),
-        News::Fell(fall) => format!(
-            "ОШИБКА: край «{}» сломался, и я поднял его из последней записи. Котиков в нём — {}, играют дальше",
-            fall.land, fall.players
-        ),
+        News::Fell(fall) => {
+            let how = match fall.is_whole {
+                true => " и тут же поднялся, ничего не пропало",
+                false => ", и я поднял его из последней записи",
+            };
+            let (land, players) = (&fall.land, fall.players);
+            format!("ОШИБКА: край «{land}» сломался{how}. Котиков в нём — {players}, играют дальше")
+        }
         News::Save(_) | News::Heard(..) | News::Asks(..) => return None,
         News::Posted(..) | News::Played(_) => return None,
     })

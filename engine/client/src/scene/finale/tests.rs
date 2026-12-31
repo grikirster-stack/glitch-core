@@ -140,7 +140,10 @@ fn the_last_press_in_a_window_opens_the_totals() {
         trip.live(0.1);
         let episodes = chapter.book().episodes;
         let tasks = episodes.last().unwrap().tasks.iter();
-        let done: Vec<_> = tasks.map(|task| task[0]).filter(|&task| task != last).collect();
+        let done: Vec<_> = tasks
+            .map(|task| task[0])
+            .filter(|&task| task != last)
+            .collect();
         trip.skip_to(episodes.len() - 1, &done);
         trip.come(last);
         let stop = Stop::Station(last);

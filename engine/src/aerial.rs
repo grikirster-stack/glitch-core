@@ -13,8 +13,8 @@ mod skits;
 pub use art::{Show, FRAME_AROUND};
 pub(crate) use clues::ROLLS;
 pub use clues::{
-    case_talks, guesses, star_case, BoardCase, CaseTalk, Clue, Corkboard, Easel, Skyboard, StarCase,
-    Yarn, BOARD, CASE_TALKS, CLUES, EASEL_TOP, FIRST_GUESS, PINS, SHOTS, STAR_CASES,
+    case_talks, guesses, star_case, BoardCase, CaseTalk, Clue, Corkboard, Easel, Skyboard,
+    StarCase, Yarn, BOARD, CASE_TALKS, CLUES, EASEL_TOP, FIRST_GUESS, PINS, SHOTS, STAR_CASES,
 };
 pub(crate) use skits::case_skit;
 pub use skits::{call, skit, CALLS, SKITS, STAR_NOISE, STAR_TALKS};

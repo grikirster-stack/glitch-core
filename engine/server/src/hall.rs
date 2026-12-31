@@ -4,7 +4,7 @@
 mod fence;
 mod universe;
 
-pub use fence::{Fall, RAISED};
+pub use fence::{Fall, RAISED, STUMBLED};
 pub use universe::Draft;
 
 use crate::{

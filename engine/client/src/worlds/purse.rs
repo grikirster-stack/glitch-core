@@ -238,12 +238,7 @@ impl Wallet {
         self.pay(own, bill)
     }
 
-    fn draw(
-        &self,
-        profile: &Profile,
-        purse: &Purse,
-        orders: Orders,
-    ) -> io::Result<Option<Bill>> {
+    fn draw(&self, profile: &Profile, purse: &Purse, orders: Orders) -> io::Result<Option<Bill>> {
         let Some(fish) = purse.fish else {
             return Ok(None);
         };
