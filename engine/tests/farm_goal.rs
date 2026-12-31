@@ -1,7 +1,7 @@
 //! Хозяйство на карточке «Сейчас» глазами игрока: чего ждёт двор, что в нём построить дальше, кого нанять
 //! и на что потратить рыбок. Слово в слово её сверяет examples/verify_farm_goal.rs.
 use mur_glitch_core::{
-    body::center,
+    body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     inventory::Stack,
     skills::Skills,
@@ -108,7 +108,7 @@ fn a_hired_cat_gets_its_chest_before_the_cargo() {
     give(&mut world, Item::CHEST, 1);
     let put = card(&mut world);
     assert_eq!(put.text, "Поставь сундук у корзины");
-    assert_eq!(put.at, Some(floor(HOME + 20)));
+    assert_eq!(put.at, Some(floor(HOME + 21)), "рядом, а не на ней");
     build(&mut world, Machine::Chest, HOME + 22);
 
     // Дальше — копилка: платить работнику нечем. Не заинтересовало — карточка о другом, а груз всё это
@@ -138,8 +138,13 @@ fn a_still_cargo_gives_way_to_the_next_building() {
     give(&mut world, Item::WORK_ROD, 1);
     let lake = card(&mut world);
     assert_eq!(lake.text, "Поставь удочку у озера");
-    let mut waters = world.waters.list.iter();
-    assert!(waters.any(|water| lake.at == Some(center((water.cell.x, water.cell.y)))));
+    // Рамка — на берегу, и до воды с него удочка достаёт.
+    let (x, y) = cell_of(lake.at.unwrap());
+    world.build(Machine::Rod, Cell { x, y }).unwrap();
+    let rod = world.building_at(Cell { x, y }).unwrap();
+    live(&mut world, 1.);
+    assert_ne!(world.rod(rod).unwrap().water, (0, 0));
+    world.pick_up(rod).unwrap();
 
     // И на неё пять минут, потом снова груз, а за ним — следующее в очереди: терминал лагеря.
     idle(&mut world, STUCK);
@@ -459,7 +464,7 @@ fn a_stall_moves_to_its_crops() {
     world.pick_up(stall).unwrap();
     let put = card(&mut world);
     assert_eq!(put.text, "Поставь прилавок у урожая");
-    assert_eq!(put.at, Some(floor(HOME + 43)));
+    assert_eq!(put.at, Some(floor(HOME + 44)));
     build(&mut world, Machine::Stall, HOME + 45);
     assert_eq!(told(&mut world), CARGO);
 }
@@ -496,7 +501,7 @@ fn a_carried_stall_is_called_to_the_crops() {
     let call = "Прилавок лежит в рюкзаке: Поставь прилавок у урожая 0/1";
     assert_eq!(told(&mut world), call);
     let put = card(&mut world);
-    assert_eq!(put.at, Some(floor(HOME + 43)));
+    assert_eq!(put.at, Some(floor(HOME + 44)));
     let words = "Не дальше 6 клеток от ящика — и покупатели спросят плоды";
     assert_eq!(put.detail, words);
 
@@ -534,10 +539,10 @@ fn a_carried_stall_waits_its_turn_by_the_crops() {
     };
     let (text, at, base) = offer(50);
     assert_eq!(text, "Хозяйство: Поставь прилавок у базы");
-    assert_eq!(at, Some(base));
+    assert_eq!(at, Some(base.offset(16., 0.)), "рядом с меткой базы");
     let (text, at, _) = offer(80);
     assert_eq!(text, "Хозяйство: Поставь прилавок у урожая");
-    assert_eq!(at, Some(floor(HOME + 43)));
+    assert_eq!(at, Some(floor(HOME + 44)));
 }
 
 #[test]

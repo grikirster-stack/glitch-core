@@ -561,6 +561,23 @@ fn a_ready_rocket_is_boarded_from_two_cells_away() {
     assert!(enters(&world));
 }
 
+/// Горелки для дуг стоят в двух шагах от котолёта. Показали на горелку — E ей, хоть котик и у самой дверцы.
+#[test]
+fn a_burner_beside_the_hatch_answers_when_pointed_at() {
+    let mut world = ready_rocket();
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    let burner = Cell {
+        x: hatch.x + 2,
+        ..hatch
+    };
+    world.build(Machine::Burner, burner).unwrap();
+    let deed = |world: &GameWorld, aim| world.target(aim).map(|target| target.deed);
+    assert_eq!(deed(&world, burner), Some(Deed::Use));
+    assert_eq!(deed(&world, Cell { x: 0, y: 0 }), Some(Deed::Enter));
+    world.bell_only = true;
+    assert_eq!(deed(&world, burner), Some(Deed::Enter), "так в Godot");
+}
+
 #[test]
 fn old_land_waits_and_everything_on_the_cat_flies() {
     let mut world = ready_rocket();

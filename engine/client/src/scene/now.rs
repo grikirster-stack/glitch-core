@@ -828,6 +828,23 @@ pub(super) mod tests {
             "Шаг",
             "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели.",
         ];
+        speaks_every_language(&said);
+    }
+
+    /// Где копать камень и песок и куда сложить лишнее, понимают и те, кто не читает по-русски.
+    #[test]
+    fn the_card_tells_where_to_dig_in_every_language() {
+        speaks_every_language(&[
+            "Копай, где рамка · Красная дуга: её луч зажигает дуги ядра",
+            "Иди по стрелке и копай",
+            "Песок 0/24 · Песок под травой — иди по стрелке · собрано 4/7",
+            "Песок прямо под тобой — копай вниз",
+            "Освободи место в рюкзаке",
+            "Рюкзак полон: сложи лишнее в этот сундук",
+        ]);
+    }
+
+    fn speaks_every_language(said: &[&str]) {
         let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
         for code in ["en", "es", "pt", "id", "tr"] {
             let lang = crate::tr::Lang::from_code(code);

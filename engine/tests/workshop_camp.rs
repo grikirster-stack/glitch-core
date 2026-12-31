@@ -194,6 +194,8 @@ fn without_the_chest_only_the_first_goal_falls_back_to_the_beacon() {
         let mut game = reopen(&tree);
         game.voyage.visited = Biome::ALL.to_vec();
         game.bag.slots.fill(Stack::EMPTY);
+        // Как в Godot: рамка на самой постройке, а не на свободной клетке рядом.
+        game.bell_only = true;
         game.now(false).unwrap().at
     };
     for stage in [1, 4] {

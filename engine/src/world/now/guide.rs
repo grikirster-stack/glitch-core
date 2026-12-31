@@ -50,8 +50,8 @@ const ROW: i32 = 4;
 /// Крыша — на столько клеток выше пола комнаты: котик проходит под ней и по низкой стене.
 const ROOF: i32 = 3;
 /// Как поставить вещь, на которую показывает рамка. Пальцем хватает касания: котик сам берёт вещь в лапу.
-const BY_TAP: &str = "Тапни рамку — котик поставит сам";
-const BY_MOUSE: &str = "Щёлкни рамку правой кнопкой мыши";
+pub(super) const BY_TAP: &str = "Тапни рамку — котик поставит сам";
+pub(super) const BY_MOUSE: &str = "Щёлкни рамку правой кнопкой мыши";
 /// Выход грядки упёрся в стену: её крутят, пока рядом с ним не станет пусто.
 const TURN: &str = "Выход упёрся в стену. Тапай грядку, пока он не освободится";
 /// Крутить постройку можно и «копая», и «строя»: в Godot совет слал искать кнопку «Строить».
@@ -519,7 +519,7 @@ impl GameWorld {
 
     /// Стена мастерской — дальний край ближайшего к лагерю ровного ряда, куда она войдёт вся: у грядки справа выход, а над
     /// ней открытое небо. Нет такого ряда — просто свободная клетка у лагеря.
-    fn wall_site(&self, home: Cell) -> Option<Cell> {
+    pub(super) fn wall_site(&self, home: Cell) -> Option<Cell> {
         let starts = (1..=AROUND - ROW).flat_map(|far| [far, -far]);
         let mut starts = starts.flat_map(|far| [0, -1, 1, -2, 2, -3, 3].map(|down| (far, down)));
         let row = starts.find_map(|(far, down)| {
@@ -554,7 +554,7 @@ impl GameWorld {
 
     /// Грядке мало своей клетки: справа от неё, у выхода, встанет сундук, а рядом или сверху — коллектор. Лучше всего —
     /// между дверью и панелью.
-    fn bed_site(&self, panel: Cell, door: Option<Cell>) -> Option<Cell> {
+    pub(super) fn bed_site(&self, panel: Cell, door: Option<Cell>) -> Option<Cell> {
         let fits = |cell| {
             self.is_spot(cell, Item::SPORE_BED)
                 && self.is_spot(next_to(cell, 0), Item::CHEST)
@@ -571,7 +571,7 @@ impl GameWorld {
     }
 
     /// Откуда коллектору светить на грядку. Слева лучше: новый и так смотрит вправо. Тесно — над ней.
-    fn light_site(&self, bed: Cell) -> Option<Cell> {
+    pub(super) fn light_site(&self, bed: Cell) -> Option<Cell> {
         let cells = |way: (i32, i32)| {
             let cell = move |far: i32| Cell {
                 x: bed.x + way.0 * far,

@@ -4,21 +4,33 @@
 use super::{cell_at, middle};
 use crate::{
     beams::STEPS,
-    catalog::{Item, Place},
+    catalog::{balance::WORK_CHEST_CELLS, Item, Place},
     hero::Ground,
     math::Vec2,
-    world::{voyage::TALL, GameWorld},
+    world::{
+        voyage::{siege::CORE, TALL},
+        GameWorld,
+    },
     worldgen::Cell,
     yard, yard_sign,
 };
 
-/// Дальше стольких клеток вбок и вверх или вниз от названного места рамку не уводят.
-const WIDE: i32 = 8;
+/// Дальше стольких клеток вбок и вверх или вниз от названного места рамку не уводят: дальше сундук уже не служит
+/// работнику.
+const WIDE: i32 = WORK_CHEST_CELLS;
 const HIGH: i32 = 4;
+/// А берег озера ищут до стольких: зовут к его воде, она бывает и посередине.
+const SHORE: i32 = 32;
+/// Ядро ставят не ближе стольких клеток к дверце котолёта.
+const ASIDE: i32 = 4;
 
 /// Ближайшая к этой подходящая клетка. Свой ряд ближе соседних, а из равных — клетка справа.
 pub(super) fn nearest(at: Cell, fits: impl Fn(Cell) -> bool) -> Option<Cell> {
-    let around = (-HIGH..=HIGH).flat_map(|down| (-WIDE..=WIDE).map(move |right| (right, down)));
+    nearest_within(at, WIDE, fits)
+}
+
+fn nearest_within(at: Cell, wide: i32, fits: impl Fn(Cell) -> bool) -> Option<Cell> {
+    let around = (-HIGH..=HIGH).flat_map(|down| (-wide..=wide).map(move |right| (right, down)));
     let cells = around.map(|(right, down)| Cell {
         x: at.x + right,
         y: at.y + down,
@@ -38,13 +50,36 @@ impl GameWorld {
         self.spot_by(cell_at(at), item).map_or(at, middle)
     }
 
-    /// Клетка для вещи: названная, а занята она — ближайшая свободная с полом под ней.
+    /// Клетка для вещи: названная, а занята она — ближайшая свободная с полом под ней. Удочке — берег, с которого она
+    /// достаёт до воды.
     pub(super) fn spot_by(&self, at: Cell, item: Item) -> Option<Cell> {
-        // Горелку ставят у ядра так, чтобы её луч до него дошёл.
-        let lights = item == Item::BURNER && self.rainbow.cell == Some(at);
-        nearest(at, |cell| {
-            self.is_spot(cell, item) && (!lights || self.shines_from(cell, at))
-        })
+        if item == Item::WORK_ROD {
+            return nearest_within(at, SHORE, |cell| {
+                self.is_spot(cell, item) && self.find_water(cell) != (0, 0)
+            });
+        }
+        let fits = |cell| self.is_spot(cell, item);
+        let site = match item {
+            // Горелку ставят у ядра так, чтобы её луч до него дошёл. Новая смотрит вправо: слева её и поворачивать не надо.
+            Item::BURNER if self.rainbow.cell == Some(at) => {
+                let lights = |cell| fits(cell) && self.shines_from(cell, at);
+                let left = nearest(at, |cell| cell.y == at.y && cell.x < at.x && lights(cell));
+                left.or_else(|| nearest(at, lights))
+            }
+            // А ядру — место с двумя горелками по бокам и не у самой дверцы котолёта: там E зовёт на борт.
+            Item::RAINBOW_CORE => {
+                let has_room = |cell: Cell| {
+                    let mut row = (cell.x - 1..=cell.x + 1).map(|x| Cell { x, ..cell });
+                    row.all(fits)
+                };
+                let aside = |cell: Cell| (cell.x - at.x).abs() >= ASIDE && has_room(cell);
+                let near = nearest_within(at, 2 * ASIDE, aside);
+                let near = near.or_else(|| nearest(at, has_room));
+                near.or_else(|| nearest_within(at, CORE - 1, aside))
+            }
+            _ => None,
+        };
+        site.or_else(|| nearest(at, fits))
     }
 
     /// Встанет ли сюда вещь: клетка пуста, под ней пол, и место ничьё.

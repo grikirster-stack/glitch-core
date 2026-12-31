@@ -147,13 +147,14 @@ impl Card {
         Self { have, need, ..self }
     }
 
-    /// Дело то же, а сначала — вещь, что лежит на земле.
+    /// Дело то же, а сначала — вещь, что лежит на земле, или грядка, на которой нужное вырастет.
     fn after(self, lost: Self) -> Self {
         Self {
             text: lost.text,
             detail: lost.detail,
             icon: lost.icon,
             at: lost.at,
+            paw: lost.paw,
             ..self
         }
     }
@@ -204,7 +205,8 @@ impl GameWorld {
                 None => self.signal_card(),
             },
         };
-        Some(self.short(self.pick_up_first(card)))
+        let card = self.make_space(self.pick_up_first(card));
+        Some(self.short(self.show_soil(card)))
     }
 
     /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему. Точка между словами — не слово:
@@ -228,7 +230,10 @@ impl GameWorld {
                 step
             }
         });
+        // Рамка у начала дороги ничего не ждёт: вещь поставят, когда дойдут.
+        let is_way = card.at.is_some_and(|goal| self.step_to(goal) != goal);
         let paw = card.paw.or(puts.then_some(card.icon));
+        let paw = paw.filter(|_| self.bell_only || self.is_story() || !is_way);
         Card {
             text: words.collect::<Vec<_>>().join(" "),
             at,
@@ -407,10 +412,17 @@ impl GameWorld {
         best.map(|(at, item)| Card::new(text, item, Some(at)).told(detail))
     }
 
-    /// Нужное уже добыто и лежит рядом, но дальше, чем дотянется магнит: сперва поднять его, а не бежать за новым.
+    /// Нужное уже добыто и лежит рядом, но дальше, чем дотянется магнит: сперва поднять его, а не бежать за новым. А не
+    /// влезло оно в рюкзак — освободить место: в Godot у дуг ядра карточка об этом молчала, и добытое копилось под лапами.
     fn pick_up_first(&self, card: Card) -> Card {
         let gathers = GATHERS.iter().any(|word| card.text.starts_with(word));
-        if !gathers || self.bell_only || self.bag.is_full() {
+        if !gathers || self.bell_only {
+            return card;
+        }
+        if let Some(spilled) = self.spilled(card.icon) {
+            return card.after(spilled);
+        }
+        if self.bag.is_full() {
             return card;
         }
         let near = MAGNET * self.traits.magnet + MISSED;
@@ -426,11 +438,27 @@ impl GameWorld {
 
     /// Вещь лежит на земле, потому что в рюкзаке ей нет места.
     fn spilled(&self, item: Item) -> Option<Card> {
+        self.lacks_room(item).then(|| self.lost(item)).flatten()
+    }
+
+    /// Такой вещи в рюкзаке места нет.
+    fn lacks_room(&self, item: Item) -> bool {
         let most = u32::from(self.catalog.item(item).stack);
         let mut open = self.bag.slots.iter().take(self.bag.open());
         let fits = open.any(|slot| slot.item == item && slot.count < most);
-        let crammed = self.bag.is_full() && !fits;
-        crammed.then(|| self.lost(item)).flatten()
+        self.bag.is_full() && !fits
+    }
+
+    /// Из сундука берут в рюкзак, а он полон: сперва сложить лишнее, туда же. В Godot карточка звала брать дальше.
+    fn make_space(&self, card: Card) -> Card {
+        let takes = card.text.starts_with("Возьми ") && !card.send;
+        if self.bell_only || !takes || !self.lacks_room(card.icon) {
+            return card;
+        }
+        Card {
+            text: "Освободи место в рюкзаке".into(),
+            ..card.told("Рюкзак полон: сложи лишнее в этот сундук")
+        }
     }
 
     /// Добывать дальше незачем, если добытому нет места: сначала освободить его.

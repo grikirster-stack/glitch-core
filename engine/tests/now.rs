@@ -368,7 +368,18 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
     let core = pad.x - 8;
     build(&mut world, Machine::RainbowCore, core);
     live(&mut world, 0.1);
-    assert_eq!(told(&mut world), "Накопай 4 камня 0/4");
+    // Чего ещё не видел, то показывают: рамка — на камне, а потом на глине.
+    for (asks, item) in [
+        ("Накопай 4 камня 0/4", Item::STONE),
+        ("Накопай 2 глины 0/2", Item::CLAY),
+    ] {
+        assert_eq!(told(&mut world), asks);
+        let (x, y) = cell_of(card(&mut world).at.unwrap());
+        let tile = Tile(world.cells.tile(x, y));
+        assert_eq!(world.catalog.drop(tile), item);
+        give(&mut world, item, 4);
+    }
+    world.bag.slots.fill(Stack::EMPTY);
     give(&mut world, Item::BURNER, 1);
     let place = card(&mut world);
     assert_eq!(place.text, "Поставь горелку у ядра");
@@ -422,10 +433,8 @@ fn a_bud_keeps_its_burner_next_to_the_core() {
     live(&mut world, 0.1);
     let own = card(&mut world);
     assert_eq!(own.text, "Накопай 4 камня");
-    assert_eq!(
-        own.detail,
-        "Красная дуга: горелка рядом растит росток — ядру нужна своя"
-    );
+    let why = "Красная дуга: горелка рядом растит росток — ядру нужна своя";
+    assert!(own.detail.ends_with(why), "{}", own.detail);
     // Погасла, а смотрит всё туда же: ростку она ещё нужна.
     let Work::Burner(flame) = &mut world.buildings[burner].work else {
         panic!("здесь горелка");

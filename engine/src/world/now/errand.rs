@@ -6,6 +6,7 @@ use crate::{
     catalog::Item,
     terrain::Biome,
     world::{
+        kitchen::Bake,
         quests::NPCS,
         voyage::{words::land, TASKS},
         Favor, GameWorld,
@@ -31,7 +32,8 @@ impl Errand {
 
 impl GameWorld {
     /// Первым идёт житель, для которого уже всё собрано, потом тот, кому помогали меньше. Из
-    /// равных — кто просит то, что растёт здесь же, а не лежит в шахте.
+    /// равных — кто просит то, что растёт здесь же, а не лежит в шахте. А пироги подождут: печку карточка не объяснит,
+    /// и для рейса хватит остальных.
     pub(super) fn next_errand(&self) -> Option<Errand> {
         let errands = (0..NPCS.len()).map(|npc| {
             let Favor { level, brought } = self.favors[npc];
@@ -42,7 +44,8 @@ impl GameWorld {
                 left: (need - brought).max(0) as u32,
                 have: self.bag.count_of(item),
             };
-            let order = (!errand.is_ready(), level, !self.grows_here(item));
+            let is_baked = !self.bell_only && Bake::ALL.iter().any(|bake| bake.item() == item);
+            let order = (!errand.is_ready(), is_baked, level, !self.grows_here(item));
             (order, errand)
         });
         let first = errands.min_by_key(|(order, _)| *order);
