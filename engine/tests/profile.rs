@@ -53,6 +53,7 @@ fn profile_written_by_godot_opens_completely() {
         rentals: 1,
         keys: Keymap::default(),
         language: "pt_BR".into(),
+        news: None,
         zoom: 1.25,
         fish: 1237,
         maps: Default::default(),
