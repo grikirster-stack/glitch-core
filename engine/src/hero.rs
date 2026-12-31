@@ -97,7 +97,7 @@ const BURIED_CHECK: f64 = 0.25;
 const BURIED_WAIT: f64 = 1.5;
 pub(crate) const BURIED_RADIUS: i32 = 48;
 
-/// На телефоне котик сам запрыгивает на ступеньку, на столько пикселей.
+/// На ступеньку котик сам запрыгивает на столько пикселей.
 const AUTO_STEP_RISE: f64 = 23.;
 /// Столько клеток за ступенькой проверяются на лаву и обрыв.
 const AUTO_STEP_LAND: i32 = 3;
@@ -141,7 +141,7 @@ pub struct Traits {
     pub world_gravity: f64,
     pub world_jump: f64,
     pub world_fall_damage: f64,
-    /// Телефон: запрыгивать на ступеньки самому.
+    /// Запрыгивать на ступеньки самому.
     pub auto_step: bool,
     /// Очень устал: бега нет, шаг медленнее.
     pub exhausted: bool,
@@ -725,7 +725,8 @@ impl Hero {
         let lip = gear.filter(|_| climb >= SKI_LAUNCH_MIN);
         let lip = lip.map(|gear| climb * gear.launch);
 
-        let hop = if self.jump_buffer <= 0. && is_dry && gear.is_none() {
+        let steps = is_dry || swimming && ground.wades();
+        let hop = if self.jump_buffer <= 0. && steps && gear.is_none() {
             self.hop_speed(space, traits, way)
         } else {
             0.

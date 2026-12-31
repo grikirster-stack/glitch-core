@@ -192,7 +192,8 @@ fn open_window_keeps_mouse_and_keys_from_the_world() {
     player.app.key(Action::Right, true);
     player.app.advance(150);
     player.app.key(Action::Right, false);
-    player.app.advance(250);
+    // На ступеньки котик запрыгивает сам: даём ему встать.
+    (0..4).for_each(|_| player.app.advance(250));
     // Под курсором небо, рядом с котиком трогать нечего: E открывает рюкзак. Пока её держат, окно
     // стоит, а нажатая снова — закрывает его.
     player.app.hover(320, 60);
