@@ -148,8 +148,8 @@ impl Walk {
         self.said.append(&mut self.world.said);
         for memo in self.world.take_memos() {
             match memo {
-                // К радистам карточка не зовёт: их он слышит, если проходит мимо.
-                Memo::Story(StoryStep::Aerial) => {}
+                // Радистов он слышит, если проходит мимо, а доску улик проверяет `finish`.
+                Memo::Story(StoryStep::Aerial | StoryStep::Clue | StoryStep::CaseSolved) => {}
                 Memo::Story(step) if !self.steps.contains(&step) => self.steps.push(step),
                 _ => {}
             }
@@ -372,6 +372,7 @@ impl Walk {
             }
             "Отнеси лепесток к озеру" => self.sing(card.icon),
             "Пошли сигнал" => self.signal(at),
+            "Покажи письмо Тиму и Киру" => self.show_letters(at),
             "Загляни в телескоп Звёздочки" | "Открой карту в котолёте" =>
             {
                 self.come(at);
@@ -420,6 +421,22 @@ impl Walk {
             let camp = yard::bell_center(self.world.land.camp);
             self.come(camp);
         }
+    }
+
+    /// Кир вешает снимок из каждого письма, а котик слушает до конца.
+    fn show_letters(&mut self, kir: Vec2) {
+        // Карту он мог открыть в кабине котолёта.
+        self.go_out();
+        self.come(kir);
+        for _ in 0..200 {
+            self.live(0.5);
+            let is_silent = self.world.aerial.line().is_none();
+            if is_silent && self.world.waiting_clue().is_none() {
+                return self.live(2.);
+            }
+            self.press(kir);
+        }
+        panic!("Кир не взял письмо");
     }
 
     /// Поставить из лапы.
@@ -626,15 +643,18 @@ impl Walk {
         assert!(self.world.voyage.countdown.is_some());
         self.live(990. * STEP);
         assert!(self.world.voyage.flight.is_none());
-        let threshold = self
-            .world
-            .room()
-            .expect("после облёта он в кабине")
-            .threshold();
-        self.world.hero.position = threshold;
-        self.tap();
-        assert!(self.world.room().is_none(), "вышел к ядру");
+        assert!(self.world.room().is_some(), "после облёта он в кабине");
+        self.go_out();
         self.world.clock.time = MORNING;
+    }
+
+    /// Выйти из комнаты, если котик в ней.
+    fn go_out(&mut self) {
+        if let Some(room) = self.world.room() {
+            self.world.hero.position = room.threshold();
+            self.tap();
+            assert!(self.world.room().is_none(), "вышел");
+        }
     }
 
     /// Долететь до этого края: в нынешнем деревне уже помогли, бак полон, груз в трюме.
@@ -713,6 +733,7 @@ impl Walk {
         assert!(asked.any(|line| line.contains(NICK)));
         assert!(self.world.heard_eighth());
         assert_eq!(self.world.echo.song.gift, SCALE[0]);
+        assert!(self.world.aerial.case.is_solved(), "и дело раскрыто");
         use StoryStep::*;
         let told = [
             Knock,

@@ -206,9 +206,14 @@ fn the_letters_call_into_the_next_land() {
     assert!(detail(&home, LETTERS).contains("заданий 0 из 5"));
     (home.favors[0].level, home.favors[1].level) = (3, 2);
     live(&mut home, 0.5);
-    assert_eq!(asks(&home, LETTERS).unwrap(), "Лети в край «Грибной лес»");
+    // Радисты уже у дерева: сперва письмо на доску улик, а потом за следующим.
+    let mut acts = home.story_page().into_iter();
+    let letters = acts.find(|act| act.title == LETTERS).unwrap();
+    let todos: Vec<_> = letters.todos.iter().map(|todo| &todo.text).collect();
+    let next = "Лети в край «Грибной лес»";
+    assert_eq!(todos, ["Покажи письмо Тиму и Киру", next]);
 
-    let home = read(&home, letters(0..LETTER_COUNT));
+    let home = read(&home, self::letters(0..LETTER_COUNT));
     assert_eq!(asks(&home, LETTERS).unwrap(), "", "все письма сложены");
 }
 
