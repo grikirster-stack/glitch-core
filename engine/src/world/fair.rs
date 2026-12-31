@@ -25,6 +25,7 @@ use crate::{
     fair::{is_drill, Id, Lane, Outcome, Phase, Yard, MERCHANT, MOST_YARDS},
     godot::{Dictionary, Variant},
     inventory::Stack,
+    profile::DEFAULT_NICK,
     state::State,
     worldgen::Cell,
 };
@@ -622,7 +623,17 @@ impl GameWorld {
         let id = fair.next.max(MERCHANT + 1);
         fair.next = id + 1;
         fair.members.push((self.uid, id));
-        fair.yards.push(Yard::new(id, &self.sower.nick, focus));
+        let nick = self.yard_nick();
+        self.fair.yards.push(Yard::new(id, &nick, focus));
+    }
+
+    /// Как зовётся двор этого котика. Имя друга приходит по сети и бывает пустым: тогда он «Игрок», как в меню, а не
+    /// « вызывает тебя на вражду!».
+    pub(super) fn yard_nick(&self) -> String {
+        match self.sower.nick.as_str() {
+            "" if !self.bell_only => DEFAULT_NICK.into(),
+            nick => nick.chars().take(crate::fair::NICK).collect(),
+        }
     }
 
     /// С какого дела двору начать: какое уже работает. Удочке нужен рыбак, а прилавку продавец не нужен.
