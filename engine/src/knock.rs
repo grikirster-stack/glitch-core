@@ -157,6 +157,8 @@ pub struct Chime {
     struck: usize,
     /// Когда ударил котик, от начала партитуры.
     taps: Vec<f64>,
+    /// Столько последних ударов — просто песня колокольчиков: её можно перебить.
+    song: usize,
     /// Кто его слушает и чем, повторив, подпишется. Пусто — только повторит.
     listener: Listener,
     sign: Vec<Hit>,
@@ -186,6 +188,17 @@ impl Chime {
             is_soft,
             ..Self::default()
         }
+    }
+
+    /// А отзвучал — через `gap` секунд поют колокольчики. Главное уже сказано, и песню можно перебить.
+    pub fn then_song(mut self, song: Vec<Hit>, gap: f64) -> Self {
+        let from = self.score.last().map_or(0.0, |hit| hit.at + gap);
+        self.song = song.len();
+        self.score.extend(song.into_iter().map(|hit| Hit {
+            at: from + hit.at,
+            ..hit
+        }));
+        self
     }
 
     /// Котик ударил и начал фразу. `signs` — снизу ответят ещё и по-своему.
@@ -238,9 +251,14 @@ impl Chime {
         self.listen > 0.0
     }
 
-    /// Удары ещё идут, и новый их перебил бы.
+    /// Удары ещё идут, и новый их перебил бы. Песню перебить не жалко.
     pub fn is_busy(&self) -> bool {
-        !self.listens() && self.struck < self.score.len()
+        !self.listens() && self.struck + self.song < self.score.len()
+    }
+
+    /// Дошло до песни колокольчиков: всё, чего ждут от котика, уже прозвучало.
+    pub fn sings(&self) -> bool {
+        self.song > 0 && !self.is_busy()
     }
 
     /// Ещё удар в ту же фразу.

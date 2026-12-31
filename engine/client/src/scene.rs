@@ -356,6 +356,9 @@ pub(crate) struct Scene {
     pub(crate) learnt: Option<Wish>,
     /// Только у игры, начатой из мастерской в этом сеансе.
     pub(crate) map_start: Option<crate::MapStart>,
+    /// Для проверок ограды: сломаться нарочно на следующем шаге или на следующем кадре.
+    #[cfg(test)]
+    pub(crate) breaks: (bool, std::cell::Cell<bool>),
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
     /// О каком Новом годе и какому краю уже сказали.
@@ -464,6 +467,8 @@ impl Scene {
             touched: false,
             learnt: None,
             map_start: None,
+            #[cfg(test)]
+            breaks: Default::default(),
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             fauna: Fauna::new(&world),
@@ -1315,6 +1320,10 @@ impl Scene {
             self.play_solo(input, save_thread);
             self.hear_world(before, busy)
         };
+        #[cfg(test)]
+        if std::mem::take(&mut self.breaks.0) {
+            panic!("проверка: мир сломался нарочно");
+        }
         self.gait.step(&self.world.hero, STEP);
         match () {
             () if opened => {}

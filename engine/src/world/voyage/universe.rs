@@ -22,7 +22,11 @@ use crate::{
     state::State,
     terrain::Biome,
     world::{
-        afar::Stars, clock::elapsed, guests::moving::Settler, save, Diary, Memo, Purse, StoryStep,
+        afar::Stars,
+        clock::elapsed,
+        guests::moving::Settler,
+        owners::{Farm, Nicks},
+        save, Diary, Memo, Purse, StoryStep,
     },
 };
 use alloc::{format, string::String, vec::Vec};
@@ -92,7 +96,8 @@ pub struct FarFriend {
 }
 
 /// Что у всех краёв вселенной одно: куда уже летали, что прочли, кому дали имя, кого слышали на перекличке
-/// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется.
+/// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется, а кто с кем
+/// делит хозяйство, решает последнее слово хозяина.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Common {
     visited: Vec<Biome>,
@@ -104,6 +109,8 @@ pub struct Common {
     stars: Stars,
     /// Чья это игра, если она переехала на сервер из дома.
     host: Option<Settler>,
+    farms: Vec<Farm>,
+    nicks: Nicks,
 }
 
 impl Common {
@@ -123,6 +130,10 @@ impl Common {
         }
         self.stars.absorb(&other.stars);
         Settler::settle(&mut self.host, &other.host);
+        Farm::absorb(&mut self.farms, &other.farms);
+        for (&uid, nick) in &other.nicks {
+            self.nicks.entry(uid).or_insert_with(|| nick.clone());
+        }
     }
 
     /// Не знает ли этот край чего-нибудь из общего.
@@ -242,6 +253,7 @@ impl GameWorld {
 
     /// Что этот край знает из общего.
     pub fn common(&self) -> Common {
+        let (farms, nicks) = self.farms();
         Common {
             visited: self.voyage.visited.clone(),
             diary: self.diary.clone(),
@@ -251,6 +263,8 @@ impl GameWorld {
             plans: self.team.blueprints,
             stars: self.known_stars(),
             host: self.settler(),
+            farms,
+            nicks,
         }
     }
 
@@ -266,6 +280,7 @@ impl GameWorld {
             heard,
             plans,
             host,
+            nicks,
             ..
         } = mine;
         self.voyage.visited = visited;
@@ -276,6 +291,7 @@ impl GameWorld {
         plans.into_iter().for_each(|plan| self.learn_plan(plan));
         self.follow_stars(&all.stars);
         self.follow_settler(&host);
+        self.follow_farms(&all.farms, nicks);
     }
 
     /// Друг с этим номером профиля, если он сейчас в другом краю.
