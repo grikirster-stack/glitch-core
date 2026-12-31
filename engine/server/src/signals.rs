@@ -10,6 +10,11 @@ pub fn asked() -> bool {
     ASKED.load(Ordering::Relaxed)
 }
 
+/// Попросить: у сервера, которого подняла игра, своего окна нет, и о выключении он узнаёт от неё.
+pub fn ask() {
+    ASKED.store(true, Ordering::Relaxed);
+}
+
 #[cfg(unix)]
 pub fn watch() {
     const INTERRUPT: i32 = 2;

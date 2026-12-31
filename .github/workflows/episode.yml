@@ -172,6 +172,9 @@ jobs:
           $app = Start-Process -FilePath '.\target\release\mur-episode.exe' -WindowStyle Hidden -ArgumentList '--smoke' -Wait -PassThru
           Copy-Item -LiteralPath 'THIRD_PARTY.txt' -Destination 'target/release/' -ErrorAction Stop
           exit $app.ExitCode
+      # «Дверь друзьям»: игра сама держит мир сервером. Новую версию он ставит на место всей игры, поэтому пробуем и это.
+      - name: Игра вместо сервера
+        run: python -B server/renew_smoke.py target/release/mur-episode.exe
       # Значок и имя кладёт в программу resources.rs: их показывают проводник и вопрос брандмауэра.
       - name: Значок и сведения о версии
         run: |
@@ -495,6 +498,9 @@ jobs:
           command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb; }
           xvfb-run -a "$game" --smoke | tee smoke.txt
           grep '^smoke OK: ' smoke.txt
+      # «Дверь друзьям»: игра сама держит мир сервером. Новую версию он ставит на место всей игры, поэтому пробуем и это.
+      - name: Игра вместо сервера
+        run: python3 -B engine/server/renew_smoke.py engine/target/x86_64-unknown-linux-musl/release/mur-episode
       - uses: actions/upload-artifact@v4
         with:
           name: mur-episode-linux

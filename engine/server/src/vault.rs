@@ -18,7 +18,9 @@ use std::{
 /// Столько прошлых дней лежит рядом с миром.
 const DAYS: usize = 7;
 /// С какого часа мир стоит, независимо от того, когда последний раз записан сам файл.
-pub(crate) const SLEPT: &str = "server_slept_at";
+pub const SLEPT: &str = "server_slept_at";
+/// Этот файл сервер держит под замком, пока работает. По нему игра узнаёт, ушёл ли тот, которого она поднимала.
+pub const LOCK: &str = ".mur-server.lock";
 
 pub struct Vault {
     path: PathBuf,
@@ -36,7 +38,7 @@ impl Vault {
             .truncate(false)
             .read(true)
             .write(true)
-            .open(folder.join(".mur-server.lock"))?;
+            .open(folder.join(LOCK))?;
         lease.try_lock().map_err(io::Error::from)?;
         let name = title
             .chars()

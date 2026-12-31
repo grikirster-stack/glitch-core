@@ -215,6 +215,8 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: Pointer) {
             c.label(102, 15, 2, lang.text("Загрузить"), MINT);
             let source = if own.godot {
                 " · Godot".into()
+            } else if own.is_open {
+                format!(" · {}", lang.text("Дверь открыта"))
             } else if own.one_life {
                 format!(" · {}", lang.text("Одна жизнь"))
             } else {
