@@ -58,6 +58,8 @@ struct Monkey {
     device: Device,
     /// Открыто ли меню: там есть куда нажать.
     in_menu: bool,
+    /// Игра то и дело спотыкается сама.
+    stumbles: bool,
     folder: PathBuf,
     tale: Tale,
 }
@@ -118,6 +120,7 @@ impl Monkey {
             paws: Paws::new(device, PAINTS),
             device,
             in_menu: true,
+            stumbles: false,
             folder,
             tale: Tale::new(format!("MONKEY_SEED={seed}, {device:?}")),
         }
@@ -140,6 +143,10 @@ impl Monkey {
             paws.act(app, dice, tale, if *in_menu { &DOORS } else { &[] });
             if dice.once_in(130) {
                 paws.disturb(app, dice, tale);
+            }
+            if self.stumbles && dice.once_in(60) {
+                tale.note("игра споткнулась".into());
+                app.stumble_for_tests();
             }
             if dice.once_in(500) {
                 self.restart();
@@ -207,4 +214,16 @@ fn keys_and_mouse() {
 #[test]
 fn a_gamepad_in_charge() {
     runs(Device::Gamepad);
+}
+
+/// Мир поднимается из чего угодно: с открытым окном, в полёте, в главе и в мастерской. А ошибку самого подъёма здесь видно.
+#[test]
+fn a_game_that_stumbles_goes_on() {
+    env::set_var("MUR_NO_NET", "1");
+    let devices = [Device::Keys, Device::Touch, Device::Gamepad];
+    for seed in seeds(3, 4) {
+        let mut monkey = Monkey::new(seed, devices[(seed / 4 % 3) as usize]);
+        monkey.stumbles = true;
+        monkey.live(setting("MONKEY_STEPS", 300));
+    }
 }

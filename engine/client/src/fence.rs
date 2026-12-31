@@ -48,6 +48,11 @@ impl App {
         self
     }
 
+    /// Для обезьянки: игра споткнулась прямо сейчас.
+    pub fn stumble_for_tests(&self) {
+        self.torn.set(true);
+    }
+
     fn is_fenced(&self) -> bool {
         let is_fresh = |fall: &&Instant| fall.elapsed() < SOON;
         let menu_holds = || self.falls.iter().filter(is_fresh).count() < MENU_FALLS;
