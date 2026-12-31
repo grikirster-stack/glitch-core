@@ -32,6 +32,10 @@ pub(crate) fn drawings_words(are_seen: bool) -> &'static str {
     }
 }
 
+/// Строка под названием. А кто играет без геймпада, сам не догадается, что его можно просто подключить.
+const KEPT: &str = "Запоминается сразу";
+const PLUG: &str = "Запоминается сразу. Есть геймпад? Подключи: игра увидит его сама.";
+
 /// Первая строка кнопок и ширина колонки.
 const TOP: i32 = 56;
 const WIDE: i32 = 284;
@@ -190,6 +194,13 @@ impl Page {
         }
     }
 
+    fn lead(&self) -> &'static str {
+        match self.device {
+            Device::Gamepad => KEPT,
+            Device::Keys | Device::Touch => PLUG,
+        }
+    }
+
     /// Пары настроек, сверху вниз.
     fn pairs(&self) -> Vec<Vec<Spot>> {
         let mut pairs = vec![vec![Sound, Calm], vec![Fatigue, Marks], vec![Hotbar, Chat]];
@@ -331,7 +342,7 @@ impl Page {
         page(c, self.lang.text("Настройки"), 3);
         // Не записалось — вместо обещания.
         let (words, ink) = match self.told {
-            "" => ("Запоминается сразу", LIGHT),
+            "" => (self.lead(), LIGHT),
             told => (told, GOLD),
         };
         centered(c, 320, 43, 1, self.lang.text(words), ink);
@@ -408,6 +419,20 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// О геймпаде говорят тому, кто играет без него, и строка влезает на любом языке.
+    #[test]
+    fn a_gamepad_is_offered_until_it_is_here() {
+        for code in ["ru", "en", "es", "pt", "id", "tr"] {
+            let lang = Lang::from_code(code);
+            let lead = |device| Page::new(lang, device, None).lead();
+            assert_eq!(lead(Device::Keys), lead(Device::Touch));
+            assert_eq!(lead(Device::Gamepad), KEPT);
+            let words = lang.text(lead(Device::Keys));
+            assert!(text::width(words, 1) <= 600, "{code}: {words}");
+            assert!(code == "ru" || words != PLUG, "{code}");
         }
     }
 
