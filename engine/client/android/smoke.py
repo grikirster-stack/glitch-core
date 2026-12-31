@@ -27,8 +27,9 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа.
-READS = {"cat", "dumpsys", "getprop"}
+# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа. Файлы и снимки тоже
+# берём через `shell`: `exec-out` об обрыве молчит и выдаёт половину файла за целый.
+READS = {"cat", "dumpsys", "getprop", "screencap"}
 
 
 def call(serial, *args, data=None, timeout=60):
@@ -297,7 +298,7 @@ def test(adb):
     open_menu()
     wait("SOUND")
     # Название игры мятное. Поменяйся красный с синим местами, оно пожелтело бы, а игра ничего бы не заметила.
-    screen = adb("exec-out", "screencap", binary=True)
+    screen = adb("shell", "screencap", binary=True)
     mint, yellow = (screen.count(bytes([*dot, 255])) for dot in [(0x61, 0xf5, 0xd2), (0xd2, 0xf5, 0x61)])
     check(mint > 2000 and not yellow, f"Цвета кадра не те: мятных точек {mint}, жёлтых {yellow}")
     check(press(62, y=343).get("menu") == 1, "«Нашёл ошибку?» не оставило игру в главном меню")
@@ -653,7 +654,7 @@ def main():
         raise
     finally:
         try:
-            (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            (OUT / "episode.png").write_bytes(adb("shell", "screencap", "-p", binary=True))
         finally:
             adb("uninstall", PACKAGE)
 
