@@ -443,7 +443,7 @@ impl GameWorld {
             self.cells.set_tile(x, y, Tile::AIR.0);
         }
         self.notice();
-        if !self.is_workshop() {
+        if !self.builds_freely() {
             hit.sort_unstable_by_key(|&(cell, _)| (mix(cell), cell.x, cell.y));
             self.drop_rubble(at, &hit);
         }

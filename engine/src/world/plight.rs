@@ -60,8 +60,10 @@ pub enum Plight {
     /// Проснулся дома.
     Home,
     /// Удар свалил бы котика, но он на звезде, и она его подхватила. В Godot звёзд нет, а остальное там идёт по
-    /// номерам, поэтому это — последнее.
+    /// номерам, поэтому своё — последнее.
     Caught,
+    /// То же в новом мире: там подхватил его котёнок.
+    Cradled,
 }
 
 /// Что котик успел за всю игру (`_base_stats` из scripts/main.gd).
@@ -122,9 +124,10 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ УСТАЛОСТЬ И СОН
 
-    /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`).
+    /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`). В новом мире утро не кончается, и спать некогда.
     pub fn fatigue_on(&self) -> bool {
-        self.tires && self.rules.weariness > 0. && !self.is_workshop() && !self.is_story()
+        let is_free = self.is_workshop() || self.is_story() || self.is_cradle();
+        self.tires && self.rules.weariness > 0. && !is_free
     }
 
     /// Усталость копится, пока котик не спит, а во сне проходит.
@@ -259,10 +262,10 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГИБЕЛЬ
 
-    /// Смертельный удар оставит котика на лапах: на звезде всегда, а «Девять жизней» выручают раз в день. Врагов на
-    /// звёздах нет, и засыпать там не от чего: упал в темноте с обрыва — и ищи котёнка дальше.
+    /// Смертельный удар оставит котика на лапах: на звезде и в новом мире всегда, а «Девять жизней» выручают раз в день.
+    /// Врагов там нет, и засыпать не от чего: упал в темноте с обрыва — и ищи котёнка дальше.
     pub(super) fn has_spare_life(&self) -> bool {
-        self.is_star() || self.traits.lives && self.doze.life_day != self.clock.day
+        self.is_beyond() || self.traits.lives && self.doze.life_day != self.clock.day
     }
 
     /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают звезда или «Девять
@@ -280,6 +283,8 @@ impl GameWorld {
             self.hero.invuln = LIFE_INVULN;
             self.plight = Some(if self.is_star() {
                 Plight::Caught
+            } else if self.is_cradle() {
+                Plight::Cradled
             } else {
                 self.doze.life_day = day;
                 Plight::Spared

@@ -326,6 +326,9 @@ impl GameWorld {
 
     /// Где мы сейчас.
     pub fn harbour(&self) -> Port {
+        if self.is_cradle() {
+            return Port::Cradle;
+        }
         let land = Port::Land(self.land.biome);
         self.star_name().map_or(land, Port::Star)
     }
@@ -422,16 +425,16 @@ impl GameWorld {
         })
     }
 
-    /// Причуда звезды: солнце стоит, а котик меняется. Дома всё как обычно.
+    /// Причуда звезды и утро нового мира: солнце стоит, а котик меняется. Дома всё как обычно.
     pub(super) fn settle_quirk(&mut self) {
         let quirk = self.star_name().map(Name::quirk);
-        self.clock.held = quirk.and_then(Quirk::sun);
+        self.clock.held = quirk.and_then(Quirk::sun).or(self.cradle_sun());
         self.each_cat(Self::tune);
     }
 
     /// Навыки и подарки вместе с правилами мира и причудой звезды.
     pub(super) fn quirky(&self, traits: Traits) -> Traits {
-        let traits = self.rules().change(traits);
+        let traits = self.cradle_traits(self.rules().change(traits));
         let name = self.star_name();
         name.map_or(traits, |name| name.quirk().change(traits))
     }

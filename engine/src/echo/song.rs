@@ -93,6 +93,8 @@ pub struct Song {
     pub words: Vec<Word>,
     /// Цвет семечка в новом мире. Ноль — его ещё не сажали.
     pub gift: u8,
+    /// Туда уже летали. В Godot такой дороги нет.
+    pub visited: bool,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -176,6 +178,7 @@ impl Song {
                 song.plant(mask);
             }
         }
+        song.visited = song.gift != 0 && file.flag("visited", false);
         song
     }
 
@@ -225,6 +228,9 @@ impl Song {
         }
         if self.gift != 0 {
             file.set("gift", self.gift);
+        }
+        if self.visited {
+            file.set("visited", true);
         }
         Some(file)
     }
@@ -326,6 +332,7 @@ impl Song {
         self.fallen = mine.fallen || other.fallen;
         self.awake = mine.awake || other.awake;
         self.gift = mine.gift.max(other.gift);
+        self.visited = mine.visited || other.visited;
         for word in &late.words {
             self.learn(word.shape, word.color, &word.notes);
         }

@@ -107,6 +107,9 @@ pub enum StoryStep {
     HornCall,
     HornAnswer,
     GuestSees,
+    /// Прилетели в новый мир котёнка и дали там имя месту.
+    CradleVisit,
+    CradleName,
 }
 
 /// Одно дело котика.

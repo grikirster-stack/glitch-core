@@ -31,9 +31,11 @@ pub struct Grove {
 }
 
 impl Grove {
-    /// Роща этого мира, а если её нет — своя роща гостя. Прежний рисунок годится, пока имена те же.
+    /// Роща этого мира, а если её нет — своя роща гостя. Прежний рисунок годится, пока имена те же. Кто в неё прилетел,
+    /// тому на небе она ни к чему.
     pub(super) fn of(world: &GameWorld, own: Option<&Song>, old: Option<Self>) -> Option<Self> {
-        let song = world.far_grove().or(own.filter(|own| own.color != 0))?;
+        let song = world.far_grove().or(own.filter(|own| own.color != 0));
+        let song = song.filter(|_| !world.is_cradle())?;
         let (voice, pulse) = world.singer.echo();
         let is_right = world.echo.shore.is_some_and(|shore| shore.is_right());
         let old = old.filter(|old| old.color == song.color && old.words == song.words);

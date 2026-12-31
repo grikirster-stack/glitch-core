@@ -155,7 +155,7 @@ impl GameWorld {
 
     /// Карточка ведёт в кабину: на борт, к карте или к красной кнопке.
     fn calls_inside(&self) -> bool {
-        let is_ready = || !self.is_star() && self.launch_hitch().is_none();
+        let is_ready = || !self.is_beyond() && self.launch_hitch().is_none();
         self.boards_now() || !self.bell_only && (self.calls_to_lens() || is_ready())
     }
 

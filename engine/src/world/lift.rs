@@ -331,7 +331,8 @@ impl GameWorld {
         }
         let cabin = self.cable.take(id)?;
         self.unload(&cabin, false);
-        let dropped = !self.hand_over(Stack::new(Item::GONDOLA, 1));
+        let paid = u32::from(!self.is_cradle());
+        let dropped = !self.hand_over(Stack::new(Item::GONDOLA, paid));
         self.hear(Sound::Pickup, -10.0, 1.1);
         Some(Taken {
             count: 1,

@@ -106,6 +106,8 @@ pub enum Deed {
     Pal,
     /// Поговорить с другом со звезды, который в гостях.
     Guest,
+    /// Поговорить с тем, кто ждёт на поляне нового мира: с одним из семёрки или с котёнком.
+    Host,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -314,9 +316,11 @@ impl GameWorld {
     }
 
     fn find_thing(&self, aim: Cell, points: bool) -> Option<Target> {
-        // Пока с котёнком звезды не подружились, E рядом с ним — ему, а не лампе и не сундуку.
+        // Пока с котёнком звезды не подружились, E рядом с ним — ему, а не лампе и не сундуку. В новом мире так же с тем,
+        // кто ещё не подарил свой кубик.
         let pal = self.pal_target();
-        if pal.is_some() && self.pal.as_ref().is_some_and(|pal| !pal.is_friend) {
+        let is_stranger = self.pal.as_ref().is_some_and(|pal| !pal.is_friend);
+        if pal.is_some() && (is_stranger || self.holds_gift()) {
             return pal;
         }
         let bell = self.bell_at_hand();
@@ -469,9 +473,13 @@ impl GameWorld {
             .or_else(guest)
     }
 
+    /// Котёнок звезды или тот, кто ждёт на поляне нового мира.
     fn pal_target(&self) -> Option<Target> {
-        let (x, y) = cell_of(self.pal_at_hand()?);
-        let (cell, deed) = (Cell { x, y }, Deed::Pal);
+        let pal = self.pal_at_hand().map(|at| (at, Deed::Pal));
+        let host = || Some((self.host_at_hand()?, Deed::Host));
+        let (at, deed) = pal.or_else(host)?;
+        let (x, y) = cell_of(at);
+        let cell = Cell { x, y };
         Some(Target { cell, deed })
     }
 
@@ -760,6 +768,7 @@ impl GameWorld {
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
+            Some(Deed::Host) => Some((self.host_at_hand()?, BOX)),
             Some(Deed::Guest) => Some((self.guest_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
@@ -879,6 +888,13 @@ impl GameWorld {
             (Deed::Pal, _) => {
                 key.used = true;
                 return if fresh { self.ask_pal() } else { None };
+            }
+            (Deed::Host, _) => {
+                key.used = true;
+                if fresh {
+                    self.ask_host();
+                }
+                return None;
             }
             (Deed::Guest, _) => {
                 key.used = true;

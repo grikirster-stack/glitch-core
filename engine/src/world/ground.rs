@@ -60,6 +60,7 @@ impl GameWorld {
             let runs = input.keys.sprint && !self.traits.exhausted;
             self.hero.rustle(runs, STEP);
             self.hear_steps(runs);
+            self.step_on_cube();
         }
     }
 

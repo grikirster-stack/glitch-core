@@ -84,9 +84,9 @@ struct Show {
 }
 
 impl GameWorld {
-    /// Встретят ли здесь этот год. В главе, в мастерской и на звезде у котика свои дела.
+    /// Встретят ли здесь этот год. В главе, в мастерской, на звезде и в новом мире у котика свои дела.
     pub fn awaits_year(&self, year: i64) -> bool {
-        let is_free = !self.is_workshop() && !self.is_story() && !self.is_star() && !self.on_paper;
+        let is_free = !self.is_workshop() && !self.is_story() && !self.is_beyond() && !self.on_paper;
         is_free && YEARS.contains(&year) && self.new_year.due < year && self.tally(MET) < year
     }
 

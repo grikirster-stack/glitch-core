@@ -181,7 +181,7 @@ impl GameWorld {
         if self.is_workshop() {
             self.prepare_workshop();
         }
-        if self.is_star() {
+        if self.is_beyond() {
             self.tune();
         }
         self.open_guest_purse();
@@ -196,6 +196,7 @@ impl GameWorld {
         };
         let entry = self.as_cat(who, |world| {
             world.close_bag();
+            world.leave_toys();
             world.drop_grave();
             world.leave_yard();
             let flown = world.flown.as_ref().map(|flown| flown.to);
