@@ -6,7 +6,8 @@
 
 use crate::{
     worlds::{
-        clerk::{Answer, Draft, Job, Shelf, Writ},
+        self,
+        clerk::{Answer, Draft, Field, Job, Shelf, Writ},
     },
     App,
 };
@@ -37,13 +38,22 @@ impl Due {
     }
 }
 
+/// Остаток на обоих счетах: общем и на навыки.
+type Balance = (Option<i64>, Option<i64>);
+
 /// Что отдали писарю.
-pub(crate) struct Slip {
-    /// Остаток на обоих счетах, который он записывает.
-    balance: (Option<i64>, Option<i64>),
-    /// `None` — один кошелёк.
-    due: Option<Due>,
-    file: PathBuf,
+pub(crate) enum Slip {
+    /// Один кошелёк или мир вместе с ним. Файл — какой был открыт.
+    Purse(Balance, PathBuf),
+    World(Balance, PathBuf, Due),
+    Jots(Vec<Jot>),
+}
+
+/// Заметка в профиль: рекорд, новая птица, итог ярмарки.
+pub(crate) struct Jot {
+    field: Field,
+    /// Что сказать, если она не записалась. Пусто — не беда.
+    sorry: &'static str,
 }
 
 impl App {
@@ -52,6 +62,8 @@ impl App {
         if let Some(answer) = self.clerk.wait() {
             self.accept(answer);
         }
+        let jots = std::mem::take(&mut self.jots);
+        self.write_jots(&jots);
     }
 
     /// Писарь закончил — запоминаем, что теперь на диске.
@@ -68,15 +80,18 @@ impl App {
     }
 
     fn accept(&mut self, answer: Answer) {
-        let Some(slip) = self.slip.take() else {
-            return;
-        };
-        debug_assert_eq!(self.file, slip.file, "мир сменили, не дождавшись писаря");
         let Answer {
             bill,
             file,
             is_done,
         } = answer;
+        let (balance, path, due) = match self.slip.take() {
+            Some(Slip::Purse(balance, path)) => (balance, path, None),
+            Some(Slip::World(balance, path, due)) => (balance, path, Some(due)),
+            Some(Slip::Jots(jots)) if !is_done => return self.write_jots(&jots),
+            _ => return,
+        };
+        debug_assert_eq!(self.file, path, "мир сменили, не дождавшись писаря");
         let is_paid = bill.is_some();
         if let Some(bill) = bill {
             self.wallet.keep(bill);
@@ -84,7 +99,7 @@ impl App {
         if is_done || is_paid {
             // Мир с этой покупкой пока только в памяти, если писали один кошелёк или до мира дело не дошло.
             let is_owner = self.scene.as_ref().is_some_and(|s| !s.is_visiting());
-            self.fish = slip.balance;
+            self.fish = balance;
             self.purse_pending = false;
             self.purse_ahead |= is_owner && self.version.is_some();
         }
@@ -95,7 +110,7 @@ impl App {
             self.first_write = false;
             self.reload.cancel();
         }
-        match slip.due {
+        match due {
             Some(due) if is_done => self.tell_written(due, true),
             Some(due) => self.write_due(due),
             None if is_done => (),
@@ -111,9 +126,8 @@ impl App {
         let due = std::mem::take(&mut self.due);
         match self.world_writ(due.day) {
             Some((writ, balance)) => {
-                let file = self.file.clone();
-                let due = Some(due);
-                self.entrust(writ, Slip { balance, due, file });
+                let slip = Slip::World(balance, self.file.clone(), due);
+                self.entrust(writ, slip);
             }
             None => self.write_due(due),
         }
@@ -127,15 +141,59 @@ impl App {
         }
         match self.purse_writ() {
             Some((writ, balance)) => {
-                let file = self.file.clone();
-                let due = None;
-                self.entrust(writ, Slip { balance, due, file });
+                let slip = Slip::Purse(balance, self.file.clone());
+                self.entrust(writ, slip);
             }
             None => self.record_purse(false),
         }
     }
 
-    fn balance(&self) -> Option<(Option<i64>, Option<i64>)> {
+    /// Запомнить в профиле. Запишет писарь, когда освободится, а дождаться его — дело [`App::settle`].
+    pub(crate) fn jot(
+        &mut self,
+        section: &'static str,
+        key: &'static str,
+        value: Variant,
+        sorry: &'static str,
+    ) {
+        let is_same = |jot: &Jot| (jot.field.0, jot.field.1) == (section, key);
+        self.jots.retain(|jot| !is_same(jot));
+        let field = (section, key, value);
+        self.jots.push(Jot { field, sorry });
+    }
+
+    /// Заметки ждут, пока писарь занят миром и кошельком, и уходят на диск все разом.
+    pub(crate) fn keep_jots(&mut self) {
+        if self.jots.is_empty() || self.clerk.is_busy() {
+            return;
+        }
+        let jots = std::mem::take(&mut self.jots);
+        let writ = Writ {
+            own: self.worlds.clone(),
+            path: self.file.clone(),
+            bill: None,
+            job: Job::Fields(jots.iter().map(|jot| jot.field.clone()).collect()),
+        };
+        self.entrust(writ, Slip::Jots(jots));
+    }
+
+    /// Записать заметки самим.
+    fn write_jots(&mut self, jots: &[Jot]) {
+        let fields = jots.iter().map(|jot| jot.field.clone());
+        if jots.is_empty() || worlds::set_fields(&self.worlds, fields).is_ok() {
+            return;
+        }
+        let Some(scene) = &mut self.scene else {
+            return;
+        };
+        let mut sorry: Vec<_> = jots.iter().map(|jot| jot.sorry).collect();
+        sorry.dedup();
+        for words in sorry.into_iter().filter(|words| !words.is_empty()) {
+            scene.say(words);
+        }
+    }
+
+    fn balance(&self) -> Option<Balance> {
         let purse = &self.scene.as_ref()?.world().purse;
         Some((purse.fish, purse.skill_fish()))
     }
@@ -172,7 +230,7 @@ impl App {
     }
 
     /// Поручение записать мир вместе с кошельком. `None` — такой мир игра пишет сама.
-    fn world_writ(&mut self, day: Option<i64>) -> Option<(Writ, (Option<i64>, Option<i64>))> {
+    fn world_writ(&mut self, day: Option<i64>) -> Option<(Writ, Balance)> {
         if self.pending_pass || self.purse_pending {
             return None;
         }
@@ -219,7 +277,7 @@ impl App {
     }
 
     /// Поручение записать один кошелёк. `None` — игра разберётся с ним сама.
-    fn purse_writ(&mut self) -> Option<(Writ, (Option<i64>, Option<i64>))> {
+    fn purse_writ(&mut self) -> Option<(Writ, Balance)> {
         if self.purse_pending {
             return None;
         }

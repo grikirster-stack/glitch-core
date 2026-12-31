@@ -3,8 +3,10 @@
 use crate::{flights, scene::Trip, worlds, Action, Device};
 use mur_glitch_core::{
     campaign::{Chapter, Station},
+    godot::Variant,
     hero::Hurt,
     math::Vec2,
+    terrain::Biome,
     world::{save, GameWorld},
 };
 use mur_glitch_net::{
@@ -221,6 +223,42 @@ fn deeds_of_a_chapter_wait_their_turn() {
     release(&mut trip);
     assert_eq!(stage(&trip), 1);
     assert!(!trip.app.clerk.is_busy() && trip.app.version.is_some());
+}
+
+/// Рекорд батута и новая птица ждут своей очереди, ложатся разом и не теряются, если уйти.
+#[test]
+fn notes_for_the_profile_wait_too() {
+    let sorry = "Альбом не записался";
+    let kept = |trip: &Trip| worlds::profile(&trip.app.worlds, None);
+    let mut trip = slow("keep-jots");
+    dawn(&mut trip);
+    for best in [6, 9] {
+        trip.app
+            .jot("play", "trampoline_best", Variant::Int(best), "");
+    }
+    trip.app.jot("birds", "snow", true.into(), sorry);
+    trip.live(0.05);
+    release(&mut trip);
+    // Мир записан, писарь взял заметки.
+    assert!(trip.app.clerk.is_busy() && trip.app.jots.is_empty());
+    assert_eq!(kept(&trip).jump_best, 0);
+    release(&mut trip);
+    assert_eq!(kept(&trip).jump_best, 9);
+    assert!(kept(&trip).album.has(Biome::Snow));
+    trip.app
+        .jot("play", "trampoline_best", Variant::Int(12), "");
+    trip.app.leave();
+    assert_eq!(kept(&trip).jump_best, 12);
+
+    // Профиль не читается — его не трогаем, а игроку говорим.
+    let mut trip = slow("keep-jots-broken");
+    let settings = trip.app.worlds.join("settings.cfg");
+    fs::write(&settings, "[birds\n").unwrap();
+    trip.app.jot("birds", "snow", true.into(), sorry);
+    trip.live(0.05);
+    release(&mut trip);
+    assert!(trip.said(sorry) && !trip.app.clerk.is_busy());
+    assert_eq!(fs::read_to_string(settings).unwrap(), "[birds\n");
 }
 
 /// Обычный мир, вещь под курсором, глава и мир с друзьями: в файле ровно то, что записала бы сама игра.

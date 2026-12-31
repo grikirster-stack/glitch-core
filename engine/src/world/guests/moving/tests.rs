@@ -7,7 +7,7 @@ use crate::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        FairAct, Guest, GuestStory, Player, WorldFile,
+        FairAct, Guest, GuestStory, Park, Player, WorldFile,
     },
     worldgen::Cell,
 };
@@ -387,6 +387,42 @@ fn a_world_comes_home_with_everything_its_owner_got() {
     enter(&mut own, MURA, "Мурка");
     assert_eq!(own.bag.slots[3], Stack::new(Item::IRON_ORE, 4));
     assert_eq!(owner(&own, 6), Some(MURA));
+}
+
+/// На сервере со всеми краями хозяйка улетела в Снег и вышла там, а файл забрали домой. Рюкзак лежал в Снегу — и второго
+/// там не осталось.
+#[test]
+fn a_cat_who_stayed_in_another_land_comes_home_too() {
+    let mut home = moved();
+    home.join_universe();
+    enter(&mut home, MURA, "Мурка");
+    let mut snow = home.open_land(Biome::Snow, None).unwrap();
+    enter(&mut snow, MURA, "Мурка");
+    snow.bag.slots.fill(Stack::EMPTY);
+    snow.bag.slots[4] = Stack::new(Item::SAND, 7);
+    snow.hero.position = snow.spawn.offset(96., 0.);
+    snow.part(MURA);
+    home.part(MURA);
+    home.forget_twin(MURA, Biome::Snow.into());
+    let mut file = home.save();
+    let park = Park {
+        id: Biome::Snow.id().into(),
+        file: encode(&snow.save()),
+        left: NOW,
+    };
+    Park::stow([park], &mut file);
+
+    let mut own = GameWorld::open(decode(&encode(&file)).unwrap(), PLAYER).unwrap();
+    assert!(own.settle_home(MURA));
+    assert_eq!(own.bag.slots[4], Stack::new(Item::SAND, 7));
+    assert_eq!(own.bag.count_of(Item::COPPER_ORE), 0);
+    assert_eq!((own.uid, owner(&own, 3)), (0, Some(0)));
+    let away = own.hero.position.distance_to(own.spawn);
+    assert!(away < 32., "она у лагеря, а не на том же месте чужого края");
+    assert_eq!(own.waiting_cats(), [ANYA]);
+    let parks = own.take_parks();
+    let snow = GameWorld::open(decode(&parks[0].file).unwrap(), PLAYER);
+    assert_eq!(snow.unwrap().waiting_cats(), []);
 }
 
 /// Хозяйка не вошла, а мир забрали домой.
