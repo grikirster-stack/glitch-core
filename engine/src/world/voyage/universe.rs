@@ -20,13 +20,15 @@ use crate::{
     legacy_save::Error,
     state::State,
     terrain::Biome,
-    world::{afar::Stars, clock::elapsed, save, Diary, Memo, Purse, StoryStep},
+    world::{
+        afar::Stars, clock::elapsed, guests::moving::Settler, save, Diary, Memo, Purse, StoryStep,
+    },
 };
 use alloc::{format, string::String, vec::Vec};
 use core::mem::take;
 
 /// Разделы файла, где ждут края, из которых улетели: имя края — его файл и когда тот записан, секунды Unix.
-pub(super) const PARKS: &str = "parks";
+pub(in crate::world) const PARKS: &str = "parks";
 pub(super) const PARKED: &str = "parked";
 /// Столько секунд прилетевшего никто не ранит.
 const LANDS: f64 = 3.0;
@@ -82,6 +84,8 @@ pub struct Common {
     heard: u8,
     plans: ItemSet,
     stars: Stars,
+    /// Чья это игра, если она переехала на сервер из дома.
+    host: Option<Settler>,
 }
 
 impl Common {
@@ -100,6 +104,7 @@ impl Common {
             self.plans.insert(plan);
         }
         self.stars.absorb(&other.stars);
+        Settler::settle(&mut self.host, &other.host);
     }
 
     /// Не знает ли этот край чего-нибудь из общего.
@@ -181,6 +186,7 @@ impl GameWorld {
         land.title.clone_from(&self.title);
         land.keep_farm_term(self);
         land.take_purse(Purse::default(), 0);
+        land.follow_settler(&self.settler());
         land.open_to_guests(self.talk.mode);
         land.join_universe();
         land.keep_time(self);
@@ -216,6 +222,7 @@ impl GameWorld {
             heard: self.rainbow.heard,
             plans: self.team.blueprints,
             stars: self.known_stars(),
+            host: self.settler(),
         }
     }
 
@@ -230,6 +237,7 @@ impl GameWorld {
             signals,
             heard,
             plans,
+            host,
             ..
         } = mine;
         self.voyage.visited = visited;
@@ -239,6 +247,7 @@ impl GameWorld {
         let plans: Vec<Item> = plans.iter().collect();
         plans.into_iter().for_each(|plan| self.learn_plan(plan));
         self.follow_stars(&all.stars);
+        self.follow_settler(&host);
     }
 
     /// Этот котик сейчас играет в другом краю: двор его здесь не заброшен.

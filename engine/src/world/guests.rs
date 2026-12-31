@@ -3,6 +3,7 @@
 //! книги он приносит с собой.
 
 pub(super) mod home;
+pub(super) mod moving;
 pub(super) mod story;
 
 use super::{
@@ -72,13 +73,21 @@ impl GameWorld {
     }
 
     /// Друг пришёл. Возвращает его место. Кто здесь уже бывал, получает своего котика, а новичок встаёт у
-    /// лагеря с тем же набором, с каким начинают игру.
+    /// лагеря с тем же набором, с каким начинают игру. Первый новичок в мире, который приехал из игры, — [хозяин](moving).
     pub fn join(&mut self, guest: Guest) -> usize {
         if let Some(who) = self.seat_of(guest.uid) {
             return who;
         }
         let (who, known) = self.seat(guest);
-        self.as_cat(who, |world| world.step_in(known));
+        let is_known = known.is_some();
+        let known = known.or_else(|| self.move_in(who));
+        let is_host = !is_known && known.is_some();
+        self.as_cat(who, |world| {
+            world.step_in(known);
+            if is_host {
+                world.greet_settler();
+            }
+        });
         // Пока мир спал, проверить сроки было некому.
         self.sweep_farms();
         who

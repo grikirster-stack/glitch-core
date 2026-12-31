@@ -62,6 +62,8 @@ pub enum News {
     Opened(Envelope),
     /// Хозяин не вернулся в срок, и его хозяйство стало общим: как его зовут и сколько в нём построек.
     Freed(String, i64),
+    /// Мир приехал из игры, и вошёл его хозяин: рюкзак и двор из файла теперь за ним.
+    Settled(String),
     /// Что случилось в краях вселенной, словами для журнала.
     Universe(String),
 }
@@ -262,6 +264,7 @@ impl Hall {
         self.note_crossings(number, &turn.crossings, unix, news);
         let world = &mut self.rooms[number].world;
         let mut said = Vec::new();
+        let is_awaited = world.keeps_settler();
         for (who, command, outcome) in world.take_turn(turn) {
             if let (Command::Say(words), Outcome::Heard(Some(text))) = (command, outcome) {
                 let is_phrase = matches!(words, Words::Phrase(_));
@@ -275,6 +278,10 @@ impl Hall {
                     n: 0,
                 });
             }
+        }
+        if is_awaited && !world.keeps_settler() {
+            news.push(News::Settled(world.settler_nick().into()));
+            self.show_lobby();
         }
         said.into_iter().for_each(|said| self.remember(said));
         self.watch_guests(number);

@@ -463,6 +463,7 @@ impl GameWorld {
         }
         self.rest.set("player", old.rest.take("player"));
         self.carry_parked(old);
+        self.follow_settler(&old.settler());
         self.diary = take(&mut old.diary);
         let told = old.rest.get("voyage");
         let told = told.is_some_and(|voyage| voyage.flag("intro_done", false));

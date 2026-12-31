@@ -4,7 +4,7 @@
 use mur_glitch_core::{
     skills::Skills,
     terrain::Lands,
-    world::{GameWorld, Guest, Input, Player, Purse, Sower},
+    world::{GameWorld, Guest, Input, Player, Purse, Sower, PROBE},
 };
 use mur_glitch_net::{End, Next, Refusal, Status, Udp, Visit, Wire};
 use std::{
@@ -16,8 +16,6 @@ use std::{
 const STEP: Duration = Duration::from_nanos(1_000_000_000 / 60);
 /// Миры сверяются раз в десять секунд игры, и ещё две — на ответ.
 const TURNS: u32 = 12 * 60;
-/// Номер профиля всегда один: сколько ни пробуй, котик в мире останется один и тот же.
-const UID: i64 = 24_642;
 
 /// Чем кончилась проба, в которой гостя пустили.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -38,7 +36,8 @@ pub struct Trial {
 impl Trial {
     pub fn new(wire: Box<dyn Wire>, server: SocketAddr) -> Self {
         let me = Guest {
-            uid: UID,
+            // Номер всегда один: сколько ни пробуй, котик в мире останется тот же.
+            uid: PROBE,
             player: Player {
                 hotbar: 10,
                 skills: Skills(0),
@@ -86,7 +85,7 @@ impl Trial {
                 return Some(Err("мир пришёл, но не открылся"));
             };
             self.visit.played(world);
-            if let Some(seat) = world.seat_of(UID) {
+            if let Some(seat) = world.seat_of(PROBE) {
                 world.pass_turn(seat);
             }
         }
