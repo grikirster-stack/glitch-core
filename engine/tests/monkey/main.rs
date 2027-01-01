@@ -17,7 +17,7 @@ use mur_glitch_core::{
     clockwork::Cmd,
     craft::Line,
     daily::Date,
-    echo::song::{Shape, Song, SCALE},
+    echo::song::{Promise, Shape, Song, SCALE},
     fair::Lane,
     godot::Variant,
     hero::Keys,
@@ -32,9 +32,10 @@ use mur_glitch_core::{
         work::Deal,
         Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, KnockStage,
         Memo, NeuronOp, Outcome, Player, Port, Purse, Record, RequestOp, ScreenOp, Sight, Slot,
-        Sower, Stop, Turn, STEP,
+        Sower, StarPhase, Stop, Turn, STEP,
     },
     worldgen::Cell,
+    yard::bell_center as yard_bell,
 };
 use std::collections::BTreeMap;
 use yard::{furnish, is_replay, seeds, setting, Dice, Tale, RELICS};
@@ -659,6 +660,35 @@ impl Monkey {
         }
         assert!(host.is_cradle(), "котолёт сел");
         let head = format!("MONKEY_SEED={seed}, новый мир, сид дома {land}");
+        Self::begin(host, dice, head)
+    }
+
+    /// Дом после первого вечера в новом мире: темнеет, и на стук отзывается котёнок, а звезда где-то ждёт своего.
+    fn after_the_evening(seed: u64) -> Self {
+        let mut dice = Dice(seed);
+        let (land, player) = (i64::from(dice.roll(1 << 30)), player(&mut dice));
+        let mut host = GameWorld::new(land, Biome::Meadow, player);
+        host.give_kit();
+        host.sower.nick = "Барсик".into();
+        host.knock.stage = KnockStage::Done;
+        host.echo.song = whole_song();
+        let song = &mut host.echo.song;
+        (song.visited, song.homes) = (true, 1 + dice.roll(3) as u8);
+        song.promise = dice.pick(&[Promise::Given, Promise::Kept]);
+        let phases = [
+            StarPhase::Quiet,
+            StarPhase::Calls,
+            StarPhase::Hears,
+            StarPhase::Named,
+        ];
+        host.afar.phase = dice.pick(&phases);
+        // От вечера к вечеру не дожить: прогон короткий, поэтому он весь ночной.
+        (host.clock.day, host.clock.time) = (2, 0.63 + f64::from(dice.roll(20)) / 100.0);
+        if !dice.once_in(4) {
+            let bell = yard_bell(host.land.camp);
+            host.hero.teleport(bell.offset(f64::from(dice.between(-30, 30)), -4.0));
+        }
+        let head = format!("MONKEY_SEED={seed}, вечер дома, сид мира {land}");
         Self::begin(host, dice, head)
     }
 
@@ -1297,6 +1327,15 @@ fn new_world() {
     let often = if is_replay() { 1 } else { 50 };
     for seed in seeds(8, 9) {
         Monkey::in_new_world(seed.into()).live(setting("MONKEY_STEPS", 300), often);
+    }
+}
+
+/// Вечер дома: стучат в колокольчик, зовут звезду и бегают за огоньком.
+#[test]
+fn evening_at_home() {
+    let often = if is_replay() { 1 } else { 50 };
+    for seed in seeds(9, 10) {
+        Monkey::after_the_evening(seed.into()).live(setting("MONKEY_STEPS", 300), often);
     }
 }
 
