@@ -123,8 +123,8 @@ impl GameWorld {
     }
 }
 
-/// Роща и всё, что выросло вокруг неё, в том порядке, в каком давали имена.
-fn far_choir(song: &Song) -> Choir {
+/// Роща и всё, что выросло вокруг неё, в том порядке, в каком давали имена. Имён нет — и петь некого.
+pub fn far_choir(song: &Song) -> Choir {
     let grove = (Shape::Grove, song.tune(song.color));
     let words = song
         .words

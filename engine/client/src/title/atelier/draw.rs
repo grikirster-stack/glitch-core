@@ -207,7 +207,7 @@ impl Editor {
 
         panel(c, (478, 58, 138, 204), BORDER, NIGHT);
         c.rect(509, 188, 78, 3, INK);
-        portrait::cat(c, (548, 136), profile, tick);
+        portrait::cat(c, (548, 136), profile, tick, false);
         centered(c, 548, 202, 1, lang.text("Наряд"), LIGHT);
         let outfits = self.state.outfits();
         for i in 0..outfits {
