@@ -7,8 +7,8 @@ use crate::{
     catalog::Rgba,
     echo::{
         horizon::{Lit, Panorama},
+        note,
         song::{Shape, Song, Word},
-        tone,
     },
     math::{floor, smooth},
     world::GameWorld,
@@ -21,12 +21,7 @@ const RIGHT: f32 = 0.72;
 /// Свет, который заливает поющий островок, и огонёк в его глазках.
 const SHINE: Rgba = Rgba::rgb(1., 0.97, 0.83);
 const SPARK: Rgba = Rgba::rgb(1., 0.96, 0.65);
-/// Нотка, контур вокруг неё, на сколько точек она взлетает и насколько каждая вторая — в стороне.
-const NOTE: [&str; 9] = [
-    "...##..", "...###.", "...#.##", "...#..#", "...#...", "...#...", "####...", "####...",
-    ".##....",
-];
-const INK: Rgba = Rgba::opaque(0x3e3157);
+/// На сколько точек взлетает нотка и насколько каждая вторая — в стороне.
 const RISE: f32 = 16.;
 const ASIDE: i32 = 6;
 
@@ -38,8 +33,8 @@ pub struct Grove {
     is_right: bool,
     /// Чей островок отзывается и насколько громко.
     echo: (Shape, f32),
-    /// Макушки мест и их цвета: оттуда взлетают нотки.
-    tops: Vec<(Shape, (i32, i32), Rgba)>,
+    /// Макушки мест и их голоса: оттуда взлетают нотки.
+    tops: Vec<(Shape, (i32, i32), u8)>,
     /// Нотки над теми, кого поёт музыка.
     notes: Vec<Lit>,
 }
@@ -72,7 +67,7 @@ impl Grove {
         let picture = Panorama::of(song)?;
         let words = song.words.iter().map(|word| (word.shape, word.color));
         let places = [(Shape::Grove, song.color)].into_iter().chain(words);
-        let top = |(shape, color)| Some((shape, picture.top_of(shape)?, tone(color)));
+        let top = |(shape, color)| Some((shape, picture.top_of(shape)?, color));
         Some(Self {
             color: song.color,
             words: song.words.clone(),
@@ -126,20 +121,20 @@ impl Grove {
             let away = |at: i32, size: i32| floor(((at - size / 2) as f32 * scale).into());
             [center[0] + away(x, wide), center[1] + away(y, tall)]
         };
-        for note in &self.notes {
-            let Some(&(_, top, color)) = self.tops.iter().find(|top| top.0 == note.shape) else {
+        for lit in &self.notes {
+            let Some(&(_, top, voice)) = self.tops.iter().find(|top| top.0 == lit.shape) else {
                 continue;
             };
             let [x, y] = on_screen(top);
-            let left = note.left as f32;
-            let aside = [-ASIDE, ASIDE][note.syllable % 2];
-            let y = y - NOTE.len() as i32 - floor(((1. - left) * RISE).into());
-            let mut dot = |x: i32, y: i32, ink: Rgba, share: f32| {
+            let left = lit.left as f32;
+            let x = x + [-ASIDE, ASIDE][lit.syllable % 2] - note::SIZE.0 / 2;
+            let y = y - note::SIZE.1 - floor(((1. - left) * RISE).into());
+            note::draw(voice, (2. * left).min(1.), &mut |dx, dy, ink, share| {
+                let (x, y) = (x + dx, y + dy);
                 if (0..width).contains(&x) && (0..rows).contains(&y) {
                     over(&mut pixels[(y * width + x) as usize], ink, share);
                 }
-            };
-            draw_note((x + aside - 3, y), color, (2. * left).min(1.), &mut dot);
+            });
         }
     }
 
@@ -154,33 +149,5 @@ impl Grove {
         }
         let lit = ink.lerp(SHINE, (0.48 * pulse).into());
         Some((lit, alpha * (0.86 + 0.14 * pulse)))
-    }
-}
-
-/// Нотка с тёмным контуром: её видно и днём, и ночью.
-fn draw_note(
-    (left, top): (i32, i32),
-    color: Rgba,
-    share: f32,
-    dot: &mut dyn FnMut(i32, i32, Rgba, f32),
-) {
-    let is_drawn = |x: i32, y: i32| {
-        let row = usize::try_from(y).ok().and_then(|y| NOTE.get(y));
-        let cell = usize::try_from(x).ok().and_then(|x| row?.as_bytes().get(x));
-        cell == Some(&b'#')
-    };
-    let light = color.lerp(SPARK, 0.45);
-    for y in -1..=NOTE.len() as i32 {
-        for x in -1..=NOTE[0].len() as i32 {
-            if is_drawn(x, y) {
-                dot(left + x, top + y, light, share);
-            } else if is_drawn(x - 1, y)
-                || is_drawn(x + 1, y)
-                || is_drawn(x, y - 1)
-                || is_drawn(x, y + 1)
-            {
-                dot(left + x, top + y, INK, 0.7 * share);
-            }
-        }
     }
 }

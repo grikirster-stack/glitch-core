@@ -4,6 +4,7 @@ mod about;
 mod atelier;
 mod chapters;
 mod daily;
+mod hum;
 #[cfg(test)]
 mod languages;
 mod lobby;
@@ -239,6 +240,8 @@ pub(crate) struct Menu {
     update: Option<update::Page>,
     /// Котик, который просыпается, пока идёт мир друга или новая версия.
     waiting: Waiting,
+    /// Песня, которую котик напевает: она складывается из имён, что дал игрок.
+    hum: hum::Hum,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
@@ -258,6 +261,11 @@ impl Menu {
         let turn = (self.elapsed / LINE) as usize % count;
         lines.skip(turn).copied().next().unwrap()
     }
+    /// Игрок в мире, и песню там ведёт сам мир. Вернётся — котик начнёт заново.
+    pub fn rest(&mut self) {
+        self.hum = Default::default();
+    }
+
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
@@ -668,6 +676,7 @@ impl App {
             settings: None,
             update: None,
             waiting: Waiting::default(),
+            hum: Default::default(),
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -1130,6 +1139,11 @@ impl App {
         self.check_midnight();
         let menu = self.menu.as_mut().unwrap();
         menu.advance(ms);
+        let is_musical = self.profile.music && self.profile.sound > 0;
+        let seconds = f64::from(ms.min(250)) / 1000.;
+        if let Some(notes) = menu.hum.step(seconds, &self.profile.grove, is_musical) {
+            self.voice.sing(notes);
+        }
         if self.updates.advance(ms) {
             self.launch_update();
         }
@@ -1452,6 +1466,8 @@ impl App {
         }
         let look = Look(self.profile.look);
         portrait::cat(c, (213, 128), &self.profile, tick);
+        menu.hum
+            .draw(c, self.calm_at_start || self.profile.less_glitch);
         c.label(325, 87, 1, lang.text("Как тебя зовут?"), MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {
