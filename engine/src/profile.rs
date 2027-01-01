@@ -16,6 +16,7 @@ use crate::{
     dna::{self, Patch},
     echo::song::Song,
     godot::{ConfigFile, Variant},
+    keeper::Charter,
     keymap::Keymap,
     passport::Passport,
     scheme::{self, Scheme},
@@ -252,6 +253,10 @@ impl Profile {
             let list = config.get(section, key).and_then(Variant::as_dictionary);
             let list = list.map_or(&[][..], |list| &list.0).iter();
             let known = list.filter_map(|(uid, nick)| match (uid, nick) {
+                // Не слушать можно и соседа мира, а его номер и должен быть меньше нуля.
+                (&Variant::Int(uid), Variant::String(nick)) if Charter::is_ear(uid) => {
+                    Some((uid, nick.clone()))
+                }
                 (Variant::Int(uid), Variant::String(nick)) => Some((plain_uid(*uid), nick.clone())),
                 _ => None,
             });

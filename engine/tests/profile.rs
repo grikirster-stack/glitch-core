@@ -104,6 +104,11 @@ fn a_number_below_zero_loses_its_sign() {
         let pushok = [(uid, "Пушок".to_string())].into();
         assert_eq!((&profile.muted, &profile.hidden), (&pushok, &pushok));
     }
+    // А сосед мира живёт под своим номером: он и должен быть меньше нуля.
+    for resident in [-1, -5, -4_294_967_296] {
+        let muted = read(&resident.to_string()).muted;
+        assert_eq!(muted.into_keys().collect::<Vec<_>>(), [resident]);
+    }
 }
 
 /// Чужие рисунки: все сразу и по одному. Игра на Godot помнит котика по метке сервера, а не по номеру.
