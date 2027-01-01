@@ -6,8 +6,10 @@
 mod base;
 mod guide;
 mod journal;
+mod mine;
 
 pub(super) use guide::Picture;
+pub(crate) use mine::{DEPTH as SHAFT_DEPTH, WIDE as HALL_WIDE};
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
 
@@ -166,6 +168,9 @@ pub struct Mission {
     /// Горелки почты уже горят.
     kindled: bool,
     check: f64,
+    /// Шестая глава: как скоро снизу снова постучат, сколько секунд ищут, где это, и сколько раз стенка уже
+    /// повторила за котиком.
+    mine: mine::Vigil,
     /// На какой секунде мира глава началась и за сколько её прошли.
     pub(super) began: f64,
     pub took: Option<f64>,
@@ -197,6 +202,7 @@ impl Mission {
             stairs: Vec::new(),
             kindled: false,
             check: 0.0,
+            mine: mine::Vigil::default(),
             began: 0.0,
             took: None,
             warning: None,
@@ -260,7 +266,10 @@ impl Mission {
         match station {
             Arcs | Fuel | Land | Defend | Home => true,
             Eaves | Workshop | Forge | Receive => self.chapter == Chapter::Radio,
-            _ => false,
+            _ => {
+                let spot = self.chapter.book().spot(station);
+                spot.is_some_and(|spot| spot.device == Device::Bare)
+            }
         }
     }
 
@@ -375,7 +384,7 @@ impl Mission {
 
 /// Как выглядит котик, который ждёт у этой станции: один и тот же у метки, в окне и в пути.
 pub fn look_of(station: Station) -> Option<Look> {
-    let look = match station {
+    let look = match station.actor() {
         Station::Table => NPCS[ELDER].look,
         Station::Ryzh => NPCS[SMITH].look,
         Station::Ember => NPCS[SCOUT].look,
@@ -390,7 +399,7 @@ pub fn look_of(station: Station) -> Option<Look> {
 
 /// Как его зовут.
 pub fn name_of(station: Station) -> Option<&'static str> {
-    Some(match station {
+    Some(match station.actor() {
         Station::Table => NPCS[ELDER].name,
         Station::Ryzh => NPCS[SMITH].name,
         Station::Ember => "Уголёк",
@@ -404,7 +413,7 @@ impl GameWorld {
     /// Начать главу. `again` — её уже проходили.
     pub fn begin_chapter(chapter: Chapter, player: Player, cargo: Cargo, again: bool) -> Self {
         let land = match chapter {
-            Chapter::Snow => World::story(Biome::Snow.seed(SEED), Biome::Snow),
+            Chapter::Snow | Chapter::Mine => World::story(Biome::Snow.seed(SEED), Biome::Snow),
             _ => World::story(SEED, Biome::Meadow),
         };
         let mut world = Self::start(land, player);
@@ -525,6 +534,7 @@ impl GameWorld {
             Chapter::Radio => self.tend_radio(),
             Chapter::Launch => self.tend_fort(),
             Chapter::Snow => self.grow_stairs(),
+            Chapter::Mine => self.tend_mine(),
             Chapter::Postcard | Chapter::Cargo => {}
         }
         self.lead_party();
@@ -1025,6 +1035,8 @@ impl GameWorld {
             Station::Bridge | Station::Gate => self.span(0..2, station == Station::Gate),
             Station::Cross1 => self.span(0..1, below),
             Station::Cross2 => self.span(1..2, below),
+            Station::Lid => self.open_shaft(),
+            Station::Wick => self.light_wick(),
             Station::Hull => {
                 let hull = self
                     .mission

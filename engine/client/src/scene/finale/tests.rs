@@ -86,7 +86,7 @@ fn a_win_is_written_at_once_and_leads_on() {
     // Другой запуск игры узнаёт об этом с диска.
     let profile = crate::worlds::profile(&own, None);
     assert!(profile.has_passed(Chapter::Cargo));
-    assert_eq!(profile.laurels(), [0, 0, 2, 0, 0]);
+    assert_eq!(profile.laurels(), [0, 0, 2, 0, 0, 0]);
     assert_eq!(profile.cargo, Cargo::Light);
     assert_eq!(crate::worlds::purse(&own, &profile).fish, Some(10));
 

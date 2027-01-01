@@ -171,6 +171,7 @@ pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{
     look_of, name_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
 };
+pub(crate) use mission::{HALL_WIDE, SHAFT_DEPTH};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
@@ -1587,6 +1588,8 @@ impl GameWorld {
         let yards = self.yards();
         let yard = |x, y| yards.owner(Cell { x, y }).is_some();
         let (shut, waters, lakes) = (self.shut_ponds(), &self.waters, &self.land.lakes);
+        let mission = self.mission.as_ref();
+        let is_rock = |x, y| mission.is_some_and(|mission| mission.is_rock(x, y));
         let mut land = Land {
             workshop: self.is_workshop(),
             free: self.builds_freely(),
@@ -1595,7 +1598,7 @@ impl GameWorld {
             sheath: &mut self.backs,
             built: &|x, y| building(x, y).is_some(),
             turns: &|x, y| building(x, y).is_some_and(Building::turns),
-            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y),
+            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y) || is_rock(x, y),
             yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),

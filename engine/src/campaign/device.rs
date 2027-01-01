@@ -45,6 +45,8 @@ pub enum Device {
     DeckFar,
     Tunnel,
     TunnelFar,
+    /// Прибора нет: дело делают в самом мире.
+    Bare,
 }
 
 /// Что стоит на приборе.

@@ -209,12 +209,13 @@ impl Mission {
     pub fn outro(&self) -> String {
         let outro = self.chapter.book().outro;
         let load = match self.cargo {
-            _ if self.chapter < Chapter::Cargo => "",
+            _ if self.chapter < Chapter::Cargo || self.chapter == Chapter::Mine => "",
             Cargo::Bridge => " Твой третий ящик — складной мост.",
             Cargo::Light => " Твой третий ящик — фонари.",
         };
         let answer = match self.chapter {
             Chapter::Snow => "\nТс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?",
+            Chapter::Mine => "\nЗазвенит сам — значит, снизу опять зовут. Отзовись!",
             _ => "",
         };
         format!("{outro}{load}{answer}")
@@ -238,6 +239,10 @@ impl GameWorld {
             [Home] if mission.has(Home) => (CREW, CREW),
             [Home] => (mission.party_at_home() as i32, CREW),
             [Defend] => flag(mission.has(Defend) || self.is_fortified()),
+            &[station] => {
+                let counted = self.mine_progress(mission, station);
+                counted.unwrap_or_else(|| flag(mission.is_done(task)))
+            }
             _ => flag(mission.is_done(task)),
         }
     }
@@ -280,6 +285,9 @@ impl GameWorld {
     /// Куда ведёт стрелка: к станции, а если её черёд не пришёл — к тому, что нужно раньше.
     fn arrow_to(&self, mission: &Mission, task: &[Station]) -> Option<Vec2> {
         let here = self.hero.position;
+        if mission.chapter == Chapter::Mine {
+            return self.mine_arrow(mission, task[0]);
+        }
         if task == [Home] {
             let home = mission.place(Home)?;
             let is_late =
@@ -419,6 +427,7 @@ impl GameWorld {
                 }
             }
             (Chapter::Radio, 1) => return self.mirror_hint(mission).map(Into::into),
+            (Chapter::Mine, _) => self.mine_hint(mission)?,
             _ => return None,
         };
         Some(words.into())
@@ -488,6 +497,9 @@ impl GameWorld {
                 walls.find(|&item| self.bag.count_of(item) > 0)
             }
             [Arcs] => self.arc_fuel(),
+            [Rope] => Some(Item::CABLE),
+            [Cage] => Some(Item::GONDOLA),
+            [Torch] => Some(Item::FLASHLIGHT),
             _ => None,
         }
     }
@@ -538,6 +550,17 @@ impl GameWorld {
             Ember => Item::EMBER,
             Home => Item::CAT_BED,
             Stair | Ridge | Beacon => Item::PHAROS,
+            Wake => Item::CAT_BED,
+            Hark => Item::SIREN,
+            Drift => Item::SNOW,
+            Lid => Item::PYLON,
+            Rope => Item::CABLE,
+            Cage | Depth | Rise => Item::GONDOLA,
+            Torch => Item::FLASHLIGHT,
+            Wick => Item::EMBER,
+            Rubble => Item::STONE,
+            Wall => Item::LIGHT_BUD,
+            Bell => Item::GARLAND,
             Ryzh => return None,
         };
         Some(Picture::Thing(item))

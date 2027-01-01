@@ -164,7 +164,7 @@ impl Profile {
     }
 
     /// Лучший результат каждой главы.
-    pub fn laurels(&self) -> [u8; 5] {
+    pub fn laurels(&self) -> [u8; Chapter::ALL.len()] {
         Chapter::ALL.map(|chapter| {
             let mut known = self.stars.iter().filter(|(id, _)| id == chapter.id());
             known.next().map_or(0, |&(_, stars)| stars)
