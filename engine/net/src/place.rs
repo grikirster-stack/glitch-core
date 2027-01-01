@@ -2,9 +2,14 @@
 
 use crate::PORT;
 use std::{
-    net::{Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs},
-    sync::mpsc::{channel, Receiver, TryRecvError},
+    collections::BTreeMap,
+    net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs},
+    sync::{
+        mpsc::{channel, Receiver, TryRecvError},
+        Mutex, PoisonError,
+    },
     thread::spawn,
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +57,41 @@ impl Place {
     }
 }
 
+/// Адреса, которые уже узнали, и когда. Имя туннеля живёт в сети считаные секунды, и узнавать его приходится снова и снова, а
+/// сервер имён отвечает не каждый раз. Мир от этого никуда не делся: он там же, где был.
+type Known = BTreeMap<String, (IpAddr, Instant)>;
+static KNOWN: Mutex<Known> = Mutex::new(BTreeMap::new());
+/// Столько верим адресу, не переспрашивая.
+const FRESH: Duration = Duration::from_secs(5 * 60);
+/// Столько раз спрашиваем о незнакомом имени, прежде чем сказать, что такого нет.
+const TRIES: usize = 3;
+
+/// Узнать адрес: свежий помним, давний переспросим, а не ответили — он и сгодится.
+fn seek(
+    name: &str,
+    known: &Mutex<Known>,
+    now: Instant,
+    mut ask: impl FnMut(&str) -> Option<IpAddr>,
+) -> Option<IpAddr> {
+    let lock = || known.lock().unwrap_or_else(PoisonError::into_inner);
+    let old = lock().get(name).copied();
+    if let Some((at, _)) = old.filter(|(_, when)| now.duration_since(*when) < FRESH) {
+        return Some(at);
+    }
+    let tries = if old.is_some() { 1 } else { TRIES };
+    let found = (0..tries).find_map(|_| ask(name));
+    if let Some(at) = found {
+        lock().insert(name.to_owned(), (at, now));
+    }
+    found.or(old.map(|(at, _)| at))
+}
+
+/// Спросить систему. Сервер слушает только IPv4.
+fn ask_system(name: &str) -> Option<IpAddr> {
+    let found = (name, PORT).to_socket_addrs().ok()?;
+    found.map(|at| at.ip()).find(IpAddr::is_ipv4)
+}
+
 /// Вопрос «какой адрес у этого имени?». Ответ идёт и по нескольку секунд, поэтому ждёт его отдельный поток.
 pub struct Lookup(Receiver<Option<SocketAddr>>);
 
@@ -59,9 +99,9 @@ impl Lookup {
     pub fn new(name: String, port: u16) -> Self {
         let (tell, answer) = channel();
         spawn(move || {
-            let found = (name.as_str(), port).to_socket_addrs().ok();
+            let found = seek(&name, &KNOWN, Instant::now(), ask_system);
             // Ответа могли уже и не ждать.
-            let _ = tell.send(found.and_then(|mut found| found.find(SocketAddr::is_ipv4)));
+            let _ = tell.send(found.map(|at| (at, port).into()));
         });
         Self(answer)
     }
@@ -112,6 +152,38 @@ mod tests {
         let letter = "Привет. Мой мир: mur.example:24663, заходи!";
         assert_eq!(Place::find(letter).as_deref(), Some("mur.example:24663"));
         assert_eq!(Place::find("просто слова. И ещё."), None);
+    }
+
+    /// Сервер имён отвечает не каждый раз, а знакомый мир от этого не пропадает.
+    #[test]
+    fn a_known_world_is_found_even_when_the_name_server_is_silent() {
+        let (known, start) = (Mutex::new(Known::new()), Instant::now());
+        let later = |minutes: u64| start + Duration::from_secs(60 * minutes);
+        let (home, moved) = (IpAddr::from([1, 2, 3, 4]), IpAddr::from([5, 6, 7, 8]));
+        let asked = std::cell::Cell::new(0);
+        // Отвечает с такого раза.
+        let on = |turn: usize, at: IpAddr| {
+            asked.set(0);
+            let asked = &asked;
+            move |_: &str| {
+                asked.set(asked.get() + 1);
+                (asked.get() >= turn).then_some(at)
+            }
+        };
+        let never = usize::MAX;
+        assert_eq!(seek("mur", &known, start, on(never, home)), None);
+        assert_eq!(asked.get(), TRIES);
+        assert_eq!(seek("mur", &known, start, on(2, home)), Some(home));
+        assert_eq!(asked.get(), 2);
+        // Только что узнали — не спрашиваем, а другое имя спросим.
+        assert_eq!(seek("mur", &known, later(4), on(1, moved)), Some(home));
+        assert_eq!(asked.get(), 0);
+        assert_eq!(seek("glitch", &known, later(4), on(never, home)), None);
+        // Давно: переспросили, но сервер молчит — мир там же, где был. Ответил — мир мог и переехать.
+        assert_eq!(seek("mur", &known, later(9), on(never, moved)), Some(home));
+        assert_eq!(asked.get(), 1);
+        assert_eq!(seek("mur", &known, later(9), on(1, moved)), Some(moved));
+        assert_eq!(seek("mur", &known, later(10), on(never, home)), Some(moved));
     }
 
     #[test]
