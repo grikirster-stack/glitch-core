@@ -25,7 +25,7 @@ pub enum Pick {
 }
 
 /// Где голова номер `i` из стольких. Середины стоят по сетке мира, чтобы щелчок по клетке выбирал одну.
-fn place(i: usize, count: usize) -> Vec2 {
+pub(super) fn place(i: usize, count: usize) -> Vec2 {
     let x = (2 * i as i32 - count as i32 + 1) * 16;
     let down = if x.abs() > 60 { 6 } else { 0 };
     Vec2::new(x.into(), f64::from(down - 85))

@@ -7,7 +7,7 @@
 
 use super::{Part, Stage};
 use crate::{
-    afar::{tales::tale, Name},
+    afar::{tales::tale, Keepsake, Name},
     body::center,
     campaign::Chapter,
     echo::song::{title, Promise, Shape},
@@ -34,6 +34,8 @@ pub enum Moment {
     Bloom,
     /// Место за озером получило имя.
     Named(Shape),
+    /// Хор у озера спел слово на все миры, и в небе загорелась картинка, которой там ещё не было.
+    Luminara(Keepsake),
     /// Письмо из этого края сложено.
     Letter(u8),
     /// На сигнал отозвались все семеро и котёнок, а восьмым стал котик.
@@ -77,6 +79,10 @@ impl Moment {
                 let word = words.find(|word| word.shape == shape);
                 let name = word.map(|word| title(&word.notes)).unwrap_or_default();
                 format!("Новое имя: {} «{name}»", shape.name())
+            }
+            Self::Luminara(_) => {
+                let word = song.said.word.map(Name::title).unwrap_or_default();
+                format!("Моё слово на все миры: «{word}»")
             }
             Self::Letter(land) => letter_title(land).into(),
             Self::RollCall => "На перекличке нас восемь!".into(),
@@ -123,6 +129,12 @@ impl GameWorld {
         ];
         let words = song.words.iter().chain(&song.late);
         let names = words.map(|word| Moment::Named(word.shape));
+        // Картинку в небе снимают, когда она сложилась вся.
+        let fresh = self.sky_word().filter(|&(_, share)| share < 1.0);
+        let fresh = fresh.map(|(word, _)| word.keepsake());
+        let lit = Keepsake::ALL.into_iter();
+        let lit = lit.filter(|&what| song.said.has_seen(what) && fresh != Some(what));
+        let names = names.chain(lit.map(Moment::Luminara));
         let letters = (0..LETTER_COUNT).filter(|&land| self.diary.is_whole(land));
         let grows = [
             (Moment::RollCall, is_eight),

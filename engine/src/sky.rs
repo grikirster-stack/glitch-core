@@ -5,6 +5,7 @@ mod far;
 mod grove;
 mod paint;
 mod round;
+mod word;
 
 pub use far::Mask;
 use grove::Grove;
@@ -100,7 +101,7 @@ pub struct Sky {
     shades: [[[u32; 2]; 256]; 3],
     /// Роща за озером. `None` — имени у неё ещё нет.
     grove: Option<Grove>,
-    /// Звёзды, которые стучат, и нитка между ними, сверху вниз.
+    /// Звёзды, которые стучат, нитка между ними и картинка Луминары, сверху вниз.
     round: Vec<round::Dot>,
     /// Со звезды и из нового мира вместо луны видно Мурру — тот самый клубочек.
     murra: Option<Image>,
@@ -196,6 +197,9 @@ impl Sky {
         self.yard = evening.map_or(0., |cradle| (0.8 + 0.2 * sin(cradle.time * 1.1)) as f32);
         self.grove = Grove::of(world, own, sung, self.grove.take());
         self.round = round::dots(world, self.size, self.hour.phase);
+        self.round
+            .extend(word::dots(world, self.size, self.hour.phase));
+        self.round.sort_by_key(|dot| dot.1);
     }
 
     pub fn hour(&self) -> &Hour {

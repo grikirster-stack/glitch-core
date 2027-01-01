@@ -4,6 +4,7 @@
 //! часть начинается с [заглавия](heading), а важные минуты ложатся снимками в [альбом](album).
 
 mod album;
+mod choir;
 mod emblem;
 mod heading;
 mod page;
@@ -103,10 +104,12 @@ pub(super) enum Part {
     Clues,
     /// Слетать в новый мир, где растёт семечко.
     Cradle,
+    /// Сказать хору у озера одно слово.
+    Choir,
 }
 
 impl Part {
-    const COUNT: usize = 15;
+    const COUNT: usize = 16;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -171,6 +174,8 @@ impl GameWorld {
             self.answer_step()
         } else if is_answered && self.is_awake_below() {
             self.diary_step()
+        } else if let Some(step) = self.choir_step() {
+            Some(step)
         } else if self.hopes_for_knock() && !self.star_bell_waits() {
             self.promise_step()
         } else {
@@ -183,6 +188,10 @@ impl GameWorld {
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
         use Part::{Ask, Call, Clues, Cradle, Diary, Gift, Names, Paw, StarCall};
         let day = self.clock.day;
+        // Хор зовёт всего несколько вечеров, и тогда он раньше всех: праздником кончается история о голосах.
+        if let Some(step) = self.choir_step() {
+            return Some((Part::Choir, step));
+        }
         let meeting = self.meeting_step();
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
             return Some((Part::Meeting, step));
@@ -199,7 +208,7 @@ impl GameWorld {
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
-                Part::Meeting => return None, // Уже проверили до пролога и двора.
+                Part::Choir | Part::Meeting => return None, // Уже проверили до пролога и двора.
                 Call => (Call, self.answer_step()?),
                 Diary => (Diary, self.diary_step()?),
                 Ask => (Ask, self.ask_step()?),

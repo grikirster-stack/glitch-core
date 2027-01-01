@@ -533,8 +533,13 @@ impl GameWorld {
 
     /// Котёнок радуется тому, кто прилетел. А если он ждёт у своего рисунка, радуется за него мастер.
     pub(super) fn greet_from_cradle(&mut self) {
+        let is_new = self.cradle.as_ref().is_some_and(|cradle| cradle.is_new);
+        let secret = self.echo.song.said.secret.filter(|_| !is_new);
         let (who, line) = if self.kitten_isle().is_some() {
             (Host::Seat(own::MASTER), words::BUILDER.into())
+        } else if let Some(word) = secret {
+            let turn = self.next_turn(Host::Kitten) as usize;
+            (Host::Kitten, words::password(&word.title(), turn))
         } else {
             (Host::Kitten, self.kitten_line())
         };

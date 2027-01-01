@@ -28,12 +28,19 @@ const BRIGHT: f32 = 0.85;
 const HALO: (f32, f32) = (5., 11.);
 const RAYS: (f32, f32) = (2., 6.);
 
-struct Sketch {
-    dots: Vec<Dot>,
+pub(super) struct Sketch {
+    pub dots: Vec<Dot>,
     size: (i32, i32),
 }
 
 impl Sketch {
+    pub fn new(size: (i32, i32)) -> Self {
+        Self {
+            dots: Vec::new(),
+            size,
+        }
+    }
+
     fn dot(&mut self, x: i32, y: i32, color: Rgba, share: f32) {
         let (width, height) = self.size;
         if (0..width).contains(&x) && (0..height).contains(&y) && share > 0.01 {
@@ -42,17 +49,17 @@ impl Sketch {
     }
 
     /// Нитка в одну точку толщиной.
-    fn thread(&mut self, from: (i32, i32), to: (i32, i32), share: f32) {
+    pub fn thread(&mut self, from: (i32, i32), to: (i32, i32), color: Rgba, share: f32) {
         let (wide, tall) = (to.0 - from.0, to.1 - from.1);
         let steps = wide.abs().max(tall.abs()).max(1);
         for step in 1..steps {
             let at = |from: i32, way: i32| from + (way * step * 2 + steps).div_euclid(steps * 2);
-            self.dot(at(from.0, wide), at(from.1, tall), THREAD, share);
+            self.dot(at(from.0, wide), at(from.1, tall), color, share);
         }
     }
 
     /// Звезда крестиком в ореоле. `light` — насколько она сейчас вспыхнула.
-    fn star(&mut self, (x, y): (i32, i32), color: Rgba, share: f32, light: f32) {
+    pub fn star(&mut self, (x, y): (i32, i32), color: Rgba, share: f32, light: f32) {
         let halo = HALO.0 + HALO.1 * light;
         let reach = halo as i32;
         for down in -reach..=reach {
@@ -78,7 +85,7 @@ impl Sketch {
     }
 }
 
-/// Звёзды хоровода в кадре такого размера, сверху вниз. Днём их не видно.
+/// Звёзды хоровода в кадре такого размера. Днём их не видно.
 pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot> {
     let [_, dusk, night] = phase;
     let dark = night + 0.8 * dusk;
@@ -94,15 +101,12 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
         };
         (at(PLACE.0, size.0, right), at(PLACE.1, size.1, down))
     };
-    let mut sketch = Sketch {
-        dots: Vec::new(),
-        size,
-    };
+    let mut sketch = Sketch::new(size);
     for i in 1..friends.len() {
-        sketch.thread(place(i - 1), place(i), 0.6 * dark);
+        sketch.thread(place(i - 1), place(i), THREAD, 0.6 * dark);
     }
     if friends.len() == ROUND {
-        sketch.thread(place(ROUND - 1), place(0), 0.6 * dark);
+        sketch.thread(place(ROUND - 1), place(0), THREAD, 0.6 * dark);
     }
     for (i, name) in friends.iter().enumerate() {
         sketch.star(place(i), tone(name.notes()[0]), BRIGHT * dark, 0.);
@@ -120,6 +124,5 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
         let at = place(friends.len());
         sketch.star(at, color.unwrap_or(NAMELESS), share, light);
     }
-    sketch.dots.sort_by_key(|dot| dot.1);
     sketch.dots
 }

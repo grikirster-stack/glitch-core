@@ -51,7 +51,7 @@ impl Scene {
     }
 
     /// Головы тех, кто слушает: теней и заколдованных ниндзя. Мотыльков в стае много, и нотка у них одна на всех.
-    fn listeners(&self) -> impl Iterator<Item = Vec2> + '_ {
+    pub(super) fn listeners(&self) -> impl Iterator<Item = Vec2> + '_ {
         let phantoms = &self.world.phantoms;
         let leads = move |(i, shade): &(usize, &Phantom)| {
             let mut others = phantoms[..*i].iter();

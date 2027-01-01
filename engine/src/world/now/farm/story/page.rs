@@ -26,9 +26,14 @@ pub(super) const ROLL_CALL: &str = "Кто отзовётся?";
 /// Голосов за озером, писем семёрки и голосов у ядра — поровну.
 const SEVEN: usize = LETTER_COUNT as usize;
 
-const EVENING: &str = "Дождись вечера";
+pub(super) const EVENING: &str = "Дождись вечера";
 const HOME: &str = "Вернись в Мурград";
 const UP: &str = "Поднимись наверх";
+/// В этом краю нет озера.
+pub(super) const LAKE: [&str; 2] = [
+    "Поищи озеро в другом краю",
+    "Из озера тянется лапа, а здесь ей негде жить",
+];
 
 /// Глава истории на странице журнала.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +99,7 @@ impl GameWorld {
             Some(self.knock_act()),
             self.paw_act(),
             self.voices_act(),
+            self.choir_act(),
             self.letters_act(),
             self.roll_call_act(),
             self.meeting_act(),
@@ -199,10 +205,7 @@ impl GameWorld {
         match step {
             Some(step) => told(step),
             None if self.echo.shore.is_some() => grow(),
-            None => todo(
-                "Поищи озеро в другом краю",
-                "Из озера тянется лапа, а здесь ей негде жить",
-            ),
+            None => todo(LAKE[0], LAKE[1]),
         }
     }
 

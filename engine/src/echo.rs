@@ -7,6 +7,7 @@ pub mod choir;
 pub mod glint;
 mod guest;
 pub mod horizon;
+pub mod lumin;
 pub mod note;
 pub mod song;
 pub mod staff;
