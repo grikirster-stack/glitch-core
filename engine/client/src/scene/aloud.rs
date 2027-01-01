@@ -93,6 +93,8 @@ enum Who {
     Puppet(usize),
     Pal,
     Guest,
+    /// Котёнок, который отозвался на стук: говорит его огонёк.
+    Wisp,
     Host(Host),
     Villager(usize),
     Neighbour,
@@ -234,6 +236,11 @@ impl Scene {
         {
             if let Some(speech) = guest.speech() {
                 hear(Who::Guest, KITTEN, &speech.text, speech.age);
+            }
+        }
+        if let Some(wisp) = world.wisp().filter(|wisp| is_near(wisp.place(true))) {
+            if let Some(speech) = wisp.speech() {
+                hear(Who::Wisp, KITTEN, &speech.text, speech.age);
             }
         }
         let host = world.cradle.as_ref().and_then(|cradle| cradle.speech());

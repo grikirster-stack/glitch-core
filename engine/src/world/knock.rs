@@ -11,7 +11,11 @@
 //! из-под земли, а подарок ждёт там, где отвечали. Она летит с котиком ([`Knock::fly_along`]), и дома идёт
 //! дальше с того же места.
 //!
+//! А когда история рассказана до первого вечера в новом мире, вечером отвечает уже сам котёнок ([`wisp`]).
+//!
 //! Как стук звучит и выглядит — в [`crate::knock`], шаги карточки «Сейчас» — в [`super::now`].
+
+mod wisp;
 
 use super::{
     afar,
@@ -23,6 +27,7 @@ use crate::{
     campaign::Chapter,
     canvas::Canvas,
     catalog::{Item, Tile},
+    cradle::reply,
     godot::Variant,
     hero::Hero,
     inventory::Stack,
@@ -37,6 +42,8 @@ use crate::{
 };
 use alloc::{format, string::String, vec, vec::Vec};
 use core::mem::{replace, take};
+use wisp::Hopes;
+pub use wisp::Wisp;
 
 /// Столько вечеров зовут словами.
 const CALLS: i64 = 3;
@@ -274,6 +281,10 @@ pub struct Knock {
     /// Удары последнего шага.
     pub strikes: Vec<Hit>,
     witnesses: Vec<Witness>,
+    /// Котёнок из нового мира: зовут ли постучать ему, кто постучал и огонёк, который прилетел в ответ.
+    hopes: Hopes,
+    host: i64,
+    wisp: Option<Wisp>,
 }
 
 impl Knock {
@@ -305,6 +316,10 @@ impl Knock {
             told,
             told_before: told,
             witnesses: [host].into(),
+            hopes: Hopes {
+                times: number("hopes"),
+                ..Hopes::default()
+            },
             ..Self::default()
         }
     }
@@ -326,6 +341,8 @@ impl Knock {
         file.set_or_drop("boom", (boom != 0).then_some(boom));
         let place = self.place.map(|Cell { x, y }| Variant::Vector2i([x, y]));
         file.set_or_drop("place", place);
+        let hopes = self.hopes.times;
+        file.set_or_drop("hopes", (hopes != 0).then_some(hopes));
         game.set("knock", file);
     }
 
@@ -380,9 +397,20 @@ impl Knock {
         self.chime.as_ref().is_some_and(Chime::listens)
     }
 
-    /// Как ярко мигает звезда: от нуля до единицы.
+    /// Как ярко мигает звезда: от нуля до единицы. Вспышки огонька — не её.
     pub(super) fn star(&self) -> f64 {
-        self.chime.as_ref().map_or(0.0, Chime::star)
+        let chime = self.chime.as_ref();
+        chime
+            .filter(|chime| !chime.is_for_kitten())
+            .map_or(0.0, Chime::star)
+    }
+
+    /// Как ярко вспыхнул огонёк котёнка: на каждый удар, который он повторяет.
+    fn wisp_light(&self) -> f64 {
+        let chime = self.chime.as_ref();
+        chime
+            .filter(|chime| chime.is_for_kitten())
+            .map_or(0.0, Chime::star)
     }
 
     /// Звучит ли звон: колокольчика или снизу.
@@ -504,6 +532,7 @@ impl GameWorld {
             self.answer_booms(booms);
         }
         self.step_chime();
+        self.tend_wisp();
     }
 
     fn watch_evening(&mut self) {
@@ -515,6 +544,7 @@ impl GameWorld {
         if self.knock.stage == Stage::Gift && !has_bell {
             self.settle_gift();
         }
+        self.hope_for_knock();
         let day = self.clock.day;
         let is_singing = self.rainbow.concert.is_some() || self.new_year_at().is_some();
         let knock = &mut self.knock;
@@ -583,8 +613,13 @@ impl GameWorld {
         let knock = &mut self.knock;
         knock.rang = self.clock.day;
         if knock.stage > Stage::Called {
-            // История котёнка рассказана — теперь стучат звёзды, и звенит им колокольчик.
-            return if has_bell && self.hears_stars() {
+            // История котёнка рассказана — теперь стучат звёзды, и звенит им колокольчик. А обещал котёнок отозваться —
+            // это его вечер, и звезда подождёт до завтра.
+            return if self.hopes_for_knock() {
+                if has_bell {
+                    self.start_chime(Chime::greeting());
+                }
+            } else if has_bell && self.hears_stars() {
                 self.ring_from_afar();
             } else {
                 self.start_chime(call(true));
@@ -626,30 +661,31 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ЛАПОЙ ПО ЗЕМЛЕ
 
-    /// Ждут ли ответа: котёнок снизу или звезда.
+    /// Ждут ли стука: котёнок снизу, звезда или он же — из нового мира.
     fn awaits_answer(&self) -> bool {
-        self.knock.stage == Stage::Called || self.star_calls()
+        self.knock.stage == Stage::Called || self.star_calls() || self.hopes_for_knock()
     }
 
     /// Далеко от двора стучат прямо под котиком — значит, и лапу там услышат. Пока снизу ждут ответа, земля
     /// рядом с ним светится, а ответил — место остаётся до рассвета: повторят любой ритм. Со звездой так же.
     fn tend_spots(&mut self) {
         let (knock, day) = (&self.knock, self.clock.day);
-        let is_met = knock.stage == Stage::Answered || self.star_answered();
+        let is_met =
+            knock.stage == Stage::Answered || self.star_answered() || knock.hopes.day == day;
         let is_open = (self.awaits_answer() || is_met) && knock.rang == day;
         if !is_open || self.bell_only || !self.hears_knock() || !self.is_awake_below() {
             let witnesses = self.knock.witnesses.iter_mut();
             return witnesses.for_each(|witness| witness.spot = None);
         }
         // Словами зовут в те же вечера, что и колокольчик, один раз и когда зов отзвучал.
-        let is_star = self.star_calls();
-        let said = if is_star {
-            self.afar.said
+        let (said, words) = if self.hopes_for_knock() {
+            (day, reply::INVITES)
+        } else if self.star_calls() {
+            (self.afar.said, afar::INVITES)
         } else {
-            self.knock.said
+            (self.knock.said, INVITES)
         };
         let calls = self.awaits_answer() && said == day && !self.knock.is_calling();
-        let words = if is_star { afar::INVITES } else { INVITES };
         for who in 0..self.players() {
             let uid = self.uid_of(who);
             let old = self.knock.witness(uid).spot;
@@ -747,7 +783,7 @@ impl GameWorld {
             return self.take_light();
         }
         let caller = Caller::Paw(center((x, y)));
-        if self.star_calls() {
+        if self.star_calls() && !self.owes_reply() {
             return self.answer_star(caller);
         }
         let is_first = self.knock.stage == Stage::Called;
@@ -764,7 +800,9 @@ impl GameWorld {
             _ if self.gift_place().is_some() => "[E] — взять подарок снизу",
             _ if self.knock.listens() => MORE,
             _ if self.is_story() => "[E] — постучать по стенке",
+            _ if self.owes_reply() => "[E] — постучать котёнку",
             _ if self.awaits_answer() => "[E] — постучать в ответ",
+            _ if self.kitten_hears() => "[E] — постучать: котёнок отзовётся",
             _ => "[E] — постучать: снизу повторят",
         }
     }
@@ -781,6 +819,10 @@ impl GameWorld {
             match self.knock.stage {
                 _ if self.star_bell_waits() => {
                     self.hang_bell();
+                    return None;
+                }
+                _ if self.owes_reply() => {
+                    self.ring_back(false);
                     return None;
                 }
                 _ if self.star_calls() && self.is_awake_below() => {
@@ -843,6 +885,8 @@ impl GameWorld {
     fn strike_back(&mut self, caller: Caller, is_first: bool) {
         let phrase = if is_first {
             Chime::phrase(true)
+        } else if self.kitten_hears() {
+            self.phrase_for_kitten()
         } else {
             Chime::phrase_for(self.knock_listener(), Vec::new())
         };
@@ -921,7 +965,8 @@ impl GameWorld {
         let is_star = self.star_calls() && self.is_awake_below()
             || self.star_bell_waits()
             || self.is_star_replying()
-            || self.horn_calls();
+            || self.horn_calls()
+            || self.hopes_for_knock();
         self.has_prologue() && (is_open || is_star || self.knock.is_first_reply())
     }
 
@@ -934,12 +979,17 @@ impl GameWorld {
             _ if self.knock.is_busy() => HUSH,
             _ if self.knock.listens() => MORE,
             _ if self.star_bell_waits() => "[E] — повесить колокольчик звезды",
+            _ if self.owes_reply() => "[E] — постучать котёнку",
             _ if self.star_calls() && self.is_awake_below() => "[E] — ответить звезде",
             _ if self.horn_calls() => "[E] — ответить другу",
             Stage::Called => "[E] — ответить на стук",
             Stage::Gift => "[E] — взять подарок снизу",
             Stage::Answered | Stage::Done if self.is_awake_below() => {
-                "[E] — позвонить: снизу повторят"
+                if self.kitten_hears() {
+                    "[E] — позвонить: котёнок отзовётся"
+                } else {
+                    "[E] — позвонить: снизу повторят"
+                }
             }
             _ => return None,
         })
@@ -967,7 +1017,7 @@ impl GameWorld {
     /// Начать новый звон. Прежний, если ещё звучит, договаривает сразу: слова после него не теряются.
     pub(super) fn start_chime(&mut self, chime: Chime) {
         if let Some(old) = self.knock.chime.take() {
-            self.finish_chime(old.caller, old.is_soft);
+            self.finish_chime(&old);
         }
         let camp = self.land.camp;
         let bell = yard::bell_center(camp);
@@ -1058,9 +1108,8 @@ impl GameWorld {
             self.hear_strike(hit, is_soft, caller);
         }
         self.knock.strikes = strikes;
-        if is_over {
-            self.knock.chime = None;
-            self.finish_chime(caller, is_soft);
+        if let Some(chime) = self.knock.chime.take_if(|_| is_over) {
+            self.finish_chime(&chime);
         }
     }
 
@@ -1070,6 +1119,7 @@ impl GameWorld {
         let bell = yard::bell_center(self.land.camp);
         let bell = self.star_bell_at(hit.bell).unwrap_or(bell);
         let quiet = if is_soft { 7.0 } else { 0.0 };
+        let (wisp, own_voice) = self.wisp_voice();
         self.each_cat(|world| {
             let is_near = |at: Vec2| world.hero.position.distance_to(at) <= HEARING;
             let pool = world.knock.witnesses.iter();
@@ -1078,8 +1128,8 @@ impl GameWorld {
                 .filter_map(|witness| witness.pool)
                 .find(|&at| is_near(at));
             let is_bell_near = is_near(bell);
-            if let Caller::Paw(at) = caller {
-                if hit.rings && is_near(at) {
+            if let Some(Caller::Paw(at)) = hit.rings.then_some(caller) {
+                if is_near(at) {
                     world.overhear(at, Sound::KnockDeep, PAT.0, PAT.1);
                 }
             } else if hit.rings && !matches!(caller, Caller::Ground | Caller::Deep) {
@@ -1094,6 +1144,8 @@ impl GameWorld {
                 } else if !is_soft {
                     world.ear.hear(sound, -17.0, voice);
                 }
+            } else if let Some(at) = wisp.filter(|_| hit.shines) {
+                world.overhear(at, Sound::KnockDing, -8.0, own_voice);
             } else if hit.shines && !world.is_far_below(&world.hero) {
                 // Звезда отвечает тоненько и ниоткуда: до неё далеко.
                 world.ear.hear(Sound::KnockDing, -13.0, 2.0 * hit.voice());
@@ -1111,7 +1163,11 @@ impl GameWorld {
 
     /// Отзвучало. Отвечали лампе или взрыву — кто был рядом, один раз читает, что это было. Первый ответ слышат
     /// все, и Пушок посылает к дневнику или в Мурград.
-    fn finish_chime(&mut self, caller: Caller, is_soft: bool) {
+    fn finish_chime(&mut self, chime: &Chime) {
+        let (caller, is_soft) = (chime.caller, chime.is_soft);
+        if chime.is_for_kitten() {
+            self.speak_wisp();
+        }
         if let Caller::Lamp(lamp) = caller {
             let day = self.clock.day;
             self.each_cat(|world| {

@@ -166,7 +166,7 @@ pub use kitchen::{
     Bake, Oven, Part,
 };
 pub use kitten::{Kitten, Trouble};
-pub use knock::{Knock, Stage as KnockStage};
+pub use knock::{Knock, Stage as KnockStage, Wisp};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};

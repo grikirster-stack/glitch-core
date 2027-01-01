@@ -922,6 +922,7 @@ impl Scene {
         self.draw_pal_speech(&mut sketch, frame);
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
+        self.draw_wisp_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_resident_speech(&mut sketch, frame);
