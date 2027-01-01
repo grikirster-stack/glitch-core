@@ -1,10 +1,13 @@
 //! Рисунок домика: сам он — фон за клетками мира, а очаг, вещи у стены и котики стоят перед ним. Что нарисовать в своём краю,
 //! знает [`Scene`] каждого края, а котики у всех общие. Домик по другую сторону котолёта рисуют в зеркале.
 
-use super::{far::guest, Act, FarMail, Pair, Site, Voice, WIDE};
+use super::{
+    far::{beacon_lamp, draw_beacon_bulbs, guest, has_garland},
+    Act, FarMail, Pair, Site, Voice, WIDE,
+};
 use crate::{
     body::TILE,
-    campaign::sketch::Pen,
+    campaign::{scenery, sketch::Pen},
     canvas::{Canvas, Rect},
     cat::{self, Gesture, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
@@ -18,6 +21,8 @@ use core::f64::consts::PI;
 const PILE: Rgba = Rgba::opaque(0x4A3A35);
 /// Что занимает домик вокруг своего левого нижнего угла, вместе со свесом крыши, трубами и дымом.
 pub(super) const AROUND: Rect = Rect::new(-14.0, -200.0, WIDE as f32 * 16.0 + 28.0, 210.0);
+/// Что занимает маяк вокруг своего подножия вместе с лучами: они кружат во все стороны.
+const BEACON: Rect = Rect::new(-430.0, -590.0, 860.0, 860.0);
 /// Котик повернётся к гостю, который подошёл так близко.
 const NOTICE: f64 = 72.0;
 /// На столько точек вперёд тянется лапка, которая занята делом. Удар ложкой по трубе идёт столько секунд.
@@ -90,6 +95,8 @@ pub struct Show {
     pub far: FarMail,
     /// Вечер друзей: на крыше почты сидят гости из всех краёв.
     pub is_evening: bool,
+    /// Где стоит маяк почты: середина его подножия.
+    pub beacon: Option<Vec2>,
     /// Сколько дней к хозяевам заглядывали и доделано ли их дело: сварен ли суп, горит ли звезда.
     pub days: u8,
     pub is_done: bool,
@@ -148,6 +155,32 @@ impl Show {
                 pen.rect((x, 0.0, 6.0, f64::from(depth) * TILE), PILE);
             }
             (self.pair.scene.house)(pen, &self.air());
+        });
+    }
+
+    /// Виден ли в кадре маяк или хотя бы его луч.
+    pub fn has_beacon(&self, frame: Rect) -> bool {
+        self.beacon
+            .is_some_and(|at| BEACON.moved(at).intersects(frame))
+    }
+
+    /// Маяк: он стоит за клетками мира, рядом с почтой.
+    pub fn draw_beacon(&self, canvas: &mut Canvas) {
+        if let Some(at) = self.beacon {
+            canvas.aside(at, scenery::draw_beacon);
+        }
+    }
+
+    /// Его лампа, лучи и гирлянда для слоя, который темнота не гасит.
+    pub fn draw_beacon_light(&self, canvas: &mut Canvas, dark: f64) {
+        let Some(at) = self.beacon else { return };
+        let (age, has_garland) = (self.air().age, has_garland(self.far));
+        let lamp = beacon_lamp(has_garland, age, self.calm);
+        canvas.aside(at, |canvas| {
+            scenery::draw_beacon_light(canvas, age, lamp, dark);
+            if has_garland {
+                draw_beacon_bulbs(&mut Pen(canvas), age);
+            }
         });
     }
 
@@ -361,6 +394,7 @@ mod tests {
             stamps: MAIL.len() as u8,
             far: FarMail::default(),
             is_evening: false,
+            beacon: None,
             days: GROWS,
             is_done: false,
             calm: false,
@@ -471,6 +505,49 @@ mod tests {
                 .count()
         };
         assert_eq!(above(&quiet), 0);
+    }
+
+    /// Маяк светит и днём, и ночью, а с гирляндой меняет цвет. И весь он, с лучами, в своей рамке.
+    #[test]
+    fn the_beacon_wears_the_garland() {
+        let at = Vec2::new(900.0, 400.0);
+        let usual = Show {
+            beacon: Some(at),
+            ..show(Biome::Snow, None)
+        };
+        let lit = |show: &Show| {
+            let mut canvas = Canvas::default();
+            show.draw_beacon(&mut canvas);
+            show.draw_beacon_light(&mut canvas, 1.0);
+            canvas.list
+        };
+        let festive = Show {
+            far: FarMail::read(-1),
+            ..usual
+        };
+        assert!(lit(&festive).len() > lit(&usual).len() + 30);
+        let lamp = |time: f64, calm: bool| {
+            let show = Show {
+                time,
+                calm,
+                ..festive
+            };
+            beacon_lamp(has_garland(show.far), show.air().age, calm)
+        };
+        assert!(lamp(0.5, false) != lamp(2.5, false) && lamp(2.5, false) != lamp(4.5, false));
+        assert!(lamp(0.5, true) == lamp(9.5, true), "«Меньше глитча»");
+        for time in 0..12 {
+            let show = Show {
+                time: f64::from(time),
+                ..festive
+            };
+            let frame = BEACON.moved(at);
+            for draw in &lit(&show) {
+                assert!(frame.encloses(draw.bounds()), "{draw:?}");
+            }
+        }
+        let none = show(Biome::Forest, None);
+        assert!(lit(&none).is_empty() && !none.has_beacon(BEACON.moved(at)));
     }
 
     /// Домик помещается в свою рамку: по ней решают, виден ли он.

@@ -4,7 +4,12 @@
 
 use super::{pair, Pair, Voice};
 use crate::{
-    campaign::sketch::Pen, catalog::Rgba, globe::emblem, math::sin, state::State, terrain::Biome,
+    campaign::{scenery::beacon_bulb, sketch::Pen},
+    catalog::Rgba,
+    globe::emblem,
+    math::sin,
+    state::State,
+    terrain::Biome,
 };
 
 const LETTERS: usize = 6;
@@ -87,6 +92,40 @@ impl FarMail {
     }
 }
 
+/// Что с маяком Снега: лампа его обычного цвета, а когда приехала гирлянда из Ёлочного леса — красная, жёлтая и зелёная по
+/// очереди. Цвета переходят друг в друга, а с «Меньше глитча» не меняются.
+pub(super) fn beacon_lamp(has_garland: bool, age: f64, calm: bool) -> Rgba {
+    const USUAL: Rgba = Rgba::opaque(0xFFE08A);
+    const TURN: f64 = 2.0;
+    if !has_garland || calm {
+        return USUAL;
+    }
+    let colors = [BULBS[0], BULBS[1], BULBS[2]];
+    let (number, share) = ((age / TURN) as usize, age / TURN % 1.0);
+    let [now, next] = [number, number + 1].map(|number| colors[number % colors.len()]);
+    now.lerp(next, ((share - 0.7) / 0.3).max(0.0))
+}
+
+/// Приехала ли гирлянда для маяка: её шлют вместе с флажком Ёлочного леса.
+pub(super) fn has_garland(far: FarMail) -> bool {
+    let letter = FAR.iter().position(|(land, _)| *land == Biome::Forest);
+    letter.is_some_and(|letter| far.is_hung(letter))
+}
+
+/// Лампочки гирлянды на башне маяка, от его подножия.
+pub(super) fn draw_beacon_bulbs(pen: &mut Pen, age: f64) {
+    for number in 0..18 {
+        let (x, y) = beacon_bulb(number);
+        let bulb = BULBS[number % BULBS.len()];
+        let breath = 0.5 + 0.5 * sin(age * 1.7 + number as f64 * 1.3);
+        pen.rect(
+            (x - 2.5, y - 2.5, 5.0, 5.0),
+            bulb.alpha(0.16 + 0.2 * breath),
+        );
+        pen.rect((x - 1.0, y - 1.0, 2.0, 2.0), bulb);
+    }
+}
+
 /// Откуда этот гость и кто он там.
 pub(super) fn guest(number: u8) -> Option<(&'static Pair, Voice)> {
     let (land, _) = FAR.get(usize::from(number / 2))?;
@@ -117,6 +156,13 @@ const APART: f64 = 36.0;
 /// Сторона значка края и флажка вокруг него.
 const MARK: f64 = 7.0;
 const FLAG: f64 = 11.0;
+/// Лампочки гирлянд.
+const BULBS: [Rgba; 4] = [
+    Rgba::opaque(0xFF6B5E),
+    Rgba::opaque(0xFFD75E),
+    Rgba::opaque(0x7FE08A),
+    Rgba::opaque(0x7FB9EE),
+];
 const CORD: Rgba = Rgba::opaque(0xC9B79A);
 const CLOTH: Rgba = Rgba::opaque(0xFFF8EA);
 const HEM: Rgba = Rgba::opaque(0x3A2620);
@@ -162,12 +208,6 @@ fn draw_flag(pen: &mut Pen, land: Biome, (left, top): (f64, f64)) {
 
 /// Гирлянда под карнизом: висит, пока идёт вечер друзей. `glows` — одни огоньки: их рисуют там, где темнота не гасит.
 pub(super) fn draw_garland(pen: &mut Pen, age: f64, glows: bool) {
-    const BULBS: [Rgba; 4] = [
-        Rgba::opaque(0xFF6B5E),
-        Rgba::opaque(0xFFD75E),
-        Rgba::opaque(0x7FE08A),
-        Rgba::opaque(0x7FB9EE),
-    ];
     const COUNT: usize = 22;
     let (left, right) = (-8.0, 232.0);
     let place = |i: usize| {

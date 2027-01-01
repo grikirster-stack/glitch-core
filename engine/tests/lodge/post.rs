@@ -96,6 +96,24 @@ fn tisha_answers_with_a_spoon() {
     assert_eq!(sounds, [call, call].concat(), "{rings:?}");
 }
 
+/// Рядом с почтой стоит маяк из пятой главы, и наверху у него светло. В других краях маяка нет.
+#[test]
+fn the_lighthouse_stands_by_the_post() {
+    for seed in SEEDS {
+        let visit = Visit::to(seed);
+        let (site, beacon) = (visit.site(), visit.world.beacon().expect("маяк стоит"));
+        let gap = beacon.x() - 16. * f64::from(site.columns().end);
+        assert!((30. ..60.).contains(&gap), "{seed}: {gap}");
+        let (x, y) = cell_of(beacon);
+        assert!(visit.world.space().def(x, y).solid, "{seed}: на земле");
+        let light = |up: i32| visit.world.lights.at(x, y - up);
+        assert!(light(10) > 0.5 && light(3) < light(10), "{seed}: лампа");
+    }
+    for land in lands().filter(|&land| land != Biome::Snow) {
+        assert!(Visit::to_land(31337, land).world.beacon().is_none());
+    }
+}
+
 /// Запись тех времён, когда домик был только в Снегу: почта, марки и письмо в сумке на месте.
 #[test]
 fn an_older_save_keeps_the_post() {

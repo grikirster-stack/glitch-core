@@ -20,8 +20,9 @@ use super::{
     GameWorld, Speech, STEP,
 };
 use crate::{
+    body::center,
     brew::potion,
-    campaign::Chapter,
+    campaign::{scenery::BEACON_LAMP, Chapter},
     godot::Variant,
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
@@ -34,7 +35,7 @@ use crate::{
 };
 use alloc::vec::Vec;
 use core::{
-    mem::replace,
+    mem::{replace, take},
     ops::{Range, RangeInclusive},
 };
 
@@ -63,8 +64,10 @@ const SKIP: f64 = 0.4;
 const REST: f64 = 3.0;
 /// О том, что бывает ночью, говорят не чаще раза в столько дней.
 const NIGHT_EVERY: i64 = 3;
-/// Очаг светит и ночью.
+/// Очаг светит и ночью. А маяк Снега стоит правее почты на столько клеток, и его лампа светит вот так.
 const HEARTH: f64 = 0.6;
+const BEACON: i32 = 2;
+const LAMP: f64 = 0.7;
 /// Карта хозяев: на столько клеток в каждую сторону от лагеря и на столько вокруг земли.
 const MAP: i32 = 80;
 const MAP_STEP: usize = 6;
@@ -86,7 +89,7 @@ pub struct Lodge {
     pub evening: Evening,
     spoon: Spoon,
     wait: f64,
-    lamp: Option<LightId>,
+    lamps: Vec<LightId>,
     /// О домике уже сказали.
     is_known: bool,
     /// Познакомились ли.
@@ -274,22 +277,33 @@ impl GameWorld {
             self.lodge.wait = SEARCH;
         }
         self.lodge.is_out = site.is_some_and(|site| self.is_porch_free(site));
-        if site == self.lodge.site && self.lodge.lamp.is_some() == site.is_some() {
+        if site == self.lodge.site && self.lodge.lamps.is_empty() == site.is_none() {
             return;
         }
         self.lodge.site = site;
-        if let Some(lamp) = self.lodge.lamp.take() {
+        for lamp in take(&mut self.lodge.lamps) {
             self.lights.remove(lamp);
         }
-        self.lodge.lamp = site.map(|site| {
-            let Vec2 { x, y } = site.hearth();
-            self.lights.add(Light {
+        let hearth = site.map(|site| (site.hearth(), HEARTH));
+        let beacon = self.beacon().map(|at| (at.offset(0.0, BEACON_LAMP), LAMP));
+        for (Vec2 { x, y }, power) in hearth.into_iter().chain(beacon) {
+            let lamp = self.lights.add(Light {
                 x,
                 y,
-                radius: RADIUS + RADIUS_PER_POWER * HEARTH,
-                power: HEARTH,
-            })
-        });
+                radius: RADIUS + RADIUS_PER_POWER * power,
+                power,
+            });
+            self.lodge.lamps.push(lamp);
+        }
+    }
+
+    /// Где стоит маяк Снега, который котик починил в пятой главе: середина его подножия. Он — фон, как и почта, и место под
+    /// ним неровным не бывает: низ башни прячется в склон.
+    pub fn beacon(&self) -> Option<Vec2> {
+        let site = self.lodge.site.filter(|_| self.land.biome == Biome::Snow)?;
+        let x = (site.columns().end + BEACON).min(WIDTH as i32 - 3);
+        let ground = (x - 1..=x + 1).map(|x| self.land.grass(x)).max()?;
+        Some(center((x, ground)).offset(0.0, -8.0))
     }
 
     fn find_lodge_lot(&self) -> Option<Site> {

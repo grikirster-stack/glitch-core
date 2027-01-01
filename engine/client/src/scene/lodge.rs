@@ -73,8 +73,14 @@ impl Scene {
 
     /// Рисунок домика, если его сейчас видно.
     fn lodge_show(&self, frame: Rect) -> Option<Show> {
-        let (site, pair) = (self.lodge_in(frame)?, self.world.lodgers()?);
+        self.lodge_in(frame)?;
+        self.show_of_lodge()
+    }
+
+    fn show_of_lodge(&self) -> Option<Show> {
         let lodge = &self.world.lodge;
+        let site = lodge.site.filter(|_| !self.world.hero.indoors)?;
+        let pair = self.world.lodgers()?;
         Some(Show {
             pair,
             site,
@@ -88,6 +94,7 @@ impl Scene {
             stamps: lodge.bag.stamps,
             far: lodge.bag.far,
             is_evening: lodge.evening.is_on,
+            beacon: self.world.beacon(),
             days: lodge.days,
             is_done: lodge.is_done(),
             calm: self.less_glitch,
@@ -101,8 +108,11 @@ impl Scene {
         Some((line.who, speech, tone))
     }
 
-    /// Домик: он стоит за клетками мира, как здания глав.
+    /// Домик: он стоит за клетками мира, как здания глав. А за почтой Снега — маяк: он высокий, и его лучи видно издалека.
     pub(super) fn draw_lodge_house(&self, behind: &mut Canvas, frame: Rect) {
+        if let Some(show) = self.show_of_lodge().filter(|show| show.has_beacon(frame)) {
+            show.draw_beacon(behind);
+        }
         if let Some(show) = self.lodge_show(frame) {
             show.draw_house(behind, &self.world.lodge_depths());
         }
@@ -110,6 +120,9 @@ impl Scene {
 
     /// Его окна: ночью домик темнеет, а они светятся. `dark` — как темно вокруг, 0..=1.
     pub(super) fn draw_lodge_windows(&self, panes: &mut Canvas, frame: Rect, dark: f64) {
+        if let Some(show) = self.show_of_lodge().filter(|show| show.has_beacon(frame)) {
+            show.draw_beacon_light(panes, dark);
+        }
         if let Some(show) = self.lodge_show(frame) {
             show.draw_windows(panes, dark);
         }
