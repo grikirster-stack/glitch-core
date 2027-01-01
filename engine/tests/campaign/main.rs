@@ -24,6 +24,9 @@ use mur_glitch_core::{
 };
 use std::collections::{BTreeSet, VecDeque};
 
+mod mine;
+mod newbie;
+
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
@@ -207,7 +210,7 @@ fn guest(nick: &str) -> Guest {
         },
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [2, 0, 0, 0, 0],
+        laurels: [2, 0, 0, 0, 0, 0],
         sower: Sower {
             nick: nick.into(),
             ..Sower::default()
@@ -798,10 +801,10 @@ fn the_profile_opens_chapters_one_by_one() {
     let read = |text: &str| Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap());
     let mut profile = read("");
     assert_eq!(profile.next_chapter(), Some(Chapter::Postcard));
-    assert_eq!((profile.laurels(), profile.cargo), ([0; 5], Cargo::Bridge));
+    assert_eq!((profile.laurels(), profile.cargo), ([0; 6], Cargo::Bridge));
     profile.pass(Chapter::Postcard, 2);
     profile.pass(Chapter::Postcard, 1);
-    assert_eq!(profile.laurels(), [2, 0, 0, 0, 0]);
+    assert_eq!(profile.laurels(), [2, 0, 0, 0, 0, 0]);
     assert_eq!(profile.next_chapter(), Some(Chapter::Radio));
     assert!(!Chapter::Cargo.is_open(&profile.campaign_done));
 
@@ -812,7 +815,7 @@ fn the_profile_opens_chapters_one_by_one() {
     );
     assert_eq!(other.cargo, Cargo::Light);
     profile.add_chapters(&other);
-    assert_eq!(profile.laurels(), [3, 1, 0, 0, 0]);
+    assert_eq!(profile.laurels(), [3, 1, 0, 0, 0, 0]);
     assert_eq!(profile.campaign_done, ["postcard", "post_radio"]);
     assert_eq!(profile.next_chapter(), Some(Chapter::Cargo));
     for chapter in Chapter::ALL {

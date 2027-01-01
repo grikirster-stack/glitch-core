@@ -1,5 +1,6 @@
 """APK на Linux x86_64 с Android SDK, NDK и JDK 17. Сеть не нужна."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
@@ -38,12 +39,14 @@ def native(tmp, ndk, target, abi, compiler):
     run(clang, "-c", "-O2", "-Wall", "-Werror", "-fPIC", "-fvisibility=hidden",
         HERE / "jni.c", "-o", obj)
     linker = "CARGO_TARGET_" + target.upper().replace("-", "_") + "_LINKER"
+    # Общую папку cargo запирает, и процессоры собирались бы по очереди. А программу целиком каждый собирает в одно ядро.
+    place = ENGINE / "target" / f"android-{abi}"
     # Путь к объекту уникален для сборки. Cargo перелинкует библиотеку и при изменении JNI.
     run("cargo", "rustc", "--lib", "--release", "--target", target, "--offline",
-        "--locked", "--target-dir", ENGINE / "target", "--",
+        "--locked", "--target-dir", place, "--",
         "-C", f"link-arg={obj}", "-C", "link-arg=-ljnigraphics", "-C", "link-arg=-Wl,-z,max-page-size=16384",
         "-C", "strip=symbols", cwd=HERE.parent, env={**os.environ, linker: str(clang)})
-    return ENGINE / "target" / target / "release" / "libmur_episode.so"
+    return place / target / "release" / "libmur_episode.so"
 
 
 def manifest(tmp, kind, version):
@@ -126,8 +129,10 @@ def build(tmp, kinds=(), version=None, is_test=True):
         "-bootclasspath", jar, "-d", classes, *sorted(HERE.glob("*.java")))
     run(tools / "d8", "--lib", jar, "--min-api", "24", "--output", tmp,
         *sorted(classes.rglob("*.class")))
-    libs = {abi: native(tmp, ndk, target, abi, compiler)
-            for target, (abi, compiler) in TARGETS.items()}
+    with ThreadPoolExecutor() as pool:
+        jobs = {abi: pool.submit(native, tmp, ndk, target, abi, compiler)
+                for target, (abi, compiler) in TARGETS.items()}
+    libs = {abi: job.result() for abi, job in jobs.items()}
 
     def pack(name, manifest_file, *resources):
         raw, aligned = tmp / f"{name}-raw.apk", tmp / f"{name}-aligned.apk"

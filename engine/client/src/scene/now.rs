@@ -479,7 +479,7 @@ impl Scene {
     pub(super) fn goal(&self) -> Option<Vec2> {
         let at = self.now.card.as_ref()?.at.filter(|_| !self.has_window())?;
         let is_here = match self.world.room().filter(|_| self.indoors.is_some()) {
-            Some(room) => room.has_thing_at(at),
+            Some(room) => room.thing_at(at).is_some(),
             None => self.indoors.is_none(),
         };
         is_here.then_some(at)
@@ -500,9 +500,17 @@ impl Scene {
         (across && down && !covered()).then_some((x, y))
     }
 
+    /// Что обводят рамкой: в кабине — саму красную кнопку или экран карты, а не пол, где у них стоит котик.
+    pub(super) fn framed(&self) -> Option<Vec2> {
+        let at = self.goal()?;
+        let room = self.world.room().filter(|_| self.indoors.is_some());
+        let thing = room.and_then(|room| room.thing_at(at));
+        Some(at.offset(0., -thing.map_or(0., |thing| thing.kind.up())))
+    }
+
     /// Рамка на клетке цели или стрелка к ней.
     pub(super) fn draw_way(&self, canvas: &mut Canvas) {
-        let Some(at) = self.goal() else {
+        let Some(at) = self.framed() else {
             return;
         };
         if let Some((x, y)) = self.seen_at(at) {
@@ -874,6 +882,62 @@ pub(super) mod tests {
         ]);
     }
 
+    /// Каждый шаг к заданию мира дня: первые слова сверяет title/daily.rs, а тут остальные.
+    #[test]
+    fn the_card_leads_to_the_task_of_the_day_in_every_language() {
+        speaks_every_language(&[
+            "Задание дня",
+            "Дождись рассвета",
+            "Сюда тени не войдут",
+            "Держись у огня",
+            "Тени боятся света",
+            "Посади семечко",
+            "Где рамка, там оно взойдёт",
+            "Вверх по лиане · Прыгай и держи W: окно, скат, труба",
+            "Скоро придут тени",
+            "Встреть их у лагеря",
+            "Выйди к теням",
+            "Они бродят снаружи",
+            "Рассей тень",
+            "Щёлкай по ней — бей лапой",
+            "Дождись теней у лагеря",
+            "Они придут сами",
+            "Забери котёнка",
+            "Он ждёт там, где слез",
+            "Отнеси котёнка домой",
+            "Хозяин ждёт у дома",
+            "Ступеньками: так легче вернуться",
+            "Сперва вбок, по стрелке: там безопасно",
+            "Угости Большого Мура",
+            "Он сердится: дай ему вишню или яблоко",
+            "Найди секретик в комнате",
+            "Он блестит: подойди и нажми E",
+            "Песок 0/14 · Песок под травой — иди по стрелке · Для стола с печатью в ратуше",
+            "Отнеси в ратушу · Стекло ×9",
+            "Отдай у стола с печатью",
+        ]);
+    }
+
+    /// W и E называют так, как они зовутся на этом устройстве.
+    #[test]
+    fn the_task_of_the_day_names_the_keys_of_the_device() {
+        let mut scene = screens().pop().unwrap();
+        assert_eq!(
+            scene.tell("Прыгай и держи W: окно, скат, труба"),
+            "Прыгай и веди джойстик вверх: окно, скат, труба"
+        );
+        assert_eq!(
+            scene.tell("Щёлкай по ней — бей лапой"),
+            "Тапай по ней — бей лапой"
+        );
+        scene.device = Device::Gamepad;
+        assert_eq!(
+            scene.tell("Он блестит: подойди и нажми E"),
+            "Он блестит: подойди и нажми X"
+        );
+        assert_eq!(scene.tell("Щёлкай по ней — бей лапой"), "Бей лапой: RT");
+    }
+
     /// Полный рюкзак, край без деревьев и ядро, у которого не встать второй горелке.
     #[test]
     fn the_card_gets_out_of_tight_places_in_every_language() {
@@ -883,6 +947,8 @@ pub(super) mod tests {
             "Жёлтая дуга: рядом тесно для горелки — забери ядро и поставь, где свободно",
             "Дерево ещё растёт · Подожди рядом",
             "Деревьев не осталось · Посади семечко",
+            "Посади семечко",
+            "Деревьев не осталось: из него вырастет новое",
             "Вниз по лиане · Деревьев не осталось · Новые взойдут на рассвете",
         ]);
     }

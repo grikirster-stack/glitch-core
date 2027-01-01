@@ -111,7 +111,7 @@ impl GameWorld {
         self.tell_friends(&format!("{who}: терминал{place} прочитан — {got}."));
         if told == Told::Note {
             let note = self.diary.notes().next_back().unwrap_or_default();
-            self.said.push(format!("Записка: «{note}»"));
+            self.recite(format!("Записка: «{note}»"));
         }
         let things = gift.iter().map(|thing| {
             let name = self.catalog.item_name(thing.item);

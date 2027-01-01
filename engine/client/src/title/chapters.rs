@@ -1,4 +1,4 @@
-//! Страница «Главы» (scripts/ui/main_menu.gd): пять глав «Первого рейса», о чём каждая и сколько звёзд котик за
+//! Страница «Главы» (scripts/ui/main_menu.gd): шесть глав «Первого рейса», о чём каждая и сколько звёзд котик за
 //! неё уже получил.
 #[cfg(test)]
 mod tests;
@@ -17,8 +17,8 @@ use mur_glitch_core::campaign::Chapter;
 
 const LEAD: &str = "Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу";
 /// Строка первой главы и шаг до следующей.
-const ROW: Rect = (60, 58, 520, 28);
-const STEP: i32 = 32;
+const ROW: Rect = (60, 56, 520, 26);
+const STEP: i32 = 27;
 const GO: Rect = (60, 312, 210, 34);
 const ANEW: Rect = (280, 312, 160, 34);
 const BACK: Rect = (450, 312, 130, 34);
@@ -68,7 +68,7 @@ pub(super) struct List {
 }
 
 /// Описание главы и чему она учит: верх, где они начинаются, и строка ответа под ними.
-const ABOUT: (i32, i32) = (221, 298);
+const ABOUT: (i32, i32) = (225, 300);
 
 /// Описание главы крупно, если оно вместе с «чему учит» помещается над строкой ответа. Иначе мелко:
 /// длинный перевод показываем целиком, а не обрезаем цель главы.
@@ -209,7 +209,7 @@ impl List {
         } else {
             &self.told
         };
-        centered(c, 320, 298, 1, lang.text(told), GOLD);
+        centered(c, 320, ABOUT.1, 1, lang.text(told), GOLD);
         for (spot, rect) in self.spots() {
             let on = if steered {
                 spot == self.focus
@@ -290,7 +290,7 @@ impl App {
                 .then_some(laurels[chapter as usize]),
             is_kept: flights::path(&self.worlds, chapter).is_file(),
         });
-        let chosen = profile.next_chapter().unwrap_or(Chapter::Snow);
+        let chosen = profile.next_chapter().unwrap_or(Chapter::Mine);
         if let Some(menu) = &mut self.menu {
             menu.chapters = Some(List {
                 lang: crate::tr::Lang::from_code(&profile.language),

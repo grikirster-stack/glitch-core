@@ -13,11 +13,11 @@ mod skits;
 pub use art::{Show, FRAME_AROUND};
 pub(crate) use clues::ROLLS;
 pub use clues::{
-    case_talks, guesses, star_case, BoardCase, CaseTalk, Clue, Corkboard, Easel, Skyboard, StarCase,
-    Yarn, BOARD, CASE_TALKS, CLUES, EASEL_TOP, FIRST_GUESS, PINS, SHOTS, STAR_CASES,
+    case_talks, guesses, star_case, BoardCase, CaseTalk, Clue, Corkboard, Easel, Skyboard,
+    StarCase, Yarn, BOARD, CASE_TALKS, CLUES, EASEL_TOP, FIRST_GUESS, PINS, SHOTS, STAR_CASES,
 };
-pub(crate) use skits::case_skit;
-pub use skits::{call, skit, CALLS, SKITS, STAR_NOISE, STAR_TALKS};
+pub use skits::{call, skit, CALLS, MURRA_TALKS, NAME_TALKS, SKITS, STAR_NOISE, STAR_TALKS};
+pub(crate) use skits::{case_skit, murra_skit, name_skit, NAMES_TOLD};
 
 use crate::{body::center, cat::Look, math::Vec2, state::State, worldgen::Cell};
 
@@ -148,7 +148,8 @@ mod tests {
     #[test]
     fn every_line_is_short_and_every_skit_is_a_talk() {
         let all = SKITS.iter().chain(&STAR_TALKS).chain(&CALLS).copied();
-        for (number, skit) in all.chain(case_talks()).enumerate() {
+        let all = all.chain(case_talks()).chain(MURRA_TALKS).chain(NAME_TALKS);
+        for (number, skit) in all.enumerate() {
             assert!((2..=6).contains(&skit.len()), "сценка {number}");
             for line in skit {
                 let long = line.words.chars().count();
@@ -169,7 +170,8 @@ mod tests {
     #[test]
     fn no_line_is_told_twice() {
         let all = SKITS.iter().chain(&STAR_TALKS).chain(&CALLS).copied();
-        let all = all.chain(case_talks()).flat_map(|skit| skit.iter());
+        let all = all.chain(case_talks()).chain(MURRA_TALKS).chain(NAME_TALKS);
+        let all = all.flat_map(|skit| skit.iter());
         let words: alloc::vec::Vec<_> = all.map(|line| line.words).collect();
         for (i, line) in words.iter().enumerate() {
             let twin = words[..i].iter().position(|other| other == line);

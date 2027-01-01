@@ -93,11 +93,13 @@ mod spell;
 mod splash;
 mod star;
 mod statue;
+pub mod stretch;
 mod talk;
 mod terminal;
 mod theater;
 mod threat;
 mod touch;
+pub mod tune;
 mod turn;
 mod voice;
 mod volcano;
@@ -125,7 +127,7 @@ pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
-pub use cradle::{Cradle, Host, Ring as CubeRing, RING as CUBE_RING};
+pub use cradle::{Cradle, Host, Hour as CradleHour, Ring as CubeRing, RING as CUBE_RING};
 pub use diary::{Diary, Told};
 pub use echo::{Echo, Shore as PawShore, Singer};
 pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
@@ -163,16 +165,17 @@ pub use kitchen::{
     Bake, Oven, Part,
 };
 pub use kitten::{Kitten, Trouble};
-pub use knock::{Knock, Stage as KnockStage};
+pub use knock::{Knock, Stage as KnockStage, Wisp};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{
     look_of, name_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
 };
+pub(crate) use mission::{HALL_WIDE, SHAFT_DEPTH};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
+pub use now::{Calls, Card, Desk, Heading, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -199,7 +202,7 @@ pub use ski::{Best, Records, Run};
 pub use spell::Spell;
 pub use star::Star;
 pub use statue::{Statue, StatueReply};
-pub use theater::{Playbill, Speaker, Spectator, Theater};
+pub use theater::{Playbill, Speaker, Spectator, Theater, REPLAY_HITCHES};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
@@ -453,6 +456,8 @@ pub struct GameWorld {
     pub renewals: Vec<Renewal>,
     /// Что игра сказала котику на последнем шаге и о чём уже рассказывала.
     pub said: Vec<String>,
+    /// Что из этого — слова истории. В ленте они как все, а тому, кто просил, их ещё и прочтут вслух.
+    pub recited: Vec<String>,
     lessons: Lessons,
     /// Что он видит и слышит у озера с лапой.
     pub singer: Singer,
@@ -562,6 +567,8 @@ pub struct GameWorld {
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     new_year: newyear::NewYear,
+    /// Как под этим краем спит Мурра.
+    pub murra: stretch::Murra,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
@@ -754,6 +761,7 @@ impl GameWorld {
     }
 
     fn start(mut land: World, player: Player) -> Self {
+        land.remember_untouched();
         let ores = Ores::count(&land.tiles);
         let tiles = core::mem::take(&mut land.tiles);
         let cells = Cells::new(&land.catalog(), tiles);
@@ -834,7 +842,7 @@ impl GameWorld {
             (None, None, None) => match &cradle {
                 Some(cradle) => {
                     catalog = Catalog::with_pack(biome, &crate::cradle::blocks(), &[]);
-                    Plan::Cradle(cradle.places().to_vec())
+                    Plan::Cradle(cradle.places().to_vec(), cradle.own_cells().to_vec())
                 }
                 None => Plan::Full,
             },
@@ -842,11 +850,12 @@ impl GameWorld {
         let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
-            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(_) => Place::Surface,
+            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(..) => Place::Surface,
         };
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
+        land.remember_untouched();
         if let Some(host) = &host {
             land.blocks.clone_from(&host.shape.blocks);
         }
@@ -1161,6 +1170,7 @@ impl GameWorld {
             critters,
             renewals: Vec::new(),
             said: Vec::new(),
+            recited: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
             effort: Effort::default(),
@@ -1204,6 +1214,7 @@ impl GameWorld {
             cradle: None,
             echo: Echo::default(),
             new_year: Default::default(),
+            murra: Default::default(),
             is_idle: false,
             bell_only: false,
             citizens,
@@ -1578,6 +1589,8 @@ impl GameWorld {
         let yards = self.yards();
         let yard = |x, y| yards.owner(Cell { x, y }).is_some();
         let (shut, waters, lakes) = (self.shut_ponds(), &self.waters, &self.land.lakes);
+        let mission = self.mission.as_ref();
+        let is_rock = |x, y| mission.is_some_and(|mission| mission.is_rock(x, y));
         let mut land = Land {
             workshop: self.is_workshop(),
             free: self.builds_freely(),
@@ -1586,7 +1599,7 @@ impl GameWorld {
             sheath: &mut self.backs,
             built: &|x, y| building(x, y).is_some(),
             turns: &|x, y| building(x, y).is_some_and(Building::turns),
-            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y),
+            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y) || is_rock(x, y),
             yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),
@@ -1616,6 +1629,7 @@ impl GameWorld {
             world.hush();
             world.hero.feats = Feats::default();
             world.said.clear();
+            world.recited.clear();
             world.gift_news.clear();
         });
     }
@@ -1664,6 +1678,7 @@ impl GameWorld {
         self.hold_signal();
         self.step_seven();
         self.step_new_year();
+        self.step_murra();
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);

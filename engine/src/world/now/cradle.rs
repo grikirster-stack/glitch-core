@@ -1,16 +1,24 @@
 //! Карточка в новом мире котёнка (docs/adr/0039-answer-me.md, глава 5): взять гостинцы, поздороваться с семёркой, дать
-//! имена местам. Дальше котик сам решает, что строить, и карточка молчит.
+//! имена местам, построить дачу другу со звезды и позвать вечер. Дальше котик сам решает, что строить, и карточка молчит.
 
 use super::{middle, Card};
 use crate::{
     catalog::{Item, Tile},
     cradle::{toy, voice, words::namesake},
     echo::song::{step_of, SCALE},
+    math::Vec2,
     world::{GameWorld, Host},
+    worldgen::Cell,
 };
 use alloc::{format, vec::Vec};
 
 pub(super) const TITLE: &str = "Новый мир";
+const DRAWING: &str = "Дай имя рисунку котёнка";
+const HOUSE: &str = "Построй другу дачу";
+const EVENING: &str = "Попроси цветок спеть на ночь";
+const WINDOW: &str = "Загляни к соседу на огонёк";
+/// Столько секунд друг радуется новой даче, и к цветку ещё не зовут.
+const JOY: f64 = 8.0;
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
 const BESIDE: f64 = 240.0;
 
@@ -25,11 +33,64 @@ impl GameWorld {
         self.cradle_todo()
     }
 
-    /// Что тут ещё не сделано. `None` — у всего есть имя.
+    /// Что тут ещё не сделано. `None` — у всего есть имя, никто не ждёт домика, и вечер тут уже бывал.
     pub(super) fn cradle_todo(&self) -> Option<Card> {
-        let card = self.presents_card().or_else(|| self.hosts_card());
-        let card = card.or_else(|| self.isle_card())?;
+        // Котёнок ждёт у рисунка, а кубиков на имя уже хватает: остальные подождут.
+        let is_ready = SCALE.len() - self.shy_hosts().len() >= 2;
+        let drawing = self.kitten_isle().filter(|_| is_ready);
+        let card = drawing.and_then(|_| self.isle_card());
+        let card = card.or_else(|| self.presents_card());
+        let card = card.or_else(|| self.hosts_card());
+        let card = card.or_else(|| self.isle_card());
+        let card = card.or_else(|| self.window_card());
+        let card = card.or_else(|| self.house_card());
+        let card = card.or_else(|| self.evening_card())?;
         Some(card.titled(TITLE))
+    }
+
+    /// Первая дача стоит, а вечера в новом мире ещё не было.
+    fn evening_card(&self) -> Option<Card> {
+        let cradle = self.cradle.as_ref()?;
+        let is_settled = cradle.homes().iter().all(|home| home.cheer > JOY);
+        let is_due = is_settled && cradle.longs_for_evening() && cradle.next_hour().is_some();
+        let at = self.host_place(Host::Flower).offset(0.0, -22.0);
+        let card = Card::new(EVENING, toy(0), Some(at));
+        is_due.then(|| card.told("Котёнок ещё не видел, как в окошках загорается свет"))
+    }
+
+    /// Стемнело в первый раз: с поляны окошек не видно, и рамка ведёт к ближнему.
+    fn window_card(&self) -> Option<Card> {
+        let cradle = self.cradle.as_ref()?;
+        let homes = (0..).zip(cradle.homes());
+        let lit = homes.filter(|(_, home)| home.is_built && cradle.is_first_evening());
+        let places = lit.map(|(i, _)| self.host_place(Host::Friend(i)).offset(0.0, -11.0));
+        let away = |at: &Vec2| at.distance_to(self.hero.position);
+        let at = places.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let card = Card::new(WINDOW, toy(0), Some(at));
+        Some(card.told("Темно, а в окошке дачи горит свет: друг ещё не спит"))
+    }
+
+    /// Друг со звезды ждёт дачу. Рамка ведёт по пунктиру снизу вверх, к ближней клетке, где блока ещё нет.
+    fn house_card(&self) -> Option<Card> {
+        let homes = self.cradle.as_ref()?.homes();
+        let home = homes.iter().find(|home| !home.is_built)?;
+        let gaps = self.wall_gaps(home);
+        let away = |cell: &Cell| middle(*cell).distance_to(self.hero.position);
+        let lowest = gaps.first()?.y;
+        let row = gaps.iter().filter(|cell| cell.y == lowest);
+        let at = row.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let paw = self.roof_block();
+        let card = Card {
+            counter: "Блоки",
+            paw,
+            ..Card::new(HOUSE, paw.unwrap_or(toy(0)), Some(middle(*at)))
+        };
+        let card = card.told(format!(
+            "«{}» ждёт: клади на пунктир любые блоки",
+            home.name.title()
+        ));
+        let count = home.walls().count();
+        Some(card.counted((count - gaps.len()) as u32, count as u32))
     }
 
     /// Чей кубик котику ещё не подарили: места на поляне.
@@ -81,9 +142,10 @@ impl GameWorld {
             return None;
         }
         let isles = self.land.isles.iter().zip(cradle.places());
-        let nameless = isles.filter(|(_, place)| place.notes.is_empty());
+        let nameless = isles.filter(|(_, place)| place.is_nameless());
         let away = |x: i32| (x - self.land.camp.x).abs();
-        let (isle, _) = nameless.min_by_key(|(isle, _)| away(isle.cell.x))?;
+        let (isle, place) = nameless.min_by_key(|(isle, _)| away(isle.cell.x))?;
+        let is_own = place.model.is_own();
         let slots = isle.slots();
         let cubes = slots.map(|slot| voice(Tile(self.cells.tile(slot.x, slot.y))));
         let laid = cubes.iter().flatten().count() as u32;
@@ -107,7 +169,15 @@ impl GameWorld {
         let card = Card {
             counter: "Кубики",
             paw,
-            ..Card::new("Дай имя месту", icon, Some(middle(at)))
+            ..Card::new(
+                if is_own {
+                    DRAWING
+                } else {
+                    "Дай имя месту"
+                },
+                icon,
+                Some(middle(at)),
+            )
         };
         let Some(other) = cradle.namesake(&self.plate(isle)) else {
             let card = card.told("Залезь по лиане и поставь на камень два поющих кубика");

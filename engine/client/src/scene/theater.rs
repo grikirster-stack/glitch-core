@@ -3,10 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{
-    folk::{self, Bubble},
-    Scene,
-};
+use super::{folk, pages::Said, Scene};
 use mur_glitch_core::{
     aerial::{Act, Site, Voice, FRAME_AROUND},
     afar::{art::Portrait, Temper},
@@ -133,7 +130,7 @@ impl Scene {
 
     /// Облачко того, кто сейчас говорит, точка под его лапками и где облачку можно стоять. Сцену оно не закрывает: у
     /// Тима висит слева от неё, у Кира — справа, а у гостей — над крышей.
-    fn theater_bubble(&self, site: Site, frame: Rect) -> Option<(Vec2, Bubble, Rect)> {
+    pub(super) fn theater_bubble(&self, site: Site, frame: Rect) -> Option<Said> {
         let theater = &self.world.afar.theater;
         let (who, speech) = theater.speech()?;
         let who = match who {
@@ -155,14 +152,6 @@ impl Scene {
         let room = Rect::new(left, frame.y, right - left, frame.h);
         let at = site.seat(who).offset(0., 11.);
         Some((at, self.bubble(&speech, COLUMNS, LOW), room))
-    }
-
-    pub(super) fn draw_theater_speech(&self, sketch: &mut Canvas, site: Site, frame: Rect) {
-        if let Some((at, bubble, room)) = self.theater_bubble(site, frame) {
-            sketch.move_to(at);
-            bubble.draw(sketch, at, room);
-            sketch.move_to(Vec2::default());
-        }
     }
 
     /// Плашка: что сделает клавиша E у театра. `None` — у дерева антенна.

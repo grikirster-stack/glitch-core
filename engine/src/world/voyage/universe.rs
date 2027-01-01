@@ -14,14 +14,19 @@ use super::{cargo::parcel, flight::LUGGAGE, Departure, GameWorld, Port, Rocket};
 use crate::{
     afar::Name,
     catalog::{Item, ItemSet},
+    cradle::drawing::Corner,
     echo::song::Song,
     godot::{Dictionary, Variant},
     inventory::Stack,
-    legacy_save::Error,
+    legacy_save::{Error, LegacySave},
     state::State,
     terrain::Biome,
     world::{
-        afar::Stars, clock::elapsed, guests::moving::Settler, save, Diary, Memo, Purse, StoryStep,
+        afar::Stars,
+        clock::elapsed,
+        guests::moving::Settler,
+        owners::{Farm, Nicks},
+        save, Diary, Memo, Purse, StoryStep,
     },
 };
 use alloc::{format, string::String, vec::Vec};
@@ -49,6 +54,11 @@ impl Park {
         Port::read(&self.id)
     }
 
+    /// Файл края, который лежит в файле игры.
+    pub fn find<'a>(save: &'a Variant, id: &str) -> Option<&'a [u8]> {
+        save.get(PARKS)?.get(id)?.as_bytes()
+    }
+
     /// Положить края обратно в файл игры.
     pub fn stow(parks: impl IntoIterator<Item = Self>, save: &mut Variant) {
         let (mut files, mut times) = (Variant::Nil, Variant::Nil);
@@ -71,6 +81,8 @@ pub struct Traveler {
     treats: Vec<Stack>,
     /// Колокольчик, который котёнок подарил.
     bell: Option<Name>,
+    /// Уголок двора, который котёнок повторит в новом мире.
+    seen: Option<Corner>,
 }
 
 /// Друг, который сейчас играет в другом краю вселенной.
@@ -84,7 +96,8 @@ pub struct FarFriend {
 }
 
 /// Что у всех краёв вселенной одно: куда уже летали, что прочли, кому дали имя, кого слышали на перекличке
-/// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется.
+/// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется, а кто с кем
+/// делит хозяйство, решает последнее слово хозяина.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Common {
     visited: Vec<Biome>,
@@ -96,6 +109,8 @@ pub struct Common {
     stars: Stars,
     /// Чья это игра, если она переехала на сервер из дома.
     host: Option<Settler>,
+    farms: Vec<Farm>,
+    nicks: Nicks,
 }
 
 impl Common {
@@ -115,6 +130,10 @@ impl Common {
         }
         self.stars.absorb(&other.stars);
         Settler::settle(&mut self.host, &other.host);
+        Farm::absorb(&mut self.farms, &other.farms);
+        for (&uid, nick) in &other.nicks {
+            self.nicks.entry(uid).or_insert_with(|| nick.clone());
+        }
     }
 
     /// Не знает ли этот край чего-нибудь из общего.
@@ -153,10 +172,19 @@ impl GameWorld {
     /// Открыть край вселенной, новый мир или звезду: где уже были — из файла, а новое место строится сейчас. Правила, часы и всё, что у
     /// игры одно, оно берёт у этого мира. Котиков там пока нет.
     pub fn open_land(&self, to: impl Into<Port>, file: Option<&[u8]>) -> Result<Self, Error> {
-        let (to, player) = (to.into(), self.player());
-        let mut land = match file {
-            Some(file) => {
-                let save = save::read(file)?;
+        let save = file.map(save::read).transpose()?;
+        self.open_saved(to.into(), save)
+    }
+
+    /// То же, когда запись уже разобрана.
+    pub(in crate::world) fn open_saved(
+        &self,
+        to: Port,
+        save: Option<LegacySave>,
+    ) -> Result<Self, Error> {
+        let player = self.player();
+        let mut land = match save {
+            Some(save) => {
                 // Файл другой игры: у неё другой дом или другой холст.
                 if !self.same_canvas(&save.data) {
                     return Err(Error::Foreign);
@@ -225,6 +253,7 @@ impl GameWorld {
 
     /// Что этот край знает из общего.
     pub fn common(&self) -> Common {
+        let (farms, nicks) = self.farms();
         Common {
             visited: self.voyage.visited.clone(),
             diary: self.diary.clone(),
@@ -234,6 +263,8 @@ impl GameWorld {
             plans: self.team.blueprints,
             stars: self.known_stars(),
             host: self.settler(),
+            farms,
+            nicks,
         }
     }
 
@@ -249,6 +280,7 @@ impl GameWorld {
             heard,
             plans,
             host,
+            nicks,
             ..
         } = mine;
         self.voyage.visited = visited;
@@ -259,6 +291,7 @@ impl GameWorld {
         plans.into_iter().for_each(|plan| self.learn_plan(plan));
         self.follow_stars(&all.stars);
         self.follow_settler(&host);
+        self.follow_farms(&all.farms, nicks);
     }
 
     /// Друг с этим номером профиля, если он сейчас в другом краю.
@@ -326,6 +359,7 @@ impl GameWorld {
             from: self.harbour(),
             treats: cargo.clone(),
             bell: self.carried_bell(),
+            seen: self.corner_for(to),
             cat: self.as_cat(who, Self::copy_cat),
         };
         Some((to, traveler))
@@ -350,6 +384,7 @@ impl GameWorld {
                 false => StoryStep::CradleVisit,
             };
             self.as_cat(who, |world| world.jot(Memo::Story(step)));
+            self.draw_next(traveler.seen.clone());
             self.greet_from_cradle();
         }
         if let Some(bell) = traveler.bell {
@@ -360,6 +395,17 @@ impl GameWorld {
             world.hero.cross(porch.unwrap_or(world.spawn), false);
             world.hero.invuln = world.hero.invuln.max(LANDS);
         });
+    }
+
+    /// Край подняли из записи, а котолёт прилетел сюда уже после неё: он стоит, как стоял. Без него отсюда не улететь.
+    pub(in crate::world) fn keep_rocket(&mut self, broken: &Self) {
+        if broken.voyage.rocket.is_some() && self.voyage.rocket.is_none() {
+            self.land_rocket();
+            self.count_cargo();
+        }
+        if self.is_beyond() && self.voyage.rocket.is_some() {
+            self.ready_for_home();
+        }
     }
 
     /// Сказать остальным, кто прилетел и откуда. Сам он в этот миг ещё видит звёзды.

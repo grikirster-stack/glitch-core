@@ -204,7 +204,7 @@ impl GameWorld {
         }
         let mut file = Variant::Nil;
         lapse.save(&mut file);
-        file.set_or_drop("friends", self.owners.save_friends());
+        self.owners.save_friends(self.is_universe, &mut file);
         if file != Variant::Nil {
             file.set("v", 1);
         }
@@ -429,7 +429,7 @@ impl GameWorld {
         idle.sort_unstable();
         for (_, uid) in idle.into_iter().take(extra) {
             self.owners.lapse.seen.remove(&uid);
-            self.owners.friends.retain(|(owner, _)| *owner != uid);
+            self.owners.forget_farm(uid);
         }
     }
 

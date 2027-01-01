@@ -1,9 +1,12 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod clipboard;
+mod console;
 mod files;
 mod narrator;
 mod pads;
 mod speakers;
+mod startup;
+mod tray;
 pub mod web;
 
 use super::{App, Client, Size, View};
@@ -12,9 +15,12 @@ use crate::desktop::{
     renew::{self, News, Place},
     Requests,
 };
+pub use console::show_server;
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
+pub use startup::at_boot;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
+pub use tray::{hang, Tray};
 
 type Handle = *mut c_void;
 type WindowProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;
@@ -412,6 +418,14 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                         News::Ready(done) => client.app.package_ready(done),
                     }
                 }
+                if let Some(raise) = client.app.asks_server() {
+                    let raised = desktop::door::open(place, &raise);
+                    client.app.server_raised(raised.is_ok());
+                }
+                if let Some(on) = client.app.asks_at_boot() {
+                    let done = desktop::door::at_boot(place, on);
+                    client.app.at_boot_set(done.is_ok());
+                }
                 if client.app.asks_restart() && desktop::restart(client, place) {
                     PostMessageW(window, WM_CLOSE, 0, 0);
                 }
@@ -574,6 +588,13 @@ pub fn system_language() -> Option<String> {
     String::from_utf16(&name[..len]).ok()
 }
 
+/// Где игра держит своё.
+pub fn own_folder() -> io::Result<PathBuf> {
+    let root = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
+    Ok(PathBuf::from(root).join("MurGlitchEpisode"))
+}
+
 /// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.
 pub fn run(
     file: Option<PathBuf>,
@@ -582,11 +603,10 @@ pub fn run(
     minutes: Option<i32>,
     less_glitch: bool,
 ) -> io::Result<()> {
-    let root = std::env::var_os("LOCALAPPDATA")
-        .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let folder = PathBuf::from(root).join("MurGlitchEpisode");
+    let folder = own_folder()?;
     mur_episode::watch_crashes(&folder);
-    let mut app = App::game(&folder)?.with_device(device);
+    let app = App::game(&folder)?.with_device(device).with_fence();
+    let mut app = app.with_server(mur_glitch_net::SERVER);
     app.set_zone(zone());
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));

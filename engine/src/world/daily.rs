@@ -6,17 +6,26 @@
 
 use super::{voyage::words::land, work::Tone, Firework, GameWorld, Player, STEP};
 use crate::{
-    body::cell_of,
+    body::{cell_of, center, TILE},
     daily::{Date, Goal, Task, TASKS},
     hero::Hero,
+    math::Vec2,
+    night::{is_quiet, Shadow},
     sound::Sound,
     terrain::{Biome, WIDTH},
-    worldgen::{house::Kind, World},
+    worldgen::{house::Kind, Cell, World},
 };
 use alloc::{format, string::String, vec::Vec};
+use core::ops::RangeInclusive;
 
 /// Салют вспыхивает на столько точек выше котика.
 const OVER: f64 = 64.0;
+/// Раз в столько секунд ночи к котику выходит тень, которой ждёт задание, если ближе стольких точек их нет.
+const SHADES: f64 = 6.0;
+const ALONE: f64 = 30.0 * TILE;
+/// Выходит она в стольких клетках сбоку и не выше и не ниже его, чем на столько: на остров в небе ей не забраться.
+const ASIDE: RangeInclusive<i32> = 12..=22;
+const LEVEL: i32 = 10;
 
 impl Date {
     fn greeting(self) -> String {
@@ -111,10 +120,74 @@ impl GameWorld {
         }
     }
 
+    /// Задание дня, которое ещё ждёт, и сколько в нём сделано.
+    pub(super) fn open_task(&self) -> Option<(&'static Task, u32)> {
+        let task = self.daily_task().filter(|_| !self.is_task_done())?;
+        Some((task, self.task_score(task) as u32))
+    }
+
     /// Ждёт ли этого задание дня.
     pub(super) fn awaits(&self, goal: Goal) -> bool {
         let task = self.daily_task().filter(|_| !self.is_task_done());
         task.is_some_and(|task| task.goal == goal)
+    }
+
+    /// Ждёт ли задание дня теней.
+    fn wants_shades(&self) -> bool {
+        !self.bell_only && self.awaits(Goal::Shades)
+    }
+
+    /// В первые ночи по всему миру бродит одна тень, и та в сотне клеток от котика: в Godot «рассей пять теней»
+    /// растягивалось на трое суток. Пока задание ждёт, они приходят к нему сами, по одной.
+    pub(super) fn send_shade(&mut self) {
+        let now = self.clock.seconds;
+        let is_due = (now / SHADES) as i64 != ((now - STEP) / SHADES) as i64;
+        if !is_due || !self.clock.is_night() || !self.wants_shades() || self.danger() <= 0.0 {
+            return;
+        }
+        let place = {
+            let mut cats = self.cats().filter(|cat| cat.is_outside());
+            cats.find_map(|cat| Some((cat.position, self.shade_exit(cat.position)?)))
+        };
+        let Some((hero, exit)) = place else {
+            return;
+        };
+        let shades = self.phantoms.iter().map(|shade| shade.position);
+        let coming = self.night.pending.iter();
+        let coming = coming.map(|exit| center((exit.cell.x, exit.cell.y)));
+        if !shades.chain(coming).any(|at| at.distance_to(hero) < ALONE) {
+            self.beckon(exit, Shadow::Echo);
+        }
+    }
+
+    /// Откуда она выйдет: с травы сбоку от котика, где темнее. Каждая следующая — с другой стороны.
+    fn shade_exit(&self, hero: Vec2) -> Option<Cell> {
+        let (x, y) = cell_of(hero);
+        let side = if self.tally("stats_kills") % 2 == 0 {
+            1
+        } else {
+            -1
+        };
+        let columns = ASIDE.flat_map(|away| [x + away * side, x - away * side]);
+        let columns = columns.filter(|x| (2..WIDTH as i32 - 2).contains(x));
+        let is_open = |x: i32, y: i32| {
+            !self.cells.solid(self.cells.tile(x, y)) && self.cells.water_at(x, y) == 0
+        };
+        let cells = columns.map(|x| Cell {
+            x,
+            y: self.land.grass(x) - 1,
+        });
+        let fits = |cell: &Cell| {
+            (cell.y - y).abs() <= LEVEL && is_open(cell.x, cell.y) && is_open(cell.x, cell.y - 1)
+        };
+        let light = |cell: &Cell| self.lights.at(cell.x, cell.y);
+        let cells = cells.filter(fits);
+        cells.min_by(|a, b| light(a).total_cmp(&light(b)))
+    }
+
+    /// Ради задания выходит и новичок: в тихие первые ночи эти тени бьют вполсилы.
+    pub(super) fn has_easy_shades(&self) -> bool {
+        self.wants_shades() && is_quiet(self.clock.day as i32, false)
     }
 
     /// Случилось то, что считают заданием дня. Чьё это дело, неважно: задание общее.

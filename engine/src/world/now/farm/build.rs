@@ -314,8 +314,8 @@ impl GameWorld {
             let mut card = Card::new(CAST[level], item, Some(middle(building.cell)))
                 .titled("Памятник тебе")
                 .told(detail);
-            // HUD Godot открывает рецепт по ключу «Сделай…», даже у радужной отливки.
-            if CAST[level].starts_with("Сделай") {
+            // HUD Godot открывал рецепт по ключу «Сделай…», даже у радужной отливки. Второй памятник тут ни к чему.
+            if self.bell_only && CAST[level].starts_with("Сделай") {
                 card.make = Some(item);
             }
             return Some(Step::new(card, READY + 1 + i32::from(s.level)));
@@ -411,6 +411,8 @@ impl GameWorld {
             Some(Card::new(text, part, at).told(why).counted(have, need))
         };
         match part {
+            // Рубить нечего — двор подождёт, пока деревья подрастут.
+            Item::LOG if self.treeless().is_some() => return None,
             Item::LOG => return gather("Собери брёвна", self.near_tree()),
             Item::STONE => return gather("Накопай камня", None),
             Item::FLOWER => return gather("Собери цветы", Some(self.source_plant(part)?)),

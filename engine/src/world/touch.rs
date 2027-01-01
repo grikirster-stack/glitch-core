@@ -324,11 +324,12 @@ impl GameWorld {
             return Some(Target { cell, deed });
         }
         let thing = self.find_thing(aim, points);
-        // Дерево у самого крыльца: показали на него — плоды, а не в гости. Показали на дверь — войти.
-        let picks = thing.is_some_and(|thing| thing.deed == Deed::Pick);
-        let shows_tree = points && picks && !self.bell_only && self.house_near().is_some();
-        if shows_tree && !self.shows_far_door(center((aim.x, aim.y))) {
-            return thing;
+        // Дерево, цветок света или ядро у самого крыльца: показали на них — им и E, а не в гости. Показали на дверь — войти.
+        let is_shown = |thing: &Target| thing.deed == Deed::Pick || thing.cell == aim;
+        let shown = thing.filter(|thing| points && !self.bell_only && is_shown(thing));
+        let at_porch = shown.is_some() && self.house_near().is_some();
+        if at_porch && !self.shows_far_door(center((aim.x, aim.y))) {
+            return shown;
         }
         let Some(door) = self.entrance(aim, thing) else {
             return thing;
@@ -596,16 +597,26 @@ impl GameWorld {
 
     /// Место, где светится земля и до которого достаёт лапа.
     fn spot_at_hand(&self) -> Option<(f64, Target)> {
+        if self.is_story() {
+            let (cell, deed) = (self.wall_at_hand()?, Deed::Knock);
+            return Some((0.0, Target { cell, deed }));
+        }
         let cell = self.knock_spot()?;
         let (away, deed) = (self.away(cell), Deed::Knock);
         (away < REACH).then_some((away, Target { cell, deed }))
     }
 
-    /// Показали на светящуюся землю или на котика, который на ней стоит.
+    /// Куда показать, чтобы постучать: светящаяся земля и котик на ней, а в шахте шестой главы — вся тёплая стенка.
+    fn knock_frame(&self) -> Option<(Vec2, Rect)> {
+        let wall = self.wall_frame();
+        wall.or_else(|| Some((self.knock_floor()?, BOX)))
+    }
+
+    /// Показали туда.
     fn shows_spot(&self, at: Vec2) -> bool {
-        self.knock_floor().is_some_and(|floor| {
-            let from = at - floor;
-            BOX.contains(from.x, from.y)
+        self.knock_frame().is_some_and(|(place, frame)| {
+            let from = at - place;
+            frame.contains(from.x, from.y)
         })
     }
 
@@ -851,7 +862,7 @@ impl GameWorld {
         // стучать — клавишей или плашкой.
         let is_floor_free = self.knock_waits() && !(placing && self.can_apply());
         let free = match target.map(|target| target.deed) {
-            Some(Deed::Knock) if is_floor_free => Some((self.knock_floor()?, BOX)),
+            Some(Deed::Knock) if is_floor_free => Some(self.knock_frame()?),
             Some(Deed::Operate(stop)) => Some((self.stop_place(stop)?, BOX)),
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),

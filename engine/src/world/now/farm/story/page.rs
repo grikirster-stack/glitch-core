@@ -2,11 +2,11 @@
 //! позади и что делать сейчас. Карточка «Сейчас» зовёт к истории ненадолго: днём, пока внизу спят, она ведёт двор
 //! и котолёт. А здесь ответ есть в любой час: и куда идти, и чего ждать. О главах, до которых не дошли, — ни слова.
 
-use super::{middle, star, step, Stage, Step, MEETING, PAW, TITLE, VOICES};
+use super::{middle, star, step, Heading, Stage, Step, LULLABY, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::ROUND,
     catalog::Item,
-    echo::song::{Shape, SCALE},
+    echo::song::{Promise, Shape, DRAWINGS, SCALE},
     lore::LETTER_COUNT,
     terrain::Biome,
     world::{
@@ -19,8 +19,8 @@ use crate::{
 };
 use alloc::{format, string::String, vec, vec::Vec};
 
-const LETTERS: &str = "Письма Первой семёрки";
-const ROLL_CALL: &str = "Кто отзовётся?";
+pub(super) const LETTERS: &str = "Письма Первой семёрки";
+pub(super) const ROLL_CALL: &str = "Кто отзовётся?";
 /// Голосов за озером, писем семёрки и голосов у ядра — поровну.
 const SEVEN: usize = LETTER_COUNT as usize;
 
@@ -32,6 +32,8 @@ const UP: &str = "Поднимись наверх";
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoryAct {
     pub title: &'static str,
+    /// Чьей картинкой она отмечена. У нового мира своей нет.
+    pub heading: Option<Heading>,
     /// Сколько в ней сделано и сколько всего. `None` — считать нечего.
     pub count: Option<(usize, usize)>,
     /// Что делать сейчас, главное — первым. Пусто — глава уже позади.
@@ -50,6 +52,14 @@ fn todo(text: impl Into<String>, detail: impl Into<String>) -> Todo {
         text: text.into(),
         detail: detail.into(),
     }
+}
+
+/// Ростка в этом мире больше нет: его делают заново.
+fn new_bud() -> Todo {
+    todo(
+        "Сделай новый росток света",
+        "Его делают из двух цветков и фонаря",
+    )
 }
 
 /// Шаг карточки словами. Счёт карточка рисует сама, а здесь он стоит в строке.
@@ -103,6 +113,7 @@ impl GameWorld {
         let asks = asks.into_iter().flatten().map(told);
         StoryAct {
             title: TITLE,
+            heading: Some(Heading::Knock),
             count: None,
             todos: if stage == Stage::Answered {
                 asks.chain(next).collect()
@@ -147,10 +158,7 @@ impl GameWorld {
                 "Дождись утра",
                 "Тебя услышали! Утром загляни туда, где стучали",
             ),
-            Stage::Done => self.bud_todo().unwrap_or_else(|| {
-                let how = "Его делают из двух цветков и фонаря";
-                todo("Сделай новый росток света", how)
-            }),
+            Stage::Done => self.bud_todo().unwrap_or_else(new_bud),
         }
     }
 
@@ -172,15 +180,11 @@ impl GameWorld {
             return None;
         }
         let is_over = self.echo.song.color != 0;
-        let grow = || {
-            todo(
-                "Вырасти цветок света",
-                "Лапа в озере ждёт лепесток любого цвета",
-            )
-        };
+        let grow = || self.bud_todo().unwrap_or_else(new_bud);
         let next = (!is_over).then(|| self.lake_todo(self.paw_step(), grow));
         Some(StoryAct {
             title: PAW,
+            heading: Some(Heading::Paw),
             count: None,
             todos: next.into_iter().collect(),
         })
@@ -188,13 +192,14 @@ impl GameWorld {
 
     /// Дело у озера. Нет воды — нет и лапы, а нечего ей показать — сперва `grow`.
     fn lake_todo(&self, step: Option<Step>, grow: impl FnOnce() -> Todo) -> Todo {
-        if self.echo.shore.is_none() {
-            return todo(
+        match step {
+            Some(step) => told(step),
+            None if self.echo.shore.is_some() => grow(),
+            None => todo(
                 "Поищи озеро в другом краю",
                 "Из озера тянется лапа, а здесь ей негде жить",
-            );
+            ),
         }
-        step.map_or_else(grow, told)
     }
 
     /// Имена остальным местам за озером. Каждому нужны новый цвет и новое дело двора.
@@ -210,6 +215,9 @@ impl GameWorld {
                 .is_some();
             if has_petal && song.next_shape(Shape::Grove).is_none() {
                 return todo("Начни новое дело во дворе", self.paw_wants());
+            } else if self.own_bud().is_none() {
+                // Росток остался в том краю, где котик начинал, или его съели тени.
+                return self.bud_todo().unwrap_or_else(new_bud);
             }
             let mut colors = SCALE.into_iter();
             let fresh = colors.find(|&color| song.shape_of(color).is_none());
@@ -224,6 +232,7 @@ impl GameWorld {
         let next = (!song.is_whole()).then(|| self.lake_todo(step(), grow));
         Some(StoryAct {
             title: VOICES,
+            heading: Some(Heading::Voices),
             count: Some((named + 1, SEVEN)),
             todos: next.into_iter().collect(),
         })
@@ -260,12 +269,13 @@ impl GameWorld {
         let clue = self.clues_step().map(told);
         Some(StoryAct {
             title: LETTERS,
+            heading: Some(Heading::Letters),
             count: Some((whole, SEVEN)),
             todos: clue.into_iter().chain(next).collect(),
         })
     }
 
-    fn letters_whole(&self) -> usize {
+    pub(super) fn letters_whole(&self) -> usize {
         let letters = 0..LETTER_COUNT;
         letters.filter(|&land| self.diary.is_whole(land)).count()
     }
@@ -308,6 +318,7 @@ impl GameWorld {
         };
         Some(StoryAct {
             title: ROLL_CALL,
+            heading: Some(Heading::RollCall),
             count: Some((heard, SEVEN)),
             todos,
         })
@@ -339,29 +350,47 @@ impl GameWorld {
         };
         Some(StoryAct {
             title: MEETING,
+            heading: Some(Heading::Meeting),
             count: None,
             todos: next.into_iter().collect(),
         })
     }
 
-    /// В новый мир уже можно прилететь, а котик там ещё не был. Ни счёта, ни срока у этого дела нет.
+    /// В новый мир уже можно прилететь. Ни счёта, ни срока у этого дела нет, а пока там есть место, котёнок повторяет то, что
+    /// котик построил дома. Собрался туда друг со звезды — сперва к нему, потом первый вечер, а пообещал котёнок отозваться —
+    /// сперва постучать ему.
     fn cradle_todo_at_home(&self) -> Option<Todo> {
-        if !self.can_fly(Port::Cradle) || self.echo.song.visited {
+        let song = &self.echo.song;
+        let friend = self.awaited_friend().filter(|_| song.visited);
+        let has_evening = self.awaits_evening();
+        if song.promise == Promise::Given && self.has_prologue() {
+            let how =
+                "Как стемнеет, позвони в колокольчик под Большим деревом: он обещал отозваться";
+            return Some(todo("Постучи котёнку", how));
+        } else if !self.can_fly(Port::Cradle) {
             return None;
+        } else if song.visited && friend.is_none() && !has_evening {
+            let how = "И слетай в новый мир: котёнок повторит это на своём островке";
+            let has_room = song.drawn.len() < DRAWINGS;
+            return has_room.then(|| todo("Построй дома что-нибудь новое", how));
         }
-        let fly = |how| todo("Лети в новый мир", how);
-        Some(if self.course() == Some(Port::Cradle) {
-            fly("Курс выбран: загрузи котолёт и садись")
-        } else {
-            let step = self.cradle_step().map(told);
-            step.unwrap_or_else(|| fly("Он на карте полётов: выбери его в котолёте"))
-        })
+        let fly = |how: String| todo("Лети в новый мир", how);
+        if self.course() == Some(Port::Cradle) {
+            return Some(fly("Курс выбран: загрузи котолёт и садись".into()));
+        }
+        let why = match friend {
+            Some(name) => format!("Туда собирается «{}»: построй другу дачу", name.title()),
+            None if has_evening => LULLABY.into(),
+            None => "Он на карте полётов: выбери его в котолёте".into(),
+        };
+        let step = self.cradle_step().map(told);
+        Some(step.unwrap_or_else(|| fly(why)))
     }
 
     /// Котик в новом мире: у скольких мест тут уже есть имя и что осталось.
     fn cradle_act(&self) -> Option<StoryAct> {
         let places = self.cradle.as_ref()?.places();
-        let named = places.iter().filter(|place| !place.notes.is_empty());
+        let named = places.iter().filter(|place| !place.is_nameless());
         let build = || {
             let how = "Блоки тут не кончаются, а котолёт готов домой в любую минуту";
             todo("Строй что хочешь", how)
@@ -369,6 +398,7 @@ impl GameWorld {
         let next = self.cradle_todo().map(|card| told(Step::new(card, 0)));
         Some(StoryAct {
             title: cradle::TITLE,
+            heading: None,
             count: Some((named.count(), places.len())),
             todos: vec![next.unwrap_or_else(build)],
         })
@@ -383,7 +413,7 @@ impl GameWorld {
         }
         let next = if !self.has_prologue() {
             todo(HOME, "Звёздам отвечает колокольчик под Большим деревом")
-        } else if let Some((_, step)) = self.star_step() {
+        } else if let Some(step) = self.horn_step().or_else(|| Some(self.star_step()?.1)) {
             told(step)
         } else {
             match (self.afar.phase, self.afar.name()) {
@@ -408,6 +438,7 @@ impl GameWorld {
         let (_, shining) = self.afar.sky();
         StoryAct {
             title: star::TITLE,
+            heading: Some(Heading::Stars),
             count: Some((shining.len(), ROUND)),
             todos: vec![next],
         }

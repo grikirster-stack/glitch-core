@@ -5,6 +5,7 @@
 //! решает, когда мир записать. [`Papers`] — сами бумаги: модератор, запреты входа, созвездие, дневник, просьбы соседей.
 
 use crate::{
+    crash,
     desk::Desk,
     head::{Found, Wish},
     links::{Beat, Envelope},
@@ -160,6 +161,14 @@ impl Papers {
                 }
             }
             News::Played(played) => reply.journal.extend(self.diary.write(&played)),
+            News::Fell(fall) => {
+                reply
+                    .journal
+                    .push(match crash::write(&self.world, now, &fall.story) {
+                        Ok(path) => format!("ОШИБКА: что случилось — {}", path.display()),
+                        Err(error) => format!("ОШИБКА: запись о ней не легла в файл: {error}"),
+                    })
+            }
             news => {
                 if let Some(watch) = &mut self.watch {
                     watch.listen(&news, now, clock);

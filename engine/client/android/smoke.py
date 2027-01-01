@@ -27,8 +27,9 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа.
-READS = {"cat", "dumpsys", "getprop"}
+# Эти команды только спрашивают: повторить их можно и тогда, когда связь оборвалась посреди ответа. Файлы и снимки тоже
+# берём через `shell`: `exec-out` об обрыве молчит и выдаёт половину файла за целый.
+READS = {"cat", "dumpsys", "getprop", "screencap"}
 
 
 def call(serial, *args, data=None, timeout=60):
@@ -58,6 +59,12 @@ def focus(adb):
     """Окна, которые получают ввод."""
     windows = adb("shell", "dumpsys", "window").splitlines()
     return [line.strip() for line in windows if "mCurrentFocus" in line]
+
+
+def words_on_screen(adb):
+    """Что написано в окне телефона."""
+    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+    return re.findall('text="([^"]+)"', adb("shell", "cat", "/sdcard/window.xml"))
 
 
 def agree(adb):
@@ -199,18 +206,26 @@ def test(adb):
         """Последняя такая строка за всё время: место кадра и пульта пишут, когда они меняются."""
         return [line for line in events() if line.startswith(kind + " ")][-1].split()[1:]
 
+    def send(kind, *gesture):
+        """Касание или кнопка и ответ игры на них. Под нагрузкой эмулятор их иногда теряет, поэтому один раз повторяем:
+        то, что сломано по-настоящему, промолчит и во второй раз."""
+        nonlocal offset
+        offset = len(events())
+        adb("shell", "input", *gesture)
+        state = find(kind, 20)
+        if state is None:
+            print("Телефон не донёс, повторяем:", *gesture, flush=True)
+            adb("shell", "input", *gesture)
+            state = wait(kind)
+        return numbers(state)
+
     def touch(start, duration=0, end=None):
         """Коснуться точки кадра, подержать палец или провести им."""
-        nonlocal offset
         left, top, width, height, wide, tall = map(float, last("AREA"))
         points = [str(round(value)) for x, y in (start, end or start)
                   for value in (left + width * x / wide, top + height * y / tall)]
-        offset = len(events())
-        if duration:
-            adb("shell", "input", "swipe", *points, str(duration))
-        else:
-            adb("shell", "input", "tap", *points[:2])
-        return numbers(wait("RELEASE"))
+        gesture = ("swipe", *points, str(duration)) if duration else ("tap", *points[:2])
+        return send("RELEASE", *gesture)
 
     def ticked():
         """Ответил ли телефон толчком на последнее касание."""
@@ -274,10 +289,7 @@ def test(adb):
             time.sleep(0.5)
 
     def back():
-        nonlocal offset
-        offset = len(events())
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        return numbers(wait("BACK"))
+        return send("BACK", "keyevent", "KEYCODE_BACK")
 
     def leave():
         """«В меню» в открытой паузе."""
@@ -297,7 +309,7 @@ def test(adb):
     open_menu()
     wait("SOUND")
     # Название игры мятное. Поменяйся красный с синим местами, оно пожелтело бы, а игра ничего бы не заметила.
-    screen = adb("exec-out", "screencap", binary=True)
+    screen = adb("shell", "screencap", binary=True)
     mint, yellow = (screen.count(bytes([*dot, 255])) for dot in [(0x61, 0xf5, 0xd2), (0xd2, 0xf5, 0x61)])
     check(mint > 2000 and not yellow, f"Цвета кадра не те: мятных точек {mint}, жёлтых {yellow}")
     check(press(62, y=343).get("menu") == 1, "«Нашёл ошибку?» не оставило игру в главном меню")
@@ -603,8 +615,21 @@ def test(adb):
         agree(adb)
     # Окно «Установлено» приходит чуть позже самой установки. Открыть игру раньше него — и оно встанет поверх игры.
     deadline = time.monotonic() + 90
+    is_first = True
     while "InstallSuccess" not in (windows := " ".join(focus(adb))):
         check(time.monotonic() < deadline, f"Телефон не поставил новую версию. Фокус окна {windows}")
+        if "InstallFailed" in windows and is_first:
+            # Раз в сотню запусков установщик эмулятора отказывает, а с тем же файлом у него всё выходит со второго раза.
+            # Записываем, что он сказал, и пробуем ещё раз, как сделал бы человек.
+            is_first = False
+            print("Установщик отказал:", *words_on_screen(adb), flush=True)
+            print(adb("logcat", "-d", "-s", "PackageInstaller", "PackageInstallerSession", "PackageManager"), flush=True)
+            offset = len(events())
+            check(numbers(start()).get("update") == 2, "После отказа установщика нет страницы «Новая версия»")
+            press(400, y=329)
+            leave_to("установщик")
+            agree(adb)
+            deadline = time.monotonic() + 90
         time.sleep(0.5)
     check("versionCode=2 " in adb("shell", "dumpsys", "package", PACKAGE), "Телефон поставил не ту версию")
     offset = len(events())
@@ -631,6 +656,11 @@ def test(adb):
     memory = ConfigParser(interpolation=None)
     memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
     check(memory.get("calls", "on", fallback=None) == "true", "Зов не включился")
+    # «Вибрация» выключается одним нажатием, а включили — телефон тут же мурлычет.
+    press(259, y=68)
+    check(find("BUZZ", 1) is None, "Вибрацию выключили, а телефон вздрогнул")
+    press(259, y=68)
+    check(int(wait("BUZZ")) > 0, "Вибрацию включили, а телефон не замурлыкал")
     back()
     # Свернули игру из меню: зовут дела мира, из которого вышли.
     offset = len(events())
@@ -665,9 +695,13 @@ def main():
     try:
         wait_for_launcher(adb)
         test(adb)
+    except Exception:
+        # Зависшую игру система закрывает сама и записывает, чем был занят каждый её поток. Первый — главный.
+        print(adb("shell", "su 0 sh -c 'cat /data/anr/* | head -n 400'"), flush=True)
+        raise
     finally:
         try:
-            (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            (OUT / "episode.png").write_bytes(adb("shell", "screencap", "-p", binary=True))
         finally:
             adb("uninstall", PACKAGE)
 

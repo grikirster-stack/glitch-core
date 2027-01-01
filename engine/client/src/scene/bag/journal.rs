@@ -32,7 +32,7 @@ use mur_glitch_core::{
     math::Vec2,
     telescope,
     terrain::{Biome, Lands},
-    world::{work::Deal, GameWorld},
+    world::{work::Deal, GameWorld, Heading},
 };
 use std::ops::Range;
 
@@ -51,6 +51,8 @@ const DONE: u32 = GOLD;
 const LOCKED: &str = "???";
 /// Звёздочка ответившего автора: на сколько её середина отступает от правого края строки, и луч.
 const STAR: (i32, i32) = (9, 4);
+/// Кнопка нот на странице истории.
+const SONG: &str = "Моя песня";
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 /// Абзац целиком в одной строке: так страницу читают вслух.
@@ -106,6 +108,8 @@ enum Spot {
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
+    /// Ноты песни, которую складывают имена: кнопка на странице истории.
+    Song,
     Close,
 }
 
@@ -298,6 +302,8 @@ struct Line {
     birds: Option<Lands>,
     /// Строка доски хозяйства, в ней не только слова.
     part: Option<Part>,
+    /// Перед словами — картинка части истории.
+    emblem: Option<Heading>,
 }
 
 /// Страница, которую складывают по строкам не длиннее стольких букв.
@@ -339,6 +345,18 @@ impl Leaf {
             ink,
             ..Line::default()
         }));
+    }
+
+    /// Имя части истории. Картинка перед ним та же, что на заглавии.
+    fn chapter(&mut self, title: &str, emblem: Option<Heading>) {
+        let rows = wrap(&self.shown(title), self.letters - 4).into_iter();
+        let first = self.lines.len();
+        self.lines.extend(rows.map(|words| Line {
+            words,
+            ink: HEAD,
+            ..Line::default()
+        }));
+        self.lines[first].emblem = emblem;
     }
 
     fn gap(&mut self) {
@@ -633,7 +651,7 @@ impl Scene {
                 Some((done, all)) => format!("{} · {done}/{all}", act.title),
                 None => act.title.into(),
             };
-            leaf.say(&title, HEAD);
+            leaf.chapter(&title, act.heading);
             for todo in act.todos {
                 leaf.inset(&format!("→ {}", todo.text), STEP);
                 leaf.inset(&todo.detail, FACT);
@@ -703,11 +721,22 @@ impl Scene {
         let Area(_, _, wide, tall) = area;
         let lines = self.journal_leaf(journal, text::fit(wide / plan.big));
         let room = plan.lines(tall);
-        if lines.len() <= room {
+        let has_song = self.song_button(journal).is_some();
+        if lines.len() <= room && !has_song {
             return (area, lines, room);
         }
-        // Кнопка «дальше» стоит под последней строкой.
+        // Кнопки «дальше» и «Моя песня» стоят под последней строкой.
         (area, lines, plan.lines(tall - plan.turn.1 - 4))
+    }
+
+    /// Кнопка нот: слева под страницей истории, если в этом краю есть кого петь.
+    fn song_button(&self, journal: &Journal) -> Option<Area> {
+        let is_tale = (journal.shelf, journal.row) == (Shelf::Diary, Some(TALE));
+        let plan = self.shelves();
+        let Area(x, y, _, tall) = plan.page(true);
+        let down = plan.turn.1;
+        let wide = text::width(self.lang.text(SONG), plan.big) + 8 * plan.big;
+        (is_tale && self.has_score()).then(|| Area(x, y + tall - down, wide, down))
     }
 
     /// Всё, что можно нажать, и где оно.
@@ -732,6 +761,7 @@ impl Scene {
             let area = Area(x + wide - across, y + tall - down, across, down);
             spots.push((Spot::Turn, area));
         }
+        spots.extend(self.song_button(journal).map(|area| (Spot::Song, area)));
         spots.push((Spot::Close, plan.close));
         spots
     }
@@ -761,6 +791,7 @@ impl Scene {
                 return self.chirp(1.2);
             }
             Some(Spot::Schemes) => return self.open_schemes(),
+            Some(Spot::Song) => return self.open_score(),
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
                 let (pane, deal) = match journal.shelf {
@@ -1003,6 +1034,7 @@ impl Scene {
                     }))
                 }
                 Spot::Schemes => Some(plan.schemes(self.lang)),
+                Spot::Song => Some(self.lang.text(SONG)),
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {
@@ -1085,7 +1117,16 @@ impl Scene {
                 self.draw_part(canvas, Area(x, top, wide, plan.line()), line, part);
                 continue;
             }
-            canvas.label(x, top, plan.big, &line.words, line.ink);
+            let mut left = x;
+            if let Some(heading) = line.emblem {
+                let side = Heading::CELLS;
+                let corner = Vec2::new(x.into(), (top + (7 * plan.big - side) / 2).into());
+                let mut sketch = canvas::Canvas::default();
+                heading.draw(&mut sketch, corner, 1.);
+                canvas.sketch(&sketch.list);
+                left += side + 4;
+            }
+            canvas.label(left, top, plan.big, &line.words, line.ink);
             // Ряд вещей выше строки: он виден, пока видна и пустая под ним.
             if row + 1 < shown as i32 {
                 self.draw_things(canvas, (x, top), &line.things);

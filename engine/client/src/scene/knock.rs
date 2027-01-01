@@ -1,11 +1,11 @@
 //! «Кто стучит?» на экране (scripts/entities/knock_fx.gd, yard_bell.gd, hud.gd): колокольчик качается в такт,
 //! под лапами толкается тёплый свет, под колокольчиком светится подарок, а плашка говорит, чего там ждут.
 //! Далеко от двора светится и земля рядом с котиком: в ответ стучат прямо по ней. В краю, где двора нет, там же
-//! ждёт и подарок.
+//! ждёт и подарок. А после первого вечера в новом мире к тому, кто постучал, слетает огонёк котёнка и говорит облачком.
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{Scene, STEP};
+use super::{pages::Said, Scene, STEP};
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     knock::Chime,
@@ -16,8 +16,12 @@ use mur_glitch_core::{
     yard,
 };
 
-/// Столько секунд после победы в последней главе внизу слушают маяк, а потом отвечают.
+/// Столько секунд после победы в главах Снега внизу слушают, а потом отвечают.
 const REPLY: f64 = 1.8;
+/// Букв в строке облачка котёнка, низ этого облачка над огоньком и рамка, за которую он с облачком не выходит.
+const COLUMNS: usize = 26;
+const LOW: i32 = -13;
+const REACH: Rect = Rect::new(-190., -130., 380., 200.);
 
 /// Ответ на сигнал маяка в конце кампании. Мир под итогом главы стоит, поэтому звучит он отдельно.
 pub(super) struct Answer {
@@ -59,11 +63,15 @@ impl Scene {
             .intersects(frame)
     }
 
-    /// Последняя глава пройдена: скоро ответят снизу.
-    pub(super) fn await_answer(&mut self) {
+    /// Глава в Снегу пройдена: скоро ответят снизу. `rings` — вместе с колокольчиком, который теперь у котика.
+    pub(super) fn await_answer(&mut self, rings: bool) {
         self.story.answer = Some(Answer {
             wait: REPLY,
-            chime: Chime::below(self.world.hero.position),
+            chime: if rings {
+                Chime::call(false)
+            } else {
+                Chime::below(self.world.hero.position)
+            },
             pool: self.world.glow_below(),
         });
     }
@@ -78,6 +86,17 @@ impl Scene {
         }
         let (strikes, is_over) = answer.chime.step(STEP);
         let at = Some(answer.pool);
+        let bells = strikes.iter().filter(|hit| hit.rings);
+        self.cues.extend(bells.map(|hit| Cue {
+            sound: if hit.is_long {
+                Sound::KnockDong
+            } else {
+                Sound::KnockDing
+            },
+            at: None,
+            volume: -8.,
+            pitch: 1.0.into(),
+        }));
         self.cues.extend(strikes.iter().map(|hit| Cue {
             sound: if hit.is_long {
                 Sound::KnockPurr
@@ -97,6 +116,9 @@ impl Scene {
     pub(super) fn draw_knock(&self, shine: &mut Canvas) {
         self.world.draw_knock_spot(shine, self.less_glitch);
         self.world.draw_knock(shine, self.less_glitch);
+        if !self.world.hero.indoors {
+            self.world.draw_wisp(shine, self.less_glitch);
+        }
         self.sights
             .street
             .chimes
@@ -104,6 +126,24 @@ impl Scene {
         if let Some(answer) = &self.story.answer {
             answer.chime.draw(shine, &[], answer.pool, self.less_glitch);
         }
+    }
+
+    /// Что говорит котёнок: облачко висит над его огоньком.
+    pub(super) fn draw_wisp_speech(&self, sketch: &mut Canvas, frame: Rect) {
+        if let Some((at, bubble, room)) = self.wisp_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
+        }
+    }
+
+    pub(super) fn wisp_bubble(&self, frame: Rect) -> Option<Said> {
+        let wisp = self.world.wisp()?;
+        let at = wisp.place(self.less_glitch).rounded();
+        let is_seen = !self.world.hero.indoors && REACH.moved(at).intersects(frame);
+        let speech = wisp.speech().filter(|_| is_seen)?;
+        let bubble = self.bubble(&speech, COLUMNS, LOW);
+        Some(self.unveiled((at, bubble, frame)))
     }
 
     /// Росток света, который ждёт под колокольчиком. Лежит он в одном слое с ним.

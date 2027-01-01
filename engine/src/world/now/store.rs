@@ -270,7 +270,7 @@ impl GameWorld {
 
     /// Двор, пока дуги стоят на месте. Из глубины не отзываем: там копают для них кристалл.
     fn yard_by_arcs(&mut self, to: Port) -> Option<Card> {
-        if self.below(self.here()) > DEEP {
+        if self.is_in_mine(self.here(), DEEP) {
             return None;
         }
         let done = self.arcs_done();
@@ -402,6 +402,9 @@ impl GameWorld {
         } else {
             "Сруби дерево и подбери брёвна"
         };
+        if let Some(sow) = self.sow_card() {
+            return sow;
+        }
         let (detail, at) = self.treeless().unwrap_or((detail, tree.map(trunk)));
         self.gather(Card::new(text, Item::LOG, at).told(detail))
     }
@@ -606,7 +609,7 @@ impl GameWorld {
     /// Сколько секунд груз не растёт. Под землёй и сразу после подъёма — ноль.
     fn cargo_still(&mut self) -> f64 {
         let (now, here) = (self.clock.seconds, self.here());
-        let deep = here.y - self.land.grass(here.x) > DEEP;
+        let deep = self.is_in_mine(here, DEEP);
         let memory = &mut self.focus.cargo;
         if deep {
             memory.down = now;

@@ -887,6 +887,8 @@ fn a_report_is_checked_against_what_the_server_heard() {
     );
 }
 
+#[path = "hall/fence.rs"]
+mod fence;
 #[path = "hall/heads.rs"]
 mod heads;
 #[path = "hall/office.rs"]

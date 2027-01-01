@@ -3,10 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{
-    folk::{self, Bubble},
-    words, Scene,
-};
+use super::{folk, pages::Said, words, Scene};
 use mur_glitch_core::{
     aerial::{Easel, Show, Site, Voice, EASEL_TOP, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
     canvas::{Canvas, Rect},
@@ -144,7 +141,7 @@ impl Scene {
 
     /// Облачко над тем, кто говорит, от какой точки оно растёт и где ему можно стоять. У эфира оно над трансивером, у
     /// рупора — над всей антенной, а у остальных — сбоку от неё, чтобы её не закрыть: у Кира справа, у Тима слева.
-    pub(super) fn aerial_bubble(&self, site: Site, frame: Rect) -> Option<(Vec2, Bubble, Rect)> {
+    pub(super) fn aerial_bubble(&self, site: Site, frame: Rect) -> Option<Said> {
         let (who, speech) = self.aerial_line()?;
         let at = site.seat(who);
         let low = if who == Voice::Horn {
@@ -174,15 +171,19 @@ impl Scene {
     }
 
     pub(super) fn draw_aerial_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some(site) = self.aerial_in(frame) else {
-            return;
-        };
-        let Some((at, bubble, room)) = self.aerial_bubble(site, frame) else {
-            return self.draw_theater_speech(sketch, site, frame);
-        };
-        sketch.move_to(at);
-        bubble.draw(sketch, at, room);
-        sketch.move_to(Vec2::default());
+        if let Some((at, bubble, room)) = self.radist_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
+        }
+    }
+
+    /// Облачко у антенны, а в день театра — у сцены.
+    pub(super) fn radist_bubble(&self, frame: Rect) -> Option<Said> {
+        let site = self.aerial_in(frame)?;
+        let bubble = self.aerial_bubble(site, frame);
+        let bubble = bubble.or_else(|| self.theater_bubble(site, frame))?;
+        Some(self.unveiled(bubble))
     }
 
     /// Кому из радистов досталась E: буква встаёт под его лапками.

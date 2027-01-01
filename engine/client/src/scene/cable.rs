@@ -72,7 +72,10 @@ impl Scene {
     pub(super) fn hear_lift(&mut self) {
         let Some(lift) = self.world.lift else { return };
         let knows = lift == Lift::Boarded && std::mem::replace(&mut self.has_ridden, true);
-        if !knows {
+        // В главе кампании о подъёмнике говорит рассказчик: второй раз то же самое ни к чему.
+        let is_told = self.world.is_story()
+            && matches!(lift, Lift::Boarded | Lift::Roped(..) | Lift::Hung(_));
+        if !knows && !is_told {
             self.say(&words::cable::lift(lift, self.world.hero.ride.is_some()));
         }
     }

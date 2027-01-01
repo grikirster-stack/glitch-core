@@ -2,7 +2,7 @@
 //! клубочек внизу слева. Любую можно тронуть пальцем и мышью. В Godot к звёздам не летали, и этот рисунок свой.
 
 use super::{
-    fly_over, frame, nearest_land, newborn_at, ring, spark, Beacon, Globe, Lens, View, STAR,
+    ears, fly_over, frame, nearest_land, newborn_at, ring, spark, Beacon, Globe, Lens, View, STAR,
 };
 use crate::{
     canvas::Canvas,
@@ -46,6 +46,8 @@ pub enum Near {
     Close,
     /// Мурра издалека.
     Murra,
+    /// Её ушко: левое — ноль, правое — один.
+    Ear(usize),
 }
 
 fn seat(lens: Lens, i: usize) -> Vec2 {
@@ -67,7 +69,8 @@ pub fn near(lens: Lens, view: &View, at: Vec2) -> Option<Near> {
         [Some(close), Some((Near::Murra, away(clew(lens), THUMB)))]
     } else {
         let (land, away) = nearest_land(lens, view, at);
-        [Some((Near::Land(land), away)), None]
+        let ear = ears::nearest(lens, view, at).map(|(ear, away)| (Near::Ear(ear), away));
+        [Some((Near::Land(land), away)), ear]
     };
     let cradle = view
         .cradle
@@ -122,7 +125,10 @@ pub(super) fn course(canvas: &mut Canvas, lens: Lens, globe: Globe, view: &View)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::telescope::{in_choir, land_near, Choir, News};
+    use crate::{
+        globe::ear_at,
+        telescope::{in_choir, land_near, Choir, News},
+    };
 
     /// Линзы окна на телефоне и на компьютере.
     const LENSES: [Lens; 2] = [
@@ -161,6 +167,7 @@ mod tests {
             cradle: None,
             is_calm: false,
             shot: None,
+            flick: None,
         }
     }
 
@@ -187,6 +194,39 @@ mod tests {
             // Пустое место звезды молчит.
             let view = night(None, 1);
             assert_eq!(near(lens, &view, seat(lens, 5)), None);
+        }
+    }
+
+    /// Письма прочитаны, и у Мурры видны ушки: палец находит оба, а звёзды и края рядом остаются на своих местах.
+    #[test]
+    fn a_finger_finds_her_ears() {
+        for lens in LENSES {
+            let mut view = night(None, SEATS);
+            let ears = |view: &View| {
+                let globe = Globe::new(lens, view.time, view.news);
+                [0, 1].map(|ear| near(lens, view, globe.center + ear_at(ear) * globe.radius))
+            };
+            assert!(ears(&view)
+                .iter()
+                .all(|under| !matches!(under, Some(Near::Ear(_)))));
+            view.news.is_cat = true;
+            assert_eq!(ears(&view), [Some(Near::Ear(0)), Some(Near::Ear(1))]);
+            for i in 0..SEATS {
+                assert_eq!(near(lens, &view, seat(lens, i)), Some(Near::Star(i)));
+            }
+            let globe = Globe::new(lens, view.time, view.news);
+            for (i, land) in Biome::ALL.into_iter().enumerate() {
+                assert_eq!(near(lens, &view, globe.land(i)), Some(Near::Land(land)));
+            }
+            // Смотрят на звезду — и ушек под пальцем нет.
+            let star = Beacon {
+                color: 2,
+                light: 0.0,
+            };
+            view.star = Some(star);
+            assert!(ears(&view)
+                .iter()
+                .all(|under| !matches!(under, Some(Near::Ear(_)))));
         }
     }
 

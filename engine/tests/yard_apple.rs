@@ -87,7 +87,7 @@ fn a_guest_can_finish_the_single_request_and_receives_the_reward() {
         },
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Лапа".into(),
             ..Sower::default()

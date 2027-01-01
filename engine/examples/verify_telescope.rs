@@ -59,6 +59,7 @@ fn main() {
             star: None,
             specks: [None; 8],
             shot,
+            flick: None,
         };
         canvas.clear();
         telescope.draw(&mut canvas, lens, &view);

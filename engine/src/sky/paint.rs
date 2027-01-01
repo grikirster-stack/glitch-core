@@ -109,7 +109,13 @@ impl Sky {
         let horizon = floor((anchor + (SEA - (top + anchor)) * HORIZON).into());
         let (far, trees) = (self.far_tones(), self.tree_tones());
         let drift = |share: f32| floor((left * share).into());
-        let rows = rows.clamp(0, height);
+        debug_assert!(
+            pixels.len() >= (width * height) as usize,
+            "небо не от этого кадра"
+        );
+        // Косо нарисованное на миг небо лучше закрывшейся игры.
+        let fits = pixels.len() as i32 / width.max(1);
+        let rows = rows.clamp(0, height.min(fits));
         let mut stars = self.stars.of(width).peekable();
         let mut round = self.round.iter().peekable();
         for y in 0..rows {
@@ -239,11 +245,14 @@ impl Sky {
         line[*first..][..dots.len()].copy_from_slice(dots);
     }
 
-    /// Мурра на небе звезды. Днём она бледная, как луна, а ночью видно и ушки.
+    /// Мурра на небе звезды. Днём она бледная, как луна, а ночью видно и ушки. Висит она левее карты и кнопок телефона.
     fn murra_row(&self, line: &mut [u32], y: i32, murra: &Image) {
+        /// Где на ней двор котика, точек от середины, и насколько виден его свет.
+        const YARD: (i32, i32) = (-9, 7);
+        const GLOW: [f32; 4] = [1., 0.75, 0.3, 0.12];
         let (width, height) = (f64::from(self.size.0), f64::from(self.size.1));
-        let left = floor(width * 0.76) - murra.width / 2;
-        let row = y - (floor(height * 0.2) - murra.height / 2);
+        let left = floor(width * 0.65) - murra.width / 2;
+        let row = y - (floor(height * 0.23) - murra.height / 2);
         if !(0..murra.height).contains(&row) {
             return;
         }
@@ -254,6 +263,11 @@ impl Sky {
             let place = usize::try_from(left + x).ok();
             if let Some(dot) = place.and_then(|x| line.get_mut(x)).filter(|_| color.a > 0.) {
                 over(dot, color, share);
+                let aside = (x - murra.width / 2 - YARD.0).abs();
+                let gap = aside.max((row - murra.height / 2 - YARD.1).abs());
+                if let Some(glow) = GLOW.get(gap as usize).filter(|_| self.yard > 0.) {
+                    over(dot, LAMP, glow * self.yard);
+                }
             }
         }
     }

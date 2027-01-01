@@ -5,7 +5,7 @@ use mur_glitch_core::{
     daily::Date,
     godot::Variant,
     legacy_save::{Error, LegacySave},
-    world::save,
+    world::{save, Park},
 };
 use std::{
     fs::{self, File},
@@ -18,7 +18,9 @@ use std::{
 /// Столько прошлых дней лежит рядом с миром.
 const DAYS: usize = 7;
 /// С какого часа мир стоит, независимо от того, когда последний раз записан сам файл.
-pub(crate) const SLEPT: &str = "server_slept_at";
+pub const SLEPT: &str = "server_slept_at";
+/// Этот файл сервер держит под замком, пока работает. По нему игра узнаёт, ушёл ли тот, которого она поднимала.
+pub const LOCK: &str = ".mur-server.lock";
 
 pub struct Vault {
     path: PathBuf,
@@ -36,7 +38,7 @@ impl Vault {
             .truncate(false)
             .read(true)
             .write(true)
-            .open(folder.join(".mur-server.lock"))?;
+            .open(folder.join(LOCK))?;
         lease.try_lock().map_err(io::Error::from)?;
         let name = title
             .chars()
@@ -65,6 +67,19 @@ impl Vault {
         world.data.set_or_drop(SLEPT, None::<i64>);
         let since = slept.filter(|at| *at > 0).unwrap_or_else(|| written(path));
         Ok(Some((world, since)))
+    }
+
+    /// Последняя запись одного края: из неё его поднимают, если он сломается. `land` — как его зовёт файл, `None` — дом: он и есть
+    /// сам файл, а остальные лежат внутри. В ответе `None` — такого края в нём ещё нет.
+    pub fn spare(path: &Path, land: Option<&str>) -> Result<Option<LegacySave>, String> {
+        let world = Self::read(path)?;
+        let (mut world, _) = world.ok_or("файла мира нет")?;
+        let Some(land) = land else {
+            Park::stow([], &mut world.data);
+            return Ok(Some(world));
+        };
+        let file = Park::find(&world.data, land).map(save::read).transpose();
+        file.map_err(|error| refusal(error).into())
     }
 
     /// Когда последний раз видели живым сервер, который держал мир из этого файла, секунды Unix. Ноль — неизвестно.

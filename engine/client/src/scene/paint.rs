@@ -194,6 +194,13 @@ impl Gallery {
         }
     }
 
+    /// Значок вещи на странице меню: квадрат с такой стороной.
+    pub(crate) fn show(&self, canvas: &mut Canvas, item: Item, (x, y): (i32, i32), side: i32) {
+        let to = Rect::new(x as f32, y as f32, side as f32, side as f32);
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        canvas.picture(self.album.icon(item), to, whole, [255; 4], (0, 0));
+    }
+
     /// Что стоит в мире. Фасады домов пекутся здесь же.
     pub fn street(&self, land: &World) -> Street {
         Street::new(land, &self.tiles)
@@ -485,6 +492,7 @@ impl Scene {
         self.step_zoom(dt);
         self.step_glitch(dt);
         self.age_recap(dt);
+        let bowed = self.step_wave();
         let world = &self.world;
         let camera = self.editor_camera();
         let eye = camera.map_or(world.hero.position, |camera| camera.center());
@@ -510,6 +518,10 @@ impl Scene {
                 eye,
                 dt,
             );
+            if bowed.contains(&plant.root.x()) && plant.alive {
+                let (biome, seconds) = (world.land.biome, world.clock.seconds);
+                petals.shed(&self.gallery.flora, plant, biome, seconds);
+            }
             // Лепестки продолжают падать за экраном, белка двигается только в _draw.
             if before != petals.time()
                 && world.has_squirrel(number)
@@ -528,11 +540,13 @@ impl Scene {
     /// Готовит кадр: уровни воды складываются в гладь, растения, лианы, котик и тень —
     /// в список команд. Зовём раз на кадр, сколько бы шагов ни прошло.
     pub fn settle(&mut self) {
+        // Камера отъехала или открылся обзор мастерской: в кадре теперь другой кусок мира.
+        self.refit();
         self.view.settle(&mut self.world.cells);
         self.sky.turn(&self.world.clock);
         // В гостях на сервере видна и своя роща, если у мира её нет.
         let own = self.shows_own_grove().then_some(&self.own_grove);
-        self.sky.grow(&self.world, own);
+        self.sky.grow(&self.world, own, self.music.glow());
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         let ambient = if self.indoors.is_some() {
@@ -586,6 +600,7 @@ impl Scene {
             self.draw_lit_windows(&mut sketch, frame);
         }
         done(&sketch, Material::Lit);
+        let bow = |x: f64| self.wave.as_ref().map_or(0., |wave| wave.bow(x));
         // Деревья, с которых свисают лианы, и на сколько точек выше обычного те начинаются.
         let mut rises: Vec<(usize, f64)> = Vec::new();
         for (number, plant) in world.plants.iter().enumerate() {
@@ -607,7 +622,7 @@ impl Scene {
                 stage: plant.stage(time),
                 fruit: plant.fruit.into(),
                 ground,
-                sway: petals.map_or(0., flora::Petals::sway),
+                sway: petals.map_or(0., flora::Petals::sway) + bow(root.x()),
                 floats: plant.floats(),
                 time: petals.map_or(0., flora::Petals::time),
             };
@@ -737,7 +752,11 @@ impl Scene {
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_isles(&mut sketch, frame);
+        self.draw_sung(&mut sketch, frame);
         self.draw_cradle(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        self.draw_cradle_lights(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         self.draw_guest(&mut sketch, frame);
         // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
         self.draw_props(&mut sketch);
@@ -900,12 +919,14 @@ impl Scene {
         self.draw_pal_speech(&mut sketch, frame);
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
+        self.draw_wisp_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_resident_speech(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
+        self.draw_wave(&mut shine);
         self.world.draw_new_year(&mut shine, self.less_glitch);
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
@@ -1015,16 +1036,22 @@ impl Scene {
 
     /// Мир с помехами и погодой. Холст подробнее кадра в [`Scene::grain`] раз.
     pub fn draw_land(&self, canvas: &mut Canvas) {
+        #[cfg(test)]
+        if self.breaks.1.take() {
+            panic!("проверка: рисунок сломался нарочно");
+        }
         let grain = canvas.size.0 as f32 / self.shape.size.0 as f32;
         let field = self.field();
         if canvas.size == field {
             self.draw_world(canvas);
+            self.swell(canvas);
         } else {
             let mut lens = self.lens.borrow_mut();
             lens.resize((field.0 * field.1) as usize, 0);
             let mut small = Canvas::new(&mut lens, field);
             small.lang = canvas.lang;
             self.draw_world(&mut small);
+            self.swell(&mut small);
             canvas.stretch(&lens, field, self.scale() * f64::from(grain));
         }
         // Слой 9 в Godot, поверх мира и тумана. Погода и HUD на слое 10.

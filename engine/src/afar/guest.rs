@@ -19,6 +19,9 @@ const GOODBYE: [&str; 2] = [
     "Уже темнеет, и моя звезда зовёт домой. Я ещё позвоню!",
 ];
 
+/// Что он вспоминает в гостях, если в новом мире у него есть дача (`world::cradle::homes`).
+const COTTAGE: &str = "А дача моя стоит! Каждое утро котёнок стучит ко мне в окошко.";
+
 /// Что он отвечает, если с ним заговорили ещё раз. Первым идёт слово по его нраву.
 const CHAT: [&str; 3] = [
     "Веди! А я хвостиком за тобой.",
@@ -81,11 +84,11 @@ pub fn goodbye(visit: usize) -> &'static str {
     GOODBYE[visit % GOODBYE.len()]
 }
 
-/// Что он ответит, если заговорить с ним в `asked`-й раз, от нуля.
-pub fn chat(temper: Temper, asked: usize) -> &'static str {
-    match asked % (CHAT.len() + 1) {
+/// Что он ответит, если заговорить с ним в `asked`-й раз, от нуля. `is_housed` — у него есть дача в новом мире.
+pub fn chat(temper: Temper, is_housed: bool, asked: usize) -> &'static str {
+    match asked % (1 + CHAT.len() + usize::from(is_housed)) {
         0 => temper.small_talk(),
-        next => CHAT[next - 1],
+        next => CHAT.get(next - 1).copied().unwrap_or(COTTAGE),
     }
 }
 
@@ -288,7 +291,12 @@ mod tests {
         let others: Vec<_> = (1..7).map(hello).collect();
         assert!(!others.contains(&HELLO[0]));
         assert_eq!(others[0], others[3]);
-        assert_eq!(chat(Temper::Silent, 0), Temper::Silent.small_talk());
-        assert_eq!(chat(Temper::Silent, 1), chat(Temper::Digger, 5));
+        assert_eq!(chat(Temper::Silent, false, 0), Temper::Silent.small_talk());
+        assert_eq!(
+            chat(Temper::Silent, false, 1),
+            chat(Temper::Digger, false, 5)
+        );
+        let told = |is_housed| (0..5).any(|asked| chat(Temper::Sweet, is_housed, asked) == COTTAGE);
+        assert!(told(true) && !told(false), "о даче — тот, у кого она есть");
     }
 }

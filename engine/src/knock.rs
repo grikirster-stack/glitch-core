@@ -128,6 +128,8 @@ pub enum Listener {
     /// Звезда: мигает.
     Star,
     Both,
+    /// Котёнок в новом мире: к тому, кто стучит, слетает его огонёк.
+    Kitten,
 }
 
 /// Кому отвечают снизу.
@@ -144,6 +146,8 @@ pub enum Caller {
     Boom,
     /// Никому: колокольчика здесь нет, и снизу стучат сами, прямо под лапами.
     Ground,
+    /// Никому: в шестой главе кампании стучат сами — из-под люка, а в шахте — из-за тёплой стенки.
+    Deep,
 }
 
 /// Звон, пока он не отзвучал.
@@ -157,11 +161,15 @@ pub struct Chime {
     struck: usize,
     /// Когда ударил котик, от начала партитуры.
     taps: Vec<f64>,
+    /// Столько последних ударов — просто песня колокольчиков: её можно перебить.
+    song: usize,
     /// Кто его слушает и чем, повторив, подпишется. Пусто — только повторит.
     listener: Listener,
     sign: Vec<Hit>,
     /// Сколько ещё ждать следующего удара котика. Ноль — не ждём.
     listen: f64,
+    /// Сколько секунд слушатель ещё в пути, когда котик замолчал.
+    travel: f64,
     time: f64,
     garland: Flash,
     pool: Flash,
@@ -179,6 +187,15 @@ impl Chime {
         }
     }
 
+    /// Колокольчик здоровается тем же позывным, а внизу тихо: котёнок там больше не живёт.
+    pub fn greeting() -> Self {
+        let score = CALL.map(|hit| Hit {
+            knocks: false,
+            ..hit
+        });
+        Self::of(score.to_vec(), true)
+    }
+
     /// Звон по этой партитуре.
     pub fn of(score: Vec<Hit>, is_soft: bool) -> Self {
         Self {
@@ -186,6 +203,17 @@ impl Chime {
             is_soft,
             ..Self::default()
         }
+    }
+
+    /// А отзвучал — через `gap` секунд поют колокольчики. Главное уже сказано, и песню можно перебить.
+    pub fn then_song(mut self, song: Vec<Hit>, gap: f64) -> Self {
+        let from = self.score.last().map_or(0.0, |hit| hit.at + gap);
+        self.song = song.len();
+        self.score.extend(song.into_iter().map(|hit| Hit {
+            at: from + hit.at,
+            ..hit
+        }));
+        self
     }
 
     /// Котик ударил и начал фразу. `signs` — снизу ответят ещё и по-своему.
@@ -203,6 +231,14 @@ impl Chime {
         };
         chime.tap();
         chime
+    }
+
+    /// Котик ударил, а котёнок повторит, когда огонёк прилетит: через `travel` секунд.
+    pub fn phrase_for_kitten(travel: f64) -> Self {
+        Self {
+            travel,
+            ..Self::phrase_for(Listener::Kitten, Vec::new())
+        }
     }
 
     /// Снизу отвечают лампе.
@@ -233,14 +269,24 @@ impl Chime {
         chime
     }
 
+    /// Слушает ли его котёнок из нового мира.
+    pub fn is_for_kitten(&self) -> bool {
+        self.listener == Listener::Kitten
+    }
+
     /// Котик звонит, а снизу слушают: следующий удар ляжет в ту же фразу.
     pub fn listens(&self) -> bool {
         self.listen > 0.0
     }
 
-    /// Удары ещё идут, и новый их перебил бы.
+    /// Удары ещё идут, и новый их перебил бы. Песню перебить не жалко.
     pub fn is_busy(&self) -> bool {
-        !self.listens() && self.struck < self.score.len()
+        !self.listens() && self.struck + self.song < self.score.len()
+    }
+
+    /// Дошло до песни колокольчиков: всё, чего ждут от котика, уже прозвучало.
+    pub fn sings(&self) -> bool {
+        self.song > 0 && !self.is_busy()
     }
 
     /// Ещё удар в ту же фразу.
@@ -260,11 +306,11 @@ impl Chime {
     fn answer(&mut self) {
         self.listen = 0.0;
         let voice = Hit {
-            knocks: self.listener != Listener::Star,
+            knocks: matches!(self.listener, Listener::Below | Listener::Both),
             shines: self.listener != Listener::Below,
             ..Hit::default()
         };
-        let from = self.time + ECHO - self.taps[0];
+        let from = self.time + ECHO + self.travel - self.taps[0];
         let last = self.taps.len() - 1;
         let echo = |(i, tap): (usize, &f64)| Hit {
             at: from + tap,
@@ -326,6 +372,11 @@ impl Chime {
     /// Как ярко сейчас мигает звезда: от нуля до единицы.
     pub fn star(&self) -> f64 {
         self.star.level()
+    }
+
+    /// С какой силой сейчас толкаются снизу: от нуля до единицы.
+    pub fn push(&self) -> f64 {
+        self.pool.level()
     }
 
     /// Свет поверх мира: `lamps` мигают в такт колокольчику, а под землёй в точке `pool` толкается тёплый

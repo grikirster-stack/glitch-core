@@ -102,6 +102,9 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::CaseSolved => "раскрыл дело: стучит котёнок Мурры",
         StoryStep::CradleVisit => "прилетел в новый мир котёнка",
         StoryStep::CradleName => "дал имя месту в новом мире",
+        StoryStep::CradleHome => "построил другу со звезды дачу в новом мире",
+        StoryStep::CradleEvening => "увидел первый вечер нового мира",
+        StoryStep::KittenReply => "постучал котёнку из дома, и тот отозвался",
     }
 }
 

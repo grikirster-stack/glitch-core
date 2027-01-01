@@ -27,6 +27,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.Process;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.DisplayCutout;
@@ -102,6 +104,7 @@ public final class Episode extends Activity {
     private static native void packageArrived(int bytes);
     private static native void packageReady(boolean done);
     private static native boolean asksRestart();
+    private static native String asksBuzz();
     private static native String asksVoice();
     private static native void hearVoice(boolean busy, boolean missing);
 
@@ -310,6 +313,33 @@ public final class Episode extends Activity {
         }
     }
 
+    // Стук снизу чувствуется в ладонях. Выключают его в игре, а общий выключатель вибрации телефон слушает сам.
+    private void buzz(String pulses) {
+        if (pulses == null) return;
+        Log.i(TAG, "BUZZ " + pulses.length());
+        Vibrator motor = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (motor == null || !motor.hasVibrator()) return;
+        String[] numbers = pulses.split(" ");
+        int count = numbers.length / 2;
+        long[] times = new long[count];
+        int[] powers = new int[count];
+        for (int i = 0; i < count; i++) {
+            times[i] = Long.parseLong(numbers[2 * i]);
+            powers[i] = Integer.parseInt(numbers[2 * i + 1]);
+        }
+        AudioAttributes play = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .build();
+        if (Build.VERSION.SDK_INT >= 26) {
+            motor.vibrate(VibrationEffect.createWaveform(times, powers, -1), play);
+            return;
+        }
+        // Старый мотор силы не знает: паузы и толчки идут по очереди, и первой ждут паузу.
+        long[] steps = new long[count + 1];
+        System.arraycopy(times, 0, steps, 1, count);
+        motor.vibrate(steps, -1, play);
+    }
+
     // Чтение вслух: передать голосу всё, о чём просит игра, и рассказать ей, говорит ли он.
     private void narrate() {
         for (String order; (order = asksVoice()) != null; ) {
@@ -345,13 +375,13 @@ public final class Episode extends Activity {
         startActivity(Intent.createChooser(send, null));
     }
 
-    // Файл мира уходит туда же, куда и код. Читать его сможет только та программа, которую игрок выбрал. Себя в списке не
-    // показываем: мир и так здесь.
+    // Файл мира или песня уходят туда же, куда и код. Читать файл сможет только та программа, которую игрок выбрал. Себя в
+    // списке не показываем: мир и песня и так здесь.
     private boolean send(String name) {
         Log.i(TAG, "SEND " + name);
         Uri file = Courier.address(this, Courier.WORLDS, name);
         Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("application/octet-stream");
+        send.setType(Courier.kind(name));
         send.putExtra(Intent.EXTRA_STREAM, file);
         send.setClipData(ClipData.newRawUri(name, file));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -732,6 +762,7 @@ public final class Episode extends Activity {
             if (wanted != null) renew(wanted);
             if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
+            buzz(asksBuzz());
             narrate();
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());

@@ -375,7 +375,7 @@ fn things_that_waited_for_the_owner_are_anyones_too() {
     world.spill(Stack::new(Item::APPLE, 1), center((103, 10)), false);
     world.drops.hold_last(ANYA);
     assert_eq!(world.heirs(), [(ANYA, Some(vec![ANYA]))]);
-    world.owners.friends = vec![(ANYA, vec![BORIS])];
+    world.owners.set_friend(ANYA, BORIS, true);
     assert_eq!(world.heirs(), [(ANYA, Some(vec![ANYA, BORIS]))]);
     world.unix = NOW + 101 * DAY;
     assert_eq!(world.heirs(), [(ANYA, None)]);

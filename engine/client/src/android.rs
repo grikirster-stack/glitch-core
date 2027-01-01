@@ -150,7 +150,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     } else {
         App::game(&dir).map(App::at_menu)
     };
-    match game.map(|app| app.with_calls().with_own_updates()) {
+    match game.map(|app| app.with_fence().with_calls().with_own_updates()) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
@@ -546,6 +546,16 @@ extern "system" fn Java_com_glitchcore_episode_Episode_bellAllowed(_: Java, _: J
             session.app.bell_allowed(allowed != 0);
         }
     });
+}
+
+/// Каким узором вздрогнуть мотору: миллисекунды и сила по очереди, через пробел. `null` — никаким.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksBuzz(env: Java, _: Java) -> Java {
+    let pulses = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_buzz());
+    pulses.map_or(null_mut(), |pulses| {
+        let numbers = pulses.iter().map(|(ms, power)| format!("{ms} {power}"));
+        text(env, &numbers.collect::<Vec<_>>().join(" "))
+    })
 }
 
 /// Что сделать голосу телефона: «hush» — замолчать, «say» — сказать, а за ним по строке код языка, тон, громкость и

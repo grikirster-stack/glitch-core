@@ -1,5 +1,5 @@
-//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика и новое
-//! дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик и итог главы. Слова
+//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика, заглавие
+//! истории и новое дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик и итог главы. Слова
 //! те же, что на экране: на языке игрока и с подписями его кнопок.
 use super::{Scene, STEP};
 use crate::narrator::{Line, Rank};
@@ -14,12 +14,13 @@ use mur_glitch_core::{
 
 /// Дальше стольких точек по сторонам от котика и над ним облачка не читают: это уже не с ним говорят.
 const NEAR: (f32, f32) = (300., 170.);
-/// Дело на карточке прочтут, когда оно продержится столько секунд. То же самое второй раз — не раньше, чем через столько.
+/// Дело на карточке прочтут, когда оно продержится столько секунд. То же самое второй раз — не раньше, чем через столько:
+/// у дерева карточка говорит «зажми кнопку на стволе», шаг в сторону — снова «собери брёвна».
 const SETTLES: f64 = 1.2;
-const AGAIN: f64 = 25.;
+const AGAIN: f64 = 45.;
 /// Страницы листают быстро: читать начинают ту, на которой остановились.
 const LEAFS: f64 = 0.5;
-/// Стольким делам уже рассказали, как их делать.
+/// Столько дел помним: как их делать, уже рассказали.
 const KNOWN: usize = 64;
 
 /// На сколько голос выше обычного. Тим старше Кира, котята пищат, двойник — тень, а у семёрки каждый поёт своей нотой.
@@ -62,8 +63,8 @@ enum Leaf {
     /// Полка журнала и строка на ней.
     Journal((usize, Option<usize>)),
     Logbook,
-    /// Дело на доске улик и снимок.
-    Clue((usize, usize)),
+    /// Дело на доске улик, снимок и почему сказку сейчас не покажут.
+    Clue((usize, usize, Option<&'static str>)),
     /// Станция главы и сколько раз её прибор менялся.
     Station((Stop, u32)),
     Finale,
@@ -84,10 +85,14 @@ struct Open {
 enum Who {
     Paper,
     Alarm,
+    /// Заглавие новой части истории.
+    Heading,
     Radist(Voice),
     Puppet(usize),
     Pal,
     Guest,
+    /// Котёнок, который отозвался на стук: говорит его огонёк.
+    Wisp,
     Host(Host),
     Villager(usize),
     Neighbour,
@@ -111,12 +116,12 @@ pub(super) struct Aloud {
     pub holds_paper: bool,
     /// Чьи слова уже отдали голосу и сколько секунд они висят.
     heard: Vec<(Who, String, f64)>,
+    clock: f64,
     /// Дело на карточке и сколько ещё ждём, не сменится ли оно.
     card: String,
     wait: f64,
-    /// Что о карточке прочли последним и сколько секунд назад. И дела, о которых уже рассказали подробно.
-    told: (String, f64),
-    known: Vec<String>,
+    /// Дела, которые уже прочли, и когда это было в последний раз.
+    known: Vec<(String, f64)>,
     open: Open,
     lines: Vec<Line>,
 }
@@ -127,6 +132,7 @@ impl Scene {
         if !self.aloud.is_on {
             return;
         }
+        self.aloud.clock += STEP;
         self.read_leaf();
         // Окно закрывает и облачка, и листок, и карточку. Закроют его — листок читаем сначала.
         if self.has_window() {
@@ -149,7 +155,7 @@ impl Scene {
             if !was.iter().any(is_old) {
                 let rank = match who {
                     Who::Paper => Rank::Letter,
-                    Who::Alarm => Rank::Tale,
+                    Who::Alarm | Who::Heading => Rank::Tale,
                     _ => Rank::Talk,
                 };
                 let text = text.clone();
@@ -162,9 +168,7 @@ impl Scene {
 
     /// Листок и облачка, которые видно рядом с котиком.
     fn words_around(&self) -> Vec<Said> {
-        let world = &self.world;
-        let (Vec2 { x, y }, (wide, tall)) = (world.hero.position, NEAR);
-        let frame = Rect::new(x - wide, y - tall, 2. * wide, 2. * tall);
+        let (world, frame) = (&self.world, self.earshot());
         let is_near = |at: Vec2| frame.contains(at.x, at.y);
         let mut said = Vec::new();
         if let Some((text, tone, age)) = self.paper_words() {
@@ -180,6 +184,14 @@ impl Scene {
                 who: Who::Alarm,
                 text,
                 age: 0.,
+                tone: 0,
+            });
+        }
+        if let Some((text, age)) = self.heading_told() {
+            said.push(Said {
+                who: Who::Heading,
+                text,
+                age,
                 tone: 0,
             });
         }
@@ -223,11 +235,16 @@ impl Scene {
                 hear(Who::Guest, KITTEN, &speech.text, speech.age);
             }
         }
+        if let Some(wisp) = world.wisp().filter(|wisp| is_near(wisp.place(true))) {
+            if let Some(speech) = wisp.speech() {
+                hear(Who::Wisp, KITTEN, &speech.text, speech.age);
+            }
+        }
         let host = world.cradle.as_ref().and_then(|cradle| cradle.speech());
         if let Some((host, speech)) = host.filter(|(host, _)| is_near(world.host_place(*host))) {
             let tone = match host {
                 Host::Seat(seat) => seat_tone(seat.into()),
-                Host::Kitten => KITTEN,
+                Host::Kitten | Host::Friend(_) => KITTEN,
                 Host::Flower => 0,
             };
             hear(Who::Host(host), tone, &speech.text, speech.age);
@@ -299,20 +316,40 @@ impl Scene {
         self.aloud.lines.extend(lines);
     }
 
-    /// В главе лента — у рассказчика, её и читают. В свободной игре в ней всякая мелочь.
-    pub(super) fn recite(&mut self, text: &str) {
-        if self.aloud.is_on && self.world.is_story() {
+    /// Слова истории или нет, решает ядро, а в главе вся лента — у рассказчика. Прочее в ней — мелочи. Что сосед сказал
+    /// рядом, уже прозвучало из его облачка.
+    pub(super) fn tale_rank(&self, words: &str) -> Option<Rank> {
+        let friend = &self.world.neighbour;
+        let is_heard = friend.say_t > 0. && self.is_beside(friend.pos);
+        let is_tale = self.world.recited.iter().any(|tale| tale == words)
+            && !(is_heard && words == yard::note(&friend.say));
+        (is_tale || self.world.is_story()).then_some(Rank::Tale)
+    }
+
+    /// Строку ленты уже показали на языке игрока — прочесть её.
+    pub(super) fn recite(&mut self, text: &str, rank: Option<Rank>) {
+        if let Some(rank) = rank.filter(|_| self.aloud.is_on) {
+            let text = text.into();
             self.aloud.lines.push(Line {
-                rank: Rank::Tale,
-                text: text.into(),
+                rank,
+                text,
                 tone: 0,
             });
         }
     }
 
+    /// Говорят ли отсюда с котиком, или это уже чужой разговор.
+    fn is_beside(&self, at: Vec2) -> bool {
+        self.earshot().contains(at.x, at.y)
+    }
+
+    fn earshot(&self) -> Rect {
+        let (Vec2 { x, y }, (wide, tall)) = (self.world.hero.position, NEAR);
+        Rect::new(x - wide, y - tall, 2. * wide, 2. * tall)
+    }
+
     /// Новое дело читают вместе с тем, как его сделать, а знакомое — коротко.
     fn read_card(&mut self) {
-        self.aloud.told.1 += STEP;
         let card = self
             .now
             .card
@@ -327,17 +364,19 @@ impl Scene {
             return;
         }
         self.aloud.wait -= STEP;
-        let (last, ago) = &self.aloud.told;
-        if self.aloud.wait > 0. || *last == text && *ago < AGAIN {
-            return;
+        let is_fresh =
+            |(known, at): &(String, f64)| *known == text && self.aloud.clock - at < AGAIN;
+        if self.aloud.wait <= 0. && !self.aloud.known.iter().any(is_fresh) {
+            self.voice_card(text);
         }
-        self.voice_card(text);
     }
 
     fn voice_card(&mut self, text: String) {
-        let is_new = !self.aloud.known.contains(&text);
         let mut words = text.clone();
-        if is_new {
+        let place = self.aloud.known.iter().position(|known| known.0 == text);
+        if let Some(place) = place {
+            self.aloud.known.remove(place);
+        } else {
             let detail = || Some(self.tell(&self.now.card.as_ref()?.detail));
             if let Some(how) = self.advice().or_else(detail) {
                 words = format!("{words} · {how}");
@@ -345,9 +384,8 @@ impl Scene {
             if self.aloud.known.len() >= KNOWN {
                 self.aloud.known.remove(0);
             }
-            self.aloud.known.push(text.clone());
         }
-        self.aloud.told = (text, 0.);
+        self.aloud.known.push((text, self.aloud.clock));
         self.aloud.lines.push(Line {
             rank: Rank::Card,
             text: words,
@@ -361,7 +399,7 @@ impl Scene {
         let Some(text) = card.map(|card| self.tell(&card.text)) else {
             return;
         };
-        self.aloud.known.retain(|known| *known != text);
+        self.aloud.known.retain(|known| known.0 != text);
         self.voice_card(text);
     }
 
@@ -493,6 +531,37 @@ mod tests {
         assert_eq!(told(&mut scene, Rank::Talk), []);
     }
 
+    /// Лента свободной игры: слова истории звучат, ответ на дело — тоже, а мелочи — нет.
+    #[test]
+    fn the_story_and_the_answers_are_read_from_the_feed() {
+        let mut scene = listener();
+        scene.world.recited = vec!["Снизу кто-то стучит!".into()];
+        for words in ["Снизу кто-то стучит!", "Пушок взял 5 бутербродов"]
+        {
+            scene.say(words);
+        }
+        let tale = told(&mut scene, Rank::Tale);
+        assert_eq!(tale.len(), 1);
+        assert_eq!(tale[0].text, "Снизу кто-то стучит!");
+        // Что Пушок сказал рядом, прозвучало из его облачка, и строкой повторять незачем.
+        let hero = scene.world.hero.position;
+        for (at, is_read) in [(hero.offset(60., 0.), false), (hero.offset(900., 0.), true)] {
+            let friend = &mut scene.world.neighbour;
+            (friend.say, friend.say_t, friend.pos) = ("Это не я!".into(), 5., at);
+            let note = yard::note("Это не я!");
+            scene.world.recited = vec![note.clone()];
+            scene.say(&note);
+            assert_eq!(!told(&mut scene, Rank::Tale).is_empty(), is_read);
+        }
+        // Ответ на своё дело: в рюкзаке нет места.
+        scene.world.denied = Some(mur_glitch_core::world::Denial::Cramped);
+        for words in scene.news() {
+            let rank = scene.tale_rank(&words).unwrap_or(Rank::Answer);
+            scene.say_aloud(&words, None, Some(rank));
+        }
+        assert_eq!(told(&mut scene, Rank::Answer).len(), 1);
+    }
+
     #[test]
     fn a_new_task_is_explained_and_a_known_one_is_only_named() {
         let mut scene = listener();
@@ -515,15 +584,20 @@ mod tests {
         put(&mut scene, "Неси груз на склад");
         step(&mut scene, 5.);
         assert_eq!(told(&mut scene, Rank::Card), []);
-        // Делали другое, а теперь снова это: хватит и названия.
+        // Делали другое, а теперь снова это. Только что уже слышали, а через минуту хватит и названия.
         put(&mut scene, "Поспи");
         step(&mut scene, 5.);
         assert!(is_long(&told(&mut scene, Rank::Card)[0]));
         put(&mut scene, "Неси груз на склад");
         step(&mut scene, 5.);
+        assert_eq!(told(&mut scene, Rank::Card), []);
+        put(&mut scene, "Поспи");
+        step(&mut scene, AGAIN);
+        put(&mut scene, "Неси груз на склад");
+        step(&mut scene, 5.);
         let again = told(&mut scene, Rank::Card);
-        assert_eq!(again.len(), 1);
-        assert_eq!(again[0].text, "Неси груз на склад");
+        assert_eq!(again.last().unwrap().text, "Неси груз на склад");
+        assert!(!again.iter().any(is_long), "{again:?}");
         // Нажали на карточку — рассказать подробно ещё раз.
         scene.read_card_again();
         assert!(is_long(&told(&mut scene, Rank::Card)[0]));

@@ -276,7 +276,7 @@ fn a_friend_repeats_his_line_beside_the_lens() {
     let lines: Vec<&str> = TALES.iter().flat_map(|tale| tale.lines).collect();
     let numbers = 0..lines.len() as i64;
     let friends: Vec<Name> = numbers
-        .map(|step| Name::numbered(step * 9 + 2).unwrap())
+        .map(|step| Name::numbered(step * 7 + 2).unwrap())
         .collect();
     let mut trip = lens("name-lines", Device::Keys, &friends);
     let world = &mut trip.scene().world;

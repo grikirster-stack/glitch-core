@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     scene::{
         knock::tests::{star, starry_yard},
+        pages::tests::poke,
         Trip,
     },
     screen::Device,
@@ -126,6 +127,34 @@ fn the_plate_says_how_to_answer() {
         assert!(trip.scene().world.afar.horn.guest.is_some());
         assert!(trip.said("у тебя в гостях до сумерек!"));
     }
+}
+
+/// Разговор по рупору и болтовню гостя листают и пальцем по облачку.
+#[test]
+fn a_finger_on_the_bubble_goes_on_with_the_call() {
+    let mut trip = morning("horn-bubble-tap", Device::Touch);
+    trip.press(Action::Use);
+    trip.live(0.5);
+    let words = |trip: &mut Trip| trip.scene().aerial_line().map(|(_, speech)| speech.text);
+    while words(&mut trip).is_none() {
+        trip.live(0.1);
+    }
+    trip.live(0.5);
+    let said = words(&mut trip);
+    poke(&mut trip);
+    assert!(said.is_some() && words(&mut trip) != said);
+
+    let mut trip = visit("guest-bubble-tap", Device::Touch);
+    let words = |trip: &mut Trip| {
+        let guest = trip.scene().world.afar.horn.guest.as_ref().unwrap();
+        guest.speech().map(|speech| speech.text)
+    };
+    trip.live(1.5);
+    let hello = words(&mut trip).expect("он здоровается");
+    let guest = trip.scene().world.guest_at_hand().is_some();
+    assert!(guest, "и стоит рядом");
+    poke(&mut trip);
+    assert_ne!(words(&mut trip), Some(hello));
 }
 
 /// Облачко рупора висит над антенной и её не закрывает, а с экрана и под карточку не уходит — на любом языке.
@@ -267,7 +296,7 @@ fn lines() -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for temper in Temper::ALL {
         lines.push(temper.hail().into());
-        lines.extend((0..4).map(|asked| chat(temper, asked).into()));
+        lines.extend((0..5).map(|asked| chat(temper, true, asked).into()));
     }
     lines.extend(Quirk::ALL.map(|quirk| quirk.wonder().into()));
     lines.extend((0..5).map(|visit| hello(visit).into()));

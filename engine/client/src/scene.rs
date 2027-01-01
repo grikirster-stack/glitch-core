@@ -32,6 +32,7 @@ mod ghost;
 mod giant;
 mod grove;
 mod guest;
+mod heading;
 mod hints;
 mod hud;
 mod hurts;
@@ -49,6 +50,7 @@ mod name;
 mod newyear;
 mod ninja;
 mod now;
+mod pages;
 mod paint;
 mod pal;
 mod party;
@@ -67,6 +69,7 @@ mod sight;
 mod ski;
 mod story;
 mod street;
+mod stretch;
 mod talk;
 mod tap;
 mod team;
@@ -75,6 +78,7 @@ mod tests;
 mod theater;
 mod thread;
 mod touch;
+mod tune;
 mod wilds;
 mod wings;
 mod words;
@@ -85,16 +89,17 @@ pub(crate) use words::color;
 
 use crate::{
     keys::Labels,
+    narrator::Rank,
     pad::Pad,
     screen::{Device, Frame, STAGE},
     text, Action,
 };
-pub(crate) use bag::Wish;
 use bag::{
     Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
-    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
-    Surprise, Whom, Window,
+    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel, Shelf,
+    Station, Surprise, Whom, Window,
 };
+pub(crate) use bag::{Record, Wish};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;
@@ -141,6 +146,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 #[cfg(test)]
 pub(crate) use story::tests::Trip;
+pub(crate) use tune::Order;
 
 use light::{Light, Material};
 use now::Now;
@@ -217,6 +223,10 @@ pub(crate) struct Scene {
     sound: u8,
     /// Настройка «Читать вслух». Без звука голос всё равно молчит.
     reads_aloud: bool,
+    /// Настройка «Вибрация»: вздрагивает ли телефон, когда снизу стучат.
+    vibrates: bool,
+    /// Настройка «Музыка»: поют ли имена.
+    is_musical: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -254,6 +264,8 @@ pub(crate) struct Scene {
     board: Option<Board>,
     /// Доска улик у антенны.
     clues: Option<Clues>,
+    /// Ноты песни, которую складывают имена.
+    score: Option<Score>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -290,6 +302,8 @@ pub(crate) struct Scene {
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
+    /// Заглавие части истории, которая только что началась.
+    heading: heading::Headings,
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
@@ -355,6 +369,9 @@ pub(crate) struct Scene {
     pub(crate) learnt: Option<Wish>,
     /// Только у игры, начатой из мастерской в этом сеансе.
     pub(crate) map_start: Option<crate::MapStart>,
+    /// Для проверок ограды: сломаться нарочно на следующем шаге или на следующем кадре.
+    #[cfg(test)]
+    pub(crate) breaks: (bool, std::cell::Cell<bool>),
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
     /// О каком Новом годе и какому краю уже сказали.
@@ -365,6 +382,10 @@ pub(crate) struct Scene {
     /// То, что стоит за клетками.
     behind: Canvas,
     sights: Sights,
+    /// Мурра потягивается: по кадру бежит волна.
+    wave: Option<stretch::Wave>,
+    /// Песня из имён, которые дал игрок.
+    music: tune::Music,
     climb: Climb,
     skis: Skis,
     /// Что котик уже сказал о падениях, лаве, воде и батуте.
@@ -456,6 +477,8 @@ impl Scene {
         let land = &world.land;
         let view = look_over(&world);
         let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
+        let music = tune::Music::new(&world);
+        let heading = heading::Headings::new(&world);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -463,6 +486,8 @@ impl Scene {
             touched: false,
             learnt: None,
             map_start: None,
+            #[cfg(test)]
+            breaks: Default::default(),
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             fauna: Fauna::new(&world),
@@ -486,6 +511,8 @@ impl Scene {
             keys: Keymap::default(),
             sound: 3,
             reads_aloud: false,
+            vibrates: true,
+            is_musical: true,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -510,6 +537,7 @@ impl Scene {
             display_dots: false,
             board: None,
             clues: None,
+            score: None,
             lookout: None,
             chant: None,
             station: None,
@@ -532,6 +560,7 @@ impl Scene {
             tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
+            heading,
             fly_told: false,
             color_marks: false,
             less_glitch: false,
@@ -573,6 +602,8 @@ impl Scene {
             seams: Vec::new(),
             behind: Canvas::default(),
             sights,
+            wave: None,
+            music,
             climb: Climb::default(),
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),
@@ -1075,6 +1106,11 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+        self.say_aloud(text, ink, self.tale_rank(text));
+    }
+
+    /// То же, но какие это слова, решает тот, кто говорит. `None` — вслух их не читают.
+    fn say_aloud(&mut self, text: &str, ink: Option<u32>, rank: Option<Rank>) {
         let text = &self.with_lore_words(text);
         let text = self
             .seven_news(text)
@@ -1082,12 +1118,12 @@ impl Scene {
                 Some(shown) => self.labels().line_in(self.lang, text, &shown),
                 None => self.labels().line(text),
             });
+        self.recite(&text, rank);
         self.notify_shown(&text, ink);
     }
 
     /// Слова уже на языке экрана и с его кнопками: переводить и менять их второй раз нельзя.
     fn notify_shown(&mut self, text: &str, ink: Option<u32>) {
-        self.recite(text);
         self.notes
             .notify_with_ink(text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();
@@ -1100,9 +1136,10 @@ impl Scene {
         }
     }
 
-    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
-    /// автор, а о Мурре тогда ни слова.
-    pub fn introduce(&mut self, about: Vec<String>) {
+    /// Котик здесь впервые. О самой игре рассказывают тому, у кого это первый мир, а потом — что известно об этом: свежее
+    /// лента держит дольше, и задание дня успевают прочесть. В Godot оно пропадало с экрана первым. О мире с файлом
+    /// рассказывает его автор, а о Мурре тогда ни слова.
+    pub fn introduce(&mut self, about: Vec<String>, is_first: bool) {
         if self.world.one_life().is_some() {
             self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
         }
@@ -1111,11 +1148,13 @@ impl Scene {
             self.say_with_ink(&title, Some(0xffe68c));
             return told.iter().for_each(|line| self.say(line));
         }
+        if is_first {
+            self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
+            self.say(
+                "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
+            );
+        }
         about.iter().for_each(|line| self.say(line));
-        self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
-        self.say(
-            "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
-        );
     }
 
     /// Мир открыли снова: что в нём достроилось, если его записала прежняя версия, и на чём остановились.
@@ -1309,6 +1348,10 @@ impl Scene {
             self.play_solo(input, save_thread);
             self.hear_world(before, busy)
         };
+        #[cfg(test)]
+        if std::mem::take(&mut self.breaks.0) {
+            panic!("проверка: мир сломался нарочно");
+        }
         self.gait.step(&self.world.hero, STEP);
         match () {
             () if opened => {}
@@ -1324,6 +1367,7 @@ impl Scene {
         self.step_chat();
         self.step_board();
         self.step_clues();
+        self.step_heading();
         self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();
@@ -1414,7 +1458,8 @@ impl Scene {
         }
         self.climb.watch(&self.world.hero);
         for words in self.news() {
-            self.say(&words);
+            let rank = self.tale_rank(&words).unwrap_or(Rank::Answer);
+            self.say_aloud(&words, None, Some(rank));
         }
         self.hear_way();
         self.hear_cuts();

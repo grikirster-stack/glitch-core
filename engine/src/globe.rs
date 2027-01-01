@@ -71,11 +71,14 @@ const STEPS: [(f64, f64); 5] = [
     (-0.12, 0.66),
     (-9.0, 0.5),
 ];
-/// Ушки: угол середины, полширины у основания, где растут и докуда.
+/// Ушки: угол середины, полширины у основания, где растут и докуда. Левое — нулевое.
 const EARS: [f64; 2] = [-2.2, -0.94];
 const EAR_HALF: f64 = 0.3;
 const EAR_ROOT: f64 = 0.93;
 const EAR_TOP: f64 = 1.36;
+/// Дрогнувшее ушко отводится в сторону на столько и становится ниже.
+const EAR_LEAN: f64 = 0.17;
+const EAR_BENT: f64 = 1.27;
 /// Хвост лежит вдоль нижнего края, от правого бока почти до левого.
 const TAIL: (f64, f64) = (-0.1, 2.8);
 
@@ -136,8 +139,14 @@ pub struct Sight {
     pub is_cat: bool,
 }
 
-/// Картинка планеты такого радиуса. Её точка — [`dot`] точек экрана, серединка — посередине.
-pub(crate) fn paint(radius: f64, sight: &Sight) -> Image {
+/// Середина ушка с этим номером, в радиусах планеты от её серединки.
+pub(crate) fn ear_at(i: usize) -> Vec2 {
+    Vec2::from_angle(EARS[i]) * ((EAR_ROOT + EAR_TOP) * 0.5)
+}
+
+/// Картинка планеты такого радиуса. Её точка — [`dot`] точек экрана, серединка — посередине. `bent` — какое ушко
+/// сейчас дрогнуло.
+pub(crate) fn paint(radius: f64, sight: &Sight, bent: Option<usize>) -> Image {
     let size = f64::from(dot(radius)) / radius;
     let half = -floor(-(ROOM / size));
     let mut image = Image::new(half * 2, half * 2);
@@ -170,7 +179,7 @@ pub(crate) fn paint(radius: f64, sight: &Sight) -> Image {
         stamp(&mut image, corner, sight.seen[i].then_some(land));
     }
     if sight.is_cat {
-        wake(&mut image, half, size, &MURRA);
+        wake(&mut image, half, size, &MURRA, bent);
     }
     image
 }
@@ -209,7 +218,7 @@ fn paint_far(radius: i32, fur: &Fur) -> Image {
             image.set(x + half, y + half, color);
         }
     }
-    wake(&mut image, half, size, fur);
+    wake(&mut image, half, size, fur, None);
     image
 }
 
@@ -305,7 +314,7 @@ fn stamp(image: &mut Image, (left, top): (i32, i32), land: Option<Biome>) {
 
 /// Письмо из Костяного края: Мурра — кошка, спит клубком. Ушки над верхним краем и хвост вдоль
 /// нижнего, с тёмным контуром.
-fn wake(image: &mut Image, half: i32, size: f64, fur: &Fur) {
+fn wake(image: &mut Image, half: i32, size: f64, fur: &Fur, bent: Option<usize>) {
     let mut fresh = BTreeSet::new();
     for y in -half..half {
         for x in -half..half {
@@ -313,7 +322,8 @@ fn wake(image: &mut Image, half: i32, size: f64, fur: &Fur) {
             if at.length() < 0.8 {
                 continue;
             }
-            if let Some(color) = ear(at, (x, y), fur).or_else(|| tail(at, (x, y), fur)) {
+            let ear = ear(at, (x, y), fur, bent);
+            if let Some(color) = ear.or_else(|| tail(at, (x, y), fur)) {
                 image.set(x + half, y + half, color);
                 fresh.insert((x, y));
             }
@@ -335,15 +345,22 @@ fn dot_product(a: Vec2, b: Vec2) -> f64 {
     f64::from(a.x * b.x + a.y * b.y)
 }
 
-fn ear(at: Vec2, (x, y): (i32, i32), fur: &Fur) -> Option<Rgba> {
+fn ear(at: Vec2, (x, y): (i32, i32), fur: &Fur, bent: Option<usize>) -> Option<Rgba> {
     if at.length() < EAR_ROOT || at.y > 0.0 {
         return None;
     }
-    EARS.into_iter().find_map(|turn| {
+    (0..).zip(EARS).find_map(|(i, turn)| {
+        let (turn, top) = if bent == Some(i) {
+            // Левое отводится влево, правое — вправо.
+            let side = if i == 0 { -1.0 } else { 1.0 };
+            (turn + side * EAR_LEAN, EAR_BENT)
+        } else {
+            (turn, EAR_TOP)
+        };
         let up = Vec2::from_angle(turn);
         let aside = Vec2 { x: up.y, y: -up.x };
         // Ноль — у головы, единица — кончик.
-        let high = (dot_product(at, up) - EAR_ROOT) / (EAR_TOP - EAR_ROOT);
+        let high = (dot_product(at, up) - EAR_ROOT) / (top - EAR_ROOT);
         let wide = dot_product(at, aside).abs() / EAR_HALF;
         if high < 0.0 || high + wide > 1.0 {
             return None;

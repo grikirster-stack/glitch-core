@@ -9,6 +9,7 @@ mod keys;
 mod narrator;
 mod pads;
 mod pulse;
+mod startup;
 pub mod web;
 mod x11;
 
@@ -22,6 +23,7 @@ use clipboard::Clipboard;
 use keys::{Layout, CTRL, SHIFT};
 use mur_episode::{narrator::voice::Voice, Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
+pub use startup::at_boot;
 use std::{
     env, io,
     path::PathBuf,
@@ -41,6 +43,16 @@ const DOZE: Duration = Duration::from_millis(250);
 const HELD_LEFT: u16 = 0x100;
 const HELD_MIDDLE: u16 = 0x200;
 const HELD_RIGHT: u16 = 0x400;
+
+/// Сервер, который открыли из терминала, говорит туда же: своего окна ему не нужно.
+pub fn show_server() {}
+
+/// Значка у часов на Linux нет: у каждого рабочего стола он свой, и рисуют его чужими библиотеками.
+pub struct Tray;
+
+pub fn hang(_: [String; 3], _: impl Fn() + Send + 'static) -> Option<Tray> {
+    None
+}
 
 /// Окно и всё, что нужно ему между кадрами.
 struct Stage {
@@ -304,6 +316,12 @@ impl Stage {
                 News::Ready(done) => app.package_ready(done),
             }
         }
+        if let Some(raise) = app.asks_server() {
+            app.server_raised(desktop::door::open(place, &raise).is_ok());
+        }
+        if let Some(on) = app.asks_at_boot() {
+            app.at_boot_set(desktop::door::at_boot(place, on).is_ok());
+        }
         if app.asks_restart() && desktop::restart(client, place) {
             return client.app.close_requested();
         }
@@ -439,6 +457,24 @@ fn language(name: &str) -> Option<String> {
     (!matches!(name, "" | "C" | "POSIX")).then(|| name.replace('_', "-"))
 }
 
+/// Папка, которую назвала система. Неполный путь по её же правилам не считается.
+fn folder(name: &str) -> Option<PathBuf> {
+    let path = env::var_os(name).map(PathBuf::from);
+    path.filter(|path| path.is_absolute())
+}
+
+/// Где программы держат своё.
+fn data_folder() -> io::Result<PathBuf> {
+    folder("XDG_DATA_HOME")
+        .or_else(|| Some(folder("HOME")?.join(".local/share")))
+        .ok_or_else(|| io::Error::other("Не найдена домашняя папка"))
+}
+
+/// Где игра держит своё.
+pub fn own_folder() -> io::Result<PathBuf> {
+    Ok(data_folder()?.join("MurGlitchEpisode"))
+}
+
 /// `file` — файл мира, который открыли с помощью игры.
 pub fn run(
     file: Option<PathBuf>,
@@ -447,19 +483,13 @@ pub fn run(
     minutes: Option<i32>,
     less_glitch: bool,
 ) -> io::Result<()> {
-    let folder = |name: &str| {
-        env::var_os(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    let data = folder("XDG_DATA_HOME")
-        .or_else(|| Some(folder("HOME")?.join(".local/share")))
-        .ok_or_else(|| io::Error::other("Не найдена домашняя папка"))?;
-    let own = data.join("MurGlitchEpisode");
+    let own = own_folder()?;
     mur_episode::watch_crashes(&own);
     let mut app = App::game(&own)?
         .with_device(device)
-        .with_saves(data.join("godot/app_userdata"));
+        .with_saves(data_folder()?.join("godot/app_userdata"))
+        .with_fence()
+        .with_server(mur_glitch_net::SERVER);
     app.set_zone(zone());
     let place = Place::find();
     if let Some(place) = &place {

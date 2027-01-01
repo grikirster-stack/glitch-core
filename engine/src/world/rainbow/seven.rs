@@ -84,11 +84,11 @@ impl GameWorld {
         self.note("seed", &nick, 1);
         self.jot(Memo::Story(StoryStep::MeetingGift));
         if self.can_fly(Port::Cradle) {
-            self.said.push(crate::cradle::words::INVITES.into());
+            self.recite(crate::cradle::words::INVITES);
         }
         let name = title(&self.echo.song.tune(self.echo.song.color));
         let who = self.shown_nick();
-        self.tell_friends(&format!("{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."));
+        self.recite_friends(&format!("{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."));
         true
     }
 
@@ -155,7 +155,7 @@ impl GameWorld {
         ));
         self.rainbow.heard |= all;
         if self.rainbow.sends == 1 {
-            self.tell_all("Зелёнчик: Бип! Я понял, что передать: «Я здесь, отзовись!»");
+            self.recite_all("Зелёнчик: Бип! Я понял, что передать: «Я здесь, отзовись!»");
         }
     }
 
@@ -221,8 +221,8 @@ impl GameWorld {
         match squad.iter().filter(|ninja| ninja.is_spelled()).count() {
             _ if !has_names => {}
             0 => {}
-            1 => self.tell_all("Ниндзя послушал семёрку — и вспомнил своё имя!"),
-            _ => self.tell_all("Ниндзя послушали семёрку — и вспомнили свои имена!"),
+            1 => self.recite_all("Ниндзя послушал семёрку — и вспомнил своё имя!"),
+            _ => self.recite_all("Ниндзя послушали семёрку — и вспомнили свои имена!"),
         }
         for ninja in squad.iter_mut().filter(|ninja| ninja.is_spelled()) {
             if has_names {
@@ -339,7 +339,7 @@ impl GameWorld {
                         StoryStep::KittenSong
                     }));
                 }
-                self.tell_all(&words);
+                self.recite_all(&words);
             }
             Ask => {
                 show.say("А кто восьмой?".into(), 2., None);
@@ -360,10 +360,10 @@ impl GameWorld {
                 }
                 if show.invite {
                     if show.tune.is_empty() || !self.heard_eighth() {
-                        self.tell_all("Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков.");
+                        self.recite_all("Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков.");
                     } else {
                         let name = title(&show.tune);
-                        self.tell_all(&format!("Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."));
+                        self.recite_all(&format!("Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."));
                     }
                 }
                 if self.rainbow.choir_light.is_some() {

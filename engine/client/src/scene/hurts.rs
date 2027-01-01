@@ -38,6 +38,7 @@ fn landed(landing: Landing) -> String {
         Landing::Cap => "Шляпка гриба мягкая — и ни царапинки!".into(),
         Landing::Soft(Soft::Moss) => "Мох Мурграда мягкий — и ни царапинки!".into(),
         Landing::Soft(Soft::Leaves) => "Под Большим деревом мягко: листва — и ни царапинки!".into(),
+        Landing::Soft(Soft::Drift) => "Под люком целый сугроб: плюх — и ни царапинки!".into(),
         Landing::Hurt(tiles, hurt) => {
             format!("Ой! Падение с высоты {tiles} клеток: −{hurt} здоровья")
         }
@@ -147,6 +148,7 @@ mod tests {
             Landing::Cap,
             Landing::Soft(Soft::Moss),
             Landing::Soft(Soft::Leaves),
+            Landing::Soft(Soft::Drift),
             Landing::Hurt(12, 36),
         ]
         .map(landed)

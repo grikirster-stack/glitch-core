@@ -71,6 +71,10 @@ pub struct Profile {
     pub less_glitch: bool,
     /// Читать ли историю вслух голосом системы. У версии на Godot такой настройки нет.
     pub aloud: bool,
+    /// Вздрагивать ли телефону, когда снизу стучат. У версии на Godot такой настройки нет.
+    pub vibration: bool,
+    /// Звучит ли музыка имён. У версии на Godot её нет.
+    pub music: bool,
     /// Ноль — размер интерфейса не выбирали.
     pub ui_scale: f64,
     /// 6 или 10 ячеек. Ноль — не выбирали.
@@ -88,6 +92,8 @@ pub struct Profile {
     pub keys: Keymap,
     /// Код языка. Пусто — не выбирали.
     pub language: String,
+    /// Сколько строк страницы «Что нового» игрок уже видел. Пусто — ни разу её не открывал. У версии на Godot такой нет.
+    pub news: Option<i64>,
     /// Ноль — зум не меняли.
     pub zoom: f64,
 
@@ -162,7 +168,7 @@ impl Profile {
     }
 
     /// Лучший результат каждой главы.
-    pub fn laurels(&self) -> [u8; 5] {
+    pub fn laurels(&self) -> [u8; Chapter::ALL.len()] {
         Chapter::ALL.map(|chapter| {
             let mut known = self.stars.iter().filter(|(id, _)| id == chapter.id());
             known.next().map_or(0, |&(_, stars)| stars)
@@ -277,6 +283,8 @@ impl Profile {
 
             less_glitch: flag("access", "less_glitch", false),
             aloud: flag("access", "aloud", false),
+            vibration: flag("access", "vibration", true),
+            music: flag("access", "music", true),
             ui_scale: number("access", "ui_scale").unwrap_or(0.0).max(0.0),
             hotbar: match int("access", "hotbar") {
                 Some(1..8) => 6,
@@ -299,6 +307,7 @@ impl Profile {
                 .chars()
                 .take(8)
                 .collect(),
+            news: int("ui", "news"),
             zoom: number("view", "zoom").unwrap_or(0.0),
 
             fish: int("wallet", "fish").unwrap_or(0).max(0),

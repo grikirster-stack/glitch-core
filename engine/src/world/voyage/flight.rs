@@ -72,7 +72,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-pub(super) const LUGGAGE: [&str; 20] = [
+pub(super) const LUGGAGE: [&str; 22] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -93,6 +93,8 @@ pub(super) const LUGGAGE: [&str; 20] = [
     "fair_rule",
     "one_life",
     "new_year",
+    "murra_stretch",
+    "murra_stretches",
 ];
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;
@@ -267,7 +269,7 @@ impl GameWorld {
         }
         self.count_cargo();
         if !crew.is_empty() {
-            self.tell_all(&lap_words(&crew.join(", ")));
+            self.recite_all(&lap_words(&crew.join(", ")));
         }
         self.catch_letter();
         self.voyage.events.push(VoyageEvent::Landed);
@@ -309,6 +311,7 @@ impl GameWorld {
             parked.set(&here, self.unix);
         }
         let player = self.player();
+        let seen = self.corner_for(to);
         let there = to.id();
         let file = parks.get(&there).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
@@ -345,6 +348,7 @@ impl GameWorld {
         self.settle_quirk();
         self.note_absent();
         self.touch_down();
+        self.draw_next(seen);
         if is_known {
             // Край рос, пока котик был в другом.
             let away = Some(left).filter(|&left| left > 0);
@@ -392,6 +396,7 @@ impl GameWorld {
         self.hero_light = old.hero_light;
         self.ear = take(&mut old.ear);
         self.said = take(&mut old.said);
+        self.recited = take(&mut old.recited);
         self.memos = take(&mut old.memos);
         self.purse = take(&mut old.purse);
         self.carry_guide(&old.focus);
@@ -406,7 +411,7 @@ impl GameWorld {
         }
         self.seat_as(old);
         self.warden = take(&mut old.warden);
-        let hums = self.ear.of_guest();
+        let hums = self.ear.of_guest(&self.night);
         for who in 0..self.players() {
             self.pass_turn(who);
             old.pass_turn(who);
@@ -434,7 +439,7 @@ impl GameWorld {
         self.echo.follow(&mut old.echo, self.blooms > 0);
         self.echo.song.visited |= self.is_cradle();
         self.afar = take(&mut old.afar);
-        self.afar.theater.leave();
+        self.afar.theater.pack();
         self.afar.horn.hush();
 
         // Счёт склянок и реплик и случай у игры тоже одни.

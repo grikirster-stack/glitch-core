@@ -1,9 +1,10 @@
 //! Роща за озером и островки вокруг неё (scripts/ui/echo_horizon.gd и `SkyBackdrop._bake_grove`). Островки
 //! занимают места по очереди, поэтому знакомые крыши не переезжают, когда появляется новое имя. Как всё это
-//! встаёт на небо, решает [`crate::sky`].
+//! встаёт на небо, решает [`crate::sky`]. Двум последним местам имена дают уже в новом мире: до них далеко, и стоят они по
+//! краям гряды, вдвое меньше остальных. В Godot их нет.
 
 use super::{
-    song::{Shape, Song},
+    song::{Shape, Song, Word},
     tone,
 };
 use crate::{catalog::Rgba, math::sqrt, pixels::Image};
@@ -22,11 +23,23 @@ const PLACES: [(i32, i32); 6] = [
     (18, 34),
     (174, 37),
 ];
+/// А эти — два дальних. Рисунок одного в полный размер и точка в нём, которая встаёт на своё место в гряде.
+const FAR: [(i32, i32); 2] = [(11, 66), (182, 68)];
+const LATE: (i32, i32) = (38, 42);
+const FOOT: (i32, i32) = (18, 28);
 /// Размер места без земли под ним.
 const ICON: (i32, i32) = (33, 29);
 const GLINT: Rgba = Rgba::opaque(0xfff7d6);
 const GOLD: Rgba = Rgba::opaque(0xffca72);
 const INK: Rgba = Rgba::opaque(0x3e3157);
+
+/// Слог имени, который только что спела музыка: чьё оно, который это слог и насколько он ещё звучит, от единицы до нуля.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lit {
+    pub shape: Shape,
+    pub syllable: usize,
+    pub left: f64,
+}
 
 /// Рисунок гряды. У каждой точки есть хозяин: поёт он — светится она.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +79,29 @@ impl Panorama {
             brush.island();
             brush.paint(word.shape);
         }
+        for (word, at) in song.late.iter().zip(FAR) {
+            whole.add_far(word, at);
+        }
         Some(whole)
+    }
+
+    /// Дальний островок: каждая его точка — четыре точки обычного. Глазок среди них важнее остальных.
+    fn add_far(&mut self, word: &Word, at: (i32, i32)) {
+        let mut near = Self::new(LATE);
+        let mut brush = Brush::new(&mut near, FOOT, tone(word.color));
+        brush.owner = word.shape;
+        brush.island();
+        brush.paint(word.shape);
+        for (down, right) in (0..LATE.1 / 2).flat_map(|y| (0..LATE.0 / 2).map(move |x| (y, x))) {
+            let four = [(0, 0), (1, 0), (0, 1), (1, 1)];
+            let dots = four.map(|(x, y)| near.dot(2 * right + x, 2 * down + y));
+            let Some((color, owner, is_eye)) = dots.into_iter().flatten().max_by_key(|dot| dot.2)
+            else {
+                continue;
+            };
+            let place = (at.0 + right - FOOT.0 / 2, at.1 + down - FOOT.1 / 2);
+            self.fill(place, (1, 1), color, (owner, is_eye));
+        }
     }
 
     /// Место за озером без земли под ним: таким его видно над лапой.
@@ -90,6 +125,16 @@ impl Panorama {
         let color = self.image.get(x, y);
         let (owner, is_eye) = self.owners[(y * width + x) as usize];
         (color.a > 0.0).then_some((color, owner, is_eye))
+    }
+
+    /// Макушка места: откуда взлетает нотка, когда поют его имя.
+    pub fn top_of(&self, shape: Shape) -> Option<(i32, i32)> {
+        let Image { width, height, .. } = self.image;
+        let own = |x: &i32, y: i32| matches!(self.dot(*x, y), Some((_, owner, _)) if owner == shape as u8);
+        let top = (0..height).find(|&y| (0..width).any(|x| own(&x, y)))?;
+        let left = (0..width).find(|x| own(x, top))?;
+        let right = (0..width).rev().find(|x| own(x, top))?;
+        Some(((left + right) / 2, top))
     }
 
     fn fill(&mut self, (x, y): (i32, i32), (w, h): (i32, i32), color: Rgba, owner: (u8, bool)) {
@@ -457,6 +502,7 @@ impl<'a> Brush<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::echo::song::SCALE;
 
     #[test]
     fn a_new_name_grows_beside_the_grove_and_moves_nothing() {
@@ -486,6 +532,41 @@ mod tests {
             second.owners.iter().filter(|(_, is_eye)| *is_eye).count(),
             24
         );
+    }
+
+    /// Имена, данные уже в новом мире, видно и дома: вдали, по краям, и соседей они не теснят.
+    #[test]
+    fn the_last_two_names_stand_far_away_and_hide_nobody() {
+        let mut song = Song::default();
+        (song.color, song.beats) = (1, 2);
+        Shape::ALL.map(|shape| song.remember(shape));
+        for (shape, color) in Shape::ALL
+            .into_iter()
+            .skip(1)
+            .zip(SCALE.into_iter().skip(1))
+        {
+            assert!(song.learn(shape, color, &[color, 1]));
+        }
+        let before = Panorama::of(&song).unwrap();
+        assert!(song.plant(SCALE[2]));
+        assert!(song.finish(Shape::Beacon, &[1, 3]) && song.finish(Shape::Mill, &[2, 3]));
+        let after = Panorama::of(&song).unwrap();
+        for (old, new) in before.owners.iter().zip(&after.owners) {
+            assert!(old == new || old.0 == 0, "{old:?} → {new:?}");
+        }
+        for shape in [Shape::Beacon, Shape::Mill] {
+            let count = |is_eye: bool| {
+                let own = after.owners.iter();
+                own.filter(|&&dot| dot == (shape as u8, is_eye)).count()
+            };
+            let (eyes, rest) = (count(true), count(false));
+            assert!(eyes >= 2 && rest > 80, "{shape:?}: {eyes} {rest}");
+            let (x, y) = after.top_of(shape).unwrap();
+            assert!(
+                !(25..168).contains(&x) && (48..70).contains(&y),
+                "{shape:?}: {x} {y}"
+            );
+        }
     }
 
     #[test]

@@ -8,6 +8,9 @@ mod favorites;
 pub(crate) use clerk::Clerk;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
+mod hearth;
+pub(crate) use hearth::Hearth;
+pub use hearth::CLOSED;
 pub(crate) mod history;
 mod lived;
 pub(crate) use lived::lay_to_rest;
@@ -149,10 +152,14 @@ fn parse(file: &[u8]) -> ConfigFile {
     ConfigFile::parse(file).unwrap_or_else(|partial| partial)
 }
 
-/// Игрок здесь уже был: в этой версии или в версии на Godot.
+/// Игрок здесь уже был: в этой версии или в версии на Godot. Настройки появляются, когда он что-то в них поменяет, а мир
+/// записан с первого же рассвета.
 pub(crate) fn has_player(own: &Path, godot: Option<&Path>) -> bool {
     let mut profiles = godot_folders(godot).map(|folder| folder.join("profile.cfg"));
-    own.join(SETTINGS).exists() || profiles.any(|profile| profile.exists())
+    let mut files = fs::read_dir(own).into_iter().flatten().flatten();
+    own.join(SETTINGS).exists()
+        || files.any(|file| file.path().extension().is_some_and(|kind| kind == OWN))
+        || profiles.any(|profile| profile.exists())
 }
 
 fn settings(own: &Path) -> io::Result<Vec<u8>> {
@@ -465,6 +472,8 @@ pub(crate) fn receive(
         written,
     });
     let mut save = with_parks(save, parks.collect());
+    // Файл мог вернуться с сервера, а следующий сервер принял бы его пометку за свою.
+    save.data.set_or_drop(hearth::SLEPT, None::<i64>);
     let named = save.summary().title;
     let stem = Path::new(name).file_stem().unwrap_or_default();
     for title in [&title, &named, &*stem.to_string_lossy(), "Мир друга"] {
