@@ -12,12 +12,14 @@ mod logbook;
 mod neuron;
 mod orders;
 mod pause;
+mod postcard;
 mod press;
 mod progress;
 mod request;
 mod sample;
 mod schemes;
 mod score;
+mod sending;
 mod signs;
 mod station;
 mod steer;
@@ -47,11 +49,12 @@ pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
+pub(super) use postcard::Postcard;
 pub(super) use press::Pressed;
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
-pub(crate) use score::Record;
 pub(super) use score::Score;
+pub(crate) use sending::Parcel;
 pub(super) use station::Station;
 pub(super) use telescope::{Chant, Heard, Lookout, Whom};
 
@@ -316,7 +319,8 @@ impl Window {
 impl Scene {
     pub fn has_window(&self) -> bool {
         let other = self.sample.is_some() || self.board.is_some() || self.clues.is_some();
-        let other = other || self.lookout.is_some() || self.chant.is_some() || self.score.is_some();
+        let other = other || self.lookout.is_some() || self.chant.is_some();
+        let other = other || self.score.is_some() || self.postcard.is_some();
         let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
             || self.is_naming()
@@ -472,7 +476,8 @@ impl Scene {
         (self.sample, self.board, self.clues) = (None, None, None);
         (self.lookout, self.chant) = (None, None);
         (self.station, self.logbook) = (None, None);
-        (self.journal, self.schemes, self.score) = (None, None, None);
+        (self.journal, self.schemes) = (None, None);
+        (self.score, self.postcard) = (None, None);
         (self.neuron, self.clockwork) = (None, None);
         self.display = None;
         self.chat_panel = None;
@@ -585,6 +590,8 @@ impl Scene {
             self.press_clues();
         } else if self.score.is_some() {
             self.press_score();
+        } else if self.postcard.is_some() {
+            self.press_postcard();
         } else if self.chant.is_some() {
             if !second {
                 self.press_chant();

@@ -82,7 +82,8 @@ fn the_song_is_sung_when_asked() {
     assert_eq!(scene.step_music(0.05, false), [Order::Sing(Vec::new())]);
     scene.sound = 0;
     scene.listen_score();
-    assert_eq!(scene.score.as_ref().unwrap().told.unwrap().0, MUTED);
+    let sending = &scene.score.as_ref().unwrap().sending;
+    assert_eq!(sending.told.unwrap().0, MUTED);
 }
 
 /// Песня уходит другу звуковым файлом: пишет её писарь, а кнопка пока ждёт.
@@ -98,7 +99,7 @@ fn the_song_becomes_a_file_for_a_friend() {
         if path.is_some() {
             break;
         }
-        assert!(trip.scene().score.as_ref().unwrap().is_writing);
+        assert!(trip.scene().score.as_ref().unwrap().sending.is_writing);
         std::thread::sleep(Duration::from_millis(50));
     }
     let path = path.expect("песня записана");
@@ -114,8 +115,8 @@ fn the_song_becomes_a_file_for_a_friend() {
     let sound = sound.map(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs());
     assert!((24_000..28_000).contains(&sound.max().unwrap()));
     trip.app.parcel_sent(true);
-    let score = trip.scene().score.as_ref().unwrap();
-    assert!(!score.is_writing && score.told.unwrap().0 == COPIED);
+    let sending = &trip.scene().score.as_ref().unwrap().sending;
+    assert!(!sending.is_writing && sending.told.unwrap().0 == COPIED);
 }
 
 /// Рамка геймпада доходит до каждой кнопки, а B закрывает окно.
