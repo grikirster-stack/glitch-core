@@ -43,6 +43,8 @@ fn whole_song() -> Song {
         assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
     }
     assert!(song.plant(SCALE[2]));
+    // Хор своё слово уже услышал: вечера свободны для звёзд.
+    song.said.word = Name::numbered(0);
     song
 }
 
@@ -411,6 +413,27 @@ fn a_star_is_on_the_map_since_it_answered() {
 
 fn name_port(name: Name) -> Port {
     Port::Star(name)
+}
+
+/// Имена есть у всех голосов, а слова хор ещё не слышал: первый вечер — его, и звезда подождёт до завтра.
+#[test]
+fn on_the_evening_of_the_choir_the_star_waits_till_tomorrow() {
+    let mut yard = Yard::new();
+    yard.world.echo.song.said = Default::default();
+    let title = |yard: &mut Yard| yard.world.now(false).map(|card| card.title.to_string());
+    let called = "У озера запели все семь голосов сразу.";
+
+    yard.next_evening();
+    yard.live(20.);
+    assert!(yard.has(called), "{:?}", yard.said);
+    assert!(yard.shone == 0. && yard.world.afar.phase == Phase::Quiet);
+    assert_eq!(title(&mut yard).as_deref(), Some("Луминара"));
+
+    // К озеру не пошли — звезда больше не ждёт, а хор зовёт только тех, к кому ещё не стучат.
+    yard.next_evening();
+    yard.live(20.);
+    assert!(yard.shone > 0. && !yard.has(called), "{:?}", yard.said);
+    assert_eq!(title(&mut yard).as_deref(), Some("Звёзды стучат"));
 }
 
 /// Карточка «Сейчас» ведёт от стука до колокольчика на дереве, шаг за шагом.

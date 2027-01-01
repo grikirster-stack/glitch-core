@@ -50,6 +50,8 @@ fn whole_song() -> Song {
         assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
     }
     assert!(song.plant(SCALE[2]));
+    // Хор своё слово уже услышал: вечера свободны для звёзд.
+    song.said.word = Name::numbered(0);
     song
 }
 
@@ -885,6 +887,7 @@ fn the_call_waits_for_somebody_to_hear() {
 #[test]
 fn a_friend_hears_his_name_and_calls_out_of_turn() {
     let mut yard = Yard::new(31337, 3);
+    yard.world.echo.song.said = Default::default();
     let (first, called) = (star(0), star(2));
     let todo = |yard: &Yard| {
         let page = yard.world.story_page();

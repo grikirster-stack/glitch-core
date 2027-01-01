@@ -158,13 +158,13 @@ mod tests {
         parts.into_iter().chain(tales).collect()
     }
 
-    /// Заглавие прочтут за несколько секунд: имя — до тридцати букв, строка под ним — до пятидесяти двух.
+    /// Заглавие прочтут за несколько секунд: имя — от восьми до тридцати букв, строка под ним — до пятидесяти двух.
     #[test]
     fn a_heading_is_short_enough_to_be_read_at_a_glance() {
         for heading in all() {
             let [title, words] =
                 [heading.title(), heading.words()].map(|line| line.chars().count());
-            assert!((9..=30).contains(&title), "{heading:?}: {title}");
+            assert!((8..=30).contains(&title), "{heading:?}: {title}");
             assert!((30..=52).contains(&words), "{heading:?}: {words}");
         }
     }

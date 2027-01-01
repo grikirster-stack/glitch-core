@@ -62,11 +62,25 @@ impl GameWorld {
             && self.song_at().is_none()
     }
 
-    /// Хор зовёт сам только несколько вечеров, пока его слово ещё не слышали. Снизу или с неба стучат — он подождёт.
+    /// Вечер хора: он зовёт сам, и звезда подождёт до завтра. Где звёзды уже стучат, такой вечер один: не пришли — больше
+    /// он не зовёт. А обещал отозваться котёнок — подождёт и хор.
+    pub(in crate::world) fn is_choir_evening(&self) -> bool {
+        let (song, day) = (&self.echo.song, self.clock.day);
+        let said = &song.said;
+        let is_due = if said.called == day {
+            said.word.is_none()
+        } else {
+            said.is_due(day) && (said.calls == 0 || !self.hears_stars())
+        };
+        is_due && song.is_whole() && self.has_paw() && !self.is_kitten_evening()
+    }
+
+    /// Хор зовёт сам только несколько вечеров, пока его слово ещё не слышали. Сперва своё отзвенит колокольчик.
     pub(super) fn call_to_choir(&mut self) {
         let day = self.clock.day;
-        let is_due = self.echo.song.said.is_due(day) && self.choir_waits();
-        if !is_due || self.knock.is_ringing() || self.is_abandoned() {
+        let has_called = self.echo.song.said.called == day;
+        let is_due = !has_called && self.is_choir_evening() && self.choir_waits();
+        if !is_due || !self.has_bell_sung() || self.is_abandoned() {
             return;
         }
         self.echo.song.said.call(day);

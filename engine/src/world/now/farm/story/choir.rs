@@ -17,11 +17,11 @@ const SAY_IT: &str = "Скажи хору одно слово";
 const WAITS: &str = "Семь голосов у озера ждут одного слова: повторят — и услышат все миры";
 
 impl GameWorld {
-    /// Хор запел и зовёт: до рассвета карточка ведёт к озеру, раньше звезды и раньше прогулки к роще.
+    /// Хор запел и зовёт: до рассвета карточка ведёт к озеру, раньше звезды и раньше прогулки к роще. Раньше него только
+    /// котёнок, который обещал отозваться.
     pub(super) fn choir_step(&self) -> Option<Step> {
-        let said = &self.echo.song.said;
-        let calls = said.word.is_none() && said.called == self.clock.day;
-        if !calls || !self.choir_waits() {
+        let has_called = self.echo.song.said.called == self.clock.day;
+        if !has_called || !self.is_choir_evening() || !self.choir_waits() {
             return None;
         }
         let bank = middle(self.echo.shore?.bank);

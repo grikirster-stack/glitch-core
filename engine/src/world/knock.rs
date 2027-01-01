@@ -502,6 +502,12 @@ impl GameWorld {
         self.has_prologue() && (!self.bell_only || self.yard_stands())
     }
 
+    /// Своё на этот вечер колокольчик отзвенел. Где его не слышно, там и ждать нечего.
+    pub(super) fn has_bell_sung(&self) -> bool {
+        let is_over = self.knock.rang == self.clock.day && !self.knock.is_ringing();
+        is_over || !self.hears_knock()
+    }
+
     /// Внизу не спят: сумерки и ночь.
     pub(super) fn is_awake_below(&self) -> bool {
         self.clock.is_dusk() || self.clock.is_night()
@@ -628,13 +634,13 @@ impl GameWorld {
         let knock = &mut self.knock;
         knock.rang = self.clock.day;
         if knock.stage > Stage::Called {
-            // История котёнка рассказана — теперь стучат звёзды, и звенит им колокольчик. А обещал котёнок отозваться —
-            // это его вечер, и звезда подождёт до завтра.
+            // История котёнка рассказана — теперь стучат звёзды, и звенит им колокольчик. А обещал котёнок отозваться или
+            // зовёт хор у озера — это их вечер, и звезда подождёт до завтра.
             return if self.hopes_for_knock() {
                 if has_bell {
                     self.start_chime(Chime::greeting());
                 }
-            } else if has_bell && self.hears_stars() {
+            } else if has_bell && self.hears_stars() && !self.is_choir_evening() {
                 self.ring_from_afar();
             } else {
                 self.start_chime(call(true));
