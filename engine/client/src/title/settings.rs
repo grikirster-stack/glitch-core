@@ -50,11 +50,14 @@ const BACK: Rect = (450, 312, 160, 34);
 /// Нижний ряд, рядом с «Назад»: пятой паре настроек во всю ширину места нет. Слева «Читать вслух», а справа на телефоне
 /// «Звать на телефон», как и в игре на Godot, с клавиатурой — «Ступеньки».
 const LOW: [Rect; 2] = [(30, 312, 202, TALL), (238, 312, 202, TALL)];
+/// На телефоне «Звук» делит место с «Вибрацией»: ему остаётся столько.
+const SOUND: i32 = 168;
 
 /// Что настраивают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     Sound,
+    Buzz,
     Aloud,
     Calm,
     Fatigue,
@@ -72,8 +75,8 @@ use Spot::*;
 impl Spot {
     /// Все настройки, без «Назад».
     #[cfg(test)]
-    pub const ALL: [Self; 11] = [
-        Sound, Aloud, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
+    pub const ALL: [Self; 12] = [
+        Sound, Buzz, Aloud, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
     ];
 }
 
@@ -166,6 +169,7 @@ impl Page {
         let yes = |on: bool| if on { "да" } else { "нет" };
         match spot {
             Sound => format!("Звук: {}", LOUDNESS[usize::from(profile.sound.min(3))]),
+            Buzz => format!("Вибрация: {}", yes(profile.vibration)),
             Aloud => format!("Читать вслух: {}", yes(profile.aloud)),
             Calm => format!("Меньше глитча и мерцания: {}", yes(profile.less_glitch)),
             Fatigue => format!("Усталость и сон: {}", yes(profile.fatigue)),
@@ -181,9 +185,11 @@ impl Page {
         }
     }
 
-    fn note(spot: Spot) -> &'static str {
+    fn note(&self, spot: Spot) -> &'static str {
         match spot {
+            Sound if self.device == Device::Touch => "Громкость всей игры",
             Sound => "Громко, средне, тихо или без звука — для всей игры.",
+            Buzz => "Стук чувствуется в ладонях",
             Aloud => "Письма, облачка и карточку читает голос устройства.",
             Calm => "Без экранных глитч-эффектов; тени не мерцают",
             Fatigue => "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.",
@@ -219,7 +225,7 @@ impl Page {
 
     fn cells(&self, profile: &Profile) -> Vec<Cell> {
         let cell = |spot, rect: Rect| {
-            let note = self.lang.text(Self::note(spot));
+            let note = self.lang.text(self.note(spot));
             Cell {
                 spot,
                 rect,
@@ -231,8 +237,15 @@ impl Page {
         let mut y = TOP;
         for pair in self.pairs() {
             let row = pair.into_iter().zip(LEFT);
+            let mut row: Vec<_> = row.map(|(spot, x)| (spot, (x, y, WIDE, TALL))).collect();
+            if row[0].0 == Sound && self.device == Device::Touch {
+                let left = LEFT[0] + SOUND + GAP;
+                row[0].1 .2 = SOUND;
+                row.insert(1, (Buzz, (left, y, WIDE - SOUND - GAP, TALL)));
+            }
             let row: Vec<_> = row
-                .map(|(spot, x)| cell(spot, (x, y, WIDE, TALL)))
+                .into_iter()
+                .map(|(spot, rect)| cell(spot, rect))
                 .collect();
             let most = row.iter().map(|cell| cell.note.len()).max().unwrap_or(0);
             y += TALL + 4 + most as i32 * LINE + GAP;
@@ -268,6 +281,7 @@ impl Page {
                 let next = profile.sound.min(3).checked_sub(1).unwrap_or(3);
                 set("sound", Variant::Int(next.into()))
             }
+            Buzz => set("vibration", Variant::Bool(!profile.vibration)),
             Aloud => set("aloud", Variant::Bool(!profile.aloud)),
             Calm => set("less_glitch", Variant::Bool(!profile.less_glitch)),
             Fatigue => set("fatigue", Variant::Bool(!profile.fatigue)),
@@ -401,7 +415,8 @@ mod tests {
                     let calls = (device == Device::Touch).then_some(on);
                     let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    assert_eq!(cells.len(), 11, "{code} {device:?}");
+                    let count = 11 + usize::from(device == Device::Touch);
+                    assert_eq!(cells.len(), count, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
                         let words = &cell.label;
@@ -447,12 +462,14 @@ mod tests {
     fn the_frame_reaches_every_setting() {
         let profile = Profile::read(&ConfigFile::default());
         for (device, calls, hidden) in [
-            (Device::Touch, Some(false), Wheel),
-            (Device::Keys, None, Calls),
+            (Device::Touch, Some(false), vec![Wheel]),
+            (Device::Keys, None, vec![Calls, Buzz]),
         ] {
             let mut page = Page::new(Lang::default(), device, calls);
             let mut seen = vec![page.focus];
-            for action in [
+            // На телефоне по дороге к правому столбцу стоит ещё и «Вибрация».
+            let more = (device == Device::Touch).then_some(Action::Right);
+            let way = [
                 Action::Right,
                 Action::Down,
                 Action::Left,
@@ -463,12 +480,14 @@ mod tests {
                 Action::Down,
                 Action::Right,
                 Action::Right,
-            ] {
+            ];
+            for action in more.into_iter().chain(way) {
                 assert_eq!(page.key(action, &profile), None);
                 seen.push(page.focus);
             }
             for spot in Spot::ALL.into_iter().chain([Back]) {
-                assert_eq!(seen.contains(&spot), spot != hidden, "{spot:?}: {seen:?}");
+                let is_shown = !hidden.contains(&spot);
+                assert_eq!(seen.contains(&spot), is_shown, "{spot:?}: {seen:?}");
             }
         }
     }

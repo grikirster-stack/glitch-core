@@ -1,7 +1,7 @@
 //! Котёнок звезды глазами игрока: буква E и плашка, облачко, круги стука сквозь землю и глаза в темноте.
 use super::*;
 use crate::{
-    scene::{pages::tests::poke, rocket::tests::PLAYER, Trip},
+    scene::{now::crosses, pages::tests::poke, rocket::tests::PLAYER, Trip},
     screen::Device,
     tr::Lang,
     worlds, Action,
@@ -152,6 +152,41 @@ fn a_plate_says_what_the_key_does() {
         assert_eq!(words, [plate], "{wanted:?}");
         assert!(is_button, "на телефоне плашка — кнопка");
         assert_eq!(scene.marked().unwrap().0.deed, Deed::Pal);
+    }
+}
+
+/// Котёнок зовёт с холма, а котик внизу: облачко не прячется ни за краем кадра, ни под полосками, картой и карточкой. Рядом
+/// с котиком оно, как и прежде, висит над головой.
+#[test]
+fn his_words_are_never_hidden() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = visit(&format!("pal-words-{home:?}"), home, "ru", Temper::Sweet);
+        let scene = trip.scene();
+        let pal = scene.world.pal.as_ref().unwrap();
+        let (at, speech) = (pal.at, pal.speech().expect("он зовёт"));
+        let mut moved = 0;
+        for down in (0..=170).step_by(10) {
+            for right in (-240_i32..=240).step_by(20) {
+                let beside = at.offset(right.into(), (down - 13).into());
+                scene.world.hero.teleport(beside);
+                scene.camera = scene.aim();
+                let Some((feet, bubble, room)) = scene.pal_bubble(scene.frame()) else {
+                    continue;
+                };
+                let place = bubble.place(feet, room);
+                let (x, y) = scene.onto((place.x as i32, place.y as i32));
+                let area = [x, y, place.w as i32, place.h as i32];
+                let is_high = |panel: &[i32; 4]| panel[1] < 90;
+                let mut panels = scene.panels().into_iter().filter(is_high);
+                let is_clear = y >= 0 && panels.all(|panel| !crosses(area, panel));
+                assert!(is_clear, "{home:?} {right} {down}: {area:?}");
+                let natural = scene.bubble(&speech, COLUMNS, LOW).place(feet, room);
+                let is_near = down <= 40 && right.abs() <= 100;
+                assert!(!is_near || place.y == natural.y, "{home:?} {right} {down}");
+                moved += i32::from(place.y > natural.y);
+            }
+        }
+        assert!(moved > 20, "{home:?}: {moved}");
     }
 }
 

@@ -1,12 +1,16 @@
 //! Ошибка не закрывает игру. Мир тут же поднимается из самого себя: ломается обычно то, чего в записи нет, и тогда не
 //! пропадает ничего. Сломался снова — ещё раз, но с обычной камерой. Не помогло и это — берём файл, а не помог и он — игра
 //! возвращается в меню. На сервере так же поднимается край (engine/server/src/hall/fence.rs), и там об этом подробнее.
+//!
+//! С друзьями ход у всех один, поэтому и ломается мир сразу у всех. Хозяин поднимает свой и раздаёт его заново, а гость ждёт
+//! его, не выходя из игры.
 
 use crate::{problem, scene::Scene, worlds, App};
 use mur_glitch_core::{
     campaign::Chapter,
-    world::{GameWorld, Input, Player},
+    world::{GameWorld, Input, Player, Turn},
 };
+use mur_glitch_net::Visit;
 use std::{
     io,
     panic::{catch_unwind, AssertUnwindSafe},
@@ -30,12 +34,23 @@ const LOST: &str = "Игра споткнулась. Мир записан и ж
 const UNSAVED: &str = "Игра споткнулась. Попробуй ещё раз";
 const AGAIN: &str = "Игра споткнулась. Зайди снова: твой котик ждёт там же";
 
-/// Мир из записи, которую он сделал сам, если он проживёт в ней хотя бы секунду.
+/// Мир из записи, которую он сделал сам, если он проживёт в ней хотя бы секунду. Друзья остаются в нём на своих местах.
 fn salvage(world: &mut GameWorld, player: Player) -> Option<GameWorld> {
     let mend = AssertUnwindSafe(|| {
-        let world = GameWorld::open(world.salvage(), player).ok()?;
+        let world = world.mended_at_home(player).ok()?;
         let mut copy = GameWorld::from_snapshot(&world.snapshot())?;
-        (0..TRIAL).for_each(|_| copy.play(Input::default()));
+        let turn = Turn {
+            unix: world.unix,
+            inputs: vec![Input::default(); world.players()],
+            ..Turn::default()
+        };
+        for _ in 0..TRIAL {
+            if copy.is_open_to_friends() {
+                copy.take_turn(&turn);
+            } else {
+                copy.play(Input::default());
+            }
+        }
         Some(world)
     });
     catch_unwind(mend).ok().flatten()
@@ -113,7 +128,7 @@ impl App {
         });
         self.change_screen();
         match self.scene.take() {
-            Some(scene) if scene.is_visiting() => self.leave_broken(scene),
+            Some(scene) if scene.is_visiting() => self.leave_broken(scene, soon),
             Some(scene) => self.raise(scene, soon),
             None => self.return_to_menu(UNSAVED),
         }
@@ -122,6 +137,8 @@ impl App {
     /// Поднять свой мир, который сломался уже столько раз подряд.
     fn raise(&mut self, mut scene: Box<Scene>, soon: usize) {
         let player = worlds::player(&self.profile, self.home);
+        let party = scene.take_party();
+        let is_host = party.is_some();
         let own = (soon < 2)
             .then(|| salvage(scene.map_to_save(), player))
             .flatten();
@@ -130,37 +147,39 @@ impl App {
         if soon > 0 {
             self.profile.zoom = 0.;
         }
-        let is_host = scene.is_shared();
         let (touched, start) = (scene.touched, scene.map_start.take());
         // Кошелёк на диске мог отстать: рыбки остаются такими, какими были в этом мире.
         let purse = scene.world().purse.clone();
         let debts = (self.fish, self.purse_pending, self.purse_ahead, self.flight);
         let mission = scene.world().mission.as_ref();
         let chapter = mission.map(|mission| mission.chapter);
-        // Друзья узнают сразу, что мир закрылся: их игра споткнулась на том же ходу.
         drop(scene);
+        // Не поднимется — друзья узнают об этом сразу: связь с ними кончится здесь же.
         let is_up = self.tries(|app| {
             let Some(world) = own else { return false };
             app.start_with(purse, world, None, is_editing);
             (app.fish, app.purse_pending, app.purse_ahead, app.flight) = debts;
             if let Some(scene) = &mut app.scene {
                 (scene.touched, scene.map_start) = (touched, start);
+                match party {
+                    Some(party) => scene.regroup(party, STUMBLED),
+                    None => scene.say(STUMBLED),
+                }
             }
             true
         });
-        let words = if is_up {
-            STUMBLED
-        } else if soon < 3 && self.tries(|app| app.reopen_file(chapter)) {
-            RAISED
-        } else {
+        if is_up {
+            return;
+        }
+        if soon >= 3 || !self.tries(|app| app.reopen_file(chapter)) {
             let is_kept = chapter.is_some() || self.file.exists();
             return self.return_to_menu(if is_kept { LOST } else { UNSAVED });
-        };
+        }
         if is_host {
             self.invite();
         }
         if let Some(scene) = &mut self.scene {
-            scene.say(words);
+            scene.say(RAISED);
         }
     }
 
@@ -181,12 +200,34 @@ impl App {
         number.is_some_and(|number| self.reopen(number))
     }
 
-    /// Чужой мир хранит хозяин, и котик ждёт там же, где стоял. Рыбки и навыки у каждого свои: их записываем.
-    fn leave_broken(&mut self, scene: Box<Scene>) {
+    /// Чужой мир хранит хозяин: пусть пришлёт его заново, а котик ждёт там же, где стоял. Не помогло и это или связи уже нет —
+    /// вернуться можно со страницы «Играть вместе». Рыбки и навыки у каждого свои: их записываем.
+    fn leave_broken(&mut self, mut scene: Box<Scene>, soon: usize) {
+        let visit = if soon < 2 {
+            scene.lose_world()
+        } else {
+            None
+        };
         self.scene = Some(scene);
         self.tries(|app| app.store().is_ok());
+        let is_home = self.server.is_inside;
         self.exit_scene();
-        self.tell_lobby(AGAIN);
+        self.open_lobby(None);
+        match visit {
+            Some(visit) => self.wait_for_world(visit, is_home),
+            None => self.tell_lobby(AGAIN),
+        }
+    }
+
+    /// Хозяин прислал мир, который здесь сломался. Здороваться в нём заново незачем: котик никуда не уходил.
+    pub(crate) fn come_back(&mut self, mut world: GameWorld, visit: Visit) {
+        let seat = world.seat_of(visit.uid()).unwrap_or(0);
+        world.pass_turn(seat);
+        self.show_world(world, None, true);
+        if let Some(scene) = &mut self.scene {
+            scene.join(visit);
+            scene.say(STUMBLED);
+        }
     }
 
     /// Первая страница меню, что бы ни было открыто.

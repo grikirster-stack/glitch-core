@@ -197,6 +197,40 @@ impl Scene {
         Ok(())
     }
 
+    /// Друзья и всё, что о них помнит экран, а мир без них остаётся таким, каким был на последнем ходу.
+    pub(crate) fn take_party(&mut self) -> Option<Party> {
+        self.recall();
+        self.party.take()
+    }
+
+    /// Прежний мир сломался, этот поднят из него, и друзья уже сидят в нём на своих местах. Каждый получит его сейчас же, а
+    /// `words` услышат все.
+    pub(crate) fn regroup(&mut self, mut party: Party, words: &str) {
+        let Link::Host(host) = &mut party.link else {
+            return;
+        };
+        let world = &mut self.world;
+        if self.shows_drawings {
+            world.sewn = self.sewn;
+        }
+        let seats = (0..world.players()).map(|who| world.uid_of(who));
+        host.mend(0, &seats.collect::<Vec<_>>());
+        host.played(world);
+        host.cross(Crossing::Notice(words.into()));
+        (party.deeds, party.chosen) = Default::default();
+        self.party = Some(party);
+        self.take_seat();
+        self.meet_friends();
+    }
+
+    /// Чужой мир сломался. Связь с ним достаётся тому, кто дождётся его заново. `None` — ждать не от кого.
+    pub(crate) fn lose_world(&mut self) -> Option<Visit> {
+        match &mut self.party.as_mut()?.link {
+            Link::Visit(visit) => visit.lose_world(),
+            Link::Host(_) => None,
+        }
+    }
+
     /// Больше никого не ждём. Мир хозяина снова одиночный, гость с ним прощается.
     pub(crate) fn part(&mut self) {
         self.recall();

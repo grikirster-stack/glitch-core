@@ -424,6 +424,10 @@ impl Giant {
         }
         self.hearts = HEARTS;
         self.hear(world, Sound::CatMeow, -8.0, 0.6);
+        if !world.bell_only {
+            // Мурлычет он и вслух: на телефоне это чувствуют ладони.
+            self.hear(world, Sound::KnockPurr, -5.0, 0.6);
+        }
         world.note_task(Goal::Mur);
         let (uid, now) = (world.uid, world.clock.seconds);
         let last = self.petted.iter().position(|(cat, _)| *cat == uid);

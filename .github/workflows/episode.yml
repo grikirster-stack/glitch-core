@@ -306,8 +306,8 @@ jobs:
             "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
             grep -E 'usesCleartextTraffic.*\)0x0$' manifest.txt
             # Зов хозяйства: разрешения, приёмник и значок. Точных будильников игра не просит. Новую версию игра качает
-            # сама, а отдать её установщику без последнего разрешения нельзя.
-            for right in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES; do
+            # сама, а отдать её установщику без предпоследнего разрешения нельзя. С последним стук снизу чувствуют ладони.
+            for right in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES VIBRATE; do
               grep -F "uses-permission: name='android.permission.$right'" badging.txt
             done
             if grep -F 'EXACT_ALARM' badging.txt; then exit 1; fi

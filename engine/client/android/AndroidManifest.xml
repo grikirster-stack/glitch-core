@@ -8,6 +8,8 @@
     <!-- Зов хозяйства: уведомление, которое игрок включил сам, и его будильник после перезагрузки телефона. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Стук снизу чувствуется в ладонях. Об этом праве телефон не спрашивает. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- «Обновить»: игра скачала новую версию и отдаёт её установщику телефона. Без спроса он ничего не поставит. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Чтение вслух: без этой строки телефон не покажет игре, какие голоса в нём стоят. -->

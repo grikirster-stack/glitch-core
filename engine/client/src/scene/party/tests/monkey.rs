@@ -1,6 +1,6 @@
 //! Две обезьянки на одном проводе: Мура открыла мир, Пушок у неё в гостях, и оба жмут всё подряд. Пакеты
 //! теряются и опаздывают, провод рвётся, Пушок уходит и стучится снова, Мура закрывает мир и открывает его из
-//! файла. Мир у обоих обязан быть один: ни разу не понадобится присылать его гостю заново.
+//! файла, а игра то у одного, то у обоих спотыкается. Мир у обоих обязан быть один: ни разу он не разойдётся.
 //!
 //! Настройки те же, что у остальных обезьянок: `MONKEY_SEED`, `MONKEY_RUNS` и `MONKEY_STEPS`.
 #[path = "../../../../tests/monkey/paws.rs"]
@@ -77,6 +77,7 @@ impl Two {
             self.duo.live(1);
             self.gather();
             self.weather();
+            self.stumble();
             assert_eq!(self.duo.repairs(), 0, "миры разошлись");
         }
     }
@@ -132,6 +133,26 @@ impl Two {
             guest.page = None;
             guest.knock_over(self.duo.ether.wire(2), Ether::address(1));
         }
+    }
+
+    /// Игра споткнулась у Муры, у Пушка или сразу у обоих. Мир поднимается, и оба остаются в нём.
+    fn stumble(&mut self) {
+        if !self.dice.once_in(400) || self.duo.guest.app.scene.is_none() {
+            return;
+        }
+        let who = self.dice.roll(3);
+        self.tale.note(format!("споткнулись: {who}"));
+        let friends = self.duo.host.friends().len();
+        for (side, player) in (0..).zip([&mut self.duo.host, &mut self.duo.guest]) {
+            if who == side || who == 2 {
+                player.app.falls.clear();
+                player.app.stumble_for_tests();
+            }
+        }
+        // Пушок ждёт свой мир и не стучится заново.
+        self.knocks = 600;
+        self.duo.live(1);
+        assert_eq!(self.duo.host.friends().len(), friends, "друг ушёл");
     }
 
     /// Связь то хуже, то лучше, а порой пропадает совсем.

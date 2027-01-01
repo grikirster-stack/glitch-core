@@ -86,6 +86,27 @@ fn at_dusk_the_bell_swings_by_itself_and_light_pushes_from_below() {
     assert_eq!(light(trip.scene()), 0);
 }
 
+/// Телефон вздрагивает в такт: два коротких и длинный, похожий на мурлыканье. Без «Вибрации» он лежит спокойно.
+#[test]
+fn the_knock_is_felt_in_the_hands() {
+    for is_on in [true, false] {
+        let mut trip = yard_at(DUSK, &format!("knock-buzz-{is_on}"), Device::Touch);
+        trip.app.profile.vibration = is_on;
+        let mut felt = Vec::new();
+        for _ in 0..80 {
+            trip.live(0.05);
+            felt.extend(trip.app.asks_buzz().map(|pulses| pulses.len()));
+        }
+        assert_eq!(trip.scene().world.knock.stage, KnockStage::Called);
+        if is_on {
+            assert_eq!(felt[..2], [1, 1]);
+            assert!(felt[2] > 20 && felt.len() == 3, "{felt:?}");
+        } else {
+            assert_eq!(felt, [0; 0]);
+        }
+    }
+}
+
 #[test]
 fn the_plate_tells_what_the_bell_waits_for() {
     for home in [Device::Keys, Device::Touch] {

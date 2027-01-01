@@ -795,6 +795,29 @@ fn reading_aloud_greets_the_player_and_admits_why_it_is_silent() {
     assert_eq!(orders(&mut player), []);
 }
 
+/// «Вибрация» выключается одним нажатием, выбор помнит профиль, а включили снова — телефон тут же мурлычет. На компьютере
+/// мотора нет, и кнопки тоже.
+#[test]
+fn one_press_turns_the_vibration_off() {
+    let mut player = Player::start("vibration", Device::Touch);
+    assert!(player.app.back());
+    player.click("Настройки");
+    player.click("Вибрация: да");
+    assert_eq!(player.app.asks_buzz(), None);
+    assert!(!App::open(&player.dir).unwrap().profile.vibration);
+    player.click("Вибрация: нет");
+    let purr = player.app.asks_buzz().expect("телефон мурлычет");
+    assert!(purr.len() > 20 && player.app.asks_buzz().is_none());
+    assert!(App::open(&player.dir).unwrap().profile.vibration);
+
+    let mut player = Player::start("vibration-keys", Device::Keys);
+    player.press(Action::Close);
+    player.click("Настройки");
+    let sheet = player.scene().pause_sheet();
+    let mut words = sheet.buttons.iter().map(|(_, _, words)| words);
+    assert!(!words.any(|words| words.starts_with("Вибрация")));
+}
+
 /// Надписи и кнопки внутри окна и не налезают друг на друга.
 fn check(sheet: &Sheet, big: i32) {
     check_small(sheet, big, big);

@@ -182,7 +182,8 @@ impl Scene {
     pub(super) fn radist_bubble(&self, frame: Rect) -> Option<Said> {
         let site = self.aerial_in(frame)?;
         let bubble = self.aerial_bubble(site, frame);
-        bubble.or_else(|| self.theater_bubble(site, frame))
+        let bubble = bubble.or_else(|| self.theater_bubble(site, frame))?;
+        Some(self.unveiled(bubble))
     }
 
     /// Кому из радистов досталась E: буква встаёт под его лапками.

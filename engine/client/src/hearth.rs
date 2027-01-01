@@ -42,8 +42,9 @@ pub(crate) struct Server {
     pub port: Option<u16>,
     /// Открытая дверь.
     hearth: Option<Hearth>,
-    /// Просьба к системе, которую она ещё не забрала.
+    /// Просьбы к системе, которые она ещё не забрала: поднять сервер и открывать ли дверь вместе с компьютером.
     raise: Option<Raise>,
+    at_boot: Option<bool>,
     leaving: Option<(Leaving, u32)>,
     /// Кого видно за дверью: спрашиваем из главного меню и пока открыта её страница. Внутри `None` — сервер молчит.
     probe: Option<Probe>,
@@ -136,6 +137,34 @@ impl App {
         self.server.raise.take()
     }
 
+    /// Открывать ли дверь вместе с компьютером: система запустит эту же программу с ключом `--door`. Вышло ли, скажет
+    /// [`App::at_boot_set`].
+    pub fn asks_at_boot(&mut self) -> Option<bool> {
+        self.server.at_boot.take()
+    }
+
+    /// Не вышло выключить — не беда: программа проснётся, увидит, что открывать нечего, и попросит об этом ещё раз.
+    pub fn at_boot_set(&mut self, done: bool) {
+        let hearth = self.server.hearth.as_mut();
+        if let Some(hearth) = hearth.filter(|hearth| !done && hearth.is_at_boot) {
+            let _ = hearth.set_at_boot(false);
+            if self.door.is_some() {
+                self.tell_hearth("Не вышло. Попробуй ещё раз");
+            }
+        }
+    }
+
+    /// Компьютер включили, и окна у игры нет: пусть попросит поднять сервер за открытой дверью. Открывать нечего — пусть её
+    /// больше не будят.
+    pub fn wake(&mut self) {
+        self.find_worlds();
+        if self.server.hearth().is_some_and(|hearth| hearth.is_at_boot) {
+            self.raise_server();
+        } else {
+            self.server.at_boot = Some(false);
+        }
+    }
+
     pub fn server_raised(&mut self, done: bool) {
         if !done {
             self.tell_road("Сервер не поднялся. Попробуй ещё раз");
@@ -146,9 +175,13 @@ impl App {
     pub(crate) fn find_hearth(&mut self) {
         let own = self.server.port.map(|_| &self.worlds);
         let mut hearth = own.and_then(|own| Hearth::find(own));
-        let over = hearth.take_if(|hearth| hearth.is_closed() && !hearth.is_lit());
-        if over.is_some_and(|over| over.put_out(&self.worlds).is_err()) {
-            hearth = Hearth::find(&self.worlds);
+        if let Some(over) = hearth.take_if(|hearth| hearth.is_closed() && !hearth.is_lit()) {
+            let is_at_boot = over.is_at_boot;
+            match over.put_out(&self.worlds) {
+                Ok(()) if is_at_boot => self.server.at_boot = Some(false),
+                Ok(()) => {}
+                Err(_) => hearth = Hearth::find(&self.worlds),
+            }
         }
         self.server.hearth = hearth;
     }
@@ -187,6 +220,10 @@ impl App {
             return;
         };
         self.raise_server();
+        // Игру могли перенести в другую папку, а система помнит прежнюю.
+        if self.server.hearth().is_some_and(|hearth| hearth.is_at_boot) {
+            self.server.at_boot = Some(true);
+        }
         self.change_screen();
         self.page = None;
         self.refusal = None;
@@ -200,6 +237,18 @@ impl App {
         if stopped.is_some_and(|done| done.is_ok()) {
             self.server.leaving = Some((Leaving::Heir, 0));
         }
+    }
+
+    /// Открывать дверь вместе с компьютером или только когда войдёт хозяин.
+    pub(crate) fn turn_at_boot(&mut self) -> Result<bool, &'static str> {
+        let Some(hearth) = &mut self.server.hearth else {
+            return Ok(false);
+        };
+        let on = !hearth.is_at_boot;
+        let written = hearth.set_at_boot(on);
+        written.map_err(|_| "Не вышло. Попробуй ещё раз")?;
+        self.server.at_boot = Some(on);
+        Ok(on)
     }
 
     /// Закрыть дверь. Сервер запишет мир и уйдёт, а мир вернётся в игру.
@@ -243,11 +292,14 @@ impl App {
         let Some(hearth) = self.server.hearth.take() else {
             return;
         };
-        let world = hearth.world.clone();
+        let (world, is_at_boot) = (hearth.world.clone(), hearth.is_at_boot);
         self.server.look_away();
         if hearth.put_out(&self.worlds).is_err() {
             self.find_hearth();
             return self.tell_hearth("Мир не вернулся. Попробуй ещё раз");
+        }
+        if is_at_boot {
+            self.server.at_boot = Some(false);
         }
         self.find_worlds();
         self.door = None;
