@@ -105,8 +105,7 @@ fn only_an_address_someone_typed_is_worth_checking() {
     let trip = Trip::new("no-such-name", Device::Keys);
     let folder = trip.app.worlds.clone();
     fs::create_dir_all(&folder).unwrap();
-    let list =
-        r#"{"format":"glitch-servers/1","worlds":[{"id":"murgrad","addr":"127.0.0.1:5"}]}"#;
+    let list = r#"{"format":"glitch-servers/1","worlds":[{"id":"murgrad","addr":"127.0.0.1:5"}]}"#;
     let say = |file: &str| {
         fs::write(folder.join(file), list).unwrap();
         let mut worlds = Worlds::open(Some(&folder), Vec::new());
