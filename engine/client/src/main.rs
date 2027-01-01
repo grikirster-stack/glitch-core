@@ -239,8 +239,10 @@ fn smoke() -> io::Result<()> {
         }
         client.key(b'M', false, true);
         client.key(b'M', false, false);
-        if client.app.summary() != "seed=4242 biome=1" {
-            return Err(io::Error::other("Из мира нет возврата к карте"));
+        let back = client.app.summary();
+        if back != "seed=4242 biome=1" {
+            let words = format!("Из мира нет возврата к карте: {back}");
+            return Err(io::Error::other(words));
         }
         client.key(b'M', false, true);
         client.key(b'M', false, false);

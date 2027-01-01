@@ -47,9 +47,10 @@ const PILES: i32 = 8;
 const TICK: f64 = 0.5;
 const SEARCH: f64 = 5.0;
 
-/// С такого расстояния до очага домик видно, ближе сценку начинают сами — ещё у заборчика, — а дальше бросают. И до котика
-/// достаёт клавиша E.
-const SEEN: f64 = 290.0;
+/// С такого расстояния до очага домик видно, а с площадки котолёта — с такого, по какую бы сторону он ни стоял. Ближе сценку
+/// начинают сами — ещё у заборчика, — а дальше бросают. И до котика достаёт клавиша E.
+const SEEN: f64 = 230.0;
+const SEEN_FROM_PAD: f64 = 290.0;
 const MEETS: f64 = 120.0;
 const LEAVES: f64 = 250.0;
 const TALK: f64 = 46.0;
@@ -232,7 +233,12 @@ impl GameWorld {
             self.lodge.play = None;
             return;
         };
-        if gap < SEEN && !replace(&mut self.lodge.is_known, true) {
+        let seen = if self.voyage.rocket.is_some() {
+            SEEN_FROM_PAD
+        } else {
+            SEEN
+        };
+        if gap < seen && !replace(&mut self.lodge.is_known, true) {
             self.recite_all(pair.news);
         }
         self.play_lodge(site, gap, who);
