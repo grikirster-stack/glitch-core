@@ -10,6 +10,7 @@ use crate::{
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
     state::State,
+    theater::OwnTale,
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 use core::cmp::Reverse;
@@ -157,6 +158,10 @@ impl Event {
                 "Тим и Кир сыграли сказку «{}»",
                 tale(what.parse().ok()?).title
             ),
+            "own_tale" => by(&format!(
+                "Новая сказка в театре: «{}»",
+                OwnTale::numbered(what.parse().ok()?).title()
+            )),
             _ => return None,
         })
     }

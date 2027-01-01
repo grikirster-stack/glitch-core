@@ -25,6 +25,7 @@ impl Scene {
             () if self.clues.is_some() => Some("доска улик"),
             () if self.score.is_some() => Some("ноты"),
             () if self.postcard.is_some() => Some("открытка"),
+            () if self.storybook.is_some() => Some("своя сказка"),
             // Круг голосов: у телескопа имя придумывают, а котёнку-певуну его поют.
             () if self.chant.is_some() => Some("имя звезды"),
             () if self.lookout.is_some() => Some("телескоп"),

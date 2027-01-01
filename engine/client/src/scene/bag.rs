@@ -23,6 +23,7 @@ mod sending;
 mod signs;
 mod station;
 mod steer;
+mod storybook;
 mod telescope;
 
 use super::Scene;
@@ -56,6 +57,7 @@ pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
 pub(super) use score::Score;
 pub(crate) use sending::Parcel;
 pub(super) use station::Station;
+pub(super) use storybook::Storybook;
 pub(super) use telescope::{Chant, Heard, Lookout, Whom};
 
 /// Сколько секунд держится ответ окна и вспышка строки.
@@ -321,6 +323,7 @@ impl Scene {
         let other = self.sample.is_some() || self.board.is_some() || self.clues.is_some();
         let other = other || self.lookout.is_some() || self.chant.is_some();
         let other = other || self.score.is_some() || self.postcard.is_some();
+        let other = other || self.storybook.is_some();
         let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
             || self.is_naming()
@@ -477,7 +480,7 @@ impl Scene {
         (self.lookout, self.chant) = (None, None);
         (self.station, self.logbook) = (None, None);
         (self.journal, self.schemes) = (None, None);
-        (self.score, self.postcard) = (None, None);
+        (self.score, self.postcard, self.storybook) = (None, None, None);
         (self.neuron, self.clockwork) = (None, None);
         self.display = None;
         self.chat_panel = None;
@@ -592,6 +595,8 @@ impl Scene {
             self.press_score();
         } else if self.postcard.is_some() {
             self.press_postcard();
+        } else if self.storybook.is_some() {
+            return self.press_storybook();
         } else if self.chant.is_some() {
             if !second {
                 self.press_chant();

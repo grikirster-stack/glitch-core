@@ -98,7 +98,7 @@ use crate::{
 use bag::{
     Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
     NeuronPanel, Pause, Postcard, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel,
-    Shelf, Station, Surprise, Whom, Window,
+    Shelf, Station, Storybook, Surprise, Whom, Window,
 };
 pub(crate) use bag::{Parcel, Wish};
 use climb::Climb;
@@ -265,9 +265,10 @@ pub(crate) struct Scene {
     board: Option<Board>,
     /// Доска улик у антенны.
     clues: Option<Clues>,
-    /// Ноты песни, которую складывают имена, и открытка для друга.
+    /// Ноты песни, которую складывают имена, открытка для друга и своя сказка.
     score: Option<Score>,
     postcard: Option<Postcard>,
+    storybook: Option<Storybook>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -318,6 +319,8 @@ pub(crate) struct Scene {
     /// Своя роща из профиля и из своего ли она мира ([`grove`]).
     own_grove: mur_glitch_core::echo::song::Song,
     own_grove_home: bool,
+    /// Своя сказка для театра, тоже из профиля.
+    own_tale: mur_glitch_core::theater::OwnTale,
     /// Новые имена своей рощи для профиля: их записывает игра.
     pub(crate) grove_news: Option<mur_glitch_core::godot::Variant>,
     /// Через сколько секунд в гостях сказать о своей роще. `None` — уже сказали или не в гостях.
@@ -543,6 +546,7 @@ impl Scene {
             clues: None,
             score: None,
             postcard: None,
+            storybook: None,
             lookout: None,
             chant: None,
             station: None,
@@ -574,6 +578,7 @@ impl Scene {
             knows_rules: false,
             own_grove: Default::default(),
             own_grove_home: false,
+            own_tale: Default::default(),
             grove_news: None,
             grove_hello: None,
             interference: interference::Signals::default(),

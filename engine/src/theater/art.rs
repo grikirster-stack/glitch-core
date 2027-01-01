@@ -3,7 +3,7 @@
 
 use super::{
     puppets::{flower, part, Cue},
-    scene, Act, HALF, MIDDLE,
+    scene, Act, Show, HALF, MIDDLE,
 };
 use crate::{
     aerial::Site,
@@ -45,8 +45,7 @@ const STEP: f64 = 16.0;
 #[derive(Clone, Copy, Debug)]
 pub struct Booth {
     pub site: Site,
-    /// Какую по счёту сказку показывают.
-    pub round: usize,
+    pub show: Show,
     pub act: Act,
     /// Сколько секунд это уже идёт.
     pub age: f64,
@@ -69,7 +68,7 @@ impl Booth {
         canvas.aside(self.middle(), |canvas| {
             // Без движения куклы стоят так, как встали бы через секунду.
             let time = if self.calm { 1.0 } else { self.age };
-            stage(canvas, (self.round, self.act), time, self.fur);
+            stage(canvas, (self.show, self.act), time, self.fur);
             self.curtain(canvas);
             self.flowers(canvas);
         });
@@ -210,7 +209,7 @@ impl Booth {
 }
 
 /// Задник и куклы через `time` секунд от начала сцены.
-fn stage(canvas: &mut Canvas, (round, act): (usize, Act), time: f64, fur: Rgba) {
+fn stage(canvas: &mut Canvas, (show, act): (Show, Act), time: f64, fur: Rgba) {
     let back = Rect::new(-OPENING, -EDGE - TALL, OPENING * 2.0, TALL);
     canvas.rect(back, STAGE[0]);
     canvas.rect(
@@ -225,13 +224,13 @@ fn stage(canvas: &mut Canvas, (round, act): (usize, Act), time: f64, fur: Rgba) 
         let at = Rect::new(x as f32, -EDGE - y as f32, 1.0, 1.0);
         canvas.rect(at, CREAM[0].alpha(0.45));
     }
-    for prop in scene(round, act) {
+    for prop in scene(show, act) {
         let (moved, spin) = prop.moves.at(time);
         let (right, up) = prop.at;
         let at = Vec2::new(f64::from(right), -f64::from(EDGE) - f64::from(up)) + moved;
         let at = at.rounded();
         let cue = Cue {
-            round,
+            show,
             fur,
             time,
             spin,
@@ -256,7 +255,7 @@ pub const SNAPSHOT: (f32, f32) = (OPENING * 2.0, TALL);
 /// за края ничего не вылезает: куклы сложены из прямоугольников, и каждый обрезан.
 pub fn snapshot(
     canvas: &mut Canvas,
-    (round, line): (usize, usize),
+    (show, line): (Show, usize),
     larger: f32,
     time: f64,
     fur: Rgba,
@@ -264,7 +263,7 @@ pub fn snapshot(
     let mut whole = Canvas::default();
     let corner = Vec2::new(OPENING.into(), (EDGE + TALL).into());
     whole.aside(corner, |whole| {
-        stage(whole, (round, Act::Line(line)), time, fur);
+        stage(whole, (show, Act::Line(line)), time, fur);
     });
     for draw in whole.list {
         let Draw::Rect(rect, color) = draw else {

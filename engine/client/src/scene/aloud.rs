@@ -68,6 +68,8 @@ enum Leaf {
     Logbook,
     /// Дело на доске улик, снимок и почему сказку сейчас не покажут.
     Clue((usize, usize, Option<&'static str>)),
+    /// Строчка своей сказки и картинка, которую к ней выбрали.
+    Tale((usize, usize)),
     /// Станция главы и сколько раз её прибор менялся.
     Station((Stop, u32)),
     Finale,
@@ -91,6 +93,7 @@ enum Who {
     /// Заглавие новой части истории.
     Heading,
     Radist(Voice),
+    Author,
     Postman(snow_post::Voice),
     Puppet(usize),
     Pal,
@@ -222,6 +225,8 @@ impl Scene {
                     let tone = KITTEN - seat as i8 % 4;
                     hear(Who::Puppet(seat), tone, &speech.text, speech.age)
                 }
+                // Свою сказку рассказывает сам котик.
+                Some((Speaker::Author, speech)) => hear(Who::Author, 0, &speech.text, speech.age),
                 None => {}
             }
         }
@@ -299,6 +304,7 @@ impl Scene {
             .or_else(|| is_logbook.then_some(Leaf::Logbook))
             .or_else(|| self.station_place().map(Leaf::Station))
             .or_else(|| self.clue_place().map(Leaf::Clue))
+            .or_else(|| self.storybook_place().map(Leaf::Tale))
             .or_else(|| self.journal_place().map(Leaf::Journal));
         let open = &mut self.aloud.open;
         if open.leaf != leaf {
@@ -325,6 +331,7 @@ impl Scene {
                 text.into_iter().chain([(note, 0)]).collect()
             }
             Leaf::Clue(_) => told(self.clue_words()),
+            Leaf::Tale(_) => told(vec![self.storybook_words()]),
             Leaf::Logbook => told(self.logbook_words()),
             Leaf::Finale => told(self.finale_words()),
         };

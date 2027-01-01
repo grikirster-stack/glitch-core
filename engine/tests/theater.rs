@@ -17,7 +17,7 @@ use mur_glitch_core::{
     skills::Skills,
     sound::Sound,
     terrain::Biome,
-    theater::{Act, Booth, HALF, MIDDLE},
+    theater::{Act, Booth, OwnTale, Show, HALF, MIDDLE},
     world::{
         Command, Deed, GameWorld, Input, KnockStage, Memo, Outcome, Player, Record, Speaker,
         StarPhase, StoryStep, REPLAY_HITCHES, STEP,
@@ -571,6 +571,156 @@ fn an_asked_tale_never_pushes_friends_away() {
     assert!(!yard.ask(0), "её ещё не видели");
 }
 
+/// Всё, что скажут за сказку, которую сочинил котик: рассказывает он сам.
+fn own_script(tale: OwnTale) -> Vec<(Speaker, String)> {
+    let lines = (0..ROUND).map(|step| (Speaker::Author, tale.line(step)));
+    let (tim, kir) = (Speaker::Radist(Voice::Tim), Speaker::Radist(Voice::Kir));
+    let lines = [(tim, tale.title())].into_iter().chain(lines);
+    let ends = [
+        (kir, "Ура! Вот это сказка! Расскажешь ещё?"),
+        (tim, "Конец! Такой сказки не знает ни одна звезда."),
+    ];
+    let lines = lines.chain(ends);
+    lines.map(|(who, words)| (who, words.into())).collect()
+}
+
+/// Досмотрел первую сказку звёзд — и Кир один раз зовёт сочинить свою. До этого доска о ней молчит.
+#[test]
+fn kir_invites_to_make_a_tale() {
+    const INVITES: &str = "Кир просит сказку и у тебя!";
+    let tale = OwnTale::shuffled(3);
+    let mut yard = Yard::new(ROUND, false);
+    assert!(!yard.world.has_storybook());
+    assert_eq!(
+        yard.world.fulfil(Command::TellTale(tale)),
+        Outcome::Is(false)
+    );
+    yard.come();
+    yard.watch();
+    assert!(yard.world.has_storybook());
+    assert_eq!(yard.told(INVITES), 1);
+    yard.press();
+    yard.watch();
+    assert_eq!(yard.told(INVITES), 1, "второй раз не просит");
+    let mut yard = yard.reopened();
+    yard.come();
+    yard.press();
+    yard.watch();
+    assert_eq!(yard.told(INVITES), 0);
+}
+
+/// Сказку котика играют сразу. Над ним самим — облачка, на траве — семеро друзей, а Мурра мурлычет о каждой новой.
+#[test]
+fn a_cat_tells_its_own_tale() {
+    let mut yard = after_two_tales();
+    yard.world.take_memos();
+    let (tale, other) = (OwnTale::shuffled(5), OwnTale::shuffled(8));
+    yard.come();
+    let tell = |yard: &mut Yard, tale| yard.world.fulfil(Command::TellTale(tale));
+    assert_eq!(tell(&mut yard, tale), Outcome::Is(true));
+    yard.live(4.);
+    assert_eq!(yard.world.playbill().unwrap().show, Show::Own(tale));
+    assert_eq!(yard.world.theater_guests().count(), ROUND);
+    assert_eq!(tell(&mut yard, other), Outcome::Is(false), "одна уже идёт");
+    while !matches!(yard.act(), Some(Act::Line(2))) {
+        yard.live(0.1);
+    }
+    let at = yard.world.storyteller().expect("рассказывает котик");
+    assert!(at.distance_to(yard.world.hero.position) < 20.);
+    let copy = GameWorld::from_snapshot(&yard.world.snapshot()).unwrap();
+    assert_eq!(copy.playbill(), yard.world.playbill(), "друзья видят её же");
+    assert_eq!(copy.storyteller(), Some(at));
+    yard.watch();
+    assert_eq!(yard.lines, own_script(tale));
+    assert_eq!(yard.told(PURRS), 1);
+    assert_eq!(
+        yard.chronicle(&format!("Новая сказка в театре: «{}»", tale.title())),
+        1
+    );
+
+    // E покажет её ещё раз, но радуются только новой.
+    yard.lines.clear();
+    yard.press();
+    yard.watch();
+    assert_eq!(yard.lines, own_script(tale));
+    assert_eq!(yard.told(PURRS), 1);
+    yard.lines.clear();
+    assert_eq!(tell(&mut yard, other), Outcome::Is(true));
+    yard.watch();
+    assert_eq!(yard.lines, own_script(other));
+    assert_eq!(yard.told(PURRS), 2);
+
+    // Попросили сказку звёзд — и своя уступает ей место.
+    yard.lines.clear();
+    assert!(yard.ask(0));
+    yard.watch();
+    assert_eq!(yard.lines, script(0));
+    let memos = yard.world.take_memos().into_iter();
+    let own = memos.filter(|&memo| memo == Memo::Story(StoryStep::OwnTale));
+    assert_eq!(own.count(), 2, "о каждой новой — по разу");
+}
+
+/// Гость тоже рассказывает свою: облачка — над ним, а не над хозяином. Ушёл посреди сказки — её доиграют без него.
+#[test]
+fn a_friend_tells_a_tale_of_his_own() {
+    const FRIEND: i64 = 77;
+    let tale = OwnTale::shuffled(13);
+    let mut yard = after_two_tales();
+    yard.come();
+    let mut friend = yard.world.guest();
+    friend.uid = FRIEND;
+    friend.sower.nick = "Том".into();
+    let who = yard.world.join(friend);
+    let seat = yard.site().seat(Voice::Tim).offset(-30., -1.);
+    yard.world.pass_turn(who);
+    yard.world.hero.teleport(seat);
+    assert_eq!(
+        yard.world.fulfil(Command::TellTale(tale)),
+        Outcome::Is(true)
+    );
+    yard.world.share_turn();
+    yard.live(1.);
+    let at = yard.world.storyteller().expect("рассказывает гость");
+    assert!(at.distance_to(seat) < 30., "{at:?}");
+    while !matches!(yard.act(), Some(Act::Line(3))) {
+        yard.live(0.1);
+    }
+    yard.world.part(FRIEND);
+    assert_eq!(yard.world.storyteller(), None);
+    yard.watch();
+    assert_eq!(yard.lines, own_script(tale));
+    let told = format!("Новая сказка в театре: «{}»", tale.title());
+    assert_eq!(yard.chronicle(&told), 1);
+}
+
+/// Новая сказка звёзд идёт раньше своей, а рассказанную помнит и файл: о ней Мурра уже мурлыкала.
+#[test]
+fn a_told_tale_is_remembered() {
+    let tale = OwnTale::shuffled(21);
+    let mut yard = after_two_tales();
+    yard.come();
+    yard.world.fulfil(Command::TellTale(tale));
+    yard.watch();
+    let mut again = yard.reopened();
+    again.come();
+    assert_eq!(
+        again.world.fulfil(Command::TellTale(tale)),
+        Outcome::Is(true)
+    );
+    again.watch();
+    assert_eq!(again.told(PURRS), 0);
+
+    let mut yard = Yard::new(2 * ROUND, false);
+    yard.come();
+    yard.watch();
+    assert!(yard.world.has_storybook());
+    assert_eq!(yard.world.replay_hitch(), Some(REPLAY_HITCHES[1]));
+    assert_eq!(
+        yard.world.fulfil(Command::TellTale(tale)),
+        Outcome::Is(false)
+    );
+}
+
 /// Снимок для друзей помнит и реплику, а в файле остаётся только счёт: гости слетятся снова.
 #[test]
 fn a_snapshot_keeps_the_line_and_a_file_does_not() {
@@ -677,7 +827,7 @@ fn theater_sheet() {
                     8 => Act::Picture,
                     line => Act::Line(line - 1),
                 };
-                let booth = booth(FLAT, (round, act), age, false);
+                let booth = booth(FLAT, (Show::Stars(round), act), age, false);
                 let mut canvas = Canvas::default();
                 canvas.move_to(Vec2::new(
                     (wide * column + 47) as f64,
@@ -693,18 +843,21 @@ fn theater_sheet() {
     }
 }
 
-/// Все сцены всех сказок.
-fn scenes() -> impl Iterator<Item = (usize, Act)> {
+/// Все сцены всех сказок звёзд, а из своих — столько, что каждая картинка встретится с каждым героем, пропажей и
+/// встречным.
+fn scenes() -> impl Iterator<Item = (Show, Act)> {
     let lines = (0..ROUND).map(Act::Line);
     let acts = [Act::Closed, Act::Opens, Act::Picture];
     let acts: Vec<_> = acts.into_iter().chain(lines).collect();
-    (0..TALES.len()).flat_map(move |round| acts.clone().into_iter().map(move |act| (round, act)))
+    let stars = (0..TALES.len()).map(Show::Stars);
+    let shows = stars.chain((0..90).map(|salt| Show::Own(OwnTale::shuffled(salt))));
+    shows.flat_map(move |show| acts.clone().into_iter().map(move |act| (show, act)))
 }
 
-fn booth(site: Site, (round, act): (usize, Act), age: f64, calm: bool) -> Booth {
+fn booth(site: Site, (show, act): (Show, Act), age: f64, calm: bool) -> Booth {
     Booth {
         site,
-        round,
+        show,
         act,
         age,
         time: age,
@@ -745,7 +898,7 @@ fn the_booth_fits_the_place_of_the_aerial() {
     {
         let site = Site { desk, kir, ..FLAT };
         let mut canvas = Canvas::default();
-        let booth = booth(site, (0, Act::Opens), 0.4, false);
+        let booth = booth(site, (Show::Stars(0), Act::Opens), 0.4, false);
         booth.inside(&mut canvas);
         booth.draw(&mut canvas);
         booth.shine(&mut canvas);

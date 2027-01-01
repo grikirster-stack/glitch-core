@@ -2,9 +2,10 @@
 //! палочку к ним приделывает балаганчик.
 
 mod night;
+mod own;
 mod seed;
 
-use super::{Puppet, Side};
+use super::{Puppet, Show, Side};
 use crate::{
     afar::tales::tale,
     canvas::{Canvas, Rect},
@@ -56,7 +57,7 @@ fn dot(canvas: &mut Canvas, x: f32, y: f32, color: Rgba) {
 /// правой кулисы.
 #[derive(Clone, Copy)]
 pub(super) struct Cue {
-    pub round: usize,
+    pub show: Show,
     pub fur: Rgba,
     pub time: f64,
     pub spin: f64,
@@ -74,6 +75,9 @@ impl Puppet {
             Self::Torch => 3.0,
             Self::Mouse => 3.0,
             Self::Star | Self::Glint | Self::Pebble => 2.0,
+            Self::Letter => 4.0,
+            Self::Spark => 6.0,
+            Self::Hero | Self::Mate => 0.0,
             _ => return None,
         })
     }
@@ -84,7 +88,13 @@ impl Puppet {
             Self::Paw => paw(canvas, cue.room),
             Self::Asleep => asleep(canvas),
             Self::Star => star(canvas, GOLD),
-            Self::Thread(knots) => thread(canvas, cue.round, knots),
+            Self::Thread(knots) => {
+                let round = match cue.show {
+                    Show::Stars(round) => round,
+                    Show::Own(_) => 0,
+                };
+                thread(canvas, round, knots);
+            }
             Self::Fish => fish(canvas),
             Self::Antenna => antenna(canvas, cue.time),
             Self::Glint => glint(canvas, cue.time),
@@ -120,6 +130,20 @@ impl Puppet {
             Self::Cheese => night::cheese(canvas),
             Self::Mouse => night::mouse(canvas),
             Self::Torch => night::torch(canvas),
+            Self::Letter => own::letter(canvas),
+            Self::Spark => own::spark(canvas, cue.time),
+            Self::Hero | Self::Mate | Self::Lost | Self::Thought => {
+                // В сказках звёзд этих кукол нет.
+                let Show::Own(tale) = cue.show else {
+                    return;
+                };
+                match self {
+                    Self::Hero => own::hero(canvas, tale.hero(), cue),
+                    Self::Mate => own::mate(canvas, tale.friend(), cue),
+                    Self::Lost => own::lost(canvas, tale.quest()),
+                    _ => own::thought(canvas, tale.quest()),
+                }
+            }
         }
     }
 }

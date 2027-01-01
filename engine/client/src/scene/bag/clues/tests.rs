@@ -25,7 +25,13 @@ fn case(name: &str, home: Device, code: &str, pins: &[u8], letters: &[u8]) -> Tr
 }
 
 /// Дом, где дело о стуке раскрыто, на дереве столько колокольчиков, а в театре досмотрели столько сказок.
-fn tales(name: &str, home: Device, code: &str, friends: i64, shown: i64) -> Trip {
+pub(in crate::scene::bag) fn tales(
+    name: &str,
+    home: Device,
+    code: &str,
+    friends: i64,
+    shown: i64,
+) -> Trip {
     board(name, (home, code), (&ALL, &ALL), (friends, shown))
 }
 
@@ -239,6 +245,33 @@ fn the_snapshot_brings_the_tale_back() {
         assert_eq!(trip.scene().clue_words()[1], TALES[0].lines[3]);
         tap(&mut trip, |sheet| sheet.back);
         assert!(!replays(&mut trip), "у писем показывать нечего");
+    }
+}
+
+/// Первую сказку досмотрели — под делом звёзд зовут сочинить свою. До этого и на странице писем кнопки нет.
+#[test]
+fn the_board_invites_to_make_a_tale() {
+    let invites = |trip: &mut Trip| {
+        let scene = trip.scene();
+        let spots = scene.clue_spots(scene.clues.as_ref().expect("окно открыто"));
+        spots.iter().any(|(spot, _)| *spot == Spot::Own)
+    };
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = tales(&format!("clues-early-{home:?}"), home, "ru", 5, 0);
+        trip.press(Action::Use);
+        trip.live(0.1);
+        assert!(!invites(&mut trip));
+
+        let mut trip = tales(&format!("clues-own-{home:?}"), home, "ru", 9, 1);
+        trip.press(Action::Use);
+        trip.live(0.1);
+        assert!(invites(&mut trip));
+        tap(&mut trip, |sheet| sheet.next);
+        assert!(!invites(&mut trip), "у писем её нет");
+        tap(&mut trip, |sheet| sheet.back);
+        tap(&mut trip, |sheet| sheet.own);
+        let scene = trip.scene();
+        assert!(scene.clues.is_none() && scene.storybook.is_some());
     }
 }
 
