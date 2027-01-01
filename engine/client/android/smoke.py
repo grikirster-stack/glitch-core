@@ -499,7 +499,7 @@ def test(adb):
     castle = press(300, y=120)
     check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
     # «Открытка» со страницы «Мир» журнала: снимок места уходит картинкой в окно «Поделиться», а после него она всё ещё открыта.
-    pad("journal")
+    pad("diary")
     press(487, y=21)
     press(70, y=336)
     press(320, y=335)
