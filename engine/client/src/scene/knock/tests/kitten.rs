@@ -76,10 +76,9 @@ fn the_kitten_is_read_aloud() {
     trip.read_aloud();
     trip.listen();
     knock(&mut trip, 1);
-    trip.live(16.);
-    let heard: Vec<String> = trip
-        .listen()
-        .into_iter()
+    // Слушают по ходу, как настоящий голос: вечером звучат ещё и заглавие, и карточка.
+    let heard: Vec<String> = (0..6)
+        .flat_map(|_| trip.listen())
         .map(|speech| speech.text)
         .collect();
     for line in [words::FIRST, words::ALWAYS] {
