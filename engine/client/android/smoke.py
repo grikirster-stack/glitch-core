@@ -613,6 +613,9 @@ def test(adb):
         press(400, y=329)
         leave_to("установщик")
         agree(adb)
+    def is_new():
+        return "versionCode=2 " in adb("shell", "dumpsys", "package", PACKAGE)
+
     # Окно «Установлено» приходит чуть позже самой установки. Открыть игру раньше него — и оно встанет поверх игры.
     deadline = time.monotonic() + 90
     is_first = True
@@ -624,6 +627,9 @@ def test(adb):
             is_first = False
             print("Установщик отказал:", *words_on_screen(adb), flush=True)
             print(adb("logcat", "-d", "-s", "PackageInstaller", "PackageInstallerSession", "PackageManager"), flush=True)
+            # Бывает и так: окно пишет «не установлено», а новая версия уже стоит. Второй раз ставить нечего.
+            if is_new():
+                break
             offset = len(events())
             check(numbers(start()).get("update") == 2, "После отказа установщика нет страницы «Новая версия»")
             press(400, y=329)
@@ -631,7 +637,7 @@ def test(adb):
             agree(adb)
             deadline = time.monotonic() + 90
         time.sleep(0.5)
-    check("versionCode=2 " in adb("shell", "dumpsys", "package", PACKAGE), "Телефон поставил не ту версию")
+    check(is_new(), "Телефон поставил не ту версию")
     offset = len(events())
     start()
     check(saved_worlds() == kept, "После обновления пропали миры")
