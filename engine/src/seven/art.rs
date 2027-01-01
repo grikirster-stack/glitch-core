@@ -161,7 +161,7 @@ impl Concert {
                     self.seat(k, calm).offset(11., 9.),
                     tone(self.twin),
                     3.6,
-                    (age / 0.3).min(1.) * self.fades(),
+                    (age / 0.3).min(1.) * (1. - 0.65 * hush) * self.fades(),
                 ),
                 Beat::Twin(k) if age < 1.6 => telescope::star(
                     canvas,
