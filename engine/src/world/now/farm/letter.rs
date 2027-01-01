@@ -5,6 +5,7 @@
 use super::{super::Card, build::is_camp, middle, Step};
 use crate::{
     catalog::{balance::WORM_DEPTH, Item},
+    letters::Envelope,
     lore::{letter_title, Page, PARTS},
     world::GameWorld,
     worldgen::Cell,
@@ -44,7 +45,7 @@ impl GameWorld {
         };
         let found = self.diary.parts(land);
         let card = Card {
-            letter: true,
+            letter: Some(Envelope::Lore),
             ..Card::new(text, Item::NONE, Some(middle(terminal.cell)))
         };
         let card = card.told(detail).titled(letter_title(land));

@@ -346,7 +346,7 @@ impl GameWorld {
             npc,
             ..Talk::default()
         };
-        if let Some(words) = self.guess(npc) {
+        if let Some(words) = self.hand_letter(npc).or_else(|| self.guess(npc)) {
             return (words.into(), talk);
         }
         let special = self.cheer(npc).or_else(|| match npc {

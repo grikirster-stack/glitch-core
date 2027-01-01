@@ -4,6 +4,7 @@ use super::{
     Act::{Cheers, Gasps, Taps},
     Line,
     Voice::{Iva, Tisha},
+    MAIL,
 };
 use crate::state::State;
 
@@ -26,6 +27,12 @@ pub enum Skit {
     NewYear,
     /// Ночь: Тиша отвечает ложкой.
     Night,
+    /// Ива даёт письмо под этим номером.
+    Errand(u8),
+    /// Его ещё не отдали.
+    Waits,
+    /// Его отдали, и на дощечку вешают марку.
+    Stamp(u8),
     /// Болтовня под этим номером.
     Chat(u8),
 }
@@ -38,7 +45,10 @@ impl Skit {
     pub fn all() -> impl Iterator<Item = Self> {
         let own = [Self::Reunion, Self::Hello, Self::NewYear, Self::Night];
         let chats = (0..CHATS.len() as u8).map(Self::Chat);
-        own.into_iter().chain(Self::NEWS).chain(chats)
+        let mail =
+            (0..MAIL.len() as u8).flat_map(|number| [Self::Errand(number), Self::Stamp(number)]);
+        let talks = own.into_iter().chain(Self::NEWS).chain(chats);
+        talks.chain(mail).chain([Self::Waits])
     }
 
     /// Болтовня по кругу: какая идёт после стольких уже сыгранных.
@@ -58,6 +68,9 @@ pub fn skit(kind: Skit) -> &'static [Line] {
         Skit::Knock => &KNOCK,
         Skit::NewYear => &NEW_YEAR,
         Skit::Night => &NIGHT,
+        Skit::Errand(number) => ERRANDS[usize::from(number) % MAIL.len()],
+        Skit::Waits => &WAITS,
+        Skit::Stamp(number) => STAMPS[usize::from(number) % MAIL.len()],
         Skit::Chat(number) => CHATS[usize::from(number) % CHATS.len()],
     }
 }
@@ -133,7 +146,92 @@ const NIGHT: [Line; 3] = [
     Line::new(Tisha, "Наверно, понял, что мы дома."),
 ];
 
-const CHATS: [&[Line]; 8] = [
+/// Письма, по порядку [`MAIL`].
+const ERRANDS: [&[Line]; MAIL.len()] = [
+    &[
+        Line::new(
+            Iva,
+            "Почта пришла! Это Бабушке Мурлыке. Отнесёшь в посёлок?",
+        ),
+        Line::new(Tisha, "Это сюрприз! Я сам связал!").with(Cheers),
+    ],
+    &[
+        Line::new(Iva, "Это Рыжику-кузнецу. Маяк просит его о помощи."),
+        Line::new(Tisha, "Ночью он так скрипнул, что у меня каша подпрыгнула!").with(Gasps),
+    ],
+    &[
+        Line::new(Iva, "Это Угольку-разведчику. Он живёт в норе под улицей."),
+        Line::new(Tisha, "Только не тряси: там ложка каши!").with(Gasps),
+    ],
+    &[
+        Line::new(
+            Iva,
+            "Мятке-садовнице — от коз. Они просят прощения за клумбу.",
+        ),
+        Line::new(Tisha, "Только уголок уже съели. Вкусное письмо!").with(Cheers),
+    ],
+    &[
+        Line::new(
+            Iva,
+            "Письмо Зелёнчика вернулось. Он слал его домой, на звезду.",
+        ),
+        Line::new(Tisha, "Адрес: «Звезда, третья слева». Их там вон сколько!").with(Gasps),
+    ],
+    &[
+        Line::new(Iva, "Последнее письмо — Звёздочке. Его никто не приносил!"),
+        Line::new(Tisha, "Лежало в снегу у трубы. И знаешь что? Оно тёплое!").with(Gasps),
+    ],
+];
+
+const WAITS: [Line; 2] = [
+    Line::new(
+        Iva,
+        "Письмо ещё у тебя? Отдай тому, над кем прыгает голубой конверт.",
+    ),
+    Line::new(Tisha, "Можно не спешить. Письмо не каша, не остынет!"),
+];
+
+/// Марки за них.
+const STAMPS: [&[Line]; MAIL.len()] = [
+    &[
+        Line::new(
+            Iva,
+            "Бабушка велела поцеловать тебя в нос. И вот первая марка!",
+        ),
+        Line::new(Tisha, "На ней моя варежка! Моя варежка на марке!").with(Cheers),
+    ],
+    &[
+        Line::new(Tisha, "Слышишь? Вот и я не слышу. Маяк больше не скрипит!").with(Cheers),
+        Line::new(Iva, "Он говорит тебе спасибо. Вот он, на марке!"),
+    ],
+    &[
+        Line::new(Tisha, "Ложка вернулась! Чистая-чистая. Он её облизал!").with(Cheers),
+        Line::new(Iva, "А это твоя марка, с ложкой. Вешаю на дощечку!"),
+    ],
+    &[
+        Line::new(Iva, "Козы на радостях станцевали. Держи марку с цветком!"),
+        Line::new(Tisha, "Повешу повыше, а то съедят."),
+    ],
+    &[
+        Line::new(Tisha, "Зелёнчик уже написал новое! И адрес верный.").with(Cheers),
+        Line::new(Iva, "А на марке — его звезда. Третья справа!"),
+    ],
+    &[
+        Line::new(Iva, "Две точки и чёрточка? Такую марку я и нарисую."),
+        Line::new(Tisha, "Тук, тук, ту-у-ук! Я знаю, как она звучит!").with(Taps),
+        Line::new(Iva, "Все письма разнесены. Теперь ты почтальон Снега!").with(Cheers),
+    ],
+];
+
+const CHATS: [&[Line]; 9] = [
+    &[
+        Line::new(
+            Iva,
+            "Видишь голубой ящик? Брось открытку — её получит твой друг.",
+        ),
+        Line::new(Tisha, "Я туда однажды сам залез. Тесно!").with(Gasps),
+        Line::new(Iva, "Чуть не отправили его в Город котиков."),
+    ],
     &[
         Line::new(
             Tisha,

@@ -203,6 +203,15 @@ pub(super) fn talk(name: &str) -> String {
     format!("{name}. E - поговорить")
 }
 
+/// На почте Снега ждёт письмо, и тот, кому оно.
+pub(super) fn take_letter(name: &str) -> String {
+    format!("{name}. E - взять письмо")
+}
+
+pub(super) fn give_letter(name: &str) -> String {
+    format!("{name}. E - отдать письмо")
+}
+
 /// Что вышло, когда растение срубили или посадили. `tip` — про ателье ещё не говорили, и нашивка здесь
 /// поможет: если её нет, скажем, где её вышить. Второе — сказали ли.
 pub(super) fn tended(world: &GameWorld, tended: Tended, tip: bool) -> (String, bool) {
@@ -366,6 +375,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Neighbour
         | Deed::Aerial
         | Deed::Post
+        | Deed::Postbox
         | Deed::Clues
         | Deed::Pal
         | Deed::Host
@@ -586,7 +596,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         | Reply::Neighbour
         | Reply::Station(_)
         | Reply::Sings
-        | Reply::Clues => String::new(),
+        | Reply::Clues
+        | Reply::Postbox => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

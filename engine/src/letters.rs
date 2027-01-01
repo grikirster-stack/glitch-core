@@ -16,6 +16,10 @@ const PAPER: Rgba = Rgba::hex(0xF6E9C8FF);
 const EDGE: Rgba = Rgba::hex(0x4A3524FF);
 const FOLD: Rgba = Rgba::hex(0xD9C08EFF);
 const SEAL: Rgba = Rgba::hex(0xE0483EFF);
+/// Конверт почты Снега: бумага, сгибы и марка.
+const SKY: Rgba = Rgba::hex(0xBFE2FFFF);
+const SKY_FOLD: Rgba = Rgba::hex(0x7FB4E4FF);
+const STAMP: Rgba = Rgba::hex(0xFFF8EAFF);
 /// Низ конверта на столько выше середины терминала: под ним видна буква E.
 pub const LIFT: f64 = 25.0;
 /// Стучат раз в столько секунд. Прыжки конверта: начало, длина, высота — два коротких и длинный.
@@ -40,24 +44,50 @@ fn hop(time: f64) -> f64 {
 
 /// Конверт над терминалом, середина которого — в начале координат.
 pub fn envelope(canvas: &mut Canvas, time: f64) {
-    draw(canvas, -6.0, (-LIFT - hop(time) - 9.0) as f32);
+    Envelope::Lore.draw(canvas, -6.0, (-LIFT - hop(time) - 9.0) as f32);
 }
 
-/// Он же на месте картинки вещи: клетка с углом в начале координат.
-pub fn icon(canvas: &mut Canvas) {
-    draw(canvas, 1.0, 3.0);
+/// Конверт почты Снега над котиком. `low` — где его низ, от середины котика.
+pub fn mail(canvas: &mut Canvas, low: f64, time: f64) {
+    let bob: f64 = round(2.0 * sin(time * 4.0)).into();
+    Envelope::Mail.draw(canvas, -6.0, (low + bob - 9.0) as f32);
 }
 
-/// Бумага, клапан уголком и красная печать.
-fn draw(canvas: &mut Canvas, x: f32, y: f32) {
-    canvas.rect(Rect::new(x - 1.0, y - 1.0, 15.0, 11.0), EDGE);
-    canvas.rect(Rect::new(x, y, 13.0, 9.0), PAPER);
-    for k in 0..5u8 {
-        let k = f32::from(k);
-        canvas.rect(Rect::new(x + k, y + k, 1.0, 1.0), FOLD);
-        canvas.rect(Rect::new(x + 12.0 - k, y + k, 1.0, 1.0), FOLD);
+/// Чей конверт.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Envelope {
+    /// Письмо Первой семёрки или дневник фонарщика: бумага пожелтела, на клапане красная печать.
+    Lore,
+    /// Письмо с почты Снега: голубое, в углу марка.
+    Mail,
+}
+
+impl Envelope {
+    /// Он на месте картинки вещи: клетка с углом в начале координат.
+    pub fn icon(self, canvas: &mut Canvas) {
+        self.draw(canvas, 1.0, 3.0);
     }
-    canvas.rect(Rect::new(x + 5.0, y + 4.0, 3.0, 3.0), SEAL);
+
+    fn draw(self, canvas: &mut Canvas, x: f32, y: f32) {
+        let (paper, fold) = match self {
+            Self::Lore => (PAPER, FOLD),
+            Self::Mail => (SKY, SKY_FOLD),
+        };
+        canvas.rect(Rect::new(x - 1.0, y - 1.0, 15.0, 11.0), EDGE);
+        canvas.rect(Rect::new(x, y, 13.0, 9.0), paper);
+        for k in 0..5u8 {
+            let k = f32::from(k);
+            canvas.rect(Rect::new(x + k, y + k, 1.0, 1.0), fold);
+            canvas.rect(Rect::new(x + 12.0 - k, y + k, 1.0, 1.0), fold);
+        }
+        match self {
+            Self::Lore => canvas.rect(Rect::new(x + 5.0, y + 4.0, 3.0, 3.0), SEAL),
+            Self::Mail => {
+                canvas.rect(Rect::new(x + 8.0, y + 1.0, 4.0, 4.0), STAMP);
+                canvas.rect(Rect::new(x + 9.0, y + 2.0, 2.0, 2.0), SEAL);
+            }
+        }
+    }
 }
 
 /// Листок поверх экрана.

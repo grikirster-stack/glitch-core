@@ -188,6 +188,24 @@ impl World {
         })
     }
 
+    /// Дорога в нору разведчика под улицей и обратно: к лиане её колодца, а от неё — вниз или вверх. `true` — вверх. `None` —
+    /// оба конца снаружи или оба в норе.
+    pub(crate) fn way_by_burrow(&self, from: Cell, to: Cell) -> Option<(Cell, bool)> {
+        let village = self.village.as_ref()?;
+        let Area { x, y: floor, w, .. } = village.burrow;
+        let (street, well) = (village.cell.y, x + w - 1);
+        let is_inside = |cell: Cell| {
+            (street + 1..=floor + 1).contains(&cell.y) && (x - 1..=well + 1).contains(&cell.x)
+        };
+        let up = is_inside(from);
+        if up == is_inside(to) {
+            return None;
+        }
+        let is_there = (from.x - well).abs() <= NEAR;
+        let y = if up == is_there { street } else { floor };
+        Some((Cell { x: well, y: y - 1 }, up))
+    }
+
     /// Дорога отсюда ведёт вверх: на остров или из пещеры.
     pub(crate) fn way_up(&self, from: Cell) -> bool {
         let place = self.village.as_ref().map(|village| village.place);

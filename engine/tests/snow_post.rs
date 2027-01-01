@@ -5,14 +5,15 @@ use mur_glitch_core::{
     catalog::{balance::DUSK_START, Item, Machine, Tile},
     inventory::Stack,
     legacy_save::LegacySave,
+    letters::Envelope,
     math::Vec2,
     skills::Skills,
-    snow_post::{skit, Site, Skit, Voice, WALLS},
+    snow_post::{skit, Site, Skit, Voice, MAIL, WALLS},
     sound::Sound,
     terrain::{Biome, WIDTH},
     world::{
         save::{decode, encode},
-        Deed, GameWorld, Input, Player, STEP,
+        Deed, GameWorld, Input, Player, Purse, Reply, NPCS, STEP,
     },
     worldgen::Cell,
 };
@@ -221,7 +222,7 @@ fn the_key_turns_the_lines_and_asks_for_more() {
     visit.live(4.);
     visit.listen();
     let mut chats = Vec::new();
-    for _ in 0..8 {
+    for _ in 0..9 {
         visit.told.clear();
         assert!(visit.press());
         visit.listen();
@@ -230,7 +231,7 @@ fn the_key_turns_the_lines_and_asks_for_more() {
     }
     chats.sort_unstable();
     chats.dedup();
-    assert_eq!(chats.len(), 8, "{chats:?}");
+    assert_eq!(chats.len(), 9, "{chats:?}");
 }
 
 /// Новость рассказывают один раз: о шахте — тому, кто в ней был, о письме — когда оно сложено.
@@ -349,6 +350,172 @@ fn the_save_remembers_the_post() {
     assert!(!visit.heard(Skit::Hello) && !visit.told.is_empty());
     visit.go_away();
     assert!(visit.world.post.line().is_none());
+}
+
+/// Подойти к Иве, выслушать всё, что она скажет сама, и попросить письмо.
+fn take_letter(visit: &mut Visit) -> usize {
+    visit.world.clock.time = 0.3;
+    visit.come();
+    visit.live(0.5);
+    visit.listen();
+    visit.live(4.);
+    visit.listen();
+    assert!(
+        visit.world.mail_to().is_none(),
+        "само письмо в лапы не лезет"
+    );
+    assert!(visit.world.post_has_mail());
+    assert!(visit.press());
+    visit.listen();
+    visit.world.mail_to().expect("письмо взяли")
+}
+
+/// Шесть писем: взять у Ивы, отдать тому, над кем конверт, и вернуться за маркой. Карточка ведёт и туда, и обратно.
+#[test]
+fn six_letters_make_a_postman() {
+    let mut visit = Visit::to(31337);
+    visit.world.take_purse(Purse::default(), 1);
+    visit.world.purse.fish = Some(0);
+    for (number, mail) in MAIL.iter().enumerate() {
+        let to = take_letter(&mut visit);
+        assert_eq!(to, mail.to, "{number}");
+        assert!(!visit.world.post_has_mail(), "письмо одно");
+        let card = visit.world.now(false).unwrap();
+        assert_eq!(
+            (card.text.as_str(), card.letter),
+            ("Отнеси письмо", Some(Envelope::Mail))
+        );
+        assert_eq!(card.title, NPCS[to].name);
+        assert!(visit
+            .said
+            .iter()
+            .any(|line| line.contains("голубой конверт")));
+        // Чужого письма никто не берёт.
+        let other = (to + 1) % NPCS.len();
+        visit.world.talk_to(other).unwrap();
+        assert_eq!(visit.world.mail_to(), Some(to));
+        let Some(Reply::Talked(_)) = visit.world.talk_to(to) else {
+            panic!("{number}: письмо отдали");
+        };
+        let speech = visit.world.villagers[to].body.speech.as_ref().unwrap();
+        assert_eq!(speech.text, mail.words);
+        assert_eq!(visit.world.mail_to(), None);
+        let (card, stove) = (visit.world.now(false).unwrap(), visit.site().stove());
+        assert_eq!(card.text, "Вернись за маркой");
+        assert!(card.at.unwrap().distance_to(stove) < 40.);
+        assert_eq!(usize::from(visit.world.post.stamps), number);
+        // Марку вешают, как только он подошёл: нажимать ничего не нужно.
+        visit.go_away();
+        visit.live(4.);
+        visit.come();
+        visit.live(0.5);
+        visit.listen();
+        assert!(visit.heard(Skit::Stamp(number as u8)), "{:?}", visit.told);
+        assert_eq!(usize::from(visit.world.post.stamps), number + 1);
+    }
+    assert_eq!(visit.world.purse.fish, Some(3 * MAIL.len() as i64));
+    assert_eq!(visit.world.bag.count_of(Item::FIREWORK), 3);
+    assert!(visit
+        .said
+        .iter()
+        .any(|line| line.contains("почтальон Снега")));
+    visit.live(4.);
+    assert!(!visit.world.post_has_mail(), "письма кончились");
+    visit.told.clear();
+    assert!(visit.press(), "а поболтать можно");
+    visit.listen();
+    assert!(!visit.told.is_empty());
+}
+
+/// Разведчик живёт в норе под улицей. Карточка ведёт к крышке колодца, у неё — вниз по лиане, а отдали письмо — вверх. И
+/// так в любом Мурграде: на траве, на летающем острове и в пещере.
+#[test]
+fn the_card_goes_down_the_liana_to_the_burrow() {
+    let card = |visit: &mut Visit| {
+        visit.live(0.1);
+        let card = visit.world.now(false).unwrap();
+        let (x, y) = cell_of(card.at.unwrap());
+        (card.detail, Cell { x, y })
+    };
+    let mut places = Vec::new();
+    for seed in [31337, 7, 99, 424_242, 20_270_101] {
+        let mut visit = Visit::to(seed);
+        for mail in &MAIL[..2] {
+            assert_eq!(take_letter(&mut visit), mail.to);
+            visit.world.talk_to(mail.to).unwrap();
+            visit.live(4.);
+        }
+        let to = take_letter(&mut visit);
+        let village = visit.world.land.village.as_ref().unwrap();
+        let (lid, den) = (village.lid(), village.homes[to]);
+        assert!(den.y > lid.y + 3, "{seed}: нора под улицей");
+        places.push(village.place);
+        // По улице до крышки ещё несколько шагов.
+        let street = lid.y - 1;
+        visit.world.hero.teleport(center((lid.x - 6, street)));
+        let (detail, at) = card(&mut visit);
+        assert!(detail.starts_with("Вниз по лиане"), "{seed}: {detail}");
+        assert!(
+            (at.x - lid.x).abs() <= 1 && at.y == street,
+            "{seed}: {at:?}"
+        );
+        visit.world.hero.teleport(center((at.x, street)));
+        let (detail, down) = card(&mut visit);
+        assert!(detail.starts_with("Вниз по лиане"), "{seed}: {detail}");
+        assert!(
+            down.x == at.x && (down.y - den.y).abs() <= 2,
+            "{seed}: {down:?}"
+        );
+        visit.world.hero.teleport(center((den.x, den.y - 1)));
+        visit.world.talk_to(to).unwrap();
+        let (detail, _) = card(&mut visit);
+        assert!(detail.starts_with("Вверх по лиане"), "{seed}: {detail}");
+    }
+    places.sort_by_key(|&place| place as u8);
+    places.dedup();
+    assert!(places.len() > 1, "{places:?}");
+}
+
+/// Ночью почту не носят. О письме, которое взяли, Ива напомнит один раз. Карточка ведёт недолго, а конверт над адресатом
+/// остаётся, и запись мира о нём помнит.
+#[test]
+fn a_letter_waits_as_long_as_it_takes() {
+    let mut visit = Visit::to(31337);
+    visit.come();
+    visit.live(0.5);
+    visit.listen();
+    visit.live(4.);
+    visit.listen();
+    visit.world.clock.time = 0.9;
+    assert!(!visit.world.post_has_mail(), "ночью почта закрыта");
+    let to = take_letter(&mut visit);
+    visit.told.clear();
+    for reminds in [true, false] {
+        visit.live(0.5);
+        visit.press();
+        visit.listen();
+        assert_eq!(visit.heard(Skit::Waits), reminds, "{:?}", visit.told);
+        visit.told.clear();
+    }
+    let leads = |world: &mut GameWorld| {
+        let card = world.now(false);
+        card.is_some_and(|card| card.letter == Some(Envelope::Mail))
+    };
+    assert!(leads(&mut visit.world));
+    visit.live(250.);
+    assert!(!leads(&mut visit.world), "карточка снова о своём");
+    assert_eq!(visit.world.mail_to(), Some(to), "а конверт прыгает");
+
+    let file = encode(&visit.world.save());
+    let world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    let mut visit = Visit::of(world);
+    assert_eq!(visit.world.mail_to(), Some(to));
+    assert!(
+        leads(&mut visit.world),
+        "вернулись в игру — карточка напомнит"
+    );
+    visit.world.talk_to(to).unwrap();
+    assert_eq!(visit.world.mail_to(), None);
 }
 
 /// Место для печки и котиков на виду: под ними пол, и курсор на них показывает E.

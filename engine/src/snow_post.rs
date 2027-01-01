@@ -5,9 +5,11 @@
 //! (docs/adr/0039-answer-me.md).
 
 mod art;
+mod mail;
 mod skits;
 
 pub use art::{Show, AROUND};
+pub use mail::{Mail, MAIL};
 pub use skits::{skit, Skit};
 
 use crate::{body::center, cat::Look, math::Vec2, state::State, worldgen::Cell};
@@ -24,6 +26,8 @@ pub const WALLS: i32 = 5;
 /// В каких столбцах фасада печка и труба под крыльцом.
 const STOVE: i32 = 10;
 const PIPE: i32 = 13;
+/// Почтовый ящик стоит между терминалом лагеря и заборчиком.
+const BOX: i32 = 4;
 /// Ива — слева от печки, Тиша — между печкой и трубой: до трубы он достаёт ложкой. В точках от середины печки.
 const IVA: f64 = -18.0;
 const TISHA: f64 = 29.0;
@@ -112,6 +116,11 @@ impl Site {
     /// Труба, по которой стучит Тиша.
     pub fn pipe(self) -> Vec2 {
         self.column(PIPE)
+    }
+
+    /// Почтовый ящик: середина клетки, в которой он стоит.
+    pub fn postbox(self) -> Vec2 {
+        self.column(BOX)
     }
 
     /// Середина тела котика.

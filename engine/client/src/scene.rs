@@ -1512,6 +1512,7 @@ impl Scene {
             Some(Reply::Station(stop)) => self.open_station(stop),
             Some(Reply::Sings) => self.open_chant(Whom::Pal),
             Some(Reply::Clues) => self.open_clues(),
+            Some(Reply::Postbox) => self.open_postcard(),
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);

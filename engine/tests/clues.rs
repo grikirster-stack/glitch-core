@@ -514,7 +514,7 @@ fn the_card_calls_with_a_folded_letter() {
         }
     }
     let card = card.expect("карточка зовёт к доске");
-    assert!(card.letter && card.at == Some(yard.site().seat(Voice::Kir)));
+    assert!(card.letter.is_some() && card.at == Some(yard.site().seat(Voice::Kir)));
     assert!(card.detail.chars().count() <= 60, "{}", card.detail);
     yard.come();
     yard.hush();

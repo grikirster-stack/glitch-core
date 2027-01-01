@@ -102,6 +102,8 @@ impl Scene {
                 letters::envelope(sketch, world.clock.seconds);
             }
         }
+        self.draw_mail(sketch, frame);
+        self.draw_addressee(sketch, frame);
         sketch.move_to(Vec2::default());
     }
 
