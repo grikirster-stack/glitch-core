@@ -67,6 +67,7 @@ mod seven;
 mod show;
 mod sight;
 mod ski;
+mod snow_post;
 mod story;
 mod street;
 mod stretch;
@@ -96,10 +97,10 @@ use crate::{
 };
 use bag::{
     Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
-    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel, Shelf,
-    Station, Surprise, Whom, Window,
+    NeuronPanel, Pause, Postcard, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel,
+    Shelf, Station, Surprise, Whom, Window,
 };
-pub(crate) use bag::{Record, Wish};
+pub(crate) use bag::{Parcel, Wish};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;
@@ -264,8 +265,9 @@ pub(crate) struct Scene {
     board: Option<Board>,
     /// Доска улик у антенны.
     clues: Option<Clues>,
-    /// Ноты песни, которую складывают имена.
+    /// Ноты песни, которую складывают имена, и открытка для друга.
     score: Option<Score>,
+    postcard: Option<Postcard>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -381,6 +383,8 @@ pub(crate) struct Scene {
     seams: Vec<(usize, Material)>,
     /// То, что стоит за клетками.
     behind: Canvas,
+    /// Окна в нём: ночью они не темнеют.
+    panes: Canvas,
     sights: Sights,
     /// Мурра потягивается: по кадру бежит волна.
     wave: Option<stretch::Wave>,
@@ -538,6 +542,7 @@ impl Scene {
             board: None,
             clues: None,
             score: None,
+            postcard: None,
             lookout: None,
             chant: None,
             station: None,
@@ -601,6 +606,7 @@ impl Scene {
             sketch: Canvas::default(),
             seams: Vec::new(),
             behind: Canvas::default(),
+            panes: Canvas::default(),
             sights,
             wave: None,
             music,

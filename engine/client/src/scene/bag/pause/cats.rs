@@ -231,7 +231,7 @@ impl Scene {
         }
         for Row(Area(x, y, wide, tall), look, nick) in &sheet.cats {
             if let Some(look) = *look {
-                title::kitty(canvas, (x + FACE / 2 - 2, y + tall / 2), look);
+                title::kitty(canvas, (x + FACE / 2 - 2, y + tall / 2), look, None);
             }
             let room = wide - FACE;
             let size = if text::width(nick, big) <= room {

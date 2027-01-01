@@ -250,8 +250,12 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
         vec![Crossing::Land(traveler.clone().into())],
         &[],
     );
-    assert_eq!(said[0], ["Мура прилетает из края «Мурград»!"]);
-    assert!(said[1].is_empty(), "{said:?}");
+    // Почту у лагеря видят обе, а о том, что летит Мура, говорят только Клёпе.
+    let greets = |lines: &Vec<String>| {
+        let arrival = "Мура прилетает из края «Мурград»!";
+        lines.iter().any(|line| line == arrival)
+    };
+    assert!(greets(&said[0]) && !greets(&said[1]), "{said:?}");
     assert_eq!(bag(&mut snow, MURA, Item::BALL), 7);
     let rocket = snow.voyage.rocket.clone().expect("котолёт сел у лагеря");
     assert_eq!((rocket.fuel, rocket.hold), (0., None));

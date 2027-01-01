@@ -25,6 +25,8 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+#[path = "cradle/bedtime.rs"]
+mod bedtime;
 #[path = "cradle/evening.rs"]
 mod evening;
 #[path = "cradle/homes.rs"]

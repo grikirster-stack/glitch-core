@@ -376,7 +376,9 @@ fn the_knock_comes_to_whatever_land_the_game_started_in() {
         assert_eq!(evening.world.knock.stage, Stage::Called, "{at}");
         let bell = [Sound::KnockDing, Sound::KnockDong].map(|sound| evening.count(sound));
         let below = [Sound::KnockDeep, Sound::KnockPurr].map(|sound| evening.count(sound));
-        assert_eq!((bell, below), ([0, 0], [2, 1]), "{at}: звенеть нечему");
+        // Колокольчика здесь нет, а в Снегу Тиша повторяет стук ложкой по трубе.
+        let pipe = if land == Biome::Snow { [2, 1] } else { [0, 0] };
+        assert_eq!((bell, below), (pipe, [2, 1]), "{at}");
         assert!(evening.has("Под лапами кто-то стучит"), "{at}");
         assert_eq!(
             evening.times("Постучи лапой там, где светится земля"),

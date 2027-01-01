@@ -26,6 +26,7 @@ const PHONE: [u8; 7] = [0x3c, 0xa5, 0xa5, 0xa5, 0xa5, 0xbd, 0x3c];
 const NOTES: [u8; 7] = [0x3e, 0x22, 0x22, 0x22, 0x66, 0xee, 0x44];
 const SHEET: [u8; 7] = [0xfe, 0x82, 0xba, 0x82, 0xba, 0x82, 0xfe];
 const LEAF: u32 = 0xf6e9c8;
+const CARD: [u8; 7] = [0xff, 0x81, 0xbd, 0xa5, 0x81, 0xe3, 0xff];
 const PINK: u32 = 0xff8fa8;
 const GREEN: u32 = 0x8fd66a;
 const HOUSE: [u8; 7] = [0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x6c, 0x6c];
@@ -34,6 +35,7 @@ const WINDOW: [u8; 7] = [0xfe, 0x92, 0x92, 0xfe, 0x92, 0x92, 0xfe];
 const BELL: [u8; 7] = [0x10, 0x38, 0x38, 0x7c, 0x7c, 0xfe, 0x10];
 const KITTEN: [u8; 7] = [0x42, 0x66, 0x7e, 0xdb, 0xff, 0x7e, 0x3c];
 const SKY: u32 = 0x9cc8ff;
+const ENVELOPE: [u8; 7] = [0x00, 0xfe, 0xc6, 0xaa, 0x92, 0x82, 0xfe];
 
 /// Новинка: картинка, имя и что с ней делать.
 struct News {
@@ -48,7 +50,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 27] = [
+const NEWS: [News; 31] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -183,6 +185,26 @@ const NEWS: [News; 27] = [
         Sign(KITTEN, SKY),
         "Котёнок отзывается",
         "Стемнело дома? Позвони в колокольчик — и к тебе слетит огонёк.",
+    ),
+    news(
+        Sign(NOTES, MINT),
+        "Котик напевает твою песню",
+        "Дай имена тем, кто за озером, — и он запоёт прямо в меню.",
+    ),
+    news(
+        Sign(MOON, SKY),
+        "Сказка на ночь",
+        "Вечером в новом мире попроси её у котёнка: звёзды расскажут сами.",
+    ),
+    news(
+        Sign(ENVELOPE, LEAF),
+        "Ива и Тиша помнят тебя",
+        "Прилети в Снег: у печки почты ждут друзья из глав. И подарят карту!",
+    ),
+    news(
+        Sign(CARD, PINK),
+        "Открытка другу",
+        "Ищи в журнале, на странице «Мир». На марке — твой котик!",
     ),
 ];
 /// Сколько новинок всего: это число и помнит профиль. Убрали из списка старую — здесь прибавляется единица.

@@ -6,7 +6,7 @@ use super::{
 use mur_glitch_core::{afar::Temper, cradle::evening as words};
 
 /// Новый мир, где построено столько дач.
-fn village(player: Player, count: usize) -> GameWorld {
+pub(super) fn village(player: Player, count: usize) -> GameWorld {
     let mut world = with_friends(player, count);
     for _ in 0..count {
         let home = await_friend(&mut world);
@@ -21,7 +21,7 @@ fn village(player: Player, count: usize) -> GameWorld {
 }
 
 /// Встать на траву поляны, на столько клеток от её середины.
-fn stand_on_glade(world: &mut GameWorld, aside: i32) {
+pub(super) fn stand_on_glade(world: &mut GameWorld, aside: i32) {
     let Cell { x, y } = world.land.camp;
     world.hero.teleport(center((x + aside, y)).offset(0., -3.));
 }

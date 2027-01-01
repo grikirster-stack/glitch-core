@@ -44,9 +44,16 @@ pub(super) fn sky(canvas: &mut Canvas<'_>, (w, h): (i32, i32), tick: u64) {
     }
 }
 
-pub(super) fn cat(canvas: &mut Canvas<'_>, at: (i32, i32), profile: &Profile, tick: u64) {
+/// Котик игрока: глядит то направо, то налево. А пока поёт — направо, куда летят нотки.
+pub(super) fn cat(
+    canvas: &mut Canvas<'_>,
+    at: (i32, i32),
+    profile: &Profile,
+    tick: u64,
+    sings: bool,
+) {
     let pose = Pose {
-        facing: if tick % 240 < 120 { 1 } else { -1 },
+        facing: if sings || tick % 240 < 120 { 1 } else { -1 },
         walk: 0.,
         breath: tick as f64 / 60.,
         speed: 0.,
@@ -93,8 +100,13 @@ pub(super) fn waking(
     canvas.sketch(&sketch.list);
 }
 
-/// Маленький котик анфас, как он стоит в мире.
-pub(crate) fn kitty(canvas: &mut Canvas<'_>, at: (i32, i32), look: Look) {
+/// Маленький котик анфас, как он стоит в мире. С нашивкой и шапкой из ателье, если они его.
+pub(crate) fn kitty(
+    canvas: &mut Canvas<'_>,
+    at: (i32, i32),
+    look: Look,
+    sewn: Option<Embroidery<'_>>,
+) {
     let pose = Pose {
         facing: 1,
         walk: 0.,
@@ -105,14 +117,8 @@ pub(crate) fn kitty(canvas: &mut Canvas<'_>, at: (i32, i32), look: Look) {
         crouch: false,
         stance: Stance::Free,
     };
-    let mut sketch = canvas::Canvas::default();
-    cat::draw(
-        &mut sketch,
-        look,
-        &pose,
-        &Mood::default(),
-        &Outfit::default(),
-    );
+    let (mut sketch, mood) = (canvas::Canvas::default(), Mood::default());
+    cat::draw_stitched(&mut sketch, look, &pose, &mood, &Outfit::default(), sewn);
     stamp(canvas, at, 1, sketch);
 }
 
@@ -149,6 +155,7 @@ mod tests {
                 (64, 64),
                 profile,
                 tick,
+                false,
             );
             pixels
         };

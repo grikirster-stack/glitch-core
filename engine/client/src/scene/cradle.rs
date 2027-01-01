@@ -28,6 +28,10 @@ const COLUMNS: usize = 26;
 const LOW: i32 = -52;
 const KITTEN_LOW: i32 = -34;
 const FRIEND_LOW: i32 = -36;
+/// Слова звёзд висят под травой: на столько точек ниже её края, и букв в строке больше. А имя звезды — под её огоньком.
+const UNDER_GRASS: i32 = 26;
+const TALE_COLUMNS: usize = 34;
+const UNDER_STAR: f64 = 40.;
 /// Низ имени островка — на столько точек выше его камня, а рядом с котёнком — ещё выше.
 const TITLE: i32 = -22;
 const EARS: f64 = 14.;
@@ -79,6 +83,7 @@ impl Scene {
                 -1
             },
             speaks: sings || age.is_some_and(|age| age < 1.6),
+            sleeps: who == Host::Kitten && cradle.is_kitten_asleep() && age.is_none(),
             time: cradle.time,
             is_calm: self.less_glitch,
         };
@@ -96,12 +101,46 @@ impl Scene {
             match who {
                 Host::Seat(seat) if self.holds_gift(seat) => {}
                 Host::Seat(seat) => art::draw_member_light(sketch, seat.into(), show),
-                _ => art::draw_kitten(sketch, show),
+                _ => {
+                    art::draw_kitten(sketch, show);
+                    if show.sleeps {
+                        art::draw_snore(sketch, show.time, show.is_calm);
+                    }
+                }
             }
         }
         self.draw_flower(sketch, cradle, frame);
         self.draw_lit_homes(sketch, cradle, frame);
         sketch.move_to(Vec2::default());
+        self.world.draw_tale(sketch, self.less_glitch);
+    }
+
+    /// Облачко звезды, которая рассказывает сказку на ночь, а под огоньком — как её зовут.
+    pub(super) fn draw_tale_speech(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some((at, bubble, room)) = self.tale_bubble(frame) else {
+            return;
+        };
+        sketch.move_to(at);
+        bubble.draw(sketch, at, room);
+        if let Some(((_, star, _), name)) = self.world.tale_speech().zip(self.world.tale_teller()) {
+            let name = name.title();
+            let name = self.lang.song(&name).unwrap_or(name);
+            sketch.move_to(star.offset(0., UNDER_STAR));
+            folk::draw_name(sketch, &self.lang.shout(&name));
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Звёзды занимают всё небо над поляной, поэтому слова их — под травой, где пусто.
+    pub(super) fn tale_bubble(&self, frame: Rect) -> Option<Said> {
+        let (.., speech) = self.world.tale_speech()?;
+        let at = self.world.tale_foot();
+        if !REACH.moved(at).intersects(frame) {
+            return None;
+        }
+        let mut bubble = self.bubble(&speech, TALE_COLUMNS, UNDER_GRASS);
+        bubble.hang();
+        Some((at, bubble, frame))
     }
 
     fn draw_flower(&self, sketch: &mut Canvas, cradle: &Cradle, frame: Rect) {
@@ -253,6 +292,8 @@ impl Scene {
                 Some(CradleHour::Morning) => "E - позвать утро",
                 None => "E - послушать",
             },
+            (Host::Kitten, _) if self.cradle()?.tells_tale() => "E - дальше",
+            (Host::Kitten, _) if self.cradle()?.offers_tale() => "E - попросить сказку",
             _ if self.world.holds_gift() => "E - познакомиться",
             _ => "E - поговорить",
         };
