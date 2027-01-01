@@ -203,8 +203,10 @@ impl Paws {
             }
         }
         if let Some(link) = app.asks_link() {
+            // «Папка записей» — тоже ссылка, но на свою папку.
+            let is_own = std::path::Path::new(&link).starts_with(std::env::temp_dir());
             assert!(
-                link.starts_with("https://github.com/"),
+                is_own || link.starts_with("https://github.com/"),
                 "чужая ссылка {link}"
             );
             app.link_opened(dice.once_in(2));

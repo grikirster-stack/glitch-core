@@ -65,12 +65,7 @@ pub fn draw_member(canvas: &mut Canvas, home: i64, seat: usize, holds_gift: bool
         show.time,
         show.is_calm,
     );
-    let sway = if show.is_calm {
-        0.0
-    } else {
-        sin(show.time * 2.5 + seat as f64)
-    };
-    let light = Vec2::new(0.0, -38.0 + sway).rounded();
+    let light = overhead(seat, show);
     if !holds_gift {
         canvas.disk(light, 6.0, Rgba::opaque(0x0C0D24).alpha(0.4));
         star(canvas, light, color, 4.4, 1.0);
@@ -82,6 +77,25 @@ pub fn draw_member(canvas: &mut Canvas, home: i64, seat: usize, holds_gift: bool
     canvas.rect(side(5.0, 10.0), color);
     canvas.rect(side(3.0, 6.0), color.lightened(0.45));
     canvas.rect(side(2.0, 2.0), Rgba::WHITE);
+}
+
+/// Вечером огонёк над каждым из семёрки светит вокруг.
+pub fn draw_member_light(canvas: &mut Canvas, seat: usize, show: Figure) {
+    let (light, color) = (overhead(seat, show), tone(SCALE[seat]));
+    for (radius, share) in [(17.0, 0.12), (10.0, 0.2)] {
+        canvas.disk(light, radius, color.alpha(share));
+    }
+    star(canvas, light, color, 4.4, 1.0);
+}
+
+/// Где у него над головой огонёк.
+fn overhead(seat: usize, show: Figure) -> Vec2 {
+    let sway = if show.is_calm {
+        0.0
+    } else {
+        sin(show.time * 2.5 + seat as f64)
+    };
+    Vec2::new(0.0, -38.0 + sway).rounded()
 }
 
 pub fn draw_kitten(canvas: &mut Canvas, show: Figure) {
@@ -224,9 +238,18 @@ pub fn draw_smoke(canvas: &mut Canvas, chimney: Vec2, time: f64, is_calm: bool) 
 
 /// Кубик спел: круг его цвета расходится, а нотка улетает вверх.
 pub fn draw_ring(canvas: &mut Canvas, ring: &CubeRing) {
-    let share = (ring.age / CUBE_RING).clamp(0.0, 1.0);
-    let (at, color) = (center((ring.cell.x, ring.cell.y)), tone(ring.color));
-    let light = color.lightened(0.25).alpha(0.9 * (1.0 - share));
+    draw_note(
+        canvas,
+        center((ring.cell.x, ring.cell.y)),
+        ring.color,
+        ring.age,
+    );
+}
+
+/// То же вокруг любой точки: голос `voice` прозвучал `age` секунд назад.
+pub fn draw_note(canvas: &mut Canvas, at: Vec2, voice: u8, age: f64) {
+    let share = (age / CUBE_RING).clamp(0.0, 1.0);
+    let light = tone(voice).lightened(0.25).alpha(0.9 * (1.0 - share));
     canvas.arc(at, 8.0 + 20.0 * share, (0.0, TAU), 32, 2.0, light);
     let note = at.offset(3.0, -14.0 - 18.0 * share).rounded();
     let mut dot = |x: f32, y: f32, w: f32, h: f32| {

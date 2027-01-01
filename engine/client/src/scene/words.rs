@@ -80,7 +80,7 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     })
 }
 
-/// Время суток (`Game.phase_name`). На иных звёздах и в новом мире солнце не двигается.
+/// Время суток (`Game.phase_name`). На иных звёздах солнце не двигается.
 pub(super) fn hour(clock: &Clock) -> &'static str {
     match clock.sun() {
         _ if clock.held.is_some() && clock.is_night() => "всегда ночь",
@@ -91,6 +91,16 @@ pub(super) fn hour(clock: &Clock) -> &'static str {
         ..0.3 => "утро",
         ..0.55 => "день",
         _ => "вечер",
+    }
+}
+
+/// То же в новом мире котёнка: солнце там ходит, только когда об этом попросят цветок.
+pub(super) fn cradle_hour(clock: &Clock) -> &'static str {
+    match clock.sun() {
+        _ if clock.is_night() => "вечер",
+        ..0.3 => "утро",
+        ..0.55 => "день",
+        _ => "сумерки",
     }
 }
 

@@ -68,7 +68,8 @@ impl Homes {
         }
     }
 
-    fn built(&self) -> usize {
+    /// Сколько дач достроено.
+    pub fn built(&self) -> usize {
         self.list.iter().filter(|home| home.is_built).count()
     }
 
@@ -423,7 +424,10 @@ impl GameWorld {
         let Some(home) = homes.get(usize::from(friend)) else {
             return String::new();
         };
-        if home.is_built {
+        let is_dark = self.cradle.as_ref().is_some_and(Cradle::is_dark);
+        if home.is_built && is_dark {
+            return home.temper.good_night().into();
+        } else if home.is_built {
             let others = homes
                 .iter()
                 .filter(|other| other.is_built && other.name != home.name);

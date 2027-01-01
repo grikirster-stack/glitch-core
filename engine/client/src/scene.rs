@@ -77,6 +77,7 @@ mod tests;
 mod theater;
 mod thread;
 mod touch;
+mod tune;
 mod wilds;
 mod wings;
 mod words;
@@ -144,6 +145,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 #[cfg(test)]
 pub(crate) use story::tests::Trip;
+pub(crate) use tune::Order;
 
 use light::{Light, Material};
 use now::Now;
@@ -222,6 +224,8 @@ pub(crate) struct Scene {
     reads_aloud: bool,
     /// Настройка «Вибрация»: вздрагивает ли телефон, когда снизу стучат.
     vibrates: bool,
+    /// Настройка «Музыка»: поют ли имена.
+    is_musical: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -375,6 +379,8 @@ pub(crate) struct Scene {
     sights: Sights,
     /// Мурра потягивается: по кадру бежит волна.
     wave: Option<stretch::Wave>,
+    /// Песня из имён, которые дал игрок.
+    music: tune::Music,
     climb: Climb,
     skis: Skis,
     /// Что котик уже сказал о падениях, лаве, воде и батуте.
@@ -466,6 +472,7 @@ impl Scene {
         let land = &world.land;
         let view = look_over(&world);
         let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
+        let music = tune::Music::new(&world);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -499,6 +506,7 @@ impl Scene {
             sound: 3,
             reads_aloud: false,
             vibrates: true,
+            is_musical: true,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -587,6 +595,7 @@ impl Scene {
             behind: Canvas::default(),
             sights,
             wave: None,
+            music,
             climb: Climb::default(),
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),

@@ -1,7 +1,7 @@
 //! Голоса игры и их смесь: пары отсчётов для динамиков. Кому достаётся голос — из
 //! scripts/autoload/sfx.gd, громкость, сторона и высота — как их считает `AudioServer` Godot 4.7.2.
 
-use super::{Cue, Sound};
+use super::{tune::band::Band, Cue, Sound};
 use crate::{
     math::{exp, Vec2},
     rng::Rng,
@@ -142,6 +142,8 @@ pub struct Mixer {
     loud: Option<f32>,
     /// Случай для высоты: два удара подряд звучат чуть по-разному.
     rng: Rng,
+    /// Музыка имён. На Godot её нет, и пока песню не начали, смесь та же.
+    pub band: Band,
 }
 
 impl Mixer {
@@ -158,6 +160,7 @@ impl Mixer {
             level: LEVELS.len() - 1,
             loud: None,
             rng: Rng::new(0),
+            band: Band::new(rate),
         }
     }
 
@@ -296,6 +299,7 @@ impl Mixer {
             }
         }
         self.voices.retain(|voice| !voice.over);
+        self.band.mix(&mut out);
         let loud = LEVELS[self.level].map_or(0.0, linear);
         let before = self.loud.replace(loud).unwrap_or(loud);
         for (i, pair) in out.iter_mut().enumerate() {

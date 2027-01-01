@@ -2,7 +2,7 @@
 //! ждут семеро, кубики поют, блоки не кончаются, а по имени на камне вырастает место. Как стоят островки, проверяют
 //! тесты `worldgen::cradle`.
 use mur_glitch_core::{
-    body::center,
+    body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     cradle::{
         cube,
@@ -25,6 +25,8 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+#[path = "cradle/evening.rs"]
+mod evening;
 #[path = "cradle/homes.rs"]
 mod homes;
 

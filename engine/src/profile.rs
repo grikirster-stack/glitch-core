@@ -73,6 +73,8 @@ pub struct Profile {
     pub aloud: bool,
     /// Вздрагивать ли телефону, когда снизу стучат. У версии на Godot такой настройки нет.
     pub vibration: bool,
+    /// Звучит ли музыка имён. У версии на Godot её нет.
+    pub music: bool,
     /// Ноль — размер интерфейса не выбирали.
     pub ui_scale: f64,
     /// 6 или 10 ячеек. Ноль — не выбирали.
@@ -282,6 +284,7 @@ impl Profile {
             less_glitch: flag("access", "less_glitch", false),
             aloud: flag("access", "aloud", false),
             vibration: flag("access", "vibration", true),
+            music: flag("access", "music", true),
             ui_scale: number("access", "ui_scale").unwrap_or(0.0).max(0.0),
             hotbar: match int("access", "hotbar") {
                 Some(1..8) => 6,

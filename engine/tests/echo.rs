@@ -7,7 +7,7 @@ use mur_glitch_core::{
         balance::{BOMB_WIDE_RADIUS, DUSK_START},
         Machine, Tile,
     },
-    echo::{song::Shape, Art},
+    echo::{horizon::Lit, song::Shape, Art},
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -552,6 +552,9 @@ fn the_stick_reaches_every_head_while_a_name_is_tried() {
     assert!(usual < 100., "{usual}");
 }
 
+/// Музыка молчит.
+const SILENT: &[Lit] = &[];
+
 #[test]
 fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let size = (640, 360);
@@ -569,7 +572,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
             .collect::<Vec<_>>()
     };
     let empty = paint(&sky);
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let grove = paint(&sky);
     let dots = changed(&empty, &grove);
     let is_right = lake.world.echo.shore.unwrap().is_right();
@@ -577,7 +580,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     assert!(dots.iter().all(|&(x, _)| (x > size.0 / 2) == is_right));
 
     assert!(lake.world.echo.song.learn(Shape::Lake, 1, &[1, 2]));
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let islands = paint(&sky);
     assert!(changed(&grove, &islands).len() > 300);
     // Лапа зовёт озеро: отзывается его островок, а роща стоит как стояла.
@@ -587,7 +590,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let (voice, pulse) = lake.world.singer.echo();
     assert_eq!(voice, Shape::Lake);
     assert!(pulse > 0.);
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let answer = changed(&islands, &paint(&sky));
     assert!(
         !answer.is_empty() && answer.len() < 1200,
@@ -596,6 +599,33 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     );
     let target = lake.world.target(lake.world.aim_cell(lake.paw()));
     assert_eq!(target.map(|target| target.deed), Some(Deed::Paw));
+    // Имя поёт музыка — светится то же место, а над ним летит нотка. Живой голос у озера светит ярче.
+    let mut quiet = Lake::singing(&[Shape::Lake]);
+    assert!(quiet.world.echo.song.learn(Shape::Lake, 1, &[1, 2]));
+    let mut sky = Sky::new(Biome::Meadow, None, size, &quiet.world.clock);
+    let mut glows = |sung: &[Lit]| {
+        sky.grow(&quiet.world, None, sung);
+        paint(&sky)
+    };
+    let still = glows(SILENT);
+    let mut lit = |shape, left| {
+        let syllable = 0;
+        let lit = Lit {
+            shape,
+            syllable,
+            left,
+        };
+        changed(&still, &glows(&[lit]))
+    };
+    let (grove, isle) = (lit(Shape::Grove, 1.), lit(Shape::Lake, 1.));
+    assert!(grove.len() > 300 && isle.len() > 100);
+    let both = grove.iter().filter(|dot| isle.contains(dot)).count();
+    assert!(both < 20, "светится одно место: общих точек {both}");
+    let highest = |dots: &[(i32, i32)]| dots.iter().map(|dot| dot.1).min().unwrap();
+    assert!(
+        highest(&lit(Shape::Lake, 0.4)) < highest(&isle),
+        "нотка взлетает"
+    );
 }
 
 #[test]
@@ -614,18 +644,18 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     assert!(bare.far_grove().is_none());
     let mut sky = Sky::new(Biome::Meadow, None, size, &bare.clock);
     let empty = paint(&sky);
-    sky.grow(&bare, None);
+    sky.grow(&bare, None, SILENT);
     assert!(paint(&sky) == empty);
-    sky.grow(&bare, Some(&own));
+    sky.grow(&bare, Some(&own), SILENT);
     let seen = paint(&sky);
     assert!(seen.iter().zip(&empty).filter(|(a, b)| a != b).count() > 1000);
     // Своя роща мира главнее: гость видит её, а не свою.
     let mut other = own.clone();
     other.color = if own.color == 1 { 2 } else { 1 };
     let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let world_grove = paint(&sky);
-    sky.grow(&lake.world, Some(&other));
+    sky.grow(&lake.world, Some(&other), SILENT);
     assert!(paint(&sky) == world_grove);
 }
 
