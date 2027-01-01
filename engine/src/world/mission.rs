@@ -9,9 +9,9 @@ mod journal;
 mod mine;
 
 pub(super) use guide::Picture;
-pub(crate) use mine::{DEPTH as SHAFT_DEPTH, WIDE as HALL_WIDE};
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
+pub(crate) use mine::{DEPTH as SHAFT_DEPTH, WIDE as HALL_WIDE};
 
 use super::{
     clock::STEP,

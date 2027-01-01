@@ -400,10 +400,7 @@ impl Knock {
     pub fn rings_bell(&self) -> bool {
         let caller = self.chime.as_ref().map(|chime| chime.caller);
         let is_own = |hit: &Hit| hit.rings && hit.bell == 0;
-        let is_mute = matches!(
-            caller,
-            Some(Caller::Paw(_) | Caller::Ground | Caller::Deep)
-        );
+        let is_mute = matches!(caller, Some(Caller::Paw(_) | Caller::Ground | Caller::Deep));
         !is_mute && self.strikes.iter().any(is_own)
     }
 
@@ -417,6 +414,11 @@ impl Knock {
     /// С какой силой сейчас толкаются снизу: от нуля до единицы.
     pub fn push(&self) -> f64 {
         self.chime.as_ref().map_or(0.0, Chime::push)
+    }
+
+    /// Снизу стучат, или свет от последнего удара ещё не погас: заслонять это нечем.
+    pub fn is_shown(&self) -> bool {
+        self.is_busy() || self.push() > 0.0
     }
 
     /// Какие колокольчики звёзд прозвенели на последнем шаге, от нуля, и каким голосом.

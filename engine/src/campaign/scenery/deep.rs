@@ -115,9 +115,24 @@ impl Site<'_> {
         pen.rect((middle - 54.0, floor - 12.0, 16.0, 12.0), TIMBER);
         pen.frame((middle - 54.0, floor - 12.0, 16.0, 12.0), 1.0, FRAME);
         pen.rect((middle - 50.0, floor - 20.0, 9.0, 8.0), TIN);
-        pen.line((middle - 41.0, floor - 18.0), (middle - 37.0, floor - 20.0), 2.0, TIN);
-        pen.line((middle - 49.0, floor - 21.0), (middle - 42.0, floor - 21.0), 1.0, FRAME);
-        pen.line((middle - 30.0, floor - 62.0), (middle - 30.0, floor - 58.0), 1.0, ROPE);
+        pen.line(
+            (middle - 41.0, floor - 18.0),
+            (middle - 37.0, floor - 20.0),
+            2.0,
+            TIN,
+        );
+        pen.line(
+            (middle - 49.0, floor - 21.0),
+            (middle - 42.0, floor - 21.0),
+            1.0,
+            FRAME,
+        );
+        pen.line(
+            (middle - 30.0, floor - 62.0),
+            (middle - 30.0, floor - 58.0),
+            1.0,
+            ROPE,
+        );
     }
 
     /// Тёплая стенка: она дышит, а за ней стучат.
@@ -135,7 +150,12 @@ impl Site<'_> {
             GLOW.alpha(0.35 + 0.25 * push),
         );
         for (share, ink) in WARMTH {
-            ellipse(pen, place, (wide * share * grown, tall * share * grown), ink);
+            ellipse(
+                pen,
+                place,
+                (wide * share * grown, tall * share * grown),
+                ink,
+            );
         }
         let heart = lerp(0.18, 0.5, push) + 0.05 * breath;
         ellipse(pen, place, (wide * 0.3, tall * 0.42), GLOW.alpha(heart));

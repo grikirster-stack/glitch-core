@@ -282,7 +282,12 @@ impl GameWorld {
     }
 
     /// Залить клетки от левой верхней до правой нижней.
-    pub(super) fn pave(&mut self, (left, top): (i32, i32), (right, bottom): (i32, i32), tile: Tile) {
+    pub(super) fn pave(
+        &mut self,
+        (left, top): (i32, i32),
+        (right, bottom): (i32, i32),
+        tile: Tile,
+    ) {
         for y in top..=bottom {
             for x in left..=right {
                 self.put(x, y, tile);

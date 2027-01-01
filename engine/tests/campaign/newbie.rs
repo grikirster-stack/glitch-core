@@ -437,7 +437,9 @@ impl Newbie {
                 self.run(at, 0.);
             }
         } else if begins("Натяни трос") || begins("Повесь гондолу") {
-            self.flight.world.fulfil(Command::Grab(card.paw.expect("вещь в лапе")));
+            self.flight
+                .world
+                .fulfil(Command::Grab(card.paw.expect("вещь в лапе")));
             if begins("Натяни трос") {
                 self.press(at);
             } else {

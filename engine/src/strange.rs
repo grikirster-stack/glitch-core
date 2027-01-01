@@ -11,6 +11,7 @@ mod paint;
 
 use crate::{
     body::{cell_of, Walker, TILE},
+    campaign::Chapter,
     catalog::Tile,
     cells::WATER_FULL,
     math::{move_toward, sin, Vec2},
@@ -311,9 +312,12 @@ impl Strange {
         self.air.step(world, dt);
     }
 
-    /// Днём неподалёку от котика изредка вылезают посмотреть, что он делает (`_tick_watchers`).
+    /// Днём неподалёку от котика изредка вылезают посмотреть, что он делает (`_tick_watchers`). В шестой главе кампании
+    /// он ищет, кто стучит, и мордочку из-под земли принял бы за ответ: там их нет.
     fn invite(&mut self, world: &GameWorld, hero: Option<Vec2>, dt: f64) {
-        let is_welcome = world.hero.is_outside() && !world.clock.is_night();
+        let mission = world.mission.as_ref();
+        let is_search = mission.is_some_and(|mission| mission.chapter == Chapter::Mine);
+        let is_welcome = world.hero.is_outside() && !world.clock.is_night() && !is_search;
         let Some(hero) = hero.filter(|_| is_welcome) else {
             return;
         };

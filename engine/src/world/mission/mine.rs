@@ -49,11 +49,7 @@ const CRYSTALS: (i32, i32) = (5, 7);
 const CHEST: i32 = 6;
 
 /// Что даёт Ива. Про запас то же самое лежит в сундуках у люка и на дне.
-const KIT: [(Item, u32); 3] = [
-    (Item::CABLE, 1),
-    (Item::GONDOLA, 1),
-    (Item::FLASHLIGHT, 1),
-];
+const KIT: [(Item, u32); 3] = [(Item::CABLE, 1), (Item::GONDOLA, 1), (Item::FLASHLIGHT, 1)];
 
 /// Эти дела глава замечает сама: их делают не у прибора.
 const DEEDS: [Station; 8] = [Hark, Drift, Rope, Cage, Depth, Torch, Rubble, Rise];
@@ -211,6 +207,12 @@ impl GameWorld {
             }
         }
         self.pave(at(-LID, 1), at(LID, 1), Tile::LOG);
+        // В сугробе ничего не растёт: колоски торчали бы из люка.
+        for plant in &mut self.plants {
+            let Cell { x, y } = plant.ground;
+            let is_near = (x - mouth.x).abs() <= DRIFT[0] && (y - mouth.y).abs() <= TALL;
+            plant.alive &= !is_near;
+        }
         for (row, half) in (0..).zip(DRIFT) {
             for (x, mut y) in (-half..=half).map(|aside| at(aside, -row)) {
                 self.put(x, y, Tile::SNOW);
@@ -364,9 +366,7 @@ impl GameWorld {
         let rows = (0..DRIFT.len() as i32).rev();
         let cells = rows.flat_map(|row| (-LID..=LID).map(move |aside| (aside, -row)));
         let cells = cells.map(|shift| beside(mouth, shift));
-        cells
-            .filter(|&Cell { x, y }| self.is_solid(x, y))
-            .collect()
+        cells.filter(|&Cell { x, y }| self.is_solid(x, y)).collect()
     }
 
     /// Сколько снега над люком убрали и сколько его было. У стенки — сколько раз она повторила стук.
@@ -492,7 +492,9 @@ impl GameWorld {
         let lift = center((x, y));
         let middle = |Cell { x, y }: Cell| center((x, y));
         if station == Wall && is_below {
-            return mission.wall();
+            // Пока оттуда стучат, рамка заслоняла бы круги.
+            let is_hidden = self.knock.is_shown() && self.wall_at_hand().is_some();
+            return mission.wall().filter(|_| !is_hidden);
         }
         let goal = match station {
             // Сначала ищут на слух.
@@ -537,8 +539,8 @@ impl GameWorld {
             return Some("Стучат там, куда ведёт стрелка.");
         }
         let (here, place) = (self.hero.position, mission.place(station)?);
-        let needs_lift = !matches!(station, Rope | Cage)
-            && mission.is_deep(here) != mission.is_deep(place);
+        let needs_lift =
+            !matches!(station, Rope | Cage) && mission.is_deep(here) != mission.is_deep(place);
         let [top, bottom] = mission.pylons()?;
         let pylon = if mission.is_deep(here) { bottom } else { top };
         let cabin = self.cable.cabin_on_line(top);

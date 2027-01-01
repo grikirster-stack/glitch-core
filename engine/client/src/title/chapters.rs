@@ -68,7 +68,7 @@ pub(super) struct List {
 }
 
 /// Описание главы и чему она учит: верх, где они начинаются, и строка ответа под ними.
-const ABOUT: (i32, i32) = (221, 298);
+const ABOUT: (i32, i32) = (225, 300);
 
 /// Описание главы крупно, если оно вместе с «чему учит» помещается над строкой ответа. Иначе мелко:
 /// длинный перевод показываем целиком, а не обрезаем цель главы.
@@ -209,7 +209,7 @@ impl List {
         } else {
             &self.told
         };
-        centered(c, 320, 298, 1, lang.text(told), GOLD);
+        centered(c, 320, ABOUT.1, 1, lang.text(told), GOLD);
         for (spot, rect) in self.spots() {
             let on = if steered {
                 spot == self.focus

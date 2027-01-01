@@ -14,6 +14,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::Hands,
     rocket::Hold,
+    strange::Strange,
     world::{
         save::{decode, encode},
         Command, GameWorld, Input, STEP,
@@ -237,7 +238,10 @@ fn the_tunnel_is_open_except_for_the_rubble() {
         }
     }
     assert_eq!(shut, [-39, -40, -41, -42]);
-    assert!(steps.iter().all(|step| !(-45..=-36).contains(step)), "{steps:?}");
+    assert!(
+        steps.iter().all(|step| !(-45..=-36).contains(step)),
+        "{steps:?}"
+    );
 }
 
 /// Стенка повторяет любой ритм с теми же промежутками и добавляет своё: точка, точка, тире. Пока она отвечает, лапа не
@@ -276,6 +280,10 @@ fn the_wall_calls_by_itself_and_its_pads_show() {
     for _ in 0..900 {
         flight.world.play(Input::default());
         let push = flight.world.knock.push();
+        if push > 0.9 {
+            let card = flight.world.now(false).unwrap();
+            assert_eq!(card.at, None, "рамка заслонила бы круги");
+        }
         if push > most || push < least {
             let mut canvas = Canvas::default();
             scenery::draw(&mut canvas, &flight.world, &Hold::default(), 0.);
@@ -286,6 +294,22 @@ fn the_wall_calls_by_itself_and_its_pads_show() {
     assert!(most > 0.9 && least == 0., "{least}..{most}");
     frames.dedup();
     assert!(frames.len() > 1, "стенка отвечает на стук");
+}
+
+/// Пыхтуны любят вылезти из-под земли и посмотреть на котика. Здесь он ищет, кто стучит, и принял бы их за ответ.
+#[test]
+fn nobody_else_looks_out_of_the_ground() {
+    let mut flight = Flight::at_the_wall();
+    let has_guests = |flight: &Flight| {
+        let mut strange = Strange::new(7);
+        strange.hurry();
+        let hero = Some(flight.world.hero.position);
+        (0..600).for_each(|_| strange.step(&flight.world, hero, STEP));
+        !strange.beings.is_empty()
+    };
+    assert!(!has_guests(&flight));
+    flight.world.mission = None;
+    assert!(has_guests(&flight), "а в свободной игре вылезли бы и тут");
 }
 
 /// Журнал помнит и шахту, и подъёмник: вышел внизу — продолжил внизу, и домой уедет.
