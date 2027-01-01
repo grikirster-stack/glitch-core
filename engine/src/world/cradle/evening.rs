@@ -8,6 +8,7 @@
 use super::*;
 use crate::{
     cradle::evening as words,
+    echo::song::Promise,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
 };
 
@@ -59,6 +60,7 @@ impl Evening {
             is_dark,
             sun: f64::from(u8::from(is_dark)),
             count: file.int("evenings", 0).try_into().unwrap_or(0),
+            left: file.int("untold", 0).clamp(0, words::TOLD.into()) as u8,
             greeted: file.int("greeted", 0).try_into().unwrap_or(0),
             ..Self::default()
         }
@@ -70,6 +72,9 @@ impl Evening {
         }
         if self.is_dark {
             file.set("dark", true);
+        }
+        if self.left > 0 {
+            file.set("untold", i64::from(self.left));
         }
         if self.greeted != 0 {
             file.set("greeted", i64::from(self.greeted));
@@ -175,6 +180,18 @@ impl GameWorld {
         self.light_glade();
         self.tell_first_evening();
         self.greet_from_window();
+        self.keep_promise_in_mind();
+    }
+
+    /// Слова первого вечера прозвучали, а в них и обещание: дома котёнок теперь отзывается на стук.
+    fn keep_promise_in_mind(&mut self) {
+        let Some(Cradle { evening, .. }) = &self.cradle else {
+            return;
+        };
+        let is_said = evening.count > 0 && evening.left == 0;
+        if is_said && self.echo.song.promise == Promise::Unsaid {
+            self.echo.song.promise = Promise::Given;
+        }
     }
 
     fn light_glade(&mut self) {

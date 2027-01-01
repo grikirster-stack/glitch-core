@@ -12,7 +12,7 @@ use mur_glitch_core::{
     },
     chat::Mode,
     cradle::toy,
-    echo::song::{Shape, SCALE},
+    echo::song::{Promise, Shape, SCALE},
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
@@ -451,13 +451,18 @@ impl Walk {
             }
             "Построй другу дачу" => self.lay(card.paw.expect("блок"), cell(at)),
             "Попроси цветок спеть на ночь" => {
+                // Солнце садится, а потом говорит котёнок: два облачка.
                 self.come(at);
                 self.press(at);
-                self.live(14.);
+                self.live(40.);
             }
             "Загляни к соседу на огонёк" => {
                 self.come(at);
                 self.live(0.5);
+            }
+            "Постучи котёнку" => {
+                self.knock_back(at);
+                self.live(12.);
             }
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
@@ -1029,6 +1034,22 @@ impl Walk {
         self.depart(Biome::Meadow.into());
         assert!((0..7).all(|seat| self.world.bag.count_of(toy(seat)) == 0));
         assert!(self.world.echo.song.visited && self.world.awaited_friend().is_none());
+        if self.world.echo.song.promise == Promise::Given {
+            self.knock_for_the_kitten();
+        }
+        let is_kept = self.world.echo.song.promise == Promise::Kept;
+        assert_eq!(is_kept, is_evening, "после первого вечера отзывается он");
+    }
+
+    /// Вся история началась со стука снизу. Дома стемнело — и теперь стучит котик, а отзывается котёнок.
+    fn knock_for_the_kitten(&mut self) {
+        self.world.clock.time = DUSK_START - 0.0001;
+        self.live(6.);
+        let card = self.look().expect("котёнок ждёт");
+        assert_eq!(card.text, "Постучи котёнку", "{card:?}");
+        self.obey(&card);
+        assert!(self.steps.contains(&StoryStep::KittenReply));
+        assert_eq!(self.world.echo.song.promise, Promise::Kept);
     }
 
     /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере с одним

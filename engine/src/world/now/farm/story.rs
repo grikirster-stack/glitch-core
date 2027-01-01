@@ -18,7 +18,7 @@ use crate::{
     aerial::Voice,
     beams::RED,
     catalog::{balance::COAL_BURN, Item},
-    echo::song::Shape,
+    echo::song::{Promise, Shape},
     math::Vec2,
     paws::covers,
     words::capital,
@@ -62,6 +62,7 @@ const IN_ROW: &str = "Луч идёт прямо или наискосок — �
 const SHOWN: &str = "Рамка показывает место: оттуда луч сам попадёт в росток";
 const GROWS: &str = "Луч горелки растит росток света";
 const KEEP: &str = "Возьми их с собой: в другом краю, у озера, их кто-то ждёт";
+const LULLABY: &str = "Котёнок ждёт вечера: попроси там цветок спеть на ночь";
 
 /// К какой части истории ведёт шаг. Счёт [зовов](Tale) у каждой свой: на «ответь» не уйдут зовы к подарку и
 /// ростку.
@@ -161,6 +162,8 @@ impl GameWorld {
             self.answer_step()
         } else if is_answered && self.is_awake_below() {
             self.diary_step()
+        } else if self.hopes_for_knock() && !self.star_bell_waits() {
+            self.promise_step()
         } else {
             self.star_evening_step()
         };
@@ -226,18 +229,29 @@ impl GameWorld {
         )
     }
 
+    /// Дачи в новом мире стоят, а вечера там ещё не было.
+    fn awaits_evening(&self) -> bool {
+        let song = &self.echo.song;
+        song.homes > 0 && song.promise == Promise::Unsaid
+    }
+
     /// Семечко растёт, и в новый мир уже можно прилететь, а котик там ещё не был. Или был, но туда собирается друг со звезды,
-    /// у которого там нет дачи. Курс выбран — груз и заправку дальше ведут обычные карточки котолёта.
+    /// у которого там нет дачи, или там ждут первого вечера. Курс выбран — груз и заправку дальше ведут обычные карточки
+    /// котолёта.
     fn cradle_step(&self) -> Option<Step> {
         let song = &self.echo.song;
-        let friend = self.awaited_friend();
-        let is_news = self.can_fly(Port::Cradle) && (!song.visited || friend.is_some());
-        if !is_news || self.course() == Some(Port::Cradle) || self.is_loaded() {
+        let (friend, has_evening) = (self.awaited_friend(), self.awaits_evening());
+        let is_news = !song.visited || friend.is_some() || has_evening;
+        let can_go = self.can_fly(Port::Cradle) && self.course() != Some(Port::Cradle);
+        if !is_news || !can_go || self.is_loaded() {
             return None;
         }
         let (at, text) = self.lens_at_hand()?;
         let step = |done, detail: String| step(text, Item::LENS, Some(at), done, detail);
         let Some(name) = friend.filter(|_| song.visited) else {
+            if has_evening {
+                return Some(step(150, LULLABY.into()).titled(NEW_WORLD));
+            }
             let detail = "Найди там новый мир и жми «Летим туда!»: в нём вырос твой цветок";
             return Some(step(140, detail.into()).titled(MEETING));
         };
@@ -348,6 +362,20 @@ impl GameWorld {
             }
             None => return None,
         })
+    }
+
+    /// В первый вечер нового мира котёнок пообещал отозваться, и вот дома стемнело. Стучат ему там же, где отвечали сами.
+    fn promise_step(&self) -> Option<Step> {
+        let (at, place) = self.answer_place()?;
+        let detail = if self.knock_spot().is_some() {
+            "Он обещал отозваться. Постучи лапой там, где светится земля"
+        } else if at.is_some() {
+            "Он обещал отозваться. Позвони в колокольчик под Большим деревом"
+        } else {
+            place
+        };
+        let step = step("Постучи котёнку", Item::GARLAND, at, 0, detail);
+        Some(step.titled(NEW_WORLD))
     }
 
     fn diary_step(&self) -> Option<Step> {
