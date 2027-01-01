@@ -36,6 +36,7 @@ mod finds;
 pub mod fish;
 mod flask;
 mod folk;
+mod foresight;
 mod fountain;
 mod fruits;
 mod garden;
@@ -143,6 +144,7 @@ pub use finds::{FindLine, FindTone};
 pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
+pub use foresight::{Foresight, Grip, Pending};
 pub use fountain::{FountainReply, Present};
 pub use fruits::Fruits;
 pub use garden::{Barren, Picked, Sower, Tended};
@@ -208,7 +210,7 @@ pub use statue::{Statue, StatueReply};
 pub use theater::{Playbill, Speaker, Spectator, Theater, REPLAY_HITCHES};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
-pub use turn::{Crossing, Foresight, Turn};
+pub use turn::{Crossing, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
     lot, Answer, Arrival, Barter, Common, Departure, FarFriend, Guide, Hitch, Letter, Line, Load,
@@ -1591,6 +1593,16 @@ impl GameWorld {
         &mut self,
         act: impl FnOnce(&mut Land, &mut Hero, &mut Inventory, &mut Paws, &Traits) -> T,
     ) -> T {
+        let done = self.touch_land(act);
+        self.notice();
+        done
+    }
+
+    /// То же, но о клетках, которые сменились, мир ещё не знает.
+    fn touch_land<T>(
+        &mut self,
+        act: impl FnOnce(&mut Land, &mut Hero, &mut Inventory, &mut Paws, &Traits) -> T,
+    ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let soiled = self.rinse_cells();
         let yards = self.yards();
@@ -1613,9 +1625,7 @@ impl GameWorld {
             pond: &|cells, x, y| waters.keeper(&shut, lakes, cells, Cell { x, y }).is_some(),
         };
         let (hero, bag, paws) = (&mut self.hero, &mut self.bag, &mut self.paws);
-        let done = act(&mut land, hero, bag, paws, &self.traits);
-        self.notice();
-        done
+        act(&mut land, hero, bag, paws, &self.traits)
     }
 
     /// Один шаг мира без игрока, 1/60 секунды. Тени и ниндзя в нём появляются, но стоят на месте.

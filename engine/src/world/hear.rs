@@ -355,47 +355,51 @@ impl GameWorld {
     /// Звуки лап. Постройка и семечко звучат сами, когда встали.
     pub(super) fn hear_paws(&mut self) {
         for i in 0..self.paws.events.len() {
-            let item = match self.paws.events[i] {
-                Event::Struck { .. } => {
-                    self.hear(Sound::Mine, -14.0, 0.85..=1.2);
-                    continue;
+            let event = self.paws.events[i];
+            if let Event::Clicked { cell: (x, y) } = event {
+                let building = self.building_at(Cell { x, y });
+                if building.is_some_and(|i| self.check_turn(i).is_ok()) {
+                    self.hear_turn();
                 }
-                Event::Broken { .. } => {
-                    self.hear(Sound::Break, -8.0, 0.9..=1.15);
-                    continue;
-                }
-                Event::Stripped { .. } => {
-                    self.hear(Sound::Break, -10.0, 1.2);
-                    continue;
-                }
-                Event::Clicked { cell: (x, y) } => {
-                    let building = self.building_at(Cell { x, y });
-                    if building.is_some_and(|i| self.check_turn(i).is_ok()) {
-                        self.hear_turn();
-                    }
-                    continue;
-                }
-                Event::Rinsed { .. } => {
-                    self.hear(Sound::Place, -10.0, 0.85);
-                    continue;
-                }
-                Event::Used { item, .. } => self.catalog.item(item),
-                Event::Dropped { .. }
-                | Event::Foreign { .. }
-                | Event::Turned { .. }
-                | Event::Refused { .. } => continue,
-            };
-            let (sound, volume, pitch) = match item.place {
-                _ if item.food > 0.0 => (Sound::Pickup, -6.0, 1.5),
-                Place::Sheath(_) => (Sound::Place, -12.0, 1.2),
-                Place::Shaper => (Sound::Place, -12.0, 1.5),
-                Place::Bucket(Bucket::Empty) => (Sound::Pickup, -10.0, 0.8),
-                Place::Bucket(Bucket::Water) => (Sound::Place, -10.0, 0.7),
-                Place::Flask => (Sound::Pickup, -10.0, 1.3),
-                _ => (Sound::Place, -10.0, 1.0),
-            };
-            self.hear(sound, volume, pitch);
+            } else if let Some(cue) = self.paws_cue(&event) {
+                self.ear.cues.push(cue);
+                self.echo(1);
+            }
         }
+    }
+
+    /// Чем звучит то, что сделали лапы.
+    pub fn paws_cue(&self, event: &Event) -> Option<Cue> {
+        let (sound, volume, pitch): (_, _, Pitch) = match *event {
+            Event::Struck { .. } => (Sound::Mine, -14.0, (0.85..=1.2).into()),
+            Event::Broken { .. } => (Sound::Break, -8.0, (0.9..=1.15).into()),
+            Event::Stripped { .. } => (Sound::Break, -10.0, 1.2.into()),
+            Event::Rinsed { .. } => (Sound::Place, -10.0, 0.85.into()),
+            Event::Used { item, .. } => {
+                let item = self.catalog.item(item);
+                let (sound, volume, pitch) = match item.place {
+                    _ if item.food > 0.0 => (Sound::Pickup, -6.0, 1.5),
+                    Place::Sheath(_) => (Sound::Place, -12.0, 1.2),
+                    Place::Shaper => (Sound::Place, -12.0, 1.5),
+                    Place::Bucket(Bucket::Empty) => (Sound::Pickup, -10.0, 0.8),
+                    Place::Bucket(Bucket::Water) => (Sound::Place, -10.0, 0.7),
+                    Place::Flask => (Sound::Pickup, -10.0, 1.3),
+                    _ => (Sound::Place, -10.0, 1.0),
+                };
+                (sound, volume, pitch.into())
+            }
+            Event::Dropped { .. }
+            | Event::Foreign { .. }
+            | Event::Turned { .. }
+            | Event::Clicked { .. }
+            | Event::Refused { .. } => return None,
+        };
+        Some(Cue {
+            sound,
+            at: None,
+            volume,
+            pitch,
+        })
     }
 
     pub(super) fn hear_turn(&mut self) {

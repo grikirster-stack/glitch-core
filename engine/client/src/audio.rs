@@ -73,6 +73,18 @@ impl Voice {
         self.send(Order::Yield(seconds));
     }
 
+    /// Подслушать, что игра просит сыграть. В ответе — чем звучало с прошлого раза.
+    #[cfg(test)]
+    pub fn overhear(&mut self) -> impl Fn() -> Vec<Cue> {
+        let (sender, orders) = channel();
+        self.0 = Some(sender);
+        let played = |order| match order {
+            Order::Play(cue) => Some(cue),
+            _ => None,
+        };
+        move || orders.try_iter().filter_map(played).collect()
+    }
+
     fn send(&self, order: Order) {
         if let Some(sender) = &self.0 {
             // Динамики могли закрыться, игре это не мешает.

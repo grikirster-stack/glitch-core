@@ -1,7 +1,7 @@
 //! Друг в открытом мире: шлёт свой ввод и играет те же ходы, что и хозяин.
 
 use crate::{
-    code::{Move, Past, Press},
+    code::{Meal, Move, Past, Press},
     cushion::Cushion,
     kind, lot,
     packet::{Packet, Refusal},
@@ -14,7 +14,7 @@ use crate::{
 };
 use mur_glitch_core::{
     hero::Keys,
-    world::{Command, GameWorld, Guest, Input},
+    world::{Command, GameWorld, Grip, Guest, Input, Pending},
 };
 use std::{collections::VecDeque, mem::replace, net::SocketAddr};
 
@@ -25,8 +25,9 @@ const ANSWER: u32 = 5 * SECOND;
 const LOST: u32 = 10 * SECOND;
 /// Больше стольких байт мир в дороге не занимает.
 const LONGEST: usize = 1 << 24;
-/// Дальше стольких шагов своего котика не угадываем: связь прервалась, пусть подождёт.
-const AHEAD: usize = 30;
+/// Дальше стольких шагов своего котика не угадываем: связь прервалась, пусть подождёт. Туннель домой отвечает за 20–27 шагов,
+/// и ещё несколько ввод ждёт своей очереди у сервера.
+const AHEAD: usize = 45;
 
 /// Как идут дела.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,20 +85,23 @@ pub struct Visit {
     pipe: Pipe,
     past: Past,
     last: Press,
-    ahead: VecDeque<Input>,
+    /// Свой ввод, о котором хозяин ещё не сказал, что сыграл его. Первые `early` ноги уже прошли: хозяин не дождался их и
+    /// повторил за котика сам.
+    ahead: VecDeque<Pending>,
+    early: usize,
+    /// Сколько своего ввода уже отдано хозяину.
+    told: u64,
     /// Что пришло, но ещё не сыграно, по порядку.
     line: VecDeque<Arrival>,
     /// Сколько ходов сыграть на этом шаге.
     due: usize,
     cushion: Cushion,
-    /// Сколько ходов сыграл мир, и сколько ввода ушло на последний.
+    /// Сколько ходов сыграл мир, и что ушло на последний.
     turn: u64,
-    eaten: Option<Vec<u64>>,
+    meals: Option<Vec<Meal>>,
     /// Что держит котик у хозяина и сколько ходов подряд тот повторял это, не дождавшись нового ввода.
     keys: Keys,
     owed: usize,
-    /// Сколько своего ввода мы сочли сыгранным раньше, чем об этом сказал хозяин.
-    early: usize,
 }
 
 /// Ушёл, не попрощавшись, — хозяин ждал бы его ещё десять секунд.
@@ -150,14 +154,15 @@ impl Visit {
             past: Past::default(),
             last: Press::default(),
             ahead: VecDeque::new(),
+            early: 0,
+            told: 0,
             line: VecDeque::new(),
             due: 0,
             cushion: Cushion::default(),
             turn: 0,
-            eaten: None,
+            meals: None,
             keys: Keys::default(),
             owed: 0,
-            early: 0,
         }
     }
 
@@ -180,7 +185,7 @@ impl Visit {
         (self.silence, self.due, self.turn) = (0, 0, 0);
         (self.pipe, self.past, self.last) = Default::default();
         (self.ahead, self.line) = Default::default();
-        (self.cushion, self.eaten) = Default::default();
+        (self.cushion, self.meals) = Default::default();
         (self.keys, self.owed, self.early) = Default::default();
     }
 
@@ -325,21 +330,28 @@ impl Visit {
             body.clear();
         }
         self.pipe.tell(kind::INPUT, &body);
+        let held = deeds.iter().rev().find_map(Grip::of);
         for deed in deeds {
             self.pipe.tell(kind::DEED, &write(&deed));
         }
         self.last = press;
-        self.ahead.push_back(press.into());
+        self.told += 1;
+        self.ahead.push_back(Pending {
+            number: self.told,
+            input: press.into(),
+            held,
+            is_walked: false,
+        });
         self.make_up();
     }
 
     /// Хозяин не дождался ввода, и котик делал то же, что раньше. Такой же ввод, который придёт следом, он сочтёт
-    /// сыгранным ([`Friend::act`](crate::host)), поэтому и мы второй раз его не играем.
+    /// сыгранным ([`Friend::act`](crate::host)), поэтому второй раз ноги его не играют. А лапам он ещё предстоит.
     fn make_up(&mut self) {
         while self.owed > 0 {
-            match self.ahead.front() {
-                Some(next) if next.keys == self.keys => {
-                    self.ahead.pop_front();
+            match self.ahead.get_mut(self.early) {
+                Some(next) if next.input.keys == self.keys => {
+                    next.is_walked = true;
                     self.owed -= 1;
                     self.early += 1;
                 }
@@ -384,39 +396,36 @@ impl Visit {
                 (self.turn, self.stage, self.is_lost) = (turn, Stage::Playing, false);
                 if is_moved {
                     // Что нажато в прежнем мире, хозяин выбросил. Новое он ждёт с этого места.
-                    (self.eaten, self.cushion) = Default::default();
+                    (self.meals, self.cushion) = Default::default();
                     (self.keys, self.owed, self.early) = Default::default();
                     self.ahead.clear();
                     self.pipe.tell(kind::SETTLED, &[]);
                 }
                 Next::World(bytes)
             }
-            Arrival::Turn(Move { turn, eaten }) => {
+            Arrival::Turn(Move { turn, meals }) => {
                 self.due -= 1;
                 self.turn += 1;
-                self.eaten = Some(eaten);
+                self.meals = Some(meals);
                 Next::Turn(turn)
             }
         })
     }
 
     pub fn played(&mut self, world: &mut GameWorld) {
-        let Some(eaten) = self.eaten.take() else {
+        let Some(meals) = self.meals.take() else {
             return;
         };
         let seat = world.seat_of(self.me.uid);
-        let eaten = seat.and_then(|seat| eaten.get(seat)).copied();
-        let eaten = usize::try_from(eaten.unwrap_or(0)).unwrap_or(usize::MAX);
-        self.owed = match eaten {
-            0 => self.owed + 1,
-            _ => 0,
-        };
-        let early = eaten.min(self.early);
-        self.early -= early;
-        let fresh = (eaten - early).min(self.ahead.len());
-        if let Some(last) = self.ahead.drain(..fresh).next_back() {
-            self.keys = last.keys;
+        let meal = seat.and_then(|seat| meals.get(seat)).copied();
+        let Meal { eaten, is_late } = meal.unwrap_or(Meal::AT_HOME);
+        self.owed = if is_late { self.owed + 1 } else { 0 };
+        let eaten = usize::try_from(eaten).unwrap_or(usize::MAX);
+        let eaten = eaten.min(self.ahead.len());
+        if let Some(last) = self.ahead.drain(..eaten).next_back() {
+            self.keys = last.input.keys;
         }
+        self.early = self.early.saturating_sub(eaten);
         self.make_up();
         if self.turn.is_multiple_of(CHECK) {
             world.share_turn();
@@ -425,8 +434,8 @@ impl Visit {
         }
     }
 
-    pub fn ahead(&self) -> impl Iterator<Item = &Input> {
-        self.ahead.iter().take(AHEAD)
+    pub fn ahead(&self) -> impl Iterator<Item = &Pending> {
+        self.ahead.iter().take(self.early + AHEAD)
     }
 
     pub fn uid(&self) -> i64 {

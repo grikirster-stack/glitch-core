@@ -7,12 +7,12 @@ use mur_glitch_core::{
     hero::Keys,
     inventory::Stack,
     math::Vec2,
-    paws::Hands,
+    paws::{Event, Hands},
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
-        Arrival, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, Turn, WorldId,
-        STEP,
+        Arrival, Command, Crossing, Foresight, GameWorld, Guest, Input, Pending, Player, Purse,
+        Sower, Turn, WorldId, STEP,
     },
 };
 use mur_glitch_net::{
@@ -43,6 +43,14 @@ const AWFUL: Air = Air {
     delay: 3,
     jitter: 6,
     loss: 15,
+};
+
+const MINUTE: u32 = 60 * 60;
+/// Туннель до сервера дома: туда и обратно треть секунды, как через Playit.
+const TUNNEL: Air = Air {
+    delay: 10,
+    jitter: 2,
+    loss: 1,
 };
 
 fn guest(uid: i64, nick: &str) -> Guest {
@@ -324,7 +332,7 @@ fn a_guest_whose_world_broke_gets_it_anew() {
         assert_eq!(host.hosting().repairs(), 0);
         // Свой ввод он считает так же, как и до поломки: котика не показывают в прошлом или в будущем.
         idle(&ether, &mut [&mut host, &mut friend, &mut broken], 120);
-        let ahead = |seat: &Seat| seat.link.ahead().count() as i32;
+        let ahead = |seat: &Seat| steps_ahead(seat) as i32;
         assert!((ahead(&broken) - ahead(&friend)).abs() < 8);
     }
 }
@@ -449,7 +457,7 @@ fn a_guest_moves_to_the_next_world_without_knocking_again() {
                 // Нажатого в прежнем мире здесь не ждут, и свой котик не убегает вперёд.
                 if tick == at + 780 {
                     assert!(agree(&worlds[to], &goes) >= 2);
-                    assert!(goes.link.ahead().count() < 30);
+                    assert!(steps_ahead(&goes) < 30);
                 }
             }
             stays.play();
@@ -542,17 +550,13 @@ fn own_cat_walks_ahead_of_the_world() {
         },
         ..Input::default()
     };
-    let shown = |friend: &Seat| {
-        let world = friend.world.as_ref().unwrap();
-        world.foresee(friend.link.ahead()).hero
-    };
     let mut foreseen = Vec::new();
     let mut real = Vec::new();
     for _ in 0..60 {
         host.step(Input::default(), Vec::new());
         friend.step(walk, Vec::new());
         ether.tick();
-        foreseen.push(shown(&friend).position.x());
+        foreseen.push(shown_cat(&mut friend).x());
         real.push(friend.world().hero.position.x());
     }
     // Шагнул сразу, хотя мир о кнопке ещё не знает.
@@ -564,8 +568,8 @@ fn own_cat_walks_ahead_of_the_world() {
         assert_eq!(*x, foreseen[i - behind]);
     }
     idle(&ether, &mut [&mut host, &mut friend], 60);
-    assert_eq!(shown(&friend).position, friend.world().hero.position);
-    assert_eq!(friend.link.ahead().count(), behind);
+    assert_eq!(shown_cat(&mut friend), friend.world().hero.position);
+    assert_eq!(steps_ahead(&friend), behind);
 }
 
 /// Ровная стальная площадка, где котику есть куда бежать.
@@ -579,10 +583,111 @@ fn runway(world: &mut GameWorld) {
     world.spawn = center((320, 18));
 }
 
+/// На сколько шагов ноги котика впереди мира.
+fn steps_ahead(seat: &Seat) -> usize {
+    let pending = seat.link.ahead();
+    pending.filter(|next| !next.is_walked).count()
+}
+
+/// Взглянуть на мир глазами гостя: его котик уже впереди.
+fn glance<T>(friend: &mut Seat, look: impl FnOnce(&GameWorld) -> T) -> T {
+    let mut foresight = Foresight::default();
+    let world = friend.world.as_mut().unwrap();
+    foresight.show(world, friend.link.ahead());
+    let seen = look(world);
+    foresight.recall(world);
+    seen
+}
+
 /// Где гость видит своего котика.
-fn shown(friend: &Seat) -> Vec2 {
-    let world = friend.world.as_ref().unwrap();
-    world.foresee(friend.link.ahead()).hero.position
+fn shown_cat(friend: &mut Seat) -> Vec2 {
+    glance(friend, |world| world.hero.position)
+}
+
+/// Что лапы сделали с клетками на этом шаге мира. Крошки и вещи на земле не в счёт.
+fn blocks(events: &[Event]) -> impl Iterator<Item = Event> + '_ {
+    let is_block = |event: &&Event| matches!(event, Event::Broken { .. } | Event::Used { .. });
+    events.iter().filter(is_block).copied()
+}
+
+/// Мир за туннелем отстаёт на треть секунды, а блок под лапами встаёт и ломается сразу. Мир потом делает ровно то же.
+#[test]
+fn blocks_under_own_paws_do_not_wait_for_the_tunnel() {
+    let ether = Ether::new(TUNNEL);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    runway(host.world());
+    for x in 200..=440 {
+        (20..70).for_each(|y| host.world().set_tile(x, y, Tile::DIRT.0));
+    }
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    let mut foresight = Foresight::default();
+    let mut dice = Paws::new(9);
+    let (mut input, mut left, mut wait, mut digs) = (Input::default(), 0, 0_u32, false);
+    // Что показали заранее и что потом сделал мир, с номером шага.
+    let (mut shown, mut real, mut missed) = (Vec::new(), Vec::new(), 0);
+    for step in 0..MINUTE {
+        let mut deeds = Vec::new();
+        if left == 0 {
+            left = 20 + dice.roll(40);
+            let way = dice.roll(6);
+            input.keys = Keys {
+                right: way == 0,
+                left: way == 1,
+                jump: dice.roll(4) == 0,
+                ..Keys::default()
+            };
+            digs = dice.roll(3) > 0;
+            // Копает он под собой, а строит сбоку.
+            let (right, down) = match digs {
+                true => (f64::from(dice.roll(3)) - 1., f64::from(dice.roll(2)) + 1.),
+                false => (f64::from(dice.roll(2)) * 4. - 2., -f64::from(dice.roll(2))),
+            };
+            let cat = shown_cat(&mut friend);
+            input.hands.at = cat.offset(right * 16., down * 16.);
+            // Камень и глина лежат в третьей и четвёртой ячейках.
+            deeds.push(Command::Select(2 + dice.roll(2) as usize));
+            wait = 6;
+        }
+        left -= 1;
+        // Выбрал вещь — и чуть погодя нажал, как и все.
+        wait = wait.saturating_sub(1);
+        input.hands.dig = digs && wait == 0;
+        input.hands.place = !digs && wait == 0;
+        // Под конец лапы отдыхают: мир должен успеть доделать показанное.
+        if step > MINUTE - 60 {
+            input = Input::default();
+        }
+        host.step(Input::default(), Vec::new());
+        let before = friend.turns;
+        friend.step(input, deeds);
+        ether.tick();
+        let world = friend.world.as_mut().unwrap();
+        // После заминки мир играет по нескольку ходов за шаг, и дела первых уже не увидеть.
+        missed += (friend.turns - before).saturating_sub(1);
+        if friend.turns > before {
+            let events = &world.paws.events;
+            foresight.recognize(events);
+            real.extend(blocks(events).map(|event| (step, event)));
+        }
+        let news = foresight.show(world, friend.link.ahead());
+        shown.extend(blocks(&news).map(|event| (step, event)));
+        foresight.recall(world);
+    }
+    let (done, mut late) = (real.len(), 0_u32);
+    for (when, event) in real {
+        let place = shown.iter().position(|(_, told)| *told == event);
+        let Some(place) = place else {
+            late += 1;
+            continue;
+        };
+        let waited = when - shown.remove(place).0;
+        late += u32::from(!(18..=40).contains(&waited));
+    }
+    let wrong = shown.len();
+    println!("сделано {done}, показано поздно {late}, показалось {wrong}, скрыто ходов {missed}");
+    assert!(done > 30 && late <= 2 && wrong <= 2);
+    assert_eq!(host.hosting().repairs(), 0);
 }
 
 /// Связь замолчала на долю секунды. Котика, который побежал потом, это уже не дёргает.
@@ -609,12 +714,12 @@ fn a_hiccup_does_not_throw_a_running_cat_back() {
             },
             ..Input::default()
         };
-        let mut last = shown(&friend).x();
+        let mut last = shown_cat(&mut friend).x();
         for step in 0..640 {
             host.step(Input::default(), Vec::new());
             friend.step(walk, Vec::new());
             ether.tick();
-            let x = shown(&friend).x();
+            let x = shown_cat(&mut friend).x();
             // Разбежался — и дальше бежит ровно, 168 точек в секунду.
             let is_even = (x - last - 2.8).abs() < 0.01;
             assert!(step < 20 || is_even, "{hush}: шаг {step} на {}", x - last);
@@ -627,12 +732,21 @@ fn a_hiccup_does_not_throw_a_running_cat_back() {
 /// почти так же, как в одиночной игре, а остальной мир на его экране не замирает.
 #[test]
 fn a_weak_link_jerks_neither_the_cat_nor_the_world() {
-    const MINUTE: u32 = 60 * 60;
-    let ether = Ether::new(Air {
+    run_about(Air {
         delay: 3,
         jitter: 6,
         loss: 5,
     });
+}
+
+/// То же за туннелем: связь ровная, но мир отстаёт на треть секунды.
+#[test]
+fn a_far_world_jerks_neither_the_cat_nor_itself() {
+    run_about(TUNNEL);
+}
+
+fn run_about(air: Air) {
+    let ether = Ether::new(air);
     let mut host = Seat::host(ether.wire(1));
     let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
     runway(host.world());
@@ -666,8 +780,16 @@ fn a_weak_link_jerks_neither_the_cat_nor_the_world() {
         friend.step(input, Vec::new());
         ether.tick();
         still += u32::from(friend.turns == before);
-        alone.hero = alone.foresee([&input]).hero;
-        let (seen, true_place) = (shown(&friend), alone.hero.position);
+        let mut foresight = Foresight::default();
+        let pending = Pending {
+            input,
+            ..Pending::default()
+        };
+        foresight.show(&mut alone, [&pending]);
+        let hero = alone.hero;
+        foresight.recall(&mut alone);
+        alone.hero = hero;
+        let (seen, true_place) = (shown_cat(&mut friend), hero.position);
         let now = Vec2::new(seen.x() - true_place.x(), seen.y() - true_place.y());
         let jerk = now.distance_to(shift);
         if jerk > 1. {
@@ -733,7 +855,7 @@ fn a_friend_leaves_and_comes_back_to_his_things() {
     ether.cut(2, true);
     idle(&ether, &mut [&mut host, &mut friend], 400);
     assert!(matches!(friend.status(), Status::Waiting(gone) if gone > 6.));
-    assert!(friend.link.ahead().count() <= 30);
+    assert!(steps_ahead(&friend) <= 45);
     idle(&ether, &mut [&mut host, &mut friend], 300);
     assert_eq!(friend.status(), Status::Over(End::Silent));
     assert_eq!(host.world().players(), 1);
