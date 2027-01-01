@@ -424,7 +424,8 @@ fn the_knock_comes_to_whatever_land_the_game_started_in() {
     }
 }
 
-/// В Godot в чужом краю молчат. Молчим и мы, если котик дома уже был или спит глубоко в шахте.
+/// В Godot в чужом краю молчат. Молчим и мы, если котик дома уже был или спит глубоко в шахте. Здороваются только те, кто
+/// живёт у лагеря, и о стуке — ни слова.
 #[test]
 fn another_land_is_quiet_when_the_story_lives_elsewhere() {
     let quiet: [fn(&mut Evening); 3] = [
@@ -436,6 +437,11 @@ fn another_land_is_quiet_when_the_story_lives_elsewhere() {
         let mut evening = Evening::in_land(Biome::Bones);
         prepare(&mut evening);
         evening.next_evening();
+        let pair = evening
+            .world
+            .lodgers()
+            .map_or("домика нет", |pair| pair.names[0]);
+        evening.said.retain(|line| !line.contains(pair));
         assert!(evening.heard.is_empty() && evening.said.is_empty());
         assert_eq!(evening.world.knock.stage, Stage::Quiet);
     }

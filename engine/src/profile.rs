@@ -16,6 +16,7 @@ use crate::{
     dna::{self, Patch},
     echo::song::Song,
     godot::{ConfigFile, Variant},
+    keeper::Charter,
     keymap::Keymap,
     passport::Passport,
     scheme::{self, Scheme},
@@ -32,9 +33,16 @@ pub const DEFAULT_NICK: &str = "Игрок";
 const DEFAULT_PORT: u16 = 24642;
 const RECENT_IPS_MAX: usize = 8;
 
+/// Номер профиля из файла. Игра на Godot брала для него все 64 случайных бита, и у половины её игроков он меньше нуля. А
+/// здесь номер меньше нуля значит «никто», и сервер такого гостя не впустит. Поэтому знак отбрасывают все, кто читает
+/// номер: и профиль, и мир, где котик уже играл, — и друг друга они по-прежнему узнают.
+pub fn plain_uid(saved: i64) -> i64 {
+    saved & i64::MAX
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Profile {
-    /// Случайный номер игрока. Ноль — его ещё нет, нужно создать и записать.
+    /// Случайный номер игрока, не меньше нуля ([`plain_uid`]). Ноль — его ещё нет, нужно создать и записать.
     pub uid: i64,
     /// Тайна профиля для игры по сети: по ней хозяин мира узнаёт, что котик с этим номером — наш. Номер видят
     /// все, а тайну никто. Ноль — её ещё нет. У версии на Godot её нет вовсе.
@@ -245,7 +253,11 @@ impl Profile {
             let list = config.get(section, key).and_then(Variant::as_dictionary);
             let list = list.map_or(&[][..], |list| &list.0).iter();
             let known = list.filter_map(|(uid, nick)| match (uid, nick) {
-                (Variant::Int(uid), Variant::String(nick)) => Some((*uid, nick.clone())),
+                // Не слушать можно и соседа мира, а его номер и должен быть меньше нуля.
+                (&Variant::Int(uid), Variant::String(nick)) if Charter::is_ear(uid) => {
+                    Some((uid, nick.clone()))
+                }
+                (Variant::Int(uid), Variant::String(nick)) => Some((plain_uid(*uid), nick.clone())),
                 _ => None,
             });
             known.collect::<BTreeMap<_, _>>()
@@ -255,7 +267,7 @@ impl Profile {
             Biome::ALL.into_iter().filter(known).collect::<Lands>()
         };
         Self {
-            uid: int("profile", "uid").unwrap_or(0),
+            uid: plain_uid(int("profile", "uid").unwrap_or(0)),
             secret: int("profile", "secret").unwrap_or(0),
             nick: text("profile", "nick").map(|nick| nick.trim_matches(|c| c <= ' ').to_owned()),
             look: if cats.unwrap_or(0) != 0 {

@@ -17,6 +17,7 @@ use crate::{
     catalog::balance::QUIET_NIGHTS,
     chat::Mode,
     godot::{Dictionary, Variant},
+    profile::plain_uid,
     skills::Perks,
 };
 use alloc::vec::Vec;
@@ -33,6 +34,18 @@ const STAYS: f64 = 30.0;
 fn rows(players: Option<&Variant>) -> &[(Variant, Variant)] {
     let players = players.and_then(Variant::as_dictionary);
     players.map_or(&[], |players| &players.0)
+}
+
+/// Котики ждут своих игроков под теми номерами, какие у профилей теперь, а не под какими их записала игра на Godot.
+pub(super) fn plain_uids(tree: &mut Variant) {
+    let Some(Variant::Dictionary(players)) = tree.get_mut(PLAYERS) else {
+        return;
+    };
+    for (key, _) in &mut players.0 {
+        if let Variant::Int(uid) = key {
+            *uid = plain_uid(*uid);
+        }
+    }
 }
 
 impl GameWorld {

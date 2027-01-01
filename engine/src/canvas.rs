@@ -172,7 +172,9 @@ impl Draw {
             Self::Rect(rect, _) | Self::Glow(rect, _) | Self::Picture { to: rect, .. } => {
                 let corner = |x, y| place(Vec2 { x, y });
                 let (from, to) = (corner(rect.x, rect.y), corner(rect.right(), rect.bottom()));
-                *rect = Rect::new(from.x, from.y, to.x - from.x, to.y - from.y);
+                // В зеркале правый край становится левым.
+                let (x, y) = (from.x.min(to.x), from.y.min(to.y));
+                *rect = Rect::new(x, y, (to.x - from.x).abs(), (to.y - from.y).abs());
             }
             Self::Line {
                 from, to, width, ..
@@ -408,6 +410,20 @@ impl Canvas {
         }
     }
 
+    /// Нарисовать что-то вокруг начала координат зеркально: что было справа, окажется слева. Картинки останутся как есть,
+    /// на другое место встанет только их рамка.
+    pub fn mirrored(&mut self, draw: impl FnOnce(&mut Self)) {
+        let (origin, first) = (self.origin, self.list.len());
+        draw(self);
+        let place = |point: Vec2| Vec2 {
+            x: 2.0 * origin.x - point.x,
+            ..point
+        };
+        for draw in &mut self.list[first..] {
+            draw.carry(place, 1.0);
+        }
+    }
+
     /// Нарисовать что-то бледнее: единица — как есть, ноль — не видно совсем (`modulate.a`).
     pub fn faded(&mut self, share: f64, draw: impl FnOnce(&mut Self)) {
         let first = self.list.len();
@@ -555,6 +571,28 @@ impl Canvas {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// В зеркале фигуры меняются сторонами, а два зеркала возвращают всё на место.
+    #[test]
+    fn a_mirror_swaps_the_sides() {
+        let draw = |canvas: &mut Canvas| {
+            canvas.rect(Rect::new(2., -4., 6., 3.), Rgba::WHITE);
+            canvas.stroke(Vec2::new(1., 1.), Vec2::new(9., 5.), 2., Rgba::WHITE);
+            canvas.disk(Vec2::new(-3., 0.), 2., Rgba::WHITE);
+        };
+        let at = Vec2::new(100., 50.);
+        let (mut plain, mut once, mut twice) = Default::default();
+        let canvases: [&mut Canvas; 3] = [&mut plain, &mut once, &mut twice];
+        for canvas in canvases {
+            canvas.move_to(at);
+        }
+        draw(&mut plain);
+        once.mirrored(draw);
+        twice.mirrored(|canvas| canvas.mirrored(draw));
+        assert_eq!(plain.list, twice.list);
+        assert_eq!(once.list[0].bounds(), Rect::new(92., 46., 6., 3.));
+        assert_eq!(once.list[2].bounds(), Rect::new(101., 48., 4., 4.));
+    }
 
     /// Фигуры как попало: и крошечные, и во весь кадр, и вырожденные в точку.
     #[test]

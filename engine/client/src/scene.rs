@@ -45,6 +45,7 @@ mod knock;
 mod letters;
 mod light;
 mod links;
+mod lodge;
 mod lore_words;
 mod lumin;
 mod minimap;
@@ -69,7 +70,6 @@ mod seven;
 mod show;
 mod sight;
 mod ski;
-mod snow_post;
 mod story;
 mod street;
 mod stretch;
@@ -103,7 +103,7 @@ use bag::{
     NeuronPanel, Pause, Postcard, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel,
     Shelf, Station, Storybook, Surprise, Whom, Window,
 };
-pub(crate) use bag::{Parcel, Wish};
+pub(crate) use bag::{Parcel, Photo, Sending, Wish, SEND, WRITES};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;

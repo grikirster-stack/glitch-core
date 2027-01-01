@@ -115,8 +115,8 @@ pub enum Deed {
     Paw,
     /// Поговорить с радистами у антенны.
     Aerial,
-    /// Поговорить с Ивой и Тишей у почты Снега.
-    Post,
+    /// Поговорить с хозяевами домика у лагеря.
+    Lodge,
     /// Бросить открытку в почтовый ящик.
     Postbox,
     /// Подружиться с котёнком звезды, угостить его, спеть ему имя.
@@ -518,9 +518,9 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Aerial);
             Some(Target { cell, deed })
         };
-        let post = || {
-            let (x, y) = cell_of(self.post_at_hand()?);
-            let (cell, deed) = (Cell { x, y }, Deed::Post);
+        let lodge = || {
+            let (x, y) = cell_of(self.lodger_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Lodge);
             Some(Target { cell, deed })
         };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
@@ -536,7 +536,7 @@ impl GameWorld {
             .or(pal)
             .or_else(clues)
             .or_else(aerial)
-            .or_else(post)
+            .or_else(lodge)
             .or_else(ripe)
             .or_else(grave)
             .or_else(fountain)
@@ -893,7 +893,7 @@ impl GameWorld {
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
-            Some(Deed::Post) => Some((self.post_at_hand()?, BOX)),
+            Some(Deed::Lodge) => Some((self.lodger_at_hand()?, BOX)),
             Some(Deed::Postbox) => Some((self.postbox_at_hand()?, BOX)),
             Some(Deed::Clues) => Some((self.clues_at_hand()?, CORK)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
@@ -1024,10 +1024,10 @@ impl GameWorld {
                 }
                 return None;
             }
-            (Deed::Post, _) => {
+            (Deed::Lodge, _) => {
                 key.used = true;
                 if fresh {
-                    self.ask_post();
+                    self.ask_lodgers();
                 }
                 return None;
             }

@@ -12,6 +12,7 @@ use super::{
     Area, Scene,
 };
 use crate::{
+    leaflet::{INK, LEAF, PALE, RIM},
     render::Canvas,
     scene::echo::NOTES,
     screen::{Device, STAGE},
@@ -39,11 +40,6 @@ const STOP: &str = "Остановить";
 const COPIED: &str = "Песня скопирована. Вставь её в чат другу или в папку: Ctrl+V";
 const MUTED: &str = "Звук выключен. Включить его можно на паузе";
 
-/// Бумага и чернила.
-pub(super) const LEAF: u32 = 0xf6e9c8;
-pub(super) const RIM: u32 = 0xa08c78;
-pub(super) const INK: u32 = 0x33242e;
-pub(super) const PALE: u32 = 0x8a7565;
 /// Поля листа, высота ключа внизу и место под кружок рядом со слогом.
 const MARGIN: (i32, i32) = (10, 6);
 const KEY: i32 = 46;

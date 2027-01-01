@@ -1,4 +1,4 @@
-//! Кисть рисунков кампании: точки парами чисел, как в играх на Godot, и общие цвета.
+//! Кисть рисунков кампании и домиков у лагеря: точки парами чисел, как в играх на Godot, и общие цвета.
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -27,7 +27,7 @@ fn area((x, y, wide, tall): (f64, f64, f64, f64)) -> Rect {
     Rect::new(x as f32, y as f32, wide as f32, tall as f32)
 }
 
-pub(super) struct Pen<'a>(pub &'a mut Canvas);
+pub(crate) struct Pen<'a>(pub &'a mut Canvas);
 
 impl Pen<'_> {
     /// Левый верхний угол, ширина и высота.

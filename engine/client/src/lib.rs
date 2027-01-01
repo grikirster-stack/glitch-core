@@ -12,6 +12,7 @@ mod gamepad;
 mod hearth;
 mod keep;
 mod keys;
+mod leaflet;
 mod meter;
 pub mod narrator;
 mod pad;

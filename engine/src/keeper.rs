@@ -467,6 +467,11 @@ impl Charter {
         -1 - i64::from(hash::text(&self.name))
     }
 
+    /// Номер соседа мира ([`Charter::ear`]), а не котика.
+    pub(crate) fn is_ear(uid: i64) -> bool {
+        (-1 - i64::from(u32::MAX)..0).contains(&uid)
+    }
+
     /// Держит ли он эту постройку.
     pub(crate) fn holds(&self, name: &str) -> bool {
         self.keeps.is_empty() || self.keeps.iter().any(|kept| kept == name)

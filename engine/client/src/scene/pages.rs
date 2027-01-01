@@ -56,19 +56,19 @@ impl Scene {
             place.contains(at.x, at.y)
         };
         let is_radist = || self.radist_bubble(frame).is_some_and(is_on);
-        let is_postman = || self.post_bubble(frame).is_some_and(is_on);
+        let is_lodger = || self.lodge_bubble(frame).is_some_and(is_on);
         let is_pal = || self.pal_bubble(frame).is_some_and(is_on);
         let is_guest = || self.guest_bubble(frame).is_some_and(is_on);
         // Сказку на ночь листают у котёнка, какая бы звезда ни говорила.
         let is_tale = || self.tale_bubble(frame).is_some_and(is_on);
         let is_host = || self.host_bubble(frame).is_some_and(is_on) || is_tale();
         let radist = world.aerial_at_hand().filter(|_| is_radist());
-        let postman = || world.post_at_hand().filter(|_| is_postman());
+        let lodger = || world.lodger_at_hand().filter(|_| is_lodger());
         let pal = || world.pal_at_hand().filter(|_| is_pal());
         let guest = || world.guest_at_hand().filter(|_| is_guest());
         let host = || world.host_at_hand().filter(|_| is_host());
         radist
-            .or_else(postman)
+            .or_else(lodger)
             .or_else(pal)
             .or_else(guest)
             .or_else(|| host().map(|(_, at)| at))
@@ -109,7 +109,7 @@ pub(super) mod tests {
         let scene = trip.scene();
         let frame = scene.frame();
         let said = scene.radist_bubble(frame);
-        let said = said.or_else(|| scene.post_bubble(frame));
+        let said = said.or_else(|| scene.lodge_bubble(frame));
         let said = said.or_else(|| scene.pal_bubble(frame));
         let said = said.or_else(|| scene.guest_bubble(frame));
         let said = said.or_else(|| scene.host_bubble(frame));
