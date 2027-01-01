@@ -686,11 +686,23 @@ impl Walk {
         usize::from(song.color != 0) + song.words.len()
     }
 
-    /// Держать E у ядра. Полторы минуты до отправки сигнала проверяет tests/rainbow.rs.
+    /// Показать на ядро и держать E: рядом бывает и дверь чужого домика. Полторы минуты до отправки сигнала проверяет
+    /// tests/rainbow.rs.
     fn signal(&mut self, at: Vec2) {
         self.go_out();
         self.come(at);
-        self.hold(at, 3.1);
+        let hands = Hands {
+            at,
+            ..Hands::default()
+        };
+        let input = Input {
+            hands,
+            touch: true,
+            points: true,
+            ..Input::default()
+        };
+        self.act(input, 3.1);
+        self.play(Input::default());
         assert!(self.world.rainbow.hold.is_some(), "отсчёт пошёл");
         self.world.rainbow.hold = Some(STEP * 0.5);
         self.live(STEP);

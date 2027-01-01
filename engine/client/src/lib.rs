@@ -3041,6 +3041,9 @@ impl App {
             self.lights.put_out();
             return self.advance_menu(elapsed_ms);
         }
+        if let Some(menu) = self.menu.as_mut().filter(|_| self.scene.is_some()) {
+            menu.rest();
+        }
         if self.page.is_some() && self.scene.is_none() {
             self.mind_hearth(elapsed_ms);
             if self.door.is_some() {
