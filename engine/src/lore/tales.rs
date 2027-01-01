@@ -345,6 +345,13 @@ impl Tales {
         (voice.author == voice.double).then(|| voice.say(pages::TWIN))
     }
 
+    /// Она же, когда имя у двойника уже есть.
+    pub fn letter_thanks(&self, land: u8, name: &str) -> Option<String> {
+        let voice = self.letter_voice(land, land + 1);
+        let thanks = || voice.say(pages::TWIN_NAMED).replace("{двойник}", name);
+        (voice.author == voice.double).then(thanks)
+    }
+
     /// Кто здесь побывал и оставил письмо.
     pub fn letter_hint(&self, land: u8) -> String {
         self.letter_voice(land, land).say(pages::HINT)

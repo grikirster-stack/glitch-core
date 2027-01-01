@@ -6,7 +6,8 @@
 //! повторяет за гостем. Унести отсюда ничего нельзя: имя — не сила. И бояться тут некого: снов у котёнка ещё не было.
 //!
 //! Имена есть у всех — и к следующему возвращению котёнок рисует что-то сам ([`own`]), а друзья со звёзд слетают сюда на дачу
-//! ([`homes`]). Построена первая — и в новом мире бывает вечер ([`evening`]), а вечером — сказка на ночь ([`bedtime`]).
+//! ([`homes`]). Построена первая — и в новом мире бывает вечер ([`evening`]), а вечером — сказка на ночь ([`bedtime`]). Уснул
+//! под неё котёнок — и на поляну выходит двойник: он ждёт, когда ему дадут имя ([`twin`]).
 //!
 //! Рисунки мест, кубики и слова — в [`crate::cradle`], земля — в `worldgen::cradle`. На Godot этого мира нет.
 
@@ -14,6 +15,7 @@ mod bedtime;
 mod evening;
 mod homes;
 mod own;
+mod twin;
 
 use super::{GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
@@ -44,6 +46,8 @@ use bedtime::Bedtime;
 use evening::Evening;
 pub use evening::Hour;
 use homes::Homes;
+use twin::Twin;
+pub use twin::TwinShow;
 
 /// Где стоят семеро, по порядку гаммы, и котёнок: клеток от середины поляны, а на ней самой — грядка.
 const SEATS: [f64; 7] = [-18.5, -14.5, -10.5, 5.5, 9.0, 12.5, 16.0];
@@ -69,13 +73,15 @@ pub const RING: f64 = 0.9;
 /// На столько точек в стороне от камня отзывается место, у которого такое имя уже есть: дальше его не расслышать.
 const CALLS: f64 = 330.0;
 
-/// С кем тут говорят: один из семёрки по порядку гаммы, котёнок, цветок из семечка или друг со звезды — по порядку дач.
+/// С кем тут говорят: один из семёрки по порядку гаммы, котёнок, цветок из семечка, друг со звезды — по порядку дач — или
+/// двойник.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Host {
     Seat(u8),
     Kitten,
     Flower,
     Friend(u8),
+    Twin,
 }
 
 impl Host {
@@ -89,6 +95,7 @@ impl Host {
             Self::Seat(seat) => seat.into(),
             Self::Kitten | Self::Flower => SEATS.len(),
             Self::Friend(friend) => SEATS.len() + 1 + usize::from(friend),
+            Self::Twin => SEATS.len() + 1 + ROUND,
         }
     }
 }
@@ -123,6 +130,7 @@ pub struct Cradle {
     homes: Homes,
     evening: Evening,
     bedtime: Bedtime,
+    twin: Twin,
     /// Часы рисунка.
     pub time: f64,
     /// Кто говорит, что и сколько секунд.
@@ -150,10 +158,11 @@ impl Cradle {
             homes: Homes::default(),
             evening: Evening::default(),
             bedtime: Bedtime::default(),
+            twin: Twin::default(),
             time: 0.0,
             speech: None,
             age: 0.0,
-            asked: [0].repeat(SEATS.len() + 1 + ROUND),
+            asked: [0].repeat(SEATS.len() + 2 + ROUND),
             rings: Vec::new(),
             reading: None,
             growth: None,
@@ -181,6 +190,7 @@ impl Cradle {
             homes: Homes::read(file),
             evening: Evening::read(file),
             bedtime: Bedtime::read(file),
+            twin: Twin::read(file),
             is_new: false,
             ..Self::new(places)
         };
@@ -214,6 +224,7 @@ impl Cradle {
         self.homes.save(&mut file);
         self.evening.save(&mut file);
         self.bedtime.save(&mut file);
+        self.twin.save(&mut file);
         file
     }
 
@@ -424,27 +435,43 @@ impl GameWorld {
             return center((x, y)).offset(0.0, TILE * 0.5);
         }
         let Cell { x, y } = self.land.camp;
+        let bed = center((x, y)).offset(0.0, TILE * 0.5);
         let aside = match who {
             Host::Seat(seat) => SEATS[usize::from(seat) % SEATS.len()],
             Host::Kitten => KITTEN,
             Host::Flower => 0.0,
             Host::Friend(friend) => return self.friend_place(friend),
+            Host::Twin => {
+                let x = self.cradle.as_ref().and_then(Cradle::twin_x);
+                return Vec2::new(x.unwrap_or(bed.x()), bed.y());
+            }
         };
-        center((x, y)).offset(aside * TILE, TILE * 0.5)
+        bed.offset(aside * TILE, 0.0)
     }
 
     /// Кто из них под рукой: ближайший.
     fn host_near(&self) -> Option<(Host, Vec2)> {
-        let friends = self.cradle.as_ref()?.homes().len() as u8;
+        let cradle = self.cradle.as_ref()?;
+        let friends = cradle.homes().len() as u8;
         if self.hero.indoors {
             return None;
         }
         let hero = self.hero.position;
         let hosts = Host::cats().chain([Host::Flower]);
         let hosts = hosts.chain((0..friends).map(Host::Friend));
+        let hosts = hosts.chain(cradle.is_twin_open().then_some(Host::Twin));
         let hosts = hosts.map(|who| (who, self.host_place(who).offset(0.0, -8.0)));
         let near = hosts.filter(|(_, at)| hero.distance_to(*at) < TALK);
-        near.min_by(|(_, a), (_, b)| hero.distance_to(*a).total_cmp(&hero.distance_to(*b)))
+        // Двойник ждёт имени — цветок и соседи рядом подождут.
+        let is_first = cradle.is_twin_first();
+        let rank = |(who, at): &(Host, Vec2)| {
+            let waits = !is_first || *who != Host::Twin;
+            (waits, hero.distance_to(*at))
+        };
+        near.min_by(|a, b| {
+            let [a, b] = [a, b].map(rank);
+            a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+        })
     }
 
     /// До кого на поляне достаёт клавиша E: кто это и середина его тела.
@@ -475,9 +502,13 @@ impl GameWorld {
         let line = match who {
             Host::Seat(seat) => self.seat_line(seat.into()),
             Host::Kitten if self.ask_tale() => return,
-            Host::Kitten => self.wake_kitten().unwrap_or_else(|| self.kitten_line()),
+            Host::Kitten => self
+                .mumble()
+                .or_else(|| self.wake_kitten())
+                .unwrap_or_else(|| self.kitten_line()),
             Host::Flower => return self.wake_flower(at),
             Host::Friend(friend) => self.friend_line(friend),
+            Host::Twin => self.twin_line(),
         };
         if let Some(cradle) = &mut self.cradle {
             cradle.say(who, line);
@@ -485,6 +516,7 @@ impl GameWorld {
         let pitch = match who {
             Host::Kitten => 1.35..=1.5,
             Host::Friend(_) => 1.5..=1.7,
+            Host::Twin => 0.85..=0.95,
             _ => 0.95..=1.15,
         };
         self.hear_from(at, Sound::CatMeow, -12.0, pitch);
@@ -672,6 +704,7 @@ impl GameWorld {
         self.tend_homes();
         self.tend_evening();
         self.tend_bedtime();
+        self.tend_twin();
     }
 
     /// Что стоит на камне островка, слева направо.
@@ -719,6 +752,9 @@ impl GameWorld {
     }
 
     fn name_isle(&mut self, i: usize, sung: &[u8]) {
+        if self.is_twin_name(sung) {
+            return self.answer_for_twin();
+        }
         let (Some(notes), Some(cradle)) = (read_name(sung), &mut self.cradle) else {
             return;
         };

@@ -104,6 +104,8 @@ fn the_flower_sings_and_the_first_evening_comes() {
     let wish = trip.homes()[0].temper.good_night();
     assert_eq!(trip.speech(), Some((friend, wish.into())));
     assert_eq!(trip.card(), Some(("Попроси у котёнка сказку".into(), 0)));
+    // У двойника имя уже есть, и во сне к котёнку никто не придёт.
+    assert!(trip.world.echo.song.name_twin(&[SCALE[6], SCALE[6]]));
     trip.ask_tale();
     trip.hear_out();
     assert!(trip.card().is_none(), "вечер уже был");

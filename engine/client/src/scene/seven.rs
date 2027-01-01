@@ -102,6 +102,11 @@ impl Scene {
         if let Some(name) = field(line, "Я — {name}!", "{name}") {
             return lang.fill("Я — {name}!", &[("name", lang.text(name))]);
         }
+        // Двойник, у которого теперь есть своё имя.
+        if let Some(name) = field(line, "А я — {name}!", "{name}") {
+            let name = lang.song(name).unwrap_or_else(|| name.into());
+            return lang.fill("А я — {name}!", &[("name", &name)]);
+        }
         if let Some(name) = line
             .strip_prefix('…')
             .and_then(|name| name.strip_suffix('…'))

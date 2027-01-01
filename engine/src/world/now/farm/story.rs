@@ -69,6 +69,7 @@ const SHOWN: &str = "Рамка показывает место: оттуда л
 const GROWS: &str = "Луч горелки растит росток света";
 const KEEP: &str = "Возьми их с собой: в другом краю, у озера, их кто-то ждёт";
 const LULLABY: &str = "Котёнок ждёт вечера: попроси там цветок спеть на ночь";
+const DREAM: &str = "Котёнку снится кто-то без имени. Вечером попроси у него сказку";
 
 /// К какой части истории ведёт шаг. Счёт [зовов](Tale) у каждой свой: на «ответь» не уйдут зовы к подарку и
 /// ростку.
@@ -241,13 +242,20 @@ impl GameWorld {
         song.homes > 0 && song.promise == Promise::Unsaid
     }
 
+    /// Вечера там уже бывают, котёнку из дома постучали, а у двойника всё ещё нет имени.
+    fn awaits_name(&self) -> bool {
+        let song = &self.echo.song;
+        song.promise == Promise::Kept && song.twin.is_empty()
+    }
+
     /// Семечко растёт, и в новый мир уже можно прилететь, а котик там ещё не был. Или был, но туда собирается друг со звезды,
-    /// у которого там нет дачи, или там ждут первого вечера. Курс выбран — груз и заправку дальше ведут обычные карточки
-    /// котолёта.
+    /// у которого там нет дачи, или там ждут первого вечера, или двойник ждёт имени. Курс выбран — груз и заправку дальше ведут
+    /// обычные карточки котолёта.
     fn cradle_step(&self) -> Option<Step> {
         let song = &self.echo.song;
         let (friend, has_evening) = (self.awaited_friend(), self.awaits_evening());
-        let is_news = !song.visited || friend.is_some() || has_evening;
+        let has_dream = self.awaits_name();
+        let is_news = !song.visited || friend.is_some() || has_evening || has_dream;
         let can_go = self.can_fly(Port::Cradle) && self.course() != Some(Port::Cradle);
         if !is_news || !can_go || self.is_loaded() {
             return None;
@@ -257,6 +265,8 @@ impl GameWorld {
         let Some(name) = friend.filter(|_| song.visited) else {
             if has_evening {
                 return Some(step(150, LULLABY.into()).titled(NEW_WORLD));
+            } else if has_dream {
+                return Some(step(160, DREAM.into()).titled(NEW_WORLD));
             }
             let detail = "Найди там новый мир и жми «Летим туда!»: в нём вырос твой цветок";
             return Some(step(140, detail.into()).titled(MEETING));

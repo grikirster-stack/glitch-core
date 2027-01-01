@@ -122,6 +122,11 @@ impl GameWorld {
         crate::lore::letter_author(SEATS[usize::from(seat)] as u8 - 1)
     }
 
+    /// У кого из семёрки завёлся двойник: его место в гамме.
+    pub(in crate::world) fn twin_seat(&self) -> Option<u8> {
+        (0..7).find(|&seat| self.letter_writer(seat) == self.land.lore.impostor)
+    }
+
     fn call_sign(&self, seat: u8) -> &'static str {
         self.land.lore.crew[self.letter_writer(seat)].callsign
     }
@@ -133,8 +138,7 @@ impl GameWorld {
         let all = self.full_answer();
         let voices = all & ALL;
         let invite = voices != 0 && all & !self.rainbow.heard != 0;
-        let twin = (0..7)
-            .find(|&k| voices >> k & 1 == 1 && self.letter_writer(k) == self.land.lore.impostor);
+        let twin = self.twin_seat().filter(|&k| voices >> k & 1 == 1);
         let tune = if all & SANG != 0 {
             self.echo.song.tune(self.echo.song.color)
         } else {
@@ -146,13 +150,9 @@ impl GameWorld {
             // Брошенные звёздочки гаснут вместе с ночными делами.
             self.stars.retain(|star| star.golden);
         }
-        self.rainbow.concert = Some(Concert::new(
-            center((cell.x, cell.y)),
-            voices,
-            tune,
-            twin,
-            invite,
-        ));
+        let mut show = Concert::new(center((cell.x, cell.y)), voices, tune, twin, invite);
+        show.twin = self.echo.song.twin.first().copied().unwrap_or(0);
+        self.rainbow.concert = Some(show);
         self.rainbow.heard |= all;
         if self.rainbow.sends == 1 {
             self.recite_all("Зелёнчик: Бип! Я понял, что передать: «Я здесь, отзовись!»");
@@ -271,13 +271,19 @@ impl GameWorld {
                 }
                 let twin = matches!(beat, Twin(_));
                 let name = self.call_sign(k);
-                let words = if twin {
-                    format!("…{name}…")
-                } else {
-                    format!("Я — {name}!")
+                // Своего имени у двойника не было, и он повторял чужое. Дали — отзывается сам и своим голосом.
+                let own = self.echo.song.twin_title();
+                let own = own.filter(|_| twin && show.twin != 0);
+                let words = match &own {
+                    Some(own) => crate::cradle::twin::answers(own),
+                    None if twin => format!("…{name}…"),
+                    None => format!("Я — {name}!"),
                 };
                 show.say(words, 1.6, Some(k));
-                let mask = SCALE[usize::from(k)];
+                let mask = match own {
+                    Some(_) => show.twin,
+                    None => SCALE[usize::from(k)],
+                };
                 if !twin {
                     if self.rainbow.choir_light.is_none() {
                         self.light_choir(show.at, 1.1);
@@ -287,7 +293,7 @@ impl GameWorld {
                 self.hear_seven(
                     show.at + show.seat(k, false),
                     Sound::KnockDing,
-                    if twin { -13. } else { -2. },
+                    if twin && show.twin == 0 { -13. } else { -2. },
                     BELL_DO * pitch(mask),
                 );
             }

@@ -14,6 +14,7 @@ use mur_glitch_core::{
     cradle::toy,
     echo::song::{Promise, Shape, SCALE},
     godot::Variant,
+    hero::Keys,
     inventory::Stack,
     legacy_save::LegacySave,
     lore::{Page, PARTS},
@@ -474,8 +475,11 @@ impl Walk {
             "Попроси у котёнка сказку" => {
                 self.come(at);
                 self.press(at);
-                self.live(1.);
+                self.hear_the_tale();
             }
+            "Кто там, в темноте?" => self.chase(at),
+            "Отвернись от него" => self.turn_from(at),
+            "Придумай двойнику имя" => self.name_twin(at, card.have as usize),
             "Постучи котёнку" => {
                 self.knock_back(at);
                 self.live(12.);
@@ -1055,6 +1059,8 @@ impl Walk {
             !homes.is_empty(),
             "вечер приходит с первой дачей"
         );
+        let is_named = self.world.echo.song.twin_title().is_some();
+        assert_eq!(is_named, is_evening, "а с ним и тот, кто ждал имени");
         // Во вселенной посадка случается, пока котика ещё несут, и здесь её не видно.
         let steps = [StoryStep::CradleName, StoryStep::CradleVisit];
         let steps = &steps[..2 - usize::from(self.world.is_universe)];
@@ -1067,6 +1073,71 @@ impl Walk {
         }
         let is_kept = self.world.echo.song.promise == Promise::Kept;
         assert_eq!(is_kept, is_evening, "после первого вечера отзывается он");
+    }
+
+    /// Дослушать сказку. Котёнок после неё засыпает, а на поляну выходит его самый старый сон.
+    fn hear_the_tale(&mut self) {
+        for _ in 0..240 {
+            self.live(0.5);
+            let cradle = self.world.cradle.as_ref().unwrap();
+            if cradle.is_kitten_asleep() {
+                return self.live(6.);
+            }
+        }
+        panic!("котёнок не уснул");
+    }
+
+    /// Идти в эту сторону или в обратную.
+    fn walk(&mut self, at: Vec2, is_away: bool, seconds: f64) {
+        let is_right = (at.x() > self.world.hero.position.x()) != is_away;
+        let keys = Keys {
+            right: is_right,
+            left: !is_right,
+            ..Keys::default()
+        };
+        let input = Input {
+            keys,
+            ..Input::default()
+        };
+        self.act(input, seconds);
+    }
+
+    /// Бежать к двойнику: он пугается и прячется, а карточка подсказывает, как быть.
+    fn chase(&mut self, at: Vec2) {
+        for _ in 0..60 {
+            self.walk(at, false, 0.1);
+            if !self.world.cradle.as_ref().unwrap().twin_hides() {
+                return;
+            } else if self.world.cradle.as_ref().unwrap().twin_is_shy() {
+                return self.live(2.);
+            }
+        }
+    }
+
+    /// Отвернулся — и двойник подходит сам.
+    fn turn_from(&mut self, at: Vec2) {
+        self.walk(at, true, 2. * STEP);
+        for _ in 0..30 {
+            if !self.world.cradle.as_ref().unwrap().twin_hides() {
+                return;
+            }
+            self.live(0.5);
+        }
+    }
+
+    /// Дать двойнику следующий слог имени, которого ни у кого тут нет.
+    fn name_twin(&mut self, at: Vec2, given: usize) {
+        let places = self.world.cradle.as_ref().unwrap().places();
+        let pairs = (0..7).flat_map(|first| (2..7).map(move |second| [first, second]));
+        let mut free = pairs.filter(|pair| {
+            let sung = pair.map(|seat| SCALE[seat]);
+            !places.iter().any(|place| place.notes == sung)
+        });
+        let pair = free.next().unwrap();
+        self.come(at);
+        self.take(toy(pair[given]));
+        self.press(at);
+        self.live(1.);
     }
 
     /// Вся история началась со стука снизу. Дома стемнело — и теперь стучит котик, а отзывается котёнок.

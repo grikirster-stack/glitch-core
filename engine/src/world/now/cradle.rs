@@ -1,6 +1,6 @@
 //! Карточка в новом мире котёнка (docs/adr/0039-answer-me.md, глава 5): взять гостинцы, поздороваться с семёркой, дать
-//! имена местам, построить дачу другу со звезды, позвать вечер и послушать сказку. Дальше котик сам решает, что строить, и
-//! карточка молчит.
+//! имена местам, построить дачу другу со звезды, позвать вечер, послушать сказку и дать имя двойнику. Дальше котик сам решает,
+//! что строить, и карточка молчит.
 
 use super::{middle, Card};
 use crate::{
@@ -8,7 +8,7 @@ use crate::{
     cradle::{toy, voice, words::namesake},
     echo::song::{step_of, SCALE},
     math::Vec2,
-    world::{GameWorld, Host},
+    world::{CradleHour, GameWorld, Host},
     worldgen::Cell,
 };
 use alloc::{format, vec::Vec};
@@ -19,6 +19,10 @@ const HOUSE: &str = "Построй другу дачу";
 const EVENING: &str = "Попроси цветок спеть на ночь";
 const WINDOW: &str = "Загляни к соседу на огонёк";
 const TALE: &str = "Попроси у котёнка сказку";
+const WHO: &str = "Кто там, в темноте?";
+const TURN: &str = "Отвернись от него";
+const NAME: &str = "Придумай двойнику имя";
+const TWINS: &str = "Так уже зовут двойника";
 /// Столько секунд друг радуется новой даче, и к цветку ещё не зовут.
 const JOY: f64 = 8.0;
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
@@ -40,7 +44,9 @@ impl GameWorld {
         // Котёнок ждёт у рисунка, а кубиков на имя уже хватает: остальные подождут.
         let is_ready = SCALE.len() - self.shy_hosts().len() >= 2;
         let drawing = self.kitten_isle().filter(|_| is_ready);
-        let card = drawing.and_then(|_| self.isle_card());
+        // Двойник выходит ненадолго, а всё остальное дождётся и утра.
+        let card = self.twin_card();
+        let card = card.or_else(|| drawing.and_then(|_| self.isle_card()));
         let card = card.or_else(|| self.presents_card());
         let card = card.or_else(|| self.hosts_card());
         let card = card.or_else(|| self.isle_card());
@@ -51,23 +57,71 @@ impl GameWorld {
         Some(card.titled(TITLE))
     }
 
-    /// Вечер, у соседа уже были, а сказок здесь ещё не рассказывали.
+    /// Вечер, у соседа уже были, а сказок здесь ещё не рассказывали. Или рассказывали, но того, кто ждёт имени, котёнок во сне
+    /// ещё не видел.
     fn tale_card(&self) -> Option<Card> {
         let cradle = self.cradle.as_ref()?;
-        let is_due = cradle.longs_for_tale() && !cradle.is_first_evening();
+        let is_new = cradle.longs_for_tale();
+        let has_dream = cradle.awaits_dream() && self.echo.song.twin.is_empty();
         let at = self.host_place(Host::Kitten).offset(0.0, -11.0);
         let card = Card::new(TALE, toy(0), Some(at));
-        is_due.then(|| card.told("Вечером звёзды рассказывают: у каждой своя строчка"))
+        let how = if is_new {
+            "Вечером звёзды рассказывают: у каждой своя строчка"
+        } else {
+            "Он зевает: одна сказка — и уснёт"
+        };
+        (is_new || has_dream)
+            .then(|| card.told(how))
+            .filter(|_| !cradle.is_first_evening())
     }
 
-    /// Первая дача стоит, а вечера в новом мире ещё не было.
+    /// На поляну вышел двойник. Побежали к нему — прячется, и карточка подсказывает, как быть. Подошёл сам — просит имя.
+    fn twin_card(&self) -> Option<Card> {
+        let cradle = self.cradle.as_ref()?;
+        let feet = self.host_place(Host::Twin);
+        let at = feet.offset(0.0, -11.0);
+        if let Some(given) = cradle.twin_asks() {
+            let held = self.held_voice();
+            let held = held.map(|_| self.bag.selected_stack().item);
+            let mut toys = (0..SCALE.len()).map(toy);
+            // Кубиков ещё нет — сперва за ними, к семёрке.
+            let paw = held.or_else(|| toys.find(|&toy| self.bag.count_of(toy) > 0))?;
+            let card = Card {
+                counter: "Кубики",
+                paw: Some(paw),
+                ..Card::new(NAME, paw, Some(at))
+            };
+            let card = card.told("Возьми в лапу поющий кубик и нажми E рядом с ним");
+            return Some(card.counted(given as u32, 2));
+        } else if !cradle.twin_hides() {
+            return None;
+        }
+        let (text, how) = if cradle.twin_is_shy() {
+            (TURN, "Он боится, когда на него смотрят, и прячется")
+        } else {
+            (WHO, "Кто-то стоит на краю поляны. И он похож на тебя!")
+        };
+        // Рамка — над головой: в темноте она закрыла бы его самого.
+        let at = feet.offset(0.0, -38.0);
+        Some(Card::new(text, Item::NONE, Some(at)).told(how))
+    }
+
+    /// Первая дача стоит, а вечера в новом мире ещё не было. Или был, но двойник, который выходит только в темноте, всё ещё без
+    /// имени.
     fn evening_card(&self) -> Option<Card> {
         let cradle = self.cradle.as_ref()?;
         let is_settled = cradle.homes().iter().all(|home| home.cheer > JOY);
-        let is_due = is_settled && cradle.longs_for_evening() && cradle.next_hour().is_some();
+        let is_day = cradle.next_hour() == Some(CradleHour::Evening);
         let at = self.host_place(Host::Flower).offset(0.0, -22.0);
         let card = Card::new(EVENING, toy(0), Some(at));
-        is_due.then(|| card.told("Котёнок ещё не видел, как в окошках загорается свет"))
+        let card = if cradle.longs_for_evening() {
+            card.told("Котёнок ещё не видел, как в окошках загорается свет")
+        } else if self.echo.song.twin.is_empty() {
+            card.told("Котёнку снится кто-то без имени. Стемнеет — и он придёт")
+        } else {
+            return None;
+        };
+        (is_settled && is_day).then_some(card)
     }
 
     /// Стемнело в первый раз: с поляны окошек не видно, и рамка ведёт к ближнему.
@@ -169,7 +223,7 @@ impl GameWorld {
                 cubes[free] = Some(SCALE[*seat]);
             }
             let sung: Vec<u8> = cubes.into_iter().map_while(|cube| cube).collect();
-            cradle.namesake(&sung).is_none()
+            cradle.namesake(&sung).is_none() && !self.is_twin_name(&sung)
         };
         let toys = (0..SCALE.len()).filter(|&seat| self.bag.count_of(toy(seat)) > 0);
         let held = self.bag.selected_stack().item;
@@ -191,11 +245,15 @@ impl GameWorld {
                 Some(middle(at)),
             )
         };
-        let Some(other) = cradle.namesake(&self.plate(isle)) else {
-            let card = card.told("Залезь по лиане и поставь на камень два поющих кубика");
-            return Some(card.counted(laid.min(2), 2));
+        let plate = self.plate(isle);
+        let why = match cradle.namesake(&plate) {
+            Some(other) => namesake(&cradle.places()[other]),
+            None if self.is_twin_name(&plate) => TWINS.into(),
+            None => {
+                let card = card.told("Залезь по лиане и поставь на камень два поющих кубика");
+                return Some(card.counted(laid.min(2), 2));
+            }
         };
-        let why = namesake(&cradle.places()[other]);
         let (text, how) = match free {
             Some(_) => (
                 "Поставь третий кубик",

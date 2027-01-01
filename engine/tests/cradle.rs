@@ -31,6 +31,8 @@ mod bedtime;
 mod evening;
 #[path = "cradle/homes.rs"]
 mod homes;
+#[path = "cradle/twin.rs"]
+mod twin;
 
 const PLAYER: Player = Player {
     hotbar: 10,
