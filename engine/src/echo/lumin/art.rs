@@ -225,11 +225,7 @@ impl Lumin {
             // Лапки бегут: винтом вокруг лапы, всё шире.
             Quirk::Swift => {
                 let wide = 20.0 + 74.0 * t;
-                let angle = if is_calm {
-                    n * 0.9
-                } else {
-                    4.6 * age + n * 0.9
-                };
+                let angle = 0.3 * n + if is_calm { 0.9 * n } else { 4.6 * age };
                 (wide * sin(angle), up + 9.0 * cos(angle), light)
             }
             // Полно кристаллов: мечутся из стороны в сторону, как блики на гранях.
@@ -301,7 +297,7 @@ impl Lumin {
         }
         canvas.move_to(self.at);
         shine.move_to(self.at);
-        let glow = (0.3 + 0.35 * self.loud() * share) * fades;
+        let glow = (0.2 + 0.25 * self.loud() * share) * fades;
         halo(shine, MIDDLE, 104.0, tint.alpha(glow));
         // Свет бежит от озера в обе стороны и бледнеет с дорогой.
         let way = WAVE * (self.time - CRY.0);
