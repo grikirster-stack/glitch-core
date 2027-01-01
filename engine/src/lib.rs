@@ -96,7 +96,7 @@ pub mod nap;
 pub mod ninja;
 pub mod notes;
 pub mod pixels;
-mod png;
+pub mod png;
 pub mod props;
 pub mod rainbow;
 pub mod reactions;

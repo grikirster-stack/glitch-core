@@ -51,8 +51,9 @@ const DONE: u32 = GOLD;
 const LOCKED: &str = "???";
 /// Звёздочка ответившего автора: на сколько её середина отступает от правого края строки, и луч.
 const STAR: (i32, i32) = (9, 4);
-/// Кнопка нот на странице истории.
+/// Кнопка нот на странице истории и открытки — на странице мира.
 const SONG: &str = "Моя песня";
+const CARD: &str = "Открытка";
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 /// Абзац целиком в одной строке: так страницу читают вслух.
@@ -110,6 +111,8 @@ enum Spot {
     Turn,
     /// Ноты песни, которую складывают имена: кнопка на странице истории.
     Song,
+    /// Открытка для друга: кнопка на странице мира.
+    Card,
     Close,
 }
 
@@ -503,6 +506,12 @@ impl Scene {
         }
     }
 
+    /// Журнал на странице мира.
+    #[cfg(test)]
+    pub(super) fn open_world_page(&mut self) {
+        self.open_shelf(Shelf::World);
+    }
+
     /// Журнал на странице истории.
     pub(in crate::scene) fn open_tale(&mut self) {
         self.shelf = Shelf::Diary;
@@ -721,22 +730,27 @@ impl Scene {
         let Area(_, _, wide, tall) = area;
         let lines = self.journal_leaf(journal, text::fit(wide / plan.big));
         let room = plan.lines(tall);
-        let has_song = self.song_button(journal).is_some();
-        if lines.len() <= room && !has_song {
+        let has_gift = self.gift_button(journal).is_some();
+        if lines.len() <= room && !has_gift {
             return (area, lines, room);
         }
-        // Кнопки «дальше» и «Моя песня» стоят под последней строкой.
+        // Кнопки «дальше», «Моя песня» и «Открытка» стоят под последней строкой.
         (area, lines, plan.lines(tall - plan.turn.1 - 4))
     }
 
-    /// Кнопка нот: слева под страницей истории, если в этом краю есть кого петь.
-    fn song_button(&self, journal: &Journal) -> Option<Area> {
-        let is_tale = (journal.shelf, journal.row) == (Shelf::Diary, Some(TALE));
+    /// Что со страницы можно отправить другу, слева под ней: песню — с истории, если в этом краю есть кого петь, а открытку —
+    /// со страницы мира.
+    fn gift_button(&self, journal: &Journal) -> Option<(Spot, Area)> {
+        let (spot, words, has_list) = match (journal.shelf, journal.row) {
+            (Shelf::Diary, Some(TALE)) if self.has_score() => (Spot::Song, SONG, true),
+            (Shelf::World, _) => (Spot::Card, CARD, false),
+            _ => return None,
+        };
         let plan = self.shelves();
-        let Area(x, y, _, tall) = plan.page(true);
+        let Area(x, y, _, tall) = plan.page(has_list);
         let down = plan.turn.1;
-        let wide = text::width(self.lang.text(SONG), plan.big) + 8 * plan.big;
-        (is_tale && self.has_score()).then(|| Area(x, y + tall - down, wide, down))
+        let wide = text::width(self.lang.text(words), plan.big) + 8 * plan.big;
+        Some((spot, Area(x, y + tall - down, wide, down)))
     }
 
     /// Всё, что можно нажать, и где оно.
@@ -761,7 +775,7 @@ impl Scene {
             let area = Area(x + wide - across, y + tall - down, across, down);
             spots.push((Spot::Turn, area));
         }
-        spots.extend(self.song_button(journal).map(|area| (Spot::Song, area)));
+        spots.extend(self.gift_button(journal));
         spots.push((Spot::Close, plan.close));
         spots
     }
@@ -792,6 +806,7 @@ impl Scene {
             }
             Some(Spot::Schemes) => return self.open_schemes(),
             Some(Spot::Song) => return self.open_score(),
+            Some(Spot::Card) => return self.open_postcard(),
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
                 let (pane, deal) = match journal.shelf {
@@ -1035,6 +1050,7 @@ impl Scene {
                 }
                 Spot::Schemes => Some(plan.schemes(self.lang)),
                 Spot::Song => Some(self.lang.text(SONG)),
+                Spot::Card => Some(self.lang.text(CARD)),
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {

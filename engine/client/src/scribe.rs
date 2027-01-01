@@ -1,7 +1,8 @@
-//! Песня из имён одним файлом: её просят в окне с нотами (`scene/bag/score.rs`) и отправляют другу звуком. Играть в игру для
-//! этого другу не нужно. Пишет её свой поток: целая песня на телефоне складывается секунду-другую, и кадр её не ждёт.
-use crate::{scene::Record, worlds::parcel, App};
-use mur_glitch_core::sound::tune::band::record;
+//! Писарь: складывает в файл то, что игрок отправляет другу из мира, — песню звуком (`scene/bag/score.rs`) и открытку
+//! картинкой (`scene/bag/postcard.rs`). Игра для этого другу не нужна. Пишет он в своём потоке: на телефоне это секунда-другая,
+//! и кадр его не ждёт.
+use crate::{scene::Parcel, worlds::parcel, App};
+use mur_glitch_core::{png, sound::tune::band::record};
 use std::{
     fs,
     io::{self, Write},
@@ -13,7 +14,7 @@ use std::{
 /// Отсчётов в секунде: верх у колокольчиков тихий, и половины обычного хватает.
 const RATE: u32 = 22_050;
 
-/// Писарь, который складывает песню: ответит, где она лежит.
+/// Писарь за делом: ответит, где лежит файл.
 pub(crate) type Scribe = Receiver<io::Result<PathBuf>>;
 
 /// Звук без сжатия, моно, 16 бит: его понимает любая программа.
@@ -37,22 +38,29 @@ fn wave(sound: &[i16]) -> Vec<u8> {
     file
 }
 
-fn write(own: &Path, Record { tune, name }: &Record) -> io::Result<PathBuf> {
-    let path = parcel::place(own, name, "wav")?;
-    fs::File::create(&path)?.write_all(&wave(&record(tune, RATE)))?;
+fn write(own: &Path, what: &Parcel) -> io::Result<PathBuf> {
+    let (name, kind, file) = match what {
+        Parcel::Song { tune, name } => (name, "wav", wave(&record(tune, RATE))),
+        Parcel::Card { photo, name } => {
+            let file = png::photo(&photo.dots, photo.wide, photo.zoom);
+            (name, "png", file)
+        }
+    };
+    let path = parcel::place(own, name, kind)?;
+    fs::File::create(&path)?.write_all(&file)?;
     Ok(path)
 }
 
 impl App {
-    /// Песня, которую пора отправить: её попросили, и писарь закончил.
-    pub(crate) fn asks_song(&mut self) -> Option<PathBuf> {
+    /// Файл, который пора отправить: его попросили, и писарь закончил.
+    pub(crate) fn asks_scribe(&mut self) -> Option<PathBuf> {
         let scene = self.scene.as_mut()?;
-        if let Some(record) = scene.take_record() {
+        if let Some(what) = scene.take_parcel() {
             let (sender, receiver) = channel();
             let own = self.worlds.clone();
             thread::spawn(move || {
                 // Окно могли закрыть: тогда ответа никто не ждёт.
-                let _ = sender.send(write(&own, &record));
+                let _ = sender.send(write(&own, &what));
             });
             self.scribe = Some(receiver);
         }
@@ -64,7 +72,7 @@ impl App {
             }
             Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
                 self.scribe = None;
-                scene.record_sent(false);
+                scene.parcel_sent(false);
                 None
             }
         }
