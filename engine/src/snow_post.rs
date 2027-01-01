@@ -5,9 +5,11 @@
 //! (docs/adr/0039-answer-me.md).
 
 mod art;
+mod mail;
 mod skits;
 
 pub use art::{Show, AROUND};
+pub use mail::{Mail, MAIL};
 pub use skits::{skit, Skit};
 
 use crate::{body::center, cat::Look, math::Vec2, state::State, worldgen::Cell};
