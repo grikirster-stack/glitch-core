@@ -1,6 +1,7 @@
 //! Советы котику: дорога в Мурград, оборванные лучи, вода на лаве и полный рюкзак.
 use super::{
     super::{
+        hud,
         tests::{live, pier, terrace},
         words, Press, FULL_ROWS,
     },
@@ -12,7 +13,10 @@ use crate::{
 };
 use mur_glitch_core::{
     art::SIZE,
-    catalog::Item,
+    catalog::{
+        balance::{DUSK_START, NIGHT_END, NIGHT_START},
+        Item,
+    },
     inventory::Stack,
     notes::Feed,
     world::{Denial, Pace, Reply},
@@ -78,6 +82,44 @@ fn purring_is_heard_nearby_and_only_once() {
     }
     let (warm, hot) = (Some(Warmth::Warm), Some(Warmth::Hot));
     assert_eq!(felt, [(0, None), (1, warm), (0, hot), (0, hot), (0, hot)]);
+}
+
+/// В первые ночи новенькому каждый раз говорят, что бояться нечего, и красных уголков у него нет. Кончились они —
+/// один раз говорят, что теперь пора беречься.
+#[test]
+fn a_newcomer_hears_about_his_quiet_nights() {
+    let (new, own) = ("Ты тут новенький", "Ты тут уже свой");
+    let mut scene = terrace();
+    let is_red = |scene: &mut Scene| {
+        let wide = scene.shape.size.0;
+        scene.shot()[(2 * wide + 2) as usize] == 0xff00_0000 | hud::DANGER
+    };
+    scene.world.hero.quiet = 2;
+    scene.world.clock.time = 0.5;
+    assert_eq!(hear(&mut scene, 1., new), Vec::<String>::new());
+    for left in [1, 0] {
+        scene.world.clock.time = DUSK_START;
+        assert_eq!(hear(&mut scene, 1., new).len(), 1, "{left}");
+        scene.world.clock.time = NIGHT_START;
+        assert_eq!(hear(&mut scene, 1., new), Vec::<String>::new());
+        assert!(!is_red(&mut scene));
+        scene.world.clock.time = NIGHT_END - 0.0001;
+        let words = hear(&mut scene, 1., own).len();
+        assert_eq!(
+            (scene.world.hero.quiet, words),
+            (left, 1 - usize::from(left))
+        );
+        // К следующему вечеру лента уже другая, а окно с подарком рассвета закрыли.
+        scene.notes = Feed::default();
+        scene.open_gift();
+        scene.pause = None;
+    }
+    // Дальше он как все.
+    scene.world.clock.time = DUSK_START;
+    assert_eq!(hear(&mut scene, 1., "Ты тут"), Vec::<String>::new());
+    scene.world.clock.time = NIGHT_START;
+    live(&mut scene, 1.);
+    assert!(is_red(&mut scene));
 }
 
 fn stone(scene: &mut Scene, x: i32, y: i32, tile: Tile) {

@@ -292,7 +292,9 @@ impl Phantom {
         self.prey = None;
         self.breath.reborn_at = Some(cell);
         self.breath.rebirths += 1;
-        self.call(REBORN_SEEK, world.hero.position, true);
+        if world.hero.quiet == 0 {
+            self.call(REBORN_SEEK, world.hero.position, true);
+        }
         world.night.note_rebirth(self.kind);
         world.omens.push(super::Omen::Reborn {
             kind: self.kind,

@@ -349,6 +349,8 @@ pub struct Hero {
     pub(crate) startled: bool,
     /// Удары не проходят совсем: в мастерской котику ничего не грозит.
     pub safe: bool,
+    /// Столько рассветов котик в этом мире ещё новенький: тени, ниндзя и дикие черви его не замечают.
+    pub quiet: u8,
     steps: f64,
     stun: f64,
     coyote: f64,
@@ -413,6 +415,7 @@ impl Hero {
             nap: None,
             startled: false,
             safe: false,
+            quiet: 0,
             steps: 0.,
             stun: 0.,
             coyote: 0.,
