@@ -988,6 +988,7 @@ impl GameWorld {
                 *place = section;
             }
         }
+        guests::plain_uids(&mut rest);
         world.rest = rest;
         world.open_fair();
         world.start_day_recap();

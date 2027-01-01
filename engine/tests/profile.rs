@@ -83,6 +83,29 @@ fn profile_written_by_godot_opens_completely() {
     assert_eq!(Profile::read(&config), expected);
 }
 
+/// У половины профилей, которые завела игра на Godot, номер меньше нуля. Здесь он без знака — и свой, и тех, кого не слушаем
+/// и чьих рисунков не видим.
+#[test]
+fn a_number_below_zero_loses_its_sign() {
+    let read = |uid: &str| {
+        let text = format!(
+            "[profile]\n\nuid={uid}\n\n[chat]\n\nmuted={{\n{uid}: \"Пушок\"\n}}\n\n\
+             [access]\n\nhidden={{\n{uid}: \"Пушок\"\n}}\n"
+        );
+        Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap())
+    };
+    for (saved, uid) in [
+        ("-1234567890123456789", 7_988_804_146_731_319_019),
+        ("1834935737693341378", 1_834_935_737_693_341_378),
+        ("0", 0),
+    ] {
+        let profile = read(saved);
+        assert_eq!(profile.uid, uid, "{saved}");
+        let pushok = [(uid, "Пушок".to_string())].into();
+        assert_eq!((&profile.muted, &profile.hidden), (&pushok, &pushok));
+    }
+}
+
 /// Чужие рисунки: все сразу и по одному. Игра на Godot помнит котика по метке сервера, а не по номеру.
 #[test]
 fn hidden_drawings_come_from_the_profile() {
