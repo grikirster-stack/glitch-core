@@ -39,6 +39,7 @@ const INVITES: &str = "Постучи там, где светится земля
 const WAITS: &str = "Приходи сюда вечером: земля засветится, и тебе тоже отзовутся!";
 const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе тут рады.";
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
+const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
 
 /// Котик в гостях у такого мира: что ему сказали, что говорил сосед и какие ноты пела земля.
 struct Visit {
@@ -105,6 +106,18 @@ impl Visit {
         self.play(Input::default());
     }
 
+    /// Дождаться, пока сосед скажет строчку с этими словами. Ответ — куда он при этом смотрит.
+    fn listen(&mut self, words: &str) -> i32 {
+        for _ in 0..(40.0 / STEP) as usize {
+            self.play(Input::default());
+            if self.tale.last().is_some_and(|line| line.contains(words)) {
+                self.live(0.1);
+                return self.world.keeper_stance().unwrap().facing;
+            }
+        }
+        panic!("не дождались «{words}»: {:?}", self.tale);
+    }
+
     /// Солнце садится, до сумерек ещё далеко.
     fn dusk(&mut self) {
         self.world.clock.time = DUSK_START - 0.05;
@@ -121,7 +134,7 @@ impl Visit {
     fn told(&self) -> Vec<&str> {
         let charter = self.world.charter().unwrap();
         let own = charter.tale();
-        let after = [INVITES, WAITS, GLAD, HOME];
+        let after = [INVITES, WAITS, GLAD, HOME, WATCHES];
         let lines = self.tale.iter().map(String::as_str);
         lines
             .filter(|line| own.contains(line) || after.contains(line))
@@ -374,6 +387,7 @@ fn he_comes_home_to_a_guest() {
     }
     let keeper = visit.world.keeper().unwrap();
     assert!(matches!(keeper.duty, KeeperDuty::Goes | KeeperDuty::Works));
+    visit.world.clock.time = 0.3;
     visit.go(-2);
     visit.live(1.8);
     let duty = visit.world.keeper().unwrap().duty;
@@ -467,4 +481,171 @@ fn it_sleeps_by_day_and_keeps_quiet_in_godot() {
     assert_eq!(cues.filter(|cue| cue.sound == Sound::KnockPurr).count(), 0);
     let saved = visit.world.save();
     assert_eq!(saved.get("named"), None::<&Variant>);
+}
+
+/// Старому знакомому сосед раз в день вспоминает, что тут было: строчка о котиках и строчка обо всём остальном. Назавтра —
+/// другое, а рассказать нечего — молчит.
+#[test]
+fn an_old_friend_hears_what_happened_here() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    visit.live(45.);
+    visit.forget();
+    visit.live(20.);
+    let is_memory = |line: &String| line.contains("Садись");
+    assert!(
+        !visit.tale.iter().any(is_memory),
+        "сегодня он уже рассказывал"
+    );
+
+    let note = |visit: &mut Visit, day: i64, event: [&str; 3], count: i64| {
+        visit.world.chronicle.note(day, event, count);
+    };
+    visit.world.clock.day = 21;
+    visit.world.chronicle.meet(18, "Кира");
+    visit.world.chronicle.meet(18, "Мура");
+    note(&mut visit, 20, ["gift", "Тим", ""], 12);
+    note(&mut visit, 20, ["lib", "Ёлка с огнями", ""], 1);
+    visit.forget();
+    visit.live(30.);
+    let begun = visit.tale.iter().position(is_memory).expect("вспоминает");
+    let told = &visit.tale[begun..begun + 3];
+    assert_eq!(told[0], "Садись рядом, расскажу, что тут было!");
+    let about = [
+        "На днях к нам приходили гости. Вот кто: Кира!",
+        "Вчера мне принесли блоков. Спасибо, Тим!",
+    ];
+    assert!(about.contains(&told[1].as_str()), "{told:?}");
+    let built = "Вчера у нас появилась постройка «Ёлка с огнями». Загляни, она ";
+    assert!(told[2].starts_with(built), "{told:?}");
+    visit.forget();
+    visit.live(30.);
+    assert!(
+        !visit.tale.iter().any(is_memory),
+        "второй раз за день — нет"
+    );
+
+    // Завтра о котиках он вспомнит другое. О самом госте говорит ему самому.
+    visit.world.clock.day = 22;
+    note(&mut visit, 21, ["jump", "Мура", ""], 32);
+    note(&mut visit, 21, ["gift", "Мура", ""], 5);
+    note(&mut visit, 21, ["out", "Тим", "Заводной двор"], 1);
+    let mut heard = Vec::new();
+    for day in 22..30 {
+        (visit.world.clock.day, visit.world.clock.time) = (day, 0.3);
+        visit.forget();
+        visit.live(30.);
+        let begun = visit.tale.iter().position(is_memory).expect("вспоминает");
+        heard.push(visit.tale[begun + 1].clone());
+        assert!(visit.tale.iter().all(|line| !line.contains('{')));
+    }
+    let has = |words: &str| heard.iter().any(|line| line.contains(words));
+    assert!(has("32 м, и он твой!"), "{heard:?}");
+    assert!(has("твои блоки мне очень пригодились"), "{heard:?}");
+    assert!(has("в мир «Заводной двор». Внутри: Тим!"), "{heard:?}");
+
+    // Двоим он говорит не «твои», а по имени: иначе не понять, чьи.
+    let who = visit.invite();
+    (visit.world.clock.day, visit.world.clock.time) = (30, 0.3);
+    visit.forget();
+    visit.live(45.);
+    (visit.world.clock.day, visit.world.clock.time) = (31, 0.3);
+    visit.world.chronicle.note(30, ["gift", "Мура", ""], 5);
+    for day in 31..36 {
+        (visit.world.clock.day, visit.world.clock.time) = (day, 0.3);
+        visit.forget();
+        visit.live(30.);
+        assert!(visit.tale.iter().any(is_memory), "день {day}");
+        assert!(visit.tale.iter().all(|line| !line.contains("тво")));
+    }
+    visit.world.pass_turn(who);
+    visit.world.pass_turn(0);
+
+    // На рассвете гостю открыли окно с подарком, и соседа за ним не видно. Выбрал — сосед заговорит.
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    visit.live(45.);
+    visit.world.chronicle.note(5, ["gift", "Тим", ""], 12);
+    (visit.world.clock.day, visit.world.clock.time) = (6, NIGHT_END);
+    visit.world.gifts.waits = true;
+    visit.forget();
+    visit.live(20.);
+    assert!(!visit.tale.iter().any(is_memory), "за окном не слышно");
+    visit.world.gifts.waits = false;
+    visit.live(60.);
+    assert!(visit.tale.iter().any(is_memory), "{:?}", visit.tale);
+
+    // Гость, который сегодня первый раз, слышит рассказ о стуке, а не хронику.
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.chronicle.note(1, ["gift", "Тим", ""], 12);
+    visit.world.clock.day = 3;
+    visit.go(-2);
+    visit.live(45.);
+    assert_eq!(visit.told().len(), 4);
+    assert!(!visit.tale.iter().any(is_memory));
+}
+
+/// Рассказывает — смотрит на гостя, с какой бы стороны тот ни сел. А вспомнил о постройке — глядит в её сторону, чтобы было
+/// видно, куда бежать. Замолчал — стоит, как стоял.
+#[test]
+fn he_looks_at_his_guest_and_at_what_he_built() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-3);
+    let tale = visit.world.charter().unwrap().tale()[0].to_owned();
+    assert_eq!(visit.listen(&tale), -1);
+    visit.go(3);
+    visit.live(0.1);
+    assert_eq!(visit.world.keeper_stance().unwrap().facing, 1);
+    visit.live(40.);
+
+    // Места этих построек записаны в файле мира.
+    let shelf = [
+        ("Фонарная аллея", 1),
+        ("Футбольное поле", -1),
+        ("Ёлка с огнями", 1),
+    ];
+    for (day, (name, side)) in (10..).zip(shelf) {
+        (visit.world.clock.day, visit.world.clock.time) = (day, 0.3);
+        visit.world.chronicle = Default::default();
+        visit.world.chronicle.note(day - 1, ["lib", name, ""], 1);
+        visit.forget();
+        let facing = visit.listen(&format!("«{name}». Загляни"));
+        let way = if side < 0 {
+            "она слева!"
+        } else {
+            "она справа!"
+        };
+        assert_eq!(facing, side, "{name}");
+        assert!(visit.tale.last().unwrap().ends_with(way), "{name}");
+        visit.live(20.);
+        assert_eq!(visit.world.keeper_stance().unwrap().facing, 1);
+    }
+}
+
+/// Новенького, которого первые ночи никто не замечает, сосед успокаивает: днём — когда позовёт прийти вечером, в сумерках —
+/// раньше всего. Рядом с тем, кого тени уже видят, он такого не обещает.
+#[test]
+fn he_promises_a_newcomer_quiet_nights() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.hero.quiet = 2;
+    visit.go(-2);
+    visit.live(45.);
+    assert_eq!(visit.told()[3..], [WAITS, WATCHES]);
+
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.hero.quiet = 2;
+    visit.world.clock.time = DUSK_START;
+    visit.go(-2);
+    visit.live(45.);
+    let told = visit.told();
+    assert_eq!((told.len(), told[0]), (5, WATCHES));
+
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    let who = visit.invite();
+    visit.world.pass_turn(who);
+    visit.world.hero.quiet = 2;
+    visit.world.pass_turn(0);
+    visit.live(45.);
+    assert_eq!(visit.told()[3..], [WAITS]);
 }
