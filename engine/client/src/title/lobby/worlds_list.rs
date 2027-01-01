@@ -545,11 +545,18 @@ impl Worlds {
         at.map(Some).ok_or(words)
     }
 
-    /// Сколько штампов из скольких. Знакомый сервер в своей сети стоит на месте открытки, а незнакомый не в счёт.
+    /// Сколько штампов из скольких, а собраны все — сколько нот. Знакомый сервер в своей сети стоит на месте открытки, а
+    /// незнакомый не в счёт.
     pub fn passport_line(&self, pass: &Pass) -> String {
         let worlds = self.cards.iter().map(|card| card.id.as_str());
         let worlds: Vec<&str> = worlds.filter(|id| !id.is_empty()).collect();
-        passport::line(pass.passport.count(worlds.iter().copied()), worlds.len())
+        let passport = &pass.passport;
+        let sung = worlds.iter().filter(|world| passport.has_note(world));
+        passport::line(
+            passport.count(worlds.iter().copied()),
+            sung.count(),
+            worlds.len(),
+        )
     }
 
     pub fn pages(&self) -> usize {
