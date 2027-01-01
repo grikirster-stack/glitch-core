@@ -3,7 +3,7 @@ use super::*;
 use mur_glitch_core::{
     catalog::balance::DUSK_START,
     letters::Envelope,
-    lodge::{FAR, MAIL},
+    lodge::{pair, FAR, MAIL},
     world::{Firework, Purse},
 };
 
@@ -91,6 +91,13 @@ fn six_flags_bring_all_the_friends_together() {
     visit.world.take_memos();
     take_bag(&mut visit);
     for (number, &(land, to)) in FAR.iter().enumerate() {
+        // Доска котолёта подскажет, где письма ждут, а где уже получили.
+        for (other, &(home, to)) in FAR.iter().enumerate() {
+            visit.world.set_course(home);
+            let friend = pair(home).unwrap().name(to);
+            let waits = visit.world.course_words()[1].contains(&format!("Письма ждёт {friend}!"));
+            assert_eq!(waits, other >= number, "{home:?}");
+        }
         fly(&mut visit, land);
         assert_eq!(visit.world.far_letter_to(), Some(to), "{land:?}");
         let card = visit.world.now(false).unwrap();

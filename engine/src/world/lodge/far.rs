@@ -10,7 +10,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
-    lodge::{FarMail, Site, Skit, Voice, FAR, GATHERS, MAIL, TALES},
+    lodge::{pair, FarMail, Site, Skit, Voice, FAR, GATHERS, MAIL, TALES},
     math::Vec2,
     sound::Sound,
     state::State,
@@ -103,15 +103,22 @@ impl GameWorld {
     }
 
     /// Какое письмо ждут в этом краю и ещё не получили.
-    fn far_letter(&self) -> Option<usize> {
+    fn far_letter(&self, land: Biome) -> Option<usize> {
         let far = self.lodge.bag.far;
-        let letter = FAR.iter().position(|(land, _)| *land == self.land.biome)?;
+        let letter = FAR.iter().position(|(home, _)| *home == land)?;
         (far.is_taken() && !far.is_given(letter)).then_some(letter)
+    }
+
+    /// Кто в том краю ждёт письма из сумки: об этом говорит доска котолёта.
+    pub fn waits_for_letter(&self, land: Biome) -> Option<&'static str> {
+        let (home, to) = FAR[self.far_letter(land)?];
+        Some(pair(home)?.name(to))
     }
 
     /// Кому из хозяев здешнего домика привезли письмо: над ним прыгает голубой конверт.
     pub fn far_letter_to(&self) -> Option<Voice> {
-        let letter = self.far_letter().filter(|_| self.lodge.is_out)?;
+        let letter = self.far_letter(self.land.biome);
+        let letter = letter.filter(|_| self.lodge.is_out)?;
         Some(FAR[letter].1)
     }
 
@@ -134,7 +141,8 @@ impl GameWorld {
     /// Дальняя почта, с которой начинают разговор.
     pub(super) fn far_skit(&self, asked: bool) -> Option<Skit> {
         if self.land.biome != Biome::Snow {
-            return (asked && self.far_letter().is_some()).then_some(Skit::Far);
+            let waits = self.far_letter(self.land.biome).is_some();
+            return (asked && waits).then_some(Skit::Far);
         }
         let (far, evening) = (self.lodge.bag.far, &self.lodge.evening);
         if let Some(letter) = far.brought() {
@@ -181,7 +189,7 @@ impl GameWorld {
                 self.jot_all(Memo::Story(StoryStep::FarTaken));
             }
             Skit::Far => {
-                let Some(letter) = self.far_letter() else {
+                let Some(letter) = self.far_letter(self.land.biome) else {
                     return;
                 };
                 self.learn_far_mail(far.give(letter));
