@@ -161,6 +161,8 @@ impl GameWorld {
             self.answer_step()
         } else if is_answered && self.is_awake_below() {
             self.diary_step()
+        } else if self.hopes_for_knock() && !self.star_bell_waits() {
+            self.promise_step()
         } else {
             self.star_evening_step()
         };
@@ -348,6 +350,20 @@ impl GameWorld {
             }
             None => return None,
         })
+    }
+
+    /// В первый вечер нового мира котёнок пообещал отозваться, и вот дома стемнело. Стучат ему там же, где отвечали сами.
+    fn promise_step(&self) -> Option<Step> {
+        let (at, place) = self.answer_place()?;
+        let detail = if self.knock_spot().is_some() {
+            "Он обещал отозваться. Постучи лапой там, где светится земля"
+        } else if at.is_some() {
+            "Он обещал отозваться. Позвони в колокольчик под Большим деревом"
+        } else {
+            place
+        };
+        let step = step("Постучи котёнку", Item::GARLAND, at, 0, detail);
+        Some(step.titled(NEW_WORLD))
     }
 
     fn diary_step(&self) -> Option<Step> {

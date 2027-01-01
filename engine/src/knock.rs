@@ -128,6 +128,8 @@ pub enum Listener {
     /// Звезда: мигает.
     Star,
     Both,
+    /// Котёнок в новом мире: к тому, кто стучит, слетает его огонёк.
+    Kitten,
 }
 
 /// Кому отвечают снизу.
@@ -164,6 +166,8 @@ pub struct Chime {
     sign: Vec<Hit>,
     /// Сколько ещё ждать следующего удара котика. Ноль — не ждём.
     listen: f64,
+    /// Сколько секунд слушатель ещё в пути, когда котик замолчал.
+    travel: f64,
     time: f64,
     garland: Flash,
     pool: Flash,
@@ -218,6 +222,14 @@ impl Chime {
         chime
     }
 
+    /// Котик ударил, а котёнок повторит, когда огонёк прилетит: через `travel` секунд.
+    pub fn phrase_for_kitten(travel: f64) -> Self {
+        Self {
+            travel,
+            ..Self::phrase_for(Listener::Kitten, Vec::new())
+        }
+    }
+
     /// Снизу отвечают лампе.
     pub fn below(at: Vec2) -> Self {
         let answer = CALL.map(|hit| Hit {
@@ -244,6 +256,11 @@ impl Chime {
         };
         chime.answer();
         chime
+    }
+
+    /// Слушает ли его котёнок из нового мира.
+    pub fn is_for_kitten(&self) -> bool {
+        self.listener == Listener::Kitten
     }
 
     /// Котик звонит, а снизу слушают: следующий удар ляжет в ту же фразу.
@@ -278,11 +295,11 @@ impl Chime {
     fn answer(&mut self) {
         self.listen = 0.0;
         let voice = Hit {
-            knocks: self.listener != Listener::Star,
+            knocks: matches!(self.listener, Listener::Below | Listener::Both),
             shines: self.listener != Listener::Below,
             ..Hit::default()
         };
-        let from = self.time + ECHO - self.taps[0];
+        let from = self.time + ECHO + self.travel - self.taps[0];
         let last = self.taps.len() - 1;
         let echo = |(i, tap): (usize, &f64)| Hit {
             at: from + tap,
