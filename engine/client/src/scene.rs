@@ -32,6 +32,7 @@ mod ghost;
 mod giant;
 mod grove;
 mod guest;
+mod heading;
 mod hints;
 mod hud;
 mod hurts;
@@ -302,6 +303,8 @@ pub(crate) struct Scene {
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
+    /// Заглавие части истории, которая только что началась.
+    heading: heading::Headings,
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
@@ -476,6 +479,7 @@ impl Scene {
         let view = look_over(&world);
         let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
         let music = tune::Music::new(&world);
+        let heading = heading::Headings::new(&world);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -557,6 +561,7 @@ impl Scene {
             tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
+            heading,
             fly_told: false,
             color_marks: false,
             less_glitch: false,
@@ -1363,6 +1368,7 @@ impl Scene {
         self.step_chat();
         self.step_board();
         self.step_clues();
+        self.step_heading();
         self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();

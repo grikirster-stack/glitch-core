@@ -14,7 +14,7 @@ use mur_glitch_core::{
     math::Vec2,
     sound::{
         mixer::HEARING,
-        tune::{Beat, Note, Tune},
+        tune::{motif, Beat, Note, Tune},
         Cue, Sound,
     },
     world::{
@@ -32,6 +32,8 @@ const NEWS: f64 = 5.;
 const AFTER: f64 = 35.;
 /// В новом мире музыка живёт: звучит она скорее и чаще.
 const CRADLE: (f64, f64) = (9., 50.);
+/// После трёх нот заглавия песня начнётся не раньше, чем через столько.
+const KNOCKED: f64 = 15.;
 /// Огонёк того из семёрки, кто стоит на поляне, — на столько точек выше его лапок.
 const CROWN: f64 = -38.;
 /// Как часто смотрим, не прибавилось ли имён.
@@ -74,6 +76,8 @@ pub(super) struct Music {
     known: Option<Vec<usize>>,
     was_night: Option<bool>,
     orders: Vec<Order>,
+    /// Началась новая часть истории: пора сыграть её три ноты.
+    knocks: bool,
     /// Чьи места на горизонте светятся и насколько: последние слоги по порядку.
     glow: Vec<Lit>,
     /// Круги в новом мире: где они, каким голосом поют и сколько секунд расходятся.
@@ -94,6 +98,7 @@ impl Music {
             was_night: None,
             // Песня прежнего мира смолкает.
             orders: vec![Order::Sing(Vec::new())],
+            knocks: false,
             glow: Vec::new(),
             rings: Vec::new(),
             last: None,
@@ -107,6 +112,11 @@ impl Music {
 
     pub fn stop(&mut self) {
         self.hush();
+    }
+
+    /// Три ноты к заглавию истории.
+    pub fn knock(&mut self) {
+        self.knocks = true;
     }
 
     /// Чей слог звучит, который он и насколько громко: от единицы до нуля.
@@ -185,6 +195,12 @@ impl Scene {
         music.last.take_if(|(.., left)| *left <= 0.);
         music.rings.iter_mut().for_each(|(.., age)| *age += dt);
         music.rings.retain(|&(.., age)| age < CUBE_RING);
+        // Песня уже звучит — заглавию хватит и её.
+        if std::mem::take(&mut self.music.knocks) && is_on && self.music.song.is_none() {
+            let notes = motif(self.world.tune_mood());
+            self.music.wait = self.music.wait.max(KNOCKED);
+            self.music.orders.push(Order::Sing(notes));
+        }
         if self.music.song.as_ref().is_some_and(|song| song.is_asked) {
             self.sing(dt);
         } else if !is_on || !self.can_sing() {

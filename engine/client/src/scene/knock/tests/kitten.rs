@@ -11,6 +11,7 @@ fn promised(name: &str, home: Device) -> Trip {
     let mut trip = starry_yard(name, home, 1, None);
     let world = &mut trip.scene().world;
     let song = &mut world.echo.song;
+    assert!(song.finish(Shape::Beacon, &[1, 3]) && song.finish(Shape::Mill, &[2, 3]));
     (song.visited, song.homes, song.promise) = (true, 1, Promise::Given);
     world.clock.time = DUSK;
     trip.live(4.);
@@ -76,10 +77,9 @@ fn the_kitten_is_read_aloud() {
     trip.read_aloud();
     trip.listen();
     knock(&mut trip, 1);
-    trip.live(16.);
-    let heard: Vec<String> = trip
-        .listen()
-        .into_iter()
+    // Слушают по ходу, как настоящий голос: вечером звучат ещё и заглавие, и карточка.
+    let heard: Vec<String> = (0..6)
+        .flat_map(|_| trip.listen())
         .map(|speech| speech.text)
         .collect();
     for line in [words::FIRST, words::ALWAYS] {

@@ -1,5 +1,5 @@
-//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика и новое
-//! дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик и итог главы. Слова
+//! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика, заглавие
+//! истории и новое дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик и итог главы. Слова
 //! те же, что на экране: на языке игрока и с подписями его кнопок.
 use super::{Scene, STEP};
 use crate::narrator::{Line, Rank};
@@ -88,6 +88,8 @@ struct Open {
 enum Who {
     Paper,
     Alarm,
+    /// Заглавие новой части истории.
+    Heading,
     Radist(Voice),
     Postman(snow_post::Voice),
     Puppet(usize),
@@ -157,7 +159,7 @@ impl Scene {
             if !was.iter().any(is_old) {
                 let rank = match who {
                     Who::Paper => Rank::Letter,
-                    Who::Alarm => Rank::Tale,
+                    Who::Alarm | Who::Heading => Rank::Tale,
                     _ => Rank::Talk,
                 };
                 let text = text.clone();
@@ -186,6 +188,14 @@ impl Scene {
                 who: Who::Alarm,
                 text,
                 age: 0.,
+                tone: 0,
+            });
+        }
+        if let Some((text, age)) = self.heading_told() {
+            said.push(Said {
+                who: Who::Heading,
+                text,
+                age,
                 tone: 0,
             });
         }

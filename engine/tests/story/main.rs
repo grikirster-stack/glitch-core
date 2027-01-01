@@ -22,8 +22,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{Biome, WIDTH},
     world::{
-        petal, save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Input, KnockStage,
-        Memo, Outcome, Park, Player, Port, StoryStep, Turn, Work, STEP,
+        petal, save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Heading, Input,
+        KnockStage, Memo, Outcome, Park, Player, Port, StoryStep, Turn, Work, STEP,
     },
     worldgen::{Cell, Village},
     yard,
@@ -86,6 +86,8 @@ struct Walk {
     said: Vec<String>,
     /// Какие шаги истории увидит «Запись прогона»: каждый новый, по порядку.
     steps: Vec<StoryStep>,
+    /// Какие заглавия встали на экране: каждое один раз, по порядку.
+    headings: Vec<Heading>,
     /// Идёт ли котик и за звёздами. Пока нет, история для него кончается первым стуком с неба.
     seeks_stars: bool,
 }
@@ -150,6 +152,7 @@ impl Walk {
             other: None,
             said: Vec::new(),
             steps: Vec::new(),
+            headings: Vec::new(),
             seeks_stars: false,
         };
         walk.live(0.5);
@@ -270,6 +273,11 @@ impl Walk {
             };
             let ours = card.as_ref().filter(is_ours);
             self.read_page(ours);
+            let begun = self.world.story_headings().unwrap_or_default();
+            let fresh = begun
+                .into_iter()
+                .filter(|heading| !self.headings.contains(heading));
+            self.headings.extend(fresh.collect::<Vec<_>>());
             if ours.is_some() {
                 return card;
             }
@@ -1047,6 +1055,7 @@ impl Walk {
         self.live(6.);
         let card = self.look().expect("котёнок ждёт");
         assert_eq!(card.text, "Постучи котёнку", "{card:?}");
+        assert!(self.headings.contains(&Heading::Reply));
         self.obey(&card);
         assert!(self.steps.contains(&StoryStep::KittenReply));
         assert_eq!(self.world.echo.song.promise, Promise::Kept);
@@ -1085,6 +1094,22 @@ impl Walk {
             steps.starts_with(first) && steps.ends_with(last),
             "{steps:?}"
         );
+        self.check_headings();
+    }
+
+    /// Каждая часть истории началась со своего заглавия, и шли они по порядку: письма и имена можно собирать вперемешку.
+    fn check_headings(&self) {
+        use Heading::*;
+        let place = |heading| {
+            let mut seen = self.headings.iter();
+            let place = seen.position(|&seen| seen == heading);
+            place.unwrap_or_else(|| panic!("нет {heading:?}: {:?}", self.headings))
+        };
+        assert!([Knock, Paw, Voices, Song, Meeting].map(place).is_sorted());
+        assert!([Letters, Answer, Meeting].map(place).is_sorted());
+        assert!(place(RollCall) < place(Meeting));
+        let now = self.world.story_headings().expect("история идёт дома");
+        assert_eq!(now.contains(&Stars), !self.world.is_alone(), "{now:?}");
     }
 }
 

@@ -108,6 +108,11 @@ impl GameWorld {
         self.new_year.show.map(|show| show.at)
     }
 
+    /// Бьют часы, и год горит в небе: на небо больше ничего не вешают.
+    pub fn is_saluting(&self) -> bool {
+        self.new_year.show.is_some()
+    }
+
     pub(super) fn step_new_year(&mut self) {
         let Some(mut show) = self.new_year.show else {
             return self.begin_new_year();
@@ -205,11 +210,13 @@ impl GameWorld {
         let corner = show.at.offset(-0.5 * CELL * columns as f64, -HIGH);
         for (n, digit) in digits.into_iter().enumerate() {
             for (row, bits) in DIGITS[digit].into_iter().enumerate() {
-                for column in (0..COLUMNS).filter(|column| bits >> (COLUMNS - 1 - column) & 1 == 1) {
+                for column in (0..COLUMNS).filter(|column| bits >> (COLUMNS - 1 - column) & 1 == 1)
+                {
                     let column = n * (COLUMNS + 1) + column;
                     let along = column as f64 / columns as f64;
                     let lit = ((age - SPREAD * along) * 5.0).min(left / FADES);
-                    let twinkle = 0.85 + 0.15 * sin(4.0 * age + 1.7 * column as f64 + 2.3 * row as f64);
+                    let twinkle =
+                        0.85 + 0.15 * sin(4.0 * age + 1.7 * column as f64 + 2.3 * row as f64);
                     let light = lit.clamp(0.0, 1.0) * if is_calm { 0.9 } else { twinkle };
                     if light <= 0.0 {
                         continue;
@@ -218,9 +225,8 @@ impl GameWorld {
                     let color = (along + turn) * SCALE.len() as f64;
                     let color = tone(SCALE[color as usize % SCALE.len()]);
                     let at = corner.offset(CELL * (column as f64 + 0.5), CELL * (row as f64 + 0.5));
-                    let square = |half: f32| {
-                        Rect::new(at.x - half, at.y - half, 2.0 * half, 2.0 * half)
-                    };
+                    let square =
+                        |half: f32| Rect::new(at.x - half, at.y - half, 2.0 * half, 2.0 * half);
                     canvas.glow(square(11.0), color.alpha(0.55 * light));
                     canvas.rect(square(3.0), color.alpha(light));
                 }

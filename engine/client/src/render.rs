@@ -125,6 +125,31 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Нарисовать кусок кадра и проявить его на `share` из 256: так плашка появляется и гаснет. Чего рисунок не коснулся,
+    /// остаётся как было.
+    pub fn faded(
+        &mut self,
+        at: (i32, i32),
+        size: (i32, i32),
+        share: i32,
+        draw: impl FnOnce(&mut Canvas<'_>),
+    ) {
+        let mut part = self.part(at, size);
+        let mut under = Vec::new();
+        if share < 256 {
+            under.reserve_exact((size.0 * size.1) as usize);
+            (0..size.1).for_each(|y| under.extend_from_slice(part.row(y)));
+        }
+        draw(&mut part);
+        for (y, row) in (0..).zip(under.chunks_exact(size.0 as usize)) {
+            for (dot, &old) in part.row(y).iter_mut().zip(row) {
+                if *dot != old {
+                    *dot = 0xff000000 | blend(old, *dot, share);
+                }
+            }
+        }
+    }
+
     /// Точки одного ряда. Он внутри кадра.
     pub fn row(&mut self, y: i32) -> &mut [u32] {
         let from = y as usize * self.pitch;

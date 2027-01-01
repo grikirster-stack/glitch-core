@@ -176,7 +176,7 @@ pub use mission::{
 pub(crate) use mission::{HALL_WIDE, SHAFT_DEPTH};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
+pub use now::{Calls, Card, Desk, Heading, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
