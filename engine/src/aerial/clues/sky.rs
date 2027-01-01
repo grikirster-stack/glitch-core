@@ -12,7 +12,7 @@ use crate::{
     catalog::Rgba,
     echo::tone,
     math::Vec2,
-    theater::{snapshot, SNAPSHOT},
+    theater::{snapshot, Show, SNAPSHOT},
 };
 
 /// Лист карты на доске и поля вокруг картинки: кружки за них не выходят.
@@ -141,7 +141,8 @@ impl Skyboard<'_> {
             y: paper.y + EDGE,
         };
         canvas.aside(corner, |canvas| {
-            snapshot(canvas, (self.round, line), LARGER, time, self.fur);
+            let show = Show::Stars(self.round);
+            snapshot(canvas, (show, line), LARGER, time, self.fur);
         });
         let pin = (paper.x + paper.w * 0.5, paper.y);
         round_of(canvas, pin, 3.0, THREAD[2]);
@@ -248,7 +249,7 @@ mod tests {
                 let mut photo = Canvas::default();
                 let (line, _) = star_case(round).proof;
                 let time = 0.1 * f64::from(tenth);
-                snapshot(&mut photo, (round, line), LARGER, time, CREAM);
+                snapshot(&mut photo, (Show::Stars(round), line), LARGER, time, CREAM);
                 assert!(photo.list.len() > 20, "{round}: сцена пуста");
                 assert!(photo.list.iter().all(|draw| window.encloses(draw.bounds())));
             }

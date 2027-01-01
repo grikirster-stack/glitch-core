@@ -2567,6 +2567,9 @@ python3 -B tools/engine_check.py knock now
   [«Звёздного зёрнышка»](../docs/video_star_seed_4.md), лежат [отдельно](src/theater/puppets/seed.rs).
 - Новая сказка — это запись в [сказках](src/afar/tales.rs), восемь сцен и перевод в
   [`i18n/story.tsv`](client/i18n/story.tsv).
+- [Свою сказку](../docs/adr/0039-answer-me.md#сорок-восьмой-проход-моя-сказка) игрок складывает из
+  [картинок](src/theater/own.rs): по таблице на строчку. Сама она — одно число, приходит командой `Command::TellTale`, а
+  рассказывает её тот, кто попросил: `Speaker::Author`. Куклы `Hero`, `Mate` и `Lost` берут вид из выбора игрока.
 
 ![Гости слетаются, глаз на башне, телескоп, кольцо из семи мордочек, дерево с колокольчиками ночью и конец сказки](../docs/img/shots/rust_theater.png)
 

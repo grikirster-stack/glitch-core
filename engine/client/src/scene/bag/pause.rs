@@ -776,6 +776,7 @@ impl Scene {
         self.unheard.clone_from(&profile.muted);
         self.own_grove.clone_from(&profile.grove);
         self.own_grove_home = profile.grove_home;
+        self.own_tale = profile.tale;
         self.hurts.best = profile.jump_best;
         self.lived_best = profile.one_life_best;
         // Общий мир живёт по правилам хозяина, и менять его можно только ходами. Мир из сети открывают раньше, чем

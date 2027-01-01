@@ -117,7 +117,7 @@ pub(super) fn eye(canvas: &mut Canvas, glance: Glance, time: f64) {
 }
 
 /// Тот же глаз, но далеко.
-fn far_eye(canvas: &mut Canvas, time: f64) {
+pub(super) fn far_eye(canvas: &mut Canvas, time: f64) {
     let ball: Vec<Rect> = rows(5.0).collect();
     part(canvas, &ball, GLASS[1]);
     canvas.rect(Rect::new(-3.0, -4.0, 3.0, 1.0), GLASS[0]);

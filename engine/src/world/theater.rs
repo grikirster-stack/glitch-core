@@ -3,8 +3,8 @@
 //! а куклы её показывают. Досмотрели — и Мурра мурлычет во сне.
 //!
 //! Новая сказка ждёт, пока её не досмотрят, хоть год. После неё до утра можно смотреть ещё, а раз в неделю театр
-//! приходит сам с одной из старых. Куклы и балаганчик — в [`crate::theater`], место ему держит антенна:
-//! [`super::Aerial`].
+//! приходит сам с одной из старых. Свою сказку показывают, когда попросит тот, кто её сочинил: рассказывает он сам. Куклы
+//! и балаганчик — в [`crate::theater`], место ему держит антенна: [`super::Aerial`].
 
 use super::{GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
@@ -13,14 +13,14 @@ use crate::{
     body::{cell_of, TILE},
     echo::song::pitch,
     godot::Variant,
-    hero::Hero,
+    hero::{Hero, SIZE},
     knock::Chime,
     math::Vec2,
     sound::Sound,
     state::State,
-    theater::{Act, INNER, MIDDLE, SEAT, SEATS},
+    theater::{Act, OwnTale, Show, INNER, MIDDLE, SEAT, SEATS},
 };
-use alloc::{format, vec::Vec};
+use alloc::{borrow::ToOwned, string::ToString, vec::Vec};
 
 /// Ближе этого театр начинает сам, а дальше — замолкает.
 const MEETS: f64 = 96.0;
@@ -44,6 +44,13 @@ const END: usize = MORE + 1;
 
 const ENCORE: &str = "Ура! А ещё раз расскажете?";
 const THE_END: &str = "Конец! А в небе ещё много звёзд, и каждая стучит по-своему.";
+/// То же о сказке, которую сочинил игрок.
+const OWN_ENCORE: &str = "Ура! Вот это сказка! Расскажешь ещё?";
+const OWN_END: &str = "Конец! Такой сказки не знает ни одна звезда.";
+/// Первую сказку звёзд досмотрели: теперь очередь игрока.
+const INVITES: &str = "Кир просит сказку и у тебя! Загляни на доску улик: «Сочини свою».";
+/// О ней уже просили. Поле раздела игры.
+const INVITED: &str = "tale_invite";
 const PURRS: &str = "Земля тихонько мурлычет: сказка понравилась и Мурре. Она улыбается во сне!";
 /// Почему старую сказку сейчас не покажут.
 const IS_ON: &str = "Сказка уже идёт! Садись и смотри.";
@@ -69,6 +76,10 @@ pub struct Theater {
     /// В какой день старую сказку попросили у доски улик. Весь день она не занимает: ушли котики — и на месте снова
     /// антенна.
     asked: Option<i64>,
+    /// Вместо сказки звёзд идёт сочинённая, и номер профиля того, кто её рассказывает.
+    own: Option<(OwnTale, i64)>,
+    /// Какую сочинённую показали последней: о новой Мурра мурлычет.
+    told: Option<i64>,
 }
 
 /// Представление, которое сейчас идёт.
@@ -85,6 +96,8 @@ pub enum Speaker {
     Radist(Voice),
     /// Гость с этим местом.
     Guest(usize),
+    /// Котик рассказывает сказку, которую сочинил.
+    Author,
 }
 
 /// Котёнок-друг в гостях у театра.
@@ -103,7 +116,7 @@ pub struct Spectator {
 /// Что показывают в этом кадре.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Playbill {
-    pub round: usize,
+    pub show: Show,
     pub act: Act,
     pub age: f64,
 }
@@ -115,6 +128,7 @@ impl Theater {
         Self {
             seen: number("tales"),
             day: number("tale_day"),
+            told: file.get("own_tale").and_then(Variant::as_int),
             ..Self::default()
         }
     }
@@ -123,6 +137,9 @@ impl Theater {
         if self.seen > 0 {
             file.set("tales", self.seen);
             file.set("tale_day", self.day);
+        }
+        if let Some(told) = self.told {
+            file.set("own_tale", told);
         }
     }
 
@@ -135,10 +152,24 @@ impl Theater {
     /// Балаганчик сложили: на его месте антенна.
     pub(super) fn pack(&mut self) {
         self.leave();
-        self.asked = None;
+        (self.asked, self.own) = (None, None);
+    }
+
+    /// Что показывают: своя сказка — вместо сказки звёзд.
+    fn show(&self, round: usize) -> Show {
+        self.own
+            .map_or(Show::Stars(round), |(tale, _)| Show::Own(tale))
     }
 
     fn words(&self, step: usize) -> Option<(Speaker, &'static str)> {
+        if let Some((tale, _)) = self.own {
+            return Some(match step {
+                OPENS => (Speaker::Radist(Voice::Tim), tale.title()),
+                MORE => (Speaker::Radist(Voice::Kir), OWN_ENCORE),
+                END => (Speaker::Radist(Voice::Tim), OWN_END),
+                line => (Speaker::Author, tale.line(line.checked_sub(FIRST)?)),
+            });
+        }
         let tale = tale(self.round);
         Some(match step {
             OPENS => (Speaker::Radist(Voice::Tim), tale.title),
@@ -231,9 +262,36 @@ impl GameWorld {
         let Some(site) = self.aerial.site.filter(|_| is_free) else {
             return false;
         };
+        self.afar.theater.own = None;
         self.open_theater(site, round);
         self.afar.theater.asked = Some(self.clock.day);
         true
+    }
+
+    /// Можно ли сочинять: первую сказку звёзд уже досмотрели, и как это бывает, игрок видел.
+    pub fn has_storybook(&self) -> bool {
+        self.afar.theater.seen > 0 && self.hears_stars()
+    }
+
+    /// Котик принёс сказку, которую сочинил: её играют сразу, а слетаются на неё гости последней сказки звёзд.
+    pub(super) fn tell_own(&mut self, tale: OwnTale) -> bool {
+        let is_free = self.has_storybook() && self.replay_hitch().is_none();
+        let Some(site) = self.aerial.site.filter(|_| is_free) else {
+            return false;
+        };
+        let author = self.uid_of(self.seated());
+        self.afar.theater.own = Some((tale, author));
+        let guests = self.afar.theater.seen as usize - 1;
+        self.open_theater(site, guests);
+        self.afar.theater.asked = Some(self.clock.day);
+        true
+    }
+
+    /// Где стоит рассказчик: точка под его лапками. `None` — сказка не его, или он уже ушёл.
+    pub fn storyteller(&self) -> Option<Vec2> {
+        let (_, author) = self.afar.theater.own?;
+        let hero = self.cat(self.seat_of(author)?);
+        Some(hero.position.offset(0.0, 0.5 * SIZE.y()))
     }
 
     /// Что на сцене. `None` — театра сегодня нет.
@@ -249,7 +307,8 @@ impl GameWorld {
             MORE | END => Act::Picture,
             line => Act::Line(line - FIRST),
         };
-        Some(Playbill { round, act, age })
+        let show = theater.show(round);
+        Some(Playbill { show, act, age })
     }
 
     /// Кто сидит на траве.
@@ -317,6 +376,7 @@ impl GameWorld {
             let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
             let calls = is_first || self.has_premiere();
             if gap < MEETS && is_quiet && calls {
+                self.afar.theater.own = None;
                 self.open_theater(site, round);
             }
             return;
@@ -380,10 +440,22 @@ impl GameWorld {
         (play.step, play.age) = (play.step + 1, 0.0);
         match play.step {
             MORE => self.applaud(site),
-            step if step > END => self.afar.theater.play = None,
+            step if step > END => {
+                self.afar.theater.play = None;
+                self.invite_storyteller();
+            }
             _ => {}
         }
         self.say_act(site);
+    }
+
+    /// Досмотрели сказку звёзд — один раз зовут сочинить и свою.
+    fn invite_storyteller(&mut self) {
+        let is_time = self.afar.theater.own.is_none() && self.has_storybook();
+        if is_time && self.tally(INVITED) == 0 {
+            self.set_game(INVITED, 1.into());
+            self.recite_all(INVITES);
+        }
     }
 
     /// Тим мяукает пониже, Кир повыше, котята — совсем тоненько.
@@ -402,6 +474,10 @@ impl GameWorld {
             Speaker::Guest(guest) => {
                 let at = self.afar.theater.seat(guest).unwrap_or(site.root());
                 self.hear_from(at, Sound::CatMeow, -13.0, 1.5..=1.8);
+            }
+            Speaker::Author => {
+                let at = self.storyteller().unwrap_or(site.root());
+                self.hear_from(at, Sound::CatMeow, -12.0, 1.0..=1.16);
             }
         }
     }
@@ -423,17 +499,29 @@ impl GameWorld {
         if !song.is_empty() && !self.knock.is_ringing() {
             self.start_chime(Chime::of(Vec::new(), true).then_song(song, 0.0));
         }
-        if is_new && round as i64 == self.afar.theater.seen {
-            self.afar.theater.seen += 1;
-            let nick = self.sower.nick.clone();
-            self.note_thing(["tale", &nick, &format!("{round}")], 1);
-            self.recite_all(PURRS);
-            self.each_cat(|world| {
-                if world.hero.position.distance_to(site.root()) < LEAVES {
-                    world.jot(Memo::Story(StoryStep::AfarTale));
-                }
-            });
-        }
+        let own = self.afar.theater.own;
+        let (event, number, step) = match own {
+            None if is_new && round as i64 == self.afar.theater.seen => {
+                self.afar.theater.seen += 1;
+                ("tale", round as i64, StoryStep::AfarTale)
+            }
+            Some((tale, _)) if self.afar.theater.told != Some(tale.number()) => {
+                self.afar.theater.told = Some(tale.number());
+                ("own_tale", tale.number(), StoryStep::OwnTale)
+            }
+            _ => return,
+        };
+        let nick = match own.and_then(|(_, author)| self.seat_of(author)) {
+            Some(who) => self.name_by(self.uid_of(who)).to_owned(),
+            None => self.sower.nick.clone(),
+        };
+        self.note_thing([event, &nick, &number.to_string()], 1);
+        self.recite_all(PURRS);
+        self.each_cat(|world| {
+            if world.hero.position.distance_to(site.root()) < LEAVES {
+                world.jot(Memo::Story(step));
+            }
+        });
     }
 
     /// E у театра: дальше по сказке, а если занавес закрыт — сначала.

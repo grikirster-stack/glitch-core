@@ -38,7 +38,7 @@ impl Scene {
         let bill = self.world.playbill()?;
         Some(Booth {
             site,
-            round: bill.round,
+            show: bill.show,
             act: bill.act,
             age: bill.age,
             time: self.world.aerial.time,
@@ -53,7 +53,7 @@ impl Scene {
         match who {
             Speaker::Radist(Voice::Kir) => Some((Voice::Kir, Act::Cheers, speech.age)),
             Speaker::Radist(who) => Some((who, Act::Talks, speech.age)),
-            Speaker::Guest(_) => None,
+            Speaker::Guest(_) | Speaker::Author => None,
         }
     }
 
@@ -133,13 +133,18 @@ impl Scene {
     pub(super) fn theater_bubble(&self, site: Site, frame: Rect) -> Option<Said> {
         let theater = &self.world.afar.theater;
         let (who, speech) = theater.speech()?;
+        // Кайма и хвостик флажка не касаются.
+        let over = |at: Vec2| {
+            let low = (roof(site).y() - at.y()) as i32 - 3;
+            Some((at, self.bubble(&speech, WIDE, low), frame))
+        };
         let who = match who {
             Speaker::Radist(who) => who,
-            Speaker::Guest(guest) => {
-                let at = theater.seat(guest)?;
-                // Кайма и хвостик флажка не касаются.
-                let low = (roof(site).y() - at.y()) as i32 - 3;
-                return Some((at, self.bubble(&speech, WIDE, low), frame));
+            Speaker::Guest(guest) => return over(theater.seat(guest)?),
+            // Рассказчик ушёл из игры — слова звучат над сценой.
+            Speaker::Author => {
+                let stage = site.root().offset(MIDDLE, 0.);
+                return over(self.world.storyteller().unwrap_or(stage));
             }
         };
         let middle = (site.root().x() + MIDDLE) as f32;

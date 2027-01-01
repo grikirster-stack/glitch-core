@@ -1,4 +1,4 @@
-//! Отправка другу из мира: песня звуком, открытка картинкой. Файл складывает писарь ([`crate::scribe`]), кнопка пока ждёт.
+//! Отправка другу из мира: песня звуком, открытка и своя сказка картинкой. Файл складывает писарь ([`crate::scribe`]), кнопка пока ждёт.
 //! Потом телефон сам спросит, кому отправить, а на компьютере окно скажет, что файл лежит в буфере обмена.
 use super::{Scene, TOLD};
 use mur_glitch_core::sound::tune::Tune;
@@ -62,7 +62,9 @@ impl Scene {
     /// Отправка из открытого окна.
     fn sending(&mut self) -> Option<&mut Sending> {
         let song = self.score.as_mut().map(|score| &mut score.sending);
-        song.or(self.postcard.as_mut().map(|card| &mut card.sending))
+        let card = self.postcard.as_mut().map(|card| &mut card.sending);
+        let tale = self.storybook.as_mut().map(|book| &mut book.sending);
+        song.or(card).or(tale)
     }
 
     /// Что пора записать.

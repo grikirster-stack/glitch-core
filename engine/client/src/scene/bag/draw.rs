@@ -117,6 +117,8 @@ impl Scene {
             self.draw_score(&mut stage, score);
         } else if let Some(card) = &self.postcard {
             self.draw_postcard(&mut stage, card);
+        } else if let Some(book) = &self.storybook {
+            self.draw_storybook(&mut stage, book);
         } else if let Some(chant) = &self.chant {
             self.draw_chant(canvas, light, chant);
         } else if self.at_meeting() {
