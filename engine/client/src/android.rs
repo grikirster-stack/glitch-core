@@ -548,6 +548,16 @@ extern "system" fn Java_com_glitchcore_episode_Episode_bellAllowed(_: Java, _: J
     });
 }
 
+/// Каким узором вздрогнуть мотору: миллисекунды и сила по очереди, через пробел. `null` — никаким.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksBuzz(env: Java, _: Java) -> Java {
+    let pulses = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_buzz());
+    pulses.map_or(null_mut(), |pulses| {
+        let numbers = pulses.iter().map(|(ms, power)| format!("{ms} {power}"));
+        text(env, &numbers.collect::<Vec<_>>().join(" "))
+    })
+}
+
 /// Что сделать голосу телефона: «hush» — замолчать, «say» — сказать, а за ним по строке код языка, тон, громкость и
 /// сами слова. `null` — ничего. Спрашивают, пока есть что.
 #[no_mangle]

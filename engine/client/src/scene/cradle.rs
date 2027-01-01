@@ -190,7 +190,7 @@ impl Scene {
         let wide = bubble.place(at, frame).w;
         let aside = self.beside_dashes(who, frame);
         let room = aside.filter(|room| room.w >= wide).unwrap_or(frame);
-        Some((at, bubble, room))
+        Some(self.unveiled((at, bubble, room)))
     }
 
     /// Буква E встаёт у него под лапками.

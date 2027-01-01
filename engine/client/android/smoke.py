@@ -656,6 +656,11 @@ def test(adb):
     memory = ConfigParser(interpolation=None)
     memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
     check(memory.get("calls", "on", fallback=None) == "true", "Зов не включился")
+    # «Вибрация» выключается одним нажатием, а включили — телефон тут же мурлычет.
+    press(259, y=68)
+    check(find("BUZZ", 1) is None, "Вибрацию выключили, а телефон вздрогнул")
+    press(259, y=68)
+    check(int(wait("BUZZ")) > 0, "Вибрацию включили, а телефон не замурлыкал")
     back()
     # Свернули игру из меню: зовут дела мира, из которого вышли.
     offset = len(events())

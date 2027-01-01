@@ -123,9 +123,11 @@ impl Scene {
         };
         // Пушок говорит на языке игрока и его кнопками, как жители.
         let words = self.tell(&friend.say);
-        sketch.move_to(friend.pos);
         let bubble = folk::Bubble::told(&speech, &words, 26, top(friend) - 2, self.lang);
-        bubble.draw(sketch, friend.pos, frame);
+        // Крыльцо высоко: с земли облачко видно только под верхними плашками.
+        let (at, bubble, room) = self.unveiled((friend.pos, bubble, frame));
+        sketch.move_to(at);
+        bubble.draw(sketch, at, room);
         sketch.move_to(Vec2::default());
     }
 }

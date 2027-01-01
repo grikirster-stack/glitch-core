@@ -167,6 +167,8 @@ enum Button {
     Sound,
     /// Читать ли историю вслух.
     Aloud,
+    /// Вздрагивать ли телефону от стука снизу.
+    Buzz,
     Fatigue,
     Marks,
     Calm,
@@ -544,6 +546,7 @@ impl Scene {
                 return set("sound", Variant::Int(next.into()));
             }
             Button::Aloud => return set("aloud", Variant::Bool(!self.reads_aloud)),
+            Button::Buzz => return set("vibration", Variant::Bool(!self.vibrates)),
             Button::Fatigue => {
                 let tires = !self.world.tires;
                 return set("fatigue", Variant::Bool(tires));
@@ -747,6 +750,7 @@ impl Scene {
         self.sound = profile.sound;
         self.aloud.is_on = profile.aloud && profile.sound > 0;
         self.reads_aloud = profile.aloud;
+        self.vibrates = profile.vibration;
         self.color_marks = profile.color_marks;
         if profile.less_glitch && !self.less_glitch {
             self.shake = 0.;
@@ -1228,6 +1232,7 @@ impl Scene {
         let yes = |on: bool| if on { "да" } else { "нет" };
         let sound = LOUDNESS[usize::from(self.sound.min(3))];
         let alone = self.party.is_none();
+        let buzz = format!("Вибрация: {}", yes(self.vibrates));
         let mut list = vec![(Button::Sound, format!("Звук: {sound}"))];
         if alone {
             let words = format!("Усталость и сон: {}", yes(self.world.tires));
@@ -1251,21 +1256,19 @@ impl Scene {
             let steps = self.world.traits.auto_step;
             let how = if steps { "сам" } else { "кнопкой" };
             list.push((Button::Steps, format!("Ступеньки: {how}")));
+        } else if self.phone {
+            list.push((Button::Buzz, buzz.clone()));
         }
         if !self.phone {
             list.push((Button::Wheel, wheel_words(self.zoom.by_wheel).into()));
         }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
         let mut sheet = self.stack("Настройки", "Запоминается сразу", list, None);
-        // Чтение вслух — в одном ряду со звуком: своей строке на телефоне места нет.
-        if let Some((_, sound, _)) = sheet.buttons.first_mut() {
-            let Area(x, y, wide, tall) = *sound;
-            let gap = self.sizes().gap;
-            let half = (wide - gap) / 2;
-            *sound = Area(x, y, half, tall);
-            let aloud = Area(x + half + gap, y, wide - half - gap, tall);
-            let words = format!("Вслух: {}", yes(self.reads_aloud));
-            sheet.buttons.insert(1, (Button::Aloud, aloud, words));
+        // Своей строке на телефоне места нет: чтение вслух — в одном ряду со звуком, а вибрация — со ступеньками.
+        let aloud = format!("Вслух: {}", yes(self.reads_aloud));
+        self.share_row(&mut sheet, Button::Sound, (Button::Aloud, aloud));
+        if self.phone && alone {
+            self.share_row(&mut sheet, Button::Steps, (Button::Buzz, buzz));
         }
         // Отчёт о проблеме — в одном ряду с «Назад»: кнопки под палец не становятся ниже.
         if let Some((_, back, _)) = sheet.buttons.last_mut() {
@@ -1280,6 +1283,19 @@ impl Scene {
                 .insert(at, (Button::Report, report, "Нашёл ошибку?".into()));
         }
         sheet
+    }
+
+    /// Кнопка уступает новой соседке половину своего ряда.
+    fn share_row(&self, sheet: &mut Sheet, with: Button, (button, words): (Button, String)) {
+        let Some(at) = sheet.buttons.iter().position(|(own, ..)| *own == with) else {
+            return;
+        };
+        let Area(x, y, wide, tall) = sheet.buttons[at].1;
+        let gap = self.sizes().gap;
+        let half = (wide - gap) / 2;
+        sheet.buttons[at].1 = Area(x, y, half, tall);
+        let area = Area(x + half + gap, y, wide - half - gap, tall);
+        sheet.buttons.insert(at + 1, (button, area, words));
     }
 
     /// Ряд кнопок внизу окна.

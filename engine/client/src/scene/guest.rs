@@ -160,7 +160,8 @@ impl Scene {
         let speech = guest
             .speech()
             .filter(|_| self.guest_flight(guest).is_none())?;
-        Some((guest.at, self.bubble(&speech, COLUMNS, LOW), frame))
+        let bubble = self.bubble(&speech, COLUMNS, LOW);
+        Some(self.unveiled((guest.at, bubble, frame)))
     }
 
     /// Буква E встаёт у него под лапками.
