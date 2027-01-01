@@ -48,7 +48,7 @@ enum Mood {
     Away,
     /// Крадётся к котику, пока тот не смотрит.
     Sneaks,
-    /// Испугался и тает, чтобы выйти с другого края.
+    /// Испугался и тает, чтобы выйти с другой стороны.
     Hides,
     /// Подошёл и ждёт имени.
     Asks,
@@ -255,6 +255,12 @@ impl GameWorld {
         center((self.land.camp.x, 0)).x()
     }
 
+    /// Ближайшая к этой точка поляны: дальше её края земля неровная, и двойник туда не ходит.
+    fn on_glade(&self, x: f64) -> f64 {
+        let middle = self.glade_x();
+        x.clamp(middle - EDGE * TILE, middle + EDGE * TILE)
+    }
+
     /// Чей карандаш он таскал: место на поляне.
     fn twin_friend(&self) -> u8 {
         self.twin_seat().unwrap_or(0)
@@ -402,6 +408,7 @@ impl GameWorld {
         let blind = guests.iter().find(|guest| !guest.looks);
         let gap = blind.unwrap_or(near).x - x;
         let is_watched = blind.is_none();
+        let goal = self.on_glade(x + gap);
         let Some(cradle) = &mut self.cradle else {
             return;
         };
@@ -426,7 +433,7 @@ impl GameWorld {
             }
         } else if gap.abs() > MEETS {
             if !is_still {
-                twin.walk_to(x + gap, SNEAKS);
+                twin.walk_to(goal, SNEAKS);
             }
         } else {
             self.meet_twin(side(gap));
@@ -451,19 +458,20 @@ impl GameWorld {
         let Some(x) = self.twin_x() else {
             return;
         };
-        let (middle, guest) = (self.glade_x(), self.twin_guest(x));
+        let guest = self
+            .twin_guest(x)
+            .map(|guest| (guest, self.on_glade(guest)));
         let Some(cradle) = &mut self.cradle else {
             return;
         };
         let twin = &mut cradle.twin;
         twin.share = (twin.share + STEP / FADES).min(1.0);
-        let Some(guest) = guest else {
+        let Some((guest, goal)) = guest else {
             twin.walks = false;
             return;
         };
         let gap = (guest - twin.x).abs();
         let goes = gap > if twin.walks { TAIL.1 } else { TAIL.0 };
-        let goal = guest.clamp(middle - EDGE * TILE, middle + EDGE * TILE);
         if !goes || twin.walk_to(goal, WALKS) {
             twin.walks = false;
             twin.facing = side(guest - twin.x);
@@ -477,8 +485,10 @@ impl GameWorld {
         let Some(cradle) = &mut self.cradle else {
             return;
         };
-        let is_quiet = cradle.speech.is_none() && cradle.chant.is_silent();
-        if is_quiet && cradle.twin.walk_to(home, WALKS) {
+        // Говорят — он остановится и дослушает.
+        if cradle.speech.is_some() || !cradle.chant.is_silent() {
+            cradle.twin.walks = false;
+        } else if cradle.twin.walk_to(home, WALKS) {
             (cradle.twin.mood, cradle.twin.facing) = (Mood::Lives, -1);
             cradle.say(Host::Seat(friend), words::pencil(&name));
             let at = self.host_place(Host::Seat(friend));

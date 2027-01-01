@@ -176,6 +176,21 @@ fn he_comes_closer_only_while_nobody_looks() {
     assert_eq!(trip.card(), Some(("Придумай двойнику имя".into(), 0)));
 }
 
+/// Котик ушёл с поляны — двойник ждёт у её края, а не идёт за ним по воздуху.
+#[test]
+fn he_never_leaves_the_glade() {
+    let mut trip = Trip::dreaming(3);
+    let camp = trip.world.land.camp.x;
+    let is_right = trip.twin().unwrap().at.x < center((camp, 0)).x;
+    let aside = if is_right { 27 } else { -27 };
+    trip.stand(above(&trip.world, camp + aside));
+    trip.walk(towards(is_right), STEP);
+    trip.live(14.);
+    let edge = trip.twin().unwrap().at.x - center((camp, 0)).x;
+    assert!((300. ..=304.5).contains(&edge.abs()), "ждёт у края: {edge}");
+    assert!(trip.cradle().twin_hides(), "и ещё не подошёл");
+}
+
 /// Вдвоём отвернуться довольно одному: к нему двойник и подойдёт, хоть второй и глядит во все глаза.
 #[test]
 fn he_comes_to_the_one_who_looks_away() {
