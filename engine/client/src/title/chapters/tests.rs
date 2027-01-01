@@ -49,7 +49,7 @@ fn play_leads_through_the_campaign_and_then_to_the_free_game() {
 #[test]
 fn the_journal_keeps_every_deed_and_is_not_a_world() {
     let mut trip = Trip::new("journal", Device::Keys);
-    trip.press(Action::Enter);
+    trip.play();
     meet_grandma(&mut trip);
     let own = trip.app.worlds.clone();
     let journal = flights::path(&own, Chapter::Postcard);
@@ -99,7 +99,7 @@ fn the_journal_keeps_every_deed_and_is_not_a_world() {
 #[test]
 fn two_windows_do_not_replace_a_journal_or_add_it_to_world_history() {
     let mut trip = Trip::new("two-journals", Device::Keys);
-    trip.press(Action::Enter);
+    trip.play();
     let mut second = App::game(&trip.folder).unwrap().at_menu();
     second.begin_flight(Chapter::Postcard);
     meet_grandma(&mut trip);
@@ -137,7 +137,7 @@ fn the_page_chooses_continues_and_starts_over() {
     let own = trip.app.worlds.clone();
     flights::pass(&own, Chapter::Postcard, 2, None).unwrap();
     trip.app.find_worlds();
-    trip.press(Action::Enter);
+    trip.play();
     trip.come(Station::Ryzh);
     trip.press(Action::Use);
     trip.live(0.1);
@@ -198,6 +198,7 @@ fn the_page_chooses_continues_and_starts_over() {
         trip.press(action);
     }
     assert!(!trip.has(Station::Ryzh), "начали сначала");
+    assert!(!trip.scene().has_opening(), "картинки уже видели");
 
     // B геймпада и «Назад» телефона закрывают страницу, а меню остаётся.
     trip.app.leave();

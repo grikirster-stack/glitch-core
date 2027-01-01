@@ -1,7 +1,8 @@
 //! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
 //! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
-//! Таким же экраном кончается и игра с одной жизнью — [`life`].
+//! Таким же экраном кончается и игра с одной жизнью — [`life`], а с картинок на нём глава начинается — [`opening`].
 mod life;
+mod opening;
 #[cfg(test)]
 mod tests;
 
@@ -26,6 +27,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     world::StarMarks,
 };
+use opening::Opening;
 use std::f64::consts::PI;
 
 /// Первая звезда, просвет между ними и сколько она растёт, секунды. Звук — на пике подскока.
@@ -52,6 +54,8 @@ enum Choice {
     Again,
     Stay,
     Leave,
+    /// Картинки посмотрели — начать главу.
+    Begin,
 }
 
 /// Экран итога, пока его не закрыли.
@@ -60,11 +64,12 @@ pub(super) struct Finale {
     shown: f64,
 }
 
-/// Что закончилось.
+/// Что закончилось или вот-вот начнётся.
 enum About {
     Chapter(Passed),
     /// Единственная жизнь котика, а с ней и мир.
     Life(Life),
+    Opening(Opening),
 }
 
 /// Пройденная глава.
@@ -87,10 +92,18 @@ impl Finale {
         Self { about, shown: 0. }
     }
 
+    /// Раньше кнопки не слушают.
+    fn guard(&self) -> f64 {
+        match self.about {
+            About::Opening(_) => opening::GUARD,
+            _ => GUARD,
+        }
+    }
+
     fn chapter(&self) -> Option<Chapter> {
         match &self.about {
             About::Chapter(passed) => Some(passed.chapter),
-            About::Life(_) => None,
+            About::Life(_) | About::Opening(_) => None,
         }
     }
 }
@@ -175,10 +188,15 @@ impl Scene {
         let Some(finale) = &mut self.story.finale else {
             return;
         };
+        let before = finale.shown;
         finale.shown += STEP;
         let passed = match &mut finale.about {
             About::Chapter(passed) => passed,
             About::Life(life) => return life.breathe(self.less_glitch),
+            About::Opening(opening) => {
+                let heard = opening.heard(before, finale.shown);
+                return self.cues.extend(heard);
+            }
         };
         let peak = |i: usize| FIRST + NEXT * i as f64 + GROWS * 0.5;
         while passed.rung < 3 && finale.shown >= peak(passed.rung) {
@@ -200,14 +218,14 @@ impl Scene {
 
     fn choices(&self, finale: &Finale) -> Vec<(Choice, Area)> {
         let next = finale.chapter().map(Chapter::next);
-        let mut choices = match next {
-            None => vec![Choice::Again],
+        let choices = match next {
+            _ if matches!(finale.about, About::Opening(_)) => vec![Choice::Begin],
+            None => vec![Choice::Again, Choice::Leave],
             // С друзьями главу меняет хозяин мира, а здесь её уже прошли.
-            Some(_) if self.is_shared() => vec![Choice::Stay],
-            Some(Some(next)) => vec![Choice::Next(next), Choice::Again],
-            Some(None) => vec![Choice::Stay, Choice::Again],
+            Some(_) if self.is_shared() => vec![Choice::Stay, Choice::Leave],
+            Some(Some(next)) => vec![Choice::Next(next), Choice::Again, Choice::Leave],
+            Some(None) => vec![Choice::Stay, Choice::Again, Choice::Leave],
         };
-        choices.push(Choice::Leave);
         let (tall, low) = if self.phone { (48, 306) } else { (30, 322) };
         let main = choices[0];
         let wide = |choice: Choice| if choice == main { 260 } else { 140 };
@@ -237,6 +255,10 @@ impl Scene {
     /// Нажали на кнопку итога.
     pub(super) fn press_finale(&mut self) -> Option<Wish> {
         let at = self.finale_cursor();
+        if self.has_opening() {
+            self.press_opening(self.finale_under().is_some());
+            return None;
+        }
         let finale = self.story.finale.as_ref()?;
         if finale.shown < GUARD {
             return None;
@@ -259,6 +281,10 @@ impl Scene {
             Choice::Next(next) => Some(Wish::Fly(next)),
             Choice::Again => Some(chapter.map_or(Wish::Again, Wish::Fly)),
             Choice::Leave => Some(Wish::Leave),
+            Choice::Begin => {
+                self.close_opening();
+                None
+            }
             Choice::Stay => {
                 self.story.finale = None;
                 self.say(match chapter.and_then(Chapter::next) {
@@ -272,6 +298,10 @@ impl Scene {
 
     /// Enter и кнопка A: то, на чём рамка, а без неё — главная кнопка.
     pub(super) fn press_finale_steered(&mut self) -> Option<Wish> {
+        if self.has_opening() {
+            self.press_opening(true);
+            return None;
+        }
         if self.is_steered() {
             return self.press_finale();
         }
@@ -301,8 +331,11 @@ impl Scene {
         self.point_at_stage((x + wide / 2, y + tall / 2));
     }
 
-    /// Чем кончилось дело, для чтения вслух. Счёт одной жизни — не история.
+    /// Чем кончилось дело или с чего начинается, для чтения вслух. Счёт одной жизни — не история.
     pub(super) fn finale_words(&self) -> Vec<String> {
+        if let Some(words) = self.opening_told() {
+            return words;
+        }
         let finale = self.story.finale.as_ref();
         let Some(About::Chapter(passed)) = finale.map(|finale| &finale.about) else {
             return Vec::new();
@@ -373,6 +406,7 @@ impl Scene {
         match &finale.about {
             About::Chapter(passed) => self.draw_passed(canvas, light, passed, finale.shown),
             About::Life(life) => self.draw_lived(canvas, life),
+            About::Opening(opening) => self.draw_opening(canvas, opening, finale.shown),
         }
         self.draw_choices(canvas, finale);
     }
@@ -455,6 +489,7 @@ impl Scene {
                 Choice::Again => lang.text("Ещё раз").into(),
                 Choice::Stay => lang.text("Остаться на планете").into(),
                 Choice::Leave => lang.text("В меню").into(),
+                Choice::Begin => lang.text("Начать главу").into(),
             };
             let is_main = i == 0;
             let is_hot = holds(area, at) && (!self.by_touch() || self.is_steered());
@@ -463,7 +498,7 @@ impl Scene {
                 (true, false) => PLAY_FILL,
                 (false, _) => shade(is_hot, false),
             };
-            let fill = if finale.shown < GUARD {
+            let fill = if finale.shown < finale.guard() {
                 blend(BACKGROUND, fill, 128)
             } else {
                 fill

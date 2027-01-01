@@ -1326,6 +1326,16 @@ impl App {
 
     /// Открыть главу кампании: с того места, которое помнит путевой журнал, или с начала.
     fn begin_flight(&mut self, chapter: Chapter) {
+        self.fly(chapter, false);
+    }
+
+    /// То же из меню и после прошлой главы: кто начинает её впервые, сперва увидит, что случилось.
+    fn open_flight(&mut self, chapter: Chapter) {
+        self.fly(chapter, !self.profile.has_passed(chapter));
+    }
+
+    /// `shows` — с картинками, если глава и правда начинается, а не продолжается с журнала.
+    fn fly(&mut self, chapter: Chapter, shows: bool) {
         self.settle();
         let player = worlds::player(&self.profile, self.home);
         let (kept, version) = flights::resume(&self.worlds, chapter, player);
@@ -1335,11 +1345,14 @@ impl App {
         });
         let said = std::mem::take(&mut world.said);
         self.file = flights::path(&self.worlds, chapter);
+        let shows = shows && version.is_none();
         self.version = version;
         self.first_write = false;
         self.start_world(world, None);
-        if let Some(scene) = &mut self.scene {
-            scene.begin_story(said);
+        match &mut self.scene {
+            Some(scene) if shows => scene.open_chapter(said),
+            Some(scene) => scene.begin_story(said),
+            None => {}
         }
     }
 
@@ -1809,7 +1822,7 @@ impl App {
                     self.leave();
                 }
             }
-            Some(Wish::Fly(chapter)) => self.begin_flight(chapter),
+            Some(Wish::Fly(chapter)) => self.open_flight(chapter),
             Some(Wish::Again) => self.live_again(),
             Some(Wish::Restart(chapter)) => {
                 if flights::discard(&self.worlds, chapter, self.version.as_ref()).is_ok() {

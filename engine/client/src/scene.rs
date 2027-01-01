@@ -838,6 +838,9 @@ impl Scene {
         if self.editor.is_some() && !self.has_window() {
             return self.choose_editor(action);
         }
+        if self.has_opening() && !self.is_paused() {
+            return self.choose_opening(action);
+        }
         match action {
             Action::Use if self.at_meeting() && !self.is_paused() => self.confirm_meeting(),
             Action::Use if self.lookout.is_some() && !self.is_paused() => {

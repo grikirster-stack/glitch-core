@@ -238,7 +238,7 @@ impl Scene {
     }
 
     /// Щелчок окна.
-    pub(super) fn chirp(&mut self, pitch: f64) {
+    pub(in crate::scene) fn chirp(&mut self, pitch: f64) {
         self.chirp_at(-12., pitch);
     }
 
