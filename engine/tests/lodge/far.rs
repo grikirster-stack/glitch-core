@@ -199,6 +199,7 @@ fn evening(visit: &mut Visit) {
     assert!(visit.world.lodge.evening.is_on);
     assert!(visit.told.is_empty(), "издалека их не слышно");
     assert!(visit.world.is_night_calm(), "а бояться сегодня некого");
+    assert!(visit.world.rules().giant, "Большой Мур не в счёт");
     visit.come();
     visit.world.fireworks.clear();
     let shots = rockets(visit, 90.);

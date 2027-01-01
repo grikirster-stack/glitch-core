@@ -449,19 +449,19 @@ impl GameWorld {
     }
 
     /// Чего бояться в этом мире. В мастерской (`WorldPack.peaceful`), на звезде и в новом мире — некого. И в Снегу некого,
-    /// пока на крыше почты сидят друзья: столько котиков разом ни одна тень не потревожит.
+    /// пока на крыше почты сидят друзья: столько котиков разом ни одна тень не потревожит. Большой Мур им не мешает.
     pub fn rules(&self) -> Rules {
-        if self.is_workshop() || self.is_beyond() || self.lodge.evening.is_on {
-            Rules {
-                danger: 0.,
-                ninjas: false,
-                worms: false,
-                birds: false,
-                giant: false,
-                ..self.rules
-            }
-        } else {
-            self.rules
+        let is_peaceful = self.is_workshop() || self.is_beyond();
+        if !is_peaceful && !self.lodge.evening.is_on {
+            return self.rules;
+        }
+        Rules {
+            danger: 0.,
+            ninjas: false,
+            worms: false,
+            birds: false,
+            giant: self.rules.giant && !is_peaceful,
+            ..self.rules
         }
     }
 
