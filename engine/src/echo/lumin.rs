@@ -12,7 +12,7 @@ pub mod words;
 
 use super::song::SCALE;
 use crate::{
-    afar::{Name, SYLLABLES},
+    afar::{Keepsake, Name, SYLLABLES},
     godot::Variant,
     math::{floor, smoothstep, Vec2},
     state::State,
@@ -365,6 +365,11 @@ impl Said {
     pub fn spread(&mut self, word: Name, day: i64) {
         (self.word, self.day) = (Some(word), day);
         self.pictures |= 1 << word.steps()[SYLLABLES - 1];
+    }
+
+    /// Горела ли уже в небе эта картинка.
+    pub fn has_seen(&self, what: Keepsake) -> bool {
+        self.pictures >> what as u8 & 1 == 1
     }
 
     /// Сколько разных картинок уже видели в небе.

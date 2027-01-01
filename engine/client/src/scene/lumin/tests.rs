@@ -215,6 +215,7 @@ fn the_choir_speaks_every_language() {
     ]);
     lines.extend([0, 1].map(|turn| password(&name, turn)));
     lines.push(words::hear(&name));
+    lines.push(format!("Моё слово на все миры: «{name}»"));
     lines.push(format!(
         "Вечером спой с хором его имя — «{name}». Он услышит и утром позвонит!"
     ));
@@ -326,5 +327,9 @@ fn lumin_frames() {
         }
         trip.live(6.);
         save("6-after", &mut trip);
+        // Снимок, который лёг в альбом.
+        trip.scene().open_album();
+        trip.live(0.5);
+        save("7-album", &mut trip);
     }
 }

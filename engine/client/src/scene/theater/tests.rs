@@ -26,7 +26,7 @@ const BESIDE: f64 = 44.;
 
 /// Двор в день премьеры этой сказки: на дереве все семь её колокольчиков, прежние сказки уже видели, а котик стоит в
 /// стольких точках от мачты.
-fn premiere(name: &str, home: Device, round: usize, right: f64) -> Trip {
+pub(in crate::scene) fn premiere(name: &str, home: Device, round: usize, right: f64) -> Trip {
     let friends = (round + 1) * ROUND;
     let mut trip = starry_yard(name, home, friends as i64, None);
     let mut data = trip.scene().world.save();

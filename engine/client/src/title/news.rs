@@ -40,6 +40,7 @@ const STAMP: [u8; 7] = [0xaa, 0x7c, 0xc6, 0x54, 0xc6, 0x7c, 0xaa];
 const BOOTH: [u8; 7] = [0xff, 0xb5, 0xff, 0xc3, 0xc3, 0x81, 0xff];
 const ROCKET: [u8; 7] = [0x24, 0x3c, 0x24, 0x3c, 0x7e, 0xdb, 0x99];
 const BUBBLE: [u8; 7] = [0x7e, 0x81, 0xbd, 0x81, 0x7e, 0x18, 0x10];
+const CAMERA: [u8; 7] = [0x18, 0x7e, 0xc3, 0x99, 0x99, 0xc3, 0x7e];
 const LAMP: [u8; 7] = [0x10, 0x38, 0x7c, 0x6c, 0x7c, 0x38, 0x10];
 
 /// Новинка: картинка, имя и что с ней делать.
@@ -55,7 +56,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 39] = [
+const NEWS: [News; 40] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -245,6 +246,11 @@ const NEWS: [News; 39] = [
         Sign(KITTEN, MINT),
         "Имя для двойника",
         "Вечером в новом мире попроси сказку — и не гонись за тем, кто выйдет!",
+    ),
+    news(
+        Sign(CAMERA, LEAF),
+        "Альбом истории",
+        "Важные минуты игра снимает сама. Ищи альбом в журнале: «История»!",
     ),
     news(
         Sign(LAMP, GOLD),

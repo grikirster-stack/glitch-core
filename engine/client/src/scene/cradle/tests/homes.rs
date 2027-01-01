@@ -7,7 +7,7 @@ use mur_glitch_core::{
 };
 
 /// Новый мир, где всё названо, а на Большом дереве у котика столько колокольчиков.
-pub(super) fn with_friends(player: Player, count: usize) -> GameWorld {
+pub(in crate::scene) fn with_friends(player: Player, count: usize) -> GameWorld {
     let mut world = landed(player);
     for (isle, second) in [(2, SCALE[1]), (3, SCALE[2])] {
         lay(&mut world, isle, &[SCALE[0], second]);
@@ -26,7 +26,7 @@ pub(super) fn with_friends(player: Player, count: usize) -> GameWorld {
 }
 
 /// Подождать, пока не слетит следующий друг.
-pub(super) fn await_friend(world: &mut GameWorld) -> Home {
+pub(in crate::scene) fn await_friend(world: &mut GameWorld) -> Home {
     let known = world.cradle.as_ref().unwrap().homes().len();
     for _ in 0..3600 {
         world.play(Input::default());
@@ -38,7 +38,7 @@ pub(super) fn await_friend(world: &mut GameWorld) -> Home {
 }
 
 /// Встать на траву у дачи, на столько клеток от двери.
-pub(super) fn stand_by(world: &mut GameWorld, home: &Home, away: i32) {
+pub(in crate::scene) fn stand_by(world: &mut GameWorld, home: &Home, away: i32) {
     let Cell { x, y } = home.seat();
     let side = if x < home.cell.x { -1 } else { 1 };
     let at = center((x + side * away, y));

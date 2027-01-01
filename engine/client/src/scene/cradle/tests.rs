@@ -24,8 +24,8 @@ use mur_glitch_core::{
 };
 
 mod bedtime;
-mod evening;
-mod homes;
+pub(in crate::scene) mod evening;
+pub(in crate::scene) mod homes;
 mod twin;
 
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);

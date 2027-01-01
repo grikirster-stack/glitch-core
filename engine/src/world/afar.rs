@@ -179,9 +179,9 @@ impl Afar {
         self.friends.len()
     }
 
-    /// Самый первый друг со звезды.
-    pub(super) fn first_friend(&self) -> Option<Name> {
-        self.friends.first().copied()
+    /// Чьи колокольчики висят на Большом дереве: всех хороводов, по порядку.
+    pub(super) fn friends(&self) -> &[Name] {
+        &self.friends
     }
 
     /// Какой по счёту хоровод сейчас на небе. Полный виден, пока не подружились со следующей звездой.

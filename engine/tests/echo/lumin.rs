@@ -2,11 +2,11 @@
 //! Круг, партитуру и огоньки проверяют тесты `echo::lumin` ядра.
 use super::*;
 use mur_glitch_core::{
-    afar::Name,
+    afar::{Keepsake, Name},
     echo::lumin::VOICES,
     knock::CALL,
     night::Shadow,
-    world::{Heading, KnockStage, Memo, StoryStep},
+    world::{Heading, KnockStage, Memo, Moment, StoryStep},
 };
 
 const DUSK: f64 = DUSK_START + 0.005;
@@ -157,6 +157,16 @@ fn three_voices_make_a_word_and_all_the_worlds_hear_it() {
     lake.live(3.);
     let (shown, share) = lake.world.sky_word().expect("огоньки складываются");
     assert!(shown == word([5, 2, 0]) && share > 0. && share < 1.);
+    let ember = Moment::Luminara(Keepsake::Ember);
+    let snaps = |lake: &Lake| lake.world.moments().contains(&ember);
+    assert!(!snaps(&lake), "снимать ещё рано");
+    lake.live(3.);
+    assert!(
+        snaps(&lake) && lake.world.lumin().is_some(),
+        "голоса ещё в кругу"
+    );
+    let caption = ember.words(&lake.world);
+    assert_eq!(caption, "Моё слово на все миры: «Ля-ми-лу»");
     lake.listen();
     assert!(lake.has("Луминара! «Ля-ми-лу» слышали все миры. Смотри, что горит в небе: уголёк!"));
     assert!(lake.has("Кто-то повторил последним, тихо-тихо, из темноты."));

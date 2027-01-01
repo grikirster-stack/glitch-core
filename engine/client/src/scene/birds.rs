@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_new_bird_stays_in_the_album() {
-        let dir = std::env::temp_dir().join(format!("mur-album-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mur-birds-{}", std::process::id()));
         let mut app = App::open(&dir).unwrap();
         app.gallery = Some(Rc::new(super::super::Gallery::new()));
         let mut scene = terrace();

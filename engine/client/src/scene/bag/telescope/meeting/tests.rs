@@ -314,3 +314,44 @@ fn meeting_is_gated_and_the_playtest_save_opens_at_the_observatory() {
         std::fs::write(path, bytes).unwrap();
     }
 }
+
+/// Посадил семечко — в альбоме снимок поляны: все семеро, роща и котик, без кнопок и слов. А посадил друг у своего
+/// телескопа — у него и снимок.
+#[test]
+fn the_seven_pose_for_the_album() {
+    let gather = |name: &str| {
+        let mut trip = lens(name, Device::Touch, 0.85, 255);
+        // Площадка котолёта для сверок молчит, как Godot.
+        trip.scene().world.bell_only = false;
+        trip.live(0.5);
+        trip
+    };
+    let mut trip = gather("meeting-album");
+    set_off(&mut trip);
+    trip.live(2.4);
+    let center = controls(&mut trip).action.middle();
+    for _ in 0..3 {
+        tap(&mut trip, 0, center);
+        trip.live(2.);
+    }
+    assert_ne!(trip.scene().world.echo.song.gift, 0, "посажено");
+    trip.live(1.);
+    let snap = trip.scene().album.borrow_mut().snap(0);
+    let snap = snap.expect("снимок поляны");
+    assert_eq!(snap.words, "Точка сбора: все на месте!");
+    assert_eq!((snap.wide, snap.dots.len()), (414, 414 * 196));
+    let colors: std::collections::BTreeSet<_> = snap.dots.iter().collect();
+    assert!(colors.len() > 60, "{}", colors.len());
+    if let Some(folder) = std::env::var_os("MUR_FRAMES") {
+        trip.scene().open_album();
+        let (dots, (wide, tall)) = (trip.scene().shot(), trip.scene().shape.size);
+        let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        let name = format!("phone_meeting_0-{wide}x{tall}.bgra");
+        std::fs::write(std::path::Path::new(&folder).join(name), bytes).unwrap();
+    }
+
+    let mut trip = gather("meeting-friend");
+    assert!(trip.scene().world.echo.song.plant(SCALE[1]));
+    trip.live(3.);
+    assert_eq!(trip.scene().album.borrow().count(), 0);
+}

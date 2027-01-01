@@ -55,7 +55,12 @@ impl GameWorld {
 
     /// Имя — это слово, на которое отзываются.
     fn choir_name_todo(&self) -> Option<Todo> {
-        let friend = self.afar.first_friend().filter(|_| self.has_horn())?;
+        let friend = self
+            .afar
+            .friends()
+            .first()
+            .copied()
+            .filter(|_| self.has_horn())?;
         let has_called = self.echo.song.said.has_called;
         (!has_called).then(|| {
             let how = format!(

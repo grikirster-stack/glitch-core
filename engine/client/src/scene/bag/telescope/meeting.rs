@@ -3,13 +3,14 @@
 mod tests;
 
 use super::{press, Area, Light, Material, Scene, STEP};
+use crate::scene::bag::SNAPSHOT;
 use crate::{
     render::Canvas,
     screen::{Device, Frame},
     text, title,
 };
 use mur_glitch_core::{
-    canvas::Rect,
+    canvas::{self, Rect},
     echo::song::{step_of, SYLLABLES},
     knock::CALL,
     math::Vec2,
@@ -137,6 +138,34 @@ impl Scene {
             Some(sewn.embroidery()),
             self.less_glitch,
         );
+    }
+
+    /// Снимок поляны для альбома: все семеро, роща и котик, точка в точку и без кнопок. `None` — телескоп закрыт.
+    pub(in crate::scene) fn meeting_shot(&self) -> Option<Vec<u32>> {
+        let visit = self.lookout.as_ref()?.meeting.as_ref()?;
+        let (wide, tall) = SNAPSHOT;
+        let land = Layout {
+            room: Rect::new(0., 0., wide as f32, tall as f32),
+            // Чуть левее середины: тогда и крайний справа виден целиком.
+            origin: Vec2::new(f64::from(wide / 2 - 4), f64::from(tall * 3 / 4)),
+            zoom: 1.,
+        };
+        let mut sketch = canvas::Canvas::default();
+        visit.art.draw(
+            &mut sketch,
+            land,
+            &visit.state,
+            &self.world.echo.song,
+            self.look,
+            Some(self.own_sewn().embroidery()),
+            self.less_glitch,
+        );
+        let mut dots = vec![0; (wide * tall) as usize];
+        let mut canvas = Canvas::new(&mut dots, SNAPSHOT);
+        canvas.rect(0, 0, wide, tall, title::BACKGROUND);
+        let light = &mut self.light.borrow_mut();
+        canvas.play(&sketch.list, (0, 0), light, Material::Lit);
+        Some(dots.into_iter().map(|dot| dot | 0xff00_0000).collect())
     }
 
     pub(super) fn turn_meeting(&mut self, side: i32) {

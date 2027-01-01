@@ -12,7 +12,7 @@ mod scheme;
 mod story;
 
 pub(super) use story::todo;
-pub use story::{Heading, StoryAct};
+pub use story::{Heading, Moment, StoryAct};
 
 use super::{apart, middle, Card};
 use crate::{

@@ -50,7 +50,7 @@ pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
-pub(super) use postcard::Postcard;
+pub(super) use postcard::{Postcard, SNAPSHOT};
 pub(super) use press::Pressed;
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};

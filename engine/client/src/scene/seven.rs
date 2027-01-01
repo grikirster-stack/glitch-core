@@ -1,6 +1,6 @@
 //! Та же перекличка на каждом экране: огоньки, облачко над ядром и подсказка для устройства.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{folk::Bubble, Scene};
 use crate::tr::Lang;
