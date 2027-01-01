@@ -60,14 +60,25 @@ impl Trip {
 #[test]
 fn a_tale_goes_star_by_star_and_breaks_off() {
     let mut trip = Trip::evening_with(3);
-    assert_eq!(trip.card(), Some(("Построй другу дачу".into(), 0)), "сперва дом");
+    assert_eq!(
+        trip.card(),
+        Some(("Построй другу дачу".into(), 0)),
+        "сперва дом"
+    );
     assert!(trip.cradle().offers_tale() && !trip.cradle().tells_tale());
     trip.world.take_memos();
     assert_eq!(trip.ask_tale(), words::LISTENS[0]);
-    assert!(trip.has("Сказка на ночь: «Куда укатился красный клубок?»"), "{:?}", trip.said);
+    assert!(
+        trip.has("Сказка на ночь: «Куда укатился красный клубок?»"),
+        "{:?}",
+        trip.said
+    );
     let steps = trip.world.take_memos();
     assert!(steps.contains(&Memo::Story(StoryStep::CradleTale)));
-    assert!(trip.cradle().tells_tale() && trip.line().is_none(), "сперва котёнок");
+    assert!(
+        trip.cradle().tells_tale() && trip.line().is_none(),
+        "сперва котёнок"
+    );
 
     let (stars, kitten) = trip.hear_out();
     assert_eq!(stars, TALES[0].lines[..3]);

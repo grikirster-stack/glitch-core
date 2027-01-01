@@ -140,7 +140,12 @@ pub fn draw_snore(canvas: &mut Canvas, time: f64, is_calm: bool) {
         let sway = if is_calm { 0.0 } else { 1.5 * sin(share * TAU) };
         let at = Vec2::new(FROM.0 + WAY.0 * share + sway, FROM.1 - WAY.1 * share).rounded();
         let ink = Rgba::rgb(0.92, 0.95, 1.0).alpha(light);
-        for (x, y, wide) in [(0.0, 0.0, 4.0), (2.0, 1.0, 1.0), (1.0, 2.0, 1.0), (0.0, 3.0, 4.0)] {
+        for (x, y, wide) in [
+            (0.0, 0.0, 4.0),
+            (2.0, 1.0, 1.0),
+            (1.0, 2.0, 1.0),
+            (0.0, 3.0, 4.0),
+        ] {
             canvas.rect(Rect::new(at.x + x, at.y + y, wide, 1.0), ink);
         }
     };

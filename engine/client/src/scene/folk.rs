@@ -335,7 +335,11 @@ impl Bubble {
         let share = 0.3 + 0.7 * (1. + 2.7 * k * k * k + 1.7 * k * k);
         let (w, h) = ((wide * share).round(), (tall * share).round());
         let x = (shift * share - w * 0.5).round();
-        let (top, tail) = if self.hangs { (low, low - 2.) } else { (low - h, low) };
+        let (top, tail) = if self.hangs {
+            (low, low - 2.)
+        } else {
+            (low - h, low)
+        };
         let paper = Rect::new(x, top, w, h);
         sketch.rect(paper.grow(1.), EDGE.alpha(self.alpha));
         sketch.rect(paper, PAPER.alpha(self.alpha));

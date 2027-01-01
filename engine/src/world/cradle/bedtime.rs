@@ -73,7 +73,12 @@ impl Telling {
 
     /// Сколько секунд занимает эта строчка вместе с прилётом.
     fn lasts(&self) -> f64 {
-        ARRIVES + self.tale().lines.get(self.line).map_or(0.0, |text| lasts(text))
+        ARRIVES
+            + self
+                .tale()
+                .lines
+                .get(self.line)
+                .map_or(0.0, |text| lasts(text))
     }
 
     /// Следующая строчка. `true` — это была последняя.
@@ -179,7 +184,11 @@ impl GameWorld {
         let bedtime = &mut cradle.bedtime;
         let line = LISTENS[bedtime.told as usize % LISTENS.len()];
         // После самой новой очередь идёт с первой.
-        bedtime.next = if (round + 1) * ROUND < count { round + 1 } else { 0 };
+        bedtime.next = if (round + 1) * ROUND < count {
+            round + 1
+        } else {
+            0
+        };
         (bedtime.told, bedtime.heard) = (bedtime.told + 1, count);
         let is_first = bedtime.told == 1;
         bedtime.tale = Some(Telling {
@@ -365,7 +374,10 @@ impl GameWorld {
         };
         let (light, glade) = (telling.light(), self.glade());
         let speech = self.tale_speech();
-        let pulse = self.cradle.as_ref().map_or(0.0, |cradle| cradle.chant.pulse);
+        let pulse = self
+            .cradle
+            .as_ref()
+            .map_or(0.0, |cradle| cradle.chant.pulse);
         let friends = telling.friends.iter().enumerate();
         for (star, name) in friends.take(telling.line + 1) {
             let is_last = star == telling.line;
@@ -374,7 +386,11 @@ impl GameWorld {
             } else {
                 1.0
             };
-            let up = if is_calm { 0.0 } else { HIGH * (1.0 - lands) * (1.0 - lands) };
+            let up = if is_calm {
+                0.0
+            } else {
+                HIGH * (1.0 - lands) * (1.0 - lands)
+            };
             let own = speech.as_ref().filter(|(other, ..)| *other == star);
             let glows = match own {
                 Some(_) => 0.45,

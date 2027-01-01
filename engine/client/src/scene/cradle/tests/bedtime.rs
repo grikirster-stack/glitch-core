@@ -57,7 +57,10 @@ fn stars_tell_the_tale_above_the_glade() {
         let (x, y) = scene.onto((paper.x as i32, paper.y as i32));
         let area = [x, y, paper.w as i32, paper.h as i32];
         assert!(x >= 0 && x + area[2] <= scene.shape.size.0 && y > scene.shape.size.1 / 2);
-        let covered = scene.panels().into_iter().filter(|&panel| crosses(area, panel));
+        let covered = scene
+            .panels()
+            .into_iter()
+            .filter(|&panel| crosses(area, panel));
         assert_eq!(covered.count(), 0, "{area:?}: {:?}", scene.panels());
         let mut sketch = Canvas::default();
         scene.draw_tale_speech(&mut sketch, scene.frame());
@@ -81,7 +84,11 @@ fn a_bedtime_tale_is_read_aloud_line_by_line() {
     trip.listen();
     trip.press(Action::Use);
     trip.live(32.);
-    let heard: Vec<String> = trip.listen().into_iter().map(|speech| speech.text).collect();
+    let heard: Vec<String> = trip
+        .listen()
+        .into_iter()
+        .map(|speech| speech.text)
+        .collect();
     for line in &TALES[0].lines[..2] {
         let start: String = line.chars().take(14).collect();
         let times = heard.iter().filter(|said| said.contains(&start)).count();
@@ -97,7 +104,10 @@ fn the_bedtime_speaks_every_language() {
         "Попроси у котёнка сказку",
         "Вечером звёзды рассказывают: у каждой своя строчка",
     ];
-    let lines = words::LISTENS.iter().chain(&words::GOES_ON).chain(&words::SLEEPS);
+    let lines = words::LISTENS
+        .iter()
+        .chain(&words::GOES_ON)
+        .chain(&words::SLEEPS);
     let mut lines: Vec<String> = lines.chain(&plain).map(|line| line.to_string()).collect();
     for tale in &TALES {
         lines.push(format!("Сказка на ночь: «{}»", tale.title));

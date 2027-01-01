@@ -82,7 +82,12 @@ mod tests {
 
     #[test]
     fn nobody_talks_too_long() {
-        for line in LISTENS.iter().chain(&GOES_ON).chain(&SLEEPS).chain([&WAKES]) {
+        for line in LISTENS
+            .iter()
+            .chain(&GOES_ON)
+            .chain(&SLEEPS)
+            .chain([&WAKES])
+        {
             assert!(line.chars().count() <= 140, "{line}");
         }
     }
