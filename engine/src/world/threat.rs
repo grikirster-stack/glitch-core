@@ -773,9 +773,8 @@ impl GameWorld {
     /// Есть ли в этой точке, кого бить: тогда лапа не копает.
     pub(super) fn has_prey(&self, at: Vec2) -> bool {
         let is_shade = |shade: &Phantom| shade.position.distance_to(at) < SLASH;
-        let is_ninja = |ninja: &Ninja| {
-            ninja.is_spelled() && touches((ninja.position, SIZE), SLASH_NINJA, at)
-        };
+        let is_ninja =
+            |ninja: &Ninja| ninja.is_spelled() && touches((ninja.position, SIZE), SLASH_NINJA, at);
         let is_ready = self.hero.claws <= 0.0;
         at.distance_to(self.hero.position) <= REACH
             && (is_ready && self.star_to_parry(at).is_some()

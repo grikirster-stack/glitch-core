@@ -693,7 +693,13 @@ impl Monkey {
             StarPhase::Hears,
             StarPhase::Named,
         ];
-        host.afar.phase = dice.pick(&phases);
+        // Названная звезда всегда с именем, поэтому знакомство приходит из файла.
+        let mut afar = Variant::Nil;
+        afar.set("phase", dice.pick(&phases) as i64);
+        afar.set("name", i64::from(dice.roll(Name::COUNT as u32)));
+        let mut data = host.save();
+        data.get_mut("game").unwrap().set("afar", afar);
+        let mut host = GameWorld::open(decode(&encode(&data)).unwrap(), player).unwrap();
         // От вечера к вечеру не дожить: прогон короткий, поэтому он весь ночной.
         (host.clock.day, host.clock.time) = (2, 0.63 + f64::from(dice.roll(20)) / 100.0);
         if !dice.once_in(4) {
@@ -926,7 +932,8 @@ impl Monkey {
                         ..Pending::default()
                     };
                     let steps = 1 + self.whims[who].left as usize % 12;
-                    self.foresight.show(world, std::iter::repeat_n(&pending, steps));
+                    self.foresight
+                        .show(world, std::iter::repeat_n(&pending, steps));
                     self.foresight.recall(world);
                 });
             }

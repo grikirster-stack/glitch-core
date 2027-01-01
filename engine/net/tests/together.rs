@@ -732,11 +732,21 @@ fn a_hiccup_does_not_throw_a_running_cat_back() {
 /// почти так же, как в одиночной игре, а остальной мир на его экране не замирает.
 #[test]
 fn a_weak_link_jerks_neither_the_cat_nor_the_world() {
-    let ether = Ether::new(Air {
+    run_about(Air {
         delay: 3,
         jitter: 6,
         loss: 5,
     });
+}
+
+/// То же за туннелем: связь ровная, но мир отстаёт на треть секунды.
+#[test]
+fn a_far_world_jerks_neither_the_cat_nor_itself() {
+    run_about(TUNNEL);
+}
+
+fn run_about(air: Air) {
+    let ether = Ether::new(air);
     let mut host = Seat::host(ether.wire(1));
     let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
     runway(host.world());
