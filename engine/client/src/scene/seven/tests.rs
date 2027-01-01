@@ -18,7 +18,7 @@ use mur_glitch_core::{
 };
 
 /// Настоящий двор из файла: все письма сложены, имена даны, ядро ждёт нового сигнала.
-fn at_the_core(device: Device) -> Trip {
+pub(in crate::scene) fn at_the_core(device: Device) -> Trip {
     let mut trip = Trip::new(&format!("seven-{device:?}"), device);
     let player = worlds::player(&trip.app.profile, device);
     let mut world = GameWorld::new(31337, Biome::Meadow, player);

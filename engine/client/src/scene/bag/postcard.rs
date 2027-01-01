@@ -1,6 +1,9 @@
 //! Открытка: снимок того места, где стоит котик, с подписью и маркой, — чтобы отправить другу (docs/adr/0039-answer-me.md, сорок
 //! шестой проход). Плашек и кнопок на снимке нет, имени игрока — тоже. Подпись выбирают стрелками, и среди них — позывной истории:
 //! «Я здесь, отзовись!» Открывают её со страницы «Мир» журнала.
+//!
+//! В том же окне листают альбом истории (пятьдесят четвёртый проход): его снимки сделала сама игра ([`crate::scene::keepsake`]), и
+//! подпись у каждого своя. Открывают альбом со страницы «История», на последнем снимке.
 #[cfg(test)]
 mod tests;
 
@@ -13,13 +16,18 @@ use super::{
     Area, Scene,
 };
 use crate::{
+    album::Snap,
     render::{blend, Canvas},
     screen::{Device, STAGE},
     text, title,
 };
 use mur_glitch_core::terrain::Biome;
+use std::sync::Arc;
 
 const NAME: &str = "Открытка";
+pub(super) const ALBUM: &str = "Альбом";
+/// Страница альбома, файл которой испорчен.
+const TORN: &str = "Этот снимок не открылся";
 const COPIED: &str = "Открытка скопирована. Вставь её в чат другу или в папку: Ctrl+V";
 /// Подписи, которые годятся где угодно. Первой стоит привет из этого края, а в Новый год — поздравление.
 const WORDS: [&str; 3] = [
@@ -32,13 +40,15 @@ const HOLIDAY: &str = "С Новым годом!";
 /// Размер открытки, снимок на ней и марка. Друг получит её втрое крупнее: пиксели останутся ровными.
 const CARD: (i32, i32) = (430, 262);
 const VIEW: Area = Area(8, 8, 414, 196);
+pub(in crate::scene) const SNAPSHOT: (i32, i32) = (VIEW.2, VIEW.3);
 const STAMP: Area = Area(364, 180, 54, 68);
 const ZOOM: usize = 3;
 /// Котик на снимке стоит ниже середины: над ним видно небо.
 const HORIZON: i32 = 128;
-/// Где подпись и сколько ей места.
-const LINE: (i32, i32) = (14, 212);
-const ROOM: i32 = 344;
+/// Где подпись, сколько ей места и где под ней мелкие слова.
+const LINE: (i32, i32) = (14, 210);
+const ROOM: (i32, i32) = (344, 32);
+const NOTE: i32 = 249;
 /// Марка: бумага, небо на ней, зубчики и просвет между ними.
 const SNOWY: u32 = 0xfffdf6;
 const SKY: u32 = 0x9fd6ee;
@@ -94,13 +104,36 @@ enum Spot {
     Close,
 }
 
+/// Что в окне листают.
+enum Pages {
+    /// Снимок мира в ту секунду, когда окно открыли: к нему выбирают подпись.
+    Here(Vec<u32>),
+    /// Альбом: снимок на открытой странице. `None` — файл испорчен.
+    Album(Option<Arc<Snap>>),
+}
+
 /// Окно, пока оно открыто.
 pub(in crate::scene) struct Postcard {
-    /// Снимок мира в ту секунду, когда окно открыли.
-    view: Vec<u32>,
-    /// Которая из подписей.
+    pages: Pages,
+    /// Которая из подписей или страниц альбома.
     page: usize,
     pub(super) sending: Sending,
+}
+
+impl Postcard {
+    pub(in crate::scene) fn is_album(&self) -> bool {
+        matches!(self.pages, Pages::Album(_))
+    }
+}
+
+/// Что на открытке напечатано.
+struct Leaflet<'a> {
+    view: &'a [u32],
+    words: String,
+    /// Мелким шрифтом под подписью.
+    note: String,
+    /// День на штемпеле.
+    day: Option<i64>,
 }
 
 /// Привет из этого края.
@@ -127,18 +160,37 @@ impl Scene {
     }
 
     pub(in crate::scene) fn open_postcard(&mut self) {
+        let view = self.snapshot();
+        self.show_postcard(Pages::Here(view), 0);
+    }
+
+    /// Альбом истории, на последнем снимке.
+    pub(in crate::scene) fn open_album(&mut self) {
+        let count = self.album.borrow().count();
+        if let Some(last) = count.checked_sub(1) {
+            self.show_postcard(self.album_page(last), last);
+        }
+    }
+
+    /// Страница альбома. Снимок другого размера сделала не игра.
+    fn album_page(&self, page: usize) -> Pages {
+        let snap = self.album.borrow_mut().snap(page);
+        Pages::Album(snap.filter(|snap| snap.wide == VIEW.2 as usize))
+    }
+
+    fn show_postcard(&mut self, pages: Pages, page: usize) {
         self.close_window();
         self.end_touch();
         self.postcard = Some(Postcard {
-            view: self.snapshot(),
-            page: 0,
+            pages,
+            page,
             sending: Sending::new(COPIED),
         });
         self.chirp(1.1);
     }
 
     /// Мир вокруг котика, каким его видно сейчас, но без плашек и кнопок.
-    fn snapshot(&self) -> Vec<u32> {
+    pub(in crate::scene) fn snapshot(&self) -> Vec<u32> {
         let (wide, tall) = self.shape.size;
         let mut dots = vec![0; (wide * tall) as usize];
         let mut canvas = Canvas::new(&mut dots, (wide, tall));
@@ -177,28 +229,77 @@ impl Scene {
         [hello].into_iter().chain(words).collect()
     }
 
-    /// Чем открытка похвастается мелким шрифтом: игра и номер мира, чтобы друг мог заглянуть в такой же.
-    fn postcard_note(&self) -> String {
-        let brand = self.lang.text("Мур-Глитч");
+    /// Номер этого мира, если в такой же может заглянуть и друг: не в гостях, не на звезде и не в новом мире.
+    pub(in crate::scene) fn postcard_seed(&self) -> Option<i64> {
         let world = &self.world;
         let is_own = self.party.is_none() && !world.is_workshop();
-        if is_own && world.star_name().is_none() && !world.is_cradle() {
-            let seed = world.land.seed.to_string();
-            let number = self.lang.fill("мир {n}", &[("n", &seed)]);
-            format!("{brand} · {number}")
-        } else {
-            brand.into()
+        (is_own && !world.is_beyond()).then_some(world.land.seed)
+    }
+
+    /// Чем открытка похвастается мелким шрифтом: игра и номер мира.
+    fn postcard_note(&self, seed: Option<i64>) -> String {
+        let brand = self.lang.text("Мур-Глитч");
+        match seed {
+            Some(seed) => {
+                let number = self.lang.fill("мир {n}", &[("n", &seed.to_string())]);
+                format!("{brand} · {number}")
+            }
+            None => brand.into(),
         }
+    }
+
+    /// Сколько всего страниц можно листать.
+    fn postcard_count(&self, card: &Postcard) -> usize {
+        match card.pages {
+            Pages::Here(_) => self.postcard_words().len(),
+            Pages::Album(_) => self.album.borrow().count(),
+        }
+    }
+
+    fn leaflet<'a>(&self, card: &'a Postcard) -> Leaflet<'a> {
+        match &card.pages {
+            Pages::Here(view) => Leaflet {
+                view,
+                words: self.postcard_words().swap_remove(card.page),
+                note: self.postcard_note(self.postcard_seed()),
+                day: Some(self.world.clock.day),
+            },
+            Pages::Album(Some(snap)) => Leaflet {
+                view: &snap.dots,
+                words: self.lang.shown(&snap.words).into_owned(),
+                note: self.postcard_note(snap.seed),
+                day: Some(snap.day),
+            },
+            Pages::Album(None) => Leaflet {
+                view: &[],
+                words: self.lang.text(TORN).into(),
+                note: self.postcard_note(None),
+                day: None,
+            },
+        }
+    }
+
+    /// Какую страницу альбома открыли и что под ней написано: это читают вслух.
+    pub(in crate::scene) fn album_place(&self) -> Option<usize> {
+        let card = self.postcard.as_ref().filter(|card| card.is_album())?;
+        Some(card.page)
+    }
+
+    pub(in crate::scene) fn album_words(&self) -> Option<String> {
+        let card = self.postcard.as_ref().filter(|card| card.is_album())?;
+        Some(self.leaflet(card).words)
     }
 
     fn postcard_spots(&self) -> Vec<(Spot, Area)> {
         let plan = self.postcard_plan();
-        vec![
-            (Spot::Send, plan.send),
-            (Spot::Turn(-1), plan.back),
-            (Spot::Turn(1), plan.next),
-            (Spot::Close, plan.close),
-        ]
+        let count = self.postcard.as_ref();
+        let count = count.map_or(0, |card| self.postcard_count(card));
+        let mut spots = vec![(Spot::Send, plan.send)];
+        if count > 1 {
+            spots.extend([(Spot::Turn(-1), plan.back), (Spot::Turn(1), plan.next)]);
+        }
+        spots.push((Spot::Close, plan.close));
+        spots
     }
 
     pub(super) fn postcard_under(&self) -> Option<press::Button> {
@@ -219,12 +320,20 @@ impl Scene {
         }
     }
 
-    fn turn_postcard(&mut self, step: i32) {
-        let count = self.postcard_words().len() as i32;
+    pub(in crate::scene) fn turn_postcard(&mut self, step: i32) {
+        let Some(card) = &self.postcard else {
+            return;
+        };
+        let count = self.postcard_count(card).max(1) as i32;
+        let page = (card.page as i32 + step).rem_euclid(count) as usize;
+        let pages = card.is_album().then(|| self.album_page(page));
         if let Some(card) = &mut self.postcard {
-            card.page = (card.page as i32 + step).rem_euclid(count) as usize;
-            self.chirp(1.2);
+            card.page = page;
+            if let Some(pages) = pages {
+                card.pages = pages;
+            }
         }
+        self.chirp(1.2);
     }
 
     fn send_postcard(&mut self) {
@@ -235,7 +344,7 @@ impl Scene {
         let mut dots = vec![0; (CARD.0 * CARD.1) as usize];
         let mut canvas = Canvas::new(&mut dots, CARD);
         canvas.lang = self.lang;
-        self.draw_leaflet(&mut canvas, card);
+        self.draw_leaflet(&mut canvas, &self.leaflet(card));
         let (brand, name) = (self.lang.text("Мур-Глитч"), self.lang.text(NAME));
         let parcel = Parcel::Card {
             photo: Photo {
@@ -275,7 +384,10 @@ impl Scene {
                 let (size, rows) = text::settle(&self.tell(told), 1, (room, 20));
                 canvas.rows((plan.head.0, plan.head.1 - 4), size, &rows, title::GOLD);
             }
-            None => canvas.say(plan.head, plan.big, room, NAME, TITLE),
+            None => {
+                let name = if card.is_album() { ALBUM } else { NAME };
+                canvas.say(plan.head, plan.big, room, name, TITLE);
+            }
         }
         let push = |canvas: &mut Canvas, area: Area, words: &str, live: bool| {
             let words = self.lang.text(words);
@@ -287,12 +399,15 @@ impl Scene {
             if self.phone { "Закрыть" } else { "×" },
             true,
         );
-        push(canvas, plan.back, "←", true);
-        push(canvas, plan.next, "→", true);
-        let left = plan.back.0 + plan.back.2;
-        let between = Area(left, plan.back.1, plan.next.0 - left, plan.back.3);
-        let words = format!("{}/{}", card.page + 1, self.postcard_words().len());
-        canvas.centred(between, plan.big, &words, TEXT);
+        let count = self.postcard_count(card);
+        if count > 1 {
+            push(canvas, plan.back, "←", true);
+            push(canvas, plan.next, "→", true);
+            let left = plan.back.0 + plan.back.2;
+            let between = Area(left, plan.back.1, plan.next.0 - left, plan.back.3);
+            let words = format!("{}/{count}", card.page + 1);
+            canvas.centred(between, plan.big, &words, TEXT);
+        }
         let is_free = !card.sending.is_writing;
         push(
             canvas,
@@ -300,10 +415,11 @@ impl Scene {
             if is_free { SEND } else { WRITES },
             is_free,
         );
-        self.draw_leaflet(&mut canvas.part(plan.card, CARD), card);
+        self.draw_leaflet(&mut canvas.part(plan.card, CARD), &self.leaflet(card));
         if !self.phone {
             let way = self.tell(match self.device {
                 Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть",
+                _ if card.is_album() => "Стрелки вверху листают снимки. E - закрыть",
                 _ => "Стрелки вверху меняют подпись. E - закрыть",
             });
             canvas.label(plan.head.0, y + tall - 14, 1, &way, DIM);
@@ -311,25 +427,26 @@ impl Scene {
     }
 
     /// Сама открытка: она же ляжет в файл.
-    fn draw_leaflet(&self, canvas: &mut Canvas, card: &Postcard) {
+    fn draw_leaflet(&self, canvas: &mut Canvas, leaflet: &Leaflet) {
         let (wide, tall) = CARD;
         canvas.rect(0, 0, wide, tall, LEAF);
         frame(canvas, Area(0, 0, wide, tall), RIM);
         let Area(x, y, across, down) = VIEW;
         frame(canvas, Area(x - 1, y - 1, across + 2, down + 2), INK);
-        for (v, row) in (y..).zip(card.view.chunks_exact(across as usize)) {
+        let rows = leaflet.view.chunks_exact(across as usize);
+        for (v, row) in (y..y + down).zip(rows) {
             canvas.row(v)[x as usize..][..across as usize].copy_from_slice(row);
         }
-        let words = self.postcard_words();
-        let words = &words[card.page % words.len()];
-        let (size, words) = text::squeeze(words, 3, ROOM);
-        canvas.label(LINE.0, LINE.1 + (3 - size) * 7 / 2, size, &words, INK);
-        canvas.label(LINE.0, LINE.1 + 32, 1, &self.postcard_note(), PALE);
-        self.draw_stamp(canvas);
+        let (size, rows) = text::settle(&leaflet.words, 3, ROOM);
+        let high = rows.len() as i32 * (7 * size + 4) - 4;
+        let top = LINE.1 + (ROOM.1 - high) / 2;
+        canvas.rows((LINE.0, top), size, &rows, INK);
+        canvas.label(LINE.0, NOTE, 1, &leaflet.note, PALE);
+        self.draw_stamp(canvas, leaflet.day);
     }
 
     /// Марка с котиком игрока и штемпель дня.
-    fn draw_stamp(&self, canvas: &mut Canvas) {
+    fn draw_stamp(&self, canvas: &mut Canvas, day: Option<i64>) {
         let Area(x, y, wide, tall) = STAMP;
         let (tooth, step) = TOOTH;
         canvas.rect(x + 2, y + 2, wide - 4, tall - 4, SNOWY);
@@ -354,6 +471,9 @@ impl Scene {
             planet,
             INK,
         );
+        let Some(day) = day else {
+            return;
+        };
         let (u, v) = MARK;
         let (stain, thick) = STAIN;
         let mut blot = |x: i32, y: i32| {
@@ -374,7 +494,7 @@ impl Scene {
                 blot(u - ROUND - 30 + x, v - 7 + 7 * wave + y);
             }
         }
-        let day = self.world.clock.day.to_string();
+        let day = day.to_string();
         for (row, words) in [self.lang.text("День"), day.as_str()]
             .into_iter()
             .enumerate()

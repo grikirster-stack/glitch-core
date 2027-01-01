@@ -1,0 +1,129 @@
+//! Альбом истории складывает сама игра (docs/adr/0039-answer-me.md, пятьдесят четвёртый проход). Случилась важная минута
+//! ([`Moment`]) — и чуть погодя, когда видно, что вышло, снимок ложится в [альбом](crate::album). Игра при этом не стоит, и
+//! нажимать ничего не надо. Листают альбом в журнале, на странице «История».
+//!
+//! Что было раньше, чем мир открыли, уже прошло: сфотографировать это нельзя, и снимков таких нет.
+#[cfg(test)]
+mod tests;
+
+use super::{Scene, STEP};
+use crate::album::Snap;
+use mur_glitch_core::world::{GameWorld, Moment, Port};
+use std::collections::VecDeque;
+
+/// Как часто спрашиваем мир, не случилось ли чего.
+const LOOK: f64 = 0.25;
+/// Дольше стольких секунд минуту не ждут: котик улетел или его свалили тени.
+const WAITS: f64 = 15.;
+/// Столько нового разом бывает, только когда мир переехал или друзья прожили это без котика. Такое не снимают.
+const CROWD: usize = 3;
+const FIRST: &str = "Снимок лёг в альбом! Он в журнале, на странице «История»";
+
+/// Через сколько секунд минуту хорошо видно.
+fn ripens(moment: Moment) -> f64 {
+    match moment {
+        Moment::Gift | Moment::Bloom | Moment::Meeting => 0.4,
+        Moment::Tale(_) | Moment::OwnTale(_) => 0.8,
+        Moment::Letter(_) | Moment::RollCall | Moment::Evening => 1.,
+        Moment::Answer | Moment::Home | Moment::Reply | Moment::Friend(_) | Moment::Sung => 1.6,
+        // Роща и острова за озером ещё растут, а над новым миром гаснут звёзды полёта.
+        Moment::Named(_) | Moment::Cradle => 4.,
+    }
+}
+
+/// Минута, которую пора снять: через сколько секунд и сколько она уже ждёт.
+struct Shot {
+    moment: Moment,
+    left: f64,
+    waits: f64,
+}
+
+pub(super) struct Keepsakes {
+    /// Что уже было. В каждом краю помнят своё, поэтому отсюда ничего не пропадает.
+    known: Vec<Moment>,
+    port: Port,
+    look: f64,
+    queue: VecDeque<Shot>,
+}
+
+impl Keepsakes {
+    pub fn new(world: &GameWorld) -> Self {
+        Self {
+            known: world.moments(),
+            port: world.harbour(),
+            look: 0.,
+            queue: VecDeque::new(),
+        }
+    }
+}
+
+impl Scene {
+    pub(super) fn step_keepsakes(&mut self) {
+        self.keepsakes.look -= STEP;
+        if self.keepsakes.look <= 0. {
+            self.keepsakes.look = LOOK;
+            self.watch_moments();
+        }
+        let is_hidden = self.stars_over() > 0. || self.world.hero.is_dead();
+        let Some(shot) = self.keepsakes.queue.front_mut() else {
+            return;
+        };
+        shot.left -= STEP;
+        if shot.left > 0. {
+            return;
+        }
+        shot.waits += STEP;
+        if is_hidden && shot.waits < WAITS {
+            return;
+        }
+        let moment = shot.moment;
+        self.keepsakes.queue.pop_front();
+        if !is_hidden {
+            self.take_photo(moment);
+        }
+    }
+
+    /// Новые минуты — в очередь. Прилетел котик — здешнее прошлое не новость, новость — только сам новый мир.
+    fn watch_moments(&mut self) {
+        let own = &mut self.keepsakes;
+        let is_moved = std::mem::replace(&mut own.port, self.world.harbour());
+        let is_moved = is_moved != own.port;
+        let mut fresh = self.world.moments();
+        fresh.retain(|moment| !own.known.contains(moment));
+        own.known.extend(&fresh);
+        fresh.retain(|moment| !is_moved || *moment == Moment::Cradle);
+        if fresh.len() > CROWD {
+            return;
+        }
+        let shots = fresh.into_iter().map(|moment| Shot {
+            moment,
+            left: ripens(moment),
+            waits: 0.,
+        });
+        own.queue.extend(shots);
+    }
+
+    /// Щёлк. О первом снимке говорит лента, об остальных — альбом сам.
+    fn take_photo(&mut self, moment: Moment) {
+        let dots = match moment {
+            // Семерых видно только в телескоп. Семечко посадил друг — у его телескопа и снимок.
+            Moment::Meeting => self.meeting_shot(),
+            _ => Some(self.snapshot()),
+        };
+        let Some(dots) = dots else {
+            return;
+        };
+        let snap = Snap {
+            words: moment.words(&self.world),
+            day: self.world.clock.day,
+            seed: self.postcard_seed(),
+            wide: super::bag::SNAPSHOT.0 as usize,
+            dots,
+        };
+        let is_first = self.album.borrow().count() == 0;
+        self.album.borrow_mut().add(snap);
+        if is_first {
+            self.say(FIRST);
+        }
+    }
+}

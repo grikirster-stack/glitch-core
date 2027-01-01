@@ -17,14 +17,14 @@ use mur_glitch_core::{
     hero::Keys,
     inventory::Stack,
     legacy_save::LegacySave,
-    lore::{Page, PARTS},
+    lore::{Page, LETTER_COUNT, PARTS},
     math::Vec2,
     paws::Hands,
     skills::Skills,
     terrain::{Biome, WIDTH},
     world::{
         petal, save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Heading, Input,
-        KnockStage, Memo, Outcome, Park, Player, Port, StoryStep, Tiding, Turn, Work, STEP,
+        KnockStage, Memo, Moment, Outcome, Park, Player, Port, StoryStep, Tiding, Turn, Work, STEP,
     },
     worldgen::{Cell, Village},
     yard,
@@ -89,6 +89,8 @@ struct Walk {
     steps: Vec<StoryStep>,
     /// Какие заглавия встали на экране: каждое один раз, по порядку.
     headings: Vec<Heading>,
+    /// Какие минуты легли снимками в альбом.
+    moments: Vec<Moment>,
     /// Идёт ли котик и за звёздами. Пока нет, история для него кончается первым стуком с неба.
     seeks_stars: bool,
 }
@@ -154,6 +156,7 @@ impl Walk {
             said: Vec::new(),
             steps: Vec::new(),
             headings: Vec::new(),
+            moments: Vec::new(),
             seeks_stars: false,
         };
         walk.live(0.5);
@@ -282,6 +285,9 @@ impl Walk {
                 .into_iter()
                 .filter(|heading| !self.headings.contains(heading));
             self.headings.extend(fresh.collect::<Vec<_>>());
+            let lived = self.world.moments().into_iter();
+            let fresh = lived.filter(|moment| !self.moments.contains(moment));
+            self.moments.extend(fresh.collect::<Vec<_>>());
             if ours.is_some() {
                 return card;
             }
@@ -1073,6 +1079,12 @@ impl Walk {
         }
         let is_kept = self.world.echo.song.promise == Promise::Kept;
         assert_eq!(is_kept, is_evening, "после первого вечера отзывается он");
+        self.look();
+        let lived = |moment| self.moments.contains(&moment);
+        let evening = [Moment::Home, Moment::Evening, Moment::Reply];
+        assert!(
+            lived(Moment::Cradle) && evening.into_iter().all(|moment| lived(moment) == is_kept)
+        );
     }
 
     /// Дослушать сказку. Котёнок после неё засыпает, а на поляну выходит его самый старый сон.
@@ -1200,6 +1212,26 @@ impl Walk {
             "{steps:?}"
         );
         self.check_headings();
+        self.check_album();
+    }
+
+    /// У каждой важной минуты в альбоме свой снимок, и идут они так, как всё и было.
+    fn check_album(&self) {
+        use Moment::*;
+        let place = |moment| {
+            let mut seen = self.moments.iter();
+            let place = seen.position(|&seen| seen == moment);
+            place.unwrap_or_else(|| panic!("нет {moment:?}: {:?}", self.moments))
+        };
+        assert!(
+            [Answer, Gift, Bloom, Named(Shape::Grove), RollCall, Meeting]
+                .map(place)
+                .is_sorted()
+        );
+        let names = self.moments.iter();
+        let names = names.filter(|moment| matches!(moment, Named(_))).count();
+        let letters = (0..LETTER_COUNT).map(|land| place(Letter(land)));
+        assert!(names == 7 && letters.max() < Some(place(RollCall)));
     }
 
     /// Каждая часть истории началась со своего заглавия, и шли они по порядку: письма и имена можно собирать вперемешку.

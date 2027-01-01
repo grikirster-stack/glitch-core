@@ -179,6 +179,11 @@ impl Afar {
         self.friends.len()
     }
 
+    /// Чьи колокольчики висят на Большом дереве: всех хороводов, по порядку.
+    pub(super) fn friends(&self) -> &[Name] {
+        &self.friends
+    }
+
     /// Какой по счёту хоровод сейчас на небе. Полный виден, пока не подружились со следующей звездой.
     fn shown_round(&self) -> usize {
         self.friends.len().saturating_sub(1) / ROUND

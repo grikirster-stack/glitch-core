@@ -1,7 +1,7 @@
 //! Кукольный театр у Большого дерева на экране: сцена, гости на траве, их облачка и подсказка. Балаганчик рисует ядро
 //! на месте антенны ([`mur_glitch_core::theater`]), представление ведёт мир.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{folk, pages::Said, Scene};
 use mur_glitch_core::{

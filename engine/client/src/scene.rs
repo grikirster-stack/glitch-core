@@ -39,6 +39,7 @@ mod hurts;
 mod indoors;
 mod interference;
 mod keeper;
+mod keepsake;
 mod kitten;
 mod knock;
 mod letters;
@@ -269,6 +270,9 @@ pub(crate) struct Scene {
     /// Ноты песни, которую складывают имена, открытка для друга и своя сказка.
     score: Option<Score>,
     postcard: Option<Postcard>,
+    /// Альбом истории и что в него пора снять. Сам альбом держит [`App`](crate::App): он один на все миры.
+    pub(crate) album: crate::album::Shared,
+    keepsakes: keepsake::Keepsakes,
     storybook: Option<Storybook>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
@@ -488,6 +492,7 @@ impl Scene {
         let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
         let music = tune::Music::new(&world);
         let heading = heading::Headings::new(&world);
+        let keepsakes = keepsake::Keepsakes::new(&world);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -548,6 +553,8 @@ impl Scene {
             clues: None,
             score: None,
             postcard: None,
+            album: Default::default(),
+            keepsakes,
             storybook: None,
             lookout: None,
             chant: None,
@@ -1384,6 +1391,7 @@ impl Scene {
         self.step_board();
         self.step_clues();
         self.step_heading();
+        self.step_keepsakes();
         self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();
