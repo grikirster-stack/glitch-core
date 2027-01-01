@@ -93,12 +93,12 @@ use crate::{
     screen::{Device, Frame, STAGE},
     text, Action,
 };
-pub(crate) use bag::Wish;
 use bag::{
     Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
-    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
-    Surprise, Whom, Window,
+    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel, Shelf,
+    Station, Surprise, Whom, Window,
 };
+pub(crate) use bag::{Record, Wish};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;
@@ -263,6 +263,8 @@ pub(crate) struct Scene {
     board: Option<Board>,
     /// Доска улик у антенны.
     clues: Option<Clues>,
+    /// Ноты песни, которую складывают имена.
+    score: Option<Score>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -531,6 +533,7 @@ impl Scene {
             display_dots: false,
             board: None,
             clues: None,
+            score: None,
             lookout: None,
             chant: None,
             station: None,

@@ -50,6 +50,10 @@ pub(crate) enum Order {
 
 /// Песня, которая звучит.
 struct Song {
+    /// Которая она из песен этого края.
+    number: usize,
+    /// Её попросили спеть: она не ждёт тишины и не смотрит, включена ли музыка.
+    is_asked: bool,
     /// Слоги, которые ещё впереди.
     beats: VecDeque<Beat>,
     /// Кого в ней поют и голоса их имён.
@@ -74,6 +78,8 @@ pub(super) struct Music {
     glow: Vec<Lit>,
     /// Круги в новом мире: где они, каким голосом поют и сколько секунд расходятся.
     rings: Vec<(Vec2, u8, f64)>,
+    /// Чей слог спели последним, который он и насколько ещё звучит.
+    last: Option<(Sung, usize, f64)>,
 }
 
 impl Music {
@@ -90,7 +96,22 @@ impl Music {
             orders: vec![Order::Sing(Vec::new())],
             glow: Vec::new(),
             rings: Vec::new(),
+            last: None,
         }
+    }
+
+    /// Звучит ли сейчас эта песня края.
+    pub fn sings_song(&self, number: usize) -> bool {
+        self.song.as_ref().is_some_and(|song| song.number == number)
+    }
+
+    pub fn stop(&mut self) {
+        self.hush();
+    }
+
+    /// Чей слог звучит, который он и насколько громко: от единицы до нуля.
+    pub fn syllable(&self) -> Option<(Sung, usize, f64)> {
+        self.last
     }
 
     /// Музыку включили: песня скоро зазвучит, и понятно, какая она.
@@ -158,9 +179,15 @@ impl Scene {
         let music = &mut self.music;
         music.glow.iter_mut().for_each(|lit| lit.left -= dt / GLOWS);
         music.glow.retain(|lit| lit.left > 0.);
+        if let Some((.., left)) = &mut music.last {
+            *left -= dt / GLOWS;
+        }
+        music.last.take_if(|(.., left)| *left <= 0.);
         music.rings.iter_mut().for_each(|(.., age)| *age += dt);
         music.rings.retain(|&(.., age)| age < CUBE_RING);
-        if !is_on || !self.can_sing() {
+        if self.music.song.as_ref().is_some_and(|song| song.is_asked) {
+            self.sing(dt);
+        } else if !is_on || !self.can_sing() {
             self.music.hush();
         } else if self.music.song.is_some() {
             self.sing(dt);
@@ -194,6 +221,12 @@ impl Scene {
         !listens && self.chant.is_none() && self.world.welcomes_music()
     }
 
+    /// Песни этого края.
+    pub(super) fn songs(&self) -> Vec<Choir> {
+        let own = self.shows_own_grove().then_some(&self.own_grove);
+        self.world.songbook(own)
+    }
+
     fn await_song(&mut self, dt: f64) {
         let music = &mut self.music;
         (music.wait, music.look) = (music.wait - dt, music.look - dt);
@@ -201,23 +234,32 @@ impl Scene {
             return;
         }
         music.look = LOOK;
-        let own = self.shows_own_grove().then_some(&self.own_grove);
-        let mut book = self.world.songbook(own);
+        let book = self.songs();
         self.music.notice(&book);
-        let mood = self.world.tune_mood();
-        let was_night = self.music.was_night.replace(mood.is_night);
-        if self.world.is_cradle() && was_night.is_some_and(|was| was != mood.is_night) {
+        let is_night = self.world.tune_mood().is_night;
+        let was_night = self.music.was_night.replace(is_night);
+        if self.world.is_cradle() && was_night.is_some_and(|was| was != is_night) {
             // В новом мире стемнело или рассвело: пора петь по-другому.
             self.music.greet();
         }
-        if self.music.wait > 0. || book.is_empty() {
+        if self.music.wait <= 0. && !book.is_empty() {
+            let (number, first) = (self.music.next % book.len(), self.music.first);
+            self.start_song(book, number, first, false);
+        }
+    }
+
+    /// Спеть эту песню прямо сейчас: её попросили.
+    pub(super) fn sing_now(&mut self, number: usize) {
+        self.start_song(self.songs(), number, 0, true);
+    }
+
+    fn start_song(&mut self, mut book: Vec<Choir>, number: usize, first: usize, is_asked: bool) {
+        if number >= book.len() {
             return;
         }
-        let song = self.music.next % book.len();
-        let choir = book.swap_remove(song);
+        let choir = book.swap_remove(number);
         let names: Vec<_> = choir.iter().map(|(_, name)| name.clone()).collect();
-        let first = self.music.first;
-        let Some(tune) = Tune::of(&names, mood, first) else {
+        let Some(tune) = Tune::of(&names, self.world.tune_mood(), first) else {
             return;
         };
         let rest = if self.world.is_cradle() {
@@ -226,13 +268,13 @@ impl Scene {
             REST
         };
         let music = &mut self.music;
-        (music.next, music.first, music.wait) = (song + 1, first + 1, rest);
+        (music.next, music.first, music.wait) = (number + 1, first + 1, rest);
+        let voices = choir.into_iter().map(|(who, name)| (who, name.voices()));
         music.song = Some(Song {
+            number,
+            is_asked,
             beats: tune.beats.into(),
-            who: choir
-                .into_iter()
-                .map(|(who, name)| (who, name.voices()))
-                .collect(),
+            who: voices.collect(),
             time: 0.,
             long: tune.long,
         });
@@ -263,6 +305,7 @@ impl Scene {
     /// Кого поют, тот отзывается: место на горизонте светится, колокольчик качается, а в новом мире круги расходятся от кубика
     /// на островке и от того из семёрки, кто поёт этим голосом.
     fn answer_song(&mut self, who: Sung, syllable: usize, voice: u8) {
+        self.music.last = Some((who, syllable, 1.));
         match who {
             Sung::Far(shape) => self.music.glow.push(Lit {
                 shape,
