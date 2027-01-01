@@ -52,6 +52,8 @@ MOVED_MARK = "moved_here.cfg"
 VERSION = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
 READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+) \(мест ([0-9]+)\)$"
 PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
+# Пишет только сервер на Rust (engine/server/src/doorman.rs).
+TURNED = r"^ДВЕРЬ: отказов ([0-9]+) — (.+)$"
 UPDATER_UNIT = "glitch-autoupdate.service"
 UPDATER_TIMER = "glitch-autoupdate.timer"
 # Миры на Rust обновляет своя служба: у них другая сборка и другой источник версий.
@@ -474,6 +476,17 @@ def players(unit, status):
     if event:
         return int(event[2])
     return 0 if re.fullmatch(READY, line) else None
+
+
+def turned_away(unit):
+    """Кого мир сегодня не впустил и почему: «5 — все места заняты; 1 — …», частое первым. Пусто — вошли все.
+    Считаем по журналу за день, поэтому перезапуск службы счёта не сбивает."""
+    counts = {}
+    for line in journal(unit, "", "--since", "today", "--grep", TURNED).splitlines():
+        found = re.fullmatch(TURNED, line)
+        if found:
+            counts[found[2]] = counts.get(found[2], 0) + int(found[1])
+    return "; ".join(f"{count} — {why}" for why, count in sorted(counts.items(), key=lambda row: -row[1]))
 
 
 def running_file(status):
@@ -907,6 +920,9 @@ def show_status(config):
             age = f"сервер на Rust, {age}"
         print(f"{world.id:<16} {state:<11} {running_tag(status) or '—':<9} порт {world.port}  "
               f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
+        turned = turned_away(world.unit) if is_rust else ""
+        if turned:
+            print(f"    сегодня не вошли: {turned}")
     if config.on_godot:
         timer = systemctl("is-active", UPDATER_TIMER, check=False)
         what = "последний релиз" if config.channel == "latest" else "версия из файла канала, та, что в магазинах"

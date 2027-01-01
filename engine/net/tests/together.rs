@@ -17,8 +17,8 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
-    Caller, End, Gate, Host, Invite, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD,
-    PORT, SEATS,
+    Caller, End, Gate, Host, Invite, Link, Next, Rebuff, Refusal, Search, Status, Udp, Visit, Wire,
+    BUILD, PORT, SEATS,
 };
 use std::{
     cell::Cell,
@@ -324,7 +324,10 @@ fn a_guest_whose_world_broke_gets_it_anew() {
                 lose(&mut broken);
             }
             let is_late = losses.map(|lost| lost + patience).contains(&tick);
-            assert!(!is_late || broken.world.is_some(), "ждёт уже {patience} шагов");
+            assert!(
+                !is_late || broken.world.is_some(),
+                "ждёт уже {patience} шагов"
+            );
             assert!(tick < 600 || host.hosting().guests().count() == 2);
             ether.tick();
         }
@@ -1561,6 +1564,92 @@ fn a_false_address_gets_a_short_pass_and_never_the_world() {
     let mut mura = Seat::guest(ether.wire(2), 77, "Мура");
     idle(&ether, &mut [&mut server, &mut mura], 60);
     assert_eq!(mura.status(), Status::Playing);
+}
+
+/// Сервер знает, кто и почему не вошёл: по словам «Мир не отвечает» на чужом экране этого не понять.
+#[test]
+fn a_server_counts_everyone_who_did_not_come_in() {
+    let ether = Ether::new(Air::default());
+    let mut server = Seat::server(ether.wire(1), 2);
+    server.hosting().bar(|uid| uid == 66);
+    let mut mura = Seat::keyed(ether.wire(2), 77, "Мура", 0x5eed);
+    idle(&ether, &mut [&mut server, &mut mura], 60);
+    assert_eq!(mura.status(), Status::Playing);
+    let refused = |why| BTreeMap::from([(Rebuff::Refused(why), 1)]);
+    let none = BTreeMap::new;
+    assert_eq!(server.hosting().take_rebuffs(), none());
+
+    for (uid, secret, why) in [
+        (77, 0xbad, Refusal::Stranger),
+        (77, 0x5eed, Refusal::Same),
+        (66, 0, Refusal::Barred),
+        (0, 0, Refusal::Gone),
+    ] {
+        let mut guest = Seat::keyed(ether.wire(3), uid, "Котик", secret);
+        idle(&ether, &mut [&mut server, &mut mura, &mut guest], 60);
+        let over = Status::Over(End::Refused(why));
+        let counted = server.hosting().take_rebuffs();
+        assert_eq!((guest.status(), counted), (over, refused(why)));
+    }
+
+    // Прежняя игра стучится дважды: ответ потерялся. Гость при этом один.
+    let host = Ether::address(1);
+    let mut wire = ether.wire(7);
+    let mut knock = raw_knock(9, 0);
+    knock[7..11].copy_from_slice(&(!BUILD).to_le_bytes());
+    for _ in 0..2 {
+        wire.send(host, &knock);
+        idle(&ether, &mut [&mut server, &mut mura], 30);
+        while wire.receive().is_some() {}
+    }
+    let counted = server.hosting().take_rebuffs();
+    assert_eq!(counted, refused(Refusal::Build));
+
+    let knock = |server: &mut Seat, wire: &mut Box<dyn Wire>, session| {
+        wire.send(host, &raw_knock(session, 0));
+        idle(&ether, &mut [server], 2);
+        let answers = std::iter::from_fn(|| wire.receive()).map(|(_, answer)| answer);
+        let pass = answers.filter(|answer| answer[2] == 6).last().unwrap();
+        let pass = u64::from_le_bytes(pass[7..15].try_into().unwrap());
+        wire.send(host, &raw_knock(session, pass));
+        idle(&ether, &mut [server], 2);
+    };
+    // Этот дошёл до дверей и шлёт не то, что игра.
+    knock(&mut server, &mut wire, 20);
+    let mut junk = b"MG\x04".to_vec();
+    junk.extend(20_u32.to_le_bytes());
+    junk.extend([0, 0, 1 << 3, 0]);
+    wire.send(host, &junk);
+    idle(&ether, &mut [&mut server, &mut mura], 5);
+    let counted = server.hosting().take_rebuffs();
+    assert_eq!(counted, [(Rebuff::Garbled, 1)].into());
+
+    // В дверях помещаются тридцать два гостя. Остальных не слышно, а эти молчат и пропадают.
+    for session in 100..135 {
+        knock(&mut server, &mut wire, session);
+    }
+    idle(&ether, &mut [&mut server, &mut mura], 400);
+    let counted = server.hosting().take_rebuffs();
+    let crowd = [(Rebuff::Crowd, 3), (Rebuff::Vanished, 32)];
+    assert_eq!(counted, crowd.into());
+
+    // Второе место занял Пушок, третьего нет. А кто вошёл и вышел, тот не в счёт.
+    let mut pushok = Seat::guest(ether.wire(4), 78, "Пушок");
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 60);
+    let mut late = Seat::guest(ether.wire(5), 79, "Клёпа");
+    idle(
+        &ether,
+        &mut [&mut server, &mut mura, &mut pushok, &mut late],
+        60,
+    );
+    assert_eq!(pushok.status(), Status::Playing);
+    let counted = server.hosting().take_rebuffs();
+    assert_eq!(counted, refused(Refusal::Full));
+    pushok.link.leave();
+    drop(mura);
+    idle(&ether, &mut [&mut server], 700);
+    assert!(server.hosting().is_asleep());
+    assert_eq!(server.hosting().take_rebuffs(), none());
 }
 
 #[test]
