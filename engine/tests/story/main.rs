@@ -24,7 +24,7 @@ use mur_glitch_core::{
     terrain::{Biome, WIDTH},
     world::{
         petal, save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Heading, Input,
-        KnockStage, Memo, Outcome, Park, Player, Port, StoryStep, Turn, Work, STEP,
+        KnockStage, Memo, Outcome, Park, Player, Port, StoryStep, Tiding, Turn, Work, STEP,
     },
     worldgen::{Cell, Village},
     yard,
@@ -201,8 +201,9 @@ impl Walk {
         self.said.append(&mut self.world.said);
         for memo in self.world.take_memos() {
             match memo {
-                // Радистов он слышит, если проходит мимо, а доску улик проверяет `finish`.
-                Memo::Story(StoryStep::Aerial | StoryStep::Clue | StoryStep::CaseSolved) => {}
+                // Радистов и жителей он слышит, если проходит мимо, а доску улик проверяет `finish`.
+                Memo::Story(StoryStep::Aerial | StoryStep::TownNews) => {}
+                Memo::Story(StoryStep::Clue | StoryStep::CaseSolved) => {}
                 Memo::Story(step) if !self.steps.contains(&step) => self.steps.push(step),
                 _ => {}
             }
@@ -1151,6 +1152,20 @@ impl Walk {
         assert_eq!(self.world.echo.song.promise, Promise::Kept);
     }
 
+    /// Котик был в новом мире — и назавтра об этом говорит вся деревня, каждый по-своему.
+    fn hear_the_village(&mut self) {
+        self.sleep();
+        for (npc, line) in Tiding::Cradle.lines().into_iter().enumerate() {
+            self.come(self.world.villagers[npc].body.at);
+            let is_heard = (0..30).any(|_| {
+                self.live(1.);
+                let speech = self.world.villagers[npc].body.speech.as_ref();
+                speech.is_some_and(|speech| speech.text == line)
+            });
+            assert!(is_heard, "«{line}» не сказано");
+        }
+    }
+
     /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда. На сервере с одним
     /// краем они молчат.
     fn finish(&self) {
@@ -1218,6 +1233,7 @@ fn the_card_leads_to_the_new_world_in_one_sitting() {
     walk.collect(&Biome::ALL[1..]);
     walk.finish();
     walk.settle_new_world();
+    walk.hear_the_village();
 }
 
 /// Кто и как играет, решает зерно: один, в гостях, во вселенной или закрывая игру после каждого дела.

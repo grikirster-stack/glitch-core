@@ -143,6 +143,16 @@ impl Theater {
         }
     }
 
+    /// Досмотрели ли хоть одну сказку звёзд.
+    pub(super) fn has_shown(&self) -> bool {
+        self.seen > 0
+    }
+
+    /// Сказка, которую сочинил котик и показали последней.
+    pub(super) fn own_told(&self) -> Option<OwnTale> {
+        self.told.map(OwnTale::numbered)
+    }
+
     /// Гости разлетелись, занавес закрыт. Недосмотренная сказка начнётся сначала.
     pub(super) fn leave(&mut self) {
         self.play = None;
