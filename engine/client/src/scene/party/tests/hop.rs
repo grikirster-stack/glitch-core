@@ -345,7 +345,8 @@ fn a_cat_that_lands_where_it_is_known_hears_what_was_there_without_it() {
     assert!(scene.descent.is_some() && !scene.is_paused());
     // Мир она знает: рассказ о нём не повторяют.
     assert!(said(&mut all.cat, "Посадка! Это мир «Космосклон»."));
-    for heard in ["Старт на верхнем правом краю карты.", "Рюкзак тут свой"] {
+    for heard in ["Старт на верхнем правом краю карты.", "Рюкзак тут свой"]
+    {
         assert!(!said(&mut all.cat, heard), "{heard}");
     }
     all.live(90);

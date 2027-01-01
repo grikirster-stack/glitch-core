@@ -338,7 +338,10 @@ impl Scene {
             self.say(&format!("Посадка! Это мир «{}».", self.world.title));
             // Всё вступление слышит тот, кто входит сюда сам: на посадке оно вытеснило бы саму «Посадку». А кто прилетел
             // не впервые, знает и мир, и то, что рюкзак тут свой.
-            let first = self.world.host_intro().and_then(|(_, told)| told.first().cloned());
+            let first = self
+                .world
+                .host_intro()
+                .and_then(|(_, told)| told.first().cloned());
             if !self.world.has_been_here() {
                 first.iter().for_each(|line| self.say(line));
                 self.say(

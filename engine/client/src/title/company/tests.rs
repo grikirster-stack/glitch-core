@@ -12,7 +12,10 @@ use mur_glitch_net::{
 
 fn company(seen: &[(&str, u8)]) -> Company {
     Company {
-        seen: seen.iter().map(|&(title, count)| (title.into(), count)).collect(),
+        seen: seen
+            .iter()
+            .map(|&(title, count)| (title.into(), count))
+            .collect(),
         wait: ASK,
         ..Company::default()
     }
@@ -93,7 +96,11 @@ fn many_friends_still_fit_on_the_screen() {
     }
     for (players, is_drawn) in [(0, false), (160, true)] {
         let mut dots = vec![0; 640 * 360];
-        badge(&mut Canvas::new(&mut dots, (640, 360)), (325, 318, 94, 28), players);
+        badge(
+            &mut Canvas::new(&mut dots, (640, 360)),
+            (325, 318, 94, 28),
+            players,
+        );
         assert_eq!(dots.iter().any(|dot| dot & 0xff_ffff == GOLD), is_drawn);
     }
     // Внутри то же число стоит на «Наших мирах».

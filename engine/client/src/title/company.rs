@@ -43,7 +43,10 @@ impl Company {
 
     /// Сколько котиков во всех мирах.
     pub fn players(&self) -> u32 {
-        self.seen.iter().map(|(_, players)| u32::from(*players)).sum()
+        self.seen
+            .iter()
+            .map(|(_, players)| u32::from(*players))
+            .sum()
     }
 
     /// Что сказать под названием игры. `None` — в мирах никого.
@@ -61,7 +64,6 @@ impl Company {
         let slots = [("n", &*self.players().to_string())];
         Some(lang.fill("В наших мирах сейчас котиков: {n}. Заходи и ты!", &slots))
     }
-
 }
 
 /// Столько котиков там сейчас — числом на углу кнопки: его поймёт и тот, кто не читает.
