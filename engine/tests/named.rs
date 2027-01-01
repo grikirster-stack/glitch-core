@@ -387,6 +387,7 @@ fn he_comes_home_to_a_guest() {
     }
     let keeper = visit.world.keeper().unwrap();
     assert!(matches!(keeper.duty, KeeperDuty::Goes | KeeperDuty::Works));
+    visit.world.clock.time = 0.3;
     visit.go(-2);
     visit.live(1.8);
     let duty = visit.world.keeper().unwrap().duty;
@@ -559,6 +560,20 @@ fn an_old_friend_hears_what_happened_here() {
     }
     visit.world.pass_turn(who);
     visit.world.pass_turn(0);
+
+    // На рассвете гостю открыли окно с подарком, и соседа за ним не видно. Выбрал — сосед заговорит.
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    visit.live(45.);
+    visit.world.chronicle.note(5, ["gift", "Тим", ""], 12);
+    (visit.world.clock.day, visit.world.clock.time) = (6, NIGHT_END);
+    visit.world.gifts.waits = true;
+    visit.forget();
+    visit.live(20.);
+    assert!(!visit.tale.iter().any(is_memory), "за окном не слышно");
+    visit.world.gifts.waits = false;
+    visit.live(60.);
+    assert!(visit.tale.iter().any(is_memory), "{:?}", visit.tale);
 
     // Гость, который сегодня первый раз, слышит рассказ о стуке, а не хронику.
     let mut visit = Visit::to(MURGRAD);

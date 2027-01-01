@@ -150,14 +150,15 @@ impl GameWorld {
     }
 
     /// Нужен ли сосед у таблички: новый гость ждёт рассказа, вечером собирается постучать, а старый знакомый присел рядом. Возле
-    /// гостя тень — не до того.
+    /// гостя тень или перед ним окно с подарком рассвета — не до того.
     pub(super) fn mind_guests(&mut self, keeper: &mut Keeper, post: &Post) -> bool {
         let guests = if self.sings_name() {
             self.guests_of(post, BESIDE)
         } else {
             Vec::new()
         };
-        let is_calm = |who: usize| !self.is_foe_by(self.cat(who).position);
+        let is_calm =
+            |who: usize| !self.is_foe_by(self.cat(who).position) && !self.is_picking_gift(who);
         let is_lit = !guests.is_empty() && self.name_spot_by(post.cell).is_some();
         let waits = guests.iter().any(|&who| {
             let uid = self.uid_of(who);
