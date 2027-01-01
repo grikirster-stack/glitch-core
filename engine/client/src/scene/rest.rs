@@ -18,7 +18,7 @@ use mur_glitch_core::{
 const REST: u32 = 0x8ea6ff;
 const REST_HIGH: u32 = 0xb07cff;
 /// Экран передышки: мир за ним почти не виден.
-const NIGHT: u32 = 0x05050d;
+pub(super) const NIGHT: u32 = 0x05050d;
 const TITLE: u32 = 0xffbd73;
 const COMFORT: u32 = 0xd9e6ff;
 const COUNTDOWN: u32 = 0xfff2b3;

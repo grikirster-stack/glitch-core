@@ -201,9 +201,10 @@ fn every_heading_fits_and_speaks_every_language() {
                 assert!(words.contains(&name) && words.contains(&line), "{words:?}");
                 let is_strange = code != "ru" && (is_russian(&name) || is_russian(&line));
                 assert!(!is_strange, "{code} {heading:?}: {name}, {line}");
-                // Русские слова — крупно: их читают и те, кто ещё только учится.
+                // И имя, и строка — крупно: их читают и те, кто ещё только учится.
                 let shown = trip.scene().heading.shown.take().unwrap();
-                assert!(shown.plan.sizes.0 >= 2, "{code} {heading:?}");
+                let (big, small) = shown.plan.sizes;
+                assert!(big >= 2 && small == 2, "{code} {home:?}: {line}");
             }
         }
     }
@@ -219,4 +220,30 @@ fn a_calm_screen_shows_it_at_once() {
     assert!(!read(&mut trip).0.contains(&name));
     trip.scene().less_glitch = true;
     assert!(read(&mut trip).0.contains(&name));
+}
+
+/// Заглавия для глаз: `MUR_FRAMES=папка cargo test frames_of_headings -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_headings() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    for (home, name) in [(Device::Touch, "phone"), (Device::Keys, "desk")] {
+        for code in LANGUAGES {
+            let mut trip = starry_yard(&format!("heading-frames-{code}-{name}"), home, 3, None);
+            trip.scene().world.clock.time = DAY;
+            trip.app.profile.language = code.into();
+            trip.scene().lang = Lang::from_code(code);
+            trip.live(1.);
+            for (i, heading) in all().into_iter().enumerate() {
+                stand(&mut trip, heading);
+                let (wide, tall) = trip.app.frame.size;
+                let mut dots = vec![0u32; (wide * tall) as usize];
+                trip.app.render(&mut dots);
+                let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                let file = format!("{name}-{code}-{i:02}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            }
+        }
+    }
 }

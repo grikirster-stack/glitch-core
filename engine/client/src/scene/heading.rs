@@ -1,4 +1,4 @@
-//! Заглавие истории посреди экрана (docs/adr/0039-answer-me.md, сорок второй проход): картинка, имя новой части и одна
+//! Заглавие истории посреди экрана (docs/adr/0039-answer-me.md, сорок третий проход): картинка, имя новой части и одна
 //! строка под ним. Какие части начались, знает мир ([`GameWorld::story_headings`]), а экран ждёт тихой минуты: окна закрыты,
 //! никто не говорит и не стучит. Игру заглавие не останавливает, под пальцем не мешается и уходит само.
 #[cfg(test)]
@@ -6,21 +6,26 @@ mod tests;
 
 use super::{
     now::{crosses, grow, Area},
+    rest::NIGHT,
     Scene, STEP,
 };
-use crate::{render::Canvas, screen::Frame, text, title};
+use crate::{
+    render::{blend, Canvas},
+    screen::Frame,
+    text, title,
+};
 use mur_glitch_core::{
     canvas,
     hero::SIZE,
     math::Vec2,
     sound::tune::KNOCK,
-    world::{GameWorld, Heading},
+    world::{GameWorld, Heading, KnockStage},
 };
 use std::collections::VecDeque;
 
 /// Как часто спрашиваем мир, не началась ли новая часть.
 const LOOK: f64 = 0.5;
-/// Столько секунд должно быть тихо. А шумит без конца — например, всю ночь рядом тени, — ждём не дольше.
+/// Столько секунд должно быть тихо. А если рядом всю ночь тени — ждём не дольше.
 const CALM: f64 = 1.2;
 const PATIENCE: f64 = 12.;
 /// Картинка опускается на место, имя складывается по буквам в такт трём ударам, под ним проступает строка. Потом всё это
@@ -39,6 +44,9 @@ const ROOM: i32 = 4;
 const HEAD: i32 = 6;
 /// Ниже часов и плашки «Ночь через 30 с».
 const UNDER_CLOCK: i32 = 42;
+/// Тень под словами: насколько она темна из 256, на сколько точек выходит за них и за сколько сходит на нет.
+const SHADE: i32 = 150;
+const SPREAD: (i32, i32) = (40, 7);
 /// Как крупно пишут имя и строку. Не влезло — мельче.
 const SIZES: [(i32, i32); 4] = [(3, 2), (3, 1), (2, 2), (2, 1)];
 
@@ -72,10 +80,31 @@ pub(super) struct Headings {
     shown: Option<Shown>,
 }
 
+/// Мягкая тень от этой строки кадра и до низа: слова на ней видно и на снегу, и на фоне облаков.
+fn shade(canvas: &mut Canvas, top: i32) {
+    let (wide, tall) = canvas.size;
+    let (side, edge) = SPREAD;
+    for y in top..tall {
+        let low = (y - top + 1).min(tall - y).min(edge);
+        for (x, dot) in (0..).zip(canvas.row(y)) {
+            let near = (x + 1).min(wide - x).min(side);
+            *dot = 0xff000000 | blend(*dot, NIGHT, SHADE * low * near / (edge * side));
+        }
+    }
+}
+
 impl Headings {
     pub fn new(world: &GameWorld) -> Self {
+        let mut known = world.story_headings();
+        if let Some(known) = known
+            .as_mut()
+            .filter(|_| world.knock.stage == KnockStage::Called)
+        {
+            // На первый стук ещё не ответили: открыл игру вечером — и снова видно, с чего всё началось.
+            known.retain(|&heading| heading != Heading::Knock);
+        }
         Self {
-            known: world.story_headings(),
+            known,
             ..Self::default()
         }
     }
@@ -113,7 +142,8 @@ impl Scene {
             return;
         };
         self.heading.waits += STEP;
-        let is_calm = self.heading.waits > PATIENCE || self.world.welcomes_music();
+        let has_foe = self.world.has_foe_near() && self.heading.waits < PATIENCE;
+        let is_calm = !has_foe && !self.world.is_listening();
         self.heading.calm = if is_calm {
             self.heading.calm + STEP
         } else {
@@ -150,12 +180,15 @@ impl Scene {
             || self.discovery.opacity() > 0.
             || self.stars_over() > 0.
             || world.voyage.countdown.is_some()
+            || world.is_saluting()
             || hero.nap.is_some()
             || hero.is_dead()
     }
 
     /// Поставить заглавие на экран. `false` — места пока нет.
     fn show_heading(&mut self, heading: Heading, time: f64) -> bool {
+        // Прежнее заглавие самому себе не мешает.
+        self.heading.shown = None;
         let plan = self.plan_heading(heading);
         self.heading.shown = plan.map(|plan| Shown {
             heading,
@@ -212,8 +245,14 @@ impl Scene {
                 })
             })?;
             let from = (y - FALL).max(0);
+            let across = (most + 2 * SPREAD.0).min(wide);
             Some(Plan {
-                area: [(wide - most) / 2, from, most, y + tall - from],
+                area: [
+                    (wide - across) / 2,
+                    from,
+                    across,
+                    y + tall + SPREAD.1 - from,
+                ],
                 sizes: (big, small),
             })
         })
@@ -252,8 +291,9 @@ impl Scene {
         let fades = share(0., DROPS).min(1. - share(LASTS - FADES, FADES));
         let side = DOT * Heading::CELLS;
         canvas.faded((x, y), (wide, tall), (fades * 256.) as i32, |canvas| {
-            let low = tall - 1 - 7 * small;
+            let low = tall - SPREAD.1 - 1 - 7 * small;
             let under = low - 2 - GAPS.1 - 7 * big;
+            shade(canvas, under - 1 - SPREAD.1);
             let high = under - 1 - GAPS.0 - side - fall;
             let mut sketch = canvas::Canvas::default();
             let corner = Vec2::new(f64::from((wide - side) / 2), f64::from(high));

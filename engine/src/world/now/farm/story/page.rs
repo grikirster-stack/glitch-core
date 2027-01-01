@@ -2,7 +2,7 @@
 //! позади и что делать сейчас. Карточка «Сейчас» зовёт к истории ненадолго: днём, пока внизу спят, она ведёт двор
 //! и котолёт. А здесь ответ есть в любой час: и куда идти, и чего ждать. О главах, до которых не дошли, — ни слова.
 
-use super::{middle, star, step, Stage, Step, MEETING, PAW, TITLE, VOICES};
+use super::{middle, star, step, Heading, Stage, Step, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::ROUND,
     catalog::Item,
@@ -32,6 +32,8 @@ const UP: &str = "Поднимись наверх";
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoryAct {
     pub title: &'static str,
+    /// Чьей картинкой она отмечена. У нового мира своей нет.
+    pub heading: Option<Heading>,
     /// Сколько в ней сделано и сколько всего. `None` — считать нечего.
     pub count: Option<(usize, usize)>,
     /// Что делать сейчас, главное — первым. Пусто — глава уже позади.
@@ -111,6 +113,7 @@ impl GameWorld {
         let asks = asks.into_iter().flatten().map(told);
         StoryAct {
             title: TITLE,
+            heading: Some(Heading::Knock),
             count: None,
             todos: if stage == Stage::Answered {
                 asks.chain(next).collect()
@@ -181,6 +184,7 @@ impl GameWorld {
         let next = (!is_over).then(|| self.lake_todo(self.paw_step(), grow));
         Some(StoryAct {
             title: PAW,
+            heading: Some(Heading::Paw),
             count: None,
             todos: next.into_iter().collect(),
         })
@@ -228,6 +232,7 @@ impl GameWorld {
         let next = (!song.is_whole()).then(|| self.lake_todo(step(), grow));
         Some(StoryAct {
             title: VOICES,
+            heading: Some(Heading::Voices),
             count: Some((named + 1, SEVEN)),
             todos: next.into_iter().collect(),
         })
@@ -264,6 +269,7 @@ impl GameWorld {
         let clue = self.clues_step().map(told);
         Some(StoryAct {
             title: LETTERS,
+            heading: Some(Heading::Letters),
             count: Some((whole, SEVEN)),
             todos: clue.into_iter().chain(next).collect(),
         })
@@ -312,6 +318,7 @@ impl GameWorld {
         };
         Some(StoryAct {
             title: ROLL_CALL,
+            heading: Some(Heading::RollCall),
             count: Some((heard, SEVEN)),
             todos,
         })
@@ -343,6 +350,7 @@ impl GameWorld {
         };
         Some(StoryAct {
             title: MEETING,
+            heading: Some(Heading::Meeting),
             count: None,
             todos: next.into_iter().collect(),
         })
@@ -383,6 +391,7 @@ impl GameWorld {
         let next = self.cradle_todo().map(|card| told(Step::new(card, 0)));
         Some(StoryAct {
             title: cradle::TITLE,
+            heading: None,
             count: Some((named.count(), places.len())),
             todos: vec![next.unwrap_or_else(build)],
         })
@@ -422,6 +431,7 @@ impl GameWorld {
         let (_, shining) = self.afar.sky();
         StoryAct {
             title: star::TITLE,
+            heading: Some(Heading::Stars),
             count: Some((shining.len(), ROUND)),
             todos: vec![next],
         }

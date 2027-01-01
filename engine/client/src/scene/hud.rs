@@ -737,6 +737,8 @@ impl Scene {
             self.draw_liana_key(canvas);
         }
         self.draw_way(canvas);
+        // Раньше плашек: тень под словами их не гасит.
+        self.draw_heading(canvas);
         self.draw_life(canvas);
         self.draw_gifts(canvas);
         self.draw_day(canvas);
@@ -771,7 +773,6 @@ impl Scene {
         self.draw_paper(canvas);
         self.draw_discovery(canvas);
         self.draw_recap(canvas);
-        self.draw_heading(canvas);
     }
 
     pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
