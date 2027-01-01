@@ -72,6 +72,14 @@ impl Trip {
         self.app.key(action, false);
     }
 
+    /// «Играть» в меню. Картинки перед новой главой закрываются сразу.
+    pub fn play(&mut self) {
+        self.press(Action::Enter);
+        if self.scene().has_opening() {
+            self.app.back();
+        }
+    }
+
     /// Нажать кнопку геймпада.
     pub fn push(&mut self, button: Button) {
         let held = Gamepad {

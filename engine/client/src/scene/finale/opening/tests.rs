@@ -1,0 +1,244 @@
+//! Картинки перед главой: кому их показывают, чем закрывают, что на них написано и что слышно.
+use super::*;
+use crate::{
+    scene::{bag::Wish, Trip},
+    text::{clashes, labels},
+    Button, Device,
+};
+use mur_glitch_core::sound::Sound;
+use std::collections::BTreeSet;
+
+const LANGUAGES: [&str; 6] = ["ru", "en", "es", "pt", "id", "tr"];
+/// «Играть» в главном меню и «Начать главу» под картинками.
+const PLAY: (i32, i32) = (471, 146);
+const BEGIN: (i32, i32) = (320, 330);
+
+/// Главу открыли из меню впервые.
+fn opened(name: &str, home: Device, chapter: Chapter) -> Trip {
+    let mut trip = Trip::new(name, home);
+    trip.app.open_flight(chapter);
+    assert!(trip.scene().has_opening(), "{chapter:?}");
+    trip
+}
+
+fn chapter(trip: &mut Trip) -> Chapter {
+    trip.scene().world.mission.as_ref().unwrap().chapter
+}
+
+fn dots(trip: &mut Trip) -> Vec<u32> {
+    let (wide, tall) = trip.app.frame.size;
+    let mut dots = vec![0; (wide * tall) as usize];
+    trip.app.render(&mut dots);
+    dots
+}
+
+/// Пока смотрят, глава ещё не началась: время стоит и рассказчик молчит. Закрыли — он говорит первые слова.
+#[test]
+fn a_chapter_waits_under_the_pictures() {
+    let mut trip = Trip::new("comic-first", Device::Keys);
+    trip.press(Action::Enter);
+    let scene = trip.scene();
+    assert!(scene.has_opening() && scene.is_still());
+    let began = scene.world.clock.seconds;
+    trip.live(20.);
+    assert_eq!(trip.scene().world.clock.seconds, began);
+    assert!(!trip.said("Глава 1."));
+    trip.press(Action::Enter);
+    assert!(!trip.scene().has_opening() && !trip.scene().is_still());
+    trip.live(0.1);
+    assert!(trip.said("Глава 1. Огонёк на скатерти"));
+    assert!(trip.scene().world.clock.seconds > began);
+}
+
+/// Картинки видит тот, кто начинает главу впервые: продолжают и проходят ещё раз без них.
+#[test]
+fn only_the_first_time_has_pictures() {
+    let mut trip = opened("comic-once", Device::Keys, Chapter::Cargo);
+    trip.scene().close_opening();
+    trip.live(0.1);
+    trip.scene().touched = true;
+    trip.app.leave();
+    trip.app.open_flight(Chapter::Cargo);
+    assert!(!trip.scene().has_opening(), "продолжили с журнала");
+    trip.live(0.1);
+    trip.finish();
+    trip.live(1.5);
+    // «Дальше» — уже следующая глава, и у неё свои картинки.
+    trip.press(Action::Enter);
+    assert_eq!(chapter(&mut trip), Chapter::Launch);
+    assert!(trip.scene().has_opening());
+    trip.app.grant(Some(Wish::Fly(Chapter::Cargo)));
+    assert_eq!(chapter(&mut trip), Chapter::Cargo);
+    assert!(!trip.scene().has_opening(), "её уже прошли");
+}
+
+/// Палец ещё лежит на «Играть», а картинки уже открыты: главу он не начнёт, как и торопливый второй тап. Потом касание
+/// мимо кнопки показывает остальные картинки, а следующее начинает главу.
+#[test]
+fn a_tap_shows_the_rest_and_the_next_one_begins() {
+    let mut trip = Trip::new("comic-tap", Device::Touch);
+    let (left, top) = trip.app.frame.stage();
+    let hold = |trip: &mut Trip, down: bool| {
+        trip.app.pointer(0, left + PLAY.0, top + PLAY.1, down);
+    };
+    hold(&mut trip, true);
+    trip.live(1.);
+    hold(&mut trip, false);
+    trip.tap(PLAY);
+    assert!(trip.scene().has_opening());
+    trip.live(1.);
+    let seen = |trip: &mut Trip| trip.scene().opening().map(|(_, shown)| is_whole(shown));
+    assert_eq!(seen(&mut trip), Some(false));
+    trip.tap((40, 200));
+    assert_eq!(seen(&mut trip), Some(true));
+    trip.tap((40, 200));
+    assert_eq!(seen(&mut trip), None);
+    assert!(!trip.app.in_menu());
+}
+
+/// Кнопка начинает главу, не дожидаясь остальных картинок.
+#[test]
+fn the_button_begins_at_once() {
+    for home in [Device::Touch, Device::Keys] {
+        let mut trip = opened("comic-button", home, Chapter::Postcard);
+        trip.live(GUARD + 0.1);
+        trip.tap(BEGIN);
+        assert!(!trip.scene().has_opening(), "{home:?}");
+    }
+}
+
+#[test]
+fn familiar_keys_begin_and_the_others_wait() {
+    let mut trip = opened("comic-keys", Device::Keys, Chapter::Postcard);
+    trip.live(1.);
+    for action in [Action::Journal, Action::Skills, Action::Left, Action::Dig] {
+        trip.press(action);
+        let scene = trip.scene();
+        assert!(scene.has_opening() && scene.logbook.is_none(), "{action:?}");
+        assert!(!scene.is_paused(), "{action:?}");
+    }
+    for action in [Action::Enter, Action::Jump, Action::Use, Action::Close] {
+        trip.app.open_flight(Chapter::Postcard);
+        trip.live(1.);
+        trip.press(action);
+        let scene = trip.scene();
+        assert!(!scene.has_opening() && !scene.is_paused(), "{action:?}");
+    }
+    for button in [Button::A, Button::B] {
+        trip.app.open_flight(Chapter::Postcard);
+        trip.live(1.);
+        trip.push(button);
+        assert!(!trip.scene().has_opening(), "{button:?}");
+    }
+    // «Назад» телефона тоже: под картинками уже открыта глава.
+    trip.app.open_flight(Chapter::Postcard);
+    assert!(trip.app.back() && !trip.app.in_menu());
+    assert!(!trip.scene().has_opening());
+}
+
+/// Имя главы и строки помещаются на своих местах, и все они на языке игрока.
+#[test]
+fn the_pictures_speak_every_language() {
+    let is_russian = |line: &str| line.chars().any(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'));
+    for home in [Device::Touch, Device::Keys] {
+        let mut trip = Trip::new("comic-words", home);
+        for (code, chapter) in LANGUAGES
+            .into_iter()
+            .flat_map(|code| Chapter::ALL.map(|chapter| (code, chapter)))
+        {
+            trip.app.profile.language = code.into();
+            trip.app.open_flight(chapter);
+            trip.live(5.);
+            let (head, words) = trip.scene().opening_words(chapter);
+            assert!(text::width(&head, 2) < STAGE.size.0 - 20, "{code}: {head}");
+            for words in &words {
+                let (size, rows) = text::settle(words, 2, ROOM);
+                assert!(size == 2 && rows.concat().len() > 9, "{code}: {words}");
+            }
+            let size = trip.app.frame.size;
+            let mut dots = vec![0; (size.0 * size.1) as usize];
+            let start = dots.as_ptr() as usize;
+            let labels = labels(|| trip.app.render(&mut dots));
+            let wrong = clashes(&labels, start, size);
+            assert!(wrong.is_empty(), "{code} {chapter:?}: {wrong:?}");
+            let mut lines = labels.iter().map(|label| &label.words);
+            let russian = lines.find(|line| is_russian(line));
+            assert!(code == "ru" || russian.is_none(), "{code}: {russian:?}");
+        }
+    }
+}
+
+#[test]
+fn the_pictures_are_read_aloud() {
+    for chapter in Chapter::ALL {
+        let mut trip = opened("comic-aloud", Device::Touch, chapter);
+        trip.read_aloud();
+        let heard = trip.listen().into_iter().map(|speech| speech.text);
+        let heard = heard.collect::<Vec<_>>().join("\n");
+        let (head, words) = trip.scene().opening_words(chapter);
+        for words in [head].iter().chain(&words) {
+            // Кавычек голос не слышит.
+            let words = words.trim_matches(['«', '»']);
+            assert!(heard.contains(words), "{words}: {heard}");
+        }
+    }
+}
+
+/// У каждой картинки свой звук, а стук — тот самый: два коротких и длинный.
+#[test]
+fn every_picture_has_a_sound() {
+    for chapter in Chapter::ALL {
+        let opening = Opening {
+            chapter,
+            said: Vec::new(),
+        };
+        let between = |from: f64, to: f64| opening.heard(from, to).len();
+        for frame in 0..FRAMES {
+            let at = starts(frame);
+            assert!(between(at, at + NEXT) > 0, "{chapter:?} {frame}");
+        }
+        assert_eq!(between(0., FIRST), 0);
+        let knocks = opening.heard(0., 20.).into_iter();
+        let knocks = knocks.filter(|cue| cue.sound == Sound::KnockDeep).count();
+        let knocking = [Chapter::Snow, Chapter::Mine].contains(&chapter);
+        assert_eq!(knocks, if knocking { 3 } else { 0 }, "{chapter:?}");
+    }
+}
+
+/// Просили меньше мерцания — картинки стоят.
+#[test]
+fn the_pictures_rest_for_those_who_ask() {
+    for calm in [false, true] {
+        let mut trip = opened("comic-calm", Device::Keys, Chapter::Radio);
+        trip.scene().less_glitch = calm;
+        trip.live(4.);
+        let mut seen = BTreeSet::new();
+        for _ in 0..6 {
+            trip.live(0.2);
+            seen.insert(dots(&mut trip));
+        }
+        assert_eq!(seen.len() == 1, calm);
+    }
+}
+
+/// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_chapter_comics -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_chapter_comics() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    for (home, code) in [(Device::Touch, "tr"), (Device::Keys, "ru")] {
+        let mut trip = Trip::new("comic-frames", home);
+        trip.app.profile.language = code.into();
+        for chapter in Chapter::ALL {
+            trip.app.open_flight(chapter);
+            for (name, seconds) in [("first", 1.), ("all", 3.5)] {
+                trip.live(seconds);
+                let bytes = dots(&mut trip).into_iter().flat_map(u32::to_le_bytes);
+                let (wide, tall) = trip.app.frame.size;
+                let number = chapter.number();
+                let file = format!("{home:?}_{code}_{number}_{name}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes.collect::<Vec<u8>>()).unwrap();
+            }
+        }
+    }
+}

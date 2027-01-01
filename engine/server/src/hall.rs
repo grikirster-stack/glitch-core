@@ -20,8 +20,8 @@ use mur_glitch_core::{
         Outcome, Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
-use mur_glitch_net::{Caller, Host, Locks, Quota, Reason, Report, Traffic, Verdict};
-use std::collections::VecDeque;
+use mur_glitch_net::{Caller, Host, Locks, Quota, Reason, Rebuff, Report, Traffic, Verdict};
+use std::collections::{BTreeMap, VecDeque};
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
 const SECOND: u32 = 60;
@@ -755,6 +755,11 @@ impl Hall {
     /// Стучалась ли с прошлого раза игра с другой версией.
     pub fn take_misfit(&mut self) -> bool {
         self.host.take_misfit()
+    }
+
+    /// Кто с прошлого раза стучался, а в мир не попал.
+    pub fn take_rebuffs(&mut self) -> BTreeMap<Rebuff, u32> {
+        self.host.take_rebuffs()
     }
 
     pub fn close(&mut self) {

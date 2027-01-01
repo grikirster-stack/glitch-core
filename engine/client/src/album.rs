@@ -11,6 +11,7 @@ use std::{
     thread,
 };
 
+pub(crate) const NAME: &str = "Альбом";
 const KIND: &str = "png";
 
 /// Снимок и что о нём написано.
@@ -64,6 +65,31 @@ struct Page {
 pub(crate) struct Album {
     folder: Option<PathBuf>,
     pages: Vec<Page>,
+    /// Последний снимок, уменьшенный для карточки в меню, и его номер.
+    cover: Option<(u32, Arc<Vec<u32>>)>,
+}
+
+/// Уменьшить картинку: каждая новая точка — среднее тех, что были на её месте.
+fn shrink(snap: &Snap, (wide, tall): (usize, usize)) -> Vec<u32> {
+    let (across, down) = (snap.wide, snap.dots.len() / snap.wide.max(1));
+    let span = |i: usize, small: usize, big: usize| i * big / small..((i + 1) * big / small);
+    let dot = |x: usize, y: usize| {
+        let mut sum = [0; 3];
+        let mut count = 0;
+        for v in span(y, tall, down) {
+            for dot in &snap.dots[v * across..][span(x, wide, across)] {
+                let [_, rgb @ ..] = dot.to_be_bytes();
+                (0..3).for_each(|i| sum[i] += u32::from(rgb[i]));
+                count += 1;
+            }
+        }
+        let [r, g, b] = sum.map(|sum| (sum / count.max(1)) as u8);
+        u32::from_be_bytes([0xff, r, g, b])
+    };
+    (0..tall)
+        .flat_map(|y| (0..wide).map(move |x| (x, y)))
+        .map(|(x, y)| dot(x, y))
+        .collect()
 }
 
 /// Альбом один, а смотрят в него и мир, и меню.
@@ -87,11 +113,19 @@ impl Album {
         Self {
             folder: Some(folder),
             pages: pages.collect(),
+            cover: None,
         }
     }
 
     pub fn count(&self) -> usize {
         self.pages.len()
+    }
+
+    /// Нет ли в альбоме ничего, кроме снимков с такими подписями.
+    pub fn has_only(&mut self, captions: &[String]) -> bool {
+        let count = self.count();
+        let is_known = |snap: Arc<Snap>| captions.contains(&snap.words);
+        count <= captions.len() && (0..count).all(|page| self.snap(page).is_some_and(is_known))
     }
 
     /// Снимок на этой странице, от нуля. `None` — файла нет, или он испорчен.
@@ -102,6 +136,18 @@ impl Album {
             page.snap = Snap::read(&fs::read(path).ok()?).map(Arc::new);
         }
         page.snap.clone()
+    }
+
+    /// Последний снимок размером с карточку. Его уменьшают один раз. `None` — альбом пуст, или снимок испорчен.
+    pub fn cover(&mut self, size: (usize, usize)) -> Option<Arc<Vec<u32>>> {
+        let last = self.pages.last()?.number;
+        if let Some((_, cover)) = self.cover.as_ref().filter(|(number, _)| *number == last) {
+            return Some(cover.clone());
+        }
+        let snap = self.snap(self.pages.len() - 1)?;
+        let cover = Arc::new(shrink(&snap, size));
+        self.cover = Some((last, cover.clone()));
+        Some(cover)
     }
 
     /// Положить в конец новый снимок.
@@ -151,6 +197,22 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         panic!("снимки не записались");
+    }
+
+    /// Карточка — тот же снимок, только маленький: половины остаются на своих местах, а цвет не уходит.
+    #[test]
+    fn the_cover_is_the_last_picture_made_small() {
+        let mut album = Album::default();
+        assert_eq!(album.cover((4, 2)), None);
+        let mut halves = snap(1);
+        for (i, dot) in halves.dots.iter_mut().enumerate() {
+            *dot = if i % 12 < 6 { 0xffff_0000 } else { 0xff00_00ff };
+        }
+        album.add(halves);
+        let row = [0xffff_0000, 0xffff_0000, 0xff00_00ff, 0xff00_00ff];
+        assert_eq!(*album.cover((4, 2)).unwrap(), [row, row].concat());
+        album.add(snap(2));
+        assert_eq!(*album.cover((4, 2)).unwrap(), [0xff00_0002; 8]);
     }
 
     #[test]

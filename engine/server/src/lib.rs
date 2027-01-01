@@ -1,15 +1,17 @@
 //! Выделенный сервер «Мур-Глитч» (docs/server.md): мир, который живёт сам по себе, а котики в него приходят и уходят.
 //!
 //! [`Hall`] держит мир и сеть и по шагу играет ходы. [`Vault`] пишет мир на диск, [`Diary`] — кто чем в нём занимался,
-//! [`Pulse`] раз в минуту говорит, хватает ли серверу сил, а [`Flags`] — как его подняли. С соседними серверами мир
-//! знакомит [`Links`]. Всеми файлами ведает [`Office`], и ходы диска не ждут. Склеивает всё это и ждёт остановки
-//! [`serve()`]. [`trial`] проверяет готовый мир: заходит в него гостем. Вышла новая версия — [`Renewal`] ставит её сам.
+//! [`Pulse`] раз в минуту говорит, хватает ли серверу сил, [`Doorman`] — кого не впустили, а [`Flags`] — как его подняли.
+//! С соседними серверами мир знакомит [`Links`]. Всеми файлами ведает [`Office`], и ходы диска не ждут. Склеивает всё это
+//! и ждёт остановки [`serve()`]. [`trial`] проверяет готовый мир: заходит в него гостем. Вышла новая версия —
+//! [`Renewal`] ставит её сам.
 
 mod bans;
 pub mod check;
 pub mod crash;
 mod desk;
 mod diary;
+mod doorman;
 pub mod farms;
 mod flags;
 mod hall;
@@ -31,6 +33,7 @@ pub mod worlds;
 pub use bans::Bans;
 pub use desk::Desk;
 pub use diary::Diary;
+pub use doorman::Doorman;
 pub use flags::{Flags, HELP};
 pub use hall::{Complaint, Draft, Fall, Hall, News, Played, RAISED, STUMBLED};
 pub use head::Heads;

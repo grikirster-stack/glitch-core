@@ -3,6 +3,7 @@
 
 pub mod book;
 pub mod chart;
+pub mod comic;
 pub mod crossing;
 pub mod device;
 pub mod picture;

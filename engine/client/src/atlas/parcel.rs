@@ -137,7 +137,7 @@ impl App {
 
     /// Файл мира, который игрок отправляет другу. На телефоне его отдают окну «Поделиться», на компьютере кладут в
     /// буфер обмена. Вышло ли, скажет [`App::parcel_sent`].
-    /// Из мира так же уходят песня и открытка ([`App::asks_scribe`]).
+    /// Из мира так же уходят песня и открытка, а из меню — снимок из альбома ([`App::asks_scribe`]).
     pub fn asks_parcel(&mut self) -> Option<PathBuf> {
         match &mut self.parcel {
             Some(card) => card.parcel.take(),
@@ -149,6 +149,10 @@ impl App {
         let is_phone = self.home == Device::Touch;
         if let Some(scene) = self.scene.as_mut().filter(|_| self.parcel.is_none()) {
             return scene.parcel_sent(done);
+        }
+        let album = self.menu.as_mut().and_then(|menu| menu.album.as_mut());
+        if let Some(page) = album.filter(|_| self.parcel.is_none()) {
+            return page.sending.sent(done, is_phone);
         }
         if let Some(card) = &mut self.parcel {
             card.notice = Some(match done {

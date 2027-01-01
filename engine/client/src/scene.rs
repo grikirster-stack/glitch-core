@@ -102,7 +102,7 @@ use bag::{
     NeuronPanel, Pause, Postcard, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel,
     Shelf, Station, Storybook, Surprise, Whom, Window,
 };
-pub(crate) use bag::{Parcel, Wish};
+pub(crate) use bag::{Parcel, Photo, Sending, Wish, SEND, WRITES};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;
@@ -837,6 +837,9 @@ impl Scene {
     pub fn choose(&mut self, action: Action) {
         if self.editor.is_some() && !self.has_window() {
             return self.choose_editor(action);
+        }
+        if self.has_opening() && !self.is_paused() {
+            return self.choose_opening(action);
         }
         match action {
             Action::Use if self.at_meeting() && !self.is_paused() => self.confirm_meeting(),

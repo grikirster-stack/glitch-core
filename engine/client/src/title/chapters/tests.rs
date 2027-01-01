@@ -49,7 +49,7 @@ fn play_leads_through_the_campaign_and_then_to_the_free_game() {
 #[test]
 fn the_journal_keeps_every_deed_and_is_not_a_world() {
     let mut trip = Trip::new("journal", Device::Keys);
-    trip.press(Action::Enter);
+    trip.play();
     meet_grandma(&mut trip);
     let own = trip.app.worlds.clone();
     let journal = flights::path(&own, Chapter::Postcard);
@@ -99,7 +99,7 @@ fn the_journal_keeps_every_deed_and_is_not_a_world() {
 #[test]
 fn two_windows_do_not_replace_a_journal_or_add_it_to_world_history() {
     let mut trip = Trip::new("two-journals", Device::Keys);
-    trip.press(Action::Enter);
+    trip.play();
     let mut second = App::game(&trip.folder).unwrap().at_menu();
     second.begin_flight(Chapter::Postcard);
     meet_grandma(&mut trip);
@@ -137,7 +137,7 @@ fn the_page_chooses_continues_and_starts_over() {
     let own = trip.app.worlds.clone();
     flights::pass(&own, Chapter::Postcard, 2, None).unwrap();
     trip.app.find_worlds();
-    trip.press(Action::Enter);
+    trip.play();
     trip.come(Station::Ryzh);
     trip.press(Action::Use);
     trip.live(0.1);
@@ -198,6 +198,7 @@ fn the_page_chooses_continues_and_starts_over() {
         trip.press(action);
     }
     assert!(!trip.has(Station::Ryzh), "начали сначала");
+    assert!(!trip.scene().has_opening(), "картинки уже видели");
 
     // B геймпада и «Назад» телефона закрывают страницу, а меню остаётся.
     trip.app.leave();
@@ -239,8 +240,10 @@ fn every_chapter_fits_the_page() {
 fn a_frame_reaches_every_button_of_the_menu() {
     use crate::title::{Pick, ITEMS};
     let index = |pick: Pick| ITEMS.iter().position(|item| item.0 == pick).unwrap();
-    // «Обновить» появляется, только когда вышла новая версия, и рамка на неё не наступает, пока её нет.
-    for update in [false, true] {
+    // «Обновить» появляется, только когда вышла новая версия, а альбом — с первым снимком. Пока их нет, рамка на них не
+    // наступает.
+    let (corner, album) = (Pick::Update, Pick::Album);
+    for hidden in [&[corner, album][..], &[corner], &[album], &[]] {
         let mut seen = BTreeSet::from([index(Pick::Play)]);
         let mut queue = vec![Pick::Play];
         while let Some(pick) = queue.pop() {
@@ -249,20 +252,21 @@ fn a_frame_reaches_every_button_of_the_menu() {
                 let next = if pick.turns() && way.0 != 0 {
                     continue;
                 } else {
-                    beside(pick, way, update)
+                    beside(pick, way, hidden)
                 };
                 if seen.insert(index(next)) {
                     queue.push(next);
                 }
             }
         }
-        assert_eq!(seen.contains(&index(Pick::Update)), update);
-        assert_eq!(seen.len(), ITEMS.len() - usize::from(!update));
+        assert!(hidden.iter().all(|&pick| !seen.contains(&index(pick))));
+        assert_eq!(seen.len(), ITEMS.len() - hidden.len());
     }
-    let down = |pick| beside(pick, (0, 1), false);
+    let hidden = [corner, album];
+    let down = |pick| beside(pick, (0, 1), &hidden);
     assert!(down(Pick::Play) == Pick::Daily && down(Pick::Daily) == Pick::Free);
     assert!(down(Pick::Free) == Pick::Resume);
-    assert!(beside(Pick::Resume, (1, 0), false) == Pick::Chapters);
+    assert!(beside(Pick::Resume, (1, 0), &hidden) == Pick::Chapters);
 }
 
 #[test]

@@ -7,8 +7,8 @@ use crate::{
     links::{Links, Own},
     locks, moderation, refusal,
     renew::{give_back, Note, Shell},
-    signals, trial, window, worlds, Bans, Desk, Diary, Flags, Hall, Heads, Journal, Moderation,
-    News, Office, Papers, Pulse, Renewal, Sight, Vault, HELP, LEAVES, STOP, WARDEN,
+    signals, trial, window, worlds, Bans, Desk, Diary, Doorman, Flags, Hall, Heads, Journal,
+    Moderation, News, Office, Papers, Pulse, Renewal, Sight, Vault, HELP, LEAVES, STOP, WARDEN,
 };
 use mur_glitch_core::{
     terrain::Biome,
@@ -678,6 +678,7 @@ fn live(
     let mut office = Office::new(papers.links.is_some());
     let mut desk = Desk::new(papers, Papers::work);
     let mut pulse = Pulse::default();
+    let mut doorman = Doorman::default();
     // Часы системы переводят, а реплика ждёт цензора по этим.
     let uptime = Instant::now();
     let mut line = Instant::now();
@@ -691,6 +692,7 @@ fn live(
         let was_asleep = hall.is_asleep();
         let news = hall.step(now);
         journal.say(news.iter().filter_map(|news| tell(news, hall, flags)));
+        journal.say(doorman.step(hall.take_rebuffs(), clock));
         office.step(hall, vault, &mut desk, news, now, clock);
         journal.say(office.journal.drain(..));
         if let Some(renewal) = &mut renewal {
@@ -743,6 +745,7 @@ fn live(
             due = now;
         }
     };
+    journal.say(doorman.close(hall.take_rebuffs()));
     let (lines, saved) = office.close(hall, vault, desk, now, clock);
     journal.say(lines);
     saved

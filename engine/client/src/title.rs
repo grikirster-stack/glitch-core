@@ -1,6 +1,7 @@
 //! Главное меню. Сам по себе здесь читается только мир дня, сегодняшний и вчерашний, а остальные — по выбору
 //! игрока. Старый шлюз не открывается.
 mod about;
+pub(crate) mod album;
 mod atelier;
 mod chapters;
 mod company;
@@ -100,6 +101,8 @@ pub(super) enum Pick {
     Aloud,
     /// Правый верхний угол, [`Corner`]. Чаще всего там пусто.
     Update,
+    /// Снимки, которые игра сделала сама. Пока их нет, нет и карточки.
+    Album,
 }
 use Pick::*;
 
@@ -129,7 +132,7 @@ const CRASHED: &str = "В игре была ошибка: нажми «Нашё�
 const NOT_KEPT: &str = "Не записалось: мало места";
 const NOT_OPEN: &str = "Не открылось. Нажми ещё раз";
 
-const ITEMS: [(Pick, Rect); 24] = [
+const ITEMS: [(Pick, Rect); 25] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -154,6 +157,7 @@ const ITEMS: [(Pick, Rect); 24] = [
     (Settings, (8, 266, 108, 26)),
     (Aloud, (8, 234, 108, 26)),
     (Update, update::PLACE),
+    (Album, album::PLACE),
 ];
 
 /// Динамик на кнопке «Вслух»: с волнами он говорит, с крестиком молчит. По картинке её узнает и тот, кто не читает.
@@ -167,12 +171,12 @@ impl Pick {
     }
 }
 
-/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней. `corner` — есть ли кнопка в углу.
-fn beside(from: Pick, (right, down): (i32, i32), corner: bool) -> Pick {
+/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней. `hidden` — каких кнопок сейчас нет.
+fn beside(from: Pick, (right, down): (i32, i32), hidden: &[Pick]) -> Pick {
     let gap =
         |(a, wide): (i32, i32), (b, other): (i32, i32)| (b - a - wide).max(a - b - other).max(0);
     let (_, (x, y, wide, tall)) = ITEMS[ITEMS.iter().position(|item| item.0 == from).unwrap_or(0)];
-    let items = ITEMS.into_iter().filter(|item| corner || item.0 != Update);
+    let items = ITEMS.into_iter().filter(|item| !hidden.contains(&item.0));
     let ways = items.filter_map(|(pick, (left, top, w, h))| {
         let (across, along) = (2 * (left - x) + w - wide, 2 * (top - y) + h - tall);
         let ahead = across * right + along * down;
@@ -199,6 +203,7 @@ pub(super) enum Target {
     About(about::Spot),
     Settings(settings::Spot),
     Update(update::Spot),
+    Album(album::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -240,6 +245,8 @@ pub(crate) struct Menu {
     settings: Option<settings::Page>,
     /// «Новая версия»: что делать со скачанным файлом.
     update: Option<update::Page>,
+    /// Альбом истории, открытый на каком-то снимке.
+    pub(crate) album: Option<album::Page>,
     /// Котик, который просыпается, пока идёт мир друга или новая версия.
     waiting: Waiting,
     /// Песня, которую котик напевает: она складывается из имён, что дал игрок.
@@ -276,7 +283,7 @@ impl Menu {
         (self.editor, self.lobby) = (None, None);
         (self.atelier, self.chapters) = (None, None);
         (self.about, self.settings) = (None, None);
-        self.update = None;
+        (self.update, self.album) = (None, None);
     }
     /// Поверх меню ничего не открыто. «Новая версия» не в счёт: её сменит другая такая же.
     fn is_plain(&self) -> bool {
@@ -286,6 +293,7 @@ impl Menu {
             && self.chapters.is_none()
             && self.about.is_none()
             && self.settings.is_none()
+            && self.album.is_none()
     }
     /// Чего ждёт страница, которая сейчас на экране.
     fn awaited(&self, updates: &Updates, lang: Lang) -> Option<Awaited> {
@@ -680,6 +688,7 @@ impl App {
             about: None,
             settings: None,
             update: None,
+            album: None,
             waiting: Waiting::default(),
             hum: Default::default(),
             daily: daily::Card::new(self.today(), &self.own),
@@ -701,6 +710,13 @@ impl App {
         } else {
             news::unseen(self.profile.news)
         }
+    }
+
+    /// Каких кнопок в меню сейчас нет.
+    fn hidden(&self) -> Vec<Pick> {
+        let corner = self.corner().is_none().then_some(Update);
+        let album = (!self.has_album()).then_some(Album);
+        corner.into_iter().chain(album).collect()
     }
 
     /// Кнопка в углу. Новая версия важнее: обновится игра — и новинок станет больше.
@@ -919,6 +935,9 @@ impl App {
             let plea = chapters.key(a);
             return self.heed_chapters(plea);
         }
+        if menu.album.is_some() {
+            return self.album_key(a);
+        }
 
         let pick = menu.focus;
         let way = match a {
@@ -935,9 +954,9 @@ impl App {
             }
             _ => return,
         };
-        let has_corner = self.corner().is_some();
+        let hidden = self.hidden();
         let menu = self.menu.as_mut().unwrap();
-        menu.focus = beside(pick, way, has_corner);
+        menu.focus = beside(pick, way, &hidden);
         menu.warning = None;
     }
 
@@ -968,6 +987,10 @@ impl App {
         if let Some(chapters) = &mut menu.chapters {
             let plea = chapters.key(Action::Close);
             self.heed_chapters(plea);
+            return true;
+        }
+        if menu.album.is_some() {
+            self.press_album(album::Spot::Back);
             return true;
         }
         let Some(lobby) = &mut menu.lobby else {
@@ -1003,8 +1026,11 @@ impl App {
         if let Some(chapters) = &menu.chapters {
             return chapters.hit(x, y).map(Target::Chapters);
         }
-        let hidden = |target: &Target| *target == Target::Item(Update, 0);
-        hit(x, y).filter(|target| !hidden(target) || self.corner().is_some())
+        if let Some(page) = &menu.album {
+            return page.hit(x, y).map(Target::Album);
+        }
+        let hidden = self.hidden();
+        hit(x, y).filter(|target| !matches!(target, Target::Item(pick, _) if hidden.contains(pick)))
     }
 
     pub(super) fn menu_release(&mut self, target: Target, at: (i32, i32)) {
@@ -1030,6 +1056,7 @@ impl App {
                 self.heed_settings(plea);
             }
             Target::Update(spot) => self.heed_update(Some(spot)),
+            Target::Album(spot) => self.press_album(spot),
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
                 let result = editor.tap(row, col);
@@ -1165,6 +1192,9 @@ impl App {
         }
         self.mind_hearth(ms);
         let menu = self.menu.as_mut().unwrap();
+        if let Some(page) = &mut menu.album {
+            page.sending.step(seconds);
+        }
         if menu.is_plain() {
             self.server.look(ms);
             if self.profile.knows_rules {
@@ -1253,7 +1283,7 @@ impl App {
         menu.focus = Play;
         match pick {
             Play => match self.profile.next_chapter() {
-                Some(chapter) => self.begin_flight(chapter),
+                Some(chapter) => self.open_flight(chapter),
                 None => self.menu_pick(Free, 1),
             },
             Free => {
@@ -1295,6 +1325,10 @@ impl App {
             }
             Together => self.open_lobby(None),
             Sew => self.open_atelier(),
+            Album => {
+                menu.focus = Album;
+                self.open_album_page();
+            }
             Language => {
                 let next = crate::tr::Lang::from_code(&self.profile.language).next();
                 let code = next.code().to_owned();
@@ -1486,6 +1520,13 @@ impl App {
             };
             return chapters.draw(c, menu.steered, at, held.is_some());
         }
+        if let Some(page) = &menu.album {
+            let at = match pointed {
+                Some(Target::Album(spot)) => Some(spot),
+                _ => None,
+            };
+            return page.draw(c, &self.profile, menu.steered, at, held.is_some());
+        }
         let look = Look(self.profile.look);
         portrait::cat(c, (213, 128), &self.profile, tick, menu.hum.is_on());
         menu.hum
@@ -1588,6 +1629,8 @@ impl App {
                 Random => action(c, rect, "Случайно", selected),
                 Reset => action(c, rect, "Сбросить", selected),
                 Sew => action(c, rect, "Ателье", selected),
+                Album if self.has_album() => self.draw_album_card(c, selected, pressed),
+                Album => {}
                 // После падения кнопка золотая: о нём ещё не рассказали.
                 Report if self.has_crash() => {
                     panel(c, rect, GOLD, shade(selected, held.is_some()));

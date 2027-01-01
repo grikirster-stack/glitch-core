@@ -37,8 +37,8 @@ fn the_language_button_goes_round_and_the_choice_is_remembered() {
     let again = App::game(&trip.folder).unwrap().at_menu();
     assert_eq!(again.profile.language, "en");
     // Рамка доходит до кнопки и с неё возвращается к остальным.
-    assert_eq!(beside(Name, (0, -1), false), Language);
-    assert_ne!(beside(Language, (0, 1), false), Language);
+    assert_eq!(beside(Name, (0, -1), &[Update, Album]), Language);
+    assert_ne!(beside(Language, (0, 1), &[Update, Album]), Language);
 }
 
 #[test]

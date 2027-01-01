@@ -33,6 +33,7 @@ impl Scene {
             () if self.station.is_some() => Some("станция главы"),
             () if self.logbook.is_some() => Some("бортовой журнал"),
             () if self.world.is_over() && self.has_finale() => Some("итог одной жизни"),
+            () if self.has_opening() => Some("картинки перед главой"),
             () if self.has_finale() => Some("итог главы"),
             () if self.neuron.is_some() => Some("нейрон"),
             () if self.clockwork.is_some() => Some("пульт"),

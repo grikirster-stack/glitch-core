@@ -50,12 +50,12 @@ pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
-pub(super) use postcard::{Postcard, SNAPSHOT};
+pub(super) use postcard::Postcard;
 pub(super) use press::Pressed;
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
 pub(super) use score::Score;
-pub(crate) use sending::Parcel;
+pub(crate) use sending::{Parcel, Photo, Sending, SEND, WRITES};
 pub(super) use station::Station;
 pub(super) use storybook::Storybook;
 pub(super) use telescope::{Chant, Heard, Lookout, Whom};
@@ -456,6 +456,9 @@ impl Scene {
     pub fn step_back(&mut self) {
         if self.is_paused() {
             return self.turn_back();
+        }
+        if self.has_opening() {
+            return self.close_opening();
         }
         if self.has_finale() {
             return; // Куда дальше, решают кнопками итога.
