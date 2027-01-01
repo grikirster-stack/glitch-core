@@ -129,21 +129,9 @@ fn a_world_on_the_network_is_not_an_invitation_until_the_reply_matches() {
 
 /// Страница с одной открыткой, и та спрашивает мир по этому адресу.
 fn asking(ether: &Ether, at: SocketAddr) -> Lobby {
-    let mut card = Card::from_print(&PRINTS[0]);
-    card.route = Route::Listed {
-        place: Place::At(at),
-        probe: Some(Probe::new(ether.wire(2), Place::At(at))),
-    };
     Lobby {
         knows_rules: true,
-        worlds: Some(Worlds {
-            cards: vec![card],
-            listen: false,
-            page: 0,
-            age: 0,
-            hint: "",
-            selected: None,
-        }),
+        worlds: Some(Worlds::over(ether.wire(2), at)),
         ..Lobby::default()
     }
 }

@@ -343,6 +343,12 @@ fn a_cat_that_lands_where_it_is_known_hears_what_was_there_without_it() {
     let scene = all.cat.scene();
     assert_eq!(scene.world.title, "Космосклон");
     assert!(scene.descent.is_some() && !scene.is_paused());
+    // Мир она знает: рассказ о нём не повторяют.
+    assert!(said(&mut all.cat, "Посадка! Это мир «Космосклон»."));
+    for heard in ["Старт на верхнем правом краю карты.", "Рюкзак тут свой"]
+    {
+        assert!(!said(&mut all.cat, heard), "{heard}");
+    }
     all.live(90);
     let scene = all.cat.scene();
     assert!(scene.descent.is_none() && scene.is_paused());
@@ -351,6 +357,32 @@ fn a_cat_that_lands_where_it_is_known_hears_what_was_there_without_it() {
     all.live(30);
     assert!(!all.cat.scene().is_paused());
     assert_eq!(all.snow.host.repairs(), 0);
+}
+
+/// Вступление мира звучит один раз: кто вернулся, слышит, куда попал, и новости.
+#[test]
+fn a_world_tells_its_story_only_once() {
+    let (title, intro) = ("Мир «Мурград»", "Это Мурград, дом созвездия.");
+    let mut all = Constellation::new("hop-twice");
+    assert!(said(&mut all.cat, title) && said(&mut all.cat, intro));
+    assert!(!all.cat.scene().world.has_been_here());
+    // Она прошлась, и мир её запомнил.
+    all.cat.hold(Action::Right, true);
+    all.live(60);
+    all.cat.hold(Action::Right, false);
+    all.cat.scene().open_pause();
+    let (x, y) = all.cat.scene().pause_button("В меню");
+    for down in [true, false] {
+        all.cat.app.pointer(0, x, y, down);
+    }
+    all.live(30);
+    assert!(all.cat.app.in_menu());
+
+    let wire = all.ether.wire(3);
+    all.cat.app.knock_over(wire, Ether::address(HOME));
+    all.live(120);
+    assert!(all.cat.scene().world.has_been_here());
+    assert!(said(&mut all.cat, title) && !said(&mut all.cat, intro));
 }
 
 #[test]

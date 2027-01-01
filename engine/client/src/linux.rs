@@ -146,6 +146,9 @@ impl Stage {
             Event::Motion { .. } | Event::Drawn => {}
             Event::Focus(true) => {
                 self.focused = true;
+                // Русский язык могли добавить в настройках, пока игра была за чужим окном. Сервер говорит о новой раскладке
+                // только тем, кто просит об этом отдельно.
+                self.layout = Layout::new(self.display.letters()?);
                 client.last = Some(Instant::now());
                 client.app.set_zone(zone());
             }

@@ -211,6 +211,11 @@ impl GameWorld {
         self.seat_of(uid).is_some_and(|who| !self.is_local(who))
     }
 
+    /// Бывал ли тут раньше котик, чей ход: вступление этого мира он уже слышал.
+    pub fn has_been_here(&self) -> bool {
+        self.entry != Variant::Nil
+    }
+
     /// Свой ли тут котик на этом месте: новенького ночь обходит стороной.
     pub(super) fn is_local(&self, who: usize) -> bool {
         self.cat(who).quiet == 0

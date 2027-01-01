@@ -3,6 +3,7 @@
 mod about;
 mod atelier;
 mod chapters;
+mod company;
 mod daily;
 mod hum;
 #[cfg(test)]
@@ -244,6 +245,8 @@ pub(crate) struct Menu {
     hum: hum::Hum,
     /// Что сегодня за мир дня.
     daily: daily::Card,
+    /// Кто сейчас играет в наших мирах.
+    company: company::Company,
     pub(super) fish: i64,
     /// Игру открыли впервые: новое в ней всё.
     pub(super) is_new: bool,
@@ -261,9 +264,10 @@ impl Menu {
         let turn = (self.elapsed / LINE) as usize % count;
         lines.skip(turn).copied().next().unwrap()
     }
-    /// Игрок в мире, и песню там ведёт сам мир. Вернётся — котик начнёт заново.
+    /// Игрок в мире, и песню там ведёт сам мир. Вернётся — котик начнёт заново, а наши миры спросят снова.
     pub fn rest(&mut self) {
         self.hum = Default::default();
+        self.company = Default::default();
     }
 
     /// Закрыть всё, что открыто поверх меню.
@@ -678,6 +682,7 @@ impl App {
             waiting: Waiting::default(),
             hum: Default::default(),
             daily: daily::Card::new(self.today(), &self.own),
+            company: Default::default(),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
                 .fish
@@ -1046,6 +1051,7 @@ impl App {
         lobby.pass.zone = self.zone;
         lobby.has_hearth = self.server.can_raise() && !self.own.is_empty();
         if let Some(menu) = &mut self.menu {
+            lobby.crowd = menu.company.players();
             (menu.lobby, menu.warning) = (Some(lobby), None);
         }
     }
@@ -1151,6 +1157,9 @@ impl App {
         let menu = self.menu.as_mut().unwrap();
         if menu.is_plain() {
             self.server.look(ms);
+            if self.profile.knows_rules {
+                menu.company.advance(ms, &self.worlds);
+            }
         }
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
         let mut lobby = menu.lobby.iter_mut();
@@ -1404,14 +1413,17 @@ impl App {
         };
         centered(c, 320, 20, 3, brand, MINT);
         c.lang = lang;
-        match self.server.players() {
-            0 => centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT),
-            // Друзья уже там: об этом стоит сказать раньше, чем о геймпаде.
+        // Друзья уже там: об этом стоит сказать раньше, чем о геймпаде. Сперва — о своём мире.
+        let company = match self.server.players() {
+            0 => menu.company.words(lang),
             count => {
                 let slots = [("count", &*count.to_string())];
-                let words = lang.fill("Дверь открыта: котиков в твоём мире — {count}", &slots);
-                centered(c, 320, 55, 1, &words, GOLD);
+                Some(lang.fill("Дверь открыта: котиков в твоём мире — {count}", &slots))
             }
+        };
+        match company {
+            Some(words) => centered(c, 320, 55, 1, &words, GOLD),
+            None => centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT),
         }
         let held = self.touches.values().find_map(|touch| match touch {
             crate::Touch::Menu(target) => Some(*target),
@@ -1558,7 +1570,10 @@ impl App {
                 Chapters => action(c, rect, "Главы", selected),
                 Worlds => action(c, rect, "Выбрать мир", selected),
                 Workshop => action(c, rect, "Мастерская", selected),
-                Together => action(c, rect, "Играть вместе", selected),
+                Together => {
+                    action(c, rect, "Играть вместе", selected);
+                    company::badge(c, rect, menu.company.players());
+                }
                 Quit => action(c, rect, "Выход", selected),
                 Random => action(c, rect, "Случайно", selected),
                 Reset => action(c, rect, "Сбросить", selected),
