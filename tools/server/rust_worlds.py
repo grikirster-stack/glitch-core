@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import io
 import re
+import shutil
 import socket
 import subprocess
 import tarfile
@@ -32,6 +33,9 @@ BINARY = "mur-server"
 CHANNEL = f"https://github.com/{REPOSITORY}/releases/download/rust-channel/rust.json"
 OPENED = "СЕРВЕР: продолжаю мир из "
 WRITTEN = "СЕРВЕР: мир записан, выхожу"
+# Выпуски выходят по несколько в день. Столько последних сборок и копий миров остаётся на диске.
+BUILDS = 5
+COPIES = 40
 
 
 @dataclass(frozen=True)
@@ -201,8 +205,22 @@ def settings(path):
     return Path(config["root"]), [RustWorld(**{**entry, "data": Path(entry["data"])}) for entry in config["worlds"]]
 
 
+def tidy(root):
+    """Убрать давние сборки и копии миров перед обновлениями: за год они заняли бы весь диск. Свежие лежат, чтобы было куда
+    вернуться, а копию за каждый из семи последних дней рядом с миром держит сам сервер (engine/server/src/vault.rs)."""
+    busy = (root / "current").resolve()
+    builds = [path for path in (root / "releases").glob("v*") if re.fullmatch(r"v[\d.]+", path.name) and path != busy]
+    copies = [path for path in (root / "backups").glob("v*-*") if re.match(r"v[\d.]+-\d{8}T\d{6}Z-", path.name)]
+    builds.sort(key=lambda path: version(path.name))
+    copies.sort(key=lambda path: path.name.split("-")[1])
+    for path in builds[:1 - BUILDS] + copies[:-COPIES]:
+        shutil.rmtree(path)
+        print(f"Убрано старое: {path.relative_to(root)}")
+
+
 def update(root, worlds):
     recover(root, worlds, root / TRANSACTION)
+    tidy(root)
     installed = (root / "current").resolve(strict=True).name
     try:
         channel = fetch_json(CHANNEL)
