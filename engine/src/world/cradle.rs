@@ -6,10 +6,11 @@
 //! повторяет за гостем. Унести отсюда ничего нельзя: имя — не сила. И бояться тут некого: снов у котёнка ещё не было.
 //!
 //! Имена есть у всех — и к следующему возвращению котёнок рисует что-то сам ([`own`]), а друзья со звёзд слетают сюда на дачу
-//! ([`homes`]).
+//! ([`homes`]). Построена первая — и в новом мире бывает вечер ([`evening`]).
 //!
 //! Рисунки мест, кубики и слова — в [`crate::cradle`], земля — в `worldgen::cradle`. На Godot этого мира нет.
 
+mod evening;
 mod homes;
 mod own;
 
@@ -21,7 +22,7 @@ use crate::{
     cradle::{
         self, cube,
         drawing::{Corner, Drawing, NIGHTS},
-        toy, voice, words, Brick, Model, Site,
+        evening as night, toy, voice, words, Brick, Model, Site,
     },
     echo::{
         chant::Chant,
@@ -38,6 +39,8 @@ use crate::{
     worldgen::{cradle::PLANK_BACK, Cell, Isle, Place, Plan, World},
 };
 use alloc::{format, string::String, vec::Vec};
+use evening::Evening;
+pub use evening::Hour;
 use homes::Homes;
 
 /// Где стоят семеро, по порядку гаммы, и котёнок: клеток от середины поляны, а на ней самой — грядка.
@@ -57,7 +60,7 @@ const GROWS: f64 = 0.22;
 const DIG: f64 = 2.5;
 /// На столько клеток вглубь земли видно карту.
 const SHOWN: usize = 4;
-/// Утро, которое не кончается.
+/// Утро, которое не кончается, пока не попросишь.
 const DAWN: f64 = 0.27;
 /// Сколько секунд расходится круг от кубика, который спел.
 pub const RING: f64 = 0.9;
@@ -116,6 +119,7 @@ pub struct Cradle {
     /// Рисунок, который вырос только что: котёнок ещё стоит рядом и радуется.
     proud: Option<usize>,
     homes: Homes,
+    evening: Evening,
     /// Часы рисунка.
     pub time: f64,
     /// Кто говорит, что и сколько секунд.
@@ -141,6 +145,7 @@ impl Cradle {
             own: Vec::new(),
             proud: None,
             homes: Homes::default(),
+            evening: Evening::default(),
             time: 0.0,
             speech: None,
             age: 0.0,
@@ -170,6 +175,7 @@ impl Cradle {
         let mut cradle = Self {
             is_told: file.flag("told", false),
             homes: Homes::read(file),
+            evening: Evening::read(file),
             is_new: false,
             ..Self::new(places)
         };
@@ -201,6 +207,7 @@ impl Cradle {
             file.set("own", own.collect::<Variant>());
         }
         self.homes.save(&mut file);
+        self.evening.save(&mut file);
         file
     }
 
@@ -362,11 +369,12 @@ impl GameWorld {
         self.is_cradle().then_some(Cell { x: x + SHIP, y })
     }
 
-    /// Утро тут не кончается, падать не больно, а копать легко.
+    /// Солнце тут стоит, пока цветок не споёт.
     pub(super) fn cradle_sun(&self) -> Option<f64> {
-        self.is_cradle().then_some(DAWN)
+        Some(self.cradle.as_ref()?.evening.sun())
     }
 
+    /// Падать тут не больно, а копать легко.
     pub(super) fn cradle_traits(&self, traits: Traits) -> Traits {
         if !self.is_cradle() {
             return traits;
@@ -469,11 +477,13 @@ impl GameWorld {
         self.hear_from(at, Sound::CatMeow, -12.0, pitch);
     }
 
-    /// Цветок поёт все имена: из них и вышла песня этого мира.
+    /// Цветок поёт все имена: из них и вышла песня этого мира. Под неё темнеет и светает.
     fn wake_flower(&mut self, at: Vec2) {
-        if let Some(cradle) = &mut self.cradle {
-            cradle.chant = Chant::new(cradle.whole_song(), Shape::Grove, at, false);
-        }
+        let Some(cradle) = self.cradle.as_mut().filter(|it| !it.is_lulling()) else {
+            return;
+        };
+        cradle.chant = Chant::new(cradle.whole_song(), Shape::Grove, at, false);
+        self.turn_day();
     }
 
     /// Котёнок радуется тому, кто прилетел. А если он ждёт у своего рисунка, радуется за него мастер.
@@ -517,6 +527,9 @@ impl GameWorld {
         let turn = self.next_turn(Host::Seat(seat as u8));
         let camp = self.land.camp.x;
         let cradle = self.cradle.as_ref();
+        if cradle.is_some_and(Cradle::is_dark) {
+            return night::SEVEN[seat].into();
+        }
         let places = cradle.map_or(&[][..], |cradle| &cradle.places);
         let own = (0..)
             .zip(places)
@@ -535,10 +548,16 @@ impl GameWorld {
         };
         if let Some(site) = cradle.shown() {
             return words::drawn(site, turn);
+        } else if cradle.is_dark() {
+            return night::KITTEN[turn % night::KITTEN.len()].into();
         }
         let waits = cradle.places.iter().any(Site::is_nameless);
-        let homes = cradle.homes().iter().filter(|home| home.is_built).count();
-        if homes > 0 && !waits && !turn.is_multiple_of(2) {
+        let (homes, is_odd) = (cradle.homes.built(), !turn.is_multiple_of(2));
+        // Пока вечера не было, он просит о нём через раз, а между просьбами радуется соседям.
+        let asks = cradle.longs_for_evening() && !waits;
+        if asks && is_odd {
+            return night::ASKS.into();
+        } else if asks || homes > 0 && !waits && is_odd {
             return crate::cradle::homes::kitten(homes, turn / 2).into();
         }
         let lines = if waits {
@@ -636,6 +655,7 @@ impl GameWorld {
         self.read_plates();
         self.grow_place();
         self.tend_homes();
+        self.tend_evening();
     }
 
     /// Что стоит на камне островка, слева направо.

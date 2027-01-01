@@ -753,6 +753,9 @@ impl Scene {
         self.draw_pal(&mut sketch, frame);
         self.draw_isles(&mut sketch, frame);
         self.draw_cradle(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        self.draw_cradle_lights(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         self.draw_guest(&mut sketch, frame);
         // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
         self.draw_props(&mut sketch);
