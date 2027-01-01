@@ -12,6 +12,7 @@ import os
 import pathlib
 import re
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -80,6 +81,14 @@ class Server:
         self.output.close()
         if code or "СЕРВЕР: мир записан, выхожу" not in self.text():
             raise SystemExit(f"код {code}, журнал:\n{self.text()}")
+
+
+def knock(build):
+    """Постучаться, как игра этой версии (Packet::Knock), и услышать ответ."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as wire:
+        wire.settimeout(5)
+        wire.sendto(b"MG\x02" + (7).to_bytes(4, "little") + build.to_bytes(4, "little"), ("127.0.0.1", PORT))
+        return wire.recv(100)
 
 
 def model(_settings, messages):
@@ -169,6 +178,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)
         server = Server(program, folder)
+        # Версий с номером ноль не бывает: игра узнаёт, что дело в ней, а владелец сервера — кого не впустили.
+        assert knock(build=0) == b"MG\x03\x07\0\0\0\0", "чужой версии отвечают отказом"
+        server.wait(r"^ДВЕРЬ: отказов 1 — у гостя другая версия игры$")
         guests = subprocess.run([visitors, f"127.0.0.1:{PORT}", "4", "10"], timeout=60)
         if guests.returncode:
             server.fail("гостей не пустили")

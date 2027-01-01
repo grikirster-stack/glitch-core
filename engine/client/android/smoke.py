@@ -328,6 +328,10 @@ def test(adb):
     check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в первую главу. {game}")
     check(ticked(), "«Играть» не отозвалась толчком")
+    # Сперва три картинки о том, что случилось. Первые полсекунды они касаний не слушают.
+    time.sleep(1)
+    press(320, y=330)
+    check(ticked(), "«Начать главу» не отозвалась толчком")
     pad("menu")
     check(ticked(), "Пауза на пульте не отозвалась толчком")
     question = press(476, y=292)

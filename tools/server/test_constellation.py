@@ -428,6 +428,7 @@ class RustWorldTests(unittest.TestCase):
             patch.object(constellation, "running_program", side_effect=lambda status: programs[status["exec"]]),
             patch.object(constellation, "running_tag", return_value="v1.0.0"),
             patch.object(constellation, "players", return_value=0),
+            patch.object(constellation, "journal", return_value="ДВЕРЬ: отказов 2 — все места заняты"),
             patch.object(constellation, "systemctl", return_value="active"),
             patch.object(constellation.time, "time", return_value=1_800_000_000),
             contextlib.redirect_stdout(shown),
@@ -435,7 +436,28 @@ class RustWorldTests(unittest.TestCase):
             constellation.show_status(config)
         lines = shown.getvalue().splitlines()
         self.assertIn("сервер на Rust, карточка 5 с назад", lines[0])
-        self.assertIn("карточки нет", lines[1])
+        # О тех, кто не вошёл, рассказывает только сервер на Rust.
+        self.assertEqual(lines[1], "    сегодня не вошли: 2 — все места заняты")
+        self.assertIn("карточки нет", lines[2])
+
+    def test_status_says_who_could_not_come_in_today(self):
+        lines = [
+            "ДВЕРЬ: отказов 1 — у гостя другая версия игры",
+            "ДВЕРЬ: отказов 1 — все места заняты",
+            "ДВЕРЬ: отказов 12 — все места заняты",
+            "ДВЕРЬ: отказов сколько-то",
+        ]
+        with patch.object(constellation, "journal", return_value="\n".join(lines)) as asked:
+            self.assertEqual(constellation.turned_away("glitch-core.service"),
+                             "13 — все места заняты; 1 — у гостя другая версия игры")
+        # Весь день, а не с последнего запуска службы.
+        self.assertEqual(asked.call_args.args[:4], ("glitch-core.service", "", "--since", "today"))
+        with patch.object(constellation, "journal", return_value=""):
+            self.assertEqual(constellation.turned_away("glitch-core.service"), "")
+        # Так пишет сам сервер.
+        source = (KIT.parent.parent / "engine/server/src/doorman.rs").read_text(encoding="utf-8")
+        line = re.search(r'format!\("(ДВЕРЬ: [^"]+)"', source)[1]
+        self.assertRegex(line.replace("{count}", "3").replace("{}", "слова"), constellation.TURNED)
 
     def test_every_updater_gets_its_own_worlds(self):
         config = self.config()

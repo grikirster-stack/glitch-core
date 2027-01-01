@@ -10,6 +10,7 @@ use crate::{
     pipe::Pipe,
     porch::Porch,
     read,
+    rebuff::{Rebuff, Rebuffs},
     report::Report,
     squeeze::squeeze,
     wire::{is_home, Post, Traffic, Wire},
@@ -332,6 +333,8 @@ pub struct Host {
     callers: Vec<Caller>,
     /// Кому отказали и почему: пакет с отказом мог потеряться, и тогда на следующий отвечаем тем же.
     refused: VecDeque<(u32, Refusal)>,
+    /// Кто стучался, а в мир не попал.
+    rebuffs: Rebuffs,
     locks: Locks,
     /// Замков прибавилось: серверу пора их записать.
     is_relocked: bool,
@@ -378,6 +381,7 @@ impl Host {
             holds_door: false,
             callers: Vec::new(),
             refused: VecDeque::new(),
+            rebuffs: Rebuffs::default(),
             locks: Locks::default(),
             is_relocked: false,
             is_misfit: false,
@@ -518,6 +522,11 @@ impl Host {
         take(&mut self.is_misfit)
     }
 
+    /// Кто с прошлого раза стучался, а в мир не попал: почему и сколько их.
+    pub fn take_rebuffs(&mut self) -> BTreeMap<Rebuff, u32> {
+        self.rebuffs.take()
+    }
+
     /// Жалобы, пришедшие с прошлого раза: номер профиля того, кто жалуется, и сама жалоба.
     pub fn take_reports(&mut self) -> Vec<(i64, Report)> {
         core::mem::take(&mut self.reports)
@@ -630,6 +639,11 @@ impl Host {
         for i in (0..self.friends.len()).rev() {
             self.friends[i].silence += 1;
             if lost(&self.friends[i]) {
+                // Кто уже играл, о том журнал скажет, что он вышел.
+                if !self.friends[i].is_seated() {
+                    let session = self.friends[i].session;
+                    self.rebuffs.note(session, Rebuff::Vanished);
+                }
                 self.dismiss(i);
             }
         }
@@ -716,6 +730,7 @@ impl Host {
                     };
                     if let Err(why) = answer {
                         self.is_misfit |= why == Refusal::Build;
+                        self.rebuffs.note(session, Rebuff::Refused(why));
                         self.post.send(from, &Packet::No { session, why });
                         continue;
                     }
@@ -733,6 +748,7 @@ impl Host {
                             continue;
                         }
                         if shy >= DOORSTEP || !self.porch.lets_in(from.ip()) {
+                            self.rebuffs.note(session, Rebuff::Crowd);
                             continue;
                         }
                         self.friends.push(Friend::new(session, from));
@@ -794,6 +810,7 @@ impl Host {
             let friend = &mut self.friends[i];
             let table = &mut self.tables[friend.table];
             let Some(news) = friend.hear(&table.checks) else {
+                self.rebuffs.note(friend.session, Rebuff::Garbled);
                 self.dismiss(i);
                 continue;
             };
@@ -877,6 +894,7 @@ impl Host {
             }
         };
         let Friend { session, at, .. } = self.friends.remove(i);
+        self.rebuffs.note(session, Rebuff::Refused(why));
         self.refuse(session, at, why);
     }
 

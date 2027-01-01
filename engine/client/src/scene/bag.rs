@@ -457,6 +457,9 @@ impl Scene {
         if self.is_paused() {
             return self.turn_back();
         }
+        if self.has_opening() {
+            return self.close_opening();
+        }
         if self.has_finale() {
             return; // Куда дальше, решают кнопками итога.
         }

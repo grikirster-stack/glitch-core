@@ -24,7 +24,7 @@ pub struct About {
 }
 
 /// Почему в мир не пустили.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, State)]
 pub enum Refusal {
     /// Версии игры разные.
     Build,
