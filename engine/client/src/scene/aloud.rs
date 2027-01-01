@@ -98,6 +98,8 @@ enum Who {
     /// Котёнок, который отозвался на стук: говорит его огонёк.
     Wisp,
     Host(Host),
+    /// Звезда, которая рассказывает сказку на ночь.
+    Star(usize),
     Villager(usize),
     Neighbour,
     Resident,
@@ -261,6 +263,10 @@ impl Scene {
                 Host::Flower => 0,
             };
             hear(Who::Host(host), tone, &speech.text, speech.age);
+        }
+        if let Some((star, _, speech)) = world.tale_speech() {
+            let tone = KITTEN - star as i8 % 4;
+            hear(Who::Star(star), tone, &speech.text, speech.age);
         }
         for (npc, Villager { body, .. }) in self.villagers() {
             if let Some(speech) = self.show.speech(npc, body).filter(|_| is_near(body.at)) {

@@ -927,6 +927,7 @@ impl Scene {
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_wisp_speech(&mut sketch, frame);
+        self.draw_tale_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_resident_speech(&mut sketch, frame);
@@ -938,6 +939,9 @@ impl Scene {
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
         self.draw_guest_lights(&mut shine, frame);
+        if !world.hero.indoors {
+            world.draw_tale_lights(&mut shine, self.less_glitch);
+        }
         self.draw_seven(&mut sketch, &mut shine, frame);
         self.draw_letters(&mut sketch, frame);
         if self.editor_camera().is_none() {
