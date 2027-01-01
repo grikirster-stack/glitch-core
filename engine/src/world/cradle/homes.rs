@@ -96,6 +96,7 @@ impl Cradle {
         self.growth.is_none()
             && self.speech.is_none()
             && self.chant.left == 0
+            && !self.tells_tale()
             && !self.places.iter().any(Site::is_nameless)
     }
 }
