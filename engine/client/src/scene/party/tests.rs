@@ -72,6 +72,34 @@ impl Player {
         self.hold(action, true);
         self.hold(action, false);
     }
+
+    /// Открыть мир с ровной площадкой в небе и что-то на ней поставить.
+    fn open_yard(&mut self, furnish: impl FnOnce(&mut GameWorld)) {
+        self.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+        self.app.enter(None);
+        let world = &mut self.scene().world;
+        for x in 60..140 {
+            for y in 0..14 {
+                world.set_tile(x, y, Tile::AIR.0);
+            }
+            world.set_tile(x, 14, Tile::STEEL.0);
+        }
+        world.spawn = mur_glitch_core::body::center((100, 13)).offset(0., -3.);
+        world.hero.position = world.spawn;
+        furnish(world);
+    }
+
+    /// Нажать или отпустить кнопку мыши над этой клеткой.
+    fn paw(&mut self, button: i32, cell: Cell, down: bool) {
+        let (left, top) = self.scene().corner();
+        let middle = |cell: i32| cell * SIZE + SIZE / 2;
+        let (x, y) = (middle(cell.x) - left, middle(cell.y) - top);
+        self.app.pointer(button, x, y, down);
+    }
+
+    fn tile(&mut self, Cell { x, y }: Cell) -> Tile {
+        Tile(self.scene().world.cells.tile(x, y))
+    }
 }
 
 pub(in crate::scene) struct Duo {
@@ -88,20 +116,23 @@ impl Duo {
 
     /// То же, но до его прихода на площадке что-то поставили.
     fn in_yard(name: &str, furnish: impl FnOnce(&mut GameWorld)) -> Self {
-        Self::with(name, |host| {
-            host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
-            host.app.enter(None);
-            let world = &mut host.scene().world;
-            for x in 60..140 {
-                for y in 0..14 {
-                    world.set_tile(x, y, Tile::AIR.0);
-                }
-                world.set_tile(x, 14, Tile::STEEL.0);
-            }
-            world.spawn = mur_glitch_core::body::center((100, 13)).offset(0., -3.);
-            world.hero.position = world.spawn;
-            furnish(world);
-        })
+        Self::with(name, |host| host.open_yard(furnish))
+    }
+
+    /// То же, а живут они далеко: ответ идёт треть секунды.
+    fn far(name: &str) -> Self {
+        Self::far_yard(name, |_| ())
+    }
+
+    fn far_yard(name: &str, furnish: impl FnOnce(&mut GameWorld)) -> Self {
+        let tunnel = Air {
+            delay: 10,
+            jitter: 1,
+            loss: 1,
+        };
+        let mut duo = Self::over(name, tunnel, |host, _| host.open_yard(furnish));
+        duo.live(120);
+        duo
     }
 
     /// То же, а мир такой, какой открыла `open`.
@@ -110,11 +141,17 @@ impl Duo {
     }
 
     pub(super) fn with_guest(name: &str, open: impl FnOnce(&mut Player, &mut Player)) -> Self {
-        let ether = Ether::new(Air {
+        let home = Air {
             delay: 1,
             jitter: 1,
             loss: 2,
-        });
+        };
+        Self::over(name, home, open)
+    }
+
+    /// То же, а связь между ними такая.
+    fn over(name: &str, air: Air, open: impl FnOnce(&mut Player, &mut Player)) -> Self {
+        let ether = Ether::new(air);
         let mut host = Player::new(&format!("{name}-host"), "Мура");
         let mut guest = Player::new(&format!("{name}-guest"), "Пушок");
         open(&mut host, &mut guest);
@@ -350,6 +387,103 @@ fn a_guest_uses_his_bag_and_everyone_keeps_the_same_world() {
     let saved = crate::worlds::open(&file, player).unwrap();
     // И его котик лежит в файле, хотя сам он ещё играет.
     assert!(saved.save().get("players").is_some());
+}
+
+/// Мир далеко, а лапы работают сразу: блок встаёт и ломается, не дожидаясь ответа, и звенит один раз.
+#[test]
+fn paws_do_not_wait_for_a_far_world() {
+    use mur_glitch_core::sound::Sound;
+    let mut duo = Duo::far("far-paws");
+    let heard = duo.guest.app.voice.overhear();
+    let times = |cues: Vec<mur_glitch_core::sound::Cue>, sound| {
+        cues.iter().filter(|cue| cue.sound == sound).count()
+    };
+    let bag = &duo.guest.scene().world.bag;
+    let slot = bag.slots.iter().position(|stack| stack.item == Item::STONE);
+    let slot = slot.expect("камень в стартовом рюкзаке");
+    let stones = bag.slots[slot].count;
+    duo.guest.app.select(slot);
+    duo.live(60);
+    heard();
+
+    let cell = Cell { x: 102, y: 13 };
+    duo.guest.paw(SECOND, cell, true);
+    duo.live(1);
+    duo.guest.paw(SECOND, cell, false);
+    assert_eq!(duo.guest.tile(cell), Tile::STONE, "блок встал сразу");
+    assert_eq!(duo.guest.scene().world.bag.slots[slot].count, stones - 1);
+    assert_eq!(times(heard(), Sound::Place), 1);
+    assert_eq!(duo.host.tile(cell), Tile::AIR, "у Муры его ещё нет");
+    for _ in 0..60 {
+        duo.live(1);
+        // Ни на шаг блок не пропадает и не двоится.
+        assert_eq!(duo.guest.tile(cell), Tile::STONE);
+        assert_eq!(duo.guest.scene().world.bag.slots[slot].count, stones - 1);
+    }
+    assert_eq!(duo.host.tile(cell), Tile::STONE);
+    assert_eq!(times(heard(), Sound::Place), 0, "второй раз он не звенит");
+
+    duo.guest.paw(0, cell, true);
+    let mut steps = 0;
+    while duo.guest.tile(cell) == Tile::STONE {
+        duo.live(1);
+        steps += 1;
+        assert!(steps < 200, "камень не поддался");
+    }
+    duo.guest.paw(0, cell, false);
+    assert_eq!(duo.host.tile(cell), Tile::STONE, "у Муры он ещё цел");
+    assert_eq!(times(heard(), Sound::Break), 1);
+    duo.live(60);
+    assert_eq!(duo.host.tile(cell), Tile::AIR);
+    assert_eq!(times(heard(), Sound::Break), 0);
+    assert_eq!(duo.repairs(), 0, "миры разошлись");
+}
+
+/// Сундук далеко. Пока он в пути, окно так и говорит, а не просит к нему подойти.
+#[test]
+fn a_chest_on_its_way_is_not_a_closed_chest() {
+    let cell = Cell { x: 101, y: 13 };
+    let mut duo = Duo::far_yard("far-chest", |world| {
+        world.build(Machine::Chest, cell).unwrap();
+    });
+    duo.guest.scene().open_window(Some(cell));
+    duo.live(1);
+    assert!(duo.guest.scene().window.waits && duo.guest.scene().world.opened().is_none());
+    duo.live(60);
+    assert!(!duo.guest.scene().window.waits && duo.guest.scene().world.opened().is_some());
+    duo.guest.scene().close_window();
+    duo.live(60);
+    // Сундука там нет, и ждать больше нечего.
+    duo.guest.scene().open_window(Some(Cell { x: 70, y: 3 }));
+    duo.live(60);
+    assert!(!duo.guest.scene().window.waits && duo.guest.scene().world.opened().is_none());
+}
+
+/// Клетку успела занять Мура: показанный блок уступает настоящему, и миры не расходятся.
+#[test]
+fn a_block_that_did_not_fit_gives_way() {
+    let mut duo = Duo::far("far-row");
+    let slots = |player: &mut Player, item| {
+        let slots = &player.scene().world.bag.slots;
+        slots.iter().position(|stack| stack.item == item).unwrap()
+    };
+    let (stone, clay) = (Item::STONE, Item::CLAY);
+    let slot = slots(&mut duo.host, stone);
+    duo.host.app.select(slot);
+    let slot = slots(&mut duo.guest, clay);
+    duo.guest.app.select(slot);
+    duo.live(60);
+    let cell = Cell { x: 102, y: 13 };
+    duo.host.paw(SECOND, cell, true);
+    duo.guest.paw(SECOND, cell, true);
+    duo.live(1);
+    duo.host.paw(SECOND, cell, false);
+    duo.guest.paw(SECOND, cell, false);
+    assert_eq!(duo.host.tile(cell), Tile::STONE);
+    assert_ne!(duo.guest.tile(cell), Tile::STONE);
+    duo.live(200);
+    assert_eq!(duo.guest.tile(cell), Tile::STONE);
+    assert_eq!(duo.repairs(), 0, "миры разошлись");
 }
 
 #[test]

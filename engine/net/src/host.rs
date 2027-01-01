@@ -1,7 +1,7 @@
 //! Хозяин мира: собирает ходы и рассылает их.
 
 use crate::{
-    code::{Move, Past, Press},
+    code::{Meal, Move, Past, Press},
     cushion::Cushion,
     door::Gate,
     invite::{self, Invite},
@@ -143,8 +143,8 @@ impl Friend {
         matches!(self.stage, Stage::Entering | Stage::Playing)
     }
 
-    /// Ввод на этот ход и сколько присланного на него ушло. Ноль — ввод опоздал, и котик делает то же, что делал.
-    fn act(&mut self) -> (Input, u64) {
+    /// Ввод на этот ход и что на него ушло. Опоздал — котик делает то же, что делал, а лапы берут и то, что уже пришло.
+    fn act(&mut self) -> (Input, Meal) {
         /// Больше в запасе не держим: это он прислал разом после заминки. Лишнее уходит за десяток-другой ходов.
         const PILE: usize = 8;
         if self.silence > HUSH {
@@ -154,7 +154,11 @@ impl Friend {
         let Some(next) = self.waiting.pop_front() else {
             self.cushion.starve();
             self.owed += 1;
-            return (self.last.with(take(&mut self.taps)).into(), 0);
+            let meal = Meal {
+                eaten: take(&mut self.made_up),
+                is_late: true,
+            };
+            return (self.last.with(take(&mut self.taps)).into(), meal);
         };
         let mut press = next.with(take(&mut self.taps));
         self.last = next;
@@ -169,7 +173,11 @@ impl Friend {
             self.last = next;
             press = next.with(press);
         }
-        (press.into(), take(&mut self.made_up) + 1 + extra as u64)
+        let meal = Meal {
+            eaten: take(&mut self.made_up) + 1 + extra as u64,
+            is_late: false,
+        };
+        (press.into(), meal)
     }
 
     /// Пока ввода не было, котик делал то же, что раньше. Такой же ввод, который пришёл следом, уже сыгран: второй раз
@@ -914,7 +922,7 @@ impl Host {
     /// Собрать ход этого мира из того, что прислали к этому шагу.
     fn gather(&mut self, world: usize, input: Input, deeds: Vec<Command>, unix: i64) {
         let table = &mut self.tables[world];
-        let (mut inputs, mut eaten) = (Vec::new(), Vec::new());
+        let (mut inputs, mut meals) = (Vec::new(), Vec::new());
         let mut deeds: Vec<_> = if self.is_public {
             Vec::new()
         } else {
@@ -923,15 +931,15 @@ impl Host {
         for (seat, &uid) in table.seats.iter().enumerate() {
             if uid == 0 {
                 inputs.push(input);
-                eaten.push(0);
+                meals.push(Meal::AT_HOME);
                 continue;
             }
             let mut friends = self.friends.iter_mut();
             let friend = friends.find(|friend| friend.uid == uid);
             let friend = friend.expect("место занимает только тот, с кем есть связь");
-            let (input, count) = friend.act();
+            let (input, meal) = friend.act();
             inputs.push(input);
-            eaten.push(count);
+            meals.push(meal);
             let now = friend.deeds.len().min(DEEDS);
             for deed in friend.deeds.drain(..now) {
                 match deed {
@@ -949,7 +957,7 @@ impl Host {
             deeds,
         };
         let mut past = table.past.clone();
-        let bytes = table.past.encode(&turn, &eaten);
+        let bytes = table.past.encode(&turn, &meals);
         let plays = |friend: &&mut Friend| friend.table == world && friend.stage == Stage::Playing;
         for friend in self.friends.iter_mut().filter(plays) {
             friend.pipe.tell(kind::TURN, &bytes);
@@ -1124,8 +1132,9 @@ mod tests {
         let mut friend = Friend::new(1, ([10, 0, 0, 1], 1).into());
         friend.waiting.extend([press(1), press(3)]);
         let keys = |friend: &mut Friend| {
-            let (input, eaten) = friend.act();
-            (input.keys.right, input.keys.jump, eaten)
+            let (input, meal) = friend.act();
+            assert_eq!(meal.is_late, meal.eaten == 0);
+            (input.keys.right, input.keys.jump, meal.eaten)
         };
         assert_eq!(keys(&mut friend), (true, false, 1));
         assert_eq!(keys(&mut friend), (true, true, 1));
@@ -1154,9 +1163,11 @@ mod tests {
         let mut taps = Vec::new();
         for late in [vec![Press::from(&touch)], vec![press(1)], vec![press(1); 3]] {
             friend.waiting.extend(late);
-            taps.push(friend.act().0.touch);
+            let (input, Meal { eaten, is_late }) = friend.act();
+            taps.push((input.touch, eaten, is_late));
         }
-        assert_eq!(taps, [true, false, false]);
+        // Гость узнаёт об этом сразу, а не когда котик побежит иначе.
+        assert_eq!(taps, [(true, 1, true), (false, 1, true), (false, 2, false)]);
         // Секунда тишины — и он стоит.
         friend.waiting.clear();
         friend.last = press(1);

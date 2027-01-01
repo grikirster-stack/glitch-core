@@ -1,6 +1,7 @@
 //! Игра с друзьями (ADR-041). Мир живёт ходами, которые приходят по сети, и у гостя от кнопки до мира
-//! проходит около десятой доли секунды. Поэтому своего котика показываем там, где он окажется, когда мир
-//! дойдёт до последнего ввода. А вещи и постройки — какими их знает мир.
+//! проходит десятая доля секунды, а через туннель — и треть. Поэтому своего котика, его рюкзак и блоки под
+//! его лапами показываем такими, какими они станут, когда мир дойдёт до последнего ввода. Остальное — каким
+//! его знает мир.
 mod hop;
 mod story;
 #[cfg(test)]
@@ -13,7 +14,7 @@ use mur_glitch_core::{
     chat::Words,
     fog::Fog,
     minimap::Minimap,
-    paws,
+    paws::Event,
     world::{
         Command, Crossing, Foresight, GameWorld, Guest, Input, Outcome, Port, Sister, Turn,
         VoyageEvent, FLIGHT, STEP,
@@ -38,7 +39,9 @@ pub(crate) struct Party {
     deeds: Vec<Command>,
     /// Ячейка быстрого ряда, которую игрок уже выбрал, а мир ещё нет.
     chosen: Option<usize>,
-    truth: Option<Truth>,
+    foresight: Foresight,
+    /// Что лапы сделали на последнем шаге мира, а игрок видел это ещё раньше.
+    known: Vec<Event>,
     pub(super) friends: Vec<Friend>,
     pub(super) talks: Talks,
     /// Порт и адрес хозяина: по адресу найдёт мир тот, кто не увидел его в списке.
@@ -79,12 +82,6 @@ pub(super) enum Far {
     Shut(Trouble),
 }
 
-/// Своё, каким его знает мир. На экране оно впереди.
-struct Truth {
-    seen: Foresight,
-    selected: usize,
-}
-
 impl Drop for Party {
     /// Как бы игра ни кончилась, друзья узнают об этом сразу.
     fn drop(&mut self) {
@@ -99,7 +96,8 @@ impl Party {
             unix: 0,
             deeds: Vec::new(),
             chosen: None,
-            truth: None,
+            foresight: Foresight::default(),
+            known: Vec::new(),
             friends: Vec::new(),
             talks: Talks::default(),
             port,
@@ -129,6 +127,11 @@ impl Party {
             self.chosen = Some(slot);
         }
         self.deeds.push(command);
+    }
+
+    /// Что из сделанного лапами на последнем шаге мира игрок уже видел и слышал.
+    pub(super) fn known(&self) -> &[Event] {
+        &self.known
     }
 
     /// Ответил ли роутер.
@@ -466,26 +469,35 @@ impl Scene {
 
     /// Вернуть миру своего котика, каким мир его знает.
     fn recall(&mut self) {
-        let truth = self.party.as_mut().and_then(|party| party.truth.take());
-        if let Some(Truth { seen, selected }) = truth {
-            (self.world.hero, self.world.paws.aim) = (seen.hero, seen.aim);
-            self.world.bag.selected = selected;
+        if let Some(party) = &mut self.party {
+            party.foresight.recall(&mut self.world);
         }
     }
 
-    /// Показать его там, где он окажется.
+    /// Показать его там, где он окажется, и сразу же — что сделали его лапы.
     fn look_ahead(&mut self) {
         let Some(party) = &mut self.party else { return };
-        let world = &mut self.world;
-        let ahead = world.foresee(party.link.ahead());
-        let aim: Option<paws::Cell> = std::mem::replace(&mut world.paws.aim, ahead.aim);
-        let hero = std::mem::replace(&mut world.hero, ahead.hero);
-        let selected = world.bag.selected;
+        let news = party.foresight.show(&mut self.world, party.link.ahead());
         if let Some(slot) = party.chosen {
-            world.bag.selected = slot;
+            self.world.bag.selected = slot;
         }
-        let seen = Foresight { hero, aim };
-        party.truth = Some(Truth { seen, selected });
+        for event in &news {
+            self.cues.extend(self.world.paws_cue(event));
+            self.sparks.dig(&self.world, event);
+        }
+    }
+
+    /// Мир дошёл до того, что игрок уже видел. Второй раз тот же блок не звенит.
+    fn recognize(&mut self) {
+        let Some(party) = &mut self.party else { return };
+        party.known = party.foresight.recognize(&self.world.paws.events);
+        for event in &party.known {
+            let cue = self.world.paws_cue(event);
+            let cues = &mut self.world.ear.cues;
+            if let Some(place) = cues.iter().position(|heard| Some(*heard) == cue) {
+                cues.remove(place);
+            }
+        }
     }
 
     /// Дать ход своему котику: всё, что рисуем и говорим, — о нём.
@@ -503,6 +515,7 @@ impl Scene {
             party.link.played(&mut self.world);
         }
         self.take_seat();
+        self.recognize();
         let opened = self.hear_world(before, busy);
         for crossing in &turn.crossings {
             match crossing {
@@ -535,6 +548,7 @@ impl Scene {
             let shows_chest = matches!(command, Command::OpenBag(Some(_)));
             self.heed(command, outcome);
             if shows_chest {
+                self.window.waits = false;
                 self.show_orders();
             }
         }

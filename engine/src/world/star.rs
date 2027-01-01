@@ -328,18 +328,19 @@ impl GameWorld {
         }
     }
 
-    /// Взмах отбивает звёздочку, которая летит рядом с героем или под курсором.
-    pub(super) fn parry(&mut self, aim: Vec2) -> bool {
+    /// Чужая звёздочка, которую сейчас отбил бы взмах: она летит рядом с героем или под курсором.
+    pub(super) fn star_to_parry(&self, aim: Vec2) -> Option<usize> {
         let hero = self.hero.position;
         let near = |star: &Star| {
             let away = star.position.distance_to(hero);
             away < PARRY || star.position.distance_to(aim) < PARRY_AIMED && away < REACH
         };
-        let found = self
-            .stars
-            .iter()
-            .position(|star| !star.golden && near(star));
-        let Some(i) = found else {
+        let mut stars = self.stars.iter();
+        stars.position(|star| !star.golden && near(star))
+    }
+
+    pub(super) fn parry(&mut self, aim: Vec2) -> bool {
+        let Some(i) = self.star_to_parry(aim) else {
             return false;
         };
         let mut star = self.stars[i];

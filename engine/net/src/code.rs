@@ -176,18 +176,58 @@ pub(crate) struct Past {
     presses: Vec<Press>,
 }
 
-/// Ход и сколько присланного ввода на него ушло у каждого, по местам.
+/// Что стало с вводом, который прислал котик.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Meal {
+    /// Сколько присланного сыграно. Сюда входит и то, что хозяин раньше сыграл за котика сам, не дождавшись.
+    pub eaten: u64,
+    /// Своего ввода на этот ход не нашлось: котик делает то же, что делал.
+    pub is_late: bool,
+}
+
+impl Meal {
+    /// Тот, за кого играют здесь же: ждать его не приходится.
+    pub const AT_HOME: Self = Self {
+        eaten: 0,
+        is_late: true,
+    };
+    /// Двух битов хватает на обычные дни: котик бежит — по вводу на ход, стоит — его ввод уже сыгран.
+    const USUAL: [Self; 3] = [
+        Self::AT_HOME,
+        Self {
+            eaten: 1,
+            is_late: false,
+        },
+        Self {
+            eaten: 1,
+            is_late: true,
+        },
+    ];
+
+    fn whole(self) -> u64 {
+        self.eaten << 1 | u64::from(self.is_late)
+    }
+}
+
+impl From<u64> for Meal {
+    fn from(whole: u64) -> Self {
+        Self {
+            eaten: whole >> 1,
+            is_late: whole & 1 != 0,
+        }
+    }
+}
+
+/// Ход и что ушло на него у каждого, по местам.
 #[derive(Debug)]
 pub(crate) struct Move {
     pub turn: Turn,
-    pub eaten: Vec<u64>,
+    pub meals: Vec<Meal>,
 }
 
 impl Past {
     /// В первом байте три флага и число мест. Только для большой команды нужен ещё байт.
     const EXTENDED: u8 = 31;
-    /// На съеденное у каждого два бита. Три — число дальше отдельно.
-    const MANY: u64 = 3;
 
     /// Хозяин мира один и ещё ничего не нажал.
     pub fn alone() -> Self {
@@ -197,9 +237,9 @@ impl Past {
         }
     }
 
-    pub fn encode(&mut self, turn: &Turn, eaten: &[u64]) -> Vec<u8> {
+    pub fn encode(&mut self, turn: &Turn, meals: &[Meal]) -> Vec<u8> {
         let players = turn.inputs.len();
-        assert!(players <= crate::SERVER_SEATS && eaten.len() == players);
+        assert!(players <= crate::SERVER_SEATS && meals.len() == players);
         let moved = turn.crossings.iter().any(Crossing::moves_seats);
         assert!(players == self.presses.len() || moved);
         let clock = turn.unix != self.unix;
@@ -223,13 +263,16 @@ impl Past {
 
         let mut marks = vec![0; players.div_ceil(2)];
         let mut body = Vec::new();
-        for (who, (input, &eaten)) in turn.inputs.iter().zip(eaten).enumerate() {
-            if eaten >= Self::MANY {
-                whole(eaten, &mut body);
-            }
+        for (who, (input, meal)) in turn.inputs.iter().zip(meals).enumerate() {
+            let usual = Meal::USUAL.iter().position(|usual| usual == meal);
+            // Три — число дальше отдельно.
+            let usual = usual.unwrap_or_else(|| {
+                whole(meal.whole(), &mut body);
+                Meal::USUAL.len()
+            });
             let press = Press::from(input);
             let last = core::mem::replace(&mut self.presses[who], press);
-            let mark = press.write_after(last, &mut body) << 2 | eaten.min(Self::MANY) as u8;
+            let mark = press.write_after(last, &mut body) << 2 | usual as u8;
             marks[who / 2] |= mark << (who % 2 * 4);
         }
         out.extend(marks);
@@ -273,12 +316,12 @@ impl Past {
             return None;
         }
         let marks = u8::read_list(players.div_ceil(2), input)?;
-        let mut eaten = Vec::with_capacity(players);
+        let mut meals = Vec::with_capacity(players);
         for (who, press) in self.presses.iter_mut().enumerate() {
             let mark = marks[who / 2] >> (who % 2 * 4) & 15;
-            eaten.push(match u64::from(mark & 3) {
-                Self::MANY => read_whole(input)?,
-                few => few,
+            meals.push(match Meal::USUAL.get(usize::from(mark & 3)) {
+                Some(&usual) => usual,
+                None => read_whole(input)?.into(),
             });
             *press = Press::read_after(*press, mark >> 2, input)?;
         }
@@ -293,7 +336,7 @@ impl Past {
             inputs: self.presses.iter().map(|&press| press.into()).collect(),
             deeds: deeds.map(|(who, deed)| (who.into(), deed)).collect(),
         };
-        input.is_empty().then_some(Move { turn, eaten })
+        input.is_empty().then_some(Move { turn, meals })
     }
 }
 
@@ -309,9 +352,9 @@ fn words_of_the_server_do_not_send_everyones_buttons_again() {
     let presses = vec![Press::default(); crate::SERVER_SEATS];
     let mut writer = Past { unix: 0, presses };
     let mut reader = writer.clone();
-    let eaten = vec![1; crate::SERVER_SEATS];
+    let meals = vec![Meal::USUAL[1]; crate::SERVER_SEATS];
     let mut size = |turn: &Turn| {
-        let bytes = writer.encode(turn, &eaten);
+        let bytes = writer.encode(turn, &meals);
         let read = reader.decode(&bytes).unwrap().turn;
         assert!(read
             .inputs
@@ -343,14 +386,14 @@ fn both_small_and_large_teams_fit_the_turn_header() {
             presses: vec![Press::default(); count],
         };
         let mut reader = writer.clone();
-        let eaten = vec![1; count];
-        let bytes = writer.encode(&turn, &eaten);
+        let meals = vec![Meal::USUAL[2]; count];
+        let bytes = writer.encode(&turn, &meals);
         assert_eq!(
             bytes.len(),
             1 + usize::from(count >= 31) + count.div_ceil(2)
         );
         let received = reader.decode(&bytes).unwrap();
         assert_eq!(received.turn.inputs.len(), count);
-        assert_eq!(received.eaten, eaten);
+        assert_eq!(received.meals, meals);
     }
 }
