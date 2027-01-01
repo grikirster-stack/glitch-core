@@ -157,6 +157,28 @@ fn the_latest_news_comes_first_and_a_new_star_finds_its_teller() {
     assert_eq!(tellers, [1, 2]);
 }
 
+/// Слово, которое хор спел на все миры, назавтра повторяет вся деревня. А о том, что шепнули лапе, никто не узнает.
+#[test]
+fn the_word_of_the_choir_is_news_and_a_whisper_is_not() {
+    for is_whisper in [false, true] {
+        let mut world = village(false);
+        let word = Name::numbered(41);
+        let said = &mut world.echo.song.said;
+        if is_whisper {
+            said.secret = word;
+        } else {
+            said.word = word;
+        }
+        walk_around(&mut world);
+        world.clock.day += 1;
+        let said = walk_around(&mut world);
+        let name = word.unwrap().title();
+        let news = lines(Tiding::Luminara, &name);
+        let news = if is_whisper { Vec::new() } else { news };
+        assert_eq!(about(&said, Tiding::Luminara, &name), news, "{said:?}");
+    }
+}
+
 /// Ночью при тенях, в Godot и в мире, где истории нет, о новостях молчат.
 #[test]
 fn nobody_gossips_when_it_is_not_the_time() {
@@ -198,7 +220,10 @@ fn every_line_is_its_own_and_reads_at_a_glance() {
             .iter()
             .filter(|line| line.contains("{name}"))
             .count();
-        let has_name = matches!(tiding, Tiding::Grove | Tiding::Star | Tiding::OwnTale);
+        let has_name = matches!(
+            tiding,
+            Tiding::Grove | Tiding::Star | Tiding::OwnTale | Tiding::Luminara
+        );
         assert!(if has_name { named >= 4 } else { named == 0 }, "{tiding:?}");
         for line in tiding.lines() {
             let letters = line.chars().count();

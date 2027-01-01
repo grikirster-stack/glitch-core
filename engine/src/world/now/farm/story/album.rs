@@ -11,8 +11,10 @@ use crate::{
     body::center,
     campaign::Chapter,
     echo::song::{title, Promise, Shape},
+    lodge::{pair, MAIL},
     lore::{letter_title, LETTER_COUNT},
     math::Vec2,
+    terrain::Biome,
     theater::OwnTale,
     world::{afar::Phase, farm::flower::herbarium, GameWorld, Work},
 };
@@ -20,6 +22,8 @@ use alloc::{format, string::String, vec::Vec};
 
 /// Ближе стольких точек котик стоит рядом, и на снимок попадёт и он, и то, к чему он пришёл.
 const BESIDE: f64 = 88.0;
+/// А к домику — ближе стольких: он большой, и хозяев слышно ещё от заборчика.
+const HEARTH: f64 = 150.0;
 
 /// Минута истории, которую запоминают снимком.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -58,6 +62,10 @@ pub enum Moment {
     OwnTale(i64),
     /// Мир с соседом поёт и имя котика.
     Sung,
+    /// Познакомились с теми, кто живёт у лагеря в этом краю.
+    Hosts(Biome),
+    /// К ним заглядывали столько дней, что их дело доделано. А в Снегу — разнесли все письма почты.
+    Deed(Biome),
 }
 
 impl Moment {
@@ -97,7 +105,26 @@ impl Moment {
                 format!("Моя сказка: «{}»", OwnTale::numbered(number).title())
             }
             Self::Sung => format!("Мир «{}» поёт моё имя!", world.host_title().unwrap_or("")),
+            Self::Hosts(land) => {
+                let both = pair(land).map_or("", |pair| pair.both);
+                format!("Мои друзья: {both}")
+            }
+            Self::Deed(land) => deed(land).into(),
         }
+    }
+}
+
+/// Что доделали в домике этого края.
+fn deed(land: Biome) -> &'static str {
+    match land {
+        Biome::Meadow => "",
+        Biome::Snow => "Я — почтальон Снега!",
+        Biome::Mushroom => "Суп готов! Пробую первую ложку",
+        Biome::City => "У зонтика нашёлся хозяин",
+        Biome::Mountains => "Пять флажков до самой вершины",
+        Biome::Hell => "Ледышка наконец согрелась",
+        Biome::Forest => "Пять шариков и звезда на ёлке",
+        Biome::Bones => "Рыбозавр собран до косточки!",
     }
 }
 
@@ -149,6 +176,12 @@ impl GameWorld {
         let own = theater
             .own_told()
             .map(|tale| Moment::OwnTale(tale.number()));
+        let (land, lodge) = (self.land.biome, &self.lodge);
+        let is_done = lodge.is_done() || usize::from(lodge.bag.stamps) == MAIL.len();
+        let hosts = [
+            (Moment::Hosts(land), lodge.has_met()),
+            (Moment::Deed(land), is_done),
+        ];
         let been = |(moment, is_past): (Moment, bool)| is_past.then_some(moment);
         let story = begins.into_iter().filter_map(been).chain(names);
         let story = story.chain(letters.map(Moment::Letter));
@@ -157,7 +190,20 @@ impl GameWorld {
             .chain(friends.map(Moment::Friend))
             .chain(tales)
             .chain(own)
+            .chain(hosts.into_iter().filter_map(been))
             .collect()
+    }
+
+    /// Видна ли эта минута оттуда, где стоит котик. С хозяевами домика мог познакомиться друг, пока котик гулял далеко: на его
+    /// снимке их бы не было.
+    pub fn has_in_view(&self, moment: Moment) -> bool {
+        match moment {
+            Moment::Hosts(_) | Moment::Deed(_) => {
+                let site = self.lodge.site;
+                site.is_some_and(|site| site.hearth().distance_to(self.hero.position) < HEARTH)
+            }
+            _ => true,
+        }
     }
 
     fn is_beside(&self, at: Vec2) -> bool {
