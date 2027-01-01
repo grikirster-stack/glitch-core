@@ -1701,6 +1701,7 @@ impl GameWorld {
         self.tend_signal();
         self.hold_signal();
         self.step_seven();
+        self.step_lumin();
         self.step_new_year();
         self.step_murra();
         self.tend_voyage();

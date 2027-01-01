@@ -181,6 +181,8 @@ impl Scene {
             || self.stars_over() > 0.
             || world.voyage.countdown.is_some()
             || world.is_saluting()
+            || world.circle().is_some()
+            || world.lumin().is_some()
             || hero.nap.is_some()
             || hero.is_dead()
     }

@@ -298,6 +298,11 @@ impl Scene {
                 hear(Who::Seven, 2, &text, age);
             }
         }
+        if let Some((at, text, age)) = self.choir_told() {
+            if is_near(at) {
+                hear(Who::Seven, 3, &text, age);
+            }
+        }
         said
     }
 

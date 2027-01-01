@@ -206,6 +206,33 @@ impl Yard {
         panic!("гость не прилетел: {:?} {:?}", self.said, self.calls);
     }
 
+    /// Вечером у озера поймать три голоса и спеть это имя на все миры.
+    fn sing(&mut self, name: Name) {
+        self.world.clock.time = DUSK_START + 0.004;
+        self.live(6.);
+        let shore = self.world.echo.shore.expect("у лагеря есть озеро");
+        let (palm, choir) = (shore.at().offset(0., -30.), shore.at().offset(0., -88.));
+        let side = if shore.is_right() { 32. } else { -32. };
+        self.world.hero.teleport(shore.at().offset(side, -3.));
+        self.live(0.3);
+        self.press_at(palm);
+        self.live(0.9);
+        for step in name.steps() {
+            let front = |world: &GameWorld| world.circle().and_then(|circle| circle.front());
+            while front(&self.world).expect("круг собрался") != step as u8 {
+                self.live(STEP);
+            }
+            self.press_at(palm);
+            self.live(0.4);
+        }
+        self.live(2.5);
+        self.press_at(choir);
+        assert!(self.world.lumin().is_some(), "{:?}", self.said);
+        while self.world.lumin().is_some() {
+            self.live(1.);
+        }
+    }
+
     fn guest(&self) -> &StarGuest {
         self.world.afar.horn.guest.as_ref().expect("гость здесь")
     }
@@ -852,4 +879,36 @@ fn the_call_waits_for_somebody_to_hear() {
     godot.live(2.);
     assert!(!godot.world.has_horn());
     assert!(godot.world.afar.horn.guest.is_none());
+}
+
+/// Хор спел имя друга на все миры — и тот звонит наутро, хотя очередь была не его. Незнакомое имя никого не зовёт.
+#[test]
+fn a_friend_hears_his_name_and_calls_out_of_turn() {
+    let mut yard = Yard::new(31337, 3);
+    let (first, called) = (star(0), star(2));
+    let todo = |yard: &Yard| {
+        let page = yard.world.story_page();
+        let act = page.into_iter().find(|act| act.title == "Луминара").unwrap();
+        (act.count, act.todos.first().map(|todo| todo.text.clone()))
+    };
+    yard.sing(Name::new([6, 5, 4]).unwrap());
+    assert!(!yard.said.iter().any(|line| line.contains("услышал своё имя")));
+    assert_eq!(todo(&yard), (Some((1, 7)), Some("Позови друга со звезды".into())));
+
+    yard.world.clock.day += 1;
+    yard.sing(called);
+    let words = format!("«{}» услышал своё имя: «Это меня зовут? Утром позвоню!»", called.title());
+    assert!(yard.said.contains(&words), "{:?}", yard.said);
+    assert_eq!(todo(&yard).1, None, "дело сделано");
+    // Игру закрыли на ночь: он не забыл.
+    let mut yard = Yard::open(yard.world.save());
+    yard.morning(1);
+    yard.wait_for_call();
+    let hello = format!("Алло! Это {}!", called.title());
+    assert_eq!(yard.calls.last(), Some(&(Voice::Horn, hello)));
+    yard.come();
+    yard.press();
+    yard.wait_for_guest();
+    assert_eq!(yard.guest().name, called);
+    assert_ne!(first, called);
 }

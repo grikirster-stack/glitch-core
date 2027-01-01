@@ -217,7 +217,7 @@ impl Chapter for Paw {
         let from = |place: Vec2| Vec2::new(-place.x(), -place.y());
         let mut canvas = Canvas::default();
         canvas.aside(from(place(paw)), |canvas| {
-            world.draw_echo(canvas, &self.art)
+            world.draw_echo(canvas, &self.art, false)
         });
         let mut pictures = self.pictures.take().unwrap();
         self.drawn += pictures.check(&canvas, format!("{when}, озеро"));

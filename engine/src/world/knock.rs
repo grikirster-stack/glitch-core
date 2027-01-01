@@ -561,7 +561,7 @@ impl GameWorld {
         }
         self.hope_for_knock();
         let day = self.clock.day;
-        let is_singing = self.rainbow.concert.is_some() || self.new_year_at().is_some();
+        let is_singing = self.is_choral() || self.new_year_at().is_some();
         let knock = &mut self.knock;
         if knock.stage == Stage::Answered && day > knock.answered && !self.clock.is_night() {
             knock.stage = Stage::Gift;
@@ -1092,7 +1092,7 @@ impl GameWorld {
     }
 
     /// Середины фонариков и гирлянд. Снятый фонарик не мигает.
-    fn lanterns(&self, Area { x, y, w, h }: Area) -> Vec<Vec2> {
+    pub(super) fn lanterns(&self, Area { x, y, w, h }: Area) -> Vec<Vec2> {
         let cells = (y..y + h).flat_map(|y| (x..x + w).map(move |x| (x, y)));
         let lit = cells.filter(|&(x, y)| {
             let tile = Tile(self.cells.tile(x, y));
@@ -1285,7 +1285,7 @@ impl GameWorld {
     /// Лампа в этой точке мигнула позывным: вечером и ночью снизу отвечают и ей. Дома так можно ответить и
     /// на первый стук — вместо колокольчика. Пока у Радужного ядра поют, внизу слушают песню.
     fn answer_lamp(&mut self, at: Vec2) {
-        let is_quiet = self.knock.chime.is_none() && self.rainbow.concert.is_none();
+        let is_quiet = self.knock.chime.is_none() && !self.is_choral();
         if !is_quiet || self.is_abandoned() || !self.is_awake_below() || !self.sees_lamps() {
             return;
         }
@@ -1346,7 +1346,7 @@ impl GameWorld {
     /// спят: один раз за вход заворчат во сне, пока котик не услышал ответа. Занято — звонят, поют у Радужного
     /// ядра — ждать не станут: рванёт ещё раз — отзовутся.
     fn answer_booms(&mut self, booms: Booms) {
-        let is_quiet = self.knock.chime.is_none() && self.rainbow.concert.is_none();
+        let is_quiet = self.knock.chime.is_none() && !self.is_choral();
         if !is_quiet || self.is_abandoned() {
             return;
         }

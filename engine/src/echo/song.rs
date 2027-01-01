@@ -2,6 +2,7 @@
 //! (scripts/world/star_echo_song.gd, docs/adr/0038-star-seed.md). Имя одно на всю игру и не помнит ни ростка,
 //! ни озера: оба можно потерять при перестройке двора и смене края.
 
+use super::lumin::Said;
 use crate::{godot::Variant, math::pow, state::State, world::RAINBOW, worldgen::Cell};
 use alloc::{string::String, vec::Vec};
 
@@ -120,6 +121,8 @@ pub struct Song {
     pub promise: Promise,
     /// Как там назвали двойника, голосами кубиков. Пусто — имени у него ещё нет.
     pub twin: Vec<u8>,
+    /// Слова, которые хор уже повторял за котиком: одно — на все миры, другое — шёпотом.
+    pub said: Said,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -226,6 +229,9 @@ impl Song {
             let twin: Option<Vec<u8>> = twin.collect();
             twin.map(|notes| song.name_twin(&notes));
         }
+        if song.is_whole() {
+            song.said = Said::read(file);
+        }
         song
     }
 
@@ -287,6 +293,7 @@ impl Song {
             let notes = self.twin.iter().map(|&note| i64::from(note));
             file.set("twin", notes.collect::<Variant>());
         }
+        self.said.save(&mut file);
         Some(file)
     }
 
@@ -404,6 +411,8 @@ impl Song {
         } else {
             mine.twin
         };
+        self.said = mine.said;
+        self.said.absorb(&other.said);
     }
 
     /// Дать имя двойнику, тоже в самом новом мире. `false` — имя у него уже есть или его носит кто-то другой.

@@ -179,6 +179,11 @@ impl Afar {
         self.friends.len()
     }
 
+    /// Самый первый друг со звезды.
+    pub(super) fn first_friend(&self) -> Option<Name> {
+        self.friends.first().copied()
+    }
+
     /// Какой по счёту хоровод сейчас на небе. Полный виден, пока не подружились со следующей звездой.
     fn shown_round(&self) -> usize {
         self.friends.len().saturating_sub(1) / ROUND

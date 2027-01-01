@@ -3,6 +3,7 @@
 //! отнести лепесток к лапе в озере, а потом дать имена остальным местам за ним. Дальше стучат [звёзды](star). Каждая
 //! часть начинается с [заглавия](heading).
 
+mod choir;
 mod emblem;
 mod heading;
 mod page;
@@ -101,10 +102,12 @@ pub(super) enum Part {
     Clues,
     /// Слетать в новый мир, где растёт семечко.
     Cradle,
+    /// Сказать хору у озера одно слово.
+    Choir,
 }
 
 impl Part {
-    const COUNT: usize = 15;
+    const COUNT: usize = 16;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -179,7 +182,7 @@ impl GameWorld {
 
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
-        use Part::{Ask, Call, Clues, Cradle, Diary, Gift, Names, Paw, StarCall};
+        use Part::{Ask, Call, Choir, Clues, Cradle, Diary, Gift, Names, Paw, StarCall};
         let day = self.clock.day;
         let meeting = self.meeting_step();
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
@@ -188,12 +191,15 @@ impl GameWorld {
         let is_home = self.hears_knock();
         // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро. В день
         // ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
+        // Хор ждёт только вечером, и тогда он раньше всех: до рассвета полторы минуты.
         let parts: &[Part] = match self.knock.stage {
-            _ if !is_home => &[Paw, Names],
-            Stage::Quiet => &[Paw, Names],
-            Stage::Called => &[Gift, Paw, Call, Names],
-            Stage::Answered => &[Gift, Paw, Diary, Ask, Names],
-            _ => &[StarCall, Clues, Cradle, Gift, Paw, Ask, Diary, Names],
+            _ if !is_home => &[Choir, Paw, Names],
+            Stage::Quiet => &[Choir, Paw, Names],
+            Stage::Called => &[Choir, Gift, Paw, Call, Names],
+            Stage::Answered => &[Choir, Gift, Paw, Diary, Ask, Names],
+            _ => &[
+                Choir, StarCall, Clues, Cradle, Gift, Paw, Ask, Diary, Names,
+            ],
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
@@ -205,6 +211,7 @@ impl GameWorld {
                 Names => (Names, self.names_step(&mut tale.names)?),
                 Clues => (Clues, self.clues_step()?),
                 Cradle => (Cradle, self.cradle_step()?),
+                Choir => (Choir, self.choir_step()?),
                 // Вместо подарка бывает и помятый росток.
                 Gift | Part::Mend => self.gift_step(&mut tale.site)?,
                 // Что нужно звезде сейчас, знает она сама.

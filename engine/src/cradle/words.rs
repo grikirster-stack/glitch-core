@@ -82,6 +82,15 @@ pub const BUILT: [&str; 2] = [
     "Теперь у меня есть свой двор, как у тебя дома. Приходи играть!",
 ];
 
+/// Котёнок встречает словом, которое котик шепнул лапе у озера.
+pub fn password(word: &str, turn: usize) -> String {
+    if turn.is_multiple_of(2) {
+        format!("{word}! Видишь, я помню. И никому не сказал!")
+    } else {
+        format!("{word}! Это наше слово: по нему я узнаю тебя даже в темноте.")
+    }
+}
+
 /// Мастер встречает гостя, пока котёнок ждёт у рисунка.
 pub const BUILDER: &str =
     "Смотри-ка! Я строил ему дом за домом, а теперь он строит сам! Беги к нему на новый островок.";
@@ -196,7 +205,9 @@ mod tests {
             .chain(NAMELESS)
             .chain(COMPLETE)
             .chain(BUILT);
+        let secret = [0, 1].map(|turn| password("Ля-ми-лу", turn));
         let plain = plain.map(String::from).chain(taken).chain(own);
+        let plain = plain.chain(secret);
         gifts.chain(points).chain(grown).chain(plain).collect()
     }
 

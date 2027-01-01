@@ -97,7 +97,7 @@ impl GameWorld {
         let (x, y) = cell_of(hero);
         let is_deep = self.is_in_mine(Cell { x, y }, DEEP);
         if is_seen
-            || self.rainbow.concert.is_some()
+            || self.is_choral()
             || self.is_choir_busy()
             || self.is_noisy()
             || is_deep

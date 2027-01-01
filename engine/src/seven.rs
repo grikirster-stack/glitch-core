@@ -5,6 +5,8 @@ mod art;
 use crate::{knock::CALL, math::Vec2, state::State, terrain::Biome};
 use alloc::{string::String, vec::Vec};
 
+pub(crate) use art::notes;
+
 /// Высота нижнего «до» у колокольчика.
 pub const BELL_DO: f64 = 0.66742;
 /// Край автора на каждом месте круга, по гамме, а не по порядку полётов.

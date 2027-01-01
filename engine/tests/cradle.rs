@@ -2,6 +2,7 @@
 //! ждут семеро, кубики поют, блоки не кончаются, а по имени на камне вырастает место. Как стоят островки, проверяют
 //! тесты `worldgen::cradle`.
 use mur_glitch_core::{
+    afar::Name,
     body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     cradle::{
@@ -994,4 +995,27 @@ fn the_page_at_home_asks_to_build_something_new() {
     let page = trip.world.story_page();
     let meeting = page.iter().find(|act| act.title == "Точка сбора").unwrap();
     assert_eq!(meeting.todos[0].text, "Построй дома что-нибудь новое");
+}
+
+/// Слово, которое шепнули лапе у озера, котёнок помнит и встречает им котика. В первый раз он ещё только знакомится.
+#[test]
+fn the_kitten_keeps_the_word_whispered_to_the_paw() {
+    let word = Name::new([5, 5, 0]).unwrap();
+    let mut trip = Trip::new();
+    trip.world.echo.song.said.secret = Some(word);
+    trip.fly();
+    assert_eq!(
+        trip.speech(),
+        Some((Host::Kitten, words::NAMELESS[0].into()))
+    );
+    let mut trip = trip.return_after(|_| {});
+    let (who, line) = trip.speech().unwrap();
+    assert_eq!(who, Host::Kitten);
+    let turns = [0, 1].map(|turn| words::password("Ля-ля-лу", turn));
+    assert!(turns.contains(&line), "{line}");
+    // Дальше он говорит, как обычно.
+    trip.live(9.);
+    trip.meet(Host::Kitten);
+    trip.press();
+    assert!(!trip.speech().unwrap().1.contains("Ля-ля-лу"));
 }

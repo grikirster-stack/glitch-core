@@ -179,11 +179,12 @@ impl GameWorld {
 
     /// Где поёт семёрка, пока её слушают тени и ниндзя. Тени — сны того же котёнка, а ниндзя забыли свои имена: под
     /// песню они стоят и никого не трогают. В Godot ночь шла своим чередом, и котика могли свалить посреди песни. Так же
-    /// слушают и новогодний бой колокольчика.
+    /// слушают и Луминару у озера, и новогодний бой колокольчика.
     pub fn song_at(&self) -> Option<Vec2> {
         let show = self.rainbow.concert.as_ref();
         let show = show.filter(|_| !self.bell_only).map(|show| show.at);
-        show.or_else(|| self.new_year_at())
+        let feast = || self.lumin().map(|show| show.at);
+        show.or_else(feast).or_else(|| self.new_year_at())
     }
 
     /// Слышно ли песню котику: дела подождут, пока она не кончится.
@@ -194,12 +195,15 @@ impl GameWorld {
 
     /// Насколько видны слушатели: допели — и тени тают, пока огоньки улетают к звёздам.
     pub fn listeners(&self) -> f64 {
+        if let Some(show) = self.lumin().filter(|show| show.is_first) {
+            return show.fades();
+        }
         let show = self.rainbow.concert.as_ref();
         show.filter(|_| !self.bell_only).map_or(1.0, Concert::fades)
     }
 
     /// Все дослушали: теней больше нет. Рыбок из копилки они оставляют, а лазутчик соседа идёт дальше по своим делам.
-    fn lull_shadows(&mut self) {
+    pub(in crate::world) fn lull_shadows(&mut self) {
         if self.bell_only {
             return;
         }
@@ -216,7 +220,7 @@ impl GameWorld {
 
     /// Имена прозвучали — и ниндзя вспомнили свои. Остаётся тот, кому есть где работать, остальные расходятся. Никто не
     /// отозвался — ниндзя уходят, как пришли, в облачке дыма.
-    fn free_ninjas(&mut self, has_names: bool) {
+    pub(in crate::world) fn free_ninjas(&mut self, has_names: bool) {
         let mut squad = take(&mut self.ninjas);
         match squad.iter().filter(|ninja| ninja.is_spelled()).count() {
             _ if !has_names => {}

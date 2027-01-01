@@ -9,6 +9,7 @@
 mod deeds;
 mod draw;
 mod dream;
+mod lumin;
 
 use super::{
     farm::flower::color_of, finds::how_to_grow, newyear, petal, rainbow::seven, GameWorld, Memo,
@@ -23,11 +24,14 @@ use crate::{
         chant::Chant,
         choir::{self, Pick},
         glint::{Glint, Hunt, FAR},
+        lumin::{Circle, Lumin},
         song::{compose, grove_title, pitch, title, voice, Shape, Song, EXTRA, SCALE},
         tone,
     },
     godot::Variant,
     inventory::Inventory,
+    knock::{Caller, Chime, Hit},
+    light::LightId,
     math::Vec2,
     sound::Sound,
     state::State,
@@ -100,6 +104,9 @@ pub struct Echo {
     search: f64,
     /// Дела двора, которые были до лапы, уже вспомнили.
     has_recalled: bool,
+    /// Праздник света, пока он идёт, и свет на берегу.
+    lumin: Option<Lumin>,
+    glow: Option<LightId>,
 }
 
 impl Echo {
@@ -149,6 +156,8 @@ pub struct Singer {
     /// Куда он показывает: головы над лапой стоят не по клеткам.
     pub(super) pointer: Vec2,
     trial: Option<Trial>,
+    /// Слово, которое он ловит в кругу голосов.
+    circle: Option<Circle>,
     chant: Chant,
     /// Пианино, на котором он играет песенку, и сколько нот уже сыграл.
     piano: Option<(Cell, usize)>,
@@ -199,7 +208,8 @@ impl Singer {
     /// Поют ли ему сейчас, примеряет ли он имя, прилетел ли Гость: музыка подождёт.
     pub(super) fn is_busy(&self) -> bool {
         let sings = !self.chant.is_silent() || self.chant.pulse > 0.0 || self.chant.echo > 0.0;
-        sings || self.trial.is_some() || self.guest.is_some() || self.awaits_star()
+        let picks = self.trial.is_some() || self.circle.is_some();
+        sings || picks || self.guest.is_some() || self.awaits_star()
     }
 
     /// Насколько сейчас звучит ответ рощи и чья это песенка.
@@ -399,6 +409,7 @@ impl GameWorld {
             self.singer.hush();
             self.singer.glint.clear();
             (self.singer.trial, self.singer.guest) = (None, None);
+            self.singer.circle = None;
             self.singer.is_shown = false;
             return;
         }
@@ -431,6 +442,7 @@ impl GameWorld {
                 self.try_name(trial);
             }
         }
+        self.step_circle(shore);
         self.step_glint(shore);
     }
 
@@ -488,13 +500,17 @@ impl GameWorld {
         };
         let spot = at - shore.at();
         let shift = bend(self.singer.glint.lean, spot.y());
-        HIT.contains((spot.x() - shift) as f32, spot.y) || self.pick_voice(at).is_some()
+        let is_ring = self.circle().is_some_and(|circle| circle.covers(spot));
+        HIT.contains((spot.x() - shift) as f32, spot.y)
+            || is_ring
+            || self.pick_voice(at).is_some()
     }
 
-    /// Докуда прицел геймпада достаёт над лапой, пока примеряют имя: с берега до дальней головы девять клеток.
-    /// `None` — как обычно.
+    /// Докуда прицел геймпада достаёт над лапой, пока примеряют имя или ловят слово: с берега до дальней головы девять
+    /// клеток. `None` — как обычно.
     pub fn stretched_aim(&self) -> Option<f64> {
-        self.singer.trial.map(|_| 216.0)
+        let picks = self.singer.trial.is_some() || self.singer.circle.is_some();
+        picks.then_some(216.0)
     }
 
     /// E у лапы.
@@ -504,6 +520,9 @@ impl GameWorld {
         };
         if self.echo.song.color != 0 {
             self.jot(Memo::Story(StoryStep::PawReturn));
+            if self.press_circle(shore) {
+                return;
+            }
             return self.press_choir(shore);
         }
         let color = any_petal(&self.bag);
@@ -702,7 +721,9 @@ impl GameWorld {
         let lines = [
             CALLS, EMPTY, CHOOSE, TAKEN, TAKE_PETAL, NEED_FISH, NEED_WORK,
         ];
-        let is_ours = lines.contains(&words) || STARTS.iter().any(|start| words.starts_with(start));
+        let is_ours = lines.contains(&words)
+            || STARTS.iter().any(|start| words.starts_with(start))
+            || lumin::is_ours(words);
         is_ours.then_some(LIGHT)
     }
 
@@ -724,6 +745,8 @@ impl GameWorld {
         let song = &self.echo.song;
         if song.color == 0 {
             return self.first_hint();
+        } else if let Some(words) = self.circle_hint(at) {
+            return words;
         }
         let pointed = self.pick_voice(at);
         if let Some((shape, name)) = self.choir_choice() {
@@ -869,7 +892,8 @@ impl GameWorld {
             return self.singer.glint.clear();
         }
         let singer = &self.singer;
-        let is_free = singer.trial.is_none() && singer.fall <= 0.0 && singer.guest.is_none();
+        let picks = singer.trial.is_some() || singer.circle.is_some() || self.echo.lumin.is_some();
+        let is_free = !picks && singer.fall <= 0.0 && singer.guest.is_none();
         let clock = (self.clock.seconds, singer.chant.pulse);
         let mut glint = singer.glint.clone();
         let news = glint.step(STEP, clock, is_free, || self.find_glint(shore.palm));
@@ -914,8 +938,7 @@ impl GameWorld {
         let is_quiet = self.singer.chant.is_silent() && self.singer.piano.is_none();
         let is_near = self.hero.position.distance_to(paw) < HEARD;
         let is_heard = is_quiet && is_near && !self.knock.is_ringing();
-        self.singer.is_loud =
-            is_heard && self.rainbow.concert.is_none() && self.singer.glint.sings();
+        self.singer.is_loud = is_heard && !self.is_choral() && self.singer.glint.sings();
         if self.singer.is_loud {
             let at = paw.offset(self.singer.glint.spot.x(), 0.0);
             self.overhear(at, Sound::BirdSplash, -14.0, 1.3);

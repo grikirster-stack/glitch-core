@@ -373,7 +373,7 @@ impl GameWorld {
             theater.asked = theater.asked.filter(|&day| day == today && gap < PACKS);
             let is_first = theater.day != today && theater.asked.is_none();
             // Пока звонит колокольчик или поёт семёрка, слушают и они.
-            let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
+            let is_quiet = !self.knock.is_ringing() && !self.is_choral();
             let calls = is_first || self.has_premiere();
             if gap < MEETS && is_quiet && calls {
                 self.afar.theater.own = None;
