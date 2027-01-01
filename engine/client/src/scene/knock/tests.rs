@@ -30,6 +30,8 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+mod kitten;
+
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const DUSK: f64 = 0.66;
 const DAY: f64 = 0.4;

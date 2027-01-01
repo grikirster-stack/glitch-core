@@ -33,6 +33,9 @@ pub const KITTEN: [&str; 3] = [
     "Хочешь, чтобы настало утро? Попроси цветок: он споёт ещё раз.",
 ];
 
+/// Пока ему не постучали из дома, он напоминает о своём обещании — и вечером, и утром.
+pub const REMINDS: &str = "Постучи мне из дома, как стемнеет. Вот увидишь: отзовусь!";
+
 /// Как желает спокойной ночи каждый из семёрки, по порядку гаммы: звонарь, лекарь, рудокоп, мастер, летун, вожак, фонарщик.
 pub const SEVEN: [&str; 7] = [
     "Тс-с… Слышишь, как тихо? Даже Ядро стучит вполголоса.",
@@ -67,7 +70,7 @@ mod tests {
     fn nobody_talks_too_long() {
         let told = (0..TOLD).flat_map(|said| [1, 4].map(|homes| first(homes, said)));
         let friends = Temper::ALL.map(Temper::good_night);
-        let all = [FIRST, DUSK, DAWN, ASKS].into_iter().chain(told);
+        let all = [FIRST, DUSK, DAWN, ASKS, REMINDS].into_iter().chain(told);
         for line in all.chain(KITTEN).chain(SEVEN).chain(friends) {
             assert!(line.chars().count() <= 140, "{line}");
         }

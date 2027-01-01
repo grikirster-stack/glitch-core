@@ -26,7 +26,7 @@ use crate::{
     },
     echo::{
         chant::Chant,
-        song::{compose, pitch, Shape, DRAWINGS, SCALE},
+        song::{compose, pitch, Promise, Shape, DRAWINGS, SCALE},
     },
     godot::Variant,
     hero::{self, Traits},
@@ -553,6 +553,8 @@ impl GameWorld {
         };
         if let Some(site) = cradle.shown() {
             return words::drawn(site, turn);
+        } else if self.echo.song.promise == Promise::Given && turn.is_multiple_of(2) {
+            return night::REMINDS.into();
         } else if cradle.is_dark() {
             return night::KITTEN[turn % night::KITTEN.len()].into();
         }

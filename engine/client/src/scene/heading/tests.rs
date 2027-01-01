@@ -23,7 +23,7 @@ fn all() -> Vec<Heading> {
     use Heading::*;
     let tales = (0..TALES.len()).map(Tale);
     let parts = [
-        Knock, Paw, Voices, Song, Letters, Answer, RollCall, Meeting, Stars,
+        Knock, Paw, Voices, Song, Letters, Answer, RollCall, Meeting, Reply, Stars,
     ];
     parts.into_iter().chain(tales).collect()
 }
