@@ -80,7 +80,8 @@ fn the_page_asks_before_it_sends_friends_away() {
     let folder = trip.app.worlds.join("hearth");
     // Теперь со страницы мира сюда ведёт «Дверь открыта».
     key(&mut trip, Action::Rocket);
-    assert_eq!(buttons(&trip), ["Войти", "Закрыть дверь", "Назад"]);
+    let alone = "Вместе с компьютером: нет";
+    assert_eq!(buttons(&trip), ["Войти", "Закрыть дверь", "Назад", alone]);
     seat(&mut trip, 2);
     key(&mut trip, Action::Take);
     assert_eq!(buttons(&trip), ["Оставить открытой", "Всё равно закрыть"]);
@@ -241,18 +242,74 @@ fn the_menu_says_who_is_inside() {
     drop(lock);
 }
 
+/// Открывать дверь, когда включают компьютер, решает взрослый, а делает это система. Дверь закрыли — просить её больше
+/// не о чем.
+#[test]
+fn the_door_opens_together_with_the_computer() {
+    let mut trip = atlas("boot");
+    let lock = open(&mut trip);
+    let known = trip.app.worlds.clone();
+    let is_kept = || worlds::Hearth::find(&known).is_some_and(|hearth| hearth.is_at_boot);
+    key(&mut trip, Action::Rocket);
+    trip.app.push(crate::Button::Back);
+    assert_eq!(trip.app.asks_at_boot(), Some(true));
+    assert_eq!(buttons(&trip)[3], "Вместе с компьютером: да");
+    // Система не разрешила: на странице снова «нет».
+    trip.app.at_boot_set(false);
+    let notice = |trip: &Trip| trip.app.door.as_ref().unwrap().notice;
+    assert_eq!(notice(&trip), Some("Не вышло. Попробуй ещё раз"));
+    assert!(!is_kept() && buttons(&trip)[3] == "Вместе с компьютером: нет");
+    key(&mut trip, Action::Journal);
+    trip.app.at_boot_set(true);
+    assert!(is_kept() && trip.app.asks_at_boot() == Some(true));
+    assert_eq!(
+        notice(&trip),
+        Some("Включат компьютер — дверь откроется сама")
+    );
+
+    // Компьютер включили: окна у игры нет, и сервер она просит поднять, только если тот ещё не работает.
+    let own = known.parent().unwrap();
+    let wake = || {
+        let mut app = App::game(own).unwrap().with_server(PORT);
+        app.wake();
+        (app.asks_server(), app.asks_at_boot())
+    };
+    assert_eq!(wake(), (None, None));
+    drop(lock);
+    let (raise, asked) = wake();
+    assert!(raise.is_some_and(|raise| raise.journal.starts_with(&known)) && asked.is_none());
+
+    // Вошли — система вспомнит, где игра лежит теперь. Закрыли дверь — забудет.
+    key(&mut trip, Action::Enter);
+    assert_eq!(trip.app.asks_at_boot(), Some(true));
+    assert!(trip.app.asks_server().is_some());
+    trip.app.menu.as_mut().unwrap().clear();
+    trip.tap(CHOOSE);
+    key(&mut trip, Action::Rocket);
+    key(&mut trip, Action::Take);
+    trip.app.advance(1000);
+    assert!(trip.app.door.is_none() && trip.app.asks_at_boot() == Some(false));
+    // Программу разбудили зря: открывать нечего.
+    assert_eq!(wake(), (None, Some(false)));
+}
+
 /// Дверь закрыли значком у часов, пока игры не было: мир возвращается, когда её открыли.
 #[test]
 fn a_door_closed_without_the_game_brings_the_world_home() {
     let mut trip = atlas("tray");
     let lock = open(&mut trip);
     let folder = trip.app.worlds.join("hearth");
+    key(&mut trip, Action::Rocket);
+    key(&mut trip, Action::Journal);
+    assert_eq!(trip.app.asks_at_boot(), Some(true));
     fs::write(folder.join(crate::CLOSED), "").unwrap();
     trip.app.find_worlds();
     assert!(trip.app.server.hearth().is_some(), "сервер ещё пишет мир");
     drop(lock);
     trip.app.find_worlds();
     assert!(trip.app.server.hearth().is_none() && !folder.exists());
+    // И вместе с компьютером открываться больше нечему.
+    assert_eq!(trip.app.asks_at_boot(), Some(false));
 }
 
 /// На телефоне держать мир некому: ни кнопки, ни клавиши.
@@ -279,17 +336,28 @@ fn every_word_fits_and_speaks_the_language() {
             .door_rows(card, lang)
             .last()
             .map_or(0, |(y, size, _)| y + 7 * size);
-        assert!(end <= MAIN[1] - 4, "{code}: {end}");
+        // Сообщение у открытой двери стоит между словами и кнопками.
+        let is_open = trip.app.door_buttons(card).len() == 4;
+        let room = if is_open && card.notice.is_some() {
+            28
+        } else {
+            4
+        };
+        assert!(end <= MAIN[1] - room, "{code}: {end}");
         for (_, _, words) in trip.app.door_rows(card, lang) {
             assert_eq!(russian(&words), code == "ru", "{code}: {words}");
             assert!(text::width(&words, 1) <= 560, "{code}: {words}");
         }
-        for ([_, _, wide, _], _, words) in trip.app.door_buttons(card) {
+        for ([_, _, wide, _], action, words) in trip.app.door_buttons(card) {
             let words = lang.text(words);
             assert_eq!(russian(words), code == "ru", "{code}: {words}");
             // На широкой кнопке слова крупные, а «Назад» с подписью клавиши бывает и мелким.
             let size = if wide > 200 { 2 } else { 1 };
-            let label = format!("Enter  {words}");
+            let key = match action {
+                Action::Journal => "Back",
+                _ => "Enter",
+            };
+            let label = format!("{key}  {words}");
             assert!(text::width(&label, size) < wide - 6, "{code}: {words}");
         }
     };
@@ -318,6 +386,8 @@ fn every_word_fits_and_speaks_the_language() {
         }
         trip.app.server.seen = None;
         check(&mut trip, code);
+        key(&mut trip, Action::Journal);
+        check(&mut trip, code);
         trip.app.door.as_mut().unwrap().armed = true;
         check(&mut trip, code);
         let card = trip.app.door.as_mut().unwrap();
@@ -338,6 +408,14 @@ fn every_word_fits_and_speaks_the_language() {
             let shown = lang.text(words);
             assert_eq!(russian(shown), code == "ru", "{code}: {shown}");
             assert!(text::width(shown, 1) <= 390, "{code}: {shown}");
+        }
+        for words in [
+            "Включат компьютер — дверь откроется сама",
+            "Теперь дверь подождёт, пока ты войдёшь",
+        ] {
+            let shown = lang.text(words);
+            assert_eq!(russian(shown), code == "ru", "{code}: {shown}");
+            assert!(text::width(shown, 2) < WIDE, "{code}: {shown}");
         }
         // На странице мира эти слова стоят на кнопке «Файл мира».
         assert!(text::width(lang.text("Дверь открыта"), 1) <= 88, "{code}");
@@ -378,6 +456,8 @@ fn frames_of_the_door() {
         save(&trip, "asleep");
         seat(&mut trip, 2);
         save(&trip, "open");
+        key(&mut trip, Action::Journal);
+        save(&trip, "boot");
         key(&mut trip, Action::Take);
         save(&trip, "armed");
         key(&mut trip, Action::Take);

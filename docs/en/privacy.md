@@ -68,7 +68,9 @@ addresses of our worlds in the same answer. The new version itself is downloaded
 browser; "Mur-Glitch on Rust" downloads it itself, and only when you press "Update".
 
 A home server, if an adult runs one, asks the same thing once an hour and installs the new version by
-itself. The `--update=off` flag turns this off.
+itself. The `--update=off` flag turns this off. The world behind the "Door for friends" updates the same
+way: the game itself keeps it running on this computer, and only your home network can enter it. The door
+opens together with the computer only if you answered "yes" on its page.
 
 ### World list and game search
 

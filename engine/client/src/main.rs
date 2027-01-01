@@ -356,6 +356,11 @@ fn play() -> io::Result<()> {
     if flag("--smoke") {
         return smoke();
     }
+    // Так игру будит система, если дверь друзьям открывается вместе с компьютером.
+    #[cfg(any(windows, target_os = "linux"))]
+    if flag("--door") {
+        return desktop::door::wake();
+    }
     // Пульт телефона на компьютере: вместо пальца — мышь.
     let device = if flag("--touch") {
         Device::Touch

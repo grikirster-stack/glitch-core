@@ -368,6 +368,10 @@ Windows спросит про сеть — позови взрослого, пу
 Внутри котиков: {count}.	Kitties inside: {count}.	Gatitos dentro: {count}.	Gatinhos lá dentro: {count}.	Kucing di dalam: {count}.	İçerideki kediler: {count}.
 Сервер спит. Войдёшь — и он проснётся.	The server is asleep. Go in and it will wake up.	El servidor duerme. Entra y se despertará.	O servidor está dormindo. Entre e ele acorda.	Server tertidur. Masuklah, ia akan bangun.	Sunucu uyuyor. Gir, uyansın.
 Закрыть дверь	Close the door	Cerrar la puerta	Fechar a porta	Tutup pintunya	Kapıyı kapat
+Вместе с компьютером: да	Opens at startup: yes	Al encender el PC: sí	Ao ligar o PC: sim	Saat PC menyala: ya	PC açılınca: evet
+Вместе с компьютером: нет	Opens at startup: no	Al encender el PC: no	Ao ligar o PC: não	Saat PC menyala: tidak	PC açılınca: hayır
+Включат компьютер — дверь откроется сама	The door will open when the computer starts	La puerta se abrirá al encender el PC	A porta vai se abrir ao ligar o PC	Pintu akan terbuka saat PC menyala	PC açılınca kapı kendiliğinden açılacak
+Теперь дверь подождёт, пока ты войдёшь	Now the door will wait for you to come in	Ahora la puerta esperará a que entres	Agora a porta vai esperar você entrar	Sekarang pintu menunggu kamu masuk	Artık kapı sen girene kadar bekler
 Внутри ещё играют. Закроешь дверь — они выйдут в меню.	Someone is still playing inside. Close the door and they go back to the menu.	Dentro aún juegan. Si cierras la puerta, volverán al menú.	Ainda estão jogando lá dentro. Se fechar a porta, eles voltam ao menu.	Masih ada yang bermain di dalam. Jika pintu ditutup, mereka kembali ke menu.	İçeride hâlâ oynayan var. Kapıyı kapatırsan menüye dönerler.
 Оставить открытой	Leave it open	Dejarla abierta	Deixar aberta	Biarkan terbuka	Açık bırak
 Всё равно закрыть	Close it anyway	Cerrarla igualmente	Fechar mesmo assim	Tetap tutup	Yine de kapat
