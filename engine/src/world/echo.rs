@@ -196,6 +196,12 @@ impl Singer {
         self.is_due || self.fall > 0.0
     }
 
+    /// Поют ли ему сейчас, примеряет ли он имя, прилетел ли Гость: музыка подождёт.
+    pub(super) fn is_busy(&self) -> bool {
+        let sings = !self.chant.is_silent() || self.chant.pulse > 0.0 || self.chant.echo > 0.0;
+        sings || self.trial.is_some() || self.guest.is_some() || self.awaits_star()
+    }
+
     /// Насколько сейчас звучит ответ рощи и чья это песенка.
     pub fn echo(&self) -> (Shape, f64) {
         (self.chant.shape, self.chant.echo)

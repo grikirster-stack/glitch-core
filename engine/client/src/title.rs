@@ -457,7 +457,7 @@ fn settings_are_kept_from_the_menu_to_the_next_launch() {
     // Звук, глитч, знаки цвета, усталость, хотбар, прокаты, чат.
     for keys in [
         &[Action::Enter][..],
-        &[Action::Right, Action::Enter],
+        &[Action::Right, Action::Right, Action::Enter],
         &[Action::Down, Action::Enter],
         &[Action::Left, Action::Enter],
         &[Action::Down, Action::Enter],

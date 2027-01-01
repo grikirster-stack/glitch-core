@@ -48,7 +48,7 @@ use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission, Purse, S
 use mur_glitch_net::{Door, Udp, Visit};
 pub use problem::watch_crashes;
 use render::Canvas;
-use scene::{Gallery, Press, Scene, Wish};
+use scene::{Gallery, Order, Press, Scene, Wish};
 pub use screen::{Device, Screen};
 use screen::{Frame, STAGE};
 use std::cell::{Cell, RefCell};
@@ -1567,6 +1567,7 @@ impl App {
         let visited = visited && !(self.step_outside() && end.is_none());
         if scene.is_some() {
             self.voice.hum(Vec::new());
+            self.voice.sing(Vec::new());
             self.narrator.hush();
         }
         self.change_screen();
@@ -3148,6 +3149,13 @@ impl App {
         self.voice.hum(hums);
         if self.profile.vibration {
             self.buzz.feel(&scene.cues, scene.middle());
+        }
+        let is_musical = self.profile.music && self.profile.sound > 0;
+        for order in scene.step_music(f64::from(frame_ms) / 1000., is_musical) {
+            match order {
+                Order::Sing(notes) => self.voice.sing(notes),
+                Order::Yield(seconds) => self.voice.yield_for(seconds),
+            }
         }
         scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
         self.narrator.cover(scene.has_window());

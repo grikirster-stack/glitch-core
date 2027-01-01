@@ -546,7 +546,7 @@ impl Scene {
         self.sky.turn(&self.world.clock);
         // В гостях на сервере видна и своя роща, если у мира её нет.
         let own = self.shows_own_grove().then_some(&self.own_grove);
-        self.sky.grow(&self.world, own);
+        self.sky.grow(&self.world, own, self.music.glow());
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         let ambient = if self.indoors.is_some() {
@@ -752,6 +752,7 @@ impl Scene {
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_isles(&mut sketch, frame);
+        self.draw_sung(&mut sketch, frame);
         self.draw_cradle(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
         // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.

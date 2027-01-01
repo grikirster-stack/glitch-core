@@ -224,9 +224,18 @@ pub fn draw_smoke(canvas: &mut Canvas, chimney: Vec2, time: f64, is_calm: bool) 
 
 /// Кубик спел: круг его цвета расходится, а нотка улетает вверх.
 pub fn draw_ring(canvas: &mut Canvas, ring: &CubeRing) {
-    let share = (ring.age / CUBE_RING).clamp(0.0, 1.0);
-    let (at, color) = (center((ring.cell.x, ring.cell.y)), tone(ring.color));
-    let light = color.lightened(0.25).alpha(0.9 * (1.0 - share));
+    draw_note(
+        canvas,
+        center((ring.cell.x, ring.cell.y)),
+        ring.color,
+        ring.age,
+    );
+}
+
+/// То же вокруг любой точки: голос `voice` прозвучал `age` секунд назад.
+pub fn draw_note(canvas: &mut Canvas, at: Vec2, voice: u8, age: f64) {
+    let share = (age / CUBE_RING).clamp(0.0, 1.0);
+    let light = tone(voice).lightened(0.25).alpha(0.9 * (1.0 - share));
     canvas.arc(at, 8.0 + 20.0 * share, (0.0, TAU), 32, 2.0, light);
     let note = at.offset(3.0, -14.0 - 18.0 * share).rounded();
     let mut dot = |x: f32, y: f32, w: f32, h: f32| {

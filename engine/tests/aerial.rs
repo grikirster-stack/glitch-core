@@ -1,10 +1,11 @@
 //! Радисты Тим и Кир у Большого дерева: когда приходят, где ставят антенну и как ведут сценку. Рисунок и сами
 //! реплики проверяют тесты `aerial`.
 use mur_glitch_core::{
-    aerial::{Site, Voice, CASE_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
+    aerial::{Site, Voice, CASE_TALKS, NAME_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
     afar::Name,
     body::center,
     catalog::{balance::DUSK_START, Machine, Tile},
+    echo::song::{compose, Shape, SCALE},
     inventory::Stack,
     legacy_save::LegacySave,
     paws::Hands,
@@ -417,4 +418,55 @@ fn buildings_come_first_and_a_tap_wakes_the_talk() {
     yard.world.build(Machine::Chest, beside).unwrap();
     let deed = yard.world.target(beside).map(|target| target.deed);
     assert_eq!(deed, Some(Deed::Open));
+}
+
+/// За озером столько имён: роща и места вокруг неё.
+fn name_places(world: &mut GameWorld, count: usize) {
+    let song = &mut world.echo.song;
+    (song.awake, song.fallen) = (true, true);
+    (song.color, song.beats) = (SCALE[0], 2);
+    for i in 1..count {
+        song.remember(Shape::ALL[i]);
+        song.learn(Shape::ALL[i], SCALE[i], &compose(SCALE[i], SCALE[0], 2));
+    }
+    assert_eq!(song.voices().count(), count);
+}
+
+/// О песне, которую складывают имена, они говорят трижды: после первого имени, четвёртого и седьмого. А в старой игре, где имена
+/// уже есть, — только о том, что сейчас.
+#[test]
+fn they_talk_about_the_song_as_it_grows() {
+    let firsts = NAME_TALKS.map(|talk| talk[0].words);
+    let listen = |yard: &mut Yard| {
+        let mut heard = Vec::new();
+        for _ in 0..40 * 60 {
+            yard.play(Input::default());
+            let talk = firsts.iter().position(|&line| yard.words() == Some(line));
+            if talk.is_some() && heard.last() != talk.as_ref() {
+                heard.extend(talk);
+            }
+        }
+        heard
+    };
+    let mut yard = Yard::new(31337);
+    yard.come(Voice::Kir);
+    assert_eq!(listen(&mut yard), [], "петь ещё не о ком");
+    let heard = (1..=7).map(|count| {
+        name_places(&mut yard.world, count);
+        listen(&mut yard)
+    });
+    let heard: Vec<_> = heard.collect();
+    assert_eq!(heard[0], [0]);
+    assert_eq!((&heard[3][..], &heard[6][..]), (&[1][..], &[2][..]));
+    assert_eq!(heard.concat().len(), 3);
+    let mut again = yard.reopened();
+    again.come(Voice::Kir);
+    assert_eq!(listen(&mut again), [], "об этом уже говорили");
+
+    let mut old = Yard::new(31337);
+    name_places(&mut old.world, 7);
+    old.come(Voice::Kir);
+    // Сперва знакомство и доска улик.
+    let heard: Vec<_> = (0..3).flat_map(|_| listen(&mut old)).collect();
+    assert_eq!(heard, [2]);
 }

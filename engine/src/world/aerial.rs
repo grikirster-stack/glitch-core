@@ -11,7 +11,10 @@ pub use clues::Case;
 
 use super::{knock::Stage, GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
-    aerial::{case_skit, murra_skit, skit, CaseTalk, Line, Site, Voice, RIG, SKITS, STAR_NOISE},
+    aerial::{
+        case_skit, murra_skit, name_skit, skit, CaseTalk, Line, Site, Voice, NAMES_TOLD, RIG,
+        SKITS, STAR_NOISE,
+    },
     body::cell_of,
     catalog::Tile,
     godot::Variant,
@@ -90,6 +93,8 @@ pub struct Aerial {
     talks: i64,
     /// Который раз Мурра потягивалась, когда они о ней говорили.
     stretches: i64,
+    /// Сколько разговоров о песне из имён уже позади: [`crate::aerial::NAME_TALKS`].
+    songs: i64,
     /// Доска улик: Кир расследует, кто стучит.
     pub case: Case,
     play: Option<Play>,
@@ -125,6 +130,7 @@ impl Aerial {
             star_day: number("star_day"),
             talks: number("talks"),
             stretches: number("stretches"),
+            songs: number("songs"),
             case: Case::read(file),
             ..Self::default()
         }
@@ -141,6 +147,9 @@ impl Aerial {
         file.set("talks", self.talks);
         if self.stretches > 0 {
             file.set("stretches", self.stretches);
+        }
+        if self.songs > 0 {
+            file.set("songs", self.songs);
         }
         self.case.save(&mut file);
         game.set("aerial", file);
@@ -168,27 +177,34 @@ impl Aerial {
         Some((line, speech))
     }
 
-    /// Какая сценка следующая. Первая — знакомство, потом — дело на доске улик (`case`), свежая новость о звезде (`talk`)
-    /// и о Мурре, которая потянулась в `stretch`-й раз, а пока звёзды молчат, иногда вечером слушают их.
-    fn next_skit(
-        &mut self,
-        (day, is_dark): (i64, bool),
-        case: Option<CaseTalk>,
-        talk: Option<usize>,
-        stretch: Option<i64>,
-    ) -> usize {
-        if let Some(case) = case.filter(|_| self.played > 0) {
+    /// Какой разговор о песне пора начать, если за озером столько имён. О тех, что пропустили, не вспоминают.
+    fn song_talk(&self, names: usize) -> Option<usize> {
+        let talk = NAMES_TOLD.iter().rposition(|&told| names >= told)?;
+        (talk as i64 >= self.songs).then_some(talk)
+    }
+
+    /// Какая сценка следующая. Первая — знакомство, потом — свежие новости, а пока звёзды молчат, иногда вечером слушают их.
+    fn next_skit(&mut self, (day, is_dark): (i64, bool), news: News) -> usize {
+        let news = if self.played > 0 {
+            news
+        } else {
+            News::default()
+        };
+        if let Some(case) = news.case {
             self.case.note(case);
             return case_skit(case.number());
         }
-        let news = talk.filter(|&talk| self.played > 0 && talk as i64 >= self.talks);
-        if let Some(talk) = news {
+        if let Some(talk) = news.star.filter(|&talk| talk as i64 >= self.talks) {
             self.talks = talk as i64 + 1;
             return SKITS.len() + talk;
         }
-        if let Some(stretch) = stretch.filter(|_| self.played > 0) {
+        if let Some(stretch) = news.stretch {
             self.stretches = stretch;
             return murra_skit(stretch as usize - 1);
+        }
+        if let Some(talk) = news.song {
+            self.songs = talk as i64 + 1;
+            return name_skit(talk);
         }
         let is_time = self.star_day == 0 || day >= self.star_day + STAR_EVERY;
         if self.played > 0 && is_dark && is_time {
@@ -203,6 +219,19 @@ impl Aerial {
         self.played += 1;
         skit
     }
+}
+
+/// О чём им не терпится рассказать.
+#[derive(Default)]
+struct News {
+    /// Дело на доске улик.
+    case: Option<CaseTalk>,
+    /// Что нового у звезды.
+    star: Option<usize>,
+    /// Который раз потянулась Мурра.
+    stretch: Option<i64>,
+    /// Песня из имён стала длиннее.
+    song: Option<usize>,
 }
 
 impl GameWorld {
@@ -416,7 +445,8 @@ impl GameWorld {
             // Одна сценка в день, а новое письмо до завтра не ждёт. И Мурра, которая только что потянулась, — тоже.
             if gap < MEETS && is_rested {
                 let is_new_day = self.aerial.day != self.clock.day;
-                if is_new_day || self.has_case_news() || self.stretch_news().is_some() {
+                let is_news = self.stretch_news().is_some() || self.song_news().is_some();
+                if is_new_day || self.has_case_news() || is_news {
                     self.start_skit(site);
                 }
             }
@@ -430,16 +460,24 @@ impl GameWorld {
         }
     }
 
+    /// Есть ли что сказать о песне, которую складывают имена за озером.
+    fn song_news(&self) -> Option<usize> {
+        self.aerial.song_talk(self.echo.song.voices().count())
+    }
+
     fn start_skit(&mut self, site: Site) {
         let day = self.clock.day;
         // Звезда уже стучит — гадать, кто это в эфире, поздно.
         let is_dark = self.is_awake_below() && !self.afar.is_met();
-        let talk = self.afar.talk();
         self.aerial.day = day;
         let case = self.case_talk().filter(|_| self.aerial.played > 0);
-        let stretch = self.stretch_news();
-        let evening = (day, is_dark);
-        let skit = self.aerial.next_skit(evening, case, talk, stretch);
+        let news = News {
+            case,
+            star: self.afar.talk(),
+            stretch: self.stretch_news(),
+            song: self.song_news(),
+        };
+        let skit = self.aerial.next_skit((day, is_dark), news);
         if let Some(talk) = case {
             self.settle_case();
             self.sound_case(site, talk);
