@@ -52,7 +52,6 @@ const LOCKED: &str = "???";
 /// Звёздочка ответившего автора: на сколько её середина отступает от правого края строки, и луч.
 const STAR: (i32, i32) = (9, 4);
 /// Кнопка нот на странице истории и открытки — на странице мира.
-const SONG: &str = "Моя песня";
 const CARD: &str = "Открытка";
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
@@ -748,7 +747,7 @@ impl Scene {
     /// со страницы мира.
     fn gift_button(&self, journal: &Journal) -> Option<(Spot, Area)> {
         let (spot, words, has_list) = match (journal.shelf, journal.row) {
-            (Shelf::Diary, Some(TALE)) if self.has_score() => (Spot::Song, SONG, true),
+            (Shelf::Diary, Some(TALE)) => (Spot::Song, self.score_label()?, true),
             (Shelf::World, _) => (Spot::Card, CARD, false),
             _ => return None,
         };
@@ -1055,7 +1054,7 @@ impl Scene {
                     }))
                 }
                 Spot::Schemes => Some(plan.schemes(self.lang)),
-                Spot::Song => Some(self.lang.text(SONG)),
+                Spot::Song => self.score_label().map(|words| self.lang.text(words)),
                 Spot::Card => Some(self.lang.text(CARD)),
                 Spot::Close => Some("×"),
             };

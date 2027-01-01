@@ -15,8 +15,10 @@ const STEEP: i32 = 3;
 /// С этого часа небо темнеет, и на экране написано «вечер». Дома стучат позже, в сумерки, а имя поют уже сейчас: до ночи есть
 /// время подойти и постучать, и новогодний салют песни не заглушит.
 const SUNSET: f64 = 0.55;
-/// Стольких гостей мир помнит.
+/// Стольких гостей мир помнит и стольких, последних, поёт. Букв в нике.
 const GUESTS: usize = 256;
+const SUNG: usize = 8;
+const NICK: usize = 16;
 
 const SINGS: &str = "Темнеет, и мир поёт своё имя. Сосед у таблички знает почему!";
 const SHINES: &str = "Мир поёт своё имя. Постучи там, где у таблички соседа светится земля!";
@@ -24,12 +26,14 @@ const SHINES: &str = "Мир поёт своё имя. Постучи там, г
 pub(in crate::world) const AT_HOME: &str = "Свой мир ждёт в меню: «Свободная игра»!";
 
 /// Что об имени этого мира знает один котик.
-#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 struct Guest {
     uid: i64,
     /// Слышал рассказ соседа. Мир спел ему в ответ на стук.
     tale: bool,
     song: bool,
+    /// Как его зовут: с тех пор, как мир ему спел, этот ник есть и в [песне мира](crate::world::tune).
+    nick: String,
     /// Сколько вечеров его уже звали словами.
     calls: i64,
     /// В какой день сосед в последний раз ему что-нибудь рассказывал. В файл это не идёт: мир открыли — расскажет снова.
@@ -45,19 +49,21 @@ pub(super) struct Named {
 }
 
 impl Named {
-    /// Поле раздела игры: номер котика и что он уже слышал.
+    /// Поле раздела игры: номер котика, что он уже слышал и ник, под которым его поют.
     const FIELD: &'static str = "named";
 
     pub fn read(game: &Variant) -> Self {
         let guest = |saved: &Variant| {
-            let [uid, known] = saved.as_array()? else {
+            let [uid, known, nick @ ..] = saved.as_array()? else {
                 return None;
             };
             let known = known.as_int()?;
+            let nick = nick.first().and_then(Variant::as_str).unwrap_or_default();
             Some(Guest {
                 uid: uid.as_int()?,
                 tale: known & 1 != 0,
                 song: known & 2 != 0,
+                nick: nick.trim().chars().take(NICK).collect(),
                 calls: (known >> 2).clamp(0, CALLS),
                 day: 0,
             })
@@ -72,7 +78,9 @@ impl Named {
     pub fn save(&self, game: &mut Variant) {
         let guests = self.guests.iter().map(|guest| {
             let known = i64::from(guest.tale) | i64::from(guest.song) << 1 | guest.calls << 2;
-            Variant::from_iter([guest.uid, known])
+            let nick = Some(guest.nick.as_str()).filter(|nick| !nick.is_empty());
+            let numbers = [guest.uid, known].map(Variant::Int).into_iter();
+            numbers.chain(nick.map(Variant::from)).collect::<Variant>()
         });
         let guests = (!self.guests.is_empty()).then(|| guests.collect::<Variant>());
         game.set_or_drop(Self::FIELD, guests);
@@ -80,7 +88,7 @@ impl Named {
 
     fn guest(&self, uid: i64) -> Guest {
         let known = self.guests.iter().find(|guest| guest.uid == uid);
-        known.copied().unwrap_or(Guest {
+        known.cloned().unwrap_or_else(|| Guest {
             uid,
             ..Guest::default()
         })
@@ -127,15 +135,25 @@ impl GameWorld {
         self.knock.named.guest(uid).song
     }
 
+    /// Кого поёт этот мир: номера и ники тех, кому он спел своё имя, последние — в конце.
+    pub fn sung_guests(&self) -> impl Iterator<Item = (i64, &str)> {
+        let guests = self.knock.named.guests.iter();
+        let sung = guests.filter(|guest| guest.song && !guest.nick.is_empty());
+        let count = sung.clone().count();
+        sung.skip(count.saturating_sub(SUNG))
+            .map(|guest| (guest.uid, guest.nick.as_str()))
+    }
+
     /// Рассказ он дослушал. `true` — впервые.
     pub(in crate::world) fn learn_tale(&mut self, uid: i64) -> bool {
         let guest = self.knock.named.guest(uid);
+        let is_new = !guest.tale;
         self.knock.named.remember(Guest {
             tale: true,
             day: self.clock.day,
             ..guest
         });
-        !guest.tale
+        is_new
     }
 
     /// Старый ли это знакомый и рассказывали ли ему сегодня, что тут было.
@@ -177,11 +195,12 @@ impl GameWorld {
             let uid = self.uid_of(who);
             let guest = self.knock.named.guest(uid);
             if !guest.song && guest.calls < CALLS {
+                let words = if guest.tale { SHINES } else { SINGS };
                 self.knock.named.remember(Guest {
                     calls: guest.calls + 1,
                     ..guest
                 });
-                self.recite_one(uid, if guest.tale { SHINES } else { SINGS });
+                self.recite_one(uid, words);
             }
         }
     }
@@ -222,7 +241,8 @@ impl GameWorld {
         self.knock.named.is_asked = true;
     }
 
-    /// Мир ответил. Все, кто слышал, теперь с ним знакомы, а сосед за них рад. В первый раз — ещё и о том, где ждёт свой мир.
+    /// Мир ответил. Все, кто слышал, теперь с ним знакомы, и он будет петь и их имена, а сосед за них рад. В первый раз — ещё и
+    /// о том, где ждёт свой мир. Сменил ник — споют уже новый.
     pub(super) fn finish_name(&mut self, caller: Caller) {
         let Caller::Paw(at) = caller else {
             return;
@@ -234,16 +254,24 @@ impl GameWorld {
         for who in 0..self.players() {
             let cat = self.cat(who);
             let uid = self.uid_of(who);
-            let guest = self.knock.named.guest(uid);
-            if guest.song || cat.is_dead() || cat.position.distance_to(at) > HEARING {
+            if cat.is_dead() || cat.position.distance_to(at) > HEARING {
                 continue;
+            }
+            let nick: String = self.nick_of(who).trim().chars().take(NICK).collect();
+            let guest = self.knock.named.guest(uid);
+            if guest.song && guest.nick == nick {
+                continue;
+            }
+            if !guest.song {
+                self.note("knock", &nick, 1);
+                self.as_cat(who, |world| world.jot(Memo::Story(StoryStep::NameSung)));
+                fresh.push(uid);
             }
             self.knock.named.remember(Guest {
                 song: true,
+                nick,
                 ..guest
             });
-            self.as_cat(who, |world| world.jot(Memo::Story(StoryStep::NameSung)));
-            fresh.push(uid);
         }
         if !fresh.is_empty() && !self.keeper_rejoices() {
             for uid in fresh {

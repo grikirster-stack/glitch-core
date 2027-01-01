@@ -757,11 +757,12 @@ impl Scene {
         self.draw_post(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_isles(&mut sketch, frame);
-        self.draw_sung(&mut sketch, frame);
         self.draw_cradle(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_post_fire(&mut sketch, frame);
         self.draw_cradle_lights(&mut sketch, frame);
+        // Поют и в темноте: нотки видно и ночью.
+        self.draw_sung(&mut sketch, frame);
         done(&sketch, Material::Lit);
         self.draw_guest(&mut sketch, frame);
         // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.

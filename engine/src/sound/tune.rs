@@ -10,6 +10,7 @@ pub mod harmony;
 
 use crate::{
     echo::song::{step_of, title, SCALE, SEMITONES},
+    knock::name_notes,
     math::{pow, sin},
     rng::Rng,
 };
@@ -76,6 +77,23 @@ impl Name {
             _ => return None,
         };
         Self::with(notes, longs)
+    }
+
+    /// Имя, которое дали не слогами: «Мурград», «Пончик», ник котика. На такт — два слога или три, поэтому длинное занимает
+    /// несколько тактов, а единственный слог тянут дважды.
+    pub fn called(name: &str) -> Vec<Self> {
+        let mut notes = name_notes(name);
+        if let &[only] = &notes[..] {
+            notes.push(only);
+        }
+        let (mut left, mut bars) = (&notes[..], Vec::new());
+        while !left.is_empty() {
+            let count = if matches!(left.len(), 2 | 4) { 2 } else { 3 };
+            let (bar, rest) = left.split_at(count);
+            bars.extend(Self::sung(bar));
+            left = rest;
+        }
+        bars
     }
 
     /// Имя звезды: тянется так же, как она стучала.
