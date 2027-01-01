@@ -3,10 +3,12 @@ use mur_glitch_core::{
     body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     chat::{purr, Line, Mode as Chat, Words, PHRASES},
-    godot::Variant,
+    godot::{ConfigFile, Variant},
     hero::Keys,
     inventory::Stack,
+    legacy_save::LegacySave,
     paws::Hands,
+    profile::Profile,
     room::Fixture,
     skills::Skills,
     terrain::{Biome, Lands},
@@ -522,6 +524,44 @@ fn a_saved_world_opens_with_the_things_of_everyone_who_played() {
     world.join(guest(77, "Пушок"));
     world.pass_turn(0);
     assert_eq!(world.bag.slots[5], Stack::new(Item::BUTTON, 5));
+}
+
+/// Игра на Godot брала для номера профиля и числа меньше нуля. Такой котик входит, как все, и находит то, что оставил в мире,
+/// пока тот был на Godot.
+#[test]
+fn a_cat_whose_old_number_is_below_zero_comes_back_to_its_things() {
+    const OLD: i64 = -1_234_567_890_123_456_789;
+    let things = Stack::new(Item::BUTTON, 5);
+    let mut world = fresh();
+    world.join(guest(77, "Пушок"));
+    world.pass_turn(0);
+    world.bag.slots[5] = things;
+    world.part(77);
+    let mut data = world.save();
+    let Some(Variant::Dictionary(players)) = data.get_mut("players") else {
+        panic!("Пушка в файле нет");
+    };
+    players.0[0].0 = OLD.into();
+    let mut world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+    world.open_to_guests(Chat::Text);
+
+    let profile = ConfigFile::parse(format!("[profile]\nuid={OLD}\n").as_bytes());
+    let uid = Profile::read(&profile.unwrap()).uid;
+    let ether = Ether::new(Air::default());
+    let mut hall = hall(&ether, world, NOON);
+    let mut pushok = Cat::new(&ether, 2, uid, "Пушок");
+    live(&ether, &mut hall, &mut [&mut pushok], 200, NOON);
+    assert_eq!(pushok.visit.status(), Status::Playing);
+    assert_eq!(pushok.world().bag.slots[5], things);
+    assert!(pushok.world().has_been_here());
+
+    // Вышел — и запись о нём в мире по-прежнему одна.
+    pushok.visit.leave();
+    live(&ether, &mut hall, &mut [], 60, NOON);
+    let saved = hall.save().finish();
+    let players = saved.get("players").and_then(Variant::as_dictionary);
+    let uids: Vec<_> = players.unwrap().0.iter().map(|(uid, _)| uid).collect();
+    assert_eq!(uids, [&Variant::Int(uid)]);
 }
 
 /// Мир из одиночной игры: рюкзак и двор хозяина ждут его, а не пробу и не подругу, которая зашла после него.

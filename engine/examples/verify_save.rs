@@ -3,7 +3,7 @@ use mur_glitch_core::{
     godot::{zstd, ConfigFile, Variant},
     keymap::{is_free, Keymap, SHIFT},
     legacy_save::{Bundle, Error, LegacySave, Summary},
-    profile::Profile,
+    profile::{plain_uid, Profile},
 };
 use std::collections::BTreeMap;
 
@@ -188,12 +188,16 @@ fn config(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
 fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
     let parsed = ConfigFile::parse(file);
     let loaded = parsed.is_ok();
-    let p = Profile::read(&parsed.unwrap_or_else(|partial| partial));
+    let config = parsed.unwrap_or_else(|partial| partial);
+    let p = Profile::read(&config);
+    // Номер меньше нуля Rust нарочно читает без знака, а Godot отдаёт как есть.
+    let saved = config.get("profile", "uid").and_then(Variant::as_int);
+    let uid = saved.filter(|&uid| plain_uid(uid) == p.uid);
     let float = |v: f64| text(&Variant::Float(v));
     let strings = |items: &[String]| format!("Array[{}]", list(items, |v| format!("\"{v}\"")));
     let hero = format!(
         "Array[{}, \"{}\", {}, {}, {}, {}, {}, {}, {}]",
-        p.uid,
+        uid.unwrap_or(p.uid),
         p.nick.as_deref().unwrap_or("Игрок"),
         p.look,
         strings(&p.recent_ips),
