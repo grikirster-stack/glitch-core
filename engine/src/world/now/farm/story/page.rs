@@ -2,7 +2,7 @@
 //! позади и что делать сейчас. Карточка «Сейчас» зовёт к истории ненадолго: днём, пока внизу спят, она ведёт двор
 //! и котолёт. А здесь ответ есть в любой час: и куда идти, и чего ждать. О главах, до которых не дошли, — ни слова.
 
-use super::{middle, star, step, Stage, Step, MEETING, PAW, TITLE, VOICES};
+use super::{middle, star, step, Stage, Step, LULLABY, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::ROUND,
     catalog::Item,
@@ -354,9 +354,10 @@ impl GameWorld {
     fn cradle_todo_at_home(&self) -> Option<Todo> {
         let song = &self.echo.song;
         let friend = self.awaited_friend().filter(|_| song.visited);
-        let has_evening = song.homes > 0 && song.promise == Promise::Unsaid;
+        let has_evening = self.awaits_evening();
         if song.promise == Promise::Given && self.has_prologue() {
-            let how = "Как стемнеет, позвони в колокольчик под Большим деревом: он обещал отозваться";
+            let how =
+                "Как стемнеет, позвони в колокольчик под Большим деревом: он обещал отозваться";
             return Some(todo("Постучи котёнку", how));
         } else if !self.can_fly(Port::Cradle) {
             return None;
@@ -371,7 +372,7 @@ impl GameWorld {
         }
         let why = match friend {
             Some(name) => format!("Туда собирается «{}»: построй другу дачу", name.title()),
-            None if has_evening => "Попроси там цветок спеть на ночь: вечера в новом мире ещё не было".into(),
+            None if has_evening => LULLABY.into(),
             None => "Он на карте полётов: выбери его в котолёте".into(),
         };
         let step = self.cradle_step().map(told);

@@ -3,6 +3,7 @@ use super::{homes::landed_with, *};
 use mur_glitch_core::{
     afar::Temper,
     cradle::evening::{self as words, TOLD},
+    echo::song::Promise,
     world::CradleHour,
 };
 
@@ -186,9 +187,50 @@ fn everyone_says_good_night_in_his_own_way() {
     for (friend, temper) in (0..).zip(tempers) {
         assert_eq!(trip.answer_of(Host::Friend(friend)), temper.good_night());
     }
-    let mut kitten: Vec<String> = (0..3).map(|_| trip.answer_of(Host::Kitten)).collect();
+    // Через раз котёнок напоминает, что обещал отозваться, пока ему не постучали из дома.
+    let mut hear = |count: usize| {
+        let lines = (0..count).map(|_| trip.answer_of(Host::Kitten));
+        lines.collect::<Vec<String>>()
+    };
+    let (reminders, mut kitten): (Vec<_>, Vec<_>) =
+        hear(6).into_iter().partition(|line| line == words::REMINDS);
+    assert_eq!(reminders.len(), 3);
     kitten.sort();
     let mut all = words::KITTEN.map(String::from);
     all.sort();
     assert_eq!(kitten, all);
+    trip.world.echo.song.promise = Promise::Kept;
+    let lines: Vec<String> = (0..3).map(|_| trip.answer_of(Host::Kitten)).collect();
+    assert!(lines.iter().all(|line| line != words::REMINDS), "{lines:?}");
+}
+
+/// «Если у тебя дома станет темно — постучи. Теперь отзовусь я!» Обещание котёнок помнит с первого вечера, и у того, кто
+/// встретил этот вечер раньше, — тоже.
+#[test]
+fn the_first_evening_ends_with_a_promise() {
+    let mut trip = Trip::village(1);
+    let promise = |trip: &Trip| trip.world.echo.song.promise;
+    trip.ask_flower();
+    trip.meet(Host::Kitten);
+    trip.live(12.);
+    assert!(
+        trip.is_dark() && promise(&trip) == Promise::Unsaid,
+        "ещё не сказал"
+    );
+    // Игру закрыли, не дослушав: слова ждут.
+    let mut trip = trip.reopened();
+    trip.meet(Host::Kitten);
+    trip.live(4.);
+    let first = words::first(1, 0);
+    assert_eq!(trip.speech(), Some((Host::Kitten, first.into())));
+    trip.live(26.);
+    assert_eq!(promise(&trip), Promise::Given);
+
+    trip.world.echo.song.promise = Promise::Unsaid;
+    let mut trip = trip.reopened();
+    trip.live(0.1);
+    assert_eq!(promise(&trip), Promise::Given);
+    trip.fly();
+    assert_eq!(trip.world.harbour(), Port::Land(Biome::Meadow));
+    assert_eq!(promise(&trip), Promise::Given, "обещание летит домой");
 }

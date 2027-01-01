@@ -521,6 +521,7 @@ impl GameWorld {
         if self.knock.stage == Stage::Gift && !has_bell {
             self.settle_gift();
         }
+        self.hope_for_knock();
         let day = self.clock.day;
         let is_singing = self.rainbow.concert.is_some() || self.new_year_at().is_some();
         let knock = &mut self.knock;
@@ -580,12 +581,16 @@ impl GameWorld {
             }
             chime
         };
-        self.hope_for_knock();
         let knock = &mut self.knock;
         knock.rang = self.clock.day;
         if knock.stage > Stage::Called {
-            // История котёнка рассказана — теперь стучат звёзды, и звенит им колокольчик.
-            return if has_bell && self.hears_stars() {
+            // История котёнка рассказана — теперь стучат звёзды, и звенит им колокольчик. А обещал котёнок отозваться —
+            // это его вечер, и звезда подождёт до завтра.
+            return if self.hopes_for_knock() {
+                if has_bell {
+                    self.start_chime(Chime::greeting());
+                }
+            } else if has_bell && self.hears_stars() {
                 self.ring_from_afar();
             } else {
                 self.start_chime(call(true));

@@ -185,6 +185,15 @@ impl Chime {
         }
     }
 
+    /// Колокольчик здоровается тем же позывным, а внизу тихо: котёнок там больше не живёт.
+    pub fn greeting() -> Self {
+        let score = CALL.map(|hit| Hit {
+            knocks: false,
+            ..hit
+        });
+        Self::of(score.to_vec(), true)
+    }
+
     /// Звон по этой партитуре.
     pub fn of(score: Vec<Hit>, is_soft: bool) -> Self {
         Self {

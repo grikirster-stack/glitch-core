@@ -8,14 +8,16 @@
 
 use super::*;
 use crate::{
-    catalog::{balance::FATIGUE_TIRED, Rgba},
-    canvas::Rect,
-    cradle::reply as words,
+    catalog::balance::FATIGUE_TIRED,
+    cradle::{
+        reply as words,
+        wisp::{self as art, Look},
+    },
     echo::{
         song::{pitch, Promise},
         tone,
     },
-    knock::halo,
+    light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     math::sin,
     world::{Ninja, Port, Speech},
 };
@@ -32,9 +34,15 @@ const CHASE: f64 = 3.5;
 const LINGERS: f64 = 5.0;
 /// Ниндзя ближе стольких точек — котёнок его слышит.
 const SNEAKS: f64 = 420.0;
-/// Радиус ореола: в покое и на сколько больше, пока он повторяет удар. И сколько искр в хвосте.
-const HALO: (f64, f64) = (17.0, 20.0);
-const TAIL: i32 = 7;
+/// Сила его света. Свет настоящий: в темноте рядом с ним видно, куда ступать. Двигаем его, когда огонёк сместился на столько
+/// точек.
+const GLOW: f64 = 0.55;
+const DRIFT: f64 = 6.0;
+/// Сколько искр в хвосте и на сколько секунд одна отстаёт от другой.
+const TAIL: usize = 7;
+const LAG: f64 = 0.05;
+/// Рот он открывает, пока облачко новое.
+const SPEAKS: f64 = 1.6;
 
 /// Сколько вечеров карточка зовёт постучать котёнку и когда звала в последний раз.
 #[derive(Clone, Copy, Debug, Default, State)]
@@ -60,6 +68,20 @@ pub struct Wisp {
     lines: Vec<String>,
     age: f64,
     quiet: f64,
+    light: Option<(LightId, Vec2)>,
+}
+
+/// Где он на самом деле, если висел бы над точкой `hover`: пока летит сюда или домой — выше и в стороне.
+fn flying(hover: Vec2, time: f64, leaves: Option<f64>) -> Vec2 {
+    let away = far_off(time, leaves);
+    let side = if leaves.is_some() { 1.0 } else { -1.0 };
+    let bob = 2.0 * sin(time * 2.2);
+    hover.offset(side * SKY.0 * away, bob - SKY.1 * away * away)
+}
+
+/// Какая доля пути между небом и котиком ему осталась: ноль — он здесь.
+fn far_off(time: f64, leaves: Option<f64>) -> f64 {
+    (leaves.unwrap_or(FLIES - time) / FLIES).clamp(0.0, 1.0)
 }
 
 impl Wisp {
@@ -72,22 +94,31 @@ impl Wisp {
             lines: Vec::new(),
             age: 0.0,
             quiet: 0.0,
+            light: None,
         }
     }
 
-    /// Какая доля пути между небом и котиком ему осталась: ноль — он здесь.
     fn away(&self) -> f64 {
-        let share = self.leaves.unwrap_or(FLIES - self.time) / FLIES;
-        share.clamp(0.0, 1.0)
+        far_off(self.time, self.leaves)
     }
 
     /// Где его видно. `is_calm` — «Меньше глитча»: он не летает, а загорается на месте.
     pub fn place(&self, is_calm: bool) -> Vec2 {
-        let away = if is_calm { 0.0 } else { self.away() };
-        let side = if self.leaves.is_some() { 1.0 } else { -1.0 };
-        let bob = if is_calm { 0.0 } else { 2.0 * sin(self.time * 2.2) };
-        let (right, up) = (side * SKY.0 * away, SKY.1 * away * away);
-        self.hover.offset(right, bob - up)
+        if is_calm {
+            self.hover
+        } else {
+            flying(self.hover, self.time, self.leaves)
+        }
+    }
+
+    /// Искры, которые остаются за ним в полёте, от ближней к дальней.
+    fn tail(&self) -> impl Iterator<Item = Vec2> + '_ {
+        let lags = (1..=TAIL).map(|i| LAG * i as f64);
+        lags.filter(|_| self.away() > 0.0)
+            .map(|lag| match self.leaves {
+                Some(leaves) => flying(self.hover, self.time, Some((leaves - lag).max(0.0))),
+                None => flying(self.hover, self.time - lag, None),
+            })
     }
 
     /// Что он говорит сейчас.
@@ -116,7 +147,11 @@ impl Wisp {
             return self.part();
         };
         self.hover = self.hover + (at - self.hover) * (CHASE * STEP).min(1.0);
-        if self.lines.first().is_some_and(|line| self.age >= lasts(line)) {
+        if self
+            .lines
+            .first()
+            .is_some_and(|line| self.age >= lasts(line))
+        {
             self.lines.remove(0);
             self.age = 0.0;
         }
@@ -170,11 +205,13 @@ impl GameWorld {
         self.owes_reply() && self.knock.hopes.day == self.clock.day
     }
 
-    /// Стемнело. Звать к нему начинают в первый же вечер дома, но не больше [`CALLS`] вечеров.
+    /// Дома темно. Звать к нему начинают в первый же вечер, хоть котик и вернулся, когда колокольчик уже отзвонил, — но не
+    /// больше [`CALLS`] вечеров.
     pub(super) fn hope_for_knock(&mut self) {
+        let (owes, day) = (self.owes_reply(), self.clock.day);
         let hopes = &mut self.knock.hopes;
-        if self.echo.song.promise == Promise::Given && hopes.times < CALLS {
-            (hopes.times, hopes.day) = (hopes.times + 1, self.clock.day);
+        if owes && hopes.day != day && hopes.times < CALLS {
+            (hopes.times, hopes.day) = (hopes.times + 1, day);
         }
     }
 
@@ -202,7 +239,27 @@ impl GameWorld {
         };
         let host = self.seat_of(wisp.uid).map(|who| self.cat(who));
         let host = host.filter(|hero| !hero.indoors && !self.is_far_below(hero));
-        if wisp.step(host.map(beside), is_asked) {
+        let is_here = wisp.step(host.map(beside), is_asked);
+        // Светит он, когда уже рядом с котиком.
+        let glows = is_here && wisp.away() == 0.0;
+        let is_still = |(_, at): &(LightId, Vec2)| glows && at.distance_to(wisp.hover) < DRIFT;
+        if !wisp.light.as_ref().is_some_and(is_still) {
+            if let Some((light, _)) = wisp.light.take() {
+                self.lights.remove(light);
+            }
+            if glows {
+                let Vec2 { x, y } = wisp.hover;
+                let radius = RADIUS + RADIUS_PER_POWER * GLOW;
+                let light = self.lights.add(Light {
+                    x,
+                    y,
+                    radius,
+                    power: GLOW,
+                });
+                wisp.light = Some((light, wisp.hover));
+            }
+        }
+        if is_here {
             self.knock.wisp = Some(wisp);
         }
     }
@@ -288,45 +345,18 @@ impl GameWorld {
         let Some(wisp) = self.wisp() else {
             return;
         };
-        let (at, away) = (wisp.place(is_calm), wisp.away());
-        let light = self.knock.wisp_light();
-        let color = tone(self.echo.song.gift);
-        // В спокойном виде он не летает, а тает на месте.
-        let share = if is_calm { 1.0 - away } else { 1.0 };
-        let flash = if is_calm { 0.4 * light } else { light };
-        let halo_size = HALO.0 + HALO.1 * flash;
-        halo(canvas, at, halo_size, color.alpha((0.5 + 0.4 * flash) * share));
-        halo(
-            canvas,
-            at,
-            halo_size * 0.45,
-            Rgba::WHITE.alpha((0.55 + 0.45 * flash) * share),
-        );
-        if away > 0.0 && !is_calm {
-            for i in 1..=TAIL {
-                let mut behind = wisp.clone();
-                let lag = 0.05 * f64::from(i);
-                match &mut behind.leaves {
-                    Some(leaves) => *leaves = (*leaves - lag).max(0.0),
-                    None => behind.time -= lag,
-                }
-                let dot = behind.place(false);
-                let fade = 1.0 - f64::from(i) / f64::from(TAIL + 1);
-                let spark = Rect::new(dot.x().round() as f32 - 1.0, dot.y().round() as f32 - 1.0, 2.0, 2.0);
-                canvas.rect(spark, color.alpha(0.7 * fade));
-            }
+        let look = Look {
+            color: tone(self.echo.song.gift),
+            flash: self.knock.wisp_light(),
+            time: wisp.time,
+            speaks: wisp.speech().is_some_and(|speech| speech.age < SPEAKS),
+            // В спокойном виде он не летает, а тает на месте.
+            share: if is_calm { 1.0 - wisp.away() } else { 1.0 },
+            is_calm,
+        };
+        if !is_calm {
+            art::draw_tail(canvas, wisp.tail(), look.color);
         }
-        draw_core(canvas, at.rounded(), color, (flash, share));
+        art::draw(canvas, wisp.place(is_calm).rounded(), look);
     }
-}
-
-/// Сердцевина крестиком: от удара лучи длиннее.
-fn draw_core(canvas: &mut Canvas, at: Vec2, color: Rgba, (flash, share): (f64, f64)) {
-    let (x, y) = (at.x() as f32, at.y() as f32);
-    let ray = 4.0 + (4.0 * flash).round() as f32;
-    for (wide, tall) in [(ray, 1.0), (1.0, ray)] {
-        let rect = Rect::new(x - wide, y - tall, 2.0 * wide, 2.0 * tall);
-        canvas.rect(rect, color.lightened(0.4).alpha(0.85 * share));
-    }
-    canvas.rect(Rect::new(x - 2.0, y - 2.0, 4.0, 4.0), Rgba::WHITE.alpha(share));
 }

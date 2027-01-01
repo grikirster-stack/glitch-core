@@ -3,6 +3,7 @@ use super::*;
 use mur_glitch_core::{
     afar::{Name, ROUND},
     cradle::homes::{self as plans, Home, Part, TALL, WIDE},
+    echo::song::Promise,
 };
 
 /// Имена звёзд, с которыми котик подружился.
@@ -250,9 +251,21 @@ fn at_home_they_say_who_is_waiting() {
         assert!(todo.detail.starts_with(&words), "{}", todo.detail);
         assert_eq!(trip.world.awaited_friend(), Some(name));
     }
+    // Дачи стоят, а вечера там ещё не было. А был — котёнок ждёт, что ему постучат из дома.
     trip.world.echo.song.homes = 2;
-    let todo = page(&trip).map(|todo| todo.text);
-    assert_eq!(todo.as_deref(), Some("Построй дома что-нибудь новое"));
+    let evening = page(&trip).expect("есть что делать");
+    assert!(
+        evening.detail.starts_with("Котёнок ждёт вечера"),
+        "{}",
+        evening.detail
+    );
+    for (promise, text) in [
+        (Promise::Given, "Постучи котёнку"),
+        (Promise::Kept, "Построй дома что-нибудь новое"),
+    ] {
+        trip.world.echo.song.promise = promise;
+        assert_eq!(page(&trip).expect("есть что делать").text, text);
+    }
 }
 
 /// Места под дачи хватает в любом новом мире: где лужа, друг её засыпает.
