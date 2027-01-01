@@ -200,7 +200,7 @@ impl Scene {
         self.sights.step_yard(&self.world, center, STEP);
         self.notice_glitch();
         self.cues.append(&mut self.world.ear.cues);
-        self.sparks.step(&self.world, self.frame());
+        self.sparks.step(&self.world, self.frame(), &[]);
         self.step_blasts(sweep);
         self.minimap.step(&self.world);
         if !busy && self.notes.age(STEP, true, self.lines.shown) {
