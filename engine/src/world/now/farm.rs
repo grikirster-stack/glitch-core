@@ -11,6 +11,7 @@ mod pond;
 mod scheme;
 mod story;
 
+pub(super) use story::todo;
 pub use story::{Heading, StoryAct};
 
 use super::{apart, middle, Card};

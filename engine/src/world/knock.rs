@@ -11,10 +11,12 @@
 //! из-под земли, а подарок ждёт там, где отвечали. Она летит с котиком ([`Knock::fly_along`]), и дома идёт
 //! дальше с того же места.
 //!
-//! А когда история рассказана до первого вечера в новом мире, вечером отвечает уже сам котёнок ([`wisp`]).
+//! А когда история рассказана до первого вечера в новом мире, вечером отвечает уже сам котёнок ([`wisp`]). Мир, у которого
+//! есть имя и хранитель, не стучит, а поёт ([`named`]).
 //!
 //! Как стук звучит и выглядит — в [`crate::knock`], шаги карточки «Сейчас» — в [`super::now`].
 
+mod named;
 mod wisp;
 
 use super::{
@@ -42,6 +44,8 @@ use crate::{
 };
 use alloc::{format, string::String, vec, vec::Vec};
 use core::mem::{replace, take};
+use named::Named;
+pub(super) use named::AT_HOME;
 use wisp::Hopes;
 pub use wisp::Wisp;
 
@@ -285,12 +289,18 @@ pub struct Knock {
     hopes: Hopes,
     host: i64,
     wisp: Option<Wisp>,
+    /// Кто знаком с миром, у которого уже есть имя.
+    named: Named,
 }
 
 impl Knock {
     pub(super) fn read(game: &Variant) -> Self {
+        let named = Named::read(game);
         let Some(file) = game.get("knock") else {
-            return Self::default();
+            return Self {
+                named,
+                ..Self::default()
+            };
         };
         let number = |key| file.int(key, 0).max(0);
         let stage = STAGES[number("state").min(STAGES.len() as i64 - 1) as usize];
@@ -320,11 +330,13 @@ impl Knock {
                 times: number("hopes"),
                 ..Hopes::default()
             },
+            named,
             ..Self::default()
         }
     }
 
     pub(super) fn save(&self, game: &mut Variant) {
+        self.named.save(game);
         let host = self.witnesses.iter().find(|witness| witness.uid == 0);
         let (lamp, boom) = host.map_or((0, 0), |host| (host.lamp, host.boom));
         if self.stage == Stage::Quiet && self.rang == 0 && lamp == 0 && boom == 0 {
@@ -536,6 +548,9 @@ impl GameWorld {
     }
 
     fn watch_evening(&mut self) {
+        if self.sings_name() {
+            return self.watch_named_evening();
+        }
         let is_heard = self.cats().any(|hero| !self.is_far_below(hero));
         if !self.hears_knock() || !is_heard || self.is_abandoned() {
             return;
@@ -748,6 +763,8 @@ impl GameWorld {
     pub fn knock_spot(&self) -> Option<Cell> {
         if self.is_story() {
             return self.wall_spot();
+        } else if self.sings_name() {
+            return self.name_spot();
         }
         if let Some(gift) = self.gift_place() {
             return Some(gift);
@@ -774,6 +791,8 @@ impl GameWorld {
     pub(super) fn knock_here(&mut self) {
         if self.is_story() {
             return self.tap_wall();
+        } else if self.sings_name() {
+            return self.knock_on_name();
         }
         let spot = self.knock_spot().filter(|_| !self.knock.is_busy());
         let Some(Cell { x, y }) = spot else {
@@ -800,6 +819,7 @@ impl GameWorld {
             _ if self.gift_place().is_some() => "[E] — взять подарок снизу",
             _ if self.knock.listens() => MORE,
             _ if self.is_story() => "[E] — постучать по стенке",
+            _ if self.sings_name() => "[E] — постучать: мир отзовётся",
             _ if self.owes_reply() => "[E] — постучать котёнку",
             _ if self.awaits_answer() => "[E] — постучать в ответ",
             _ if self.kitten_hears() => "[E] — постучать: котёнок отзовётся",
@@ -960,6 +980,8 @@ impl GameWorld {
     pub fn knock_waits(&self) -> bool {
         if self.is_story() {
             return self.wall_at_hand().is_some();
+        } else if self.sings_name() {
+            return self.is_singing_hour() && !self.heard_name(self.uid);
         }
         let is_open = matches!(self.knock.stage, Stage::Called | Stage::Gift);
         let is_star = self.star_calls() && self.is_awake_below()
@@ -1157,6 +1179,15 @@ impl GameWorld {
                     Sound::KnockDeep
                 };
                 world.overhear(pool, sound, -1.0 - quiet, 1.0);
+                // Мир поёт своё имя: у каждого слога своя нота.
+                if hit.note != 0 && !hit.shines {
+                    let bell = if hit.is_long {
+                        Sound::KnockDong
+                    } else {
+                        Sound::KnockDing
+                    };
+                    world.overhear(pool, bell, -6.0 - quiet, hit.voice());
+                }
             }
         });
     }
@@ -1186,6 +1217,7 @@ impl GameWorld {
         }
         if matches!(caller, Caller::Paw(_)) {
             self.hear_wall();
+            self.finish_name(caller);
         }
         self.finish_star();
         if take(&mut self.knock.is_replying) {
@@ -1218,7 +1250,12 @@ impl GameWorld {
     /// не толкается, а горит ровно.
     pub fn draw_knock_spot(&self, canvas: &mut Canvas, is_calm: bool) {
         if let Some(floor) = self.knock_floor() {
-            let calls = self.knock.stage == Stage::Called && !self.knock.is_ringing();
+            let waits = if self.sings_name() {
+                !self.heard_name(self.uid)
+            } else {
+                self.knock.stage == Stage::Called
+            };
+            let calls = waits && !self.knock.is_ringing();
             draw_spot(canvas, floor, self.clock.seconds, is_calm || !calls);
         }
     }

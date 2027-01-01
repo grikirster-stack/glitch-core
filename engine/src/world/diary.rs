@@ -147,7 +147,7 @@ impl GameWorld {
 
     /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте, на звезде, в новом мире и в
     /// игре, которая началась не в Мурграде, пока котик там не побывал. С сервера туда не летают, и ждать этого незачем.
-    pub(super) fn has_mail(&self) -> bool {
+    pub fn has_mail(&self) -> bool {
         let own = !self.has_pack() && !self.is_workshop() && !self.is_story() && !self.is_beyond();
         own && (self.voyage.visited.contains(&Biome::Meadow) || self.is_alone())
     }

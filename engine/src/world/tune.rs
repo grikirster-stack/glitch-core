@@ -5,6 +5,7 @@
 use super::GameWorld;
 use crate::{
     echo::song::{Shape, Song},
+    math::Vec2,
     sound::tune::{Mood, Name},
     terrain::Biome,
 };
@@ -114,12 +115,16 @@ impl GameWorld {
 
     /// Рядом тень, ниндзя или дикий червь: котику не до песен и не до чтения.
     pub fn has_foe_near(&self) -> bool {
+        self.is_foe_by(self.hero.position)
+    }
+
+    /// То же рядом с этой точкой: у каждого котика она своя.
+    pub(super) fn is_foe_by(&self, place: Vec2) -> bool {
         let shades = self.phantoms.iter().map(|shade| shade.position);
         let ninjas = self.ninjas.iter().map(|ninja| ninja.position);
         let worms = self.wilds.iter().map(|worm| worm.position);
-        let hero = self.hero.position;
         let mut foes = shades.chain(ninjas).chain(worms);
-        foes.any(|at| at.distance_to(hero) < NEAR)
+        foes.any(|at| at.distance_to(place) < NEAR)
     }
 }
 

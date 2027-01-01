@@ -11,7 +11,7 @@ use crate::{
     catalog::{Item, Tile},
     keeper::{
         Case, AREAS, AREA_CELLS, LETTERS, NAME, NICK, PALETTE, PATCHES, PHRASES, PROMPT, REST,
-        SITE, SITES, SITE_GAP, STOCK, THING, TICKET, USUAL_SITE,
+        SITE, SITES, SITE_GAP, STOCK, TALE, THING, TICKET, USUAL_SITE,
     },
     worldgen::town,
 };
@@ -87,6 +87,11 @@ impl Review {
             );
         }
         self.read_phrases(keeper.get("phrases"));
+        if keeper.list("tale").len() > TALE {
+            self.mended(format!(
+                "keeper.tale: не больше {TALE} строчек — лишние пропущены"
+            ));
+        }
     }
 
     /// Точная клетка `[x, y]`.
