@@ -21,7 +21,7 @@ const SKY: Rgba = Rgba::hex(0xBFE2FFFF);
 const SKY_FOLD: Rgba = Rgba::hex(0x7FB4E4FF);
 const STAMP: Rgba = Rgba::hex(0xFFF8EAFF);
 /// Низ конверта на столько выше середины терминала: под ним видна буква E.
-const LIFT: f64 = 25.0;
+pub const LIFT: f64 = 25.0;
 /// Стучат раз в столько секунд. Прыжки конверта: начало, длина, высота — два коротких и длинный.
 const KNOCK_EVERY: f64 = 3.0;
 const KNOCKS: [(f64, f64, f64); 3] = [(0.0, 0.18, 2.0), (0.3, 0.18, 2.0), (0.6, 0.5, 4.0)];
