@@ -38,6 +38,9 @@ pub enum Memory {
     Broken,
     Brew,
     Bones,
+    /// Новый гость постучал, и мир запомнил его имя.
+    Knocked,
+    YourKnock,
 }
 
 /// Давно ли это было.
@@ -73,7 +76,7 @@ impl When {
 
 impl Memory {
     /// Все истории. Рекорд тут для примера.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::Hello,
         Self::Sit,
         Self::Guests,
@@ -94,6 +97,8 @@ impl Memory {
         Self::Broken,
         Self::Brew,
         Self::Bones,
+        Self::Knocked,
+        Self::YourKnock,
     ];
 
     /// Слова с местом для вставок. Рода гостя они не называют: какой он, сосед не знает.
@@ -121,6 +126,8 @@ impl Memory {
             Self::Broken => "{when} ночью тут всё поломали. Ничего, я починил!",
             Self::Brew => "{when} тут сварили секретное зелье. Мастер — {nick}!",
             Self::Bones => "{when} под землёй нашли скелет мурозавра. Острый глаз — {nick}!",
+            Self::Knocked => "{when} мир запел для нового друга. Теперь в его песне есть {nick}!",
+            Self::YourKnock => "{when} мир запомнил твоё имя. Послушай: оно в его песне!",
         }
     }
 
@@ -146,6 +153,8 @@ impl Memory {
                 | Self::Left
                 | Self::YourJump(_)
                 | Self::YourSpeed(_)
+                | Self::Knocked
+                | Self::YourKnock
         )
     }
 }
@@ -176,6 +185,8 @@ fn recalled(
         "hit" => Memory::Broken,
         "brew" if is_known => Memory::Brew,
         "muro" if is_known => Memory::Bones,
+        "knock" if is_me => Memory::YourKnock,
+        "knock" if is_known => Memory::Knocked,
         _ => return None,
     };
     let (who, what) = match memory {

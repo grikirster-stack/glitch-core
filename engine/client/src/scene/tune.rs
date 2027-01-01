@@ -3,14 +3,16 @@
 //! звучит изредка, уступает всему важному, и пока поют чьё-то имя, оно светится. Песня у каждого экрана своя: мира она не
 //! трогает и по сети не ходит.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::Scene;
+use crate::text;
 use mur_glitch_core::{
     body::center,
     canvas::{Canvas, Rect},
+    catalog::Rgba,
     cradle::art::draw_note,
-    echo::{horizon::Lit, song::step_of},
+    echo::{horizon::Lit, song::step_of, tone},
     math::Vec2,
     sound::{
         mixer::HEARING,
@@ -40,6 +42,10 @@ const CROWN: f64 = -38.;
 const LOOK: f64 = 0.5;
 /// За столько секунд гаснет место на горизонте, чьё имя спели, и тает его нотка.
 const GLOWS: f64 = 1.5;
+/// Ник того, кого поют без него самого, столько секунд поднимается у таблички соседа и на столько точек.
+const FLOATS: f64 = 2.4;
+const RISES: (f64, f64) = (-4., -24.);
+const PLATE: f64 = 0.45;
 
 /// Что сказать оркестру.
 #[derive(Clone, Debug, PartialEq)]
@@ -80,8 +86,10 @@ pub(super) struct Music {
     knocks: bool,
     /// Чьи места на горизонте светятся и насколько: последние слоги по порядку.
     glow: Vec<Lit>,
-    /// Круги в новом мире: где они, каким голосом поют и сколько секунд расходятся.
+    /// Круги в новом мире и в песне мира: где они, каким голосом поют и сколько секунд расходятся.
     rings: Vec<(Vec2, u8, f64)>,
+    /// Кого поют, пока его самого в мире нет: ник, первый голос и сколько секунд он уже виден.
+    absent: Option<(String, u8, f64)>,
     /// Чей слог спели последним, который он и насколько ещё звучит.
     last: Option<(Sung, usize, f64)>,
 }
@@ -101,6 +109,7 @@ impl Music {
             knocks: false,
             glow: Vec::new(),
             rings: Vec::new(),
+            absent: None,
             last: None,
         }
     }
@@ -195,6 +204,10 @@ impl Scene {
         music.last.take_if(|(.., left)| *left <= 0.);
         music.rings.iter_mut().for_each(|(.., age)| *age += dt);
         music.rings.retain(|&(.., age)| age < CUBE_RING);
+        if let Some((.., age)) = &mut music.absent {
+            *age += dt;
+        }
+        music.absent.take_if(|(.., age)| *age >= FLOATS);
         // Песня уже звучит — заглавию хватит и её.
         if std::mem::take(&mut self.music.knocks) && is_on && self.music.song.is_none() {
             let notes = motif(self.world.tune_mood());
@@ -319,7 +332,8 @@ impl Scene {
     }
 
     /// Кого поют, тот отзывается: место на горизонте светится, колокольчик качается, а в новом мире круги расходятся от кубика
-    /// на островке и от того из семёрки, кто поёт этим голосом.
+    /// на островке и от того из семёрки, кто поёт этим голосом. В песне мира нотка светится над самим котиком, а ушёл он — у
+    /// таблички соседа, и там же всплывает его ник.
     fn answer_song(&mut self, who: Sung, syllable: usize, voice: u8) {
         self.music.last = Some((who, syllable, 1.));
         match who {
@@ -340,15 +354,49 @@ impl Scene {
                 let places = cube.into_iter().chain(seat);
                 self.music.rings.extend(places.map(|at| (at, voice, 0.)));
             }
+            Sung::World(_) | Sung::Keeper | Sung::Cat(_) => {
+                let above = self.world.sung_above(who);
+                self.music.rings.extend(above.map(|at| (at, voice, 0.)));
+                if let Sung::Cat(uid) = who {
+                    let is_absent = syllable == 0 && self.world.seat_of(uid).is_none();
+                    let nick = self.sung_nick(uid).filter(|_| is_absent);
+                    self.music.absent = nick.map(|nick| (nick, voice, 0.));
+                }
+            }
         }
     }
 
-    /// Круги от тех, кого поют в новом мире.
+    /// Ник котика, которого поёт этот мир.
+    pub(super) fn sung_nick(&self, uid: i64) -> Option<String> {
+        let mut guests = self.world.sung_guests();
+        guests.find_map(|(known, nick)| (known == uid).then(|| nick.to_owned()))
+    }
+
+    /// Круги от тех, кого поют в новом мире и в песне мира.
     pub(super) fn draw_sung(&self, sketch: &mut Canvas, frame: Rect) {
         for &(at, voice, age) in &self.music.rings {
             if frame.grow(40.).contains(at.x, at.y) {
                 draw_note(sketch, at, voice, age);
             }
+        }
+        let Some((nick, voice, age)) = &self.music.absent else {
+            return;
+        };
+        let Some(sign) = self.world.sung_above(Sung::World(0)) else {
+            return;
+        };
+        if frame.grow(40.).contains(sign.x, sign.y) {
+            let share = age / FLOATS;
+            let light = 1. - share * share;
+            // Слева стоит сам сосед со своим именем, поэтому ник растёт вправо.
+            let top = (RISES.0 + (RISES.1 - RISES.0) * share).round() as i32;
+            let (left, wide) = (-4, text::width(nick, 1));
+            sketch.move_to(sign.rounded());
+            let plate = Rect::new((left - 2) as f32, (top - 2) as f32, (wide + 3) as f32, 11.);
+            sketch.rect(plate, Rgba::rgb(0., 0., 0.).alpha(PLATE * light));
+            let ink = tone(*voice).lightened(0.5).alpha(light);
+            text::write(sketch, (left, top), nick, ink);
+            sketch.move_to(Vec2::default());
         }
     }
 }

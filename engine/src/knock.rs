@@ -105,9 +105,9 @@ fn vowel(letter: char) -> Option<usize> {
     })
 }
 
-/// Как мир поёт своё имя: слог — удар, гласная — нота, а последний слог длинный, как в позывном. Одинаковые гласные подряд
-/// поднимаются. «Мурград» — «соль, до»: этим кончается и стук «соль, соль, до».
-pub fn name_song(name: &str) -> Vec<Hit> {
+/// Ноты имени, которое дали не слогами: «Мурграда», «Пончика» и любого ника. Слог — нота, её выбирает гласная, а одинаковые
+/// гласные подряд поднимаются. «Мурград» — «соль, до»: этим кончается и стук «соль, соль, до».
+pub fn name_notes(name: &str) -> Vec<u8> {
     let name = name.to_lowercase();
     let (mut last, mut voices) = (None, Vec::new());
     for own in name.chars().filter_map(vowel).take(SUNG) {
@@ -118,9 +118,16 @@ pub fn name_song(name: &str) -> Vec<Hit> {
     if voices.is_empty() {
         voices = vec![3, 0];
     }
-    let end = voices.len() - 1;
-    let hits = voices.into_iter().enumerate().map(|(i, voice)| Hit {
-        note: SCALE[SINGS[voice]],
+    let notes = voices.into_iter().map(|voice| SCALE[SINGS[voice]]);
+    notes.collect()
+}
+
+/// Как мир поёт своё имя: слог — удар, а последний длинный, как в позывном.
+pub fn name_song(name: &str) -> Vec<Hit> {
+    let notes = name_notes(name);
+    let end = notes.len() - 1;
+    let hits = notes.into_iter().enumerate().map(|(i, note)| Hit {
+        note,
         ..hit(CALL[1].at * i as f64, i == end)
     });
     hits.collect()

@@ -14,8 +14,10 @@ use mur_glitch_core::{
     afar::Temper,
     body::cell_of,
     echo::song::{Shape, Song as Names, SCALE},
+    godot::Variant,
     night::Shadow,
     sound::tune::Voice,
+    world::{Player, WorldFile},
     worldgen::Cell,
 };
 
@@ -39,6 +41,60 @@ fn yard(name: &str) -> Trip {
     let mut trip = starry_yard(name, Device::Keys, 3, None);
     trip.scene().cues.clear();
     trip
+}
+
+/// Мурград, который уже спел своё имя этим гостям.
+pub(in crate::scene) fn sung_world(player: Player, guests: &[(i64, &str)]) -> GameWorld {
+    let pack = include_str!("../../../../../worlds/murgrad.json");
+    let world = WorldFile::read(pack).unwrap().found(31337, player);
+    let known = guests.iter().map(|&(uid, nick)| {
+        let known = [Variant::Int(uid), Variant::Int(3), nick.into()];
+        known.into_iter().collect::<Variant>()
+    });
+    let mut data = world.save();
+    let known: Variant = known.collect();
+    data.get_mut("game").unwrap().set("named", known);
+    let save = mur_glitch_core::legacy_save::LegacySave { data };
+    let mut world = GameWorld::open(save, player).unwrap();
+    world.clock.time = 0.3;
+    world
+}
+
+/// «Наш мир» сперва поёт себя и соседа, потом — всех, кто стучал у таблички. Котик тут — нотка светится над ним самим, ушёл — у
+/// таблички всплывает его ник.
+#[test]
+fn the_world_sings_those_who_knocked() {
+    let mut trip = Trip::new("tune-world", Device::Keys);
+    let player = worlds::player(&trip.app.profile, Device::Keys);
+    trip.app
+        .start_world(sung_world(player, &[(77, "Пушок")]), None);
+    let scene = trip.scene();
+    let me = scene.world.uid_of(0);
+    let world = sung_world(player, &[(77, "Пушок"), (me, "Мурзик")]);
+    trip.app.start_world(world, None);
+    let scene = trip.scene();
+    assert_eq!(songs(&hear(scene, HELLO + 1.)), 1);
+    let who = &scene.music.song.as_ref().unwrap().who;
+    let who: Vec<Sung> = who.iter().map(|(who, _)| *who).collect();
+    assert_eq!(
+        who,
+        [Sung::World(0), Sung::Keeper, Sung::Cat(77), Sung::Cat(me)]
+    );
+
+    let (mut nicks, mut own, mut sketch) = (Vec::new(), 0, Canvas::default());
+    while scene.music.song.is_some() {
+        hear(scene, TICK);
+        nicks.extend(scene.music.absent.iter().map(|(nick, ..)| nick.clone()));
+        let hero = scene.world.hero.position;
+        let is_mine = |ring: &&(Vec2, u8, f64)| ring.0.distance_to(hero) < 40.;
+        own += scene.music.rings.iter().filter(is_mine).count();
+        if scene.music.absent.is_some() {
+            scene.draw_sung(&mut sketch, Rect::new(-1e5, -1e5, 2e5, 2e5));
+        }
+    }
+    nicks.dedup();
+    assert_eq!(nicks, ["Пушок"], "сам котик своего ника не видит");
+    assert!(own > 20 && !sketch.list.is_empty());
 }
 
 fn cue(sound: Sound, pitch: std::ops::RangeInclusive<f64>) -> Cue {
@@ -255,4 +311,47 @@ fn the_song_knows_the_hour_and_the_land() {
             .count()
     };
     assert!(purrs(day) == 0 && purrs(night) > 5);
+}
+
+/// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_the_world_song -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_the_world_song() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    for (name, home) in [("phone", Device::Touch), ("desk", Device::Keys)] {
+        let mut trip = Trip::new(&format!("world-song-{name}"), home);
+        let player = worlds::player(&trip.app.profile, home);
+        let guests = [(77, "Пушок"), (78, "Кира"), (79, "Тим"), (0, "Мурзик")];
+        trip.app.start_world(sung_world(player, &guests), None);
+        let scene = trip.scene();
+        let sign = scene.world.sung_above(Sung::World(0)).unwrap();
+        scene.world.hero.teleport(sign.offset(56., 0.));
+        scene.world.clock.time = 0.3;
+        trip.live(0.5);
+        let mut number = 0;
+        let mut keep = |trip: &mut Trip, label: &str| {
+            let (wide, tall) = trip.app.frame.size;
+            let mut dots = vec![0u32; (wide * tall) as usize];
+            trip.app.render(&mut dots);
+            let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+            let file = format!("{name}_{number:02}_{label}-{wide}x{tall}.bgra");
+            number += 1;
+            std::fs::write(folder.join(file), bytes).unwrap();
+        };
+        trip.scene().open_tale();
+        keep(&mut trip, "tale");
+        trip.scene().open_score();
+        keep(&mut trip, "score");
+        trip.scene().close_window();
+        for (hour, label) in [(0.3, "day"), (0.8, "night")] {
+            trip.scene().world.clock.time = hour;
+            trip.scene().sing_now(0);
+            while trip.scene().music.song.is_some() {
+                trip.live(0.4);
+                if !trip.scene().music.rings.is_empty() {
+                    keep(&mut trip, label);
+                }
+            }
+        }
+    }
 }

@@ -4,10 +4,12 @@
 
 use super::GameWorld;
 use crate::{
+    body::center,
     echo::song::{Shape, Song},
     math::Vec2,
     sound::tune::{Mood, Name},
     terrain::Biome,
+    worldgen::Cell,
 };
 use alloc::vec::Vec;
 
@@ -15,6 +17,10 @@ use alloc::vec::Vec;
 const NEAR: f64 = 420.0;
 /// Во сколько раз ночная песня медленнее дневной.
 const SLEEPY: f64 = 1.16;
+
+/// Где светится нотка имени: на столько точек выше лапок, а у таблички — правее и выше, чтобы сосед её не закрывал.
+const CROWN: f64 = -30.0;
+const SIGN: (f64, f64) = (20.0, -16.0);
 
 /// Кого поют. По этому экран знает, что засветить.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,14 +31,21 @@ pub enum Sung {
     Isle(usize),
     /// Друг со звезды: его колокольчик висит на Большом дереве.
     Star(usize),
+    /// Мир, у которого уже есть имя: которые это два-три слога.
+    World(usize),
+    /// Сосед, который его держит.
+    Keeper,
+    /// Котик с этим номером профиля: он постучал, и мир запомнил его ник.
+    Cat(i64),
 }
 
 /// Имена одной песни по порядку.
 pub type Choir = Vec<(Sung, Name)>;
 
 impl GameWorld {
-    /// Песни этого края: о местах за озером и о звёздах, а в новом мире — обо всём, что стоит на островках. `own` — роща
-    /// гостя, если своей у этого мира нет. Пусто — петь тут не о ком, и мир молчит.
+    /// Песни этого края: о местах за озером и о звёздах, а в новом мире — обо всём, что стоит на островках. Мир, у которого
+    /// есть имя и сосед, сперва поёт своё. `own` — роща гостя, если своей у этого мира нет. Пусто — петь тут не о ком, и мир
+    /// молчит.
     pub fn songbook(&self, own: Option<&Song>) -> Vec<Choir> {
         let book = if let Some(cradle) = &self.cradle {
             let isles = cradle.places().iter().enumerate();
@@ -40,12 +53,48 @@ impl GameWorld {
                 let name = Name::sung(&place.notes)?;
                 Some((Sung::Isle(i), name))
             });
-            [isles.collect(), Vec::new()]
+            [isles.collect(), Vec::new(), Vec::new()]
         } else {
             let places = self.far_grove().or(own).map(far_choir);
-            [places.unwrap_or_default(), self.star_choir()]
+            let places = places.unwrap_or_default();
+            [self.world_choir(), places, self.star_choir()]
         };
         book.into_iter().filter(|choir| !choir.is_empty()).collect()
+    }
+
+    /// Песня мира, у которого уже есть имя: он сам, сосед и все, кто стучал у таблички ([`super::knock`]). Новый гость
+    /// постучал — и в ней стало одним именем больше.
+    fn world_choir(&self) -> Choir {
+        let Some(charter) = self.charter().filter(|_| self.sings_name()) else {
+            return Vec::new();
+        };
+        let title = Name::called(self.host_title().unwrap_or_default());
+        let title = title.into_iter().enumerate();
+        let title = title.map(|(i, name)| (Sung::World(i), name));
+        // Ник бывает и длинным, но на каждого — один такт: имён больше, чем места.
+        let first = |who: Sung, nick: &str| Some((who, Name::called(nick).into_iter().next()?));
+        let cats = self.sung_guests();
+        let cats = cats.filter_map(|(uid, nick)| first(Sung::Cat(uid), nick));
+        let keeper = first(Sung::Keeper, &charter.name);
+        title.chain(keeper).chain(cats).collect()
+    }
+
+    /// Где светится нотка, когда это имя поют в песне мира: над соседом и над котиком, который сейчас здесь, а за остальных и за
+    /// сам мир — у таблички. `None` — у этого имени свой свет.
+    pub fn sung_above(&self, who: Sung) -> Option<Vec2> {
+        let sign = || {
+            let Cell { x, y } = self.keeper_cell()?;
+            Some(center((x, y)).offset(SIGN.0, SIGN.1))
+        };
+        match who {
+            Sung::World(_) => sign(),
+            Sung::Keeper => Some(self.keeper_stance()?.at.offset(0.0, CROWN)),
+            Sung::Cat(uid) => match self.seat_of(uid) {
+                Some(seat) => Some(self.cat(seat).position.offset(0.0, CROWN)),
+                None => sign(),
+            },
+            _ => None,
+        }
     }
 
     /// Друзья со звёзд. Дома поют тех, чей колокольчик на дереве, а на самой звезде первым — того, кто на ней живёт. Пока с
