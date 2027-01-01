@@ -19,6 +19,8 @@ pub const LIFE: i64 = 9;
 /// Между подарками не меньше стольких секунд игры в этом мире.
 const GAP: f64 = 600.0;
 const CARDS: usize = 3;
+/// До этого часа тот, кому рассвет принёс подарок, его ещё выбирает: окно закрыло ему весь мир.
+const PICKS: f64 = 0.15;
 
 /// Подарки котика в этом мире.
 #[derive(Clone, Debug, PartialEq, State)]
@@ -155,6 +157,16 @@ impl GameWorld {
     /// выключить.
     pub fn has_gifts(&self) -> bool {
         !self.is_workshop() && !self.is_story() && self.rules.gifts
+    }
+
+    /// Выбирает ли этот котик подарок рассвета. Отложил на потом — сколько-то ждём, а дальше он уже гуляет.
+    pub(super) fn is_picking_gift(&self, who: usize) -> bool {
+        let gifts = if who == self.seated() {
+            &self.gifts
+        } else {
+            &self.mates[who].gifts
+        };
+        gifts.waits && self.clock.time < PICKS
     }
 
     /// Карточки подарка, по порядку. Их задают сид края и то, что уже на котике: перезагрузка

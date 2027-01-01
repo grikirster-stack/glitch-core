@@ -58,7 +58,7 @@ impl Probe {
                     self.lookup = None;
                     self.age = 0;
                 }
-                None if self.age < 6 * SECOND => return,
+                None if self.age < 10 * SECOND => return,
                 _ => {
                     self.answer = Answer::NoAddress;
                     return;

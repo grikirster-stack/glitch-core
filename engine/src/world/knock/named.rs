@@ -32,6 +32,8 @@ struct Guest {
     song: bool,
     /// Сколько вечеров его уже звали словами.
     calls: i64,
+    /// В какой день сосед в последний раз ему что-нибудь рассказывал. В файл это не идёт: мир открыли — расскажет снова.
+    day: i64,
 }
 
 /// Кто из гостей уже знаком с этим миром.
@@ -57,6 +59,7 @@ impl Named {
                 tale: known & 1 != 0,
                 song: known & 2 != 0,
                 calls: (known >> 2).clamp(0, CALLS),
+                day: 0,
             })
         };
         let guests = game.list(Self::FIELD).iter().filter_map(guest);
@@ -129,9 +132,27 @@ impl GameWorld {
         let guest = self.knock.named.guest(uid);
         self.knock.named.remember(Guest {
             tale: true,
+            day: self.clock.day,
             ..guest
         });
         !guest.tale
+    }
+
+    /// Старый ли это знакомый и рассказывали ли ему сегодня, что тут было.
+    pub(in crate::world) fn hears_memories(&self, uid: i64, today: i64) -> bool {
+        let guest = self.knock.named.guest(uid);
+        guest.tale && guest.day != today
+    }
+
+    /// Рассказали — до завтра сосед ему ничего не вспоминает.
+    pub(in crate::world) fn hear_memories(&mut self, uid: i64, today: i64) {
+        let guest = self.knock.named.guest(uid);
+        if guest.tale {
+            self.knock.named.remember(Guest {
+                day: today,
+                ..guest
+            });
+        }
     }
 
     /// Темнеет: имя поют один раз за вечер, и слышно его всем. Кто ещё не знаком с миром, тому подскажут и словами, но не больше

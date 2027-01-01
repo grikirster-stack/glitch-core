@@ -3,23 +3,31 @@
 //! показывает: первую — лапой по земле, а под последнюю мир тихонько поёт своё имя. Ушёл по делам — ради гостя вернётся.
 //!
 //! Кому уже рассказал, тому не повторяет. Вечером он зовёт постучать там, где светится земля ([`super::super::knock`]), днём —
-//! прийти вечером, а когда мир ответил, напоминает: в твоём мире тоже стучат.
+//! прийти вечером, а когда мир ответил, напоминает: в твоём мире тоже стучат. Старому знакомому он раз в день вспоминает, что
+//! [тут было](super::memory).
 
-use super::{Charter, Duty, Keeper, Post};
+use super::{
+    memory::{memories, Memory, When},
+    words::Line,
+    Charter, Duty, Keeper, Post,
+};
 use crate::{
+    body::TILE,
     catalog::Tile,
     knock::{Caller, Chime, Hit, CALL},
     math::Vec2,
     state::State,
     world::{knock::AT_HOME, GameWorld, Memo, StoryStep, STEP},
 };
-use alloc::{vec, vec::Vec};
+use alloc::{string::String, vec, vec::Vec};
 
 /// Ближе стольких точек к табличке котик — гость, а дальше стольких рассказа уже не слышно.
 const BESIDE: f64 = 144.0;
 const LEAVES: f64 = 320.0;
 /// Кто пробегает мимо, того не задерживают: начинает он, когда гость постоял рядом столько секунд.
 const LINGERS: f64 = 1.5;
+/// А старому знакомому вспоминает, что тут было, когда тот посидит рядом столько секунд.
+const SITS: f64 = 4.0;
 /// Столько секунд он молчит между строчками.
 const PAUSE: f64 = 0.35;
 
@@ -27,6 +35,7 @@ const INVITES: &str = "Постучи там, где светится земля
 const WAITS: &str = "Приходи сюда вечером: земля засветится, и тебе тоже отзовутся!";
 const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе тут рады.";
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
+const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
 
 /// Что он сейчас вспоминает.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -39,10 +48,20 @@ pub enum Part {
     /// Мир ответил гостю.
     Glad,
     Home,
+    /// Новенькому: [первые ночи](super::super::guests) его не замечают.
+    Watches,
+    /// Что тут было и как давно.
+    Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 4] = [Self::Invites, Self::Waits, Self::Glad, Self::Home];
+    pub const AFTER: [Self; 5] = [
+        Self::Invites,
+        Self::Waits,
+        Self::Glad,
+        Self::Home,
+        Self::Watches,
+    ];
 
     pub fn words(self, charter: &Charter) -> &str {
         match self {
@@ -51,6 +70,8 @@ impl Part {
             Self::Waits => WAITS,
             Self::Glad => GLAD,
             Self::Home => HOME,
+            Self::Watches => WATCHES,
+            Self::Memory(memory, _) => memory.words(),
         }
     }
 
@@ -68,15 +89,34 @@ impl Part {
     }
 }
 
+/// Строчка и кого с чем в ней назвать.
+#[derive(Clone, Debug, PartialEq, State)]
+pub(super) struct Saying {
+    pub part: Part,
+    pub nick: String,
+    pub thing: String,
+}
+
+impl Saying {
+    pub(super) fn of(part: Part) -> Self {
+        Self {
+            part,
+            nick: String::new(),
+            thing: String::new(),
+        }
+    }
+}
+
 /// Рассказ, пока он идёт.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub(super) struct Recall {
     /// Что ещё осталось сказать.
-    script: Vec<Part>,
+    script: Vec<Saying>,
     /// Сколько ещё молчать перед следующей строчкой.
     pause: f64,
-    /// Сколько секунд он нужен гостю у таблички.
+    /// Сколько секунд он нужен гостю у таблички и сколько рядом сидит старый знакомый.
     near: f64,
+    sits: f64,
 }
 
 impl Recall {
@@ -86,6 +126,11 @@ impl Recall {
 }
 
 impl Keeper {
+    /// Рассказывает ли он что-нибудь сейчас.
+    pub(super) fn is_telling(&self) -> bool {
+        self.voice.left > 0.0 && self.voice.recalls()
+    }
+
     /// Гость у таблички, а сосед ушёл: он бросает дело на полпути и идёт домой. Что было в сумке, ляжет в сундук.
     pub(super) fn hurry_home(&mut self) {
         self.duty = Duty::Returns;
@@ -104,33 +149,69 @@ impl GameWorld {
         (0..self.players()).filter(is_here).collect()
     }
 
-    /// Нужен ли сосед у таблички: гость ждёт его рассказа, а вечером собирается постучать. Рядом тень — не до того.
+    /// Нужен ли сосед у таблички: новый гость ждёт рассказа, вечером собирается постучать, а старый знакомый присел рядом. Возле
+    /// гостя тень или перед ним окно с подарком рассвета — не до того.
     pub(super) fn mind_guests(&mut self, keeper: &mut Keeper, post: &Post) -> bool {
         let guests = if self.sings_name() {
             self.guests_of(post, BESIDE)
         } else {
             Vec::new()
         };
+        let is_calm =
+            |who: usize| !self.is_foe_by(self.cat(who).position) && !self.is_picking_gift(who);
         let is_lit = !guests.is_empty() && self.name_spot_by(post.cell).is_some();
-        let waits = guests.into_iter().any(|who| {
+        let waits = guests.iter().any(|&who| {
             let uid = self.uid_of(who);
             let is_new = !self.knows_tale(uid) || is_lit && !self.heard_name(uid);
-            is_new && !self.is_foe_by(self.cat(who).position)
+            is_new && is_calm(who)
         });
-        keeper.recall.near = if waits {
-            keeper.recall.near + STEP
-        } else {
-            0.0
+        let today = self.clock.day;
+        let is_friend = |who| self.hears_memories(self.uid_of(who), today) && is_calm(who);
+        let has_friend = guests.into_iter().any(is_friend) && !waits && !keeper.recall.is_on();
+        let recall = &mut keeper.recall;
+        recall.near = if waits { recall.near + STEP } else { 0.0 };
+        recall.sits = if has_friend { recall.sits + STEP } else { 0.0 };
+        if recall.sits >= SITS {
+            recall.sits = 0.0;
+            recall.script = self.memories_for(post);
+        }
+        keeper.recall.near >= LINGERS || keeper.recall.is_on()
+    }
+
+    /// Что сосед вспомнит старому знакомому и всем, кто рядом: до завтра им этих историй не повторяют.
+    fn memories_for(&mut self, post: &Post) -> Vec<Saying> {
+        let beside = |name: &str| {
+            let builds = post.town.builds.list.iter().zip(&post.town.stood);
+            let mut stood = builds.filter(|(build, _)| build.name == name);
+            let area = stood.find_map(|(_, &stood)| stood)?;
+            let is_left = area.x + area.w / 2 < post.cell.x;
+            Some(if is_left {
+                Memory::BuiltLeft
+            } else {
+                Memory::BuiltRight
+            })
         };
-        keeper.recall.near >= LINGERS
+        let today = self.clock.day;
+        let listeners = self.guests_of(post, LEAVES);
+        let nicks = listeners.iter().map(|&who| self.nick_of(who));
+        let nicks: Vec<&str> = nicks.collect();
+        let told = memories(self.chronicle.past(), today, &nicks, beside);
+        for who in listeners {
+            self.hear_memories(self.uid_of(who), today);
+        }
+        told
     }
 
     /// Шаг рассказа, `waits` — у таблички ждут. `true` — сосед занят гостем: не строит и не здоровается.
     pub(super) fn recall(&mut self, keeper: &mut Keeper, post: &Post, waits: bool) -> bool {
         let speaks = keeper.voice.left > 0.0;
+        let tells = keeper.is_telling();
+        if tells {
+            self.face_listener(keeper, post);
+        }
         if !keeper.recall.is_on() {
             if speaks || !waits {
-                return speaks && keeper.voice.recalls();
+                return tells;
             }
             let is_new = |&who: &usize| !self.knows_tale(self.uid_of(who));
             let Some(who) = self.guests_of(post, BESIDE).into_iter().find(is_new) else {
@@ -152,19 +233,39 @@ impl GameWorld {
         keeper.recall.pause -= STEP;
         if keeper.recall.pause <= 0.0 {
             keeper.recall.pause = PAUSE;
-            let part = keeper.recall.script.remove(0);
-            self.keeper_recalls(keeper, post, part);
+            let saying = keeper.recall.script.remove(0);
+            let part = saying.part;
+            self.keeper_recalls(keeper, post, saying);
             self.show_part(keeper, post, part);
         }
         true
     }
 
-    /// Весь рассказ, а в конце — что делать дальше. Кому мир уже отвечал, того стучать не зовут.
-    fn tale_for_guests(&self, post: &Post) -> Vec<Part> {
-        let guests = self.guests_of(post, LEAVES).into_iter();
-        let is_answered = guests
-            .map(|who| self.uid_of(who))
-            .all(|uid| self.heard_name(uid));
+    /// Пока он рассказывает, он смотрит на ближнего гостя, а вспомнил о постройке — в её сторону.
+    fn face_listener(&self, keeper: &mut Keeper, post: &Post) {
+        let here = self.keeper_place(keeper, post);
+        let right = match keeper.voice.line {
+            Line::Recalls(Part::Memory(Memory::BuiltLeft, _)) => -TILE,
+            Line::Recalls(Part::Memory(Memory::BuiltRight, _)) => TILE,
+            _ => self.seen_by_keeper(here).map_or(0.0, |who| {
+                let cat = self.cat(who);
+                cat.position.x() - here.x()
+            }),
+        };
+        if right.abs() > 0.25 * TILE {
+            keeper.facing = if right > 0.0 { 1 } else { -1 };
+        }
+    }
+
+    /// Весь рассказ, а в конце — что делать дальше. Кому мир уже отвечал, того стучать не зовут. Новенького сосед ещё и
+    /// успокоит: стемнело — раньше всего остального, а днём — когда позовёт прийти вечером. Рядом кто-то, кого тени замечают, —
+    /// об этом ни слова.
+    fn tale_for_guests(&self, post: &Post) -> Vec<Saying> {
+        let guests = self.guests_of(post, LEAVES);
+        let is_answered = guests.iter().all(|&who| self.heard_name(self.uid_of(who)));
+        let are_new = guests.iter().all(|&who| !self.is_local(who));
+        let is_dark = self.clock.is_dusk() || self.clock.is_night();
+        let calms = |is_time: bool| (are_new && is_time).then_some(Part::Watches);
         let last = if is_answered {
             Part::Home
         } else if self.name_spot_by(post.cell).is_some() {
@@ -172,8 +273,10 @@ impl GameWorld {
         } else {
             Part::Waits
         };
-        let lines = 0..post.charter.tale().len();
-        lines.map(Part::Tale).chain([last]).collect()
+        let lines = (0..post.charter.tale().len()).map(Part::Tale);
+        let parts = calms(is_dark).into_iter().chain(lines);
+        let parts = parts.chain([last]).chain(calms(!is_dark));
+        parts.map(Saying::of).collect()
     }
 
     /// Строчку он и показывает: стук — лапой, имя — поёт земля под ним. Дошёл до имени — гости рассказ знают. А вспомнил о доме
@@ -223,7 +326,7 @@ impl GameWorld {
             let is_home = matches!(keeper.duty, Duty::Home | Duty::Waits);
             if is_home {
                 keeper.voice.left = 0.0;
-                keeper.recall.script = vec![Part::Glad, Part::Home];
+                keeper.recall.script = vec![Saying::of(Part::Glad), Saying::of(Part::Home)];
                 keeper.recall.pause = PAUSE;
             }
             is_home

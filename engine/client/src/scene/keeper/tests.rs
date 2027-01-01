@@ -22,7 +22,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Chronicle, GameWorld, KeeperDuty, KeeperPart, KeeperPlan, WorldFile,
+        Chronicle, GameWorld, KeeperDuty, KeeperMemory, KeeperPart, KeeperPlan, KeeperWhen,
+        WorldFile,
     },
     worldgen::Cell,
 };
@@ -449,8 +450,70 @@ fn frames_of_the_named_world() {
                 live(&mut scene, 1.5);
                 keep(&mut scene, &format!("{title}_glad"));
             }
+            // Назавтра сосед вспоминает, что тут было.
+            let day = scene.world.clock.day + 1;
+            (scene.world.clock.day, scene.world.clock.time) = (day, 0.3);
+            let chronicle = &mut scene.world.chronicle;
+            chronicle.meet(day - 1, "Пушок");
+            chronicle.meet(day - 1, "Кира");
+            chronicle.note(day - 1, ["lib", "Ёлка с огнями", ""], 1);
+            scene.world.hero.teleport(center((x + 3, y)));
+            for shot in 0..20 {
+                live(&mut scene, 1.25);
+                if shot % 2 == 1 {
+                    keep(&mut scene, &format!("{title}_memory"));
+                }
+            }
+            // А новенькому в сумерках обещает присмотреть за ним.
+            let world = WorldFile::read(pack).unwrap().found(31337, player());
+            let mut scene = show(world);
+            scene.fit(screen.frame(), home);
+            scene.world.sower.nick = "Мурзик".into();
+            scene.world.hero.quiet = 2;
+            scene.world.clock.time = mur_glitch_core::catalog::balance::DUSK_START;
+            live(&mut scene, 0.1);
+            scene.world.hero.teleport(center((x - 3, y)));
+            for shot in 0..16 {
+                live(&mut scene, 1.25);
+                if shot % 2 == 1 {
+                    keep(&mut scene, &format!("{title}_dusk"));
+                }
+            }
         }
     }
+}
+
+/// Всё, что он вспоминает старому знакомому, есть на каждом языке, и места для ника, дня и рекорда в строчке целы.
+#[test]
+fn he_remembers_in_the_players_language() {
+    let stories = KeeperMemory::ALL.map(KeeperMemory::words);
+    let days = KeeperWhen::ALL.map(KeeperWhen::word);
+    for code in LANGUAGES {
+        let lang = Lang::from_code(code);
+        for words in stories.into_iter().chain(days) {
+            let shown = lang.text(words);
+            assert!(!is_russian(shown), "{code}: {words}");
+            for mark in ["{when}", "{nick}", "{thing}", "{count}"] {
+                let has = |line: &str| line.matches(mark).count();
+                assert_eq!(has(shown), has(words), "{code}: {shown}");
+            }
+        }
+    }
+
+    // А вот так он вспоминает английскому игроку.
+    let mut scene = show(world(WORLDS[1]));
+    scene.lang = Lang::from_code("en");
+    live(&mut scene, 45.);
+    let day = scene.world.clock.day + 1;
+    (scene.world.clock.day, scene.world.clock.time) = (day, 0.3);
+    scene.world.chronicle.note(day - 1, ["gift", "Tim", ""], 12);
+    let mut heard: Vec<String> = Vec::new();
+    for _ in 0..60 {
+        live(&mut scene, 0.5);
+        heard.extend(scene.resident_speech().map(|(_, speech)| speech.text));
+    }
+    let thanks = "Yesterday, I was given some blocks. Thank you, Tim!";
+    assert!(heard.iter().any(|line| line == thanks), "{heard:?}");
 }
 
 /// Всё, что сосед говорит и что о нём говорят, есть на каждом языке. Ники остаются как есть.
