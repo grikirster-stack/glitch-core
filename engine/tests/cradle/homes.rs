@@ -12,7 +12,7 @@ fn friends(count: usize) -> Vec<Name> {
 }
 
 /// Новый мир, в который прилетел котик со столькими друзьями на Большом дереве.
-fn landed_with(count: usize) -> Trip {
+pub(super) fn landed_with(count: usize) -> Trip {
     landed_from(HOME, count)
 }
 
@@ -28,12 +28,12 @@ fn landed_from(home: i64, count: usize) -> Trip {
 }
 
 impl Trip {
-    fn homes(&self) -> &[Home] {
+    pub(super) fn homes(&self) -> &[Home] {
         self.world.cradle.as_ref().unwrap().homes()
     }
 
     /// Дождаться следующего друга.
-    fn await_friend(&mut self) -> Home {
+    pub(super) fn await_friend(&mut self) -> Home {
         let known = self.homes().len();
         for _ in 0..60 {
             self.live(0.5);
@@ -45,7 +45,7 @@ impl Trip {
     }
 
     /// Поставить все стены дачи, кроме стольких последних.
-    fn wall(&mut self, home: &Home, but: usize) {
+    pub(super) fn wall(&mut self, home: &Home, but: usize) {
         let walls: Vec<Cell> = home.walls().collect();
         for &Cell { x, y } in &walls[but..] {
             self.world.set_tile(x, y, Tile::PLANKS.0);

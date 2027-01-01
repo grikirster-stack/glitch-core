@@ -103,6 +103,7 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::CradleVisit => "прилетел в новый мир котёнка",
         StoryStep::CradleName => "дал имя месту в новом мире",
         StoryStep::CradleHome => "построил другу со звезды дачу в новом мире",
+        StoryStep::CradleEvening => "увидел первый вечер нового мира",
     }
 }
 

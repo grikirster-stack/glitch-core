@@ -15,7 +15,7 @@ use mur_glitch_core::{
         toy, voice,
     },
     math::Vec2,
-    world::{Cradle, Deed, Host},
+    world::{Cradle, CradleHour, Deed, Host},
 };
 
 /// Ближе стольких точек видно, как его зовут.
@@ -66,25 +66,61 @@ impl Scene {
         self.world.bag.count_of(toy(seat.into())) == 0
     }
 
+    /// Как он сейчас стоит и сколько секунд говорит.
+    fn host_figure(&self, cradle: &Cradle, who: Host, at: Vec2) -> (Figure, Option<f64>) {
+        let speech = cradle.speech().filter(|(other, _)| *other == who);
+        let age = speech.map(|(_, speech)| speech.age);
+        // Котёнок подпевает музыке.
+        let sings = who == Host::Kitten && !self.less_glitch && self.music.voice().1 > 0.5;
+        let show = Figure {
+            facing: if self.world.hero.position.x >= at.x {
+                1
+            } else {
+                -1
+            },
+            speaks: sings || age.is_some_and(|age| age < 1.6),
+            time: cradle.time,
+            is_calm: self.less_glitch,
+        };
+        (show, age)
+    }
+
+    /// Вечером цветок, котёнок, огоньки семёрки и дачи светятся: темнота их не гасит.
+    pub(super) fn draw_cradle_lights(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some(cradle) = self.cradle().filter(|cradle| cradle.is_dark()) else {
+            return;
+        };
+        for (who, at) in self.hosts_in(frame, AROUND) {
+            let (show, _) = self.host_figure(cradle, who, at);
+            sketch.move_to(at);
+            match who {
+                Host::Seat(seat) if self.holds_gift(seat) => {}
+                Host::Seat(seat) => art::draw_member_light(sketch, seat.into(), show),
+                _ => art::draw_kitten(sketch, show),
+            }
+        }
+        self.draw_flower(sketch, cradle, frame);
+        self.draw_lit_homes(sketch, cradle, frame);
+        sketch.move_to(Vec2::default());
+    }
+
+    fn draw_flower(&self, sketch: &mut Canvas, cradle: &Cradle, frame: Rect) {
+        let bed = self.world.host_place(Host::Flower);
+        if AROUND.moved(bed).intersects(frame) {
+            sketch.move_to(bed);
+            art::draw_flower(sketch, self.world.echo.song.gift, self.cradle_sings(cradle));
+        }
+    }
+
     /// Поляна: она стоит перед блоками, как жители.
     pub(super) fn draw_cradle(&self, sketch: &mut Canvas, frame: Rect) {
         let Some(cradle) = self.cradle() else {
             return;
         };
-        let (world, is_calm) = (&self.world, self.less_glitch);
+        let world = &self.world;
         let hero = world.hero.position;
-        let speaker = cradle.speech();
         for (who, at) in self.hosts_in(frame, AROUND) {
-            let age = speaker
-                .as_ref()
-                .filter(|(other, _)| *other == who)
-                .map(|(_, speech)| speech.age);
-            let show = Figure {
-                facing: if hero.x >= at.x { 1 } else { -1 },
-                speaks: age.is_some_and(|age| age < 1.6),
-                time: cradle.time,
-                is_calm,
-            };
+            let (show, age) = self.host_figure(cradle, who, at);
             sketch.move_to(at);
             match who {
                 Host::Seat(seat) => {
@@ -97,20 +133,11 @@ impl Scene {
                         folk::draw_name(sketch, &name);
                     }
                 }
-                _ => {
-                    // Котёнок подпевает музыке.
-                    let sings = self.music.voice().1 > 0.5;
-                    let speaks = show.speaks || sings && !is_calm;
-                    art::draw_kitten(sketch, Figure { speaks, ..show });
-                }
+                _ => art::draw_kitten(sketch, show),
             }
         }
         self.draw_settlers(sketch, cradle, frame);
-        let bed = world.host_place(Host::Flower);
-        if AROUND.moved(bed).intersects(frame) {
-            sketch.move_to(bed);
-            art::draw_flower(sketch, world.echo.song.gift, self.cradle_sings(cradle));
-        }
+        self.draw_flower(sketch, cradle, frame);
         sketch.move_to(Vec2::default());
     }
 
@@ -221,7 +248,11 @@ impl Scene {
             return None;
         }
         let words = match self.world.host_at_hand()? {
-            (Host::Flower, _) => "E - послушать",
+            (Host::Flower, _) => match self.cradle().and_then(Cradle::next_hour) {
+                Some(CradleHour::Evening) => "E - спеть на ночь",
+                Some(CradleHour::Morning) => "E - позвать утро",
+                None => "E - послушать",
+            },
             _ if self.world.holds_gift() => "E - познакомиться",
             _ => "E - поговорить",
         };
