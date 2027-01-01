@@ -250,7 +250,9 @@ fn a_rider_takes_everything_along_and_leaves_no_second_backpack() {
         vec![Crossing::Land(traveler.clone().into())],
         &[],
     );
-    assert_eq!(said[0], ["Мура прилетает из края «Мурград»!"]);
+    // Клёпа стоит у лагеря, и про почту Снега ей тоже говорят.
+    let greets = said[0].last().map(String::as_str);
+    assert_eq!(greets, Some("Мура прилетает из края «Мурград»!"));
     assert!(said[1].is_empty(), "{said:?}");
     assert_eq!(bag(&mut snow, MURA, Item::BALL), 7);
     let rocket = snow.voyage.rocket.clone().expect("котолёт сел у лагеря");

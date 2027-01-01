@@ -4,6 +4,7 @@ use mur_glitch_core::{
     campaign::Chapter,
     catalog::{balance::DUSK_START, Item, Machine, Tile},
     inventory::Stack,
+    legacy_save::LegacySave,
     math::Vec2,
     skills::Skills,
     snow_post::{skit, Site, Skit, Voice, WALLS},
@@ -127,6 +128,52 @@ fn the_post_stands_by_the_camp_of_every_snowy_land() {
     let mut godot = GameWorld::new(31337, Biome::Snow, PLAYER);
     godot.bell_only = true;
     assert!(Visit::of(godot).world.post.site.is_none(), "в Godot её нет");
+}
+
+/// Мурград, в котором котолёт готов лететь в Снег, а котик уже нажал красную кнопку.
+fn take_off(seed: i64) -> GameWorld {
+    let home = GameWorld::new(seed, Biome::Meadow, PLAYER);
+    // Поодаль от домиков: E у дверцы достаётся котолёту.
+    let x = home.land.camp.x - 30;
+    let y = i32::from(home.land.surface[x as usize]) - 1;
+    let mut file = home.save();
+    let voyage = file.get_mut("voyage").unwrap();
+    voyage.set("rocket_cell", Cell { x, y });
+    voyage.set("rocket_build", 1.);
+    voyage.set("fuel", 1.);
+    voyage.set("loaded_for", Biome::Snow.id());
+    let mut world = GameWorld::open(LegacySave { data: file }, PLAYER).unwrap();
+    world.clock.time = 0.3;
+    let press = |world: &mut GameWorld| {
+        for touch in [true, false] {
+            world.play(Input {
+                touch,
+                ..Input::default()
+            });
+        }
+    };
+    world.hero.teleport(center((x, y)));
+    press(&mut world);
+    let cabin = world.room().expect("котик в кабине").corner;
+    world.hero.position = cabin.offset(168., -11.);
+    press(&mut world);
+    assert!(world.voyage.countdown.is_some());
+    world
+}
+
+/// Котолёт садится у середины лагеря, и почта встаёт рядом с ним, как в кампании: котик выходит, а его уже зовут к печке.
+#[test]
+fn the_catcopter_lands_beside_the_post() {
+    for seed in [31337, 7, 424_242] {
+        let mut visit = Visit::of(take_off(seed));
+        visit.live(17.);
+        let (site, camp) = (visit.site(), visit.world.land.camp);
+        let rocket = visit.world.voyage.rocket.as_ref().unwrap();
+        assert_eq!(site.corner.x, camp.x + 4, "{seed}");
+        assert!(rocket.cell.x + 2 < site.corner.x, "{seed}: не заслоняет");
+        let is_told = |line: &String| line.contains("почта Снега");
+        assert!(visit.said.iter().any(is_told), "{seed}: {:?}", visit.said);
+    }
 }
 
 /// Кто разжёг им печку, того узнают, а с остальными знакомятся. И каждому Ива даёт карту: туман вокруг почты рассеивается.

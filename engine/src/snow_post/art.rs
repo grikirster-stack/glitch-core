@@ -8,6 +8,7 @@ use crate::{
     catalog::Rgba,
     math::{round, sin, Vec2},
     reactions::{draw_face, Face},
+    terrain::Biome,
     worker,
 };
 use core::f64::consts::PI;
@@ -139,7 +140,7 @@ impl Show {
         canvas.aside(seat, |canvas| {
             worker::shadow(canvas);
             canvas.aside(Vec2::new(0.0, -f64::from(round(hop))), |canvas| {
-                let (mood, outfit) = (Mood::default(), Outfit::default());
+                let (mood, outfit) = (Mood::default(), Outfit::of(Biome::Snow));
                 cat::draw_clothed(canvas, look, &pose, &mood, &outfit, (None, None), gesture);
                 if let Some(face) = face {
                     draw_face(canvas, face, &pose, look.fur(), false);
