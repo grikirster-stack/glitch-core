@@ -113,7 +113,7 @@ macro_rules! own {
             cheered: _,
             knock: _,
             aerial: _,
-            post: _,
+            lodge: _,
             afar: _,
             pal: _,
             cradle: _,

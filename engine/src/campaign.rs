@@ -10,7 +10,7 @@ pub mod poke;
 pub mod props;
 pub mod scenery;
 pub mod scope;
-mod sketch;
+pub(crate) mod sketch;
 mod things;
 
 pub use book::{Book, Episode, Spot};
