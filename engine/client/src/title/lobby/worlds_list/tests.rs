@@ -516,15 +516,41 @@ fn a_visited_world_has_a_stamp_on_its_card() {
     };
     assert!(changed(0) > 800 && changed(1) > changed(0));
     assert_eq!([2, 3].map(changed), [0, 0], "там котик ещё не был");
-    for code in crate::title::languages::LANGUAGES {
-        let (_, words) = draw(&lobby, code);
-        let line = words
-            .iter()
-            .find(|line| line.contains('2') && line.contains('4'));
-        let line = line.unwrap_or_else(|| panic!("{code}: {words:?}"));
-        assert!(!crate::title::languages::russian(line), "{code}: {line}");
-        assert!(text::width(line, 1) <= 636, "{code}: {line}");
+    // Космосклон запомнил имя котика — рядом со звёздочкой нотка.
+    assert!(lobby.pass.passport.sing("kosmosklon", day));
+    let (sung, _) = draw(&lobby, "ru");
+    let new: Vec<usize> = (0..sung.len()).filter(|&i| sung[i] != stamped[i]).collect();
+    let (left, right) = (602 - stamp::WIDE, 602 - stamp::WIDE / 2);
+    let is_inside =
+        |&i: &usize| (left..right).contains(&(i as i32 % 640)) && (121..147).contains(&(i / 640));
+    assert!(new.len() > 50 && new.iter().all(is_inside), "{}", new.len());
+
+    // Строка паспорта помещается на каждом языке: штампы собирают, потом — ноты, и вот поют все.
+    let mut said = Vec::new();
+    for step in 0..3 {
+        for world in ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"] {
+            let passport = &mut lobby.pass.passport;
+            match step {
+                0 => false,
+                1 => passport.stamp(world, day),
+                _ => passport.sing(world, day),
+            };
+        }
+        for code in crate::title::languages::LANGUAGES {
+            let (_, words) = draw(&lobby, code);
+            let is_line = |line: &&String| {
+                let digits: String = line.chars().filter(char::is_ascii_digit).collect();
+                digits == ["24", "14", "44"][step]
+            };
+            let line = words.iter().find(is_line);
+            let line = line.unwrap_or_else(|| panic!("{code}: {words:?}"));
+            assert!(!crate::title::languages::russian(line), "{code}: {line}");
+            assert!(text::width(line, 1) <= 636, "{code}: {line}");
+            said.push(line.clone());
+        }
     }
+    said.dedup();
+    assert_eq!(said.len(), 15, "{said:?}");
 }
 
 /// Штампы собирают по тем мирам, что видно в меню: наши четыре, новые из файла канала или список взрослого.

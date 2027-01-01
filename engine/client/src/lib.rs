@@ -257,8 +257,9 @@ pub struct App {
     updates: update::Updates,
     /// Зов на телефон. На компьютере его нет.
     calls: Option<calls::Calls>,
-    /// Где котик ещё может заработать звёздочку в паспорт.
+    /// Где котик ещё может заработать звёздочку в паспорт и какой мир его имени пока не поёт.
     chance: Option<passport::Chance>,
+    silent: Option<passport::Silent>,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -388,6 +389,7 @@ impl App {
             updates: update::Updates::new(problem::build().0),
             calls: None,
             chance: None,
+            silent: None,
             refusal: None,
             gallery: None,
             slot,
@@ -1504,7 +1506,7 @@ impl App {
         self.close_diary("вышел из мира");
         self.flight = flights::mark(&world);
         self.pending_pass = false;
-        self.chance = None;
+        (self.chance, self.silent) = (None, None);
         self.tune();
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
@@ -3136,6 +3138,7 @@ impl App {
         self.due.editor |= self.play_steps(scene, frame_ms);
         self.finish_show(scene);
         self.thank_helper(scene);
+        self.hear_own_name(scene);
         if busy || scene.has_window() {
             self.reload.cancel();
         }
