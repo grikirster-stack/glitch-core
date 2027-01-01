@@ -408,6 +408,9 @@ fn run(
         say!("СЕРВЕР: прежний мир отложен в {}", aside.display());
     }
     let mut host = Host::serve(Box::new(wire), &flags.title, flags.room);
+    if flags.internet {
+        host.open_worldwide();
+    }
     if !flags.drawings {
         host.hide_drawings();
     }
@@ -507,6 +510,7 @@ fn run(
         "СЕРВЕР: остановить с сохранением — Ctrl+C или свежий файл {}",
         stop.display()
     );
+    say!("СЕРВЕР: {}", doorway(&flags));
     say!(
         "СЕРВЕР: «{}» ждёт игроков на порту {} (мест {room})",
         flags.title,
@@ -545,6 +549,22 @@ fn run(
         .map_err(|error| format!("мир не записался: {error}"))?;
     say!("СЕРВЕР: мир записан, выхожу");
     Ok(renewal.is_some_and(|renewal| renewal.is_done()))
+}
+
+/// Кого впускаем и чем они говорят. Свой текст незнакомых без модератора оставлять нельзя.
+fn doorway(flags: &Flags) -> &'static str {
+    use mur_glitch_core::chat::Mode;
+    match flags.chat {
+        _ if !flags.internet => "пускаю только свою сеть (из интернета — --internet)",
+        Mode::Text if flags.moderator == moderation::Mode::Off => {
+            "пускаю и из интернета, а свой текст незнакомых читает только фильтр слов. Включи модератора \
+             (--moderator=act) или убери --chat=text"
+        }
+        Mode::Text => {
+            "пускаю и из интернета. Свой текст незнакомых читает служба tools/server/moderator.py: пусть она работает"
+        }
+        _ => "пускаю и из интернета, своего текста в чате нет",
+    }
 }
 
 /// Познакомить мир с соседними серверами. Без общей папки соседей у него нет.

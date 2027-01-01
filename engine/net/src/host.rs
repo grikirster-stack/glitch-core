@@ -295,6 +295,8 @@ pub struct Host {
     porch: Porch,
     /// Мир на сервере: пускает всех, а хозяина в нём нет.
     is_public: bool,
+    /// Сервер слышит и тех, кто пришёл из интернета: так решил его владелец.
+    is_worldwide: bool,
     /// Сколько котиков помещается.
     room: usize,
     /// С этим ключом пускаем и чужих. У каждого открытого мира он свой.
@@ -346,6 +348,7 @@ impl Host {
             },
             porch: Porch::new(),
             is_public: false,
+            is_worldwide: false,
             room: SEATS,
             key: invite::key(lot()),
             misses: 0,
@@ -383,6 +386,12 @@ impl Host {
         (host.about.players, host.about.seats) = (0, host.room as u8);
         host.tables = vec![Table::default()];
         host
+    }
+
+    /// Впускать не только из своей сети, но и из интернета. Спросить об этом надо владельца сервера: играть придут
+    /// незнакомые (ADR-014).
+    pub fn open_worldwide(&mut self) {
+        self.is_worldwide = self.is_public;
     }
 
     /// Ещё один мир за этой же дверью. В ответе — его номер, а у первого мира он нулевой.
@@ -653,8 +662,8 @@ impl Host {
                 let mut friends = self.friends.iter();
                 friends.position(|friend| friend.session == session)
             };
-            // Первый выпуск сервера — для своего устройства или доверенной домашней сети.
-            if self.is_public && !is_home(from.ip()) {
+            // Закрытый сервер — для своего устройства или доверенной домашней сети.
+            if self.is_public && !self.is_worldwide && !is_home(from.ip()) {
                 continue;
             }
             // Чужим без ключа не отвечаем вовсе: пусть не знают, что тут кто-то играет.

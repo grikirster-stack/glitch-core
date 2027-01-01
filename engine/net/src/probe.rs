@@ -3,15 +3,16 @@
 use crate::{is_home, packet::Packet, wire::Post, Found, Lookup, Place, Wire, BUILD, SECOND};
 use std::net::SocketAddr;
 
-/// Дома хозяин ответит на любой вопрос. Чужому вопрос пришлось бы дополнить.
-const ASK: Packet = Packet::Ask { spare: 0 };
+/// Дома хозяин ответит на любой вопрос, а из интернета — только на такой, который не короче ответа. Название мира из
+/// 64 букв занимает до 256 байт, остальное — ещё три десятка.
+const FAR: usize = 320;
 
 /// Что написано на карточке. Ошибка поиска имени — не признак того, что выключен сервер.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Answer {
     Waiting,
+    /// Имя не нашлось, или по такому адресу игра не ходит: сервер слушает только IPv4.
     NoAddress,
-    NotLocal,
     Silent,
     Here(Found),
 }
@@ -65,9 +66,8 @@ impl Probe {
             }
         }
         let Some(at) = self.at else { return };
-        // До выпуска для интернета — только свой сервер в доверенной сети. Сюда не переносят адреса Godot.
-        if !is_home(at.ip()) || !at.is_ipv4() {
-            self.answer = Answer::NotLocal;
+        if !at.is_ipv4() {
+            self.answer = Answer::NoAddress;
             return;
         }
         // Прочитать уже пришедшее даже на последнем шаге срока. Чужие ответы не задерживают кадр надолго.
@@ -87,9 +87,12 @@ impl Probe {
                 return;
             }
         }
+        let ask = Packet::Ask {
+            spare: if is_home(at.ip()) { 0 } else { FAR },
+        };
         match self.age {
-            0 | SECOND => self.post.send(at, &ASK),
-            n if n == 3 * SECOND => self.post.send(at, &ASK),
+            0 | SECOND => self.post.send(at, &ask),
+            n if n == 3 * SECOND => self.post.send(at, &ask),
             n if n >= 5 * SECOND => self.answer = Answer::Silent,
             _ => {}
         }
@@ -104,6 +107,8 @@ mod tests {
         ether::{Air, Ether},
         About,
     };
+
+    const ASK: Packet = Packet::Ask { spare: 0 };
     use mur_glitch_core::terrain::Biome;
 
     #[test]
@@ -182,14 +187,36 @@ mod tests {
         );
     }
 
+    /// Сервер отвечает из интернета, когда его владелец это разрешил, и ответ не длиннее вопроса даже с самым длинным
+    /// названием.
     #[test]
-    fn public_addresses_are_not_contacted() {
+    fn a_far_server_is_asked_with_a_question_longer_than_the_answer() {
         let air = Ether::new(Air::default());
-        let at = "192.0.2.7:24642".parse().unwrap();
-        let mut there = air.wire_at(at);
-        let mut card = Probe::new(air.wire(2), Place::At(at));
+        let (far, me) = (
+            "93.184.216.34:24642".parse().unwrap(),
+            "198.51.100.7:5000".parse().unwrap(),
+        );
+        let title = "Щ".repeat(64);
+        let mut server = crate::Host::serve(air.wire_at(far), &title, 8);
+        let ask = |server: &mut crate::Host| {
+            let mut card = Probe::new(air.wire_at(me), Place::At(far));
+            for _ in 0..6 * SECOND {
+                card.step();
+                server.step(Default::default(), Vec::new(), 0);
+                air.tick();
+            }
+            card.answer().clone()
+        };
+        assert_eq!(ask(&mut server), Answer::Silent, "закрыт для интернета");
+        server.open_worldwide();
+        let Answer::Here(found) = ask(&mut server) else {
+            panic!("открытый сервер молчит");
+        };
+        assert!(found.is_same && found.about.unwrap().title == title);
+
+        let six = Place::At("[2001:db8::7]:24642".parse().unwrap());
+        let mut card = Probe::new(air.wire(2), six);
         card.step();
-        assert_eq!(card.answer(), &Answer::NotLocal);
-        assert!(there.receive().is_none());
+        assert_eq!(card.answer(), &Answer::NoAddress);
     }
 }
