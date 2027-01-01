@@ -169,6 +169,43 @@ impl World {
         Cell { x: way.x, y }
     }
 
+    /// Дорога к делу на островке звездочёта: внизу — к его лиане, а под ней — вверх. `None` — идти прямо: дело не
+    /// там или котик уже наверху.
+    pub(crate) fn way_to_star(&self, from: Cell, to: Cell) -> Option<Cell> {
+        let star = self.village.as_ref()?.star;
+        let is_up = |cell: Cell| cell.y <= star.y && (star.x - 1..star.x + 15).contains(&cell.x);
+        if !is_up(to) || is_up(from) {
+            return None;
+        }
+        // Она свисает с сакуры на краю островка, до самой земли.
+        let mut lianas = self.lianas.iter();
+        let liana = lianas.find(|liana| (liana.top.x, liana.top.y) == (star.x + 13, star.y - 4))?;
+        let is_there = (from.x - liana.top.x).abs() <= NEAR;
+        let y = if is_there { 0 } else { liana.len - 1 };
+        Some(Cell {
+            x: liana.top.x,
+            y: liana.top.y + y,
+        })
+    }
+
+    /// Дорога в нору разведчика под улицей и обратно: к лиане её колодца, а от неё — вниз или вверх. `true` — вверх. `None` —
+    /// оба конца снаружи или оба в норе.
+    pub(crate) fn way_by_burrow(&self, from: Cell, to: Cell) -> Option<(Cell, bool)> {
+        let village = self.village.as_ref()?;
+        let Area { x, y: floor, w, .. } = village.burrow;
+        let (street, well) = (village.cell.y, x + w - 1);
+        let is_inside = |cell: Cell| {
+            (street + 1..=floor + 1).contains(&cell.y) && (x - 1..=well + 1).contains(&cell.x)
+        };
+        let up = is_inside(from);
+        if up == is_inside(to) {
+            return None;
+        }
+        let is_there = (from.x - well).abs() <= NEAR;
+        let y = if up == is_there { street } else { floor };
+        Some((Cell { x: well, y: y - 1 }, up))
+    }
+
     /// Дорога отсюда ведёт вверх: на остров или из пещеры.
     pub(crate) fn way_up(&self, from: Cell) -> bool {
         let place = self.village.as_ref().map(|village| village.place);

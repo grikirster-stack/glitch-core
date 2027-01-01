@@ -6,8 +6,11 @@
 //! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом, блоками и рецептами, а в файле ещё рассказ
 //! о нём и жители ([`tale`]), постройки и сосед ([`super::keeper`]). С файлом сервер и поднимают ([`WorldFile`]): новый мир
 //! строится по нему, а живому он заменяет прежнюю копию.
+mod check;
+mod report;
 mod tale;
 
+pub use check::Review;
 pub(super) use tale::Tale;
 
 use super::{building, cell, Biome, Error, GameWorld, Player, Variant, World};
@@ -162,6 +165,8 @@ const KIT: usize = 12;
 const EXTRA: usize = 8;
 /// И своих рецептов.
 const RECIPES: usize = 16;
+/// Чьи это файлы и какой в них порядок.
+const FORMAT: &str = "glitch-world/1";
 
 const AUTHOR: &str = r#"{"author":"#;
 const DESCRIPTION: &str = r#","description":"#;
@@ -246,7 +251,7 @@ impl Town {
     fn read(file: &Variant) -> Option<Self> {
         let part = |key| file.get(key).unwrap_or(&Variant::Nil);
         let (land, laws) = (part("world"), part("rules"));
-        (file.text("format", "") == "glitch-world/1").then_some(())?;
+        (file.text("format", "") == FORMAT).then_some(())?;
         let blocks = PackBlock::read_all(file)?;
         let names = Names(&blocks);
         HostKit::read(laws, names)?;
@@ -257,13 +262,6 @@ impl Town {
         let plants = land.get("plants").unwrap_or(&Variant::Nil);
         let kinds = plants.list("kinds").iter().filter_map(Variant::as_str);
         let wild: Vec<PlantKind> = kinds.filter_map(PlantKind::from_name).collect();
-        // Где растут ёлки и грибы, своя сакура, яблоня или пальма меняет ещё и просьбы о плодах, а они здесь смотрят
-        // только на край.
-        let is_home = matches!(land.text("biome", "meadow"), "meadow" | "city");
-        let fruit = [PlantKind::Sakura, PlantKind::Apple, PlantKind::Palm];
-        if !is_home && wild.iter().any(|kind| fruit.contains(kind)) {
-            return None;
-        }
         let shape = Shape {
             relief: relief(land),
             lakes: times(land, "lakes", 3.),
@@ -432,6 +430,14 @@ impl GameWorld {
         Variant::from_json(self.rest.text("world_pack", ""))
     }
 
+    /// Как этот мир на сервере зовётся в своём файле: по этому имени [паспорт](crate::passport) узнаёт, куда прилетел
+    /// котик. У своих миров, у миров друзей и у сервера без файла его нет.
+    pub fn pack_id(&self) -> Option<String> {
+        let file = self.is_served().then(|| self.pack_file())??;
+        let id = file.text("id", "");
+        (!id.is_empty()).then(|| id.into())
+    }
+
     /// Такой же мир, но с самого начала: то же название, номер и край, а у мира с файлом — тот же файл.
     pub fn again(&self, land: Biome, player: Player) -> Self {
         let mut world = match WorldFile::read(self.rest.text("world_pack", "")) {
@@ -442,9 +448,9 @@ impl GameWorld {
         world
     }
 
-    /// Чего бояться в этом мире. В мастерской (`WorldPack.peaceful`) и на звезде — некого.
+    /// Чего бояться в этом мире. В мастерской (`WorldPack.peaceful`), на звезде и в новом мире — некого.
     pub fn rules(&self) -> Rules {
-        if self.is_workshop() || self.is_star() {
+        if self.is_workshop() || self.is_beyond() {
             Rules {
                 danger: 0.,
                 ninjas: false,

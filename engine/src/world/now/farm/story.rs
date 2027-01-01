@@ -1,8 +1,15 @@
 //! История «Кто стучит?» (scripts/world/knock.gd): ответить на стук, прочитать дневник, взять подарок, посадить
 //! росток света и довести его до цветка, а пока он растёт — спросить, кто стучит, в Мурграде. Раскрылся —
-//! отнести лепесток к лапе в озере, а потом дать имена остальным местам за ним. Дальше стучат [звёзды](star).
+//! отнести лепесток к лапе в озере, а потом дать имена остальным местам за ним. Дальше стучат [звёзды](star). Каждая
+//! часть начинается с [заглавия](heading).
 
+mod emblem;
+mod heading;
+mod page;
 mod star;
+
+pub use heading::Heading;
+pub use page::StoryAct;
 
 use super::{
     super::{
@@ -12,16 +19,19 @@ use super::{
     apart, middle, Step, STORY_TIMES,
 };
 use crate::{
+    aerial::Voice,
     beams::RED,
     catalog::{balance::COAL_BURN, Item},
-    echo::song::Shape,
+    echo::song::{Promise, Shape},
+    letters::Envelope,
     math::Vec2,
+    paws::covers,
     words::capital,
     world::{
-        echo::any_petal, farm::flower::Bud, knock::Stage, petal, quests::ELDER, GameWorld, Work,
-        RAINBOW,
+        echo::any_petal, farm::flower::Bud, knock::Stage, petal, quests::ELDER, GameWorld, Port,
+        Work, RAINBOW,
     },
-    worldgen::Cell,
+    worldgen::{self, Cell},
     yard,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -29,8 +39,23 @@ use alloc::{format, string::String, vec::Vec};
 const TITLE: &str = "Кто стучит?";
 const PAW: &str = "Кто там, в озере?";
 const VOICES: &str = "Голоса за озером";
+const MEETING: &str = "Точка сбора";
+const NEW_WORLD: &str = "Новый мир";
 /// Горелка дальше стольких клеток от ростка — чужая этому делу.
 const NEAR: i32 = 8;
+/// Место для ростка ищут не дальше стольких клеток, а рядом в том же ряду — столько свободных для горелки.
+const SITE: (i32, i32) = (80, 3);
+/// Ближе стольких клеток к котику места не показывают: рамку не видно за ним самим, а палец гладит котика.
+const ASIDE: i32 = 2;
+/// Показанное место не меняют, пока котик не ушёл от него дальше.
+const KEEPS: i32 = 16;
+/// Рядом с вентиляцией не сажают: оттуда лезут тени.
+const VENT: i32 = 6;
+/// Ближе стольких точек к двери домика росток не сажают: котик заходил бы в гости, вместо того чтобы сорвать лепестки.
+const PORCH: f64 = 68.0;
+/// Где ставить горелку, клетки от ростка: через одну слева, потом вплотную, а нет места — справа. Новая горелка
+/// светит вправо, и луч попадает в росток сам.
+const LAMPS: [i32; 6] = [-2, -1, -3, 2, 1, 3];
 /// Дальше стольких клеток от лагеря карточка сундук не вспоминает: о тайнике далёкой руины котик ещё не
 /// знает.
 const CHEST: i32 = 40;
@@ -39,7 +64,10 @@ const FIRST_COAL: i32 = 3;
 /// Письма вожака и рудокопа прямо говорят, кто стучит.
 const WHO_KNOCKS: [u8; 2] = [5, 6];
 const IN_ROW: &str = "Луч идёт прямо или наискосок — поставь её в один ряд с ростком";
+const SHOWN: &str = "Рамка показывает место: оттуда луч сам попадёт в росток";
 const GROWS: &str = "Луч горелки растит росток света";
+const KEEP: &str = "Возьми их с собой: в другом краю, у озера, их кто-то ждёт";
+const LULLABY: &str = "Котёнок ждёт вечера: попроси там цветок спеть на ночь";
 
 /// К какой части истории ведёт шаг. Счёт [зовов](Tale) у каждой свой: на «ответь» не уйдут зовы к подарку и
 /// ростку.
@@ -67,10 +95,14 @@ pub(super) enum Part {
     StarBell,
     /// Досмотреть сказку в кукольном театре.
     StarShow,
+    /// Принести письмо на доску улик.
+    Clues,
+    /// Слетать в новый мир, где растёт семечко.
+    Cradle,
 }
 
 impl Part {
-    const COUNT: usize = 13;
+    const COUNT: usize = 15;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -88,6 +120,8 @@ pub(super) struct Tale {
     /// В какой день и при скольких именах впервые нашлось, что показать лапе: к ней зовут не раньше, чем
     /// назавтра, — сначала пусть котик вернётся сам.
     names: (i64, usize),
+    /// Куда звали посадить росток: пока котик идёт, место не убегает.
+    site: Option<Cell>,
 }
 
 impl Tale {
@@ -124,15 +158,17 @@ impl GameWorld {
     /// светится земля. Ответил — к терминалу, где про этот стук написано. Так же зовёт и звезда.
     pub(super) fn knock_card(&self) -> Option<Card> {
         let (knock, day) = (&self.knock, self.clock.day);
-        if !self.has_prologue() || self.is_far_below(&self.hero) || !self.yard_stands() {
+        if !self.hears_knock() || self.is_far_below(&self.hero) {
             return None;
         }
         let is_called = knock.stage == Stage::Called && knock.said == day;
         let is_answered = knock.stage == Stage::Answered && knock.answered == day;
         let step = if is_called || knock.is_first_reply() {
-            Some(self.answer_step())
+            self.answer_step()
         } else if is_answered && self.is_awake_below() {
             self.diary_step()
+        } else if self.hopes_for_knock() && !self.star_bell_waits() {
+            self.promise_step()
         } else {
             self.star_evening_step()
         };
@@ -141,13 +177,13 @@ impl GameWorld {
 
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
-        use Part::{Ask, Call, Diary, Gift, Names, Paw, StarCall};
+        use Part::{Ask, Call, Clues, Cradle, Diary, Gift, Names, Paw, StarCall};
         let day = self.clock.day;
         let meeting = self.meeting_step();
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
             return Some((Part::Meeting, step));
         }
-        let is_home = self.has_prologue() && self.yard_stands();
+        let is_home = self.hears_knock();
         // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро. В день
         // ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
         let parts: &[Part] = match self.knock.stage {
@@ -155,18 +191,20 @@ impl GameWorld {
             Stage::Quiet => &[Paw, Names],
             Stage::Called => &[Gift, Paw, Call, Names],
             Stage::Answered => &[Gift, Paw, Diary, Ask, Names],
-            _ => &[StarCall, Gift, Paw, Ask, Diary, Names],
+            _ => &[StarCall, Clues, Cradle, Gift, Paw, Ask, Diary, Names],
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
                 Part::Meeting => return None, // Уже проверили до пролога и двора.
-                Call => (Call, self.answer_step()),
+                Call => (Call, self.answer_step()?),
                 Diary => (Diary, self.diary_step()?),
                 Ask => (Ask, self.ask_step()?),
                 Paw => (Paw, self.paw_step()?),
                 Names => (Names, self.names_step(&mut tale.names)?),
+                Clues => (Clues, self.clues_step()?),
+                Cradle => (Cradle, self.cradle_step()?),
                 // Вместо подарка бывает и помятый росток.
-                Gift | Part::Mend => self.gift_step()?,
+                Gift | Part::Mend => self.gift_step(&mut tale.site)?,
                 // Что нужно звезде сейчас, знает она сама.
                 StarCall | Part::StarName | Part::StarWay | Part::StarBell | Part::StarShow => {
                     self.star_step()?
@@ -192,22 +230,70 @@ impl GameWorld {
                 130,
                 format!("Коснись огоньков и лети к роще «{name}»"),
             )
-            .titled("Точка сбора"),
+            .titled(MEETING),
         )
+    }
+
+    /// Дачи в новом мире стоят, а вечера там ещё не было.
+    fn awaits_evening(&self) -> bool {
+        let song = &self.echo.song;
+        song.homes > 0 && song.promise == Promise::Unsaid
+    }
+
+    /// Семечко растёт, и в новый мир уже можно прилететь, а котик там ещё не был. Или был, но туда собирается друг со звезды,
+    /// у которого там нет дачи, или там ждут первого вечера. Курс выбран — груз и заправку дальше ведут обычные карточки
+    /// котолёта.
+    fn cradle_step(&self) -> Option<Step> {
+        let song = &self.echo.song;
+        let (friend, has_evening) = (self.awaited_friend(), self.awaits_evening());
+        let is_news = !song.visited || friend.is_some() || has_evening;
+        let can_go = self.can_fly(Port::Cradle) && self.course() != Some(Port::Cradle);
+        if !is_news || !can_go || self.is_loaded() {
+            return None;
+        }
+        let (at, text) = self.lens_at_hand()?;
+        let step = |done, detail: String| step(text, Item::LENS, Some(at), done, detail);
+        let Some(name) = friend.filter(|_| song.visited) else {
+            if has_evening {
+                return Some(step(150, LULLABY.into()).titled(NEW_WORLD));
+            }
+            let detail = "Найди там новый мир и жми «Летим туда!»: в нём вырос твой цветок";
+            return Some(step(140, detail.into()).titled(MEETING));
+        };
+        let detail = format!(
+            "В новый мир собирается «{}». Лети и построй другу дачу!",
+            name.title()
+        );
+        // Каждый друг — новый шаг: к седьмому зовут так же, как к первому.
+        Some(step(141 + i32::from(song.homes), detail).titled(NEW_WORLD))
     }
 
     // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ
 
-    /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде.
+    /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде. А где воды нет — взять их с
+    /// собой: туда, где озеро есть, котик прилетит уже с подарком. В Godot цветок так и оставался в том краю.
     fn paw_step(&self) -> Option<Step> {
-        if !self.has_paw() || self.echo.song.color != 0 {
+        if self.echo.song.color != 0 {
             return None;
         }
-        let show = "Из воды тянется лапа: покажи ей цвет";
-        let words = [show, "Цветок раскрылся: нажми E", show];
+        let (title, words) = if self.has_paw() {
+            let show = "Из воды тянется лапа: покажи ей цвет";
+            (PAW, [show, "Цветок раскрылся: нажми E", show])
+        } else if self.takes_petals_along() {
+            // Лапы он ещё не видел, и спрашивать, кто там в озере, рано.
+            (TITLE, [KEEP; 3])
+        } else {
+            return None;
+        };
         let petals: Vec<Item> = (1..=RAINBOW).map(petal).collect();
         let step = self.petal_step(any_petal(&self.bag), &petals, 70, words)?;
-        Some(step.titled(PAW))
+        Some(step.titled(title))
+    }
+
+    /// Озера в этом краю нет, а лепестков первого цветка у котика с собой ещё нет.
+    fn takes_petals_along(&self) -> bool {
+        let has_none = self.echo.shore.is_none() && any_petal(&self.bag) == 0;
+        has_none && self.has_bloomed() && self.has_saga() && !self.bell_only
     }
 
     /// Роща запела, а голосов за озером семь, и говорят об этом только у самой воды. Есть и лепесток, какого
@@ -241,7 +327,9 @@ impl GameWorld {
         if color != 0 {
             let bank = middle(self.echo.shore?.bank);
             let text = "Отнеси лепесток к озеру";
-            return Some(step(text, petal(color), Some(bank), done + 2, at_lake));
+            let mut step = step(text, petal(color), Some(bank), done + 2, at_lake);
+            step.card.paw = Some(petal(color));
+            return Some(step);
         }
         if let Some(card) = self.lost_any(petals) {
             let is_full = self.bag.is_full();
@@ -262,18 +350,37 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ПРОЛОГ
 
-    fn answer_step(&self) -> Step {
-        let (at, detail) = self.answer_place();
-        step("Ответь на стук", Item::GARLAND, Some(at), 0, detail)
+    /// Ответить на стук. Где колокольчика нет, отвечают вечером, пока светится земля: днём звать некуда.
+    fn answer_step(&self) -> Option<Step> {
+        let (at, detail) = self.answer_place()?;
+        Some(step("Ответь на стук", Item::GARLAND, at, 0, detail))
     }
 
     /// Где отвечают на стук и как: у колокольчика, а вдали от двора — лапой.
-    fn answer_place(&self) -> (Vec2, &'static str) {
+    fn answer_place(&self) -> Option<(Option<Vec2>, &'static str)> {
         let bell = yard::bell_center(self.land.camp);
-        match self.knock_spot() {
-            Some(spot) => (middle(spot), "Постучи лапой там, где светится земля"),
-            None => (bell, "Позвони в колокольчик под Большим деревом"),
-        }
+        Some(match self.knock_spot() {
+            Some(spot) => (Some(middle(spot)), "Постучи лапой там, где светится земля"),
+            None if self.yard_stands() => (Some(bell), "Позвони в колокольчик под Большим деревом"),
+            None if self.is_awake_below() => {
+                (None, "Выйди на ровное место: рядом засветится земля")
+            }
+            None => return None,
+        })
+    }
+
+    /// В первый вечер нового мира котёнок пообещал отозваться, и вот дома стемнело. Стучат ему там же, где отвечали сами.
+    fn promise_step(&self) -> Option<Step> {
+        let (at, place) = self.answer_place()?;
+        let detail = if self.knock_spot().is_some() {
+            "Он обещал отозваться. Постучи лапой там, где светится земля"
+        } else if at.is_some() {
+            "Он обещал отозваться. Позвони в колокольчик под Большим деревом"
+        } else {
+            place
+        };
+        let step = step("Постучи котёнку", Item::GARLAND, at, 0, detail);
+        Some(step.titled(NEW_WORLD))
     }
 
     fn diary_step(&self) -> Option<Step> {
@@ -282,6 +389,26 @@ impl GameWorld {
         let detail = "Там дневник Первой семёрки: они тоже слышали этот стук";
         let done = if is_today { 90 } else { 110 };
         Some(step("Прочитай терминал", Item::GARLAND, at, done, detail))
+    }
+
+    /// Письмо сложено, а Кир его ещё не видел: у антенны ждёт доска улик. Каждый снимок — новый шаг. Пока радисты
+    /// говорят или показывают сказку, звать к ним незачем.
+    fn clues_step(&self) -> Option<Step> {
+        let is_busy = self.aerial.talks() || self.theater_round().is_some();
+        let site = self.aerial.site.filter(|_| !is_busy)?;
+        self.waiting_clue()?;
+        let at = site.seat(Voice::Kir);
+        let detail = "Кир ведёт дело «Кто стучит?»: на доске не хватает улики";
+        let done = 10 * self.aerial.case.pins().len() as i32;
+        let mut step = step(
+            "Покажи письмо Тиму и Киру",
+            Item::NONE,
+            Some(at),
+            done,
+            detail,
+        );
+        step.card.letter = Some(Envelope::Lore);
+        Some(step)
     }
 
     /// Письма семёрки уже сказали сами — спрашивать не о чем.
@@ -295,19 +422,24 @@ impl GameWorld {
         Some(step("Спроси, кто стучит", Item::GARLAND, home, 100, detail))
     }
 
-    /// Подарок под колокольчиком, а взял — росток: пока в мире не раскрылся первый цветок.
-    fn gift_step(&self) -> Option<(Part, Step)> {
+    /// Подарок под колокольчиком или там, где отвечали, а взял — росток: пока в мире не раскрылся первый
+    /// цветок.
+    fn gift_step(&self, site: &mut Option<Cell>) -> Option<(Part, Step)> {
         let item = Item::LIGHT_BUD;
         match self.knock.stage {
             Stage::Gift => {
-                let bell = Some(yard::bell_center(self.land.camp));
-                let words = "Загляни под колокольчик";
+                let bell = yard::bell_center(self.land.camp);
+                let (words, at) = match self.gift_place() {
+                    Some(place) => ("Загляни туда, где стучали", middle(place)),
+                    None if self.yard_stands() => ("Загляни под колокольчик", bell),
+                    None => return None,
+                };
                 Some((
                     Part::Gift,
-                    step(words, item, bell, 10, "Там что-то светится"),
+                    step(words, item, Some(at), 10, "Там что-то светится"),
                 ))
             }
-            Stage::Done if !self.has_bloomed() => self.light_step(),
+            Stage::Done if !self.has_bloomed() => self.light_step(site),
             _ => None,
         }
     }
@@ -319,13 +451,19 @@ impl GameWorld {
 
     /// Посадить росток, посветить на него и донести топлива до самого цветка. Горелка с углём — самый
     /// простой луч: четыре камня, две глины. `None` — растёт, и топлива хватит, или ростка больше нет.
-    fn light_step(&self) -> Option<(Part, Step)> {
+    fn light_step(&self, site: &mut Option<Cell>) -> Option<(Part, Step)> {
         let gift = |step| Some((Part::Gift, step));
         let item = Item::LIGHT_BUD;
         let Some((i, bud)) = self.own_bud() else {
             if self.bag.count_of(item) > 0 {
-                let detail = "На траву или землю, над ростком — пустая клетка";
-                return gift(step("Посади росток света", item, None, 20, detail));
+                *site = self.bud_site(*site).filter(|_| !self.bell_only);
+                let detail = if site.is_some() {
+                    "Иди по стрелке: рамка покажет, куда сажать"
+                } else {
+                    "На траву или землю, над ростком — пустая клетка"
+                };
+                let at = site.map(middle);
+                return gift(step("Посади росток света", item, at, 20, detail));
             }
             let found = self.lost(item).or_else(|| self.stored(item, GROWS))?;
             return gift(Step::new(found.titled(TITLE), 15));
@@ -361,7 +499,7 @@ impl GameWorld {
             .or_else(|| beside.iter().find(is_free).copied());
         let Some(burner) = own else {
             let is_taken = beside.iter().any(|&i| self.serves_core(i));
-            return gift(self.burner_step(at, is_taken));
+            return gift(self.burner_step(Cell { x, y }, is_taken));
         };
         if self.color_in(burner) == 0 {
             return self.fuel_step(burner, bud).and_then(gift);
@@ -386,6 +524,110 @@ impl GameWorld {
             ),
         };
         gift(step(words, Item::BURNER, place, done, detail))
+    }
+
+    /// Ближнее место, где на верхней земле встанет росток, а рядом в том же ряду — горелка: лучше слева, тогда её не
+    /// придётся поворачивать. Словами его не назвать: мягкую землю в одном краю зовут снегом, в другом — мицелием.
+    /// `old` — куда звали до сих пор. В Godot карточка места не показывает.
+    fn bud_site(&self, old: Option<Cell>) -> Option<Cell> {
+        let here = self.here().x;
+        let is_near = |site: &Cell| (site.x - here).abs() <= KEEPS;
+        let stays = |site: &Cell| is_near(site) && !self.covers_cat(*site);
+        let is_good = |site: &Cell| self.takes_bud(*site, -1) || self.takes_bud(*site, 1);
+        if let Some(old) = old.filter(stays).filter(is_good) {
+            return Some(old);
+        }
+        let find = |side: i32| {
+            let columns = (ASIDE..=SITE.0).flat_map(|step| [here + step, here - step]);
+            let mut sites = columns.map(|x| Cell {
+                x,
+                y: self.land.grass(x) - 1,
+            });
+            sites.find(|&site| self.takes_bud(site, side))
+        };
+        find(-1).or_else(|| find(1))
+    }
+
+    /// Встанет ли росток на верхнюю землю в этой клетке, а горелка — сбоку от него, на стороне `side`. Место открытое:
+    /// ни дерева, ни указателя, ни радистов, ни забора Большого дерева, а вентиляция и двери домиков далеко.
+    fn takes_bud(&self, site: Cell, side: i32) -> bool {
+        let yard = worldgen::yard::area(self.land.camp);
+        let is_in_yard = |x: i32| self.land.has_yard && (yard.x..yard.x + yard.w).contains(&x);
+        let is_open = |cell: Cell| {
+            self.land.grass(cell.x) - 1 == cell.y
+                && !is_in_yard(cell.x)
+                && !self.is_shaded(cell)
+                && !self.is_by_aerial(cell)
+                && !self.is_by_post(cell)
+                && !self.is_by_door(cell, PORCH)
+        };
+        let has_row = || {
+            (1..=SITE.1).all(|step| {
+                let cell = Cell {
+                    x: site.x + side * step,
+                    ..site
+                };
+                self.fits(Item::BURNER, cell) && is_open(cell)
+            })
+        };
+        let blows = |vent: &Cell| apart(*vent, site) < VENT;
+        self.fits(Item::LIGHT_BUD, site)
+            && is_open(site)
+            && has_row()
+            && !self.land.vents.iter().any(blows)
+    }
+
+    /// Клетка, откуда горелка посветит на росток: между ними пусто. `None` — в этом ряду места нет.
+    fn lamp_site(&self, bud: Cell) -> Option<Cell> {
+        let beside = |right: i32| Cell {
+            x: bud.x + right,
+            ..bud
+        };
+        let is_clear = |right: i32| {
+            let mut between = (1..right.abs()).map(|step| beside(step * right.signum()));
+            between.all(|cell| self.is_free(cell, (0, 0)))
+        };
+        let fits = |&right: &i32| {
+            let cell = beside(right);
+            is_clear(right) && self.fits(Item::BURNER, cell) && !self.covers_cat(cell)
+        };
+        LAMPS.into_iter().find(fits).map(beside)
+    }
+
+    /// Сидит ли котик в этой клетке: ничего поставить туда не выйдет.
+    fn covers_cat(&self, Cell { x, y }: Cell) -> bool {
+        covers((x, y), &self.hero)
+    }
+
+    /// Ведёт ли история к линзе: к семёрке, к звезде без имени или за курсом на неё.
+    pub(in crate::world) fn calls_to_lens(&self) -> bool {
+        let is_star = || {
+            let step = self.star_step();
+            step.is_some_and(|(part, _)| matches!(part, Part::StarName | Part::StarWay))
+        };
+        self.meeting_step().is_some() || is_star()
+    }
+
+    /// Куда карточка ведёт сама, не дожидаясь минуты и утра. Сперва это дорога первого подарка снизу: взять его, посадить,
+    /// посветить, а раскрылся — отнести лепесток к озеру. А в конце — вечер, когда семёрка ждёт на поляне. `None` — росток
+    /// тянется к лучу, или идти пока некуда, и к истории зовут как обычно. В Godot и сюда зовут только раз в день.
+    pub(super) fn lead_step(&self, tale: &mut Tale) -> Option<Step> {
+        if self.bell_only {
+            return None;
+        }
+        let meeting = self.meeting_step();
+        if meeting.is_some() {
+            return meeting;
+        }
+        if self.knock.stage < Stage::Gift || !self.hears_knock() {
+            return None;
+        }
+        if self.has_bloomed() {
+            return self.paw_step();
+        }
+        let is_lit = self.own_bud().is_some_and(|(_, bud)| bud.lit != 0);
+        let step = self.gift_step(&mut tale.site).filter(|_| !is_lit);
+        step.map(|(_, step)| step)
     }
 
     /// Росток котика, который ещё не раскрылся: первым — под лучом, потом со своей горелкой, потом тот, что
@@ -426,11 +668,16 @@ impl GameWorld {
         )
     }
 
-    /// Горелки у ростка нет. `is_taken` — рядом стоит та, что зажигает дуги ядра.
-    fn burner_step(&self, bud: Vec2, is_taken: bool) -> Step {
+    /// Горелки у ростка нет. `is_taken` — рядом стоит та, что зажигает дуги ядра. В Godot рамка стоит на самом
+    /// ростке, и куда ставить горелку, ищут сами.
+    fn burner_step(&self, bud: Cell, is_taken: bool) -> Step {
         let (item, count) = (Item::BURNER, |item| self.bag.count_of(item) as i32);
         if count(item) > 0 {
-            return step("Поставь горелку у ростка", item, Some(bud), 40, IN_ROW);
+            let place = self.lamp_site(bud).filter(|_| !self.bell_only);
+            let is_ready = place.is_some_and(|place| place.x < bud.x);
+            let detail = if is_ready { SHOWN } else { IN_ROW };
+            let at = Some(middle(place.unwrap_or(bud)));
+            return step("Поставь горелку у ростка", item, at, 40, detail);
         }
         let why = if is_taken {
             "Горелка рядом — для ядра, ростку нужна своя"

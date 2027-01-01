@@ -44,7 +44,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
         },
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: nick.into(),
             ..Sower::default()
@@ -232,6 +232,13 @@ fn a_swipe_at_a_friend_only_costs_time() {
     };
     world.play_turn(&[Input { hands, ..swipe }]);
     assert!(world.said.is_empty() && world.hero.claws == 0.0);
+    // Друга без имени зовут просто котиком.
+    as_cat(&mut world, 1, |world| {
+        world.hero.teleport(spot(-3));
+        world.sower.nick.clear();
+    });
+    world.play_turn(&[swipe]);
+    assert_eq!(world.said, ["Свой: Котик"]);
 }
 
 fn perish(world: &mut GameWorld, who: usize) {

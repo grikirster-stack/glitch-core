@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aerial;
 mod aim;
+mod aloud;
 mod atom;
 mod bag;
 mod balls;
@@ -12,6 +13,7 @@ mod birds;
 mod cable;
 mod climb;
 mod clock;
+mod cradle;
 mod crew;
 mod deeds;
 mod discovery;
@@ -30,6 +32,7 @@ mod ghost;
 mod giant;
 mod grove;
 mod guest;
+mod heading;
 mod hints;
 mod hud;
 mod hurts;
@@ -44,8 +47,10 @@ mod links;
 mod lore_words;
 mod minimap;
 mod name;
+mod newyear;
 mod ninja;
 mod now;
+mod pages;
 mod paint;
 mod pal;
 mod party;
@@ -62,8 +67,10 @@ mod seven;
 mod show;
 mod sight;
 mod ski;
+mod snow_post;
 mod story;
 mod street;
+mod stretch;
 mod talk;
 mod tap;
 mod team;
@@ -72,6 +79,7 @@ mod tests;
 mod theater;
 mod thread;
 mod touch;
+mod tune;
 mod wilds;
 mod wings;
 mod words;
@@ -82,16 +90,17 @@ pub(crate) use words::color;
 
 use crate::{
     keys::Labels,
+    narrator::Rank,
     pad::Pad,
     screen::{Device, Frame, STAGE},
     text, Action,
 };
-pub(crate) use bag::Wish;
 use bag::{
-    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
-    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
-    Surprise, Whom, Window,
+    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Clues, Heard, Journal, Logbook, Lookout,
+    NeuronPanel, Pause, Postcard, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel,
+    Shelf, Station, Surprise, Whom, Window,
 };
+pub(crate) use bag::{Parcel, Wish};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;
@@ -100,7 +109,7 @@ use letters::Paper;
 use links::Bonds;
 use mur_glitch_core::{
     art::{pal::BEAM, SIZE},
-    body::{center, Space},
+    body::{cell_of, center, Space},
     canvas::{Canvas, Rect},
     cat::{patch::Sewn, Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
@@ -138,6 +147,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 #[cfg(test)]
 pub(crate) use story::tests::Trip;
+pub(crate) use tune::Order;
 
 use light::{Light, Material};
 use now::Now;
@@ -212,6 +222,12 @@ pub(crate) struct Scene {
     keys: Keymap,
     /// Громкость, от 0 до 3.
     sound: u8,
+    /// Настройка «Читать вслух». Без звука голос всё равно молчит.
+    reads_aloud: bool,
+    /// Настройка «Вибрация»: вздрагивает ли телефон, когда снизу стучат.
+    vibrates: bool,
+    /// Настройка «Музыка»: поют ли имена.
+    is_musical: bool,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -228,6 +244,8 @@ pub(crate) struct Scene {
     pulse: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой.
     tapped: tap::Tapped,
+    /// Чем игрок показывает на вещи комнаты: мышью или лапами.
+    mouse: indoors::Mouse,
     /// Клавишу E держали на прошлом шаге.
     using: bool,
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
@@ -245,6 +263,11 @@ pub(crate) struct Scene {
     /// Последний режим табло помним и после закрытия окна.
     display_dots: bool,
     board: Option<Board>,
+    /// Доска улик у антенны.
+    clues: Option<Clues>,
+    /// Ноты песни, которую складывают имена, и открытка для друга.
+    score: Option<Score>,
+    postcard: Option<Postcard>,
     lookout: Option<Lookout>,
     /// Круг голосов: имя для звезды или песня для её котёнка.
     chant: Option<Chant>,
@@ -253,8 +276,9 @@ pub(crate) struct Scene {
     logbook: Option<Logbook>,
     story: Story,
     journal: Option<Journal>,
-    /// На какой полке журнал закрыли.
+    /// На какой полке журнал закрыли и сколько страниц в нём тогда было: прибавились — он откроется на новой.
     shelf: Shelf,
+    read_pages: usize,
     /// Тетрадь схем и страница, на которой её закрыли.
     schemes: Option<SchemeBook>,
     scheme_page: SchemePage,
@@ -266,6 +290,7 @@ pub(crate) struct Scene {
     pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
+    aloud: aloud::Aloud,
     pause: Option<Pause>,
     /// Кнопка окна, которая ещё светится после нажатия.
     pressed: Option<Pressed>,
@@ -279,6 +304,8 @@ pub(crate) struct Scene {
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
+    /// Заглавие части истории, которая только что началась.
+    heading: heading::Headings,
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
@@ -344,14 +371,25 @@ pub(crate) struct Scene {
     pub(crate) learnt: Option<Wish>,
     /// Только у игры, начатой из мастерской в этом сеансе.
     pub(crate) map_start: Option<crate::MapStart>,
+    /// Для проверок ограды: сломаться нарочно на следующем шаге или на следующем кадре.
+    #[cfg(test)]
+    pub(crate) breaks: (bool, std::cell::Cell<bool>),
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
+    /// О каком Новом годе и какому краю уже сказали.
+    new_year: Option<(i64, i64)>,
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
     /// То, что стоит за клетками.
     behind: Canvas,
+    /// Окна в нём: ночью они не темнеют.
+    panes: Canvas,
     sights: Sights,
+    /// Мурра потягивается: по кадру бежит волна.
+    wave: Option<stretch::Wave>,
+    /// Песня из имён, которые дал игрок.
+    music: tune::Music,
     climb: Climb,
     skis: Skis,
     /// Что котик уже сказал о падениях, лаве, воде и батуте.
@@ -443,6 +481,8 @@ impl Scene {
         let land = &world.land;
         let view = look_over(&world);
         let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
+        let music = tune::Music::new(&world);
+        let heading = heading::Headings::new(&world);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -450,9 +490,12 @@ impl Scene {
             touched: false,
             learnt: None,
             map_start: None,
+            #[cfg(test)]
+            breaks: Default::default(),
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             fauna: Fauna::new(&world),
+            read_pages: world.diary.pages().count(),
             world,
             party: None,
             show: Default::default(),
@@ -471,6 +514,9 @@ impl Scene {
             lang: Default::default(),
             keys: Keymap::default(),
             sound: 3,
+            reads_aloud: false,
+            vibrates: true,
+            is_musical: true,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -481,6 +527,7 @@ impl Scene {
             taking: None,
             pulse: false,
             tapped: tap::Tapped::default(),
+            mouse: indoors::Mouse::default(),
             using: false,
             muted: false,
             window: Window::default(),
@@ -493,6 +540,9 @@ impl Scene {
             chat_panel: None,
             display_dots: false,
             board: None,
+            clues: None,
+            score: None,
+            postcard: None,
             lookout: None,
             chant: None,
             station: None,
@@ -506,6 +556,7 @@ impl Scene {
             advisor: Advisor::default(),
             own_schemes: Vec::new(),
             paper: None,
+            aloud: Default::default(),
             pause: None,
             pressed: None,
             surprise: Surprise::default(),
@@ -514,6 +565,7 @@ impl Scene {
             tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
+            heading,
             fly_told: false,
             color_marks: false,
             less_glitch: false,
@@ -554,11 +606,15 @@ impl Scene {
             sketch: Canvas::default(),
             seams: Vec::new(),
             behind: Canvas::default(),
+            panes: Canvas::default(),
             sights,
+            wave: None,
+            music,
             climb: Climb::default(),
             skis: Skis::default(),
             hurts: hurts::Hurts::default(),
             seed_tip: std::cell::Cell::new(true),
+            new_year: None,
             shine: Canvas::default(),
             sparks: Sparks::new(0),
             atoms: atom::Atoms::default(),
@@ -639,8 +695,12 @@ impl Scene {
         let axis = |middle: f64, frame: i32, (low, high): (i32, i32)| {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
-        let at = self.focus();
         let ((wide, tall), edge) = (self.field(), self.edge());
+        // Полоса станции закрывает низ кадра. Котик тогда стоит на трети от низа того, что над ней.
+        let down = self.strip_top().map_or(0., |top| {
+            f64::from(tall) / 2. - f64::from(top) / self.scale() * 2. / 3.
+        });
+        let at = self.focus().offset(0., down);
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }
@@ -721,14 +781,35 @@ impl Scene {
         if self.world.hero.is_shaped() {
             return None;
         }
-        self.world.target(self.world.aim_cell(self.aimed()))
+        if let Some(at) = self.asked_fruit() {
+            return self.world.target_shown(at);
+        }
+        match self.shown_indoors() {
+            Some(at) => self.world.target_under(at),
+            None => self.world.target(self.world.aim_cell(self.aimed())),
+        }
+    }
+
+    /// Карточка зовёт за вишней, а у дерева стоит житель или дверь дома: E достанется вишне, пока не показали на них
+    /// самих. Возвращает, куда для этого показать.
+    fn asked_fruit(&self) -> Option<Vec2> {
+        let card = self.now.card.as_ref()?;
+        // Дерево не рядом — и спорить не с кем. Спрашивают об этом несколько раз за кадр.
+        card.at
+            .filter(|at| at.distance_to(self.world.hero.position) < 40.)?;
+        let aim = self.world.aim_cell(self.aimed());
+        let rival = self.world.target(aim).filter(|rival| rival.cell != aim)?;
+        let is_rival = matches!(rival.deed, Deed::Talk | Deed::Enter | Deed::Neighbour);
+        is_rival.then(|| self.world.asked_fruit(card)).flatten()
     }
 
     /// Растение рядом с котиком, которому достанется клавиша E.
     fn pickable(&self) -> Option<usize> {
         let picks = self.target()?.deed == Deed::Pick;
-        let aim = self.world.aim_cell(self.aimed());
-        self.world.plant_for(aim).filter(|_| picks)
+        let at = self.asked_fruit().unwrap_or(self.aimed());
+        self.world
+            .plant_for(self.world.aim_cell(at))
+            .filter(|_| picks)
     }
 
     /// Житель, с которым заговорит клавиша E.
@@ -747,6 +828,9 @@ impl Scene {
             Action::Use if self.lookout.is_some() && !self.is_paused() => {
                 self.close_window();
                 self.muted = true;
+            }
+            Action::Use | Action::Jump if self.strip_top().is_some() && !self.is_paused() => {
+                self.press_strip();
             }
             Action::Use if self.has_window() => {
                 self.step_back();
@@ -820,13 +904,13 @@ impl Scene {
     }
 
     /// Щёлкнули мышью по быстрому ряду, а правой кнопкой (`second`) — и по вещи, у которой есть
-    /// дело для E. `false` — мимо них, место достанется лапам.
+    /// дело для E. В комнате копать нечего, и вещь трогает любая кнопка. `false` — мимо них, место достанется лапам.
     pub fn click(&mut self, at: (i32, i32), second: bool) -> bool {
         if let Some(slot) = self.slot_at(at) {
             self.select(slot);
             return true;
         }
-        second && self.press_at(self.under(at))
+        (second || self.indoors.is_some()) && self.press_at(self.under(at))
     }
 
     /// Левый курок геймпада на вещи с делом для E.
@@ -834,9 +918,14 @@ impl Scene {
         self.press_at(self.aimed())
     }
 
-    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло.
+    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло, а рамка карточки — своей
+    /// вещи: лапа берёт её сама, как и под пальцем. С друзьями вещь ложится в лапу с ходом, и ставит её уже второй щелчок.
     fn press_at(&mut self, at: Vec2) -> bool {
-        !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some()
+        if !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some() {
+            return true;
+        }
+        let (x, y) = cell_of(at);
+        self.fill_frame(Cell { x, y }) && self.needed().is_some()
     }
 
     pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {
@@ -999,6 +1088,17 @@ impl Scene {
         self.say(&text);
     }
 
+    /// Радость одного котика, а не всего мира: золотые слова в ленте и фанфара.
+    pub(crate) fn celebrate(&mut self, words: &str) {
+        self.say_with_ink(words, Some(0xffe699));
+        self.cues.push(Cue {
+            sound: Sound::Fanfare,
+            at: None,
+            volume: -6.,
+            pitch: 1.0.into(),
+        });
+    }
+
     /// Как подписывать клавиши.
     fn labels(&self) -> Labels {
         Labels {
@@ -1012,6 +1112,11 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+        self.say_aloud(text, ink, self.tale_rank(text));
+    }
+
+    /// То же, но какие это слова, решает тот, кто говорит. `None` — вслух их не читают.
+    fn say_aloud(&mut self, text: &str, ink: Option<u32>, rank: Option<Rank>) {
         let text = &self.with_lore_words(text);
         let text = self
             .seven_news(text)
@@ -1019,6 +1124,7 @@ impl Scene {
                 Some(shown) => self.labels().line_in(self.lang, text, &shown),
                 None => self.labels().line(text),
             });
+        self.recite(&text, rank);
         self.notify_shown(&text, ink);
     }
 
@@ -1029,9 +1135,17 @@ impl Scene {
         self.arrange_notes();
     }
 
-    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре. О мире с файлом рассказывает его
-    /// автор, а о Мурре тогда ни слова.
-    pub fn introduce(&mut self, about: Vec<String>) {
+    /// Первый мир этого игрока: чем управляют. На телефоне кнопки и так на виду.
+    pub fn teach_keys(&mut self) {
+        if !self.by_touch() {
+            self.say("A и D — идти, пробел — прыжок, E — действие");
+        }
+    }
+
+    /// Котик здесь впервые. О самой игре рассказывают тому, у кого это первый мир, а потом — что известно об этом: свежее
+    /// лента держит дольше, и задание дня успевают прочесть. В Godot оно пропадало с экрана первым. О мире с файлом
+    /// рассказывает его автор, а о Мурре тогда ни слова.
+    pub fn introduce(&mut self, about: Vec<String>, is_first: bool) {
         if self.world.one_life().is_some() {
             self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
         }
@@ -1040,11 +1154,13 @@ impl Scene {
             self.say_with_ink(&title, Some(0xffe68c));
             return told.iter().for_each(|line| self.say(line));
         }
+        if is_first {
+            self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
+            self.say(
+                "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
+            );
+        }
         about.iter().for_each(|line| self.say(line));
-        self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
-        self.say(
-            "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
-        );
     }
 
     /// Мир открыли снова: что в нём достроилось, если его записала прежняя версия, и на чём остановились.
@@ -1101,6 +1217,8 @@ impl Scene {
         };
         let touch = self.by_touch();
         let keys = self.read_sticks(keys, press.lean);
+        self.mouse
+            .walk(keys.left || keys.right || keys.up || keys.down || keys.jump);
         let mut hands = if touch {
             self.step_fingers()
         } else {
@@ -1121,13 +1239,18 @@ impl Scene {
                 ..Hands::default()
             };
         }
+        let fruit = self.using.then(|| self.asked_fruit()).flatten();
+        let fruit = fruit.filter(|_| tapped.is_none());
+        if let Some(at) = fruit {
+            hands.at = at;
+        }
         let pulse = std::mem::take(&mut self.pulse) || touch && self.holds_pulse();
         Input {
             keys,
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped.is_some() || self.using,
-            points: tapped.is_some(),
+            points: tapped.is_some() || fruit.is_some() || self.shown_indoors().is_some(),
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
@@ -1188,7 +1311,9 @@ impl Scene {
         press: Press,
         save_thread: impl FnOnce(u8) -> std::io::Result<u8>,
     ) {
-        self.pointer = press.at;
+        if std::mem::replace(&mut self.pointer, press.at) != press.at {
+            self.mouse.point();
+        }
         (self.gaze, self.strikes) = (press.gaze, press.main);
         let pressed = held(Action::Use);
         self.muted &= pressed;
@@ -1200,7 +1325,8 @@ impl Scene {
         self.step_finale();
         self.step_answer();
         if self.is_still() {
-            return;
+            // Мир под итогом главы стоит, а сам итог можно и послушать.
+            return self.step_aloud();
         }
         self.step_grove();
         if self.editor.is_some() {
@@ -1228,6 +1354,10 @@ impl Scene {
             self.play_solo(input, save_thread);
             self.hear_world(before, busy)
         };
+        #[cfg(test)]
+        if std::mem::take(&mut self.breaks.0) {
+            panic!("проверка: мир сломался нарочно");
+        }
         self.gait.step(&self.world.hero, STEP);
         match () {
             () if opened => {}
@@ -1242,6 +1372,9 @@ impl Scene {
         self.step_display();
         self.step_chat();
         self.step_board();
+        self.step_clues();
+        self.step_heading();
+        self.step_aloud();
         self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
@@ -1331,7 +1464,8 @@ impl Scene {
         }
         self.climb.watch(&self.world.hero);
         for words in self.news() {
-            self.say(&words);
+            let rank = self.tale_rank(&words).unwrap_or(Rank::Answer);
+            self.say_aloud(&words, None, Some(rank));
         }
         self.hear_way();
         self.hear_cuts();
@@ -1377,6 +1511,8 @@ impl Scene {
         match self.world.reply {
             Some(Reply::Station(stop)) => self.open_station(stop),
             Some(Reply::Sings) => self.open_chant(Whom::Pal),
+            Some(Reply::Clues) => self.open_clues(),
+            Some(Reply::Postbox) => self.open_postcard(),
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);

@@ -9,6 +9,7 @@
 use super::{Owners, Padlock};
 use crate::{
     catalog::{balance::FARM_LAPSE_DAYS, Item},
+    drops::Heirs,
     godot::{Dictionary, Variant},
     state::State,
     terrain::{HEIGHT, WIDTH},
@@ -45,6 +46,11 @@ const DOWN: i64 = 3600;
 const NICK: usize = 16;
 /// О стольких хозяйствах говорим вслух. Остальные — в хронике.
 const TOLD: usize = 3;
+/// Ничьи постройки ближе стольких клеток — одно хозяйство. Соседу мира рассказываем о стольких хозяйствах и о стольких
+/// видах построек в каждом.
+const YARD: i32 = 24;
+const SPOTS: usize = 4;
+const KINDS: usize = 4;
 
 /// Хозяйство стало общим, пока хозяина не было. Вернётся — прочтёт об этом один раз.
 #[derive(Clone, Copy, Debug, PartialEq, State)]
@@ -146,7 +152,36 @@ impl Lapse {
     }
 }
 
+/// «40 кл. вправо, 6 кл. вверх от поста» (`KeeperHead.where_text`).
+fn place_words((right, down): (i32, i32)) -> String {
+    let side = |far: i32, [less, more]: [&str; 2]| {
+        let way = if far > 0 { more } else { less };
+        (far != 0).then(|| format!("{} кл. {way}", far.abs()))
+    };
+    let sides = [
+        side(right, ["влево", "вправо"]),
+        side(down, ["вверх", "вниз"]),
+    ];
+    let sides: Vec<String> = sides.into_iter().flatten().collect();
+    if sides.is_empty() {
+        "у самого поста".into()
+    } else {
+        format!("{} от поста", sides.join(", "))
+    }
+}
+
 impl Owners {
+    /// Срок котика `from` теперь идёт у котика `to`: он вошёл под своим номером. У хозяина мира дома сроков нет.
+    pub(in crate::world) fn make_over(&mut self, from: i64, to: i64) {
+        let Lapse { seen, freed, .. } = &mut self.lapse;
+        if let Some(at) = seen.remove(&from).filter(|_| to > 0) {
+            seen.entry(to).or_insert(at);
+        }
+        if let Some(note) = freed.remove(&from).filter(|_| to > 0) {
+            freed.insert(to, note);
+        }
+    }
+
     /// Раздел `lapse` файла мира.
     pub(in crate::world) fn read(saved: Option<&Variant>) -> Self {
         let mut owners = Self::default();
@@ -169,7 +204,7 @@ impl GameWorld {
         }
         let mut file = Variant::Nil;
         lapse.save(&mut file);
-        file.set_or_drop("friends", self.owners.save_friends());
+        self.owners.save_friends(self.is_universe, &mut file);
         if file != Variant::Nil {
             file.set("v", 1);
         }
@@ -183,8 +218,13 @@ impl GameWorld {
         self.owners.lapse.days = days.clamp(*FARM_TERM.start(), *FARM_TERM.end());
     }
 
+    /// Срок тот же, что в другом краю вселенной.
+    pub(in crate::world) fn keep_farm_term(&mut self, other: &Self) {
+        self.owners.lapse.days = other.owners.lapse.days;
+    }
+
     /// Чьи постройки и пруды тут есть. `true` — есть и то, у чего бывает хозяин: сундук, копилка, место, нора.
-    fn masters(&self) -> BTreeMap<i64, bool> {
+    pub(in crate::world) fn masters(&self) -> BTreeMap<i64, bool> {
         let mut masters = BTreeMap::new();
         for i in 0..self.buildings.len() {
             if let Some(uid) = self.builder_of(i) {
@@ -263,6 +303,78 @@ impl GameWorld {
         Some(format!("через {days} {days_word} станет общим"))
     }
 
+    // ------------------------------------------------------------------ ЧТО ОСТАЛОСЬ
+
+    /// Ничьи хозяйства, ближние к этой клетке первыми: что там стоит и где это от неё. Их читает служба, которая
+    /// придумывает соседу постройки, поэтому имён хозяев тут нет (`NetLapse.spots`, `KeeperHead.free_farms`).
+    pub(in crate::world) fn free_spots(&self, from: Cell) -> Variant {
+        let cells = self.owners.lapse.cells.iter().copied();
+        let mut cells: Vec<Cell> = cells
+            .filter(|&cell| {
+                self.building_at(cell)
+                    .is_some_and(|i| self.owner(i).is_none())
+            })
+            .collect();
+        cells.sort_unstable_by_key(|cell| (cell.x, cell.y));
+        // Левый верхний угол хозяйства и его размер.
+        let mut yards: Vec<(Cell, (i32, i32), Vec<Cell>)> = Vec::new();
+        for cell in cells {
+            let near = yards.iter_mut().find(|(corner, (wide, tall), _)| {
+                let across = corner.x - YARD..corner.x + wide + YARD;
+                let down = corner.y - YARD..corner.y + tall + YARD;
+                across.contains(&cell.x) && down.contains(&cell.y)
+            });
+            let Some((corner, size, known)) = near else {
+                yards.push((cell, (1, 1), Vec::from([cell])));
+                continue;
+            };
+            let end = (corner.x + size.0, corner.y + size.1);
+            *corner = Cell {
+                x: corner.x.min(cell.x),
+                y: corner.y.min(cell.y),
+            };
+            *size = (end.0.max(cell.x) - corner.x, end.1.max(cell.y) - corner.y);
+            known.push(cell);
+        }
+        let away = |(corner, (wide, tall), _): &(Cell, (i32, i32), Vec<Cell>)| {
+            (corner.x + wide / 2 - from.x, corner.y + tall / 2 - from.y)
+        };
+        yards.sort_by_key(|yard| {
+            let (right, down) = away(yard);
+            right.abs() + down.abs()
+        });
+        let spots = yards.iter().take(SPOTS).map(|yard| {
+            let mut spot = Variant::Nil;
+            spot.set("what", self.yard_words(&yard.2).as_str());
+            spot.set("where", place_words(away(yard)).as_str());
+            spot.set("n", yard.2.len() as i64);
+            spot
+        });
+        spots.collect()
+    }
+
+    /// «сундук ×3, копилка» — чего больше, то первым.
+    fn yard_words(&self, cells: &[Cell]) -> String {
+        let mut counts: BTreeMap<String, i32> = BTreeMap::new();
+        for i in cells.iter().filter_map(|&cell| self.building_at(cell)) {
+            let item = self.buildings[i].kind.item();
+            let name = item.map(|item| self.catalog.item_name(item).to_lowercase());
+            *counts.entry(name.unwrap_or_default()).or_default() += 1;
+        }
+        let mut counts: Vec<(String, i32)> = counts.into_iter().collect();
+        counts.sort_by_key(|&(_, count)| core::cmp::Reverse(count));
+        let words = counts.iter().take(KINDS).map(|(name, count)| match count {
+            1 => name.clone(),
+            _ => format!("{name} ×{count}"),
+        });
+        let words = words.collect::<Vec<_>>().join(", ");
+        if counts.len() > KINDS {
+            format!("{words} и другое")
+        } else {
+            words
+        }
+    }
+
     // ------------------------------------------------------------------ СРОК ВЫШЕЛ
 
     /// Котик `uid` стучится в мир. Опоздал — его хозяйство уже общее: пока мир спал, проверить срок было некому.
@@ -317,7 +429,7 @@ impl GameWorld {
         idle.sort_unstable();
         for (_, uid) in idle.into_iter().take(extra) {
             self.owners.lapse.seen.remove(&uid);
-            self.owners.friends.retain(|(owner, _)| *owner != uid);
+            self.owners.forget_farm(uid);
         }
     }
 
@@ -344,7 +456,7 @@ impl GameWorld {
         if count == 0 {
             return;
         }
-        self.free_loot(uid);
+        self.drops.release(uid);
         let who: String = who.trim().chars().take(NICK).collect();
         let lapse = &mut self.owners.lapse;
         let freed = Freed {
@@ -386,53 +498,39 @@ impl GameWorld {
         }
         let building = &mut self.buildings[i];
         if let Some(chest) = &mut building.chest {
-            (chest.owner, chest.padlock) = (None, Padlock::Off);
+            chest.padlock = Padlock::Off;
             chest.solvers.clear();
         }
-        match &mut building.work {
-            Work::Place(place) => (place.owner, place.nick) = (None, String::new()),
-            Work::Pail(pail) => (pail.owner, pail.nick) = (None, String::new()),
-            Work::Mail(pad) => (pad.owner, pad.nick) = (None, String::new()),
-            Work::Burrow(home) => {
-                // Червь уходит к диким: место под ручных не вечное.
-                (home.owner, home.nick, home.worm) = (None, String::new(), None);
-            }
-            Work::Statue(statue) => (statue.owner_uid, statue.owner_nick) = (-1, String::new()),
-            _ => (),
+        if let Work::Burrow(home) = &mut building.work {
+            // Червь уходит к диким: место под ручных не вечное.
+            home.worm = None;
         }
-        for key in ["owner_uid", "owner_nick"] {
-            building.record.set_or_drop(key, None::<i64>);
-        }
+        building.give_to(None, Some(""));
         let cells = &mut self.owners.lapse.cells;
         if cells.len() < CELLS && !cells.contains(&building.cell) {
             cells.push(building.cell);
         }
     }
 
-    /// Кому отдаст вещи мешок котика `owner`, а с `is_kept` — вещь, которая его ждёт: её возьмут и друзья хозяйства, а
-    /// вышел его срок — любой. `None` — любому.
-    pub(in crate::world) fn loot_owners(&self, owner: i64, is_kept: bool) -> Option<Vec<i64>> {
-        if !is_kept || !self.is_served() {
-            return Some(Vec::from([owner]));
+    /// О хозяине мир ничего не знал: его срок — с этой минуты.
+    pub(in crate::world) fn count_from_now(&mut self, uid: i64) {
+        if self.unix > 0 {
+            self.owners.lapse.seen.entry(uid).or_insert(self.unix);
         }
-        self.keeps(owner).then(|| {
-            let friends = self.owners.friends_of(owner).iter().copied();
-            core::iter::once(owner).chain(friends).collect()
-        })
     }
 
-    /// Вещи, что ждали его на земле, больше никого не ждут.
-    fn free_loot(&mut self, uid: i64) {
-        for mut thing in take(&mut self.loot) {
-            if thing.kept_for == uid {
-                thing.kept_for = 0;
-            }
-            if thing.kept_for == 0 && thing.bag.is_empty() {
-                self.drops.restore(thing.drop);
-            } else {
-                self.loot.push(thing);
+    /// Кому отдадут вещи на земле, которые кого-то ждут: ему и друзьям его хозяйства, а вышел его срок — любому.
+    pub(in crate::world) fn heirs(&self) -> Vec<Heirs> {
+        let mut heirs: Vec<Heirs> = Vec::new();
+        let awaited = self.drops.list.iter().map(|drop| drop.kept_for);
+        for uid in awaited.filter(|&uid| uid != 0) {
+            if heirs.iter().all(|&(known, _)| known != uid) {
+                let friends = self.owners.friends_of(uid).iter().copied();
+                let all = core::iter::once(uid).chain(friends).collect();
+                heirs.push((uid, self.keeps(uid).then_some(all)));
             }
         }
+        heirs
     }
 
     /// Чьи хозяйства стали общими с прошлого вопроса и сколько в них построек. Для журнала сервера.

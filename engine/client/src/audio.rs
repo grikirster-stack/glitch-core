@@ -4,6 +4,7 @@ use mur_glitch_core::{
     math::Vec2,
     sound::{
         mixer::{Hum, Mixer, STEP},
+        tune::Note,
         Cue,
     },
 };
@@ -23,6 +24,10 @@ enum Order {
     Listen(Vec2, f64),
     /// Уровень «Звук» из настроек.
     Level(u8),
+    /// Начать песню из этих нот. Без нот песня смолкает.
+    Song(Vec<Note>),
+    /// Песня отступает на столько секунд.
+    Yield(f64),
 }
 
 /// Сторона игры. Пока динамиков нет, заявки пропадают.
@@ -56,6 +61,16 @@ impl Voice {
 
     pub fn set_level(&self, level: u8) {
         self.send(Order::Level(level));
+    }
+
+    /// Начать песню. Без нот та, что звучит, смолкает.
+    pub fn sing(&self, notes: Vec<Note>) {
+        self.send(Order::Song(notes));
+    }
+
+    /// Песня отступает: столько секунд звучит важное.
+    pub fn yield_for(&self, seconds: f64) {
+        self.send(Order::Yield(seconds));
     }
 
     fn send(&self, order: Order) {
@@ -96,9 +111,55 @@ impl Speaker {
                 Ok(Order::Hum(hums)) => self.mixer.set_hums(&hums),
                 Ok(Order::Listen(ear, width)) => self.mixer.listen(ear, width),
                 Ok(Order::Level(level)) => self.mixer.set_level(level),
+                Ok(Order::Song(notes)) if notes.is_empty() => self.mixer.band.hush(),
+                Ok(Order::Song(notes)) => self.mixer.band.play(notes),
+                Ok(Order::Yield(seconds)) => self.mixer.band.yield_for(seconds),
                 Err(TryRecvError::Empty) => return true,
                 Err(TryRecvError::Disconnected) => return false,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mur_glitch_core::sound::tune::{Mood, Name, Tune};
+
+    /// Самый громкий отсчёт за столько порций.
+    fn loudest(speaker: &mut Speaker, blocks: usize) -> u16 {
+        let block = |_| {
+            let mut out = [0; BLOCK];
+            assert!(speaker.fill(&mut out));
+            out.into_iter().map(i16::unsigned_abs).max().unwrap()
+        };
+        (0..blocks).map(block).max().unwrap()
+    }
+
+    /// Песня доходит до динамиков. Попросили смолкнуть — через секунду тихо, а без звука её и не слышно.
+    #[test]
+    fn a_song_reaches_the_speakers_and_stops_when_asked() {
+        let mut voice = Voice::default();
+        let mut speaker = voice.speaker();
+        assert_eq!(loudest(&mut speaker, 20), 0);
+        let mood = Mood {
+            beat: 0.7,
+            is_minor: false,
+            is_night: false,
+        };
+        let names = [
+            Name::sung(&[1, 2]).unwrap(),
+            Name::sung(&[4, 1, 4]).unwrap(),
+        ];
+        let notes = Tune::of(&names, mood, 0).unwrap().notes;
+        voice.sing(notes.clone());
+        assert!(loudest(&mut speaker, 400) > 1500);
+        voice.sing(Vec::new());
+        loudest(&mut speaker, 100);
+        assert_eq!(loudest(&mut speaker, 20), 0);
+        voice.set_level(0);
+        voice.sing(notes);
+        loudest(&mut speaker, 1);
+        assert_eq!(loudest(&mut speaker, 400), 0);
     }
 }

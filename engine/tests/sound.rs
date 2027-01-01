@@ -2,7 +2,7 @@
 use mur_glitch_core::{
     math::Vec2,
     sound::{
-        mixer::{Hum, Mixer, HEARING},
+        mixer::{Hum, Mixer, HEARING, STEP},
         Cue, Sound,
     },
 };
@@ -128,6 +128,30 @@ fn the_nearest_vents_hum() {
     crowded.set_hums(&[]);
     crowded.mix();
     assert_eq!(loudest(&mut crowded, 90), [0.0; 2]);
+}
+
+/// Начали читать вслух — звуки отходят в сторону, замолчал голос — возвращаются. И то и другое без щелчка.
+#[test]
+fn a_new_level_comes_within_a_step() {
+    let play = |levels: [u8; 3]| {
+        let mut mixer = mixer();
+        mixer.set_hums(&[Hum {
+            id: 1,
+            at: EAR,
+            volume: 0.0,
+        }]);
+        levels.map(|level| {
+            mixer.set_level(level);
+            mixer.mix()
+        })
+    };
+    let ([_, full, _], [_, down, _]) = (play([3, 3, 3]), play([3, 1, 1]));
+    let quiet = 10_f32.powf(-18.0 / 20.0);
+    assert!(full.iter().any(|pair| pair[0].abs() > 1e-3));
+    for (i, (full, down)) in full.iter().zip(down).enumerate() {
+        let loud = 1.0 + (quiet - 1.0) * i as f32 / STEP as f32;
+        assert!((down[0] - full[0] * loud).abs() < 1e-6, "{i}");
+    }
 }
 
 #[test]

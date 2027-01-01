@@ -4,7 +4,7 @@
 mod bakery;
 pub(super) mod cauldron;
 
-use super::{Building, GameWorld, Reply, Work, STEP};
+use super::{Building, Fruits, GameWorld, Reply, Work, STEP};
 use crate::{
     body::center,
     catalog::{
@@ -81,12 +81,12 @@ impl Bake {
     }
 
     /// Рецепт. Где не растут сакуры, в пирог идёт местный плод, а привозная вишня — следом.
-    pub fn parts(self, biome: Biome) -> Vec<Part> {
-        let fruit: &[Item] = match biome {
-            Biome::Meadow | Biome::City => &[Item::CHERRY],
-            Biome::Snow | Biome::Mountains | Biome::Forest => &[Item::SEED_SPRUCE, Item::CHERRY],
-            Biome::Mushroom | Biome::Hell => &[Item::MUSHROOM, Item::CHERRY],
-            Biome::Bones => &[Item::COCONUT, Item::CHERRY],
+    pub fn parts(self, land: impl Into<Fruits>) -> Vec<Part> {
+        let fruit: &[Item] = match land.into().local(Item::CHERRY) {
+            Item::SEED_SPRUCE => &[Item::SEED_SPRUCE, Item::CHERRY],
+            Item::MUSHROOM => &[Item::MUSHROOM, Item::CHERRY],
+            Item::COCONUT => &[Item::COCONUT, Item::CHERRY],
+            _ => &[Item::CHERRY],
         };
         let flour = |count| (&[Item::FLOUR][..], count);
         let egg = |count| (&[Item::EGG][..], count);
@@ -125,9 +125,9 @@ impl Bake {
     }
 
     /// Что печь с этой вещью в лапе. `None` — она ничего не выбирает.
-    pub fn chosen_by(item: Item, biome: Biome) -> Option<Self> {
+    pub fn chosen_by(item: Item, land: impl Into<Fruits>) -> Option<Self> {
         let itself = Self::ALL.into_iter().find(|bake| bake.item() == item);
-        let fruit = || Self::Pie.parts(biome)[2].any.contains(&item);
+        let fruit = || Self::Pie.parts(land)[2].any.contains(&item);
         itself.or_else(|| match item {
             _ if fruit() => Some(Self::Pie),
             Item::APPLE => Some(Self::ApplePie),
@@ -137,6 +137,19 @@ impl Bake {
             _ => None,
         })
     }
+}
+
+/// Чего ждёт выпечка у этой печки.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Baking {
+    /// Печка помята.
+    Broken,
+    /// Заложено сколько нужно.
+    Waits,
+    /// Припасы собраны. Эту вещь берут в лапу: по ней печка узнаёт, что печь.
+    Load(Item),
+    /// Припаса не хватает: сколько его в рюкзаке и в печке и сколько нужно на всё сразу.
+    Lacks { item: Item, have: u32, need: u32 },
 }
 
 /// Печка. Припасы лежат в том порядке, в котором их положили.
@@ -266,8 +279,8 @@ impl Oven {
     }
 
     /// На сколько закладок в печке припасов, не считая того, что печётся.
-    pub fn sets(&self, biome: Biome) -> u32 {
-        sets(&self.stock, &self.bake.parts(biome))
+    pub fn sets(&self, land: Fruits) -> u32 {
+        sets(&self.stock, &self.bake.parts(land))
     }
 
     /// Сколько такого припаса в печке, не считая того, что печётся.
@@ -277,8 +290,8 @@ impl Oven {
     }
 
     /// Сколько ещё таких вещей она возьмёт.
-    pub(super) fn room(&self, item: Item, biome: Biome) -> u32 {
-        let parts = self.bake.parts(biome);
+    pub(super) fn room(&self, item: Item, land: Fruits) -> u32 {
+        let parts = self.bake.parts(land);
         let part = parts.iter().find(|part| part.any.contains(&item));
         part.map_or(0, |part| {
             (OVEN_SETS as u32 * part.count).saturating_sub(amount(&self.stock, part))
@@ -286,8 +299,8 @@ impl Oven {
     }
 
     /// Взять припас. Возвращает, сколько влезло.
-    pub(super) fn add(&mut self, parcel: Stack, biome: Biome) -> u32 {
-        let count = parcel.count.min(self.room(parcel.item, biome));
+    pub(super) fn add(&mut self, parcel: Stack, land: Fruits) -> u32 {
+        let count = parcel.count.min(self.room(parcel.item, land));
         if count > 0 {
             put(&mut self.stock, Stack::new(parcel.item, count));
         }
@@ -305,8 +318,8 @@ impl Oven {
     }
 
     /// Отправить закладку в печь, если она пуста и припасов хватает.
-    fn start(&mut self, biome: Biome) -> bool {
-        let parts = self.bake.parts(biome);
+    fn start(&mut self, land: Fruits) -> bool {
+        let parts = self.bake.parts(land);
         if self.job.is_some() || sets(&self.stock, &parts) == 0 {
             return false;
         }
@@ -330,12 +343,48 @@ impl Oven {
 }
 
 impl GameWorld {
+    /// Что сделать, чтобы в этой печке вышло ещё столько штук.
+    pub(super) fn baking(&self, i: usize, bake: Bake, left: u32) -> Baking {
+        let Work::Oven(oven) = &self.buildings[i].work else {
+            return Baking::Waits;
+        };
+        if self.buildings[i].broken {
+            return Baking::Broken;
+        }
+        let land = self.fruits();
+        let parts = bake.parts(land);
+        let stock = if oven.bake == bake {
+            &oven.stock[..]
+        } else {
+            &[]
+        };
+        let inside = u32::from(oven.job.is_some() && oven.inside == bake);
+        let need = left.div_ceil(bake.pieces() as u32).saturating_sub(inside);
+        let goal = need.min(OVEN_SETS as u32);
+        if sets(stock, &parts) >= goal {
+            return Baking::Waits;
+        }
+        let in_bag = |item: &Item| self.bag.count_of(*item);
+        for part in &parts {
+            let have = amount(stock, part) + part.any.iter().map(in_bag).sum::<u32>();
+            let need = goal * part.count;
+            if have < need {
+                let item = part.any[0];
+                return Baking::Lacks { item, have, need };
+            }
+        }
+        let mut picks = parts.iter().flat_map(|part| part.any).copied();
+        let pick =
+            picks.find(|item| in_bag(item) > 0 && Bake::chosen_by(*item, land) == Some(bake));
+        Baking::Load(pick.unwrap_or(bake.item()))
+    }
+
     /// Что собрались печь с вещью в лапе и чего на это не хватает в рюкзаке.
     pub fn oven_lacks(&self, oven: &Oven) -> (Bake, Vec<Stack>) {
-        let biome = self.land.biome;
+        let land = self.fruits();
         let held = self.bag.selected_stack().item;
-        let bake = Bake::chosen_by(held, biome).unwrap_or(oven.bake);
-        let parts = bake.parts(biome);
+        let bake = Bake::chosen_by(held, land).unwrap_or(oven.bake);
+        let parts = bake.parts(land);
         let next = sets(&oven.stock, &parts) + 1;
         let lack = plan(&self.bag, &oven.stock, &parts, next).err();
         (bake, lack.unwrap_or_default())
@@ -345,7 +394,7 @@ impl GameWorld {
     /// выпечку, и припасы прежней, которые новой не нужны, возвращаются в рюкзак.
     pub(super) fn stock_oven(&mut self, i: usize) -> Reply {
         let Building { cell, broken, .. } = self.buildings[i];
-        let biome = self.land.biome;
+        let land = self.fruits();
         let held = self.bag.selected_stack().item;
         let Work::Oven(oven) = &mut self.buildings[i].work else {
             return Reply::Foreign(cell);
@@ -353,8 +402,8 @@ impl GameWorld {
         if broken {
             return Reply::Status(cell);
         }
-        let bake = Bake::chosen_by(held, biome).unwrap_or(oven.bake);
-        let parts = bake.parts(biome);
+        let bake = Bake::chosen_by(held, land).unwrap_or(oven.bake);
+        let parts = bake.parts(land);
         let same = bake == oven.bake;
         let suits = |stack: &Stack| same || parts.iter().any(|part| part.any.contains(&stack.item));
         let (keep, back): (Vec<_>, Vec<_>) = oven.stock.iter().copied().partition(suits);
@@ -386,7 +435,7 @@ impl GameWorld {
             taken
                 .into_iter()
                 .for_each(|stack| put(&mut oven.stock, stack));
-            if oven.start(biome) {
+            if oven.start(land) {
                 self.hear_oven(cell);
             }
         }
@@ -395,12 +444,12 @@ impl GameWorld {
 
     /// Положить припас из лапы издалека.
     pub(super) fn load_oven(&mut self, i: usize) -> Option<Reply> {
-        let held = self.bag.selected_stack();
+        let (held, land) = (self.bag.selected_stack(), self.fruits());
         let building = &mut self.buildings[i];
         let Work::Oven(oven) = &mut building.work else {
             return None;
         };
-        let count = oven.add(held, self.land.biome);
+        let count = oven.add(held, land);
         if count == 0 {
             return None;
         }
@@ -418,7 +467,7 @@ impl GameWorld {
         if broken {
             return;
         }
-        if oven.start(self.land.biome) {
+        if oven.start(self.fruits()) {
             self.hear_oven(cell);
         }
         let Some(job) = &mut oven.job else {
@@ -437,7 +486,7 @@ impl GameWorld {
         let baked = Stack::new(oven.inside.item(), oven.inside.pieces() as u32);
         self.tell_skipped(i, |world| world.chests_near(cell));
         let left = self.stow_into(self.oven_chests(i), baked);
-        self.spill(left, center((cell.x, cell.y)).offset(0.0, -6.0), false);
+        self.put_out(i, left, false);
         self.hear_at(cell, Sound::GondolaBell, -10.0, 1.3);
     }
 }

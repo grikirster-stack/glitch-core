@@ -1,12 +1,13 @@
 //! «Об игре» и «Взрослым» (`_build_about_screen` и `_build_net_adults_screen` в scripts/ui/main_menu.gd): какая это
 //! сборка, что игра делает и чего не делает, и чьи части кода в ней — лицензии (ADR-014, слой 8; ADR-017, § 3.6).
-//! Отсюда же взрослый включает «Запись прогона» и забирает записи.
+//! Отсюда же взрослый включает «Запись прогона» и забирает записи, а игрок перечитывает «Что нового».
 use super::{
-    centered, page,
+    centered, news, page,
     settings::{draw_setting, drawings_words, holds},
     shade, wide_button as button, Rect, GOLD, LIGHT, TEXT,
 };
-use crate::{problem, record::Records, render::Canvas, text, tr::Lang, Action};
+use crate::{problem, record::Records, render::Canvas, scene::Gallery, text, tr::Lang, Action};
+use std::rc::Rc;
 
 /// Тексты лицензий: тот же файл лежит рядом с игрой на Windows. В APK его нет, а здесь он есть всегда.
 const LICENSES: &str = include_str!("../../../THIRD_PARTY.txt");
@@ -22,6 +23,8 @@ const MIDDLE: Rect = (252, 312, 186, 34);
 /// Одна кнопка на месте этих двух.
 const BOTH: Rect = (60, 312, 378, 34);
 const BACK: Rect = (450, 312, 130, 34);
+/// «Об игре»: к новинкам.
+const NEWS: Rect = (60, 262, 520, 32);
 /// «Взрослым»: к записям прогона и видна ли чужая вышивка. На листе записей: вести ли их.
 const RECORD: Rect = (60, 208, 520, 34);
 const DRAWINGS: Rect = (60, 250, 520, 34);
@@ -36,11 +39,14 @@ pub(crate) enum Sheet {
     Record,
     /// Лицензии, лист с этим номером.
     Licenses(usize),
+    /// «Что нового», лист с этим номером.
+    News(usize),
 }
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
+    News,
     Adults,
     Licenses,
     /// Скопировать адреса правил и политики данных.
@@ -66,6 +72,8 @@ pub(super) enum Plea {
     Set(&'static str, bool),
     /// Показать записи.
     Files,
+    /// Открылся другой лист «Что нового», или с него ушли: голосу есть что прочесть или пора замолчать.
+    Read,
 }
 
 pub(super) struct Page {
@@ -77,6 +85,9 @@ pub(super) struct Page {
     pub(super) records: Records,
     /// Видны ли рисунки других котиков.
     pub(super) drawings: bool,
+    /// Значки новинок и сколько из них игрок видит впервые.
+    pub(super) gallery: Option<Rc<Gallery>>,
+    pub(super) fresh: usize,
     /// Ответ на последнее нажатие.
     pub(super) told: &'static str,
 }
@@ -91,6 +102,11 @@ impl Page {
         Self::open(lang, Sheet::Adults)
     }
 
+    /// Сразу «Что нового»: из угла меню.
+    pub fn news(lang: Lang) -> Self {
+        Self::open(lang, Sheet::News(0))
+    }
+
     fn open(lang: Lang, sheet: Sheet) -> Self {
         let mut page = Self {
             lang,
@@ -99,10 +115,30 @@ impl Page {
             focus: Spot::Back,
             records: Records::default(),
             drawings: true,
+            gallery: None,
+            fresh: 0,
             told: "",
         };
-        page.focus = page.spots()[0].0;
+        page.focus = page.first();
         page
+    }
+
+    /// Что прочесть вслух на этом листе. Пусто — это не «Что нового».
+    pub fn spoken(&self) -> Vec<String> {
+        match self.sheet {
+            Sheet::News(i) => news::spoken(self.lang, i),
+            _ => Vec::new(),
+        }
+    }
+
+    /// На какой кнопке рамка стоит сначала.
+    fn first(&self) -> Spot {
+        match self.sheet {
+            Sheet::About => Spot::Adults,
+            // Последний лист: дальше только назад.
+            Sheet::News(i) if i + 1 == news::SHEETS => Spot::Back,
+            _ => self.spots()[0].0,
+        }
     }
 
     #[cfg(test)]
@@ -165,7 +201,7 @@ impl Page {
                     TEXT,
                 ),
             ],
-            Sheet::Licenses(_) => Vec::new(),
+            Sheet::Licenses(_) | Sheet::News(_) => Vec::new(),
         };
         let fit = |big: i32, letters: usize| {
             let mut rows = Vec::new();
@@ -224,6 +260,7 @@ impl Page {
     fn spots(&self) -> Vec<(Spot, Rect)> {
         match self.sheet {
             Sheet::About => vec![
+                (Spot::News, NEWS),
                 (Spot::Adults, LEFT),
                 (Spot::Licenses, MIDDLE),
                 (Spot::Back, BACK),
@@ -247,11 +284,13 @@ impl Page {
                 vec![(Spot::Next, LEFT), (Spot::Back, BACK)]
             }
             Sheet::Licenses(_) => vec![(Spot::Back, BACK)],
+            Sheet::News(_) => vec![(Spot::Next, LEFT), (Spot::Back, BACK)],
         }
     }
 
     fn label(&self, spot: Spot) -> &'static str {
         match (spot, self.sheet) {
+            (Spot::News, _) => news::TITLE,
             (Spot::Adults, _) => "Взрослым",
             (Spot::Licenses, _) => "Лицензии",
             (Spot::Copy, _) => "Скопировать адреса",
@@ -262,6 +301,7 @@ impl Page {
             (Spot::Files, _) if self.records.is_phone => "Отправить последнюю запись",
             (Spot::Files, _) => "Открыть папку записей",
             (Spot::Next, Sheet::Licenses(i)) if i + 1 == Self::licenses().len() => "К началу",
+            (Spot::Next, Sheet::News(i)) if i + 1 == news::SHEETS => "К началу",
             (Spot::Next, _) => "Дальше",
             (Spot::Back, _) => "Назад",
         }
@@ -280,25 +320,38 @@ impl Page {
         let turn = |page: &mut Self, sheet: Sheet| {
             page.from.push(page.sheet);
             page.sheet = sheet;
-            page.focus = page.spots()[0].0;
+            page.focus = page.first();
         };
         match spot {
+            Spot::News => {
+                turn(self, Sheet::News(0));
+                return Some(Plea::Read);
+            }
             Spot::Adults => turn(self, Sheet::Adults),
             Spot::Licenses => turn(self, Sheet::Licenses(0)),
             Spot::Record => turn(self, Sheet::Record),
             Spot::Drawings => return Some(Plea::Set("patterns", !self.drawings)),
             Spot::Switch => return Some(Plea::Set("playtest", !self.records.is_on)),
             Spot::Files => return Some(Plea::Files),
-            Spot::Next => {
-                if let Sheet::Licenses(i) = self.sheet {
+            Spot::Next => match self.sheet {
+                Sheet::News(i) => {
+                    self.sheet = Sheet::News((i + 1) % news::SHEETS);
+                    self.focus = self.first();
+                    return Some(Plea::Read);
+                }
+                Sheet::Licenses(i) => {
                     self.sheet = Sheet::Licenses((i + 1) % Self::licenses().len());
                 }
-            }
+                _ => {}
+            },
             Spot::Copy => return Some(Plea::Copy(self.addresses())),
             Spot::Back => match self.from.pop() {
                 Some(sheet) => {
-                    self.sheet = sheet;
-                    self.focus = self.spots()[0].0;
+                    let left = std::mem::replace(&mut self.sheet, sheet);
+                    self.focus = self.first();
+                    if matches!(left, Sheet::News(_)) {
+                        return Some(Plea::Read);
+                    }
                 }
                 None => return Some(Plea::Close),
             },
@@ -329,10 +382,12 @@ impl Page {
             Sheet::Adults => "Взрослым",
             Sheet::Record => "Запись прогона",
             Sheet::Licenses(_) => "Лицензии",
+            Sheet::News(_) => news::TITLE,
         };
         page(c, lang.text(title), 3);
         let mut y = TOP;
         match self.sheet {
+            Sheet::News(i) => news::draw(c, self.gallery.as_deref(), i, self.fresh),
             Sheet::Licenses(i) => {
                 let sheets = Self::licenses();
                 let sheet = &sheets[i.min(sheets.len() - 1)];

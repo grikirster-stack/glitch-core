@@ -6,15 +6,19 @@ use mur_glitch_core::{
     chat::{Line, Mode, Words},
     hero::Keys,
     inventory::Stack,
+    math::Vec2,
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, STEP},
+    world::{
+        Arrival, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, Turn, WorldId,
+        STEP,
+    },
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
-    End, Gate, Host, Invite, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD, PORT,
-    SEATS,
+    Caller, End, Gate, Host, Invite, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD,
+    PORT, SEATS,
 };
 use std::{
     cell::Cell,
@@ -51,7 +55,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
         },
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: nick.into(),
             ..Sower::default()
@@ -224,26 +228,7 @@ impl Seat {
                     Some(world) => assert!(world.renew(&bytes)),
                     None => self.world = GameWorld::from_snapshot(&bytes),
                 },
-                Next::Turn(turn) => {
-                    let world = self.world.as_mut().unwrap();
-                    world.take_turn(&turn);
-                    self.turns += 1;
-                    for (_, deed) in &turn.deeds {
-                        if let Command::Say(words) = deed {
-                            self.spoken.push(matches!(words, Words::Phrase(_)));
-                        }
-                    }
-                    for crossing in &turn.crossings {
-                        if let Crossing::Say(uid, _, words) = crossing {
-                            self.let_through.push((*uid, words.clone()));
-                        }
-                    }
-                    let time = (world.clock.seconds / STEP).round() as u64;
-                    if time.is_multiple_of(100) {
-                        world.share_turn();
-                        self.digests.insert(time, world.digest());
-                    }
-                }
+                Next::Turn(turn) => self.take_turn(&turn),
             }
             self.link.played(self.world.as_mut().unwrap());
             let uid = self.link.uid();
@@ -251,6 +236,27 @@ impl Seat {
             if let Some(seat) = world.seat_of(uid) {
                 world.pass_turn(seat);
             }
+        }
+    }
+
+    fn take_turn(&mut self, turn: &Turn) {
+        let world = self.world.as_mut().unwrap();
+        world.take_turn(turn);
+        self.turns += 1;
+        for (_, deed) in &turn.deeds {
+            if let Command::Say(words) = deed {
+                self.spoken.push(matches!(words, Words::Phrase(_)));
+            }
+        }
+        for crossing in &turn.crossings {
+            if let Crossing::Say(uid, _, words) = crossing {
+                self.let_through.push((*uid, words.clone()));
+            }
+        }
+        let time = (world.clock.seconds / STEP).round() as u64;
+        if time.is_multiple_of(100) {
+            world.share_turn();
+            self.digests.insert(time, world.digest());
         }
     }
 
@@ -277,6 +283,92 @@ fn agree(one: &Seat, other: &Seat) -> usize {
         Some(())
     });
     both.count()
+}
+
+/// Мир этого гостя сломался, и ждёт он нового уже с чистого листа. Кто в мире, тот в нём и остаётся.
+fn lose(guest: &mut Seat) {
+    let uid = guest.link.uid();
+    let Link::Visit(visit) = &mut guest.link else {
+        panic!("это хозяин");
+    };
+    let link = visit.lose_world().expect("он играл");
+    assert!(visit.lose_world().is_none(), "эта связь уже кончилась");
+    let digests = std::mem::take(&mut guest.digests);
+    *guest = Seat {
+        digests,
+        ..Seat::new(Link::Visit(link), uid as u32)
+    };
+}
+
+#[test]
+fn a_guest_whose_world_broke_gets_it_anew() {
+    for (air, patience) in [(HOME, 100), (AWFUL, 600)] {
+        let losses = [600, 1500, 1510 + patience];
+        let ether = Ether::new(air);
+        let mut host = Seat::host(ether.wire(1));
+        let mut broken = Seat::guest(ether.wire(2), 77, "Пушок");
+        let mut friend = Seat::guest(ether.wire(3), 78, "Рыжик");
+        for tick in 0..3000 {
+            host.play();
+            friend.play();
+            broken.play();
+            if losses.contains(&tick) {
+                lose(&mut broken);
+            }
+            let is_late = losses.map(|lost| lost + patience).contains(&tick);
+            assert!(!is_late || broken.world.is_some(), "ждёт уже {patience} шагов");
+            assert!(tick < 600 || host.hosting().guests().count() == 2);
+            ether.tick();
+        }
+        assert!(agree(&host, &friend) > 10 && agree(&host, &broken) > 5);
+        assert_eq!(host.hosting().repairs(), 0);
+        // Свой ввод он считает так же, как и до поломки: котика не показывают в прошлом или в будущем.
+        idle(&ether, &mut [&mut host, &mut friend, &mut broken], 120);
+        let ahead = |seat: &Seat| seat.link.ahead().count() as i32;
+        assert!((ahead(&broken) - ahead(&friend)).abs() < 8);
+    }
+}
+
+/// Ход у всех один, и сломался он сразу у всех. Хозяин поднимает мир и раздаёт его заново, а из игры никто не выходит.
+#[test]
+fn a_world_that_broke_for_everyone_is_shared_again() {
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friends = [(2, 77, "Пушок"), (3, 78, "Рыжик")]
+        .map(|(number, uid, nick)| Seat::guest(ether.wire(number), uid, nick));
+    for tick in 0..2500 {
+        host.play();
+        friends.iter_mut().for_each(Seat::play);
+        ether.tick();
+        if ![800, 1600].contains(&tick) {
+            continue;
+        }
+        let old = host.world();
+        old.share_turn();
+        let cats = |world: &GameWorld| -> Vec<_> {
+            let seats = 0..world.players();
+            seats
+                .map(|who| (world.uid_of(who), world.cat(who).position))
+                .collect()
+        };
+        let seated = cats(old);
+        assert_eq!(seated.len(), 3);
+        let mut world = old.mended_at_home(PLAYER).unwrap();
+        assert_eq!(cats(&world), seated, "каждый там же, где стоял");
+        let seats: Vec<i64> = seated.iter().map(|&(uid, _)| uid).collect();
+        host.hosting().mend(0, &seats);
+        host.hosting().played(&mut world);
+        host.world = Some(world);
+        // Один заметил это не сразу, а у другого мир и не ломался.
+        if tick == 800 {
+            lose(&mut friends[0]);
+        }
+    }
+    assert_eq!(host.hosting().guests().count(), 2);
+    assert_eq!(host.hosting().repairs(), 0);
+    for friend in &friends {
+        assert!(agree(&host, friend) > 10);
+    }
 }
 
 #[test]
@@ -307,6 +399,83 @@ fn everyone_plays_in_the_same_world() {
             unreachable!()
         };
         assert_eq!(host.repairs(), 0);
+    }
+}
+
+/// За одной дверью два мира, как края у вселенной. Гостя переводят в другой, пока он бежит и жмёт на всё подряд: связь
+/// та же, стучаться заново не надо, а кнопки и дела из прежнего мира в новый не попадают.
+#[test]
+fn a_guest_moves_to_the_next_world_without_knocking_again() {
+    const LANDS: [Biome; 2] = [Biome::Meadow, Biome::Snow];
+    for air in [HOME, AWFUL] {
+        let ether = Ether::new(air);
+        let mut host = Host::serve(ether.wire(1), "Мурра", 8);
+        assert_eq!(host.add_world(), 1);
+        let mut worlds = LANDS.map(|land| {
+            let mut world = GameWorld::new(31337, land, PLAYER);
+            world.open_to_guests(Mode::Text);
+            Seat {
+                world: Some(world),
+                ..Seat::guest(ether.wire(9), 9, "Сервер")
+            }
+        });
+        let mut stays = Seat::guest(ether.wire(2), 77, "Пушок");
+        let mut goes = Seat::guest(ether.wire(3), 78, "Мура");
+        for tick in 0..2400 {
+            host.step(Input::default(), Vec::new(), 1_800_000_000);
+            for (number, seat) in worlds.iter_mut().enumerate() {
+                if let Some(turn) = host.due_in(number) {
+                    seat.take_turn(&turn);
+                    host.played_in(number, seat.world());
+                }
+            }
+            // Мура слетала в Снег и обратно.
+            for (at, to) in [(700, 1), (1600, 0)] {
+                if tick == at {
+                    let who = worlds[1 - to].world().seat_of(78).expect("она ещё тут");
+                    worlds[1 - to].world().pass_turn(who);
+                    let me = worlds[1 - to].world().guest();
+                    worlds[1 - to].world().share_turn();
+                    host.usher(78, to, Crossing::Join(me.into()));
+                }
+                // Мир в сто килобайт по плохой связи едет секунд пять.
+                if tick == at + 400 {
+                    assert_eq!(goes.world().land.biome, LANDS[to], "{air:?}");
+                    assert_eq!(goes.status(), Status::Playing);
+                    let count = |seat: &mut Seat| seat.world().players();
+                    assert_eq!([0, 1].map(|i| count(&mut worlds[i])), [2 - to, 1]);
+                    goes.digests.clear();
+                }
+                // Нажатого в прежнем мире здесь не ждут, и свой котик не убегает вперёд.
+                if tick == at + 780 {
+                    assert!(agree(&worlds[to], &goes) >= 2);
+                    assert!(goes.link.ahead().count() < 30);
+                }
+            }
+            stays.play();
+            goes.play();
+            ether.tick();
+        }
+        assert!(agree(&worlds[0], &stays) >= 18);
+        assert_eq!(host.repairs(), 0);
+        assert!(!host.is_idle(0) && host.is_idle(1), "в Снегу никого");
+
+        // Её котик ждёт там, где она вышла: туда она и постучится.
+        host.settle(78, 1);
+        goes.link.leave();
+        let mut back = Seat::guest(ether.wire(4), 78, "Мура");
+        for _ in 0..500 {
+            host.step(Input::default(), Vec::new(), 1_800_000_000);
+            for (number, seat) in worlds.iter_mut().enumerate() {
+                if let Some(turn) = host.due_in(number) {
+                    seat.take_turn(&turn);
+                    host.played_in(number, seat.world());
+                }
+            }
+            back.step(Input::default(), Vec::new());
+            ether.tick();
+        }
+        assert_eq!(back.world().land.biome, Biome::Snow);
     }
 }
 
@@ -397,6 +566,126 @@ fn own_cat_walks_ahead_of_the_world() {
     idle(&ether, &mut [&mut host, &mut friend], 60);
     assert_eq!(shown(&friend).position, friend.world().hero.position);
     assert_eq!(friend.link.ahead().count(), behind);
+}
+
+/// Ровная стальная площадка, где котику есть куда бежать.
+fn runway(world: &mut GameWorld) {
+    for x in 200..=440 {
+        for y in 0..20 {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        world.set_tile(x, 20, Tile::STEEL.0);
+    }
+    world.spawn = center((320, 18));
+}
+
+/// Где гость видит своего котика.
+fn shown(friend: &Seat) -> Vec2 {
+    let world = friend.world.as_ref().unwrap();
+    world.foresee(friend.link.ahead()).hero.position
+}
+
+/// Связь замолчала на долю секунды. Котика, который побежал потом, это уже не дёргает.
+#[test]
+fn a_hiccup_does_not_throw_a_running_cat_back() {
+    for hush in [4, 7, 15, 40] {
+        let ether = Ether::new(Air {
+            delay: 2,
+            jitter: 0,
+            loss: 0,
+        });
+        let mut host = Seat::host(ether.wire(1));
+        let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+        runway(host.world());
+        idle(&ether, &mut [&mut host, &mut friend], 200);
+        ether.cut(2, true);
+        idle(&ether, &mut [&mut host, &mut friend], hush);
+        ether.cut(2, false);
+        idle(&ether, &mut [&mut host, &mut friend], 30);
+        let walk = Input {
+            keys: Keys {
+                right: true,
+                ..Keys::default()
+            },
+            ..Input::default()
+        };
+        let mut last = shown(&friend).x();
+        for step in 0..640 {
+            host.step(Input::default(), Vec::new());
+            friend.step(walk, Vec::new());
+            ether.tick();
+            let x = shown(&friend).x();
+            // Разбежался — и дальше бежит ровно, 168 точек в секунду.
+            let is_even = (x - last - 2.8).abs() < 0.01;
+            assert!(step < 20 || is_even, "{hush}: шаг {step} на {}", x - last);
+            last = x;
+        }
+    }
+}
+
+/// Минуту котик мечется по слабому Wi-Fi: пакеты идут вразнобой, и каждый двадцатый теряется. Своего котика гость видит
+/// почти так же, как в одиночной игре, а остальной мир на его экране не замирает.
+#[test]
+fn a_weak_link_jerks_neither_the_cat_nor_the_world() {
+    const MINUTE: u32 = 60 * 60;
+    let ether = Ether::new(Air {
+        delay: 3,
+        jitter: 6,
+        loss: 5,
+    });
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    runway(host.world());
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    // Тот же котик без сети.
+    let world = friend.world();
+    world.share_turn();
+    let mut alone = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    let seat = world.seat_of(77).unwrap();
+    for world in [world, &mut alone] {
+        world.pass_turn(seat);
+    }
+    let mut dice = Paws::new(5);
+    let (mut input, mut left) = (Input::default(), 0);
+    let mut shift = Vec2::default();
+    let (mut jerks, mut still) = (Vec::new(), 0);
+    for _ in 0..MINUTE {
+        if left == 0 {
+            left = 5 + dice.roll(30);
+            let way = dice.roll(3);
+            input.keys = Keys {
+                right: way == 0,
+                left: way == 1,
+                jump: dice.roll(3) == 0,
+                ..Keys::default()
+            };
+        }
+        left -= 1;
+        host.step(Input::default(), Vec::new());
+        let before = friend.turns;
+        friend.step(input, Vec::new());
+        ether.tick();
+        still += u32::from(friend.turns == before);
+        alone.hero = alone.foresee([&input]).hero;
+        let (seen, true_place) = (shown(&friend), alone.hero.position);
+        let now = Vec2::new(seen.x() - true_place.x(), seen.y() - true_place.y());
+        let jerk = now.distance_to(shift);
+        if jerk > 1. {
+            jerks.push(jerk);
+        }
+        shift = now;
+    }
+    let worst = jerks.iter().copied().fold(0., f64::max);
+    println!(
+        "рывков {}, худший {worst:.1}, мир стоял {still}",
+        jerks.len()
+    );
+    assert!(
+        jerks.len() <= 15 && worst < 8.,
+        "рывков {}, худший {worst}",
+        jerks.len()
+    );
+    assert!(still <= 20, "мир замирал {still} раз");
 }
 
 #[test]
@@ -1173,4 +1462,46 @@ fn a_known_number_without_its_secret_does_not_open_someone_elses_cat() {
     idle(&ether, &mut [&mut again, &mut mura, &mut pushok], 400);
     assert_eq!(pushok.status(), Status::Playing);
     assert!(again.hosting().take_locks().is_none());
+}
+
+/// Сервер узнаёт, не прилетел ли гость от соседей, и хоть бы искал он девять секунд — остальные играют, а гость ждёт в
+/// дверях. О чужом с номером Муры сервер и узнавать не станет.
+#[test]
+fn a_guest_waits_in_the_doorway_while_the_server_looks_for_the_flight() {
+    let ether = Ether::new(HOME);
+    let mut server = Seat::server(ether.wire(1), 8);
+    let mut mura = Seat::keyed(ether.wire(2), 77, "Мура", 0x5eed);
+    idle(&ether, &mut [&mut server, &mut mura], 300);
+    server.hosting().hold_door();
+    let mut pushok = Seat::keyed(ether.wire(3), 78, "Пушок", 0xcafe);
+    let mut thief = Seat::keyed(ether.wire(4), 77, "Мура", 0xbad);
+    let mut shy = Seat::keyed(ether.wire(5), 79, "Клёпа", 0xbeef);
+    let turns = mura.turns;
+    let everyone = &mut [&mut server, &mut mura, &mut pushok, &mut thief, &mut shy];
+    idle(&ether, everyone, 9 * 60);
+    assert!(mura.turns > turns + 500);
+    assert!(pushok.world.is_none() && pushok.status() != Status::Playing);
+    let stranger = Status::Over(End::Refused(Refusal::Stranger));
+    assert_eq!(thief.status(), stranger);
+    assert!(server.hosting().guests().eq(["Мура"]));
+    // Клёпа ждать не стала. Когда о ней всё узнают, впускать уже некого.
+    shy.link.leave();
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 5);
+    let callers = server.hosting().take_callers();
+    let mut uids: Vec<i64> = callers.iter().map(Caller::uid).collect();
+    uids.sort();
+    assert_eq!(uids, [78, 79]);
+    for caller in callers {
+        let arrival = Arrival {
+            from: WorldId::named("murgrad").unwrap(),
+            name: "Мурград".into(),
+            is_paid: true,
+        };
+        server.hosting().let_in(caller, Some(arrival));
+    }
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 200);
+    assert_eq!(pushok.status(), Status::Playing);
+    assert_eq!(server.world().players(), 2);
+    let (_, news) = server.world().chronicle.pages("", true).next().unwrap();
+    assert_eq!(news, ["Рейс из мира «Мурград»: Пушок"]);
 }

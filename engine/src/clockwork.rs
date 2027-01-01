@@ -150,6 +150,16 @@ impl Cmd {
         }
     }
 
+    /// Все слова, из которых складывают ленту: «шаг, кругом, …, повтори N, …» (`words_text`).
+    pub fn known() -> String {
+        let word = |cmd: Self| match cmd {
+            Repeat(_) => format!("{} N", cmd.word()),
+            _ => cmd.word().into(),
+        };
+        let words: Vec<String> = Self::ALL.into_iter().map(word).collect();
+        words.join(", ")
+    }
+
     /// Клетка ленты словом: у «повтори» и число (`cell_text`).
     pub fn text(self) -> String {
         match self {
@@ -337,6 +347,17 @@ pub struct Blocks {
     pub depth: [usize; LONG],
 }
 
+/// Чем не годится лента словами.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Flaw {
+    /// Такого слова котик не знает.
+    Unknown(String),
+    /// Столько команд на ленту не поместится.
+    Long(usize),
+    /// Блоки не сходятся, и в какой клетке.
+    Blocks(Why, usize),
+}
+
 /// Команды по порядку, не больше [`LONG`].
 #[derive(Clone, Debug, Default, Eq, PartialEq, State)]
 pub struct Tape(Vec<Cmd>);
@@ -365,9 +386,14 @@ impl Tape {
         Self(cmds.into_iter().take(LONG).collect())
     }
 
-    /// Лента из слов, как её пишут в файле мира: «повтори 3 шаг конец». Между словами — пробелы или запятые, число
-    /// «повтори» можно писать и слитно. `None` — котик такой не поймёт (`words_to_tape`).
+    /// Лента из слов. `None` — котик такой не поймёт или слов нет вовсе.
     pub fn from_words(text: &str) -> Option<Self> {
+        Self::read_words(text).ok().filter(|tape| !tape.is_empty())
+    }
+
+    /// Лента из слов, как её пишут в файле мира: «повтори 3 шаг конец». Между словами — пробелы или запятые, число
+    /// «повтори» можно писать и слитно. Пустая — тоже лента (`words_to_tape`).
+    pub fn read_words(text: &str) -> Result<Self, Flaw> {
         let mut cmds: Vec<Cmd> = Vec::new();
         // «Повтори» пришло без числа: оно может идти следом.
         let mut is_bare = false;
@@ -376,18 +402,27 @@ impl Tape {
         for word in text.split([' ', ',']).filter(|word| !word.is_empty()) {
             let name = word.trim_end_matches(|letter: char| letter.is_ascii_digit());
             let digits = &word[name.len()..];
-            let cmd = Cmd::ALL.into_iter().find(|cmd| cmd.word() == name);
-            match cmd {
-                None if name.is_empty() && is_bare => *cmds.last_mut()? = Repeat(times(digits)?),
-                Some(Repeat(_)) if !digits.is_empty() => cmds.push(Repeat(times(digits)?)),
-                Some(cmd) if digits.is_empty() => cmds.push(cmd),
-                _ => return None,
+            let is_count = name.is_empty() && is_bare;
+            if is_count {
+                cmds.pop();
             }
-            is_bare = matches!(cmd, Some(Repeat(_))) && digits.is_empty();
+            let cmd = Cmd::ALL.into_iter().find(|cmd| cmd.word() == name);
+            let cmd = match cmd {
+                Some(Repeat(_)) if !digits.is_empty() => times(digits).map(Repeat),
+                None if is_count => times(digits).map(Repeat),
+                cmd => cmd.filter(|_| digits.is_empty()),
+            };
+            cmds.push(cmd.ok_or_else(|| Flaw::Unknown(word.into()))?);
+            is_bare = name == Repeat(FEWEST).word() && digits.is_empty();
         }
-        let fits = (1..=LONG).contains(&cmds.len());
-        let tape = fits.then_some(Self(cmds))?;
-        tape.blocks().flaw.is_none().then_some(tape)
+        if cmds.len() > LONG {
+            return Err(Flaw::Long(cmds.len()));
+        }
+        let tape = Self(cmds);
+        match tape.blocks().flaw {
+            Some((why, cell)) => Err(Flaw::Blocks(why, cell)),
+            None => Ok(tape),
+        }
     }
 
     /// Готовая лента под этим номером.

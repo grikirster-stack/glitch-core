@@ -38,6 +38,8 @@ const GUARD: f64 = 1.2;
 /// Радиус звезды и просвет между их серединами.
 const STAR: f64 = 20.;
 const STEP_X: i32 = 150;
+/// Чем кончилась глава, пишут крупно: ради этого её и проходили.
+const BIG: i32 = 2;
 
 /// Золото звезды и подпись той, что не досталась.
 const STARLIGHT: u32 = 0xffd640;
@@ -150,9 +152,11 @@ impl Scene {
             rung: 0,
             stars: canvas::Canvas::default(),
         };
-        // Последний сигнал ушёл с маяка, и на него отвечают снизу.
-        if passed.chapter == Chapter::Snow {
-            self.await_answer();
+        // Последний сигнал ушёл с маяка, и на него отвечают снизу. А в шестой главе звенит колокольчик фонарщика.
+        match passed.chapter {
+            Chapter::Snow => self.await_answer(false),
+            Chapter::Mine => self.await_answer(true),
+            _ => {}
         }
         self.conclude(About::Chapter(passed));
     }
@@ -294,6 +298,34 @@ impl Scene {
         self.point_at_stage((x + wide / 2, y + tall / 2));
     }
 
+    /// Чем кончилось дело, для чтения вслух. Счёт одной жизни — не история.
+    pub(super) fn finale_words(&self) -> Vec<String> {
+        let finale = self.story.finale.as_ref();
+        let Some(About::Chapter(passed)) = finale.map(|finale| &finale.about) else {
+            return Vec::new();
+        };
+        let outro = self.outro_words(passed);
+        [self.passed_head(passed)]
+            .into_iter()
+            .chain(outro)
+            .collect()
+    }
+
+    fn passed_head(&self, passed: &Passed) -> String {
+        let (lang, number) = (self.lang, passed.chapter.number());
+        if lang == Default::default() {
+            return format!("Глава {number} пройдена");
+        }
+        let head = lang.text("ГЛАВА %d ПРОЙДЕНА");
+        head.replace("%d", &number.to_string())
+    }
+
+    fn outro_words(&self, passed: &Passed) -> Vec<String> {
+        let parts = passed.outro.split('\n');
+        let parts = parts.map(|part| self.translated(part).unwrap_or_else(|| part.to_owned()));
+        parts.collect()
+    }
+
     // ---------------------------------------------------------------- РИСУНОК
 
     /// Готовит звёзды к кадру.
@@ -326,9 +358,9 @@ impl Scene {
 
     pub(super) fn draw_finale(&self, canvas: &mut Canvas, light: &mut Light, finale: &Finale) {
         let share = (finale.shown * 1.6).min(1.);
-        // После последней главы видно маяк и почту: это не конец.
-        let is_last = finale.chapter().is_some_and(|last| last.next().is_none());
-        let veil = if is_last { 0.72 } else { 0.94 };
+        // После глав в Снегу видно маяк и почту, и под снегом толкается свет: это не конец.
+        let is_open = matches!(finale.chapter(), Some(Chapter::Snow | Chapter::Mine));
+        let veil = if is_open { 0.72 } else { 0.94 };
         canvas.veil([5, 5, 13, (share * veil * 255.) as u8]);
         if share < 0.3 {
             return;
@@ -350,25 +382,15 @@ impl Scene {
             par,
             deaths,
             fresh,
-            outro,
             stars,
             ..
         } = passed;
-        let big = if self.phone { 2 } else { 1 };
-        let line = 7 * big + 4;
         let middle = STAGE.size.0 / 2;
-        let number = chapter.number();
         let lang = self.lang;
         let is_russian = lang == Default::default();
         // Время в строке словаря записано как «%d:%02d»: минуты и секунды.
         let timed = |key: &str, seconds: f64| lang.text(key).replace("%d:%02d", &clock(seconds));
-        let head = if is_russian {
-            format!("Глава {number} пройдена")
-        } else {
-            lang.text("ГЛАВА %d ПРОЙДЕНА")
-                .replace("%d", &number.to_string())
-        };
-        center(canvas, middle, 8, 3, &head, MINT);
+        center(canvas, middle, 8, 3, &self.passed_head(passed), MINT);
         let name = lang.text(chapter.book().title);
         let name = lang.fill("«{title}»", &[("title", name)]);
         center(canvas, middle, 36, 2, &name, LIGHT);
@@ -398,12 +420,11 @@ impl Scene {
             center(canvas, middle, y, 1, &words, GOLD);
         }
         y += 14;
-        let letters = text::fit(600 / big);
-        for part in outro.split('\n') {
-            let part = self.translated(part).unwrap_or_else(|| part.to_owned());
+        let letters = text::fit(600 / BIG);
+        for part in self.outro_words(passed) {
             for row in wrap(&part, letters) {
-                center(canvas, middle, y, big, &row, TEXT);
-                y += line;
+                center(canvas, middle, y, BIG, &row, TEXT);
+                y += 7 * BIG + 4;
             }
             y += 3;
         }
@@ -415,7 +436,7 @@ impl Scene {
                 .replace("%d", &deaths.to_string());
             format!("{}   {rests}", timed("Время главы: %d:%02d", *took))
         };
-        center(canvas, middle, y + 5, big, &stats, LIGHT);
+        center(canvas, middle, y + 5, BIG, &stats, LIGHT);
     }
 
     /// Кнопки под итогом: первая — главная.

@@ -141,9 +141,10 @@ impl World {
             }
         }
         // Батут слева от лагеря и лужа с рыбкой на настиле.
-        for x in camp.x - 17..=camp.x - 15 {
-            self.set(x, camp.y + 1, RUBBER);
-            self.set(x, camp.y + 2, RUBBER);
+        let Cell { x: middle, y: top } = crate::yard::trampoline(camp);
+        for x in middle - 1..=middle + 1 {
+            self.set(x, top, RUBBER);
+            self.set(x, top + 1, RUBBER);
         }
         self.set(camp.x - 8, camp.y, WATER);
         self.set(camp.x - 7, camp.y, WATER);

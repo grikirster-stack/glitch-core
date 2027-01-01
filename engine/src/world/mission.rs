@@ -6,18 +6,22 @@
 mod base;
 mod guide;
 mod journal;
+mod mine;
 
+pub(super) use guide::Picture;
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
+pub(crate) use mine::{DEPTH as SHAFT_DEPTH, WIDE as HALL_WIDE};
 
 use super::{
     clock::STEP,
     quests::{ELDER, GARDENER, NPCS, SCOUT, SMITH},
-    Cause, GameWorld, Pace, Player,
+    touch::BOX,
+    Cause, GameWorld, Pace, Player, Work,
 };
 use crate::{
     body::{cell_of, center, TILE},
-    campaign::{Cargo, Chapter, Device, Dial, Episode, Station, SEED},
+    campaign::{props, Cargo, Chapter, Device, Dial, Episode, Station, SEED},
     cat::Look,
     catalog::{balance::DUSK_START, Item, Tile},
     inventory::Stack,
@@ -43,6 +47,9 @@ const CREW: f64 = 136.0;
 const CATCH_UP: f64 = 190.0;
 /// Первый держится на таком расстоянии от котика, каждый следующий — ещё на столько же дальше.
 const SPACE: f64 = 9.0;
+/// Сани у станции, если до неё не больше стольких пикселей. E достаёт на три клетки, а сани идут следом за котиком, и
+/// от той же E они оказывались «ещё далеко».
+const LOADS: f64 = REACH + SLACK + 2.0 * SPACE;
 /// Котик дома, если до печки не больше стольких пикселей.
 const HOME: f64 = 56.0;
 /// Пробная тень выходит в стольких клетках от котика и бродит не дольше стольких секунд.
@@ -58,8 +65,9 @@ const RAIDS: [f64; 2] = [0.35, 0.72];
 /// Доля суток, на которой в главах стоит солнце. Ночная начинается перед самыми сумерками.
 const NOON: f64 = 0.32;
 const EVENING: f64 = DUSK_START - 0.015;
-/// Сколько угля кладут в каждую горелку световой почты.
+/// Сколько угля кладут в каждую горелку световой почты. Догорает последний — за столько секунд подложат ещё.
 const EMBERS: u32 = 8;
+const LAST_EMBER: f64 = 1.0;
 /// Рыбок за каждую новую звезду.
 const FISH: i32 = 5;
 /// Жители, которые в главе ждут у своих станций, и на сколько пикселей левее метки они стоят.
@@ -160,6 +168,9 @@ pub struct Mission {
     /// Горелки почты уже горят.
     kindled: bool,
     check: f64,
+    /// Шестая глава: как скоро снизу снова постучат, сколько секунд ищут, где это, и сколько раз стенка уже
+    /// повторила за котиком.
+    mine: mine::Vigil,
     /// На какой секунде мира глава началась и за сколько её прошли.
     pub(super) began: f64,
     pub took: Option<f64>,
@@ -191,6 +202,7 @@ impl Mission {
             stairs: Vec::new(),
             kindled: false,
             check: 0.0,
+            mine: mine::Vigil::default(),
             began: 0.0,
             took: None,
             warning: None,
@@ -254,7 +266,10 @@ impl Mission {
         match station {
             Arcs | Fuel | Land | Defend | Home => true,
             Eaves | Workshop | Forge | Receive => self.chapter == Chapter::Radio,
-            _ => false,
+            _ => {
+                let spot = self.chapter.book().spot(station);
+                spot.is_some_and(|spot| spot.device == Device::Bare)
+            }
         }
     }
 
@@ -335,11 +350,17 @@ impl Mission {
         is_done
     }
 
+    /// Четвёртая глава: котолёт заправлен и ждёт пассажира.
+    fn is_fueled(&self) -> bool {
+        self.chapter == Chapter::Launch && self.stage == 3 && self.latched & 1 == 1
+    }
+
     /// Доля суток, на которой глава держит солнце.
     fn sun(&self) -> Option<f64> {
         match self.chapter {
-            // С заправкой приходит ночь.
-            Chapter::Launch => (self.stage < 3).then_some(EVENING),
+            Chapter::Launch if self.stage < 3 => Some(EVENING),
+            // С заправкой приходит ночь. А с полным баком пассажира ждут днём: вторая ночь с тенями ни к чему.
+            Chapter::Launch => self.is_fueled().then_some(NOON),
             _ => Some(NOON),
         }
     }
@@ -363,22 +384,36 @@ impl Mission {
 
 /// Как выглядит котик, который ждёт у этой станции: один и тот же у метки, в окне и в пути.
 pub fn look_of(station: Station) -> Option<Look> {
-    let look = match station {
+    let look = match station.actor() {
         Station::Table => NPCS[ELDER].look,
         Station::Ryzh => NPCS[SMITH].look,
         Station::Ember => NPCS[SCOUT].look,
-        Station::Iva => 0x8642,
-        Station::Tisha => 0xb652,
+        // В Godot оба рыжие, как Рыжик, и друг от друга их не отличить. Ива лиловая, с бантиком — это она вязала
+        // ленточки — и с почтовой сумкой, а Тиша полосатый.
+        Station::Iva => 0x1109,
+        Station::Tisha => 0x0008,
         _ => return None,
     };
     Some(Look(look))
+}
+
+/// Как его зовут.
+pub fn name_of(station: Station) -> Option<&'static str> {
+    Some(match station.actor() {
+        Station::Table => NPCS[ELDER].name,
+        Station::Ryzh => NPCS[SMITH].name,
+        Station::Ember => "Уголёк",
+        Station::Iva => "Ива",
+        Station::Tisha => "Тиша",
+        _ => return None,
+    })
 }
 
 impl GameWorld {
     /// Начать главу. `again` — её уже проходили.
     pub fn begin_chapter(chapter: Chapter, player: Player, cargo: Cargo, again: bool) -> Self {
         let land = match chapter {
-            Chapter::Snow => World::story(Biome::Snow.seed(SEED), Biome::Snow),
+            Chapter::Snow | Chapter::Mine => World::story(Biome::Snow.seed(SEED), Biome::Snow),
             _ => World::story(SEED, Biome::Meadow),
         };
         let mut world = Self::start(land, player);
@@ -419,23 +454,26 @@ impl GameWorld {
         }
     }
 
-    /// Стоит ли у этой станции житель деревни. Тогда второго такого же котика там не рисуют.
+    /// Играет ли эту станцию житель деревни: стоит у неё или уже всё рассказал и ушёл к себе. Тогда второго такого
+    /// же котика там не рисуют.
     pub fn is_played(&self, station: Station) -> bool {
         let part = CAST.iter().find(|(own, ..)| *own == station);
         let actor = part.and_then(|&(_, npc, _)| self.villagers.get(npc));
-        let place = self
-            .mission
-            .as_ref()
-            .and_then(|mission| mission.place(station));
-        let away = actor
-            .zip(place)
-            .map(|(actor, at)| actor.body.at.distance_to(at));
-        away.is_some_and(|away| away < BESIDE)
+        let (Some(actor), Some(mission)) = (actor, &self.mission) else {
+            return false;
+        };
+        let place = mission.place(station);
+        mission.has(station) || place.is_some_and(|at| actor.body.at.distance_to(at) < BESIDE)
     }
 
     /// Идёт глава кампании, пройденная она или нет.
     pub fn is_story(&self) -> bool {
         self.mission.is_some()
+    }
+
+    /// Глава зовёт сесть в котолёт.
+    pub(super) fn calls_aboard(&self) -> bool {
+        self.land.biome == Biome::Meadow && self.running().is_some_and(Mission::is_fueled)
     }
 
     /// Глава дошла до заправки котолёта.
@@ -496,6 +534,7 @@ impl GameWorld {
             Chapter::Radio => self.tend_radio(),
             Chapter::Launch => self.tend_fort(),
             Chapter::Snow => self.grow_stairs(),
+            Chapter::Mine => self.tend_mine(),
             Chapter::Postcard | Chapter::Cargo => {}
         }
         self.lead_party();
@@ -512,7 +551,8 @@ impl GameWorld {
         }
     }
 
-    /// Световая почта: горелки разжигают вместе с этапом, а дело видно по лучу у лампы.
+    /// Световая почта: горелки разжигают вместе с этапом, а дело видно по лучу у лампы. Пока лампа не зажглась,
+    /// горелка её двора не гаснет: без луча зеркала не настроить.
     fn tend_radio(&mut self) {
         let Some(mission) = self.mission.as_mut().filter(|mission| mission.stage == 1) else {
             return;
@@ -520,8 +560,12 @@ impl GameWorld {
         let yards = [Station::Eaves, Station::Workshop, Station::Receive];
         let kindle = !core::mem::replace(&mut mission.kindled, true);
         let yards = yards.map(|station| (station, mission.cell_of(station)));
-        for &(_, yard) in yards.iter().filter(|_| kindle) {
-            if let Some(i) = yard.and_then(|yard| self.building_at(base::burner(yard))) {
+        let waits = yards.map(|(station, _)| !mission.has(station));
+        for ((_, yard), waits) in yards.into_iter().zip(waits) {
+            let Some(i) = yard.and_then(|yard| self.building_at(base::burner(yard))) else {
+                continue;
+            };
+            if kindle || waits && self.burns_out(i) {
                 self.feed(i, Stack::new(Item::COAL, EMBERS));
             }
         }
@@ -550,6 +594,12 @@ impl GameWorld {
                 self.complete(station);
             }
         }
+    }
+
+    /// Догорает ли в этой горелке последний уголёк.
+    fn burns_out(&self, i: usize) -> bool {
+        matches!(&self.buildings[i].work, Work::Burner(burner)
+            if burner.fuel.is_empty() && burner.left < LAST_EMBER)
     }
 
     /// Есть ли эта вещь хоть у одного живого котика.
@@ -582,10 +632,33 @@ impl GameWorld {
         }
     }
 
+    /// Печка разгорелась, и все трое бегут к ней сами. В Godot они так и стояли у котолёта, а рассказчик говорил, что
+    /// они греют лапы.
+    fn warm_party(&mut self) {
+        let stove = self.running().and_then(|mission| {
+            let stove = mission.place(Station::Stove);
+            stove.filter(|_| mission.has(Station::Stove))
+        });
+        let Some(stove) = stove else {
+            return;
+        };
+        for (i, aside) in props::WARM.into_iter().enumerate() {
+            let party = self.mission.as_ref().map(|mission| &mission.party);
+            let Some(x) = party.and_then(|party| party.get(i)).map(|at| at.x()) else {
+                return;
+            };
+            let goal = stove.x() + aside;
+            let at = self.on_the_road(move_toward(x, goal, CREW * STEP));
+            if let Some(mission) = self.mission.as_mut().filter(|_| x != goal) {
+                mission.party[i] = at;
+            }
+        }
+    }
+
     /// Сани и котики идут за ближайшим котиком.
     fn lead_party(&mut self) {
         let Some(mission) = self.running().filter(|mission| mission.is_led()) else {
-            return;
+            return self.warm_party();
         };
         let is_loaded = mission.has(Station::Coal) || mission.has(Station::Lens);
         let pace = match mission.chapter {
@@ -851,7 +924,14 @@ impl GameWorld {
             let at = self.stop_place(*stop);
             at.is_some_and(|at| here.distance_to(at) < REACH)
         };
-        let load = self.can_swap_crate().then_some(Stop::Crate);
+        // Пора в котолёт — и ящик зовёт к себе, только если он ближе дверцы.
+        let hatch = self.voyage.rocket.as_ref().map(|rocket| rocket.hatch());
+        let hatch = hatch.filter(|_| self.calls_aboard());
+        let crate_at = self.stop_place(Stop::Crate);
+        let is_shut_out = hatch
+            .zip(crate_at)
+            .is_some_and(|(hatch, load)| here.distance_to(hatch) < here.distance_to(load));
+        let load = (self.can_swap_crate() && !is_shut_out).then_some(Stop::Crate);
         let sled = mission.has_sled().then_some(Stop::Sled);
         let other = || load.filter(is_near).or(sled.filter(is_near));
         nearest.1.or_else(other)
@@ -861,6 +941,36 @@ impl GameWorld {
     pub(super) fn stop_beside(&self) -> Option<(Stop, Vec2)> {
         let stop = self.stop_at_hand()?;
         Some((stop, self.stop_place(stop)?))
+    }
+
+    /// Отвечает ли сейчас прибор этой остановки.
+    fn is_ready(&self, mission: &Mission, stop: Stop) -> bool {
+        match stop {
+            Stop::Station(station) => mission.is_open(station) && !mission.is_open_air(station),
+            Stop::Crate => self.can_swap_crate(),
+            Stop::Sled => mission.has_sled(),
+        }
+    }
+
+    /// Показали ли пальцем на остановку, до которой E не достаёт: на прибор, на котика у метки или на стрелку над ним.
+    pub fn is_far_stop(&self, at: Vec2) -> bool {
+        let has_landed = |mission: &&Mission| {
+            mission.chapter == Chapter::Launch && self.land.biome == Biome::Snow
+        };
+        let Some(mission) = self.running().filter(|mission| !has_landed(mission)) else {
+            return false;
+        };
+        let stations = mission.chapter.book().spots.iter();
+        let stations = stations.map(|spot| Stop::Station(spot.station));
+        let mut stops = stations.chain([Stop::Crate, Stop::Sled]);
+        stops.any(|stop| {
+            let place = self.stop_place(stop);
+            place.is_some_and(|place| {
+                let aside = at - place;
+                let is_far = place.distance_to(self.hero.position) >= REACH;
+                BOX.contains(aside.x, aside.y) && is_far && self.is_ready(mission, stop)
+            })
+        })
     }
 
     /// Нажать кнопку прибора. `version` — каким его видел котик: пока он думал, друг мог нажать раньше.
@@ -878,11 +988,7 @@ impl GameWorld {
         }) else {
             return false;
         };
-        let is_open = match stop {
-            Stop::Station(station) => mission.is_open(station) && !mission.is_open_air(station),
-            Stop::Crate => self.can_swap_crate(),
-            Stop::Sled => mission.has_sled(),
-        };
+        let is_open = self.is_ready(mission, stop);
         let device = mission.device(stop);
         let place = self.stop_place(stop).filter(|_| is_open);
         let Some(at) = place.filter(|&at| {
@@ -893,7 +999,7 @@ impl GameWorld {
         };
         let sled = mission.party.first();
         let refusal = match device {
-            Device::Load if sled.is_none_or(|sled| sled.distance_to(at) > REACH) => {
+            Device::Load if sled.is_none_or(|sled| sled.distance_to(at) > LOADS) => {
                 Some("Сани ещё далеко. Приведи их сюда и попробуй снова.")
             }
             Device::Trial if mission.trial.is_some() => Some("Тень ещё здесь. Прогони её!"),
@@ -929,6 +1035,8 @@ impl GameWorld {
             Station::Bridge | Station::Gate => self.span(0..2, station == Station::Gate),
             Station::Cross1 => self.span(0..1, below),
             Station::Cross2 => self.span(1..2, below),
+            Station::Lid => self.open_shaft(),
+            Station::Wick => self.light_wick(),
             Station::Hull => {
                 let hull = self
                     .mission

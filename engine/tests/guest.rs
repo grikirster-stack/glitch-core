@@ -750,28 +750,36 @@ fn nobody_calls_while_the_theater_is_here() {
     assert!(yard.world.afar.horn.guest.is_none());
 }
 
-/// Пока у рупора разговор, радисты не начинают сценку, а гость не перебивает их.
+/// Пока у рупора разговор, радисты не начинают сценку, а гость не перебивает их. Даже если котик жмёт на клавишу без
+/// остановки.
 #[test]
 fn they_speak_in_turn() {
-    let mut yard = Yard::new(31337, 1);
-    yard.live(0.5);
-    yard.come();
-    yard.press();
-    let mut skits = 0;
-    for _ in 0..500 {
-        yard.live(0.1);
-        let world = &yard.world;
-        let guest = world.afar.horn.guest.as_ref();
-        let speaks = [
-            world.aerial.line().is_some(),
-            world.afar.horn.is_on(),
-            guest.is_some_and(|guest| guest.speech().is_some()),
-        ];
-        let count = speaks.iter().filter(|&&speaks| speaks).count();
-        assert!(count <= 1, "{speaks:?}");
-        skits += usize::from(speaks[0]);
+    for is_impatient in [false, true] {
+        let mut yard = Yard::new(31337, 1);
+        yard.live(0.5);
+        yard.come();
+        yard.press();
+        let (mut skits, mut greetings) = (0, 0);
+        for tenth in 0..500 {
+            yard.live(0.1);
+            if is_impatient && tenth % 6 == 0 {
+                yard.press();
+            }
+            let world = &yard.world;
+            let guest = world.afar.horn.guest.as_ref();
+            let speaks = [
+                world.aerial.line().is_some(),
+                world.afar.horn.is_on(),
+                guest.is_some_and(|guest| guest.speech().is_some()),
+            ];
+            let count = speaks.iter().filter(|&&speaks| speaks).count();
+            assert!(count <= 1, "{speaks:?}, спешит: {is_impatient}");
+            skits += usize::from(speaks[0]);
+            greetings += usize::from(speaks[2]);
+        }
+        assert!(skits > 0, "сценка дождалась своей очереди");
+        assert!(greetings > 0, "и гость поздоровался");
     }
-    assert!(skits > 0, "сценка дождалась своей очереди");
 }
 
 /// Вдвоём по сети: ответить может и друг, и гость слетает к нему, а ходит за тем, кто ближе. Снимок для друзей помнит и
@@ -786,7 +794,7 @@ fn a_friend_may_answer_and_lead_the_guest() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),

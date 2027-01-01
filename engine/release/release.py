@@ -38,6 +38,8 @@ OLD_PROGRAM = "glitch-core.exe"
 LINUX_PROGRAM = "mur-glitch"
 FORMAT = "glitch-channel/1"
 NOTES = Path(__file__).resolve().parent / "NOTES.md"
+# Что прочтёт тот, кто скачал сервер.
+SERVER = Path(__file__).resolve().parent / "SERVER.txt"
 # Наши миры, которые уже на сервере Rust. Вид файла и предел — как у страницы «Наши миры»
 # (client/src/title/lobby/worlds_list.rs).
 WORLDS = Path(__file__).resolve().parent / "worlds.json"
@@ -162,6 +164,26 @@ def channel(repo, version, files):
     }
 
 
+def zip_up(path, files, moment):
+    """Архив для Windows и для игры: `files` — имя, содержимое и права каждого файла."""
+    day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, body, rights in files:
+            entry = zipfile.ZipInfo(name, day)
+            # Право на запуск в архиве хранит только Unix. Windows этих слов не читает.
+            entry.create_system, entry.external_attr = 3, (0o100000 | rights) << 16
+            archive.writestr(entry, body, zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
+def tar_up(path, files, moment):
+    """Архив с сервером для Linux."""
+    with gzip.GzipFile(path, "wb", mtime=moment) as packed, tarfile.open(fileobj=packed, mode="w") as archive:
+        for name, body, rights in files:
+            entry = tarfile.TarInfo(name)
+            entry.size, entry.mode, entry.mtime = len(body), rights, moment
+            archive.addfile(entry, io.BytesIO(body))
+
+
 def pack(args):
     """Файлы выпуска в папке out и файл канала рядом с ней. Время в архивах — время коммита: из тех же сборок выходят те
     же файлы до байта, и упавший выпуск можно запустить ещё раз."""
@@ -173,32 +195,29 @@ def pack(args):
         return args.out / f"mur-glitch-v{args.version}-{end}"
 
     moment = int(git("show", "-s", "--format=%ct", "HEAD"))
-    day = datetime.fromtimestamp(moment, timezone.utc).timetuple()[:6]
     # Файл для своей системы игра на Godot находит по концу имени (scripts/core/update_check.gd): «-windows-x86_64.zip»
     # и «-android.apk». Поэтому второму архиву и второму APK такого конца не даём.
     # С «-linux-x86_64.zip» не зовём ничего: по такому концу серверы на Godot ищут новую версию для себя.
-    licences = args.windows / "THIRD_PARTY.txt"
-    for end, source, program in (
-        ("windows-x86_64.zip", args.windows / "mur-episode.exe", OLD_PROGRAM),
-        ("windows-update.zip", args.windows / "mur-episode.exe", PROGRAM),
-        ("linux.zip", args.linux, LINUX_PROGRAM),
+    # Сервер для Windows тоже не «-windows-x86_64.zip»: игра на Godot приняла бы его за себя.
+    licences = ("THIRD_PARTY.txt", (args.windows / "THIRD_PARTY.txt").read_bytes(), 0o644)
+    guide = SERVER.read_text("utf-8").replace("{version}", args.version)
+    guide = ("Прочти меня.txt", guide.encode("utf-8"), 0o644)
+    game = args.windows / "mur-episode.exe"
+    for end, source, program, texts in (
+        ("windows-x86_64.zip", game, OLD_PROGRAM, [licences]),
+        ("windows-update.zip", game, PROGRAM, [licences]),
+        ("linux.zip", args.linux, LINUX_PROGRAM, [licences]),
+        ("server-windows.zip", args.servers / "mur-server-windows" / "mur-server.exe", "mur-server.exe",
+         [guide, licences]),
     ):
-        with zipfile.ZipFile(place(end), "w") as archive:
-            for path, name, rights in (source, program, 0o755), (licences, licences.name, 0o644):
-                entry = zipfile.ZipInfo(name, day)
-                # Право на запуск в архиве хранит только Unix. Windows этих слов не читает.
-                entry.create_system, entry.external_attr = 3, (0o100000 | rights) << 16
-                archive.writestr(entry, path.read_bytes(), zipfile.ZIP_DEFLATED, compresslevel=9)
+        zip_up(place(end), [(program, source.read_bytes(), 0o755), *texts], moment)
     shutil.copyfile(args.game, place("android.apk"))
     shutil.copyfile(args.beside, place("android-beside.apk"))
     shutil.copyfile(args.windows / "Meeting.mgw", place("meeting.mgw"))
-    server = place("server-linux-x86_64.tar.gz")
-    with gzip.GzipFile(server, "wb", mtime=moment) as packed, tarfile.open(fileobj=packed, mode="w") as archive:
+    for machine in "x86_64", "aarch64":
         # Артефакт Actions теряет право на запуск, архив его возвращает.
-        program = args.server.read_bytes()
-        entry = tarfile.TarInfo("mur-server")
-        entry.size, entry.mode, entry.mtime = len(program), 0o755, moment
-        archive.addfile(entry, io.BytesIO(program))
+        program = (args.servers / f"mur-server-linux-{machine}" / "mur-server").read_bytes()
+        tar_up(place(f"server-linux-{machine}.tar.gz"), [("mur-server", program, 0o755), guide, licences], moment)
     released = sorted(args.out.iterdir())
     for path in released:
         if path.stat().st_size == 0:
@@ -210,6 +229,10 @@ def pack(args):
         "linux": place("linux.zip"),
         "android": place("android-beside.apk"),
         "android-game": place("android.apk"),
+        # Сервер дома обновляется сам (engine/server/src/renew.rs).
+        "server-windows": place("server-windows.zip"),
+        "server-linux-x86_64": place("server-linux-x86_64.tar.gz"),
+        "server-linux-aarch64": place("server-linux-aarch64.tar.gz"),
     })
     write_channel(args.channel, news_file)
     for path in sorted(args.out.iterdir()):
@@ -263,7 +286,7 @@ def main():
     packing.add_argument("--linux", type=Path, required=True, help="игра для Linux, mur-episode")
     packing.add_argument("--game", type=Path, required=True, help="подписанный APK на место версии на Godot")
     packing.add_argument("--beside", type=Path, required=True, help="подписанный APK, который ставится рядом с ней")
-    packing.add_argument("--server", type=Path, required=True, help="mur-server для Linux")
+    packing.add_argument("--servers", type=Path, required=True, help="папка с mur-server для каждой системы")
     packing.add_argument("--out", type=Path, required=True, help="новая папка для файлов выпуска")
     packing.add_argument("--channel", type=Path, required=True, help="куда записать файл канала")
     telling = commands.add_parser("worlds")

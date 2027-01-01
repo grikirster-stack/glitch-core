@@ -23,7 +23,7 @@ fn meeting(chat: Mode) -> GameWorld {
         purse: Default::default(),
         book: Default::default(),
         album: Default::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Пушок".into(),
             ..Sower::default()

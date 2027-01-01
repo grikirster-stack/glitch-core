@@ -3,12 +3,9 @@
 #[cfg(test)]
 mod tests;
 
-use super::{
-    folk::{self, Bubble},
-    words, Scene,
-};
+use super::{folk, pages::Said, words, Scene};
 use mur_glitch_core::{
-    aerial::{Show, Site, Voice, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
+    aerial::{Easel, Show, Site, Voice, EASEL_TOP, FRAME_AROUND, KIR_NAME, NAMES, TIM_NAME},
     canvas::{Canvas, Rect},
     fog,
     math::Vec2,
@@ -64,7 +61,7 @@ impl Scene {
     }
 
     /// Кто из них говорит словами: в сценке или в разговоре с другом со звезды.
-    fn aerial_line(&self) -> Option<(Voice, Speech)> {
+    pub(super) fn aerial_line(&self) -> Option<(Voice, Speech)> {
         let line = self.world.aerial.line();
         let line = line.map(|(line, speech)| (line.who, speech));
         let call = || {
@@ -88,6 +85,7 @@ impl Scene {
                 self.draw_theater(sketch);
             }
         }
+        self.draw_easel(sketch);
         for who in [Voice::Tim, Voice::Kir] {
             if self.is_named_radist(site, who) {
                 let name = if who == Voice::Tim {
@@ -100,6 +98,23 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Доска улик рядом с Киром: нитку на ней видно издали.
+    fn draw_easel(&self, sketch: &mut Canvas) {
+        let Some((at, legs)) = self.world.clue_board() else {
+            return;
+        };
+        let case = &self.world.aerial.case;
+        sketch.move_to(at);
+        let easel = Easel {
+            case: self.world.board_case(),
+            yarn: self.world.yarn(),
+            legs,
+            age: case.age(),
+            calm: self.less_glitch,
+        };
+        easel.draw(sketch);
     }
 
     fn is_named_radist(&self, site: Site, who: Voice) -> bool {
@@ -126,7 +141,7 @@ impl Scene {
 
     /// Облачко над тем, кто говорит, от какой точки оно растёт и где ему можно стоять. У эфира оно над трансивером, у
     /// рупора — над всей антенной, а у остальных — сбоку от неё, чтобы её не закрыть: у Кира справа, у Тима слева.
-    pub(super) fn aerial_bubble(&self, site: Site, frame: Rect) -> Option<(Vec2, Bubble, Rect)> {
+    pub(super) fn aerial_bubble(&self, site: Site, frame: Rect) -> Option<Said> {
         let (who, speech) = self.aerial_line()?;
         let at = site.seat(who);
         let low = if who == Voice::Horn {
@@ -137,6 +152,15 @@ impl Scene {
             LOW
         };
         let mast = site.root().x;
+        // Доску улик облачко не закрывает: на ней как раз вешают снимок.
+        let board = self.world.clue_board().map(|(board, _)| board);
+        let board = board.filter(|board| match who {
+            Voice::Horn => false,
+            Voice::Kir => board.x > mast,
+            Voice::Tim | Voice::Air => board.x < mast,
+        });
+        let above = |board: Vec2| (board.y() - EASEL_TOP - at.y()) as i32 - 3;
+        let low = board.map_or(low, |board| low.min(above(board)));
         let (left, right) = match who {
             Voice::Horn => (frame.x, frame.right()),
             Voice::Kir => (frame.x.max(mast + ASIDE), frame.right()),
@@ -147,15 +171,19 @@ impl Scene {
     }
 
     pub(super) fn draw_aerial_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some(site) = self.aerial_in(frame) else {
-            return;
-        };
-        let Some((at, bubble, room)) = self.aerial_bubble(site, frame) else {
-            return self.draw_theater_speech(sketch, site, frame);
-        };
-        sketch.move_to(at);
-        bubble.draw(sketch, at, room);
-        sketch.move_to(Vec2::default());
+        if let Some((at, bubble, room)) = self.radist_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
+        }
+    }
+
+    /// Облачко у антенны, а в день театра — у сцены.
+    pub(super) fn radist_bubble(&self, frame: Rect) -> Option<Said> {
+        let site = self.aerial_in(frame)?;
+        let bubble = self.aerial_bubble(site, frame);
+        let bubble = bubble.or_else(|| self.theater_bubble(site, frame))?;
+        Some(self.unveiled(bubble))
     }
 
     /// Кому из радистов досталась E: буква встаёт под его лапками.
@@ -164,10 +192,19 @@ impl Scene {
         (target.deed == Deed::Aerial).then(|| self.world.aerial_at_hand())?
     }
 
+    /// Куда встаёт буква E, если она откроет доску улик: под ножки, а на склоне — под ту, что длиннее.
+    pub(super) fn clues_aimed(&self) -> Option<Vec2> {
+        self.target().filter(|target| target.deed == Deed::Clues)?;
+        let (at, [left, right]) = self.world.clue_board()?;
+        Some(at.offset(0., left.max(right).into()))
+    }
+
     /// Плашка: с кем поговорит клавиша E, а гудит рупор или пришёл театр — что она сделает.
     pub(super) fn aerial_words(&self) -> Option<String> {
-        if self.target()?.deed != Deed::Aerial {
-            return None;
+        match self.target()?.deed {
+            Deed::Aerial => {}
+            Deed::Clues => return Some("E - доска улик".to_owned()),
+            _ => return None,
         }
         let show = self.theater_words().or_else(|| self.horn_words());
         let show = show.map(str::to_owned);

@@ -61,11 +61,22 @@ impl Scene {
         }
     }
 
+    /// Открытый журнал для чтения вслух, по абзацам.
+    pub(in crate::scene) fn logbook_words(&self) -> Vec<String> {
+        let pages = self.logbook.iter().map(|open| &open.pages);
+        let parts = pages.flat_map(|pages| [&pages.now].into_iter().chain(&pages.lines));
+        parts.map(|part| self.tell(part)).collect()
+    }
+
     /// Абзацы журнала строками под это окно, между ними по пустой.
     fn log_lines(&self, pages: &Pages) -> Vec<(String, u32)> {
         let sheet = self.paper_sheet();
         let letters = text::fit(sheet.list.2 / sheet.big);
-        let retold = |words: &str| self.tell(words);
+        // Счёт у задачи («Раскопай сугроб  0/9») — цифры, переводят только слова перед ним.
+        let retold = |row: &str| match row.rsplit_once("  ") {
+            Some((words, count)) => format!("{}  {count}", self.tell(words)),
+            None => self.tell(row),
+        };
         let parts = [(&pages.now, title::GOLD)].into_iter();
         let parts = parts.chain(pages.lines.iter().map(|line| (line, TEXT)));
         let mut lines = Vec::new();

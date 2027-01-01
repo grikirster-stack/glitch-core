@@ -160,6 +160,42 @@ enum Pack {
 }
 
 impl Look {
+    /// Как зовут окрасы, головы, одёжки и то, что за спиной: по порядку номеров.
+    pub const NAMES: [&'static [&'static str]; 4] = [
+        &[
+            "Пятныш",
+            "Зелёнчик",
+            "Рыжик",
+            "Уголёк",
+            "Дымок",
+            "Снежок",
+            "Трёшка",
+            "Сиамка",
+            "Полосатик",
+            "Лаванда",
+            "Мятка",
+            "Персик",
+            "Звёздочка",
+            "Розочка",
+            "Карамелька",
+            "Глитч",
+        ],
+        &[
+            "Котик: ушки",
+            "Котик: усики",
+            "Котик: кисточки",
+            "Котик: вислоушки",
+        ],
+        &[
+            "Шарфик",
+            "Бантик",
+            "Без одёжки",
+            "Очки-гогглы",
+            "Грибная шляпка",
+        ],
+        &["Рюкзачок", "Сумка", "Плащ", "Ничего"],
+    ];
+
     fn part<T: Copy>(self, place: u32, variants: &[T]) -> T {
         let index = usize::from(self.0 >> (4 * place) & 15);
         variants.get(index).copied().unwrap_or(variants[0])
@@ -281,6 +317,8 @@ pub enum Stance {
     Grab,
     /// «Ножницы» лыжника: одна лапка вперёд и выше, другая назад.
     Split,
+    /// Сидит на траве, лапки вперёд.
+    Sit,
 }
 
 /// Что котик делает. Отсюда берётся раскладка частей.
@@ -429,6 +467,7 @@ impl Layout {
             Sled => 3.,
             Board | BoardDown | BoardUp => 2.,
             Grab => 4.,
+            Sit => 6.,
         };
         let head = -15. + up + drop;
         let body = head + 10.;
@@ -450,6 +489,10 @@ impl Layout {
                 let limb = |x, y| [Rect::new(x, y, 8., 3.), Rect::new(x + 6., y, 2., 3.)];
                 (limb(1., leg - 3.), limb(0., leg - 2.))
             }
+            Sit => {
+                let limb = |x, y| [Rect::new(x, y, 7., 3.), Rect::new(x + 5., y, 2., 3.)];
+                (limb(1., FEET - 4.), limb(0., FEET - 3.))
+            }
             Board | Grab => (limb(-5., FEET, 3.), limb(2., FEET, 3.)),
             BoardDown => (limb(-5., FEET - 1., 3.), limb(2., FEET + 1., 3.)),
             BoardUp => (limb(-5., FEET + 1., 3.), limb(2., FEET - 1., 3.)),
@@ -462,7 +505,7 @@ impl Layout {
                 Rect::new(2., body + 2., 5., 2.),
                 Rect::new(7., body + 1., 2., 4.),
             ),
-            Free | Sled => (
+            Free | Sled | Sit => (
                 Rect::new(4. + swings, body + 1., 3., 4.),
                 Rect::new(4. + swings, body + 5., 3., 2.),
             ),
@@ -494,7 +537,7 @@ impl Layout {
             front_paw,
             arm,
             glove,
-            reaches: pose.work || !matches!(pose.stance, Free | Sled),
+            reaches: pose.work || !matches!(pose.stance, Free | Sled | Sit),
             far_arm: (!pose.work).then(|| Rect::new(-7. - swings, body + 1., 3., 6.)),
         }
     }

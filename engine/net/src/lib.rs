@@ -32,7 +32,7 @@ mod visit;
 mod wire;
 
 pub use door::{Door, Gate, Passage, Trouble};
-pub use host::{Host, Locks};
+pub use host::{Caller, Host, Locks};
 pub use invite::Invite;
 pub use link::{Link, Next};
 pub use packet::{About, Refusal};
@@ -76,6 +76,8 @@ const CHECK: u64 = 600;
 mod kind {
     pub const TURN: u8 = 0;
     pub const WORLD: u8 = 1;
+    /// Мир, в котором для гостя всё начинается заново: его перевели в другой край, или прежний мир сломался.
+    pub const LAND: u8 = 2;
 
     pub const INPUT: u8 = 0;
     pub const DEED: u8 = 1;
@@ -83,6 +85,10 @@ mod kind {
     pub const HELLO: u8 = 3;
     /// Жалоба гостя: только серверу, другим гостям её не пересылают.
     pub const REPORT: u8 = 4;
+    /// «Вижу новый край»: дальше кнопки и дела — о нём.
+    pub const SETTLED: u8 = 5;
+    /// «Мой мир сломался, пришли свой»: у хозяина он цел или уже починен.
+    pub const LOST: u8 = 6;
 }
 
 /// Случайное число без чужих пакетов: им стандартная библиотека солит свои словари.

@@ -1,4 +1,6 @@
 //! Два сервера одного созвездия и котик, который летает между ними.
+mod stamps;
+
 use super::*;
 use crate::scene::Shelf;
 use mur_glitch_core::{
@@ -7,7 +9,6 @@ use mur_glitch_core::{
     skills::Skills,
     world::{Arrival, Departure, Purse, Shut, Trade, WorldFile, WorldId},
 };
-use std::sync::{Arc, Mutex};
 
 const MURGRAD: &str = include_str!("../../../../../../worlds/murgrad.json");
 const SPACE: &str = include_str!("../../../../../../worlds/kosmosklon.json");
@@ -129,7 +130,7 @@ struct Constellation {
     snow: Server,
     cat: Player,
     /// Чей рейс записан и откуда: на настоящем сервере это файл в общей папке.
-    flights: Arc<Mutex<Vec<(i64, Arrival)>>>,
+    flights: Vec<(i64, Arrival)>,
 }
 
 fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
@@ -160,13 +161,7 @@ impl Constellation {
         });
         let home = Server::new(&ether, HOME, home);
         let mut snow = Server::new(&ether, SNOW, served(found(SPACE, "Космосклон")));
-        let flights: Arc<Mutex<Vec<(i64, Arrival)>>> = Arc::default();
-        let known = flights.clone();
-        snow.host.meet(move |uid| {
-            let mut flights = known.lock().unwrap();
-            let own = flights.iter().position(|(who, _)| *who == uid)?;
-            Some(flights.remove(own).1)
-        });
+        snow.host.hold_door();
         let mut cat = Player::new(name, "Мура");
         cat.app.knock_over(ether.wire(2), Ether::address(HOME));
         let mut all = Self {
@@ -174,7 +169,7 @@ impl Constellation {
             home,
             snow,
             cat,
-            flights,
+            flights: Vec::new(),
         };
         all.live(120);
         let snow = sister("kosmosklon", "Космосклон", Biome::Snow, SNOW);
@@ -198,7 +193,7 @@ impl Constellation {
             for guest in 0..self.home.world.players() {
                 let flown = self.home.world.departure_of(guest);
                 let uid = self.home.world.uid_of(guest);
-                let mut flights = self.flights.lock().unwrap();
+                let flights = &mut self.flights;
                 if let Some(Departure { is_paid, cargo, .. }) = flown.cloned() {
                     if flights.iter().all(|(who, _)| *who != uid) {
                         // Там сейчас никого, и груз ложится в трюм сразу.
@@ -217,6 +212,12 @@ impl Constellation {
                 }
             }
             self.snow.step();
+            for caller in self.snow.host.take_callers() {
+                let mut flights = self.flights.iter();
+                let own = flights.position(|(who, _)| *who == caller.uid());
+                let arrival = own.map(|own| self.flights.remove(own).1);
+                self.snow.host.let_in(caller, arrival);
+            }
             self.cat.app.advance(17);
             self.ether.tick();
         }

@@ -8,7 +8,7 @@
 > translation of [the Russian one](../privacy.md): change them together.
 
 <!--/заготовка-->
-Version of 29 December 2026, translated from the Russian version of the same date.
+Version of 31 December 2026, translated from the Russian version of the same date.
 
 This page explains in plain words what data the game has, where it is kept and who it goes to.
 Everything said here has been checked against the game's code: the code is open, so you can check
@@ -18,8 +18,8 @@ it too — see the table at the end.
 
 - The game has **no accounts, no ads, no purchases for real money and no analytics.** It never asks
   for a real name, email, phone number or age — only for a nickname you make up yourself.
-- **Single-player sends nothing.** Once at startup the game asks the internet whether a new version
-  is out — and that's all.
+- **Single-player sends nothing.** It only asks the internet whether a new version is out — and
+  that's all.
 - **In online play** your nickname, your kitty's look and what you write in the chat are seen by the
   other players and by whoever runs the server.
 - **The chat is checked.** Rude words, phone numbers and links are replaced before anyone else sees
@@ -45,15 +45,32 @@ it too — see the table at the end.
 All of this is erased together with the game or its data. It goes nowhere except in the cases
 below.
 
+"Found a bug?" in "Mur-Glitch on Rust" doesn't keep the report and doesn't send it anywhere. When you press it, the game
+puts on the clipboard its version, the phone model, the screen and the language, the frame rate, the land and the day of the
+world, where the hero is and how it feels, the game's latest messages and a note about its crash. There is no nickname, world
+name or address in it, and when you play with friends there are no messages either. Who to send the report to is up to you.
+
+"Read aloud" in "Mur-Glitch on Rust" — only if it was turned on. The game passes the words of the story on the screen to the
+voice that is already on the device: the phone's text-to-speech, or the voice of Windows or Linux. It doesn't read your
+friends' chat, doesn't record the voice and doesn't send these words to the internet itself. Which voice speaks is chosen in
+the device's settings.
+
 ## What goes to the internet
 
 ### Checking for a new version
 
 At startup the game makes one request to GitHub — the site where its code lives: "which version is
-the latest?" — and one more when you press "Update". GitHub sees the device's network address, as
-any website does. There is nothing else in the request. The game from a store and "Mur-Glitch on
-Rust" get the addresses of our worlds in the same answer. The new version itself is downloaded from
-GitHub by your browser; "Mur-Glitch on Rust" downloads it itself, and only when you press "Update".
+the latest?" — and one more when you press "Update". "Mur-Glitch on Rust" also asks again by itself
+while the main menu is open: once an hour, or sooner if there was no connection or a world turned you
+away because of a different version. GitHub sees the device's network address, as any website does.
+There is nothing else in the request. The game from a store and "Mur-Glitch on Rust" get the
+addresses of our worlds in the same answer. The new version itself is downloaded from GitHub by your
+browser; "Mur-Glitch on Rust" downloads it itself, and only when you press "Update".
+
+A home server, if an adult runs one, asks the same thing once an hour and installs the new version by
+itself. The `--update=off` flag turns this off. The world behind the "Door for friends" updates the same
+way: the game itself keeps it running on this computer, and only your home network can enter it. The door
+opens together with the computer only if you answered "yes" on its page.
 
 ### World list and game search
 
@@ -144,7 +161,7 @@ page has the same table, and the test compares them.
 
 | Statement | Where it is in the code |
 | --- | --- |
-| One version request, nothing else | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; in the Rust game — `engine/client/src/update.rs` (`Updates`) |
+| One version request, nothing else | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; in the Rust game — `engine/client/src/update.rs` (`Updates`), in its server — `engine/server/src/renew/scout.rs` (`Scout`) |
 | The "Our Worlds" request names only the game version | `scripts/net/server_probe.gd` (nickname «проба», profile number zero) |
 | Game search stays on the home network; the router opens the port | `scripts/net/lan_discovery.gd`, `scripts/net/port_opener.gd` |
 | The profile number is not handed out to other players | `scripts/autoload/net.gd` (`roster_for`) |
@@ -157,5 +174,7 @@ page has the same table, and the test compares them.
 | A retelling has only the line's own words | `tools/server/moderator.py` (`retell`), `scripts/core/cat_retell.gd` (`fix`) |
 | Moderator records and reports — 30 days | `tools/server/moderator.py` (`prune_journal`); the world also erases reports and its own decision log — `scripts/net/chat_watch.gd` (`prune_old`) |
 | Playtest recording — a file on the device | `scripts/core/playtest_log.gd`, diary — `scripts/core/play_diary.gd`; in the Rust game — `engine/client/src/record.rs` (`keep_diary`, `show_records`), the words — `engine/src/world/playtest.rs` |
+| The "Found a bug?" report — text on the clipboard, without a nickname and addresses | `engine/client/src/problem.rs` (`report`), `engine/client/src/lib.rs` (`ask_report`), the world and the hero — `engine/client/src/scene/bag/pause.rs` (`problem_lines`) |
 | Session diary — a file on the server, no chat and no uid, `--diary=off` turns it off | `scripts/net/server_diary.gd`; on the Rust server — `engine/server/src/diary.rs`, the fields — `engine/src/world/playtest/session.rs` |
 | The game schedules notifications itself on the device, and only when calls are on | `scripts/core/phone_calls.gd` (`leaving`), `scripts/core/phone_switch.gd` (`set_on`); in the Rust game — `engine/client/src/calls.rs` (`plan_call`, `switch_calls`) |
+| Only the game's words are read aloud, not the chat, and the device's own voice says them | `engine/client/src/scene/aloud.rs` (`words_around`, `read_leaf`), `engine/client/src/narrator.rs` (`Order`), on a phone — `engine/client/android/Episode.java` (`narrate`) |

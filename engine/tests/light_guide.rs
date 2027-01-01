@@ -1,14 +1,20 @@
 //! Помощь световой мастерской глазами новичка: «?» у цели ведёт от первой панели до закрытой комнаты со
 //! споровой грядкой (`HUD._note_guide_facts` и `_fill_guide` из scripts/ui/hud.gd).
 use mur_glitch_core::{
-    body::center,
+    body::{cell_of, center, Walker},
     catalog::{Item, Machine, Tile},
+    craft::Line,
     godot::Variant,
+    hero::SIZE,
     inventory::Stack,
     legacy_save::LegacySave,
+    paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Card, GameWorld, Help, Input, Player, SporeBed, Work, STEP},
+    world::{
+        Building, Card, Command, GameWorld, Help, Input, Player, SporeBed, Work, STEP,
+        WORKSHOP_DONE,
+    },
     worldgen::Cell,
 };
 
@@ -21,6 +27,8 @@ const FLOOR: i32 = 14;
 const HOME: i32 = 100;
 const TITLE: &str = "Световая мастерская";
 const FOLDED: &str = "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели.";
+const BY_TAP: &str = "Тапни рамку — котик поставит сам";
+const BY_MOUSE: &str = "Щёлкни рамку правой кнопкой мыши";
 
 /// Клетка над полом, столько клеток вправо от сундука-метки.
 fn at(right: i32) -> Cell {
@@ -110,6 +118,8 @@ fn bed(world: &mut GameWorld, i: usize) -> &mut SporeBed {
 #[test]
 fn the_question_mark_leads_from_the_first_panel_to_a_closed_room() {
     let mut world = yard();
+    world.bag.slots[5] = Stack::new(Item::PANEL, 12);
+    world.bag.slots[6] = Stack::new(Item::DOOR, 1);
     let usual = look(&mut world, false);
     assert_ne!(
         usual.title, TITLE,
@@ -122,10 +132,7 @@ fn the_question_mark_leads_from_the_first_panel_to_a_closed_room() {
     assert_eq!(world.help(), Help::Shown);
     assert_eq!(
         (first.text.as_str(), first.detail.as_str()),
-        (
-            "Поставь панель у лагеря",
-            "Выбери панель для стены · ПКМ у лагеря"
-        )
+        ("Поставь панель у лагеря", BY_MOUSE)
     );
     assert_eq!(
         (first.counter, first.have, first.need, first.icon),
@@ -133,18 +140,12 @@ fn the_question_mark_leads_from_the_first_panel_to_a_closed_room() {
     );
     assert!(first.at.is_some(), "стрелка ведёт к лагерю");
     let touch = look(&mut world, true);
-    assert_eq!(touch.detail, "Выбери панель для стены · тап у лагеря");
+    assert_eq!(touch.detail, BY_TAP);
 
     let roof: Vec<_> = (3..=7).map(|right| (right, 3)).collect();
     put(&mut world, &roof, Tile::ROOM_PANEL);
     put(&mut world, &[(8, 0), (8, 1), (8, 2)], Tile::ROOM_PANEL);
-    assert_eq!(
-        step(&mut world),
-        (
-            "Поставь дверь".into(),
-            "Выбери дверь · ПКМ рядом с панелью".into()
-        )
-    );
+    assert_eq!(step(&mut world), ("Поставь дверь".into(), BY_MOUSE.into()));
 
     // Дверь пока в стороне от будущей грядки: комната вокруг неё не закрыта.
     put(&mut world, &[(-10, 0), (-10, 1)], Tile::DOOR);
@@ -155,13 +156,7 @@ fn the_question_mark_leads_from_the_first_panel_to_a_closed_room() {
         (Some(Item::SPORE_BED), Item::SPORE_BED)
     );
     world.bag.slots[0] = Stack::new(Item::SPORE_BED, 1);
-    assert_eq!(
-        step(&mut world),
-        (
-            "Поставь грядку".into(),
-            "Выбери грядку · ПКМ у стены".into()
-        )
-    );
+    assert_eq!(step(&mut world), ("Поставь грядку".into(), BY_MOUSE.into()));
 
     world.bag.slots[0] = Stack::EMPTY;
     world.build(Machine::SporeBed, at(4)).unwrap();
@@ -211,27 +206,42 @@ fn the_question_mark_leads_from_the_first_panel_to_a_closed_room() {
     world.bag.slots[0] = Stack::new(Item::SPORE_FIBER, 3);
     assert_eq!(guide(&mut world).text, "Забери волокно");
     bed(&mut world, spore).tray = 0;
+    // Лишний тап повернул грядку, и её выход смотрит в пол: сундуку там не встать.
+    world.turn(spore).unwrap();
+    let turned = guide(&mut world);
     assert_eq!(
-        step(&mut world),
-        (
-            "Поставь сундук у выхода".into(),
-            "Поставь сундук у выхода грядки".into()
-        )
+        (turned.text.as_str(), turned.at, turned.paw),
+        ("Поверни грядку", Some(center((at(4).x, at(4).y))), None)
     );
+    for _ in 0..3 {
+        world.turn(spore).unwrap();
+    }
+    let chest = guide(&mut world);
+    assert_eq!(
+        (chest.text.as_str(), chest.make),
+        ("Сделай сундук", Some(Item::CHEST))
+    );
+    world.bag.slots[0] = Stack::new(Item::CHEST, 1);
+    let chest = guide(&mut world);
+    assert_eq!(
+        (chest.text.as_str(), chest.detail.as_str(), chest.paw),
+        ("Поставь сундук у выхода", BY_MOUSE, Some(Item::CHEST))
+    );
+    let Cell { x, y } = at(5);
+    assert_eq!(chest.at, Some(center((x, y))), "рамка — у самого выхода");
 
     world.build(Machine::Chest, at(5)).unwrap();
     let room = guide(&mut world);
     assert_eq!(
         (room.text.as_str(), room.detail.as_str(), room.icon),
-        (
-            "Закрой комнату дверью",
-            "Закрой комнату дверью: панели и дверь",
-            Item::DOOR
-        )
+        ("Закрой комнату дверью", BY_MOUSE, Item::DOOR)
     );
     assert_eq!((room.have, room.need), (7, 7));
 
+    put(&mut world, &[(7, 0)], Tile::DOOR_OPEN);
+    assert_eq!(guide(&mut world).text, "Захлопни дверь");
     put(&mut world, &[(7, 0), (7, 1)], Tile::DOOR);
+    assert_eq!(world.note_guide(false), Some(WORKSHOP_DONE));
     let done = look(&mut world, false);
     assert_ne!(done.title, TITLE, "комната закрыта — учить больше нечему");
     assert_eq!(world.help(), Help::None);
@@ -241,10 +251,126 @@ fn the_question_mark_leads_from_the_first_panel_to_a_closed_room() {
     assert_eq!(world.help(), Help::None);
 }
 
+/// Встать не ближе стольких клеток от этой: туда, может быть, сейчас встанет вещь.
+fn come_to(world: &mut GameWorld, goal: Cell, least: i32) {
+    let around = (-3..=1).flat_map(|down| (-4..=4).map(move |right| (right, down)));
+    // Лапами на полу клетки, а не серединой в её середине.
+    let stand = |(right, down): (i32, i32)| {
+        let middle = center((goal.x + right, goal.y + down));
+        middle.offset(0., 7.9 - SIZE.y() * 0.5)
+    };
+    let fits = |&(right, down): &(i32, i32)| {
+        let place = stand((right, down));
+        right.abs() >= least && !world.space().blocked(Walker::Hero, place, SIZE)
+    };
+    let near = around
+        .filter(fits)
+        .min_by_key(|(right, down)| (down.abs(), right.abs()));
+    let place = stand(near.expect("рядом с рамкой есть где встать"));
+    world.hero.teleport(place);
+}
+
+/// Новичок слушается карточки: что просят сделать — делает по рецепту, а вещь ставит ровно туда, где рамка.
+fn obey(world: &mut GameWorld, card: &Card) {
+    if let Some(item) = card.make {
+        let recipes = world.catalog.recipes().iter();
+        let number = recipes
+            .clone()
+            .position(|recipe| recipe.out == item)
+            .unwrap();
+        world.fulfil(Command::Craft(Line::Recipe(number)));
+        assert!(world.bag.count_of(item) > 0, "не вышло: {card:?}");
+        return;
+    }
+    let at = card.at.expect("рамка есть у каждого шага");
+    let (x, y) = cell_of(at);
+    let presses = matches!(card.text.as_str(), "Забери волокно" | "Захлопни дверь");
+    come_to(world, Cell { x, y }, if presses { 0 } else { 2 });
+    let hands = Hands {
+        at,
+        ..Hands::default()
+    };
+    let input = Input {
+        hands,
+        ..Input::default()
+    };
+    match card.text.as_str() {
+        "Дождись первого волокна" => return live(world, 1.0),
+        _ if presses => world.play(Input {
+            touch: true,
+            points: true,
+            ..input
+        }),
+        _ => {
+            if let Some(item) = card.paw {
+                world.fulfil(Command::Grab(item));
+            }
+            world.play(Input {
+                hands: Hands {
+                    place: true,
+                    ..hands
+                },
+                ..input
+            });
+        }
+    }
+    live(world, 0.4);
+}
+
+/// Мастерская встаёт целиком у того, кто только и делает, что слушается рамок, в каком бы краю он ни начал. Раньше рамка двери
+/// и грядки стояла на панели, у выхода грядки оказывалась стена лагеря, и урок застревал.
+#[test]
+fn the_frames_alone_build_the_whole_workshop() {
+    for land in Biome::ALL {
+        for seed in 0..5 {
+            let mut world = GameWorld::new(seed, land, PLAYER);
+            world.is_idle = true;
+            world.give_kit();
+            world.clock.time = 0.3;
+            world.show_help(true);
+            let mut told: Vec<String> = Vec::new();
+            for _ in 0..60 {
+                let said = world.note_guide(true);
+                if world.help() == Help::None {
+                    assert_eq!(said, Some(WORKSHOP_DONE), "{land:?}, {seed}");
+                    break;
+                }
+                assert_eq!(said, None);
+                let card = world.now(true).unwrap();
+                assert_eq!(card.title, TITLE, "{land:?}, {seed}");
+                told.push(format!("{}: {:?}", card.text, card.at.map(cell_of)));
+                obey(&mut world, &card);
+            }
+            let camp = world.land.camp;
+            assert_eq!(
+                world.help(),
+                Help::None,
+                "{land:?}, {seed}, {camp:?}: {told:#?}"
+            );
+            // Стоит она на дороге в Мурград, и котик, который перешагивает сам, проходит её насквозь.
+            world.traits.auto_step = true;
+            let bed = |building: &&Building| building.kind == Machine::SporeBed;
+            let bed = world.buildings.iter().find(bed).unwrap().cell;
+            for way in [-1, 1] {
+                come_to(&mut world, bed, 0);
+                let start = world.hero.position.x();
+                for _ in 0..(1.5 / STEP) as usize {
+                    let mut input = Input::default();
+                    (input.keys.left, input.keys.right) = (way < 0, way > 0);
+                    world.play(input);
+                }
+                let away = (world.hero.position.x() - start) * f64::from(way) / 16.;
+                assert!(away > 2.5, "{land:?}, {seed}, {way}: {away}");
+            }
+        }
+    }
+}
+
 /// Шаг простоял пять минут игры — помощь свернулась сама и сказала, как её вернуть.
 #[test]
 fn the_help_folds_itself_after_five_minutes_on_one_step() {
     let mut world = yard();
+    world.bag.slots[0] = Stack::new(Item::PANEL, 1);
     world.show_help(true);
     assert_eq!(guide(&mut world).text, "Поставь панель у лагеря");
     world.clock.seconds += 299.0;

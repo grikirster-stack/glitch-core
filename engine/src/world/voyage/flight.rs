@@ -3,9 +3,10 @@
 //! `_host_process`, `travel` и `_landed` из scripts/world/voyage.gd).
 
 use super::{
-    cargo::treats,
+    cargo::parcel,
     is_sky,
     siege::SHIELD,
+    universe::{PARKED, PARKS},
     words::{lap_words, outfit},
     GameWorld, Port, Rocket, Shut, Voyage, VoyageEvent, SKY, STEP, TALL,
 };
@@ -20,7 +21,7 @@ use crate::{
     night::Night,
     sound::Sound,
     terrain::{Biome, WIDTH},
-    world::{save, Memo, Singer, StoryStep},
+    world::{mates::Mate, save, Memo, Singer, StoryStep},
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
@@ -71,7 +72,7 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 19] = [
+pub(super) const LUGGAGE: [&str; 22] = [
     "fish_run",
     "handmade",
     "blueprints",
@@ -91,11 +92,10 @@ const LUGGAGE: [&str; 19] = [
     "kittens_saved",
     "fair_rule",
     "one_life",
+    "new_year",
+    "murra_stretch",
+    "murra_stretches",
 ];
-/// Разделы записи, где ждут края, из которых улетели: имя края — его файл и когда тот записан, секунды
-/// Unix.
-const PARKS: &str = "parks";
-const PARKED: &str = "parked";
 /// Столько строк о том, как край отдохнул без котика, попадает в ленту.
 const TOLD: usize = 3;
 
@@ -168,7 +168,7 @@ impl GameWorld {
         let alive = (0..self.players()).filter(|&who| !self.cat(who).is_dead());
         let (on, off): (Vec<_>, Vec<_>) = alive.partition(|&who| self.is_aboard(who));
         if self.takes_riders() {
-            return on.is_empty().then_some(Hitch::Vacant(self.flies_out()));
+            return on.is_empty().then_some(Hitch::Vacant(!self.laps()));
         } else if off.is_empty() && !on.is_empty() {
             return None;
         }
@@ -202,6 +202,7 @@ impl GameWorld {
             self.voyage.swapped = true;
             match self.course().filter(|_| !self.laps()) {
                 Some(Port::World(to)) => self.send_off(to),
+                Some(to) if self.takes_riders() => self.send_aboard(to),
                 Some(to) => self.travel(to),
                 None => {}
             }
@@ -219,16 +220,26 @@ impl GameWorld {
             self.voyage.events.push(VoyageEvent::Landed);
             if self.is_star() {
                 self.jot_all(Memo::Story(StoryStep::AfarVisit));
+            } else if self.is_cradle() {
+                self.jot_all(Memo::Story(StoryStep::CradleVisit));
+                self.greet_from_cradle();
             }
             // На звезде живёт один котёнок, и одёжка у него своя.
             if outfit(self.land.biome).is_some() && !self.is_star() {
                 self.voyage.events.push(VoyageEvent::Dressed);
             }
             self.find_lost_letter();
-            if let Some(Page::Letter { land, .. }) = self.next_letter() {
-                self.voyage.events.push(VoyageEvent::Letter(land));
-            }
+            let letter = self.letter_event();
+            self.voyage.events.extend(letter);
             self.hear(Sound::Place, -2.0, 0.6);
+        }
+    }
+
+    /// Ждёт ли в этом краю письмо Первой семёрки: о нём говорят на посадке.
+    pub fn letter_event(&self) -> Option<VoyageEvent> {
+        match self.next_letter()? {
+            Page::Letter { land, .. } => Some(VoyageEvent::Letter(land)),
+            Page::Chapter(_) => None,
         }
     }
 
@@ -258,7 +269,7 @@ impl GameWorld {
         }
         self.count_cargo();
         if !crew.is_empty() {
-            self.tell_all(&lap_words(&crew.join(", ")));
+            self.recite_all(&lap_words(&crew.join(", ")));
         }
         self.catch_letter();
         self.voyage.events.push(VoyageEvent::Landed);
@@ -278,10 +289,11 @@ impl GameWorld {
     // ------------------------------------------------------------------ НОВЫЙ КРАЙ
 
     /// Прежний край ложится в запись, новый — из записи, если там уже были, или только что
-    /// построенный. Звёзды ждут в записи так же, как края.
+    /// построенный. Звёзды и новый мир ждут в записи так же, как края.
     fn travel(&mut self, to: Port) {
         self.each_cat(|world| {
             world.close_bag();
+            world.leave_toys();
             if world.hero.indoors {
                 world.leave_room();
             }
@@ -299,6 +311,7 @@ impl GameWorld {
             parked.set(&here, self.unix);
         }
         let player = self.player();
+        let seen = self.corner_for(to);
         let there = to.id();
         let file = parks.get(&there).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
@@ -311,6 +324,7 @@ impl GameWorld {
         let is_known = known.is_some();
         let mut next = known.unwrap_or_else(|| match to {
             Port::Land(to) => self.discover(to, player),
+            Port::Cradle => self.discover_cradle(player),
             Port::Star(name) => self.discover_star(name, player),
             // К соседям улетает не мир, а котики.
             Port::World(_) => unreachable!("соседний мир у другого сервера"),
@@ -334,6 +348,7 @@ impl GameWorld {
         self.settle_quirk();
         self.note_absent();
         self.touch_down();
+        self.draw_next(seen);
         if is_known {
             // Край рос, пока котик был в другом.
             let away = Some(left).filter(|&left| left > 0);
@@ -362,7 +377,7 @@ impl GameWorld {
     }
 
     /// Котик, чей ход, летит со всеми вещами.
-    fn take_cat(&mut self, old: &mut Self) {
+    pub(in crate::world) fn take_cat(&mut self, old: &mut Mate) {
         self.uid = old.uid;
         (self.hero, self.traits) = (old.hero, old.traits);
         (self.skills, self.gifts) = (old.skills, take(&mut old.gifts));
@@ -381,20 +396,26 @@ impl GameWorld {
         self.hero_light = old.hero_light;
         self.ear = take(&mut old.ear);
         self.said = take(&mut old.said);
+        self.recited = take(&mut old.recited);
         self.memos = take(&mut old.memos);
         self.purse = take(&mut old.purse);
-        self.carry_guide(old);
+        self.carry_guide(&old.focus);
     }
 
     /// Взять из прежнего мира котиков и всё, что у игры одно на все края.
     fn take_over(&mut self, old: &mut Self) {
+        // Кто начал не дома, услышал стук там. Пока он до дома не добрался, история летит с ним: иначе в каждом
+        // краю она начиналась бы заново.
+        if old.longs_home() {
+            self.knock = take(&mut old.knock).fly_along();
+        }
         self.seat_as(old);
         self.warden = take(&mut old.warden);
-        let hums = self.ear.of_guest();
+        let hums = self.ear.of_guest(&self.night);
         for who in 0..self.players() {
             self.pass_turn(who);
             old.pass_turn(who);
-            self.take_cat(old);
+            self.take_cat(&mut old.lift_cat());
             self.ear.move_to(&hums);
         }
         self.share_turn();
@@ -416,8 +437,9 @@ impl GameWorld {
         self.rainbow.heard = old.rainbow.heard;
         self.rainbow.look = old.rainbow.look;
         self.echo.follow(&mut old.echo, self.blooms > 0);
+        self.echo.song.visited |= self.is_cradle();
         self.afar = take(&mut old.afar);
-        self.afar.theater.leave();
+        self.afar.theater.pack();
         self.afar.horn.hush();
 
         // Счёт склянок и реплик и случай у игры тоже одни.
@@ -437,8 +459,8 @@ impl GameWorld {
             ..Voyage::new(self.land.biome)
         };
         self.voyage.siege.wait = voyage.siege.wait;
-        // Звезда — не край Мурры, и края за неё не открывают.
-        if !self.is_star() && !self.voyage.visited.contains(&self.land.biome) {
+        // Звезда и новый мир — не края Мурры, и новых краёв за них не открывают.
+        if !self.is_beyond() && !self.voyage.visited.contains(&self.land.biome) {
             self.voyage.visited.push(self.land.biome);
         }
 
@@ -453,6 +475,7 @@ impl GameWorld {
         }
         self.rest.set("player", old.rest.take("player"));
         self.carry_parked(old);
+        self.follow_settler(&old.settler());
         self.diary = take(&mut old.diary);
         let told = old.rest.get("voyage");
         let told = told.is_some_and(|voyage| voyage.flag("intro_done", false));
@@ -463,15 +486,14 @@ impl GameWorld {
         self.fair.first = take(&mut old.fair.first);
     }
 
-    /// Котолёт садится у лагеря, котики выходят к его дверце. У звезды он сразу готов в обратный путь: домой
-    /// улетают, когда захотят.
+    /// Котолёт садится у лагеря, котики выходят к его дверце. На звезде и в новом мире он сразу готов в обратный путь:
+    /// домой улетают, когда захотят.
     fn touch_down(&mut self) {
         self.land_rocket();
-        if self.is_star() {
-            if let Some(rocket) = &mut self.voyage.rocket {
-                (rocket.fuel, rocket.hold) = (1.0, Some(Biome::Meadow.into()));
-            }
-            self.unload_treats();
+        if self.is_beyond() {
+            self.ready_for_home();
+            let treats = parcel(self.harbour(), Biome::Meadow.into());
+            self.unload_treats(&treats);
             self.greet_friend();
         }
         let Some(porch) = self.voyage.rocket.as_ref().map(Rocket::porch) else {
@@ -483,14 +505,29 @@ impl GameWorld {
         });
     }
 
-    /// Гостинцы из трюма ждут в сундуке у котолёта. Он остаётся на звезде: прилетели снова — в нём прибавилось.
-    fn unload_treats(&mut self) {
+    /// Бак полон, а трюм считается загруженным: со звезды и из нового мира летят только домой.
+    pub(super) fn ready_for_home(&mut self) {
+        if let Some(rocket) = &mut self.voyage.rocket {
+            (rocket.fuel, rocket.hold) = (1.0, Some(Biome::Meadow.into()));
+        }
+    }
+
+    /// Гостинцы из трюма ждут в сундуке у котолёта. Он остаётся там же: прилетели снова — в нём прибавилось.
+    pub(super) fn unload_treats(&mut self, treats: &[Stack]) {
+        if treats.is_empty() {
+            return;
+        }
         let rocket = self.voyage.rocket.as_ref();
         let Some((Cell { x, y }, porch)) = rocket.map(|rocket| (rocket.cell, rocket.porch()))
         else {
             return;
         };
-        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell { x: x + right, y });
+        // В новом мире справа от котолёта грядка: сундук встаёт с другой стороны.
+        let side = if self.is_cradle() { -1 } else { 1 };
+        let beside = [2, -2, 3, -3, 4, -4].map(|right| Cell {
+            x: x + side * right,
+            y,
+        });
         let known = beside.iter().find_map(|&cell| {
             let chest = self.building_at(cell)?;
             (self.buildings[chest].kind == Kind::Chest).then_some(chest)
@@ -501,8 +538,7 @@ impl GameWorld {
             let lot = lots.find(|&cell| self.is_free(cell, (0, 0)))?;
             self.build_unowned(Kind::Chest, lot).ok()
         });
-        for (item, count) in treats(Biome::Meadow) {
-            let parcel = Stack::new(item, count);
+        for &parcel in treats {
             let left = match chest {
                 Some(chest) => self.buildings[chest].stow(&self.catalog, parcel),
                 None => parcel,
@@ -511,10 +547,10 @@ impl GameWorld {
         }
     }
 
-    /// Поставить котолёт на ровное место у лагеря.
+    /// Поставить котолёт на ровное место у лагеря. В новом мире место у него своё.
     pub(in crate::world) fn land_rocket(&mut self) {
         let (x, y) = cell_of(self.spawn);
-        let pad = self.find_pad(Cell { x, y });
+        let pad = self.cradle_pad().or_else(|| self.find_pad(Cell { x, y }));
         let pad = pad.unwrap_or_else(|| self.clear_pad(x + 6));
         self.park_rocket(pad, None);
     }

@@ -13,17 +13,20 @@ use crate::{
     body::{cell_of, TILE},
     echo::song::pitch,
     godot::Variant,
+    hero::Hero,
     knock::Chime,
     math::Vec2,
     sound::Sound,
     state::State,
-    theater::{Act, MIDDLE, SEATS},
+    theater::{Act, INNER, MIDDLE, SEAT, SEATS},
 };
 use alloc::{format, vec::Vec};
 
 /// Ближе этого театр начинает сам, а дальше — замолкает.
 const MEETS: f64 = 96.0;
 const LEAVES: f64 = 250.0;
+/// Ближе этого котик садится смотреть.
+const SITS: f64 = 130.0;
 /// Реплику, которую только что начали, E не проглатывает.
 const SKIP: f64 = 0.4;
 /// Гости слетают по одному раз в столько секунд, и потом ещё немного рассаживаются.
@@ -31,6 +34,8 @@ const ARRIVES: f64 = 0.3;
 const SETTLE: f64 = 0.8;
 /// Раз в столько дней театр приходит со старой сказкой.
 const WEEK: i64 = 7;
+/// О сказке попросили, а досмотрели — балаганчик складывают, когда рядом нет никого и его уже не видно.
+const PACKS: f64 = 480.0;
 /// Шаги представления: гости собираются, Тим объявляет сказку, семь строчек, «ещё!» и конец.
 const OPENS: usize = 1;
 const FIRST: usize = 2;
@@ -40,6 +45,12 @@ const END: usize = MORE + 1;
 const ENCORE: &str = "Ура! А ещё раз расскажете?";
 const THE_END: &str = "Конец! А в небе ещё много звёзд, и каждая стучит по-своему.";
 const PURRS: &str = "Земля тихонько мурлычет: сказка понравилась и Мурре. Она улыбается во сне!";
+/// Почему старую сказку сейчас не покажут.
+const IS_ON: &str = "Сказка уже идёт! Садись и смотри.";
+const NEW_FIRST: &str = "Тим и Кир приготовили новую сказку. Сперва посмотри её!";
+const CALL_FIRST: &str = "Гудит рупор: звонит друг со звезды! Сперва ответь ему.";
+const GUEST_FIRST: &str = "У тебя гость! Погуляй с ним до сумерек, а сказку покажут потом.";
+pub const REPLAY_HITCHES: [&str; 4] = [IS_ON, NEW_FIRST, CALL_FIRST, GUEST_FIRST];
 
 /// Театр одной игры. Летит с котиком вместе со звёздами.
 #[derive(Clone, Debug, Default, State)]
@@ -55,6 +66,9 @@ pub struct Theater {
     /// Сколько секунд гости здесь и сколько назад они хлопали.
     age: f64,
     cheer: f64,
+    /// В какой день старую сказку попросили у доски улик. Весь день она не занимает: ушли котики — и на месте снова
+    /// антенна.
+    asked: Option<i64>,
 }
 
 /// Представление, которое сейчас идёт.
@@ -118,6 +132,12 @@ impl Theater {
         self.seats.clear();
     }
 
+    /// Балаганчик сложили: на его месте антенна.
+    pub(super) fn pack(&mut self) {
+        self.leave();
+        self.asked = None;
+    }
+
     fn words(&self, step: usize) -> Option<(Speaker, &'static str)> {
         let tale = tale(self.round);
         Some(match step {
@@ -151,6 +171,11 @@ impl Theater {
         Some((who, speech))
     }
 
+    /// Сколько сказок досмотрели. Первая — о клубке, который укатился с доски Кира.
+    pub(super) fn shown(&self) -> i64 {
+        self.seen
+    }
+
     /// Идёт ли представление.
     pub fn is_on(&self) -> bool {
         self.play.is_some()
@@ -180,10 +205,35 @@ impl GameWorld {
             return Some(theater.seen as usize);
         }
         let today = self.clock.day;
-        if theater.day == today {
+        if theater.asked == Some(today) || theater.day == today {
             return Some(theater.round);
         }
         (today % WEEK == 0).then(|| (today / WEEK) as usize % told)
+    }
+
+    /// Что мешает показать ещё раз сказку, которую уже видели. `None` — можно просить.
+    pub fn replay_hitch(&self) -> Option<&'static str> {
+        if self.afar.theater.is_on() {
+            Some(IS_ON)
+        } else if self.has_premiere() {
+            Some(NEW_FIRST)
+        } else if self.horn_calls() {
+            Some(CALL_FIRST)
+        } else {
+            self.afar.horn.is_busy().then_some(GUEST_FIRST)
+        }
+    }
+
+    /// Попросили с доски улик показать эту сказку ещё раз: антенну накрывают балаганчиком, и слетаются те самые семеро.
+    pub(super) fn replay_tale(&mut self, round: usize) -> bool {
+        let is_seen = (round as i64) < self.afar.theater.seen;
+        let is_free = is_seen && self.hears_stars() && self.replay_hitch().is_none();
+        let Some(site) = self.aerial.site.filter(|_| is_free) else {
+            return false;
+        };
+        self.open_theater(site, round);
+        self.afar.theater.asked = Some(self.clock.day);
+        true
     }
 
     /// Что на сцене. `None` — театра сегодня нет.
@@ -222,14 +272,47 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ПРЕДСТАВЛЕНИЕ
 
+    /// Котик смотрит сказку: она идёт рядом, а на дворе ещё не ночь. Карточка «Сейчас» и стрелки в это время молчат:
+    /// облачкам актёров нужно место, а дела подождут.
+    pub fn watches_show(&self) -> bool {
+        let is_near = |site: Site| site.root().distance_to(self.hero.position) < LEAVES;
+        let is_quiet = self.afar.theater.is_on() && !self.clock.is_night();
+        is_quiet && self.aerial.site.is_some_and(is_near)
+    }
+
+    /// Котик присел посмотреть сказку вместе с котятами, чтобы не закрывать сцену. Ответ — куда он смотрит, а `None` —
+    /// он на ногах.
+    pub fn sits_at_show(&self, hero: &Hero) -> Option<i32> {
+        let site = self.aerial.site.filter(|_| self.afar.theater.is_on())?;
+        let rests = hero.on_ground && hero.velocity.x().abs() < 1.0 && hero.gear.is_none();
+        let sits = rests && site.root().distance_to(hero.position) < SITS;
+        let is_left = hero.position.x() < site.root().x() + MIDDLE;
+        sits.then_some(if is_left { 1 } else { -1 })
+    }
+
+    /// Свободное место на траве, с краю от гостей: туда ведёт карточка. Ровной земли там обещать нельзя: в каждом пятом
+    /// мире рамка стояла бы внутри холма или над обрывом.
+    pub fn show_seat(&self, site: Site) -> Vec2 {
+        let is_open = |seat: &Vec2| {
+            let (x, y) = cell_of(seat.offset(0.0, -0.5 * TILE));
+            let solid = |y: i32| self.cells.solid(self.cells.tile(x, y));
+            solid(y + 1) && !solid(y) && !solid(y - 1)
+        };
+        let aside = Some(self.seat_near(site, SEAT)).filter(is_open);
+        let seat = aside.unwrap_or_else(|| self.seat_near(site, INNER));
+        seat.offset(0.0, -0.5 * TILE)
+    }
+
     /// Шаг театра. `gap` — далеко ли до него ближайшему котику.
     pub(super) fn tend_theater(&mut self, site: Site, round: usize, gap: f64) {
         let theater = &mut self.afar.theater;
         let was = theater.age;
         theater.age += STEP;
         theater.cheer += STEP;
-        let is_first = theater.day != self.clock.day;
         let Some(play) = &mut theater.play else {
+            let today = self.clock.day;
+            theater.asked = theater.asked.filter(|&day| day == today && gap < PACKS);
+            let is_first = theater.day != today && theater.asked.is_none();
             // Пока звонит колокольчик или поёт семёрка, слушают и они.
             let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
             let calls = is_first || self.has_premiere();
@@ -329,18 +412,22 @@ impl GameWorld {
         let today = self.clock.day;
         let theater = &mut self.afar.theater;
         let round = theater.round;
-        (theater.cheer, theater.day) = (0.0, today);
-        self.afar.horn.rest_after(today);
+        theater.cheer = 0.0;
+        // О старой сказке просят когда угодно, и из-за неё друзья звонить не перестанут.
+        if is_new || theater.asked.is_none() {
+            theater.day = today;
+            self.afar.horn.rest_after(today);
+        }
         self.hear_from(site.root(), Sound::KnockPurr, -4.0, 0.8);
         let song = self.bell_song();
         if !song.is_empty() && !self.knock.is_ringing() {
-            self.start_chime(Chime::of(song, true));
+            self.start_chime(Chime::of(Vec::new(), true).then_song(song, 0.0));
         }
         if is_new && round as i64 == self.afar.theater.seen {
             self.afar.theater.seen += 1;
             let nick = self.sower.nick.clone();
             self.note_thing(["tale", &nick, &format!("{round}")], 1);
-            self.tell_all(PURRS);
+            self.recite_all(PURRS);
             self.each_cat(|world| {
                 if world.hero.position.distance_to(site.root()) < LEAVES {
                     world.jot(Memo::Story(StoryStep::AfarTale));

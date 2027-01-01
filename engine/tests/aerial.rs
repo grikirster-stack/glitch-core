@@ -1,9 +1,11 @@
 //! Радисты Тим и Кир у Большого дерева: когда приходят, где ставят антенну и как ведут сценку. Рисунок и сами
 //! реплики проверяют тесты `aerial`.
 use mur_glitch_core::{
-    aerial::{Site, Voice, SKITS, STAR_NOISE, STAR_TALKS},
+    aerial::{Site, Voice, CASE_TALKS, NAME_TALKS, SKITS, STAR_NOISE, STAR_TALKS},
     afar::Name,
+    body::center,
     catalog::{balance::DUSK_START, Machine, Tile},
+    echo::song::{compose, Shape, SCALE},
     inventory::Stack,
     legacy_save::LegacySave,
     paws::Hands,
@@ -61,6 +63,11 @@ impl Yard {
 
     fn site(&self) -> Site {
         self.world.aerial.site.expect("радисты здесь")
+    }
+
+    /// Стоят ли они в самом дворе, справа от ствола.
+    fn is_home(&self) -> bool {
+        self.site().mast.x == self.world.land.camp.x + 10
     }
 
     /// Встать рядом с этим радистом.
@@ -150,16 +157,18 @@ fn the_news_waits_until_the_aerial_is_in_sight() {
     assert_eq!((yard.told(), again.told()), (1, 0));
 }
 
-/// Место есть в любом мире, и стоят они рядом с двором, на твёрдой земле, где ничего не растёт и не построено.
+/// Место есть в любом мире: рядом с двором, на твёрдой земле, где ничего не растёт и не построено, а где там тесно — в
+/// самом дворе.
 #[test]
 fn every_world_has_a_place_for_them() {
     let mut far = Vec::new();
     for seed in 1..=60 {
         let yard = Yard::new(seed);
-        let Some(site) = yard.world.aerial.site else {
-            panic!("в мире {seed} антенне негде встать");
-        };
+        let site = yard.site();
         let (world, Cell { x, y }) = (&yard.world, site.mast);
+        if yard.is_home() {
+            continue;
+        }
         for (right, up) in [
             (-3, site.desk),
             (-2, site.desk),
@@ -176,9 +185,11 @@ fn every_world_has_a_place_for_them() {
             );
         }
         let away = x - world.land.camp.x;
-        assert!(away >= 19 || away <= -21, "мир {seed}: {away}");
+        let is_near = (19..=30).contains(&away) || (-32..=-21).contains(&away);
+        assert!(is_near, "мир {seed}: {away}");
         far.push(away.abs());
     }
+    assert!(far.len() > 50, "во дворе — только когда тесно: {far:?}");
     far.sort_unstable();
     println!("от лагеря до мачты: {far:?}");
     // Луг бывает и крутым, и заросшим, но обычно до них от указателя рукой подать.
@@ -201,6 +212,53 @@ fn they_make_room_for_the_player() {
     yard.world.build(Machine::Chest, second.mast).unwrap();
     yard.live(0.6);
     assert_ne!(yard.site(), second);
+}
+
+/// Поляну у дерева раскопали и застроили — Тим и Кир не уходят на край света, а встают во дворе, и доска улик с ними.
+/// Занял игрок и двор — подальше, а негде и там — остаются во дворе: без них не будет ни доски, ни театра.
+#[test]
+fn they_never_leave_the_story_without_them() {
+    let mut yard = Yard::new(31337);
+    let camp = yard.world.land.camp;
+    let dig = |yard: &mut Yard, away: std::ops::Range<i32>| {
+        for x in away.flat_map(|away| [camp.x - away, camp.x + away]) {
+            let grass = i32::from(yard.world.land.surface[x as usize]);
+            yard.world.set_tile(x, grass, Tile::AIR.0);
+        }
+        yard.live(0.6);
+    };
+    dig(&mut yard, 18..36);
+    assert!(yard.is_home(), "{:?}", yard.site());
+    yard.come(Voice::Kir);
+    while !yard.world.aerial.case.is_open() {
+        yard.live(0.5);
+        yard.press();
+    }
+    let (board, _) = yard.world.clue_board().expect("доска тоже здесь");
+    let post = center((camp.x + 14, camp.y));
+    assert!(
+        (board.x() - post.x()).abs() >= 32.,
+        "указатель виден: {board:?}"
+    );
+
+    let chest = Cell {
+        x: camp.x + 8,
+        ..camp
+    };
+    yard.world.hero.teleport(center((chest.x, chest.y)));
+    yard.world.build(Machine::Chest, chest).unwrap();
+    yard.live(0.6);
+    let away = (yard.site().mast.x - camp.x).abs();
+    assert!(away > 36, "{away}");
+    dig(&mut yard, 36..115);
+    assert!(yard.is_home());
+    // Место во дворе занято, но они там стоят и говорят, а освободится другое — посмотрят не сразу.
+    yard.live(12.);
+    assert!(yard.is_home());
+    yard.come(Voice::Kir);
+    yard.world.clock.day += 1;
+    yard.live(0.5);
+    assert!(yard.words().is_some());
 }
 
 #[test]
@@ -229,18 +287,18 @@ fn a_skit_starts_by_itself_and_goes_on_by_the_key() {
     assert_eq!(yard.words(), None);
     assert!(yard.meows >= SKITS[0].len());
 
-    // Второй раз за день сами не начинают, но на E отвечают следующей сценкой.
+    // Второй раз за день сами не начинают, но на E отвечают следующей сценкой. После знакомства это доска улик.
     yard.live(5.);
     assert_eq!(yard.words(), None);
     yard.press();
-    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+    assert_eq!(yard.words(), Some(CASE_TALKS[0][0].words));
     // Котик ушёл — договаривать некому.
     yard.leave();
     assert_eq!(yard.words(), None);
     yard.world.clock.day += 1;
     yard.come(Voice::Kir);
     yard.live(0.1);
-    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 2][0].words));
+    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 1][0].words));
 }
 
 /// Пройти все сценки можно за один раз, и ни одна не повторится раньше, чем кончатся остальные.
@@ -250,7 +308,7 @@ fn skits_go_round_without_repeats() {
     yard.come(Voice::Kir);
     yard.live(0.1);
     let mut heard = vec![yard.words().unwrap()];
-    while heard.len() < SKITS.len() - 1 {
+    while heard.len() < SKITS.len() {
         while yard.words().is_some() {
             yard.live(0.5);
             yard.press();
@@ -259,8 +317,9 @@ fn skits_go_round_without_repeats() {
         heard.push(yard.words().unwrap());
     }
     let all: Vec<&str> = SKITS.iter().map(|skit| skit[0].words).collect();
+    // Звёзды слушают вечером, а вместо них вторым идёт дело на доске улик.
     let mut expected = all.clone();
-    expected.remove(STAR_NOISE);
+    expected[STAR_NOISE] = CASE_TALKS[0][0].words;
     assert_eq!(heard, expected);
 }
 
@@ -284,7 +343,8 @@ fn some_evenings_they_hear_the_stars() {
         }
         assert!(yard.words().is_some(), "день {day}");
     }
-    assert_eq!(stars, [2, 6, 10]);
+    // Второй вечер занял Кир: он открывал дело.
+    assert_eq!(stars, [3, 7]);
 }
 
 /// Свежая новость о звезде — раньше остальных сценок, и об одном дважды не говорят.
@@ -301,6 +361,9 @@ fn news_of_a_star_comes_first_and_only_once() {
     yard.come(Voice::Kir);
     yard.live(0.1);
     assert_eq!(yard.words(), Some(SKITS[0][0].words), "сперва знакомятся");
+    finish(&mut yard);
+    yard.press();
+    assert_eq!(yard.words(), Some(CASE_TALKS[0][0].words), "потом дело");
     finish(&mut yard);
     yard.press();
     assert_eq!(yard.words(), Some(STAR_TALKS[0][0].words));
@@ -336,7 +399,7 @@ fn their_place_in_the_talk_is_saved() {
     again.live(2.);
     assert_eq!(again.words(), None, "сегодня уже говорили");
     again.press();
-    assert_eq!(again.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+    assert_eq!(again.words(), Some(CASE_TALKS[0][0].words));
 }
 
 /// Своя постройка рядом важнее разговора, а мышкой и пальцем заговорить можно, показав на самого котика.
@@ -355,4 +418,55 @@ fn buildings_come_first_and_a_tap_wakes_the_talk() {
     yard.world.build(Machine::Chest, beside).unwrap();
     let deed = yard.world.target(beside).map(|target| target.deed);
     assert_eq!(deed, Some(Deed::Open));
+}
+
+/// За озером столько имён: роща и места вокруг неё.
+fn name_places(world: &mut GameWorld, count: usize) {
+    let song = &mut world.echo.song;
+    (song.awake, song.fallen) = (true, true);
+    (song.color, song.beats) = (SCALE[0], 2);
+    for i in 1..count {
+        song.remember(Shape::ALL[i]);
+        song.learn(Shape::ALL[i], SCALE[i], &compose(SCALE[i], SCALE[0], 2));
+    }
+    assert_eq!(song.voices().count(), count);
+}
+
+/// О песне, которую складывают имена, они говорят трижды: после первого имени, четвёртого и седьмого. А в старой игре, где имена
+/// уже есть, — только о том, что сейчас.
+#[test]
+fn they_talk_about_the_song_as_it_grows() {
+    let firsts = NAME_TALKS.map(|talk| talk[0].words);
+    let listen = |yard: &mut Yard| {
+        let mut heard = Vec::new();
+        for _ in 0..40 * 60 {
+            yard.play(Input::default());
+            let talk = firsts.iter().position(|&line| yard.words() == Some(line));
+            if talk.is_some() && heard.last() != talk.as_ref() {
+                heard.extend(talk);
+            }
+        }
+        heard
+    };
+    let mut yard = Yard::new(31337);
+    yard.come(Voice::Kir);
+    assert_eq!(listen(&mut yard), [], "петь ещё не о ком");
+    let heard = (1..=7).map(|count| {
+        name_places(&mut yard.world, count);
+        listen(&mut yard)
+    });
+    let heard: Vec<_> = heard.collect();
+    assert_eq!(heard[0], [0]);
+    assert_eq!((&heard[3][..], &heard[6][..]), (&[1][..], &[2][..]));
+    assert_eq!(heard.concat().len(), 3);
+    let mut again = yard.reopened();
+    again.come(Voice::Kir);
+    assert_eq!(listen(&mut again), [], "об этом уже говорили");
+
+    let mut old = Yard::new(31337);
+    name_places(&mut old.world, 7);
+    old.come(Voice::Kir);
+    // Сперва знакомство и доска улик.
+    let heard: Vec<_> = (0..3).flat_map(|_| listen(&mut old)).collect();
+    assert_eq!(heard, [2]);
 }

@@ -49,6 +49,7 @@ fn main() {
                 knocks: news & 2 != 0,
                 is_cat: news & 4 != 0,
             },
+            cradle: None,
             choir: Choir {
                 voices,
                 newborn: Some(newborn).filter(|&light| light > 0),
@@ -56,7 +57,9 @@ fn main() {
             },
             is_calm: calm == 1,
             star: None,
+            specks: [None; 8],
             shot,
+            flick: None,
         };
         canvas.clear();
         telescope.draw(&mut canvas, lens, &view);

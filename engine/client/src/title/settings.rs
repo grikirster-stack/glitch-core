@@ -32,6 +32,10 @@ pub(crate) fn drawings_words(are_seen: bool) -> &'static str {
     }
 }
 
+/// Строка под названием. А кто играет без геймпада, сам не догадается, что его можно просто подключить.
+const KEPT: &str = "Запоминается сразу";
+const PLUG: &str = "Запоминается сразу. Есть геймпад? Подключи: игра увидит его сама.";
+
 /// Первая строка кнопок и ширина колонки.
 const TOP: i32 = 56;
 const WIDE: i32 = 284;
@@ -43,13 +47,19 @@ const GAP: i32 = 6;
 /// Поля у названия и у значения.
 const PAD: i32 = 8;
 const BACK: Rect = (450, 312, 160, 34);
-/// «Звать на телефон» стоит в нижнем ряду, как и в игре на Godot: пятой паре настроек места нет.
-const CALLS: Rect = (30, 312, 410, TALL);
+/// Нижний ряд, рядом с «Назад»: пятой паре настроек во всю ширину места нет. Слева «Читать вслух», а справа на телефоне
+/// «Звать на телефон», как и в игре на Godot, с клавиатурой — «Ступеньки».
+const LOW: [Rect; 2] = [(30, 312, 202, TALL), (238, 312, 202, TALL)];
+/// Короткой настройке хватает края чужого места: хозяину места остаётся столько.
+const MOST: i32 = 168;
 
 /// Что настраивают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     Sound,
+    Buzz,
+    Music,
+    Aloud,
     Calm,
     Fatigue,
     Marks,
@@ -66,8 +76,8 @@ use Spot::*;
 impl Spot {
     /// Все настройки, без «Назад».
     #[cfg(test)]
-    pub const ALL: [Self; 10] = [
-        Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
+    pub const ALL: [Self; 13] = [
+        Sound, Buzz, Music, Aloud, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
     ];
 }
 
@@ -83,7 +93,7 @@ pub(super) enum Plea {
 
 pub(super) struct Page {
     lang: Lang,
-    /// Чем играют: на телефоне ещё и «Ступеньки», а с мышью — «Колесо».
+    /// Чем играют: с мышью есть ещё и «Колесо».
     device: Device,
     /// Включён ли зов уведомлением. `None` — это устройство звать не умеет.
     pub calls: Option<bool>,
@@ -160,6 +170,9 @@ impl Page {
         let yes = |on: bool| if on { "да" } else { "нет" };
         match spot {
             Sound => format!("Звук: {}", LOUDNESS[usize::from(profile.sound.min(3))]),
+            Buzz => format!("Вибрация: {}", yes(profile.vibration)),
+            Music => format!("Музыка: {}", yes(profile.music)),
+            Aloud => format!("Читать вслух: {}", yes(profile.aloud)),
             Calm => format!("Меньше глитча и мерцания: {}", yes(profile.less_glitch)),
             Fatigue => format!("Усталость и сон: {}", yes(profile.fatigue)),
             Marks => format!("Знаки цвета на лучах: {}", yes(profile.color_marks)),
@@ -174,36 +187,57 @@ impl Page {
         }
     }
 
-    fn note(spot: Spot) -> &'static str {
+    fn note(&self, spot: Spot) -> &'static str {
         match spot {
-            Sound => "Громко, средне, тихо или без звука — для всей игры.",
+            Sound => "Громкость всей игры",
+            Buzz => "Стук чувствуется в ладонях",
+            Music => "Её сложат имена, которые ты дашь",
+            Aloud => "Письма, облачка и карточку читает голос устройства.",
             Calm => "Без экранных глитч-эффектов; тени не мерцают",
+            Fatigue if self.device == Device::Touch => "Котик устаёт и хочет спать",
             Fatigue => "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.",
             Hotbar => "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.",
             Chat => "Для взрослого: что ребёнок видит и пишет в игре по сети. Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».",
             Rentals => "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер.",
-            Steps => "Котик сам заходит на ступеньку в одну клетку — или только прыжком.",
+            Steps => "На ступеньку котик заходит сам или только прыжком.",
             Wheel => "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет",
-            Calls => "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера.",
+            Calls => "Позовёт раз в день, если хозяйство встало без тебя.",
             Marks | Back => "",
+        }
+    }
+
+    fn lead(&self) -> &'static str {
+        match self.device {
+            Device::Gamepad => KEPT,
+            Device::Keys | Device::Touch => PLUG,
         }
     }
 
     /// Пары настроек, сверху вниз.
     fn pairs(&self) -> Vec<Vec<Spot>> {
         let mut pairs = vec![vec![Sound, Calm], vec![Fatigue, Marks], vec![Hotbar, Chat]];
-        let own = if self.device == Device::Touch {
-            Steps
-        } else {
-            Wheel
-        };
+        let own = if self.has_steps_low() { Wheel } else { Steps };
         pairs.push(vec![Rentals, own]);
         pairs
     }
 
+    /// Стоят ли «Ступеньки» в нижнем ряду, а их место в паре занимает «Колесо».
+    fn has_steps_low(&self) -> bool {
+        self.device != Device::Touch && self.calls.is_none()
+    }
+
+    /// Какая короткая настройка делит место с этой. Рядом со «Звуком» на телефоне — «Вибрация», и «Музыка» стоит под ней.
+    fn lodger(&self, host: Spot) -> Option<Spot> {
+        match (host, self.device == Device::Touch) {
+            (Sound, true) => Some(Buzz),
+            (Sound, false) | (Fatigue, true) => Some(Music),
+            _ => None,
+        }
+    }
+
     fn cells(&self, profile: &Profile) -> Vec<Cell> {
         let cell = |spot, rect: Rect| {
-            let note = self.lang.text(Self::note(spot));
+            let note = self.lang.text(self.note(spot));
             Cell {
                 spot,
                 rect,
@@ -215,14 +249,27 @@ impl Page {
         let mut y = TOP;
         for pair in self.pairs() {
             let row = pair.into_iter().zip(LEFT);
+            let mut row: Vec<_> = row.map(|(spot, x)| (spot, (x, y, WIDE, TALL))).collect();
+            if let Some(guest) = self.lodger(row[0].0) {
+                row[0].1 .2 = MOST;
+                let rest = (LEFT[0] + MOST + GAP, y, WIDE - MOST - GAP, TALL);
+                row.insert(1, (guest, rest));
+            }
             let row: Vec<_> = row
-                .map(|(spot, x)| cell(spot, (x, y, WIDE, TALL)))
+                .into_iter()
+                .map(|(spot, rect)| cell(spot, rect))
                 .collect();
             let most = row.iter().map(|cell| cell.note.len()).max().unwrap_or(0);
             y += TALL + 4 + most as i32 * LINE + GAP;
             cells.extend(row);
         }
-        cells.extend(self.calls.map(|_| cell(Calls, CALLS)));
+        let low = if self.has_steps_low() {
+            Some(Steps)
+        } else {
+            self.calls.map(|_| Calls)
+        };
+        let low = [Some(Aloud), low].into_iter().zip(LOW);
+        cells.extend(low.filter_map(|(spot, rect)| Some(cell(spot?, rect))));
         cells.push(cell(Back, BACK));
         cells
     }
@@ -246,6 +293,9 @@ impl Page {
                 let next = profile.sound.min(3).checked_sub(1).unwrap_or(3);
                 set("sound", Variant::Int(next.into()))
             }
+            Buzz => set("vibration", Variant::Bool(!profile.vibration)),
+            Music => set("music", Variant::Bool(!profile.music)),
+            Aloud => set("aloud", Variant::Bool(!profile.aloud)),
             Calm => set("less_glitch", Variant::Bool(!profile.less_glitch)),
             Fatigue => set("fatigue", Variant::Bool(!profile.fatigue)),
             Marks => set("color_marks", Variant::Bool(!profile.color_marks)),
@@ -303,7 +353,8 @@ impl Page {
                 let (side, ahead) = if across == 0 {
                     ((u - x).abs(), (v - y).abs())
                 } else {
-                    ((v - y).abs(), (u - x).abs())
+                    // Вбок рамка идёт по своему ряду, хотя в соседнем кнопка может стоять ближе.
+                    (4 * (v - y).abs(), (u - x).abs())
                 };
                 ahead + 2 * side
             });
@@ -324,7 +375,7 @@ impl Page {
         page(c, self.lang.text("Настройки"), 3);
         // Не записалось — вместо обещания.
         let (words, ink) = match self.told {
-            "" => ("Запоминается сразу", LIGHT),
+            "" => (self.lead(), LIGHT),
             told => (told, GOLD),
         };
         centered(c, 320, 43, 1, self.lang.text(words), ink);
@@ -377,7 +428,7 @@ mod tests {
                     let calls = (device == Device::Touch).then_some(on);
                     let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    let count = if device == Device::Touch { 10 } else { 9 };
+                    let count = 12 + usize::from(device == Device::Touch);
                     assert_eq!(cells.len(), count, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
@@ -390,10 +441,8 @@ mod tests {
                             assert!(code == "ru" || !russian(words), "{code}: {words}");
                         }
                         let low = y + tall + 4 + cell.note.len() as i32 * LINE;
-                        let most = match cell.spot {
-                            Back | Calls => HEIGHT as i32,
-                            _ => BOTTOM,
-                        };
+                        let is_low = cell.spot == Back || LOW.contains(&cell.rect);
+                        let most = if is_low { HEIGHT as i32 } else { BOTTOM };
                         assert!(low <= most, "{code}: {:?} до {low}", cell.spot);
                         for other in &cells[i + 1..] {
                             let (u, v, across, down) = other.rect;
@@ -407,35 +456,49 @@ mod tests {
         }
     }
 
+    /// О геймпаде говорят тому, кто играет без него, и строка влезает на любом языке.
+    #[test]
+    fn a_gamepad_is_offered_until_it_is_here() {
+        for code in ["ru", "en", "es", "pt", "id", "tr"] {
+            let lang = Lang::from_code(code);
+            let lead = |device| Page::new(lang, device, None).lead();
+            assert_eq!(lead(Device::Keys), lead(Device::Touch));
+            assert_eq!(lead(Device::Gamepad), KEPT);
+            let words = lang.text(lead(Device::Keys));
+            assert!(text::width(words, 1) <= 600, "{code}: {words}");
+            assert!(code == "ru" || words != PLUG, "{code}");
+        }
+    }
+
     /// Рамка с клавиатуры доходит до каждой кнопки.
     #[test]
     fn the_frame_reaches_every_setting() {
         let profile = Profile::read(&ConfigFile::default());
         for (device, calls, hidden) in [
-            (Device::Touch, Some(false), [Wheel, Wheel]),
-            (Device::Keys, None, [Steps, Calls]),
+            (Device::Touch, Some(false), vec![Wheel]),
+            (Device::Keys, None, vec![Calls, Buzz]),
         ] {
             let mut page = Page::new(Lang::default(), device, calls);
             let mut seen = vec![page.focus];
-            for action in [
+            // «Музыка» на телефоне стоит рядом ниже: по дороге от «Знаков цвета» обратно.
+            let more = (device == Device::Touch).then_some(Action::Left);
+            let first = [Action::Right, Action::Right, Action::Down, Action::Left];
+            let way = [
+                Action::Down,
                 Action::Right,
                 Action::Down,
                 Action::Left,
                 Action::Down,
                 Action::Right,
-                Action::Down,
-                Action::Left,
-                Action::Down,
-                Action::Up,
                 Action::Right,
-                Action::Down,
-            ] {
+            ];
+            for action in first.into_iter().chain(more).chain(way) {
                 assert_eq!(page.key(action, &profile), None);
                 seen.push(page.focus);
             }
             for spot in Spot::ALL.into_iter().chain([Back]) {
-                let is_hidden = hidden.contains(&spot);
-                assert_eq!(seen.contains(&spot), !is_hidden, "{spot:?}: {seen:?}");
+                let is_shown = !hidden.contains(&spot);
+                assert_eq!(seen.contains(&spot), is_shown, "{spot:?}: {seen:?}");
             }
         }
     }

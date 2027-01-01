@@ -4,10 +4,12 @@ mod about;
 mod atelier;
 mod chapters;
 mod daily;
+mod hum;
 #[cfg(test)]
 mod languages;
 mod lobby;
 pub(crate) mod name;
+mod news;
 mod portrait;
 pub(crate) mod settings;
 mod update;
@@ -16,23 +18,27 @@ mod waiting;
 use crate::{
     atlas::{self, Start},
     calls::{Calls, DENIED},
+    narrator::{Line, Rank},
     render::Canvas,
-    screen::STAGE,
+    scene::Gallery,
+    screen::{Device, STAGE},
     text,
     tr::Lang,
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
-pub(crate) use lobby::remember_worlds;
+pub(crate) use lobby::{our_worlds, remember_worlds, shown_title};
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,
+    catalog::Catalog,
     godot::Variant,
     profile::DEFAULT_NICK,
     sound::{Cue, Sound},
 };
-use mur_glitch_net::End;
+use mur_glitch_net::{End, Visit};
 pub(crate) use portrait::kitty;
+use std::net::SocketAddr;
 use waiting::{Awaited, Waiting};
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
@@ -60,40 +66,7 @@ pub(crate) const RULES: [&str; 4] = [
     "А грубые слова чат сам превращает в «мяу» и «мур».",
 ];
 
-const PARTS: [&[&str]; 4] = [
-    &[
-        "Пятныш",
-        "Зелёнчик",
-        "Рыжик",
-        "Уголёк",
-        "Дымок",
-        "Снежок",
-        "Трёшка",
-        "Сиамка",
-        "Полосатик",
-        "Лаванда",
-        "Мятка",
-        "Персик",
-        "Звёздочка",
-        "Розочка",
-        "Карамелька",
-        "Глитч",
-    ],
-    &[
-        "Котик: ушки",
-        "Котик: усики",
-        "Котик: кисточки",
-        "Котик: вислоушки",
-    ],
-    &[
-        "Шарфик",
-        "Бантик",
-        "Без одёжки",
-        "Очки-гогглы",
-        "Грибная шляпка",
-    ],
-    &["Рюкзачок", "Сумка", "Плащ", "Ничего"],
-];
+const PARTS: [&[&str]; 4] = Look::NAMES;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Pick {
@@ -121,17 +94,40 @@ pub(super) enum Pick {
     About,
     /// Звук, чат, усталость и прочее — до входа в мир.
     Settings,
-    /// «Обновить до X»: есть, только когда вышла новая версия.
+    /// «Вслух»: историю прочтёт голос. На виду, потому что нужен он тем, кто «Настройки» прочесть не может.
+    Aloud,
+    /// Правый верхний угол, [`Corner`]. Чаще всего там пусто.
     Update,
 }
 use Pick::*;
+
+/// Что стоит в правом верхнем углу меню.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Corner {
+    /// «Обновить до X»: вышла новая версия.
+    Update,
+    /// «Что нового»: игра обновилась, а страницу ещё не открывали.
+    News,
+}
+
+/// Строка под названием: о чём игра, а потом по очереди — то, чего новички не находят сами.
+const LINES: [&str; 4] = [
+    "Мурра — планета котиков. Копай, строй и помогай Мурграду!",
+    "В игре не знаешь, куда идти? Нажми на карточку слева вверху",
+    GAMEPAD,
+    "Что нажимать, подскажет «Управление» на паузе",
+];
+/// Геймпад уже в лапах — о нём молчим.
+const GAMEPAD: &str = "Есть геймпад? Подключи — игра сама его увидит";
+/// Столько миллисекунд стоит каждая.
+const LINE: u64 = 8_000;
 
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
 const NOT_KEPT: &str = "Не записалось: мало места";
 const NOT_OPEN: &str = "Не открылось. Нажми ещё раз";
 
-const ITEMS: [(Pick, Rect); 23] = [
+const ITEMS: [(Pick, Rect); 24] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -154,8 +150,13 @@ const ITEMS: [(Pick, Rect); 23] = [
     (Report, (8, 330, 108, 26)),
     (About, (8, 298, 108, 26)),
     (Settings, (8, 266, 108, 26)),
+    (Aloud, (8, 234, 108, 26)),
     (Update, update::PLACE),
 ];
+
+/// Динамик на кнопке «Вслух»: с волнами он говорит, с крестиком молчит. По картинке её узнает и тот, кто не читает.
+const SPEAKS: [u8; 7] = [0x10, 0x32, 0xf1, 0xf5, 0xf1, 0x32, 0x10];
+const SILENT: [u8; 7] = [0x10, 0x30, 0xf5, 0xf2, 0xf5, 0x30, 0x10];
 
 impl Pick {
     /// Листают ли эту строку стрелками.
@@ -164,12 +165,12 @@ impl Pick {
     }
 }
 
-/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней. `update` — видна ли «Обновить».
-fn beside(from: Pick, (right, down): (i32, i32), update: bool) -> Pick {
+/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней. `corner` — есть ли кнопка в углу.
+fn beside(from: Pick, (right, down): (i32, i32), corner: bool) -> Pick {
     let gap =
         |(a, wide): (i32, i32), (b, other): (i32, i32)| (b - a - wide).max(a - b - other).max(0);
     let (_, (x, y, wide, tall)) = ITEMS[ITEMS.iter().position(|item| item.0 == from).unwrap_or(0)];
-    let items = ITEMS.into_iter().filter(|item| update || item.0 != Update);
+    let items = ITEMS.into_iter().filter(|item| corner || item.0 != Update);
     let ways = items.filter_map(|(pick, (left, top, w, h))| {
         let (across, along) = (2 * (left - x) + w - wide, 2 * (top - y) + h - tall);
         let ahead = across * right + along * down;
@@ -239,15 +240,32 @@ pub(crate) struct Menu {
     update: Option<update::Page>,
     /// Котик, который просыпается, пока идёт мир друга или новая версия.
     waiting: Waiting,
+    /// Песня, которую котик напевает: она складывается из имён, что дал игрок.
+    hum: hum::Hum,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
+    /// Игру открыли впервые: новое в ней всё.
+    pub(super) is_new: bool,
 }
 
 impl Menu {
     pub fn advance(&mut self, ms: u32) {
         self.elapsed += u64::from(ms.min(250));
     }
+    /// Что сейчас написано под названием игры.
+    fn line(&self, device: Device) -> &'static str {
+        let is_held = device == Device::Gamepad;
+        let lines = LINES.iter().filter(|&&line| !is_held || line != GAMEPAD);
+        let count = lines.clone().count();
+        let turn = (self.elapsed / LINE) as usize % count;
+        lines.skip(turn).copied().next().unwrap()
+    }
+    /// Игрок в мире, и песню там ведёт сам мир. Вернётся — котик начнёт заново.
+    pub fn rest(&mut self) {
+        self.hum = Default::default();
+    }
+
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
@@ -447,7 +465,7 @@ fn settings_are_kept_from_the_menu_to_the_next_launch() {
     // Звук, глитч, знаки цвета, усталость, хотбар, прокаты, чат.
     for keys in [
         &[Action::Enter][..],
-        &[Action::Right, Action::Enter],
+        &[Action::Right, Action::Right, Action::Enter],
         &[Action::Down, Action::Enter],
         &[Action::Left, Action::Enter],
         &[Action::Down, Action::Enter],
@@ -473,6 +491,33 @@ fn settings_are_kept_from_the_menu_to_the_next_launch() {
     assert!(!is_open(&app));
     let again = App::game(&dir).unwrap().at_menu();
     assert_eq!(shown(&again.profile), chosen);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Динамик в меню: нажал — голос здоровается, а нет его — меню говорит об этом под «Играть».
+#[test]
+fn the_speaker_in_the_menu_turns_the_reading_on_and_off() {
+    use crate::narrator::{Order, Report};
+    let dir = std::env::temp_dir().join(format!("mur-title-aloud-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = App::game(&dir).unwrap().at_menu();
+    let press = |app: &mut App| {
+        app.menu_pick(Aloud, 1);
+        app.advance(17);
+        std::iter::from_fn(|| app.asks_voice()).collect::<Vec<_>>()
+    };
+    let told = press(&mut app);
+    assert!(matches!(&told[..], [Order::Say(_)]), "{told:?}");
+    assert!(App::game(&dir).unwrap().profile.aloud);
+    app.hear_voice(Report {
+        is_busy: false,
+        is_missing: true,
+    });
+    let warning = |app: &App| app.menu.as_ref().unwrap().warning;
+    assert!(warning(&app).unwrap().starts_with("На этом устройстве"));
+    assert_eq!(press(&mut app), []);
+    assert_eq!(warning(&app), None);
+    assert!(!App::game(&dir).unwrap().profile.aloud);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -613,6 +658,8 @@ impl App {
     /// Интерактивная игра. Даже если последний файл от сервера или повреждён,
     /// «Играть» ведёт в главу, а «Свободная игра» — в лагерь нового мира.
     pub fn at_menu(mut self) -> Self {
+        // Язык нового игрока сейчас запишется, и след на диске появится.
+        let is_new = !worlds::has_player(&self.worlds, self.saves.as_deref());
         self.find_worlds();
         self.page = None;
         self.menu = Some(Menu {
@@ -629,13 +676,70 @@ impl App {
             settings: None,
             update: None,
             waiting: Waiting::default(),
+            hum: Default::default(),
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
                 .fish
                 .unwrap_or(0),
+            is_new,
         });
         self
+    }
+
+    /// Сколько новинок игрок ещё не видел.
+    fn fresh_news(&self) -> usize {
+        let is_new = self.menu.as_ref().is_some_and(|menu| menu.is_new);
+        if is_new && self.profile.news.is_none() {
+            0
+        } else {
+            news::unseen(self.profile.news)
+        }
+    }
+
+    /// Кнопка в углу. Новая версия важнее: обновится игра — и новинок станет больше.
+    fn corner(&self) -> Option<Corner> {
+        if self.updates.found().is_some() {
+            Some(Corner::Update)
+        } else {
+            (self.fresh_news() > 0).then_some(Corner::News)
+        }
+    }
+
+    /// Больше об этих новинках не напоминать.
+    pub(crate) fn see_news(&mut self) {
+        let all = news::ALL as i64;
+        if self.profile.news != Some(all) {
+            self.profile.news = Some(all);
+            // Не записалось — позовём ещё раз, когда игру откроют снова.
+            let _ = worlds::set(&self.worlds, "ui", "news", all.into());
+        }
+    }
+
+    /// Открылся лист «Что нового»: достать значки и прочесть его вслух. А ушли с него — голос молчит.
+    fn read_news(&mut self) {
+        self.narrator.hush();
+        let fresh = self.fresh_news();
+        let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
+        let Some(page) = about else { return };
+        let lines = page.spoken();
+        if lines.is_empty() {
+            return;
+        }
+        if page.gallery.is_none() {
+            let catalog = Catalog::new(Biome::Meadow);
+            page.gallery = Some(Gallery::of(&catalog, &mut self.gallery));
+            page.fresh = fresh;
+        }
+        for (i, text) in lines.into_iter().enumerate() {
+            let rank = if i == 0 { Rank::Page } else { Rank::Letter };
+            self.narrator.tell(Line {
+                rank,
+                text,
+                tone: 0,
+            });
+        }
+        self.see_news();
     }
 
     /// Сделать то, о чём просит «Об игре».
@@ -643,7 +747,11 @@ impl App {
         let menu = self.menu.as_mut().unwrap();
         match plea {
             None => {}
-            Some(about::Plea::Close) => menu.about = None,
+            Some(about::Plea::Close) => {
+                menu.about = None;
+                self.narrator.hush();
+            }
+            Some(about::Plea::Read) => self.read_news(),
             Some(about::Plea::Copy(addresses)) => self.letter = Some(addresses),
             Some(about::Plea::Set(key, on)) => {
                 let written = self.set_setting("access", key, on.into());
@@ -671,7 +779,10 @@ impl App {
             None => {}
             Some(settings::Plea::Close) => self.menu.as_mut().unwrap().settings = None,
             Some(settings::Plea::Set(section, key, value)) => {
-                let written = self.set_setting(section, key, value);
+                self.tell_settings("");
+                if !self.set_setting(section, key, value) {
+                    self.tell_settings(NOT_KEPT);
+                }
                 if key == "sound" {
                     // Сразу слышно, как стало.
                     self.voice.play(Cue {
@@ -681,7 +792,6 @@ impl App {
                         pitch: 1.0.into(),
                     });
                 }
-                self.tell_settings(if written { "" } else { NOT_KEPT });
             }
             Some(settings::Plea::Call(on)) => {
                 let written = self.switch_calls(on);
@@ -691,7 +801,7 @@ impl App {
     }
 
     /// Ответить на открытой странице «Настройки».
-    fn tell_settings(&mut self, words: &'static str) {
+    pub(crate) fn tell_settings(&mut self, words: &'static str) {
         let calls = self.is_called();
         let page = self.menu.as_mut().and_then(|menu| menu.settings.as_mut());
         if let Some(page) = page {
@@ -699,12 +809,17 @@ impl App {
         }
     }
 
+    /// Сказать на открытых «Настройках», а закрыты они — под «Играть».
+    pub(crate) fn menu_tells(&mut self, words: &'static str) {
+        self.tell_settings(words);
+        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.settings.is_none()) {
+            menu.warning = Some(words);
+        }
+    }
+
     /// Телефон не разрешил уведомления, и зов выключился сам.
     pub(crate) fn menu_calls_denied(&mut self) {
-        self.tell_settings(DENIED);
-        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.settings.is_none()) {
-            menu.warning = Some(DENIED);
-        }
+        self.menu_tells(DENIED);
     }
 
     /// Лёг ли в буфер обмена узор из ателье или адреса со страницы «Взрослым».
@@ -748,6 +863,10 @@ impl App {
     }
 
     pub fn type_name(&mut self, ch: char) {
+        self.feel(|app| app.heed_letter(ch));
+    }
+
+    fn heed_letter(&mut self, ch: char) {
         if self.workshop_char(ch) {
             return;
         }
@@ -810,8 +929,9 @@ impl App {
             }
             _ => return,
         };
-        let has_update = self.updates.found().is_some();
-        menu.focus = beside(pick, way, has_update);
+        let has_corner = self.corner().is_some();
+        let menu = self.menu.as_mut().unwrap();
+        menu.focus = beside(pick, way, has_corner);
         menu.warning = None;
     }
 
@@ -878,7 +998,7 @@ impl App {
             return chapters.hit(x, y).map(Target::Chapters);
         }
         let hidden = |target: &Target| *target == Target::Item(Update, 0);
-        hit(x, y).filter(|target| !hidden(target) || self.updates.found().is_some())
+        hit(x, y).filter(|target| !hidden(target) || self.corner().is_some())
     }
 
     pub(super) fn menu_release(&mut self, target: Target, at: (i32, i32)) {
@@ -922,8 +1042,45 @@ impl App {
         let recent = self.profile.recent_ips.first().cloned();
         let mut lobby = Lobby::open(end, recent, &self.worlds);
         lobby.knows_rules = self.profile.knows_rules;
+        lobby.pass.passport = self.profile.passport.clone();
+        lobby.pass.zone = self.zone;
+        lobby.has_hearth = self.server.can_raise() && !self.own.is_empty();
         if let Some(menu) = &mut self.menu {
             (menu.lobby, menu.warning) = (Some(lobby), None);
+        }
+    }
+
+    /// Открыть там дорогу в свой мир за открытой дверью.
+    pub(super) fn go_home(&mut self, at: SocketAddr, title: &str) {
+        let me = self.me();
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.secret = self.profile.secret as u64;
+            lobby.go_home(at, title, me);
+        }
+    }
+
+    /// Дороги туда нет, и почему.
+    pub(super) fn tell_road(&mut self, words: &str) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.stop(words);
+        }
+    }
+
+    /// Сказать на странице «Играть вместе», почему игра в гостях кончилась.
+    pub(super) fn tell_lobby(&mut self, words: &str) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.say(words);
+        }
+    }
+
+    /// Мир, в котором только что играли, сломался, и хозяин пришлёт его заново.
+    pub(super) fn wait_for_world(&mut self, visit: Visit, is_home: bool) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.wait(visit, is_home);
         }
     }
 
@@ -953,6 +1110,7 @@ impl App {
                 self.menu_pick(if has_world { Resume } else { Free }, 1);
                 self.invite();
             }
+            Some(Plea::Hearth) => self.go_to_hearth(),
             Some(Plea::Knock(place, key)) => {
                 let me = self.me();
                 let secret = self.profile.secret as u64;
@@ -968,11 +1126,7 @@ impl App {
 
     /// Постучаться к другу по этому проводу.
     #[cfg(test)]
-    pub(super) fn knock_over(
-        &mut self,
-        wire: Box<dyn mur_glitch_net::Wire>,
-        at: std::net::SocketAddr,
-    ) {
+    pub(super) fn knock_over(&mut self, wire: Box<dyn mur_glitch_net::Wire>, at: SocketAddr) {
         let me = self.me();
         let mut lobby = Lobby::default();
         lobby.secret = self.profile.secret as u64;
@@ -985,15 +1139,39 @@ impl App {
         self.check_midnight();
         let menu = self.menu.as_mut().unwrap();
         menu.advance(ms);
+        let is_musical = self.profile.music && self.profile.sound > 0;
+        let seconds = f64::from(ms.min(250)) / 1000.;
+        if let Some(notes) = menu.hum.step(seconds, &self.profile.grove, is_musical) {
+            self.voice.sing(notes);
+        }
         if self.updates.advance(ms) {
             self.launch_update();
         }
+        self.mind_hearth(ms);
         let menu = self.menu.as_mut().unwrap();
+        if menu.is_plain() {
+            self.server.look(ms);
+        }
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
-        if let Some((world, visit)) = came {
+        let mut lobby = menu.lobby.iter_mut();
+        if lobby.any(|lobby| std::mem::take(&mut lobby.is_misfit)) {
+            self.updates.hurry();
+        }
+        let mut lobby = menu.lobby.iter_mut();
+        if lobby.any(|lobby| std::mem::take(&mut lobby.wants_heir)) {
+            return self.replace_server();
+        }
+        if let Some((world, visit, is_back)) = came {
             let lobby = menu.lobby.take();
-            let place = lobby.and_then(|lobby| lobby.place(visit.host()));
-            return self.visit(world, visit, place);
+            let is_home = lobby.as_ref().is_some_and(|lobby| lobby.is_home);
+            if is_back {
+                self.come_back(world, visit);
+            } else {
+                let place = lobby.and_then(|lobby| lobby.place(visit.host()));
+                self.visit(world, visit, place);
+            }
+            self.server.is_inside = is_home;
+            return;
         }
         let awaited = menu.awaited(&self.updates, Lang::default());
         let done = awaited.map(|awaited| awaited.done);
@@ -1050,6 +1228,7 @@ impl App {
     }
 
     fn menu_pick(&mut self, pick: Pick, delta: i32) {
+        let corner = self.corner();
         let menu = self.menu.as_mut().unwrap();
         menu.warning = None;
         menu.focus = Play;
@@ -1132,6 +1311,19 @@ impl App {
                 let calls = self.calls.as_ref().map(Calls::is_on);
                 menu.settings = Some(settings::Page::new(lang, self.home, calls));
             }
+            Aloud => {
+                menu.focus = Aloud;
+                let on = Variant::Bool(!self.profile.aloud);
+                if !self.set_setting("access", "aloud", on) {
+                    self.menu.as_mut().unwrap().warning = Some(NOT_KEPT);
+                }
+            }
+            Update if corner == Some(Corner::News) => {
+                // Закроют страницу — кнопки в углу уже не будет, и рамка ждёт на «Играть».
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                self.menu.as_mut().unwrap().about = Some(about::Page::news(lang));
+                self.read_news();
+            }
             Update => {
                 menu.focus = Update;
                 self.press_update();
@@ -1212,14 +1404,15 @@ impl App {
         };
         centered(c, 320, 20, 3, brand, MINT);
         c.lang = lang;
-        centered(
-            c,
-            320,
-            55,
-            1,
-            lang.text("Мурра — планета котиков. Копай, строй и помогай Мурграду!"),
-            LIGHT,
-        );
+        match self.server.players() {
+            0 => centered(c, 320, 55, 1, lang.text(menu.line(self.device)), LIGHT),
+            // Друзья уже там: об этом стоит сказать раньше, чем о геймпаде.
+            count => {
+                let slots = [("count", &*count.to_string())];
+                let words = lang.fill("Дверь открыта: котиков в твоём мире — {count}", &slots);
+                centered(c, 320, 55, 1, &words, GOLD);
+            }
+        }
         let held = self.touches.values().find_map(|touch| match touch {
             crate::Touch::Menu(target) => Some(*target),
             _ => None,
@@ -1272,7 +1465,9 @@ impl App {
             return chapters.draw(c, menu.steered, at, held.is_some());
         }
         let look = Look(self.profile.look);
-        portrait::cat(c, (213, 128), &self.profile, tick);
+        portrait::cat(c, (213, 128), &self.profile, tick, menu.hum.is_on());
+        menu.hum
+            .draw(c, self.calm_at_start || self.profile.less_glitch);
         c.label(325, 87, 1, lang.text("Как тебя зовут?"), MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {
@@ -1377,11 +1572,36 @@ impl App {
                 Report => action(c, rect, "Нашёл ошибку?", selected),
                 About => action(c, rect, "Об игре", selected),
                 Settings => action(c, rect, "Настройки", selected),
-                Update => {
-                    if self.updates.found().is_some() {
+                Aloud => {
+                    let is_on = self.profile.aloud;
+                    let words = format!("Вслух: {}", if is_on { "да" } else { "нет" });
+                    let words = lang.shown(&words);
+                    // Длинному переводу хватит и маленького динамика.
+                    let long = text::width(&words, 1);
+                    let size = if long + 20 <= w - 6 { 2 } else { 1 };
+                    let room = 8 * size + 4;
+                    let left = x + (w - long - room) / 2;
+                    let (rows, ink) = if is_on {
+                        (&SPEAKS, MINT)
+                    } else {
+                        (&SILENT, LIGHT)
+                    };
+                    panel(
+                        c,
+                        rect,
+                        if selected { MINT } else { BORDER },
+                        shade(selected, pressed),
+                    );
+                    c.symbol(left, y + (h - 7 * size) / 2, size, rows, 8, ink);
+                    c.label(left + room, y + 9, 1, &words, TEXT);
+                }
+                Update => match self.corner() {
+                    Some(Corner::Update) => {
                         update::draw_button(c, &self.updates, selected, pressed);
                     }
-                }
+                    Some(Corner::News) => news::draw_button(c, rect, selected, pressed),
+                    None => {}
+                },
                 Language => {
                     control(c, rect, selected);
                     let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());
@@ -1411,15 +1631,11 @@ impl App {
                     };
                     let middle = x + w / 2;
                     if pick == Land {
-                        // Под названием сказано, ждёт ли там история.
-                        let ink = if menu.start == Start::default() {
-                            GOLD
-                        } else {
-                            LIGHT
-                        };
+                        // Под названием сказано, когда там начнётся история.
                         let label = text::cut(&label, text::fit(w - 2 * h));
+                        let tale = lang.text(menu.start.tale()[0]);
                         centered(c, middle, y + 6, 1, &label, TEXT);
-                        centered(c, middle, y + 16, 1, lang.text(menu.start.tale()[0]), ink);
+                        centered(c, middle, y + 16, 1, tale, GOLD);
                     } else {
                         centered(c, middle, y + (h - 7) / 2, 1, &label, TEXT);
                     }

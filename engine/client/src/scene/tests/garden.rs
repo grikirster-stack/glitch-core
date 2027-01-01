@@ -44,7 +44,7 @@ fn garden() -> Scene {
 
 /// Что лента скажет тому, кто здесь впервые.
 fn welcome(scene: &mut Scene) -> Vec<String> {
-    scene.introduce(vec!["Мир дня 30 декабря".into()]);
+    scene.introduce(vec!["Мир дня 30 декабря".into()], true);
     let notes = scene.notes.notes().iter();
     notes.map(|note| note.original().to_owned()).collect()
 }
@@ -62,8 +62,8 @@ fn the_author_tells_about_his_world_instead_of_the_usual_story() {
     assert!(told[4].ends_with("подойди и нажми X."), "{told:?}");
 
     let told = welcome(&mut terrace());
-    assert_eq!(told[0], "Мир дня 30 декабря");
-    assert!(told[1].starts_with("Мурра, планета котиков."));
+    assert!(told[0].starts_with("Мурра, планета котиков."));
+    assert_eq!(told[2], "Мир дня 30 декабря");
 }
 
 #[test]
@@ -141,15 +141,12 @@ fn the_pages_of_new_worlds_read_and_fit_in_every_language() {
             let mut trip = Trip::new(&format!("garden-pages-{code}-{home:?}"), home);
             let own = trip.app.worlds.clone();
             worlds::set(&own, "ui", "language", Variant::String(code.into())).unwrap();
-            // Над «Играть» сказано, где начинается история.
+            // Над «Играть» сказано, когда начнётся история.
             trip.app.toggle_atlas();
             let lang = crate::tr::Lang::from_code(code);
-            for (name, tale) in [
-                ("meadow", "История начинается здесь"),
-                ("snow", "История ждёт в Мурграде"),
-            ] {
+            let tale = lang.text("История начнётся вечером");
+            for name in ["meadow", "snow"] {
                 let words = read(&trip, name);
-                let tale = lang.text(tale);
                 assert!(words.iter().any(|line| line == tale), "{words:?}");
                 trip.press(Action::Right);
             }

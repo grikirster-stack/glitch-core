@@ -21,6 +21,7 @@ mod clock;
 mod clockwork;
 mod command;
 mod cow;
+mod cradle;
 mod daily;
 mod dawn;
 mod diary;
@@ -36,6 +37,7 @@ pub mod fish;
 mod flask;
 mod folk;
 mod fountain;
+mod fruits;
 mod garden;
 mod ghost;
 mod giant;
@@ -59,6 +61,7 @@ mod murosaur;
 mod muster;
 mod neighbour;
 mod neuron;
+mod newyear;
 mod ninja;
 mod now;
 mod owners;
@@ -86,15 +89,18 @@ mod screen;
 mod shops;
 mod ski;
 mod snapshot;
+mod snow_post;
 mod spell;
 mod splash;
 mod star;
 mod statue;
+pub mod stretch;
 mod talk;
 mod terminal;
 mod theater;
 mod threat;
 mod touch;
+pub mod tune;
 mod turn;
 mod voice;
 mod volcano;
@@ -122,6 +128,7 @@ pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
+pub use cradle::{Cradle, Host, Hour as CradleHour, Ring as CubeRing, RING as CUBE_RING};
 pub use diary::{Diary, Told};
 pub use echo::{Echo, Shore as PawShore, Singer};
 pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
@@ -137,6 +144,7 @@ pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use fountain::{FountainReply, Present};
+pub use fruits::Fruits;
 pub use garden::{Barren, Picked, Sower, Tended};
 pub use ghost::{Advice, Ghost, GhostCell};
 pub use giant::{Giant, Temper};
@@ -145,25 +153,30 @@ pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
 pub use guests::{
     home::Welcome,
+    moving::PROBE,
     story::{GuestStory, MissedStory},
 };
 pub use hear::Ear;
 pub use keeper::{
-    Duty as KeeperDuty, Job as KeeperJob, Keeper, Line as KeeperLine, Stance as KeeperStance,
+    Duty as KeeperDuty, Idea as KeeperIdea, Job as KeeperJob, Keeper, Line as KeeperLine,
+    Plan as KeeperPlan, Stance as KeeperStance,
 };
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
 };
 pub use kitten::{Kitten, Trouble};
-pub use knock::{Knock, Stage as KnockStage};
+pub use knock::{Knock, Stage as KnockStage, Wisp};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
-pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
+pub use mission::{
+    look_of, name_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
+};
+pub(crate) use mission::{HALL_WIDE, SHAFT_DEPTH};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Help};
+pub use now::{Calls, Card, Desk, Heading, Help, ScreenNotes, StoryAct, WORKSHOP_DONE};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -187,18 +200,19 @@ pub(crate) use screen::is_decent;
 pub use screen::{Display, ScreenOp, ScreenWall};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
+pub use snow_post::SnowPost;
 pub use spell::Spell;
 pub use star::Star;
 pub use statue::{Statue, StatueReply};
-pub use theater::{Playbill, Speaker, Spectator, Theater};
+pub use theater::{Playbill, Speaker, Spectator, Theater, REPLAY_HITCHES};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    lot, Answer, Arrival, Barter, Departure, Guide, Hitch, Letter, Line, Load, Pay, Port, Rocket,
-    Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade, Voyage, VoyageEvent,
-    Watch, WorldId, ASKS, FLIGHT, GIVES,
+    lot, Answer, Arrival, Barter, Common, Departure, FarFriend, Guide, Hitch, Letter, Line, Load,
+    Park, Pay, Port, Rocket, Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade,
+    Traveler, Voyage, VoyageEvent, Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
 pub use way::Warmth;
 pub use wild::Wild;
@@ -214,7 +228,7 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
-pub use pack::{Rules, WorldFile};
+pub use pack::{Review, Rules, WorldFile};
 
 use pack::{Pack, Tale};
 use phantom::Glimpse;
@@ -281,7 +295,7 @@ pub struct Player {
     /// Ячеек в быстром ряду.
     pub hotbar: usize,
     pub skills: Skills,
-    /// Самому запрыгивать на ступеньку, настройка телефона.
+    /// Самому запрыгивать на ступеньку в одну клетку. В Godot — только на телефоне.
     pub auto_step: bool,
 }
 
@@ -304,16 +318,13 @@ pub struct Input {
     pub busy: bool,
 }
 
-/// Мешок погибшего героя или вещь, которая на сервере ждала одного игрока. Кучек они не
-/// образуют, а в остальном это обычные вещи.
+/// Мешок погибшего героя. Кучек мешки не образуют, а в остальном это обычные вещи.
 #[derive(Clone, Debug, PartialEq, State)]
 pub struct Loot {
     pub drop: Drop,
     /// Что в мешке и чей он. Первые минуты он ждёт хозяина, а потом и без хозяина отдаст всё любому.
     pub bag: Vec<Stack>,
     pub bag_owner: Option<i64>,
-    /// Ждёт этого игрока. 0 — берёт любой.
-    pub kept_for: i64,
 }
 
 impl Loot {
@@ -327,20 +338,19 @@ impl Loot {
         drop.keeps = !saved.flag("despawn", true);
         drop.delay = saved.float("pickup_delay", 0.0);
         (drop.thrown, drop.thrower) = (saved.flag("dropped", false), ANYONE);
+        drop.kept_for = number("kept_for").max(0);
         let bag = saved.list("bag").iter().map(self::stack);
         Self {
             drop,
             bag: bag.flat_map(factory::recycle).collect(),
             bag_owner: Some(number("bag_owner")).filter(|&owner| owner != 0),
-            kept_for: number("kept_for").max(0),
         }
     }
 
     /// Кому одному он сейчас отдаст вещи. `None` — любому.
     fn waits_for(&self) -> Option<i64> {
         let owner = self.bag_owner;
-        let owner = owner.filter(|_| self.drop.age < MP_BAG_OWNER_LOCK);
-        Some(self.kept_for).filter(|&uid| uid != 0).or(owner)
+        owner.filter(|_| self.drop.age < MP_BAG_OWNER_LOCK)
     }
 }
 
@@ -448,6 +458,8 @@ pub struct GameWorld {
     pub renewals: Vec<Renewal>,
     /// Что игра сказала котику на последнем шаге и о чём уже рассказывала.
     pub said: Vec<String>,
+    /// Что из этого — слова истории. В ленте они как все, а тому, кто просил, их ещё и прочтут вслух.
+    pub recited: Vec<String>,
     lessons: Lessons,
     /// Что он видит и слышит у озера с лапой.
     pub singer: Singer,
@@ -495,6 +507,10 @@ pub struct GameWorld {
     pub voyage: Voyage,
     /// Соседние миры созвездия, по алфавиту их имён. Список приносит сервер, в файл он не идёт.
     pub sisters: Vec<Sister>,
+    /// Этот мир — край вселенной: сервер держит и остальные, и котолёт летает туда. В файл не идёт, решает сервер.
+    pub is_universe: bool,
+    /// Кто из друзей сейчас играет в других краях вселенной. Говорит это сервер, в файл не идёт.
+    pub far_friends: Vec<FarFriend>,
     /// Что за последний ход отправили в другие миры. Развозит это сервер, остальным оно ни к чему.
     #[state(skip)]
     pub outbox: Vec<(WorldId, Load)>,
@@ -544,17 +560,24 @@ pub struct GameWorld {
     pub knock: Knock,
     /// Радисты с антенной: они тоже услышали стук.
     pub aerial: Aerial,
+    /// Почта Снега: Ива и Тиша у печки.
+    pub post: SnowPost,
     /// Звёзды, которые стучат: с кем уже подружились и чьё имя придумывают.
     pub afar: Afar,
     /// Котёнок, который живёт здесь, если этот мир — звезда.
     pub pal: Option<Pal>,
+    /// Новый мир котёнка, если мы в нём.
+    pub cradle: Option<Cradle>,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
+    new_year: newyear::NewYear,
+    /// Как под этим краем спит Мурра.
+    pub murra: stretch::Murra,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
-    /// Снизу слышат один колокольчик, а не взрывы, и земля рядом с котиком не светится, а из чужого края в Мурград
-    /// дороги нет: так в игре на Godot, и сверки с ней это включают.
+    /// Снизу слышат один колокольчик, а не взрывы, и земля рядом с котиком не светится. В чужом краю молчат, и в
+    /// Мурград оттуда дороги нет: так в игре на Godot, и сверки с ней это включают.
     pub bell_only: bool,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
@@ -742,6 +765,7 @@ impl GameWorld {
     }
 
     fn start(mut land: World, player: Player) -> Self {
+        land.remember_untouched();
         let ores = Ores::count(&land.tiles);
         let tiles = core::mem::take(&mut land.tiles);
         let cells = Cells::new(&land.catalog(), tiles);
@@ -801,6 +825,7 @@ impl GameWorld {
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
+        let cradle = Cradle::read(rest.get("game"));
         let is_beyond = pack::is_beyond(&rest);
         let mut host = None;
         let mut catalog = Catalog::new(biome);
@@ -818,16 +843,23 @@ impl GameWorld {
                 }
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
-            (None, None, None) => Plan::Full,
+            (None, None, None) => match &cradle {
+                Some(cradle) => {
+                    catalog = Catalog::with_pack(biome, &crate::cradle::blocks(), &[]);
+                    Plan::Cradle(cradle.places().to_vec(), cradle.own_cells().to_vec())
+                }
+                None => Plan::Full,
+            },
         };
         let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
-            Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
+            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(..) => Place::Surface,
         };
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
+        land.remember_untouched();
         if let Some(host) = &host {
             land.blocks.clone_from(&host.shape.blocks);
         }
@@ -889,7 +921,7 @@ impl GameWorld {
                 let at = thing.drop.position.offset(4.0 * f64::from(i), 0.0);
                 world.drops.spill(part, at, thing.drop.keeps);
             }
-            let number = if thing.bag.is_empty() && thing.kept_for == 0 {
+            let number = if thing.bag.is_empty() {
                 world.drops.restore(thing.drop)
             } else {
                 world.drops.enroll(&mut thing.drop);
@@ -920,9 +952,9 @@ impl GameWorld {
             world.start_keeper_work();
         }
         world.settle_core();
-        world.pal = pal;
-        // К звёздам летают из дома, и краем Мурры они не считаются.
-        let here = if world.is_star() {
+        (world.pal, world.cradle) = (pal, cradle);
+        // К звёздам и в новый мир летают из дома, и краями Мурры они не считаются.
+        let here = if world.is_beyond() {
             Biome::Meadow
         } else {
             biome
@@ -936,6 +968,7 @@ impl GameWorld {
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
         world.aerial = Aerial::read(&game);
+        world.post = SnowPost::read(&game);
         world.afar = Afar::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
@@ -958,7 +991,7 @@ impl GameWorld {
         if let Some(story) = story {
             world.resume_chapter(story);
         }
-        if world.is_star() {
+        if world.is_beyond() {
             world.settle_quirk();
         }
         Ok(world)
@@ -1115,6 +1148,8 @@ impl GameWorld {
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
             sisters: Vec::new(),
+            is_universe: false,
+            far_friends: Vec::new(),
             outbox: Vec::new(),
             flown: None,
             welcome: Welcome::default(),
@@ -1140,6 +1175,7 @@ impl GameWorld {
             critters,
             renewals: Vec::new(),
             said: Vec::new(),
+            recited: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
             effort: Effort::default(),
@@ -1178,9 +1214,13 @@ impl GameWorld {
             cheered: 0,
             knock: Knock::default(),
             aerial: Aerial::default(),
+            post: SnowPost::default(),
             afar: Afar::default(),
             pal: None,
+            cradle: None,
             echo: Echo::default(),
+            new_year: Default::default(),
+            murra: Default::default(),
             is_idle: false,
             bell_only: false,
             citizens,
@@ -1345,6 +1385,7 @@ impl GameWorld {
     /// выпало на этом шаге.
     fn move_things(&mut self, lying: usize, sacks: usize) {
         let fresh = self.drops.list.split_off(lying);
+        let heirs = self.heirs();
         let Self {
             drops,
             catalog,
@@ -1362,8 +1403,12 @@ impl GameWorld {
             bag,
             traits,
         };
-        drops.step(catalog, cells, &mut mates::takers(own, mates), STEP);
+        let mut takers = mates::takers(own, mates);
+        let refused = drops.step(catalog, cells, &mut takers, &heirs, STEP);
         self.drops.list.extend(fresh);
+        for (who, owner) in refused {
+            self.tell_waiting(who, owner);
+        }
         self.each_cat(|world| {
             world.open_boxes();
             world.find_sky_note();
@@ -1418,6 +1463,7 @@ impl GameWorld {
             self.scatter();
             self.note_paws();
             self.note_blocks();
+            self.note_cubes();
             self.hear_paws();
             self.denied = self.use_held(input).err();
         }
@@ -1431,7 +1477,7 @@ impl GameWorld {
         });
         let ores = mined.clone().filter(|item| ORES.contains(item)).count();
         let mined = mined.count();
-        if mined > 0 && !self.is_workshop() {
+        if mined > 0 && !self.builds_freely() {
             self.count("stats_mined", mined as i64);
             self.count("stats_ore", ores as i64);
         }
@@ -1531,10 +1577,10 @@ impl GameWorld {
         None
     }
 
-    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`).
+    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`). В новом мире она остаётся в лапе.
     /// Еда, ремонт и заправка тратят свой запас даже в мастерской.
     fn spend_placed(&mut self) {
-        if !self.is_workshop() {
+        if !self.builds_freely() {
             self.bag.spend_held();
         }
     }
@@ -1548,17 +1594,22 @@ impl GameWorld {
         let soiled = self.rinse_cells();
         let yards = self.yards();
         let yard = |x, y| yards.owner(Cell { x, y }).is_some();
+        let (shut, waters, lakes) = (self.shut_ponds(), &self.waters, &self.land.lakes);
+        let mission = self.mission.as_ref();
+        let is_rock = |x, y| mission.is_some_and(|mission| mission.is_rock(x, y));
         let mut land = Land {
             workshop: self.is_workshop(),
+            free: self.builds_freely(),
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.backs,
             built: &|x, y| building(x, y).is_some(),
             turns: &|x, y| building(x, y).is_some_and(Building::turns),
-            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y),
+            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y) || is_rock(x, y),
             yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),
+            pond: &|cells, x, y| waters.keeper(&shut, lakes, cells, Cell { x, y }).is_some(),
         };
         let (hero, bag, paws) = (&mut self.hero, &mut self.bag, &mut self.paws);
         let done = act(&mut land, hero, bag, paws, &self.traits);
@@ -1584,6 +1635,7 @@ impl GameWorld {
             world.hush();
             world.hero.feats = Feats::default();
             world.said.clear();
+            world.recited.clear();
             world.gift_news.clear();
         });
     }
@@ -1609,8 +1661,8 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        // В главе кампании никто не приходит сам, а на звезде живёт один котёнок.
-        if !self.is_story() && !self.is_star() {
+        // В главе кампании никто не приходит сам, на звезде живёт один котёнок, а в новом мире все уже в сборе.
+        if !self.is_story() && !self.is_beyond() {
             self.call_birds();
             self.call_giant();
             self.tend_wilds();
@@ -1622,7 +1674,9 @@ impl GameWorld {
         self.salute_hall();
         self.tend_knock();
         self.tend_aerial();
+        self.tend_post();
         self.tend_pal();
+        self.tend_cradle();
         self.tend_guest();
         self.note_guests();
         self.tend_fair();
@@ -1630,6 +1684,8 @@ impl GameWorld {
         self.tend_signal();
         self.hold_signal();
         self.step_seven();
+        self.step_new_year();
+        self.step_murra();
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);

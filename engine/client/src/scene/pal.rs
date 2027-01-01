@@ -3,14 +3,14 @@
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{folk, Scene};
+use super::{folk, pages::Said, Scene};
 use mur_glitch_core::{
     afar::{art, art::Portrait, Temper},
     body::cell_of,
     canvas::{Canvas, Rect},
     fog,
     math::Vec2,
-    world::{Deed, Pal},
+    world::{Deed, Pal, PAL_LOUDEST},
 };
 
 /// Ближе стольких точек к нему видно, как его зовут, а дальше друг-домосед закрывает крышку.
@@ -20,6 +20,19 @@ const COLUMNS: usize = 26;
 const LOW: i32 = -30;
 /// Облачко со словами за эту рамку не выходит.
 const REACH: Rect = Rect::new(-190., -150., 380., 260.);
+
+/// Где дорога от одной точки к другой пересекает край кадра.
+fn edge(frame: Rect, from: Vec2, to: Vec2) -> Vec2 {
+    let way = to - from;
+    let share = |way: f32, low: f32, high: f32| match way {
+        _ if way > 0. => high / way,
+        _ if way < 0. => low / way,
+        _ => f32::INFINITY,
+    };
+    let across = share(way.x, frame.x - from.x, frame.right() - from.x);
+    let down = share(way.y, frame.y - from.y, frame.bottom() - from.y);
+    from + way * f64::from(across.min(down).clamp(0., 1.))
+}
 
 impl Scene {
     /// Котёнок, если мы на его звезде и его место в кадре.
@@ -72,10 +85,11 @@ impl Scene {
         sketch.move_to(Vec2::default());
     }
 
-    /// Круги стука видно и сквозь землю, а ореол и глаза — только там, где уже светло от карты.
+    /// Круги стука видно и сквозь землю, а ореол и глаза — только там, где уже светло от карты. Котёнок за краем
+    /// кадра — волна идёт от этого края.
     pub(super) fn draw_pal_lights(&self, shine: &mut Canvas, frame: Rect) {
         let Some(pal) = self.pal_in(frame, art::FRAME_AROUND) else {
-            return;
+            return self.draw_pal_echo(shine, frame);
         };
         let show = self.portrait(pal);
         shine.move_to(pal.at);
@@ -87,17 +101,31 @@ impl Scene {
         shine.move_to(Vec2::default());
     }
 
-    pub(super) fn draw_pal_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some((pal, speech)) = self
-            .pal_in(frame, REACH)
-            .and_then(|pal| Some((pal, pal.speech()?)))
-        else {
+    /// Котёнка ещё ищут, а он далеко.
+    fn draw_pal_echo(&self, shine: &mut Canvas, frame: Rect) {
+        let world = &self.world;
+        let is_sought = |pal: &&Pal| !pal.is_met() && !world.hero.indoors;
+        let Some(pal) = world.pal.as_ref().filter(is_sought) else {
             return;
         };
-        sketch.move_to(pal.at);
-        self.bubble(&speech, COLUMNS, LOW)
-            .draw(sketch, pal.at, frame);
-        sketch.move_to(Vec2::default());
+        let loud = f64::from(world.pal_loudness()) / f64::from(PAL_LOUDEST);
+        shine.move_to(edge(frame, world.hero.position, pal.body()));
+        self.portrait(pal).echo(shine, loud);
+        shine.move_to(Vec2::default());
+    }
+
+    pub(super) fn draw_pal_speech(&self, sketch: &mut Canvas, frame: Rect) {
+        if let Some((at, bubble, room)) = self.pal_bubble(frame) {
+            sketch.move_to(at);
+            bubble.draw(sketch, at, room);
+            sketch.move_to(Vec2::default());
+        }
+    }
+
+    pub(super) fn pal_bubble(&self, frame: Rect) -> Option<Said> {
+        let pal = self.pal_in(frame, REACH)?;
+        let bubble = self.bubble(&pal.speech()?, COLUMNS, LOW);
+        Some(self.unveiled((pal.at, bubble, frame)))
     }
 
     /// Буква E встаёт у него под лапками.

@@ -1,6 +1,8 @@
 //! Чужое на сервере (scripts/net/net_lapse.gd): чью постройку не снять и в чей сундук лапа не залезет. Дома этих правил
 //! нет.
 mod friends;
+mod ponds;
+mod waits;
 
 use mur_glitch_core::{
     body::center,

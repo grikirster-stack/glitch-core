@@ -62,7 +62,7 @@ struct Kitty {
 pub(super) struct Row(pub(super) Area, pub(super) Option<Look>, pub(super) String);
 
 impl Scene {
-    /// Кто играет, а за ними — друзья хозяйства, которых сейчас нет: убрать можно и их.
+    /// Кто играет здесь, за ними — кто в других краях, а потом друзья хозяйства, которых сейчас нет: убрать можно и их.
     fn kitties(&self) -> Vec<Kitty> {
         let world = &self.world;
         let friends = world.farm_friends();
@@ -77,7 +77,15 @@ impl Scene {
                 has_art: world.sewn_of(who).is_any(),
             }
         });
-        let away = friends.iter().filter(|&&uid| world.seat_of(uid).is_none());
+        let far = world.far_friends.iter().map(|friend| Kitty {
+            uid: friend.uid,
+            nick: format!("{} · {}", friend.nick, self.far_place(friend)),
+            look: Some(Look(friend.face)),
+            is_friend: friends.contains(&friend.uid),
+            has_art: false,
+        });
+        let plays = |uid: i64| world.seat_of(uid).is_some() || world.far_friend(uid).is_some();
+        let away = friends.iter().filter(|&&uid| !plays(uid));
         let away = away.map(|&uid| {
             let name = match world.nick_by(uid) {
                 "" => self.lang.text("Котик"),
@@ -91,7 +99,7 @@ impl Scene {
                 has_art: false,
             }
         });
-        here.chain(away).collect()
+        here.chain(far).chain(away).collect()
     }
 
     pub(super) fn lay_cats(&self, leaf: usize) -> Sheet {
@@ -223,7 +231,7 @@ impl Scene {
         }
         for Row(Area(x, y, wide, tall), look, nick) in &sheet.cats {
             if let Some(look) = *look {
-                title::kitty(canvas, (x + FACE / 2 - 2, y + tall / 2), look);
+                title::kitty(canvas, (x + FACE / 2 - 2, y + tall / 2), look, None);
             }
             let room = wide - FACE;
             let size = if text::width(nick, big) <= room {

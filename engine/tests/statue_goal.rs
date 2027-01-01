@@ -111,7 +111,7 @@ fn each_step_from_stone_to_rainbow_restarts_the_minute() {
     w.close_bag();
     let put = w.now(true).unwrap();
     assert_eq!(put.text, "Поставь памятник у базы");
-    assert_eq!(put.at, Some(center((chest.x, chest.y))));
+    assert_eq!(put.at, Some(center((chest.x + 1, chest.y))));
     w.bag.hold(Item::STATUE);
     w.build_held(AT).unwrap();
     let i = w.building_at(AT).unwrap();
@@ -127,7 +127,12 @@ fn each_step_from_stone_to_rainbow_restarts_the_minute() {
         assert_eq!(next.text, text);
         assert_eq!(next.at, Some(center((AT.x, AT.y))));
         assert_eq!(next.icon, Item::STATUE);
-        assert_eq!(next.make, (level == 4).then_some(Item::STATUE));
+        // Карточка ведёт к своему памятнику. В Godot «Сделай…» открывало рецепт второго.
+        assert_eq!(next.make, None);
+        w.bell_only = true;
+        let rainbow = (level == 4).then_some(Item::STATUE);
+        assert_eq!(w.now(true).unwrap().make, rainbow);
+        w.bell_only = false;
         let fish = w.purse.fish.unwrap();
         let detail = format!("Стоит {price}, а в кошельке у тебя {fish}. Снимешь — рыбки вернутся");
         assert_eq!(next.detail, detail);

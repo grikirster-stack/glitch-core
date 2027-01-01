@@ -2,6 +2,7 @@
 mod chooser;
 mod favorites;
 pub(crate) use favorites::Order;
+pub(crate) mod hearth;
 pub(crate) mod history;
 mod lights;
 pub(crate) use lights::Lights;
@@ -14,6 +15,7 @@ pub(crate) mod workshop;
 
 use crate::render::{blend, Canvas};
 use crate::{
+    hearth::Server,
     title::{GOLD, INK, MINT, TEXT},
     tr::Lang,
     worlds, HEIGHT, WIDTH,
@@ -128,6 +130,8 @@ pub(crate) struct Own {
     /// У котика здесь одна жизнь.
     one_life: bool,
     copies: usize,
+    /// Дверь в него открыта: мир держит сервер, и здесь он такой, каким тот записал его последний раз.
+    is_open: bool,
     /// Сохранение версии на Godot, в эту ещё не играли.
     godot: bool,
     /// Карта или почему мир не открылся.
@@ -145,8 +149,11 @@ impl Own {
     }
 }
 
-/// Где стоит котик: в краю Мурры, в саду или на звезде, которой дали имя.
+/// Где стоит котик: в краю Мурры, в саду, в новом мире или на звезде, которой дали имя.
 fn whereabouts(world: &GameWorld) -> String {
+    if world.is_cradle() {
+        return "Новый мир".into();
+    }
     match world.star_name() {
         Some(star) => format!("Звезда «{}»", star.title()),
         None => Start::of(world).key(),
@@ -159,9 +166,16 @@ impl Page {
     }
 
     /// Мир игрока под номером `number` в списке.
-    pub fn own(files: &[PathBuf], order: &Order, number: usize, player: Player) -> Self {
+    pub fn own(
+        files: &[PathBuf],
+        order: &Order,
+        number: usize,
+        player: Player,
+        server: &Server,
+    ) -> Self {
         let (place, marked) = order.find(number);
-        Self::Own(match worlds::open(&files[number], player) {
+        let is_open = server.keeps(&files[number]);
+        Self::Own(match worlds::open(&server.latest(&files[number]), player) {
             Ok(world) => Own {
                 place,
                 marked,
@@ -174,7 +188,12 @@ impl Page {
                 is_place: world.title.is_empty() || world.host_title() == Some(&world.title),
                 day: world.clock.day,
                 one_life: world.one_life().is_some(),
-                copies: worlds::history::count(&files[number]),
+                copies: match is_open {
+                    // Вернуть прежний день мог бы только сервер, а он сейчас играет.
+                    true => 0,
+                    false => worlds::history::count(&files[number]),
+                },
+                is_open,
                 godot: !worlds::is_own(&files[number]),
                 map: Ok(sketch(&world)),
             },
@@ -187,6 +206,7 @@ impl Page {
                 day: 0,
                 one_life: false,
                 copies: 0,
+                is_open,
                 godot: !worlds::is_own(&files[number]),
                 map: Err(why),
             },

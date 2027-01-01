@@ -18,7 +18,7 @@ use mur_glitch_core::{
 const REST: u32 = 0x8ea6ff;
 const REST_HIGH: u32 = 0xb07cff;
 /// Экран передышки: мир за ним почти не виден.
-const NIGHT: u32 = 0x05050d;
+pub(super) const NIGHT: u32 = 0x05050d;
 const TITLE: u32 = 0xffbd73;
 const COMFORT: u32 = 0xd9e6ff;
 const COUNTDOWN: u32 = 0xfff2b3;
@@ -58,8 +58,10 @@ impl Scene {
             Plight::Home => self.respite = None,
             _ => {}
         }
-        if let Some(words) = words::plight(plight, self.by_touch()) {
-            self.say(words);
+        let is_by_core = plight == Plight::Home && self.world.rainbow.cell.is_some();
+        let words = words::plight(plight, self.by_touch());
+        if let Some(words) = words {
+            self.say(if is_by_core { words::BY_CORE } else { words });
         }
         let dark = self.world.clock.is_night() || self.world.clock.is_dusk();
         if plight == Plight::Slept && dark && !self.told_night {
@@ -194,6 +196,11 @@ impl Canvas<'_> {
     /// Строка с тёмной каймой посередине кадра.
     pub(super) fn headline(&mut self, y: i32, size: i32, words: &str, color: u32) {
         let x = (self.size.0 - text::width(words, size)) / 2;
+        self.edged((x, y), size, words, color);
+    }
+
+    /// Строка с тёмной каймой: читается и на небе, и на снегу.
+    pub(super) fn edged(&mut self, (x, y): (i32, i32), size: i32, words: &str, color: u32) {
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
             self.label(x + dx, y + dy, size, words, NIGHT);
         }

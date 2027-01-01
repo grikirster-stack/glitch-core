@@ -6,7 +6,7 @@ mod statue;
 
 use super::{
     balls, crew, fair,
-    indoors::BACKDROP,
+    indoors::{lamplight, BACKDROP},
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     react::{draw_dig, Gear},
@@ -22,7 +22,7 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose},
+    cat::{self, patch::Sewn, Gait, Look, Outfit, Pose, Stance},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     echo,
@@ -140,6 +140,21 @@ pub(crate) struct Gallery {
     pub(super) echo: echo::Art,
 }
 
+/// Замочек в углу вещи, которая ждёт другого котика (`ItemEntity._draw_padlock`). Такой же висит на чужом сундуке.
+fn draw_lock(sketch: &mut canvas::Canvas) {
+    let shade = Rgba::rgb(0.05, 0.06, 0.09).alpha(0.8);
+    sketch.rect(Rect::new(1., -1., 6., 8.), shade);
+    let parts = [
+        (3., 0., 2., 1.),
+        (2., 1., 1., 2.),
+        (5., 1., 1., 2.),
+        (2., 3., 4., 3.),
+    ];
+    for (x, y, wide, tall) in parts {
+        sketch.rect(Rect::new(x, y, wide, tall), machines::LOCKED);
+    }
+}
+
 impl Gallery {
     #[cfg(test)]
     pub fn new() -> Self {
@@ -177,6 +192,13 @@ impl Gallery {
             tiles,
             decor: first,
         }
+    }
+
+    /// Значок вещи на странице меню: квадрат с такой стороной.
+    pub(crate) fn show(&self, canvas: &mut Canvas, item: Item, (x, y): (i32, i32), side: i32) {
+        let to = Rect::new(x as f32, y as f32, side as f32, side as f32);
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        canvas.picture(self.album.icon(item), to, whole, [255; 4], (0, 0));
     }
 
     /// Что стоит в мире. Фасады домов пекутся здесь же.
@@ -470,6 +492,7 @@ impl Scene {
         self.step_zoom(dt);
         self.step_glitch(dt);
         self.age_recap(dt);
+        let bowed = self.step_wave();
         let world = &self.world;
         let camera = self.editor_camera();
         let eye = camera.map_or(world.hero.position, |camera| camera.center());
@@ -495,6 +518,10 @@ impl Scene {
                 eye,
                 dt,
             );
+            if bowed.contains(&plant.root.x()) && plant.alive {
+                let (biome, seconds) = (world.land.biome, world.clock.seconds);
+                petals.shed(&self.gallery.flora, plant, biome, seconds);
+            }
             // Лепестки продолжают падать за экраном, белка двигается только в _draw.
             if before != petals.time()
                 && world.has_squirrel(number)
@@ -513,13 +540,20 @@ impl Scene {
     /// Готовит кадр: уровни воды складываются в гладь, растения, лианы, котик и тень —
     /// в список команд. Зовём раз на кадр, сколько бы шагов ни прошло.
     pub fn settle(&mut self) {
+        // Камера отъехала или открылся обзор мастерской: в кадре теперь другой кусок мира.
+        self.refit();
         self.view.settle(&mut self.world.cells);
         self.sky.turn(&self.world.clock);
         // В гостях на сервере видна и своя роща, если у мира её нет.
         let own = self.shows_own_grove().then_some(&self.own_grove);
-        self.sky.grow(&self.world, own);
+        self.sky.grow(&self.world, own, self.music.glow());
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
+        let ambient = if self.indoors.is_some() {
+            lamplight(ambient)
+        } else {
+            ambient
+        };
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
         self.settle_station();
@@ -529,10 +563,12 @@ impl Scene {
         }
         let mut sketch = std::mem::take(&mut self.sketch);
         let mut behind = std::mem::take(&mut self.behind);
+        let mut panes = std::mem::take(&mut self.panes);
         let mut shine = std::mem::take(&mut self.shine);
         let mut stones = std::mem::take(&mut self.stones);
         sketch.clear();
         behind.clear();
+        panes.clear();
         shine.clear();
         let mut seams = std::mem::take(&mut self.seams);
         seams.clear();
@@ -557,6 +593,8 @@ impl Scene {
         self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
         self.draw_scenery(&mut behind);
+        self.draw_post_house(&mut behind, frame);
+        self.draw_post_windows(&mut panes, frame, 1. - f64::from(ambient.g));
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -566,6 +604,7 @@ impl Scene {
             self.draw_lit_windows(&mut sketch, frame);
         }
         done(&sketch, Material::Lit);
+        let bow = |x: f64| self.wave.as_ref().map_or(0., |wave| wave.bow(x));
         // Деревья, с которых свисают лианы, и на сколько точек выше обычного те начинаются.
         let mut rises: Vec<(usize, f64)> = Vec::new();
         for (number, plant) in world.plants.iter().enumerate() {
@@ -587,7 +626,7 @@ impl Scene {
                 stage: plant.stage(time),
                 fruit: plant.fruit.into(),
                 ground,
-                sway: petals.map_or(0., flora::Petals::sway),
+                sway: petals.map_or(0., flora::Petals::sway) + bow(root.x()),
                 floats: plant.floats(),
                 time: petals.map_or(0., flora::Petals::time),
             };
@@ -715,11 +754,20 @@ impl Scene {
         self.draw_stage(&mut sketch, frame);
         done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
+        self.draw_post(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
+        self.draw_isles(&mut sketch, frame);
+        self.draw_sung(&mut sketch, frame);
+        self.draw_cradle(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        self.draw_post_fire(&mut sketch, frame);
+        self.draw_cradle_lights(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         self.draw_guest(&mut sketch, frame);
+        // Житель стоит перед меткой своей станции: иначе она закрыла бы ему мордочку.
+        self.draw_props(&mut sketch);
         self.draw_folk(&mut sketch, frame);
         self.draw_resident(&mut sketch, frame);
-        self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
         self.draw_strange(&mut sketch);
@@ -733,15 +781,13 @@ impl Scene {
                 Some(cell) => self.gallery.pins.draw(&mut sketch, cell, alpha),
                 None => self.gallery.draw_thing(&mut sketch, item, count, alpha),
             }
-        }
-        for loot in &world.loot {
-            sketch.move_to(loot.drop.position);
-            let Stack { item, count, .. } = loot.drop.stack;
-            if loot.bag.is_empty() {
-                self.gallery.draw_thing(&mut sketch, item, count, 0.95);
-            } else {
-                self.gallery.draw_sack(&mut sketch, item);
+            if world.is_kept(drop) {
+                draw_lock(&mut sketch);
             }
+        }
+        for sack in &world.loot {
+            sketch.move_to(sack.drop.position);
+            self.gallery.draw_sack(&mut sketch, sack.drop.stack.item);
         }
         sketch.move_to(Vec2::default());
         self.draw_wilds(&mut sketch, frame);
@@ -764,17 +810,26 @@ impl Scene {
         for shade in &world.phantoms {
             let at = shade.position;
             if near.contains(at.x, at.y) {
+                // Дослушавшие песню тают, а лазутчик — когда уходит.
+                let haze = if shade.is_spy() {
+                    shade.haze()
+                } else {
+                    world.listeners()
+                };
                 sketch.move_to(Vec2::default());
-                shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
+                sketch.faded(haze, |sketch| {
+                    shades::ground(sketch, &space, shade.kind, at, shade.on_ground);
+                });
                 sketch.move_to(at);
                 let mask = self.masked(shade);
                 let shown = Shade {
                     called: world.roll_call > 0.,
+                    listens: world.song_at().is_some(),
                     ..shade.shade()
                 };
                 let own = (self.look, Some(self.own_sewn()));
                 let (look, sewn) = mask.map_or(own, |(_, look, sewn)| (look, sewn));
-                sketch.faded(shade.haze(), |sketch| {
+                sketch.faded(haze, |sketch| {
                     let hero = (look, &pose, sewn.map(Sewn::embroidery));
                     shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
                 });
@@ -862,24 +917,34 @@ impl Scene {
         }
         done(&sketch, Material::Glowing);
         self.atoms.draw(&mut sketch, frame, self.less_glitch);
+        // Конверт прыгает над терминалом, а говорят рядом: облачка ложатся поверх него.
+        self.draw_letters(&mut sketch, frame);
         self.draw_splash(&mut sketch, frame);
         self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
+        self.draw_post_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
+        self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
+        self.draw_wisp_speech(&mut sketch, frame);
+        self.draw_tale_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_resident_speech(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
+        self.draw_wave(&mut shine);
+        self.world.draw_new_year(&mut shine, self.less_glitch);
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
         self.draw_guest_lights(&mut shine, frame);
+        if !world.hero.indoors {
+            world.draw_tale_lights(&mut shine, self.less_glitch);
+        }
         self.draw_seven(&mut sketch, &mut shine, frame);
-        self.draw_letters(&mut sketch, frame);
         if self.editor_camera().is_none() {
             self.draw_links(&mut sketch);
             self.draw_preview(&mut sketch);
@@ -899,7 +964,7 @@ impl Scene {
         }
         self.flashes = flashes;
         (self.sketch, self.seams, self.tags) = (sketch, seams, tags.placed);
-        (self.behind, self.shine) = (behind, shine);
+        (self.behind, self.panes, self.shine) = (behind, panes, shine);
         self.stones = stones;
     }
 
@@ -938,10 +1003,13 @@ impl Scene {
         let (world, space) = (&self.world, self.space());
         let Shown { hero, doze, .. } = cat;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = Pose {
+        let mut pose = Pose {
             work: cat.gear.works,
             ..cat.gait.pose(hero, ride.stance)
         };
+        if let Some(facing) = world.sits_at_show(hero).filter(|_| !pose.work) {
+            (pose.stance, pose.facing) = (Stance::Sit, facing);
+        }
         if hero.is_dead() {
             return pose;
         }
@@ -980,16 +1048,22 @@ impl Scene {
 
     /// Мир с помехами и погодой. Холст подробнее кадра в [`Scene::grain`] раз.
     pub fn draw_land(&self, canvas: &mut Canvas) {
+        #[cfg(test)]
+        if self.breaks.1.take() {
+            panic!("проверка: рисунок сломался нарочно");
+        }
         let grain = canvas.size.0 as f32 / self.shape.size.0 as f32;
         let field = self.field();
         if canvas.size == field {
             self.draw_world(canvas);
+            self.swell(canvas);
         } else {
             let mut lens = self.lens.borrow_mut();
             lens.resize((field.0 * field.1) as usize, 0);
             let mut small = Canvas::new(&mut lens, field);
             small.lang = canvas.lang;
             self.draw_world(&mut small);
+            self.swell(&mut small);
             canvas.stretch(&lens, field, self.scale() * f64::from(grain));
         }
         // Слой 9 в Godot, поверх мира и тумана. Погода и HUD на слое 10.
@@ -1022,7 +1096,7 @@ impl Scene {
         light.seen.clear();
         if editor.is_some() {
             self.draw_editor(canvas);
-        } else if !self.has_finale() {
+        } else if self.strip_top().is_none() && !self.has_finale() {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }
@@ -1087,9 +1161,9 @@ impl Scene {
         }
     }
 
-    /// В мастерской карта своя и видна целиком.
+    /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет.
     fn is_foggy(&self) -> bool {
-        !self.world.clock.pace.is_workshop()
+        !self.world.clock.pace.is_workshop() && !self.world.is_cradle()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
@@ -1117,6 +1191,7 @@ impl Scene {
         }
         self.draw_cells(canvas, light, corner, (true, false));
         canvas.play(behind, corner, light, Material::Plain);
+        canvas.play(&self.panes.list, corner, light, Material::Lit);
         self.draw_cells(canvas, light, corner, (false, true));
     }
 

@@ -166,7 +166,7 @@ fn friends_drink_and_wish_each_for_himself() {
             purse: Purse::default(),
             book: Lands::default(),
             album: Lands::default(),
-            laurels: [0; 5],
+            laurels: Default::default(),
             sower: Sower {
                 nick: "Пушок".into(),
                 ..Sower::default()

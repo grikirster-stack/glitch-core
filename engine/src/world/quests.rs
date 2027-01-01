@@ -25,9 +25,9 @@ pub struct Npc {
     pub name: &'static str,
     /// Вид котика, как в профиле.
     pub(super) look: u16,
-    hello: &'static str,
-    quests: [Parcel; 4],
-    rewards: [Parcel; 4],
+    pub(super) hello: &'static str,
+    pub(super) quests: [Parcel; 4],
+    pub(super) rewards: [Parcel; 4],
     thanks: &'static str,
     /// Навыки, которым он учит за рыбки.
     lessons: &'static [&'static str],
@@ -218,19 +218,6 @@ const MOST: i64 = 60;
 /// Садовница за споры сажает у своего дома столько грибов, не дальше стольких столбцов.
 const GARDEN: (usize, i32) = (3, 40);
 
-/// Плод, который в этом краю не растёт, задания и груз котолёта меняют на местный.
-pub(super) fn local(item: Item, biome: Biome) -> Item {
-    if !matches!(item, Item::CHERRY | Item::APPLE | Item::COCONUT) {
-        return item;
-    }
-    match biome {
-        Biome::Snow | Biome::Mountains | Biome::Forest => Item::SEED_SPRUCE,
-        Biome::Mushroom | Biome::Hell => Item::MUSHROOM,
-        Biome::Bones => Item::COCONUT,
-        Biome::Meadow | Biome::City => item,
-    }
-}
-
 /// Как житель и котик ладят.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Favor {
@@ -308,13 +295,13 @@ impl GameWorld {
     }
 
     /// Задание этого уровня. На каждом круге просят на половину первого раза больше.
-    pub(super) fn quest(&self, npc: usize, level: i64) -> (Item, i64) {
+    pub fn quest(&self, npc: usize, level: i64) -> (Item, i64) {
         let wishes = self.wishes(npc);
         let circle = wishes.len() as i64;
         let own = self.custom(npc, level).and_then(|custom| custom.quest);
         let (item, count) = own.unwrap_or(wishes[(level % circle) as usize]);
         let need = (i64::from(count) * (2 + level / circle) + 1) / 2;
-        (local(item, self.land.biome), need.min(MOST))
+        (self.fruits().local(item), need.min(MOST))
     }
 
     /// Награда за задание этого уровня.
@@ -359,7 +346,7 @@ impl GameWorld {
             npc,
             ..Talk::default()
         };
-        if let Some(words) = self.guess(npc) {
+        if let Some(words) = self.hand_letter(npc).or_else(|| self.guess(npc)) {
             return (words.into(), talk);
         }
         let special = self.cheer(npc).or_else(|| match npc {
@@ -374,17 +361,29 @@ impl GameWorld {
         let (item, need) = self.quest(npc, level);
         let have = i64::from(self.bag.count_of(item));
         if have == 0 {
-            return (
-                format!("{} {}", self.villager_hello(npc), self.ask(npc)),
-                talk,
-            );
+            let omen = self.omen(npc).map(String::from);
+            let words =
+                omen.unwrap_or_else(|| format!("{} {}", self.villager_hello(npc), self.ask(npc)));
+            return (words, talk);
         }
+        // С кем ещё не говорили, тот сначала здоровается: в Godot первым его словом бывало «Спасибо!».
+        let is_met = level > 0 || brought > 0 || self.bell_only;
+        let hello = if is_met {
+            None
+        } else {
+            Some(self.villager_hello(npc))
+        };
         let give = have.min((need - brought).max(0));
         self.bag.remove(item, give as u32);
         let brought = brought + give;
         if brought < need {
             self.favors[npc].brought = brought;
-            return (format!("Спасибо! {}", self.ask(npc)), talk);
+            let thanks = format!("Спасибо! {}", self.ask(npc));
+            let words = match hello {
+                Some(hello) => format!("{hello} {thanks}"),
+                None => thanks,
+            };
+            return (words, talk);
         }
         self.favors[npc] = Favor {
             level: level + 1,

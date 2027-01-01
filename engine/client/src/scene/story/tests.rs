@@ -1,9 +1,14 @@
 //! Глава на экране: первые слова, стрелки, плашка о врагах и то, чего в главе не показывают.
 use super::*;
-use crate::{Action, App, Button, Gamepad, Screen};
+use crate::{
+    narrator::{Order, Report, Speech},
+    Action, App, Button, Gamepad, Screen,
+};
 use mur_glitch_core::{
+    campaign::Station,
     canvas::Canvas as Sketch,
-    catalog::balance::NIGHT_END,
+    catalog::{balance::NIGHT_END, Item},
+    inventory::Stack,
     world::{Alarm, Stop},
 };
 use std::{fs, path::PathBuf};
@@ -121,6 +126,37 @@ impl Trip {
         self.tap(at);
     }
 
+    /// Включить «Читать вслух».
+    pub fn read_aloud(&mut self) {
+        self.app.profile.aloud = true;
+        self.app.tune();
+        if let Some(scene) = &mut self.app.scene {
+            scene.obey(&self.app.profile);
+        }
+    }
+
+    /// Всё, что сейчас прочтут вслух. Голос договаривает сразу: важно, что ему сказали, а не когда.
+    pub fn listen(&mut self) -> Vec<Speech> {
+        self.live(1.5);
+        let mut heard = Vec::new();
+        for _ in 0..40 {
+            for is_busy in [true, false] {
+                self.app.hear_voice(Report {
+                    is_busy,
+                    is_missing: false,
+                });
+            }
+            self.live(0.05);
+            while let Some(order) = self.app.asks_voice() {
+                heard.extend(match order {
+                    Order::Say(speech) => Some(speech),
+                    Order::Hush => None,
+                });
+            }
+        }
+        heard
+    }
+
     pub fn said(&mut self, words: &str) -> bool {
         let notes = self.scene().notes.notes();
         notes.iter().any(|note| note.text.contains(words))
@@ -174,6 +210,28 @@ fn a_pin_hangs_over_the_place_and_clears_the_name() {
 }
 
 #[test]
+fn the_names_of_the_led_cats_never_run_together() {
+    let names = ["УГОЛЁК", "ИВА", "ТИША"].map(String::from);
+    for gap in [0., 9., 21., 60.] {
+        let at = |i: usize| Vec2::new(500. - gap * i as f64, 300.);
+        let cats = (0..).zip(&names).map(|(i, name)| (at(i), name.clone()));
+        let shown = ladder(cats.collect());
+        assert_eq!(shown[0].0, at(0), "первое имя на своём месте");
+        let plates = shown.iter().map(|(at, name)| name_place(name).moved(*at));
+        let plates: Vec<Rect> = plates.collect();
+        for (i, plate) in plates.iter().enumerate() {
+            assert!(shown[i].0.x() == at(i).x(), "над своим котиком");
+            let mut rest = plates[..i].iter();
+            assert!(
+                !rest.any(|other| other.intersects(*plate)),
+                "{gap}: {plates:?}"
+            );
+        }
+        assert!(gap < 60. || shown.iter().all(|(at, _)| at.y() == 300.));
+    }
+}
+
+#[test]
 fn the_alarm_plate_stays_between_the_card_and_the_hands() {
     for home in [Device::Keys, Device::Touch] {
         let mut trip = Trip::new(&format!("alarm-{home:?}"), home);
@@ -221,6 +279,66 @@ fn a_chapter_greets_the_morning_without_the_totals_of_the_day() {
     assert!(trip.said(&format!("День {}.", day + 1)) && !trip.said("За день"));
     let scene = trip.scene();
     assert!(scene.world.day_report().is_none() && scene.recap_area().is_none());
+}
+
+/// Дело на станции делают в окне, между шагами мира. Что из него вышло, рассказчик говорит вслух.
+#[test]
+fn the_storyteller_is_heard_after_a_deed_in_a_window() {
+    let mut trip = Trip::new("teller", Device::Keys);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.skip_to(0, &[Station::Table]);
+    trip.come(Station::Shutter);
+    trip.press(Action::Use);
+    trip.live(1.);
+    trip.press(Action::Use);
+    trip.live(0.2);
+    assert!(trip.has(Station::Shutter));
+    assert!(trip.said("Рыжий свет погас. А белый огонёк всё мигает"));
+}
+
+/// Просили читать вслух: в главе звучат и слова рассказчика, и путевой журнал, и чем всё кончилось.
+#[test]
+fn a_chapter_is_read_aloud_from_the_first_words_to_the_totals() {
+    fn told(trip: &mut Trip) -> String {
+        let words = trip.listen().into_iter().map(|speech| speech.text);
+        words.collect::<Vec<_>>().join("\n")
+    }
+    let mut trip = Trip::new("aloud", Device::Touch);
+    trip.read_aloud();
+    trip.app.begin_flight(Chapter::Postcard);
+    let first = told(&mut trip);
+    assert!(first.contains("Глава 1. Огонёк на скатерти"), "{first}");
+    let card = trip.scene().now.card.as_ref().unwrap().text.to_string();
+    assert!(first.contains(&card), "{card}: {first}");
+
+    trip.scene().open_logbook();
+    let log = told(&mut trip);
+    assert!(log.contains(&card), "{card}: {log}");
+    trip.scene().logbook = None;
+    trip.finish();
+    assert!(trip.scene().has_finale());
+    let end = told(&mut trip);
+    let outro = trip.scene().world.mission.as_ref().unwrap().outro();
+    let last = outro.split('\n').next_back().unwrap();
+    assert!(
+        end.contains("Глава 1 пройдена") && end.contains(last),
+        "{end}"
+    );
+}
+
+/// В главе говорит она сама: рассказ о каждой новой вещи вытеснил бы её слова из ленты.
+#[test]
+fn a_chapter_tells_no_tales_about_every_thing() {
+    let news = |trip: &mut Trip| {
+        let feed = trip.scene().notes.notes().len();
+        trip.scene().world.bag.slots[8] = Stack::new(Item::CRYSTAL, 3);
+        trip.live(0.5);
+        trip.scene().notes.notes().len() - feed
+    };
+    let mut trip = Trip::new("tales", Device::Keys);
+    trip.app.begin_flight(Chapter::Radio);
+    trip.live(0.5);
+    assert_eq!(news(&mut trip), 0);
 }
 
 #[test]
@@ -321,6 +439,54 @@ fn a_gamepad_names_its_buttons_in_english_and_leaves_words_alone() {
     let hint = trip.scene().hint_rows().join(" ");
     let press = "Granny Purr is standing nearby. Walk up to her and press X.";
     assert_eq!(hint, press);
+}
+
+/// Кадры для глаз человека: каждая станция до дела и после него. `MUR_FRAMES=папка cargo test station_frames --
+/// --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn station_frames() {
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    fs::create_dir_all(&folder).unwrap();
+    let save = |trip: &mut Trip, name: String| {
+        let (wide, tall) = trip.app.canvas();
+        let mut pixels = vec![0u32; wide * tall];
+        trip.app.render(&mut pixels);
+        let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        fs::write(folder.join(format!("{name}-{wide}x{tall}.bgra")), bytes).unwrap();
+    };
+    for chapter in Chapter::ALL {
+        let mut trip = Trip::new(&format!("frames-{chapter:?}"), Device::Keys);
+        trip.app.begin_flight(chapter);
+        trip.live(0.1);
+        trip.scene().world.explored.fill(1);
+        let book = chapter.book();
+        let mut found: Vec<Station> = Vec::new();
+        for (number, spot) in book.spots.iter().enumerate() {
+            let station = spot.station;
+            let is_in = |episode: &mur_glitch_core::campaign::Episode| {
+                let mut tasks = episode.tasks.iter();
+                tasks.any(|task| task.contains(&station))
+            };
+            let stage = book.episodes.iter().position(is_in);
+            for when in ["a", "b"] {
+                let mission = trip.scene().world.mission.as_mut().unwrap();
+                mission.stage = stage.unwrap_or(mission.stage).min(book.episodes.len() - 1);
+                mission.found.clone_from(&found);
+                let world = &mut trip.scene().world;
+                let at = world.stop_place(Stop::Station(station)).unwrap();
+                world.hero.teleport(at.offset(-36., -3.));
+                // Камера догоняет котика.
+                trip.live(2.5);
+                save(
+                    &mut trip,
+                    format!("{}-{number:02}-{station:?}-{when}", chapter.number()),
+                );
+                found.push(station);
+            }
+            found.dedup();
+        }
+    }
 }
 
 /// Итоги главы и путевой журнал на каждом языке: в кадре нет русских надписей.

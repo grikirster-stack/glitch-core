@@ -7,13 +7,16 @@ mod save_as;
 
 use super::*;
 use crate::{
+    narrator::{Order, Report},
     scene::{paint::Gallery, tests::terrace, Press},
     screen::{Frame, Screen},
-    Action, App, Button as PadButton, Gamepad,
+    tr::Lang,
+    worlds, Action, App, Button as PadButton, Gamepad,
 };
 use mur_glitch_core::{
     skills::Skills,
-    world::{GiftNews, Pace},
+    terrain::Biome,
+    world::{GameWorld, GiftNews, Pace},
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -221,6 +224,48 @@ fn settings_are_obeyed_at_once_and_remembered() {
     assert_eq!(player.page(), Some(Page::Menu));
 }
 
+/// С клавиатурой котик перешагивает сам, как и на телефоне: новая игра начинается между фонарём и терминалом, и ни A,
+/// ни D иначе никуда бы не вели. Не нравится — «Ступеньки: кнопкой».
+#[test]
+fn a_cat_on_the_keys_steps_over_the_lanterns() {
+    let mut player = Player::start("steps", Device::Keys);
+    let cat = worlds::player(&player.app.profile, Device::Keys);
+    let world = GameWorld::new(31337, Biome::Meadow, cat);
+    let start = world.hero.position;
+    player.app.begin(world, None);
+    let taught = "A и D — идти, пробел — прыжок, E — действие";
+    let mut said = player.scene().notes.notes().iter();
+    assert!(said.any(|note| note.original() == taught));
+
+    let walk = |player: &mut Player, way: Action| {
+        player.scene().world.hero.teleport(start);
+        player.live(2);
+        player.app.key(way, true);
+        player.live(12);
+        player.app.key(way, false);
+        (player.scene().world.hero.position.x() - start.x()).abs()
+    };
+    for way in [Action::Left, Action::Right] {
+        let away = walk(&mut player, way);
+        assert!(away > 100., "{way:?}: {away}");
+    }
+    player.press(Action::Close);
+    player.click("Настройки");
+    player.click("Ступеньки: сам");
+    player.press(Action::Close);
+    player.click("Управление");
+    let words = player.scene().pause_sheet().words;
+    assert!(!words.iter().any(|word| word.1 == help::STEPS_UP));
+    player.press(Action::Close);
+    player.press(Action::Close);
+    assert_eq!(player.page(), None);
+    for way in [Action::Left, Action::Right] {
+        let away = walk(&mut player, way);
+        assert!(away < 20., "{way:?}: {away}");
+    }
+    assert!(!App::open(&player.dir).unwrap().profile.auto_step);
+}
+
 #[test]
 fn calm_can_override_the_godot_profile_in_both_directions() {
     let mut player = Player::start("calm", Device::Keys);
@@ -237,8 +282,11 @@ fn calm_can_override_the_godot_profile_in_both_directions() {
     player.push(PadButton::Start);
     for button in [Button::Turn(Page::Settings), Button::Calm] {
         let sheet = player.scene().pause_sheet();
-        let row = sheet.buttons.iter().position(|b| b.0 == button).unwrap();
-        for _ in 0..row {
+        let at = sheet.buttons.iter().position(|b| b.0 == button).unwrap();
+        // «Звук» и «Вслух» стоят в одном ряду.
+        let mut rows: Vec<_> = sheet.buttons[..at].iter().map(|b| b.1 .1).collect();
+        rows.dedup();
+        for _ in rows {
             player.push(PadButton::Down);
         }
         player.push(PadButton::A);
@@ -438,6 +486,29 @@ fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
     player.scene().world.clock.pace = Pace::Workshop;
     player.press(Action::Gift);
     assert!(player.page().is_none() && !player.scene().on_gifts((x, y)));
+}
+
+/// Справка говорит, что геймпад можно просто подключить, а тому, кто им уже играет, — нет. И на компьютере она остаётся
+/// одной страницей на любом языке.
+#[test]
+fn help_offers_a_gamepad_and_keeps_to_one_page() {
+    let is_offered = |device| {
+        let mut rows = help::rows(device, (true, false), false, false);
+        rows.any(|(key, _)| key == "Геймпад")
+    };
+    let homes = [Device::Keys, Device::Touch, Device::Gamepad];
+    assert_eq!(homes.map(is_offered), [true, true, false]);
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        let mut scene = terrace();
+        scene.lang = Lang::from_code(code);
+        scene.fit(shape(Device::Keys), Device::Keys);
+        scene.open_pause();
+        scene.turn_pause(Page::Help(0));
+        let sheet = scene.pause_sheet();
+        let mut buttons = sheet.buttons.iter();
+        let is_split = buttons.any(|(button, ..)| matches!(button, Button::Turn(Page::Help(_))));
+        assert!(!is_split, "{code}");
+    }
 }
 
 #[test]
@@ -652,6 +723,99 @@ fn a_problem_report_names_the_build_and_the_world_but_not_the_player() {
     // Отчёт не мешает коду для друга: его ответ — прежний.
     player.app.shared(false);
     assert!(player.told().starts_with("Не скопировалось"));
+}
+
+/// «Читать вслух» здоровается сразу, помнит выбор и честно говорит, почему молчит.
+#[test]
+fn reading_aloud_greets_the_player_and_admits_why_it_is_silent() {
+    fn orders(player: &mut Player) -> Vec<Order> {
+        player.app.advance(17);
+        std::iter::from_fn(|| player.app.asks_voice()).collect()
+    }
+    fn hear(player: &mut Player, is_busy: bool, is_missing: bool) {
+        player.app.hear_voice(Report {
+            is_busy,
+            is_missing,
+        });
+    }
+    let mut player = Player::start("aloud", Device::Touch);
+    assert!(player.app.back());
+    player.click("Настройки");
+    assert_eq!(orders(&mut player), [], "без просьбы не читает");
+    player.click("Вслух: нет");
+    let told = orders(&mut player);
+    let [Order::Say(speech)] = &told[..] else {
+        panic!("{told:?}");
+    };
+    assert_eq!(speech.text, "Мяу! Теперь я читаю вслух.");
+    assert_eq!((speech.lang, speech.loud), ("ru", 100));
+    assert!(App::open(&player.dir).unwrap().profile.aloud);
+    // Под голос звуки игры отходят на ступень, а самые тихие остаются.
+    let level = |player: &mut Player, sound: u8| {
+        player.app.profile.sound = sound;
+        player.app.loudness()
+    };
+    assert_eq!(
+        [3, 2, 1, 0].map(|sound| level(&mut player, sound)),
+        [2, 1, 1, 0]
+    );
+    player.app.profile.sound = 3;
+
+    // Окно закрыли — то, что в нём звучало, дослушивать незачем.
+    hear(&mut player, true, false);
+    assert!(player.app.back() && player.app.back());
+    assert_eq!(player.page(), None);
+    assert_eq!(orders(&mut player), [Order::Hush]);
+    assert_eq!(player.app.loudness(), 3);
+
+    // Русского голоса в телефоне нет. Включили ещё раз — вдруг его уже поставили.
+    assert!(player.app.back());
+    player.click("Настройки");
+    for _ in 0..2 {
+        hear(&mut player, false, false);
+        player.click("Вслух: да");
+        player.click("Вслух: нет");
+        assert!(!orders(&mut player).is_empty());
+        assert_eq!(player.told(), "");
+        hear(&mut player, false, true);
+        assert_eq!(
+            player.told(),
+            "На этом устройстве нет голоса для твоего языка"
+        );
+    }
+
+    // Без звука молчит и голос.
+    for _ in 0..3 {
+        player.click("Звук");
+    }
+    player.click("Вслух: да");
+    orders(&mut player);
+    player.click("Вслух: нет");
+    assert_eq!(player.told(), "Звук выключен, и голос молчит");
+    assert_eq!(orders(&mut player), []);
+}
+
+/// «Вибрация» выключается одним нажатием, выбор помнит профиль, а включили снова — телефон тут же мурлычет. На компьютере
+/// мотора нет, и кнопки тоже.
+#[test]
+fn one_press_turns_the_vibration_off() {
+    let mut player = Player::start("vibration", Device::Touch);
+    assert!(player.app.back());
+    player.click("Настройки");
+    player.click("Вибрация: да");
+    assert_eq!(player.app.asks_buzz(), None);
+    assert!(!App::open(&player.dir).unwrap().profile.vibration);
+    player.click("Вибрация: нет");
+    let purr = player.app.asks_buzz().expect("телефон мурлычет");
+    assert!(purr.len() > 20 && player.app.asks_buzz().is_none());
+    assert!(App::open(&player.dir).unwrap().profile.vibration);
+
+    let mut player = Player::start("vibration-keys", Device::Keys);
+    player.press(Action::Close);
+    player.click("Настройки");
+    let sheet = player.scene().pause_sheet();
+    let mut words = sheet.buttons.iter().map(|(_, _, words)| words);
+    assert!(!words.any(|words| words.starts_with("Вибрация")));
 }
 
 /// Надписи и кнопки внутри окна и не налезают друг на друга.

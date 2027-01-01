@@ -14,20 +14,32 @@ use std::{
 };
 
 /// Сколько котиков пустит сервер, если не сказать.
-const ROOM: usize = 4;
+const ROOM: usize = 8;
 /// Сколько секунд реплика ждёт цензора и сколько ждать можно.
 const HOLD: f64 = 3.0;
 const LONGEST_HOLD: f64 = 8.0;
 const TITLE: &str = "Мур-Глитч";
+/// Номер этой версии. У сборки из PR и у домашней его нет.
+const RELEASE: &str = env!("MUR_RELEASE");
+
+/// Какой это сервер. Собрали сами — номера у него нет.
+pub fn version() -> &'static str {
+    if RELEASE.is_empty() {
+        "без номера"
+    } else {
+        RELEASE
+    }
+}
 
 pub const HELP: &str = "\
-Сервер «Мур-Глитч»: мир, в который котики приходят играть.
+Сервер «Мур-Глитч»: мир, в который котики приходят играть. Без флагов — новая игра для всех, кто дома: Мурград, а
+вокруг него остальные края, куда возит котолёт.
 
   mur-server --name=Мурград --max=8
 
   --server=ПОРТ        на каком порту ждать игроков, UDP (24642)
   --name=ИМЯ           как зовут мир. По имени сервер находит и его файл
-  --max=N              сколько котиков помещается, от 1 до 40 (4)
+  --max=N              сколько котиков помещается, от 1 до 40 (8)
   --seed=N             число, по которому построят новый мир (случайное)
   --biome=КРАЙ         край нового мира: meadow, snow, mushroom, city, mountains, hell, forest, bones
   --world=МИР          мир по своему файлу: murgrad, kosmosklon, rubber_forest, clockwork_yard, keeper_glade,
@@ -35,8 +47,10 @@ pub const HELP: &str = "\
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
-  --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
-                       С --link-id котолёт летает из мира в мир
+  --universe=off       держать один край. Иначе сервер держит их все: котолёт увозит тех, кто в кабине, вместе с
+                       рюкзаком, а чат, история и чертежи на все края одни. С --link-id вместе не бывает
+  --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров),
+                       а котолёт летает из мира в мир. С --universe каждый держит свои края, и друг к другу не летают
   --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
   --link-addr=АДРЕСА   где этот мир в интернете: узел:порт, несколько — через «|». По ним сюда прилетают от соседей
   --chat=text          чем говорят: text — фразы и свой текст с фильтром, phrases — только фразы, off — ничем
@@ -47,11 +61,15 @@ pub const HELP: &str = "\
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
   --patterns=off       рисунков из Ателье на котиках нет ни у кого (on)
   --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
-  --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
+  --mp-bind=АДРЕС      на каком адресе ждать: 127.0.0.1 — только с этого компьютера (на всех). Чужих из интернета
+                       сервер не пускает и так
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
   --moderator-hold=СЕК сколько свой текст ждёт цензора, прежде чем прозвучать, от 0 до 8 (3)
+  --update=off         не ставить себе новую версию. Иначе сервер ставит её сам, пока в мире никого (on)
 
+Проверить свой файл мира, не поднимая сервера: mur-server --pack-check=мой.json --pack-preview=карта.png --seed=31337.
+Он скажет об ошибках и расскажет, какой мир вышел. Всё, что можно написать в файле: mur-server --pack-reference.
 Проверить, пускает ли мир гостей: mur-server --visit=127.0.0.1:24642. Котик «Проба» зайдёт на двенадцать секунд.
 Закрыть игроку вход: его метку из записей жалоб — в moderation/bans.json в папке миров (constellation.py ban).
 Остановить с сохранением: Ctrl+C, systemctl stop или свежий файл server_stop в папке миров.";
@@ -70,6 +88,8 @@ pub struct Flags {
     pub is_new: bool,
     pub load: Option<PathBuf>,
     pub folder: PathBuf,
+    /// Держать все края сразу, а не один. Так живёт любой сервер, у которого нет соседей.
+    pub is_universe: bool,
     /// Папка, общая с соседними серверами, и имя этого мира в ней.
     pub links: Option<PathBuf>,
     pub link_id: Option<String>,
@@ -91,6 +111,11 @@ pub struct Flags {
     pub moderator: moderation::Mode,
     /// Столько секунд реплика ждёт ответа цензора.
     pub hold: f64,
+    /// Ставить ли себе новую версию.
+    pub renews: bool,
+    /// Как зовут эту версию и где спрашивать о новой, если не там, где игра.
+    pub version: String,
+    pub channel: Option<String>,
 }
 
 impl Flags {
@@ -98,7 +123,7 @@ impl Flags {
     pub fn read(args: impl Iterator<Item = String>, home: &Path) -> Result<Self, String> {
         let mut flags = Self {
             port: SERVER,
-            bind: Ipv4Addr::LOCALHOST,
+            bind: Ipv4Addr::UNSPECIFIED,
             title: TITLE.into(),
             room: ROOM,
             seed: None,
@@ -107,6 +132,7 @@ impl Flags {
             is_new: false,
             load: None,
             folder: home.into(),
+            is_universe: true,
             links: None,
             link_id: None,
             link_hosts: Vec::new(),
@@ -120,7 +146,11 @@ impl Flags {
             diary: true,
             moderator: moderation::Mode::Act,
             hold: HOLD,
+            renews: true,
+            version: RELEASE.into(),
+            channel: None,
         };
+        let mut universe = None;
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
             let value = value.trim();
@@ -192,11 +222,15 @@ impl Flags {
                         .filter(|seconds| (0.0..=LONGEST_HOLD).contains(seconds))
                         .ok_or_else(wrong)?
                 }
+                "--update" => flags.renews = switch(value).ok_or_else(wrong)?,
+                // Проверить обновление, не дожидаясь выпуска. Сам выпуск этих двух флагов не знает.
+                "--version" if RELEASE.is_empty() => flags.version = value.into(),
+                "--channel" if RELEASE.is_empty() => flags.channel = Some(value.into()),
                 "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
                 "--world" if !value.is_empty() => flags.world = Some(value.into()),
-                // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
-                "--universe" => return Err("вселенную этот сервер не поднимает: --universe".into()),
+                // У сервера на Godot здесь стоит её имя. Мир и там, и тут зовёт --name.
+                "--universe" => universe = Some(value != "off"),
                 // Окна у него нет, а порт на роутере открывают руками.
                 "--" | "--headless" | "--no-upnp" => {}
                 _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
@@ -205,6 +239,14 @@ impl Flags {
         if flags.world.is_some() && flags.biome.is_some() {
             return Err("край мира называет его файл: уберите --biome или --world".into());
         }
+        if universe == Some(true) && flags.link_id.is_some() {
+            return Err(
+                "из вселенной к соседям не летают: уберите --universe или --link-id".into(),
+            );
+        }
+        // Есть соседи — котолёт летает к ним.
+        let is_alone = flags.links.is_none() && flags.link_id.is_none();
+        flags.is_universe = universe.unwrap_or(is_alone);
         Ok(flags)
     }
 }
@@ -246,7 +288,9 @@ mod tests {
             (flags.rentals, flags.rent_minutes, flags.report),
             (3, 20, 0)
         );
-        assert_eq!(read("").unwrap().bind, Ipv4Addr::LOCALHOST);
+        // Открыли двойным щелчком — войдут все, кто дома.
+        let plain = read("").unwrap();
+        assert_eq!((plain.bind, plain.room), (Ipv4Addr::UNSPECIFIED, 8));
         let lapse = ["", "--farm-lapse=30", "--farm-lapse=0"];
         let lapse = lapse.map(|line| read(line).unwrap().farm_lapse);
         assert_eq!(lapse, [100, 30, 0]);
@@ -262,11 +306,13 @@ mod tests {
         assert!(read("").unwrap().diary && read("--diary=on").unwrap().diary);
         assert!(!read("--diary=off").unwrap().diary);
         assert!(read("").unwrap().drawings && !read("--patterns=off").unwrap().drawings);
+        assert!(read("").unwrap().renews && !read("--update=off").unwrap().renews);
         assert_eq!(read("").unwrap().hold, HOLD);
         assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
             "--diary=maybe",
             "--patterns=",
+            "--update=завтра",
             "--moderator=cat",
             "--moderator-hold=9",
             "--moderator-hold=NaN",
@@ -298,6 +344,22 @@ mod tests {
         let flags = read("--link-addr=a.example.org:51164|10.0.0.5:24642").unwrap();
         assert_eq!(flags.link_hosts, ["a.example.org:51164", "10.0.0.5:24642"]);
         assert!(read("--link-addr=example.org").is_err());
+    }
+
+    #[test]
+    fn a_universe_does_not_fly_to_other_servers() {
+        // Поднял взрослый сервер двойным щелчком — и котолёт летает, как в своей игре.
+        assert!(read("").unwrap().is_universe);
+        assert!(!read("--universe=off").unwrap().is_universe);
+        // Есть соседи — он летает к ним.
+        for line in ["--links=/srv/links", "--link-id=murgrad"] {
+            assert!(!read(line).unwrap().is_universe, "{line}");
+        }
+        // У сервера на Godot во флаге стояло её имя, а общая папка с модератором бывает и у вселенной.
+        let flags = read("--universe=Мурра --links=/srv/links").unwrap();
+        assert!(flags.is_universe && flags.links.is_some());
+        let why = "из вселенной к соседям не летают: уберите --universe или --link-id";
+        assert_eq!(read("--universe --link-id=murra").unwrap_err(), why);
     }
 
     #[test]

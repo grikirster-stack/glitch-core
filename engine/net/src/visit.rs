@@ -12,8 +12,11 @@ use crate::{
     wire::{Post, Traffic, Wire},
     write, Next, BUILD, CHECK, SECOND,
 };
-use mur_glitch_core::world::{Command, GameWorld, Guest, Input};
-use std::{collections::VecDeque, net::SocketAddr};
+use mur_glitch_core::{
+    hero::Keys,
+    world::{Command, GameWorld, Guest, Input},
+};
+use std::{collections::VecDeque, mem::replace, net::SocketAddr};
 
 /// Стучимся раз в столько шагов и ждём ответа не дольше стольких.
 const KNOCK: u32 = 15;
@@ -57,8 +60,8 @@ enum Stage {
 }
 
 enum Arrival {
-    /// Номер последнего хода, который этот мир уже сыграл.
-    World(u64, Vec<u8>),
+    /// Номер последнего хода, который этот мир уже сыграл. `true` — [начинаем заново](kind::LAND).
+    World(u64, Vec<u8>, bool),
     Turn(Move),
 }
 
@@ -74,6 +77,8 @@ pub struct Visit {
     pass: u64,
     realm: u64,
     stage: Stage,
+    /// Прежний мир сломался. Всё, что пришло для него, пропускаем: ждём тот, где всё начинается заново.
+    is_lost: bool,
     /// Шагов без ответа.
     silence: u32,
     pipe: Pipe,
@@ -88,6 +93,31 @@ pub struct Visit {
     /// Сколько ходов сыграл мир, и сколько ввода ушло на последний.
     turn: u64,
     eaten: Option<Vec<u64>>,
+    /// Что держит котик у хозяина и сколько ходов подряд тот повторял это, не дождавшись нового ввода.
+    keys: Keys,
+    owed: usize,
+    /// Сколько своего ввода мы сочли сыгранным раньше, чем об этом сказал хозяин.
+    early: usize,
+}
+
+/// Ушёл, не попрощавшись, — хозяин ждал бы его ещё десять секунд.
+impl Drop for Visit {
+    fn drop(&mut self) {
+        if matches!(self.stage, Stage::Loading | Stage::Playing) {
+            self.leave();
+        }
+    }
+}
+
+/// Провод, на котором никого нет.
+struct Silence;
+
+impl Wire for Silence {
+    fn send(&mut self, _: SocketAddr, _: &[u8]) {}
+
+    fn receive(&mut self) -> Option<(SocketAddr, Vec<u8>)> {
+        None
+    }
 }
 
 /// Тайна профиля для мира `realm`. По ней не узнать ни саму тайну, ни ту, что для другого мира.
@@ -114,6 +144,7 @@ impl Visit {
             pass: 0,
             realm: 0,
             stage: Stage::Knocking,
+            is_lost: false,
             silence: 0,
             pipe: Pipe::default(),
             past: Past::default(),
@@ -124,27 +155,47 @@ impl Visit {
             cushion: Cushion::default(),
             turn: 0,
             eaten: None,
+            keys: Keys::default(),
+            owed: 0,
+            early: 0,
         }
     }
 
     /// Ключ из приглашения: без него в чужой дом не пускают.
-    pub fn with_key(self, key: u32) -> Self {
-        Self { key, ..self }
+    pub fn with_key(mut self, key: u32) -> Self {
+        self.key = key;
+        self
     }
 
     /// Тайна профиля. Без неё котика с этим номером откроет тот, кто придёт с ним первым.
-    pub fn with_secret(self, secret: u64) -> Self {
-        Self { secret, ..self }
+    pub fn with_secret(mut self, secret: u64) -> Self {
+        self.secret = secret;
+        self
     }
 
     /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
     pub fn again(&mut self, me: Guest) {
         (self.me, self.session, self.stage) = (me, lot(), Stage::Knocking);
-        self.pass = 0;
+        (self.pass, self.is_lost) = (0, false);
         (self.silence, self.due, self.turn) = (0, 0, 0);
         (self.pipe, self.past, self.last) = Default::default();
         (self.ahead, self.line) = Default::default();
         (self.cushion, self.eaten) = Default::default();
+        (self.keys, self.owed, self.early) = Default::default();
+    }
+
+    /// Мир сломался, и верить ему больше нельзя: пусть хозяин пришлёт свой. Связь та же, но дальше её ведёт тот, кто мира
+    /// дождётся, а здесь она кончилась. `None` — играли не сейчас, и просить не о чем.
+    pub fn lose_world(&mut self) -> Option<Self> {
+        if self.stage != Stage::Playing {
+            return None;
+        }
+        let silent = Self::new(Box::new(Silence), self.host, self.me.clone());
+        let mut waiting = replace(self, silent);
+        self.stage = Stage::Over(End::Closed);
+        (waiting.stage, waiting.is_lost, waiting.due) = (Stage::Loading, true, 0);
+        waiting.pipe.tell(kind::LOST, &[]);
+        Some(waiting)
     }
 
     pub fn step(&mut self, input: Input, deeds: Vec<Command>) {
@@ -253,11 +304,11 @@ impl Visit {
         for (kind, body) in self.pipe.heard(LONGEST)? {
             let arrival = match kind {
                 kind::TURN => Arrival::Turn(self.past.decode(&body)?),
-                kind::WORLD => {
+                kind::WORLD | kind::LAND => {
                     let mut body = &body[..];
                     let turn = u64::read(&mut body)?;
                     self.past = Past::read(&mut body)?;
-                    Arrival::World(turn, unsqueeze(body)?)
+                    Arrival::World(turn, unsqueeze(body)?, kind == kind::LAND)
                 }
                 _ => return None,
             };
@@ -279,6 +330,23 @@ impl Visit {
         }
         self.last = press;
         self.ahead.push_back(press.into());
+        self.make_up();
+    }
+
+    /// Хозяин не дождался ввода, и котик делал то же, что раньше. Такой же ввод, который придёт следом, он сочтёт
+    /// сыгранным ([`Friend::act`](crate::host)), поэтому и мы второй раз его не играем.
+    fn make_up(&mut self) {
+        while self.owed > 0 {
+            match self.ahead.front() {
+                Some(next) if next.keys == self.keys => {
+                    self.ahead.pop_front();
+                    self.owed -= 1;
+                    self.early += 1;
+                }
+                Some(_) => self.owed = 0,
+                None => break,
+            }
+        }
     }
 
     /// Пожаловаться серверу. Пока мира нет, жаловаться не на что.
@@ -298,18 +366,29 @@ impl Visit {
         };
         1 + match left {
             40.. => 7,
-            6.. => 1,
-            _ => self.cushion.spare(left),
+            // Меньше оставить — и на слабом Wi-Fi мир замирал бы трижды в секунду.
+            10.. => 1,
+            _ => self.cushion.spare(left, 1),
         }
     }
 
     pub fn due(&mut self) -> Option<Next> {
+        while self.is_lost && !matches!(self.line.front()?, Arrival::World(.., true)) {
+            self.line.pop_front();
+        }
         if matches!(self.line.front()?, Arrival::Turn(_)) && self.due == 0 {
             return None;
         }
         Some(match self.line.pop_front()? {
-            Arrival::World(turn, bytes) => {
-                (self.turn, self.stage) = (turn, Stage::Playing);
+            Arrival::World(turn, bytes, is_moved) => {
+                (self.turn, self.stage, self.is_lost) = (turn, Stage::Playing, false);
+                if is_moved {
+                    // Что нажато в прежнем мире, хозяин выбросил. Новое он ждёт с этого места.
+                    (self.eaten, self.cushion) = Default::default();
+                    (self.keys, self.owed, self.early) = Default::default();
+                    self.ahead.clear();
+                    self.pipe.tell(kind::SETTLED, &[]);
+                }
                 Next::World(bytes)
             }
             Arrival::Turn(Move { turn, eaten }) => {
@@ -328,7 +407,17 @@ impl Visit {
         let seat = world.seat_of(self.me.uid);
         let eaten = seat.and_then(|seat| eaten.get(seat)).copied();
         let eaten = usize::try_from(eaten.unwrap_or(0)).unwrap_or(usize::MAX);
-        self.ahead.drain(..eaten.min(self.ahead.len()));
+        self.owed = match eaten {
+            0 => self.owed + 1,
+            _ => 0,
+        };
+        let early = eaten.min(self.early);
+        self.early -= early;
+        let fresh = (eaten - early).min(self.ahead.len());
+        if let Some(last) = self.ahead.drain(..fresh).next_back() {
+            self.keys = last.keys;
+        }
+        self.make_up();
         if self.turn.is_multiple_of(CHECK) {
             world.share_turn();
             let check = (self.turn, world.digest());

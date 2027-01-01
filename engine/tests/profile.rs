@@ -41,6 +41,9 @@ fn profile_written_by_godot_opens_completely() {
         drawings: true,
         hidden: Default::default(),
         less_glitch: true,
+        aloud: false,
+        vibration: true,
+        music: true,
         ui_scale: 1.1,
         hotbar: 6,
         sound: 1,
@@ -52,6 +55,7 @@ fn profile_written_by_godot_opens_completely() {
         rentals: 1,
         keys: Keymap::default(),
         language: "pt_BR".into(),
+        news: None,
         zoom: 1.25,
         fish: 1237,
         maps: Default::default(),
@@ -73,6 +77,7 @@ fn profile_written_by_godot_opens_completely() {
         shifts: Default::default(),
         grove: Default::default(),
         grove_home: false,
+        passport: Default::default(),
     };
     assert_eq!(Profile::read(&config), expected);
 }

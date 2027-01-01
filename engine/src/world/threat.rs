@@ -47,6 +47,8 @@ const PULSE_STUN: f64 = 3.0;
 const PULSE_DAMAGE: f64 = 10.0;
 const PULSE_MOB: f64 = 30.0;
 const PULSE_PERIOD: f64 = 8.0;
+/// Тень вполсилы помнит о котике столько секунд.
+const EASY: f64 = 60.0;
 /// Рыбка за тень — герою не дальше стольких пикселей от точки удара.
 const CREDIT: f64 = 40.0;
 /// Решётки копатели грызут раз в столько секунд.
@@ -275,11 +277,14 @@ impl GameWorld {
     /// последними.
     pub(super) fn move_foes(&mut self, flying: Flying, editing: bool) {
         self.threat.steps += 1;
+        let song = self.song_at();
         let mut pack = core::mem::take(&mut self.phantoms);
         for i in 0..pack.len() {
             let (phantom, mut others) = apart(&mut pack, i);
-            if phantom.alive {
-                phantom.step(self, &mut others);
+            match song {
+                _ if !phantom.alive => {}
+                Some(song) => phantom.heed(self, song),
+                None => phantom.step(self, &mut others),
             }
         }
         self.share_turn();
@@ -296,7 +301,9 @@ impl GameWorld {
             self.move_splash();
         }
         let mut pack = core::mem::take(&mut self.phantoms);
-        self.fire_red(&mut pack);
+        if song.is_none() {
+            self.fire_red(&mut pack);
+        }
         pack.retain(|phantom| phantom.alive);
         self.phantoms = pack;
         self.forget_gone();
@@ -341,6 +348,10 @@ impl GameWorld {
     pub(super) fn watch_night(&mut self) {
         self.forget_gone();
         self.each_cat(Self::hear_dusk);
+        // Поёт семёрка: ночь ждёт, пока дослушают.
+        if self.song_at().is_some() {
+            return;
+        }
         let dark = self.clock.is_night();
         let tonight = self.tonight();
         let restless = dark || tonight.relay;
@@ -375,7 +386,7 @@ impl GameWorld {
         let left = self.night.pending.len();
         self.ears().for_each(|ear| ear.quiet(left));
         self.phantoms = pack;
-        if !self.is_story() && !self.is_star() {
+        if !self.is_story() && !self.is_beyond() {
             self.run_raid();
         }
         // Кто только что вышел, уже за кем-то гонится.
@@ -393,6 +404,7 @@ impl GameWorld {
             self.obey(event, &mut pack, dark);
         }
         self.phantoms = pack;
+        self.send_shade();
     }
 
     /// За кем тени могут прийти и сколько уже гонится за каждым. Все в гостях — остаётся хозяин мира.
@@ -452,6 +464,9 @@ impl GameWorld {
                 } else {
                     self.rouse(kind, at, number)
                 };
+                if !raid && self.has_easy_shades() {
+                    phantom.go_easy(EASY);
+                }
                 if let Some(seconds) = seek {
                     let near = self.cat_near(at, Hero::is_outside);
                     phantom.call(seconds, self.cat(near.unwrap_or(0)).position, true);
@@ -582,7 +597,7 @@ impl GameWorld {
 
     /// Копатели грызут решётки, до которых достают. Сломанная открывает вентиляцию.
     pub(super) fn gnaw_grates(&mut self) {
-        if self.grates.is_empty() {
+        if self.grates.is_empty() || self.song_at().is_some() {
             self.gnawed = 0.0;
             return;
         }

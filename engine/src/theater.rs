@@ -10,7 +10,7 @@ mod art;
 mod plays;
 mod puppets;
 
-pub use art::Booth;
+pub use art::{snapshot, Booth, SNAPSHOT};
 
 use crate::{afar::ROUND, math::Vec2};
 
@@ -19,6 +19,10 @@ pub const MIDDLE: f64 = -10.0;
 pub const HALF: f64 = 28.0;
 /// Где на траве сидят гости, вправо от мачты.
 pub const SEATS: [f64; ROUND] = [-55.0, -43.0, -31.0, -19.0, -6.0, 8.0, 22.0];
+/// Место самого котика — с краю: посередине он заслонил бы сцену. А начинается там склон или обрыв — среди гостей, у
+/// самого края сцены.
+pub const SEAT: f64 = -72.0;
+pub const INNER: f64 = -50.0;
 
 /// Что сейчас на сцене.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -88,6 +92,49 @@ enum Puppet {
     Note(usize),
     /// Большое дерево с семью колокольчиками.
     Tree,
+    /// Кувшин на боку: из него льётся молоко.
+    Jug,
+    /// Белая дорожка через всё небо.
+    Trail(Trail),
+    /// Следы маленьких лапок на ней.
+    Prints,
+    Pebble,
+    /// Кружка молока, которое не светится.
+    Mug,
+    /// Капли, и каждая мигает по-своему.
+    Drops,
+    /// Луна без одного бочка.
+    Slice(Slice),
+    /// Луна целая, а солнце стоит то слева, то справа от неё.
+    Sunny,
+    /// Солнце обходит луну кругом.
+    Phases,
+    Cheese,
+    Mouse,
+    /// Фонарик с лучом.
+    Torch,
+}
+
+/// Из чего дорожка.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Trail {
+    Milk,
+    /// Оно же вблизи: видно, что на нём.
+    Near,
+    /// Ночью она светится.
+    Glows,
+    Stars,
+}
+
+/// Сколько осталось от луны.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Slice {
+    /// Откусили бочок.
+    Bitten,
+    /// Рожок.
+    Horn,
+    /// Тоненькая, как коготок.
+    Nail,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

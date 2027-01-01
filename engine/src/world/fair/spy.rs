@@ -20,7 +20,7 @@ use crate::{
     sort::sort_custom,
     sound::Sound,
     state::State,
-    world::{Cause, Phantom, STEP},
+    world::{guests::moving::change, Cause, Phantom, STEP},
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -104,6 +104,13 @@ impl Spies {
         jobs.map(|job| job.owner)
             .chain(self.owed.iter().copied())
             .collect()
+    }
+
+    /// Копилка котика `from` теперь у котика `to`.
+    pub fn make_over(&mut self, from: i64, to: i64) {
+        let jobs = self.jobs.iter_mut().map(|job| &mut job.owner);
+        let owners = jobs.chain(&mut self.owed);
+        owners.for_each(|uid| change(uid, from, to));
     }
 
     fn is_busy(&self, owner: i64) -> bool {

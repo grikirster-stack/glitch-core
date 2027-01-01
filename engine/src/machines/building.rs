@@ -207,7 +207,7 @@ impl Pen<'_> {
                 let look = Oven {
                     baking: oven.job.is_some(),
                     bake: oven.inside as u8,
-                    sets: oven.sets(world.land.biome) as usize,
+                    sets: oven.sets(world.fruits()) as usize,
                     progress: building.progress,
                 };
                 self.oven(&look, false);

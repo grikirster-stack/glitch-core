@@ -2,7 +2,10 @@
 //! всех один. Своего котика клиент показывает впереди мира: ввод ещё в пути, а куда он приведёт, видно и
 //! сейчас.
 
-use super::{Arrival, Command, GameWorld, Guest, Input, Letter, Outcome, Sister, STEP};
+use super::{
+    Arrival, Command, Common, FarFriend, GameWorld, Guest, Input, KeeperPlan, Letter, Outcome,
+    Sister, Traveler, STEP,
+};
 use crate::{
     hero::{Feats, Hero, Traits},
     math::Vec2,
@@ -23,8 +26,11 @@ pub enum Crossing {
     /// Сказать одному котику, остальные не услышат.
     Tell(i64, String),
     /// Котик говорит своими словами, а что из них услышат, уже решил сервер: фильтр, цензор, срок мурчания
-    /// (ADR-014, § 3.6). Второе — номер реплики для [`Crossing::Mend`]. Слова показывает клиент, мир их не хранит.
+    /// (ADR-014, § 3.6). Второе — номер реплики для [`Crossing::Mend`]. Слова показывает клиент, мир их не хранит. Во
+    /// вселенной его слышат и в других краях.
     Say(i64, u64, String),
+    /// То же, но это готовая фраза с таким номером и сказали её в другом краю. В своём краю фразы идут командой.
+    FarPhrase(i64, u8),
     /// Реплика с этим номером теперь звучит так: цензор ответил позже, чем её услышали.
     Mend(u64, String),
     /// Цензор сервера замолчал или вернулся: `true` — свой текст закрыт.
@@ -35,12 +41,22 @@ pub enum Crossing {
     Arrive(i64, Arrival),
     /// Сюда прилетели груз, посылка или плата из другого мира. Груз мог и вернуться: там его никто не забрал.
     Letter(Letter),
+    /// Котик прилетел из другого края вселенной со всеми вещами.
+    Land(Box<Traveler>),
+    /// Что нашли в других краях вселенной.
+    Common(Box<Common>),
+    /// Котик с этим номером профиля играет в другом краю, и двор его здесь не заброшен.
+    Seen(i64),
+    /// Кто из друзей сейчас в других краях вселенной.
+    FarFriends(Vec<FarFriend>),
+    /// Соседу мира ответили, что построить.
+    Plan(Box<KeeperPlan>),
 }
 
 impl Crossing {
     /// Сдвигаются ли от этого места в ходе. Остальное — только слова.
     pub fn moves_seats(&self) -> bool {
-        matches!(self, Self::Join(_) | Self::Part(_))
+        matches!(self, Self::Join(_) | Self::Part(_) | Self::Land(_))
     }
 }
 
@@ -79,8 +95,12 @@ impl GameWorld {
                 Crossing::Worlds(sisters) => self.sisters.clone_from(sisters),
                 Crossing::Arrive(uid, arrival) => self.meet_flight(*uid, arrival),
                 Crossing::Letter(letter) => self.open_letter(letter),
-                Crossing::Notice(_) | Crossing::Tell(..) => {}
-                Crossing::Say(..) | Crossing::Mend(..) => {}
+                Crossing::Land(traveler) => self.receive(traveler),
+                Crossing::Seen(uid) => self.see_elsewhere(*uid),
+                Crossing::FarFriends(friends) => self.far_friends.clone_from(friends),
+                Crossing::Plan(plan) => self.answer_keeper(plan),
+                Crossing::Notice(_) | Crossing::Tell(..) | Crossing::Common(_) => {}
+                Crossing::Say(..) | Crossing::Mend(..) | Crossing::FarPhrase(..) => {}
             }
         }
         // Выход последнего — ещё сетевой ход, но не шаг игры. Сторож не подбирает вещи и не будит тени.
@@ -93,6 +113,8 @@ impl GameWorld {
                 Crossing::Notice(words) => self.tell_all(words),
                 Crossing::Tell(uid, words) => self.tell_one(*uid, words),
                 Crossing::Arrive(uid, arrival) => self.greet_flight(*uid, arrival),
+                Crossing::Land(traveler) => self.greet_traveler(traveler),
+                Crossing::Common(common) => self.share_common(common),
                 _ => {}
             }
         }

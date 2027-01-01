@@ -99,7 +99,8 @@ impl GameWorld {
         let Some(friend) = friends.find(near) else {
             return;
         };
-        self.said.push(format!("Свой: {}", self.nick_of(friend)));
+        let nick = self.as_cat(friend, |world| world.shown_nick());
+        self.said.push(format!("Свой: {nick}"));
         self.hero.claws = MP_FRIENDLY_SLASH_CD;
         self.hear(Sound::Place, -4.0, 1.7);
     }

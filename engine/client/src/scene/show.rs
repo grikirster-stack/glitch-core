@@ -1,6 +1,6 @@
 //! Показ в Мурграде. Впечатления зрителей относятся к местному игроку.
 //! Реплика о наряде не попадает в состояние, которое получают другие гости.
-use super::{Cue, Scene, Sound};
+use super::Scene;
 use crate::{worlds, App};
 use mur_glitch_core::{
     atelier::{
@@ -95,14 +95,11 @@ impl Scene {
     fn show_awards(&mut self, received: WorldGuides, fresh: WorldGuides) {
         for biome in received.biomes() {
             let first = fresh.biomes().any(|id| id == biome);
-            self.say_with_ink(&show::world_note(biome, first), Some(0xffe699));
+            let note = show::world_note(biome, first);
             if first {
-                self.cues.push(Cue {
-                    sound: Sound::Fanfare,
-                    at: None,
-                    volume: -6.,
-                    pitch: 1.0.into(),
-                });
+                self.celebrate(&note);
+            } else {
+                self.say_with_ink(&note, Some(0xffe699));
             }
         }
     }

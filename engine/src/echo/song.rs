@@ -2,7 +2,7 @@
 //! (scripts/world/star_echo_song.gd, docs/adr/0038-star-seed.md). Имя одно на всю игру и не помнит ни ростка,
 //! ни озера: оба можно потерять при перестройке двора и смене края.
 
-use crate::{godot::Variant, math::pow, state::State, world::RAINBOW};
+use crate::{godot::Variant, math::pow, state::State, world::RAINBOW, worldgen::Cell};
 use alloc::{string::String, vec::Vec};
 
 /// Цвета лепестков по ступеням мяу-пианино, от «до» до «си» (`Herbarium.ORDER`).
@@ -11,8 +11,11 @@ pub const SCALE: [u8; 7] = [1, 2, 4, 3, 6, 5, 7];
 pub const SEMITONES: [f64; 8] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0];
 /// Слог каждой ступени.
 pub const SYLLABLES: [&str; 7] = ["Лу", "На", "Ми", "Ра", "Мур", "Ля", "Ви"];
-/// Столько имён можно дать кроме имени рощи.
+/// Столько имён можно дать кроме имени рощи, а потом ещё столько — уже в самом новом мире.
 pub const EXTRA: usize = 6;
+const LATE: usize = Shape::ALL.len() - 1 - EXTRA;
+/// Столько островков в новом мире занимает котёнок своими рисунками.
+pub const DRAWINGS: usize = 7;
 /// После скольких имён прилетает Гость: число вместе с рощей.
 const DREAMS: [i64; 3] = [3, 5, 7];
 
@@ -78,6 +81,18 @@ pub struct Word {
     pub notes: Vec<u8>,
 }
 
+/// «Если у тебя дома станет темно — постучи. Теперь отзовусь я!»
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, State)]
+pub enum Promise {
+    /// Вечера в новом мире ещё не было.
+    #[default]
+    Unsaid,
+    /// Котёнок пообещал, а из дома ему ещё не стучали.
+    Given,
+    /// Постучали, и он отозвался.
+    Kept,
+}
+
 /// Всё, чему научили того, кто живёт в озере.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Song {
@@ -93,6 +108,16 @@ pub struct Song {
     pub words: Vec<Word>,
     /// Цвет семечка в новом мире. Ноль — его ещё не сажали.
     pub gift: u8,
+    /// Туда уже летали. В Godot такой дороги нет.
+    pub visited: bool,
+    /// Имена, которые последним местам дали уже там.
+    pub late: Vec<Word>,
+    /// Что там нарисовал котёнок сам, по порядку: угол уголка двора или номер сна ([`crate::cradle::drawing::Drawing::sign`]).
+    pub drawn: Vec<Cell>,
+    /// Сколько там дач у друзей со звёзд.
+    pub homes: u8,
+    /// Что котёнок пообещал там в первый вечер.
+    pub promise: Promise,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -168,7 +193,8 @@ impl Song {
         (song.color, song.beats) = (color as u8, beats as u8);
         (song.awake, song.fallen) = (true, true);
         for word in file.list("words").iter().take(EXTRA) {
-            song.recall(word);
+            let word = Word::read(word);
+            word.map(|word| song.learn(word.shape, word.color, &word.notes));
         }
         // Как в Godot: true, строки и числа с дробной точкой не считаются цветом семечка.
         if let Some(Variant::Int(gift)) = file.get("gift") {
@@ -176,17 +202,25 @@ impl Song {
                 song.plant(mask);
             }
         }
+        song.visited = song.gift != 0 && file.flag("visited", false);
+        for word in file.list("late").iter().take(LATE) {
+            let word = Word::read(word);
+            word.map(|word| song.finish(word.shape, &word.notes));
+        }
+        for sign in file.list("drawn") {
+            if let Variant::Vector2i([x, y]) = *sign {
+                song.draw(Cell { x, y });
+            }
+        }
+        if song.visited {
+            song.homes = u8::try_from(file.int("homes", 0)).unwrap_or(0);
+            song.promise = match file.int("promise", 0) {
+                1 => Promise::Given,
+                2 => Promise::Kept,
+                _ => Promise::Unsaid,
+            };
+        }
         song
-    }
-
-    fn recall(&mut self, word: &Variant) -> Option<()> {
-        let shape = Shape::numbered(word.get("shape")?.as_int()?)?;
-        let color = u8::try_from(word.get("color")?.as_int()?).ok()?;
-        let notes = word.get("notes")?.as_array()?.iter();
-        let notes = notes.map(|note| u8::try_from(note.as_int()?).ok());
-        let notes: Vec<u8> = notes.collect::<Option<_>>()?;
-        self.learn(shape, color, &notes);
-        Some(())
     }
 
     /// Какой сон с Гостем котик уже видел: после трёх имён, пяти или семи.
@@ -225,6 +259,23 @@ impl Song {
         }
         if self.gift != 0 {
             file.set("gift", self.gift);
+        }
+        if self.visited {
+            file.set("visited", true);
+        }
+        if !self.late.is_empty() {
+            let late = self.late.iter().map(Word::save);
+            file.set("late", late.collect::<Variant>());
+        }
+        if !self.drawn.is_empty() {
+            let drawn = self.drawn.iter().map(|&sign| Variant::from(sign));
+            file.set("drawn", drawn.collect::<Variant>());
+        }
+        if self.homes != 0 {
+            file.set("homes", self.homes);
+        }
+        if self.promise != Promise::Unsaid {
+            file.set("promise", self.promise as i64);
         }
         Some(file)
     }
@@ -309,6 +360,61 @@ impl Song {
         self.color != 0 && self.words.len() == EXTRA
     }
 
+    /// Сложить с именами из другого края вселенной (`Universe._merge_song`): где их больше, там и новее. Дела двора
+    /// открывают места всем краям сразу, а семечко не теряется, где бы его ни посадили. Дали имена в двух краях
+    /// разом — в Godot одно из них пропадало, а здесь остаются оба, если не заняли один голос.
+    pub fn absorb(&mut self, other: &Self) {
+        let named = |song: &Self| song.words.len() + usize::from(song.color != 0);
+        let mine = self.clone();
+        let late = match named(other) >= named(self) {
+            true => {
+                self.clone_from(other);
+                &mine
+            }
+            false => other,
+        };
+        self.worked = mine.worked | other.worked;
+        self.fallen = mine.fallen || other.fallen;
+        self.awake = mine.awake || other.awake;
+        self.gift = mine.gift.max(other.gift);
+        self.visited = mine.visited || other.visited;
+        for word in &late.words {
+            self.learn(word.shape, word.color, &word.notes);
+        }
+        for word in mine.late.iter().chain(&other.late) {
+            self.finish(word.shape, &word.notes);
+        }
+        let drawn = mine.drawn.iter().chain(&other.drawn);
+        drawn.for_each(|&sign| self.draw(sign));
+        self.homes = mine.homes.max(other.homes);
+        self.promise = mine.promise.max(other.promise);
+    }
+
+    /// Котёнок нарисовал в новом мире что-то сам. Туда уже летали: рисует он к возвращению гостя.
+    pub fn draw(&mut self, sign: Cell) {
+        if self.visited && self.drawn.len() < DRAWINGS && !self.drawn.contains(&sign) {
+            self.drawn.push(sign);
+        }
+    }
+
+    /// Дать имя одному из последних мест, уже в самом новом мире: голоса тут повторяются, а имя целиком — нет.
+    /// `false` — место или имя заняты.
+    pub fn finish(&mut self, shape: Shape, notes: &[u8]) -> bool {
+        let is_sung = (2..=3).contains(&notes.len()) && notes.iter().all(|n| SCALE.contains(n));
+        let is_grove = shape == Shape::Grove || self.tune(self.color) == notes;
+        let mut named = self.words.iter().chain(&self.late);
+        let is_taken = named.any(|word| word.shape == shape || word.notes == notes);
+        let fits = self.gift != 0 && is_sung && !is_grove && !is_taken;
+        if fits {
+            self.late.push(Word {
+                shape,
+                color: notes[0],
+                notes: notes.to_vec(),
+            });
+        }
+        fits
+    }
+
     /// Посадить в новом мире семечко этого цвета. Оно одно на всю игру.
     pub fn plant(&mut self, color: u8) -> bool {
         let fits = self.gift == 0 && self.is_whole() && self.shape_of(color).is_some();
@@ -320,6 +426,16 @@ impl Song {
 }
 
 impl Word {
+    fn read(file: &Variant) -> Option<Self> {
+        let notes = file.get("notes")?.as_array()?.iter();
+        let notes = notes.map(|note| u8::try_from(note.as_int()?).ok());
+        Some(Self {
+            shape: Shape::numbered(file.get("shape")?.as_int()?)?,
+            color: u8::try_from(file.get("color")?.as_int()?).ok()?,
+            notes: notes.collect::<Option<_>>()?,
+        })
+    }
+
     fn save(&self) -> Variant {
         let mut file = Variant::Nil;
         file.set("shape", self.shape as i64);
@@ -420,6 +536,53 @@ mod tests {
         assert!(Song::read(None, true).awake);
         assert_eq!(Song::read(None, true).save(0, true), None);
         assert!(Song::read(None, true).save(0, false).is_some());
+    }
+
+    #[test]
+    fn names_given_in_two_lands_at_once_are_both_kept() {
+        let mut home = grove();
+        let mut snow = grove();
+        assert!(home.learn(Shape::Lake, 2, &[2, 1]));
+        assert!(snow.learn(Shape::Mill, 3, &[3, 1]));
+        let mut all = Song::default();
+        all.absorb(&home);
+        all.absorb(&snow);
+        for land in [&mut home, &mut snow] {
+            land.absorb(&all);
+            assert_eq!(*land, all);
+            assert_eq!(land.shape_of(2), Some(Shape::Lake));
+            assert_eq!(land.shape_of(3), Some(Shape::Mill));
+        }
+        // Один голос на двоих: имя даст тот, кто был раньше на слуху, а место останется открытым.
+        let mut hell = grove();
+        assert!(hell.learn(Shape::Market, 2, &[2, 1]));
+        all.absorb(&hell);
+        assert_eq!(all.shape_of(2), Some(Shape::Lake));
+        assert_eq!(all.words.len(), 2);
+    }
+
+    /// Двум последним местам имена дают уже в новом мире. Летят они вместе с остальными и складываются так же.
+    #[test]
+    fn the_last_places_are_named_after_the_seed() {
+        let mut song = grove();
+        for (shape, color) in Shape::ALL[1..].iter().zip([2, 3, 4, 5, 6, 7]) {
+            assert!(song.learn(*shape, color, &[color, 1, color]));
+        }
+        let [beacon, mill] = [Shape::Beacon, Shape::Mill];
+        assert!(!song.finish(beacon, &[5, 5]), "сперва семечко");
+        assert!(song.plant(4));
+        assert!(!song.finish(Shape::Lake, &[5, 5]), "озеро уже названо");
+        assert!(!song.finish(beacon, &[2, 1, 2]) && !song.finish(beacon, &[1, 1]));
+        assert!(!song.finish(beacon, &[5]) && !song.finish(beacon, &[5, 9]));
+        assert!(song.finish(beacon, &[5, 5]) && !song.finish(beacon, &[6, 6]));
+        let mut other = song.clone();
+        other.late.clear();
+        assert!(!song.finish(mill, &[5, 5]) && other.finish(mill, &[7, 5]));
+        song.absorb(&other);
+        assert_eq!(song.late.len(), 2);
+        assert!(song.is_whole() && song.words.len() == EXTRA);
+        let file = song.save(0, false).unwrap();
+        assert_eq!(Song::read(Some(&file), false), song);
     }
 
     #[test]

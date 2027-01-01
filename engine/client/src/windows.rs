@@ -1,8 +1,12 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod clipboard;
+mod console;
 mod files;
+mod narrator;
 mod pads;
 mod speakers;
+mod startup;
+mod tray;
 pub mod web;
 
 use super::{App, Client, Size, View};
@@ -11,9 +15,12 @@ use crate::desktop::{
     renew::{self, News, Place},
     Requests,
 };
+pub use console::show_server;
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
+pub use startup::at_boot;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
+pub use tray::{hang, Tray};
 
 type Handle = *mut c_void;
 type WindowProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;
@@ -151,6 +158,7 @@ const WM_SETFOCUS: u32 = 7;
 const WM_KILLFOCUS: u32 = 8;
 const WM_PAINT: u32 = 15;
 const WM_CLOSE: u32 = 16;
+const WM_GETMINMAXINFO: u32 = 0x24;
 const WM_KEYDOWN: u32 = 0x100;
 const WM_KEYUP: u32 = 0x101;
 const WM_CHAR: u32 = 0x102;
@@ -168,6 +176,7 @@ const WM_DROPFILES: u32 = 0x233;
 const FOCUS_CHANGED: u32 = 0x8001;
 const CAPTURE_LOST: u32 = 0x8002;
 const CLOSE_REQUESTED: u32 = 0x8003;
+const OVERLAPPED: u32 = 0x00cf0000;
 
 // Процедура окна может вызываться также при перемещении и растягивании окна.
 // Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
@@ -206,6 +215,17 @@ unsafe fn client_size(window: Handle) -> Rect {
     let mut r = Rect::default();
     GetClientRect(window, &mut r);
     r
+}
+
+/// Размер окна вместе с рамкой и заголовком, если внутри нужно столько точек.
+fn window_size((wide, tall): (i32, i32)) -> Option<(i32, i32)> {
+    let mut r = Rect {
+        right: wide,
+        bottom: tall,
+        ..Rect::default()
+    };
+    let is_known = unsafe { AdjustWindowRect(&mut r, OVERLAPPED, 0) } != 0;
+    is_known.then_some((r.right - r.left, r.bottom - r.top))
 }
 
 /// Где в окне нарисован кадр.
@@ -277,6 +297,14 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
         WM_CAPTURECHANGED => {
             PostMessageW(window, CAPTURE_LOST, 0, 0);
         }
+        // Меньше обычного кадра окно не бывает: меню обрезалось бы по краям.
+        WM_GETMINMAXINFO => {
+            if let Some(least) = window_size((WIDTH as i32, HEIGHT as i32)) {
+                // MINMAXINFO — пять точек, четвёртая из них — наименьший размер окна.
+                let limits = lp as *mut [[i32; 2]; 5];
+                (*limits)[3] = [least.0, least.1];
+            }
+        }
         _ => return DefWindowProcW(window, msg, wp, lp),
     }
     0
@@ -287,6 +315,8 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
     let mut pads = Pads::new();
     let mut requests = Requests::default();
     let mut package = None;
+    // Голос заводим, когда попросят читать в первый раз.
+    let mut voice = None;
     let mut hidden = false;
     // Слушается игрока только окно впереди.
     let mut focused = client.last.is_some();
@@ -338,6 +368,12 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                 let r = client_size(msg.window);
                 draw(client, (r.right, r.bottom));
                 InvalidateRect(msg.window, null_mut(), 0);
+                while let Some(order) = client.app.asks_voice() {
+                    voice.get_or_insert_with(narrator::start).obey(order);
+                }
+                if let Some(voice) = &voice {
+                    client.app.hear_voice(voice.report());
+                }
                 if client.app.asks_quit() {
                     PostMessageW(window, WM_CLOSE, 0, 0);
                 }
@@ -381,6 +417,14 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                         News::Arrived(bytes) => client.app.package_arrived(bytes),
                         News::Ready(done) => client.app.package_ready(done),
                     }
+                }
+                if let Some(raise) = client.app.asks_server() {
+                    let raised = desktop::door::open(place, &raise);
+                    client.app.server_raised(raised.is_ok());
+                }
+                if let Some(on) = client.app.asks_at_boot() {
+                    let done = desktop::door::at_boot(place, on);
+                    client.app.at_boot_set(done.is_ok());
                 }
                 if client.app.asks_restart() && desktop::restart(client, place) {
                     PostMessageW(window, WM_CLOSE, 0, 0);
@@ -544,6 +588,13 @@ pub fn system_language() -> Option<String> {
     String::from_utf16(&name[..len]).ok()
 }
 
+/// Где игра держит своё.
+pub fn own_folder() -> io::Result<PathBuf> {
+    let root = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
+    Ok(PathBuf::from(root).join("MurGlitchEpisode"))
+}
+
 /// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.
 pub fn run(
     file: Option<PathBuf>,
@@ -552,11 +603,10 @@ pub fn run(
     minutes: Option<i32>,
     less_glitch: bool,
 ) -> io::Result<()> {
-    let root = std::env::var_os("LOCALAPPDATA")
-        .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let folder = PathBuf::from(root).join("MurGlitchEpisode");
+    let folder = own_folder()?;
     mur_episode::watch_crashes(&folder);
-    let mut app = App::game(&folder)?.with_device(device);
+    let app = App::game(&folder)?.with_device(device).with_fence();
+    let mut app = app.with_server(mur_glitch_net::SERVER);
     app.set_zone(zone());
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
@@ -601,20 +651,15 @@ pub fn window(client: &mut Client, hidden: bool, place: Option<&Place>) -> io::R
             menu: null_mut(),
             name: class.as_ptr(),
         };
-        const OVERLAPPED: u32 = 0x00cf0000;
         let size = View::fit(
             (GetSystemMetrics(0) - 32).clamp(WIDTH as i32, 2 * WIDTH as i32),
             (GetSystemMetrics(1) - 100).clamp(HEIGHT as i32, 2 * HEIGHT as i32),
             (WIDTH, HEIGHT),
         );
-        let mut r = Rect {
-            right: size.w,
-            bottom: size.h,
-            ..Rect::default()
-        };
-        if RegisterClassW(&wc) == 0 || AdjustWindowRect(&mut r, OVERLAPPED, 0) == 0 {
+        let size = window_size((size.w, size.h)).filter(|_| RegisterClassW(&wc) != 0);
+        let Some((wide_outside, tall_outside)) = size else {
             return Err(io::Error::last_os_error());
-        }
+        };
         let window = CreateWindowExW(
             0,
             class.as_ptr(),
@@ -622,8 +667,8 @@ pub fn window(client: &mut Client, hidden: bool, place: Option<&Place>) -> io::R
             OVERLAPPED,
             i32::MIN,
             0,
-            r.right - r.left,
-            r.bottom - r.top,
+            wide_outside,
+            tall_outside,
             null_mut(),
             null_mut(),
             instance,

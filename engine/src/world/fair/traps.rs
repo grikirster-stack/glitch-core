@@ -13,7 +13,7 @@ use crate::{
     fair::{Id, RaidMode, MOST_YARDS, NICK},
     godot::{Dictionary, Variant},
     state::State,
-    world::STEP,
+    world::{guests::moving::change, STEP},
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -98,6 +98,13 @@ impl Traps {
         {
             Some((_, _, at)) => *at = now,
             None => self.seen.push((sensor, uid, now)),
+        }
+    }
+
+    /// Кого ловушка поймала под номером `from`, тот теперь `to`.
+    pub(super) fn make_over(&mut self, from: i64, to: i64) {
+        for (uid, _) in &mut self.trapped {
+            change(uid, from, to);
         }
     }
 

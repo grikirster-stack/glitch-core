@@ -203,12 +203,14 @@ impl Scene {
                     "ПКМ — посадить семечко (трава, земля; пальма — песок)"
                 });
             }
-            if let Some(words) = self.thread_hint() {
+            if let Some(words) = self.thread_hint().filter(|_| !self.lacks_petals()) {
                 return hint(&words);
             }
         }
         let talk = self.talk_words().or_else(|| self.aerial_words());
+        let talk = talk.or_else(|| self.post_words());
         let talk = talk.or_else(|| self.pal_words());
+        let talk = talk.or_else(|| self.host_words());
         let talk = talk.or_else(|| self.treat_words());
         let lines = match (talk, self.subject()) {
             (Some(words), _) => Some(vec![words]),
@@ -247,7 +249,7 @@ impl Scene {
                 if let Some(words) = self.flask_words().or_else(potion) {
                     return hint(&words);
                 }
-                if let Some(words) = self.thread_hint() {
+                if let Some(words) = self.thread_hint().filter(|_| !self.lacks_petals()) {
                     return hint(&words);
                 }
                 // На стук уже ответили, а земля светится до рассвета там, где котик живёт: о ней — после дел.
@@ -257,6 +259,7 @@ impl Scene {
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
                 let words = tired.or_else(|| self.ride_words(false));
                 let words = words.and_then(hint).or_else(advice);
+                let words = words.or_else(|| hint(&self.thread_hint()?));
                 // Гость ходит хвостиком весь день, и буква E стоит у его лапок: плашка о нём — когда больше не о чем.
                 words.or_else(|| Some((vec![self.guest_words()?], true)))
             }
@@ -409,6 +412,10 @@ impl Scene {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let status = words::status(&self.world, building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
+        // Семёрка отвечает: новый сигнал подождёт, и забирать ядро незачем.
+        if building.kind == Machine::RainbowCore && self.world.rainbow.concert.is_some() {
+            return status.map(|words| vec![words]);
+        }
         if self.by_touch()
             && target.is_some_and(|t| t.deed == Deed::Launch)
             && self.world.rainbow.hold.is_none()
@@ -560,6 +567,7 @@ impl Scene {
         let [plate, raid] = [self.plate(), self.raid_plate()].map(|plate| Some(plate?.0));
         panels.extend(self.card_area().into_iter().chain(gifts));
         panels.extend(plate.into_iter().chain(raid));
+        panels.extend(self.heading_area());
         let (left, low, side) = self.slot(0);
         panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
         for (up, line) in (1..).zip(&self.lines.lines) {
@@ -643,6 +651,17 @@ impl Scene {
         }
         for event in &world.paws.events {
             let words = match *event {
+                paws::Event::Refused {
+                    cell: (x, y),
+                    why: paws::Refusal::Pond,
+                } => {
+                    add(world.foreign_pond_words(Cell { x, y }));
+                    None
+                }
+                paws::Event::Refused {
+                    why: paws::Refusal::Guarded,
+                    ..
+                } if world.is_cradle() => Some(words::KEPT),
                 paws::Event::Refused { why, .. } => {
                     let has_flask = world.bag.selected_stack().item == Item::FLASK;
                     Some(if has_flask {
@@ -719,6 +738,8 @@ impl Scene {
             self.draw_liana_key(canvas);
         }
         self.draw_way(canvas);
+        // Раньше плашек: тень под словами их не гасит.
+        self.draw_heading(canvas);
         self.draw_life(canvas);
         self.draw_gifts(canvas);
         self.draw_day(canvas);
@@ -804,6 +825,7 @@ impl Scene {
         }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
+            Deed::Launch => self.world.core_waits(),
             // О гондоле, дверце котолёта, вещах в комнате и лапе из озера говорит плашка.
             Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) | Deed::Paw => false,
             _ => true,
@@ -813,9 +835,13 @@ impl Scene {
         let place = if target.deed == Deed::Neighbour {
             let x = (self.world.neighbour.pos.x() - f64::from(half)).round() as i32;
             self.key_place((x + half, (y + 1) * SIZE))
+        } else if let Some(at) = self.clues_aimed() {
+            self.key_place((at.x as i32, at.y as i32))
         } else if let Some(at) = self
             .radist_aimed()
+            .or_else(|| self.postman_aimed())
             .or_else(|| self.pal_aimed())
+            .or_else(|| self.host_aimed())
             .or_else(|| self.guest_aimed())
         {
             self.key_place((at.x as i32, (y + 1) * SIZE))
@@ -864,12 +890,19 @@ impl Scene {
         let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
+        // За тёплой стенкой стучат, и на ней проступают круги: рамка с буквой заслонила бы самое главное.
+        if deed == Deed::Knock && self.world.is_story() && self.world.knock.is_shown() {
+            return;
+        }
         let walks = matches!(
             deed,
             Deed::Talk
                 | Deed::Neighbour
                 | Deed::Aerial
+                | Deed::Post
+                | Deed::Clues
                 | Deed::Pal
+                | Deed::Host
                 | Deed::Guest
                 | Deed::Ball
                 | Deed::Giant

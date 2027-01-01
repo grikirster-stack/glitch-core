@@ -1,7 +1,11 @@
 //! Письма и дневник там, где их читают (scripts/world/letter_marks.gd): конверты над терминалами
 //! края, чьё письмо ещё не сложено, и листок над тем, который котик только что прочёл. Рисунок
 //! конверта и слова листков — engine/src/letters.rs.
-use super::{now::Area, Scene, STEP};
+use super::{
+    aloud::{seat_tone, TWIN},
+    now::Area,
+    Scene, STEP,
+};
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
     body::center,
@@ -27,8 +31,15 @@ const NARROW: usize = 18;
 /// Рваный край: ширина зубчика, высота и шаг.
 const TOOTH: (i32, i32) = (3, 2);
 const TEETH: i32 = 6;
+/// Голос читает листок дольше, чем глаза, но если он застрял, листок не висит дольше стольких секунд.
+const HELD: f64 = 60.;
 /// Конверт не выходит за клетку терминала дальше.
 const REACH: f32 = 42.;
+/// Табличка запаса пруда задевает конверт, если до её верха меньше стольких точек вбок и по высоте. Над ней он и прыгает.
+const PLATE: (f64, f64) = (34., 16.);
+const OVER: f64 = 2.;
+/// Играют и те, кто ещё не читает. Подсказка одна на мир, вместе с первой же страницей.
+const LISTEN: &str = "Хочешь послушать? Пауза → «Настройки» → «Вслух»";
 
 const EDGE: u32 = 0x4a3524;
 const TITLE: u32 = 0xa05a2c;
@@ -44,6 +55,8 @@ pub(super) struct Paper {
     at: Vec2,
     left: f64,
     age: f64,
+    /// Тон того, кто его написал.
+    tone: i8,
 }
 
 /// Листок, разложенный по кадру.
@@ -55,7 +68,7 @@ struct Place {
 }
 
 impl Paper {
-    fn new(sheets: Vec<Sheet>, at: Vec2) -> Option<Self> {
+    fn new(sheets: Vec<Sheet>, at: Vec2, tone: i8) -> Option<Self> {
         let mut rest = sheets.into_iter();
         let sheet = rest.next()?;
         Some(Self {
@@ -64,12 +77,13 @@ impl Paper {
             rest,
             at,
             age: 0.,
+            tone,
         })
     }
 
     /// Дочитали: на том же месте следующий.
     fn turn(self) -> Option<Self> {
-        Self::new(self.rest.collect(), self.at)
+        Self::new(self.rest.collect(), self.at, self.tone)
     }
 }
 
@@ -84,11 +98,25 @@ impl Scene {
         for terminal in terminals.filter(|t| is_everywhere || diary == Some(t.cell)) {
             let at = center((terminal.cell.x, terminal.cell.y));
             if frame.grow(REACH).contains(at.x, at.y) {
-                sketch.move_to(at);
+                sketch.move_to(at.offset(0., -self.envelope_lift(at)));
                 letters::envelope(sketch, world.clock.seconds);
             }
         }
+        self.draw_mail(sketch, frame);
+        self.draw_addressee(sketch, frame);
         sketch.move_to(Vec2::default());
+    }
+
+    /// На сколько поднять конверт над этим терминалом: в лагере рядом пруд, и «3/3» на его табличке видно под конвертом.
+    fn envelope_lift(&self, terminal: Vec2) -> f64 {
+        let low = terminal.y() - letters::LIFT;
+        let plates = self.world.critters.labels.iter().map(|label| label.at);
+        let beside = plates.filter(|plate| {
+            let (right, down) = (plate.x() - terminal.x(), plate.y() - low);
+            right.abs() < PLATE.0 && down.abs() < PLATE.1
+        });
+        let lifts = beside.map(|plate| low - plate.y() + OVER);
+        lifts.fold(0., f64::max)
     }
 
     /// Прочитали терминал — листок. Пока открыто окно, он ждёт, а ушли от него — остальное в
@@ -104,7 +132,14 @@ impl Scene {
                 sheet.title = self.lang.shown(&sheet.title).into_owned();
             }
             let at = letters::above(center((cell.x, cell.y)));
-            self.paper = Paper::new(sheets, at);
+            let tone = match page {
+                Page::Letter { land, .. } => seat_tone(land.into()),
+                Page::Chapter(_) => 0,
+            };
+            self.paper = Paper::new(sheets, at, tone);
+            if diary.pages().count() == 1 && !self.reads_aloud {
+                self.say(LISTEN);
+            }
         }
         let Some(mut paper) = self.paper.take() else {
             return;
@@ -112,8 +147,13 @@ impl Scene {
         if !self.has_window() {
             paper.left -= STEP;
             paper.age += STEP;
+            if self.aloud.holds_paper && paper.age < HELD {
+                paper.left = paper.left.max(FADE);
+            }
         }
-        if paper.at.distance_to(self.world.hero.position) > FAR {
+        // Кому читают вслух, тот слушает и на ходу.
+        let is_left = paper.at.distance_to(self.world.hero.position) > FAR;
+        if is_left && !self.aloud.is_on {
             paper.rest = Vec::new().into_iter();
             paper.left = paper.left.min(FADE);
         }
@@ -122,6 +162,26 @@ impl Scene {
         } else {
             paper.turn()
         };
+    }
+
+    /// Что на листке, для чтения вслух: слова, тон автора и сколько секунд он висит.
+    pub(super) fn paper_words(&self) -> Option<(String, i8, f64)> {
+        let paper = self.paper.as_ref().filter(|paper| paper.age > 0.)?;
+        let Sheet {
+            title,
+            text,
+            is_twin,
+        } = &paper.sheet;
+        // «Письмо из края «Снег» · 1/3»: счёт кусочков голосу ни к чему.
+        let title = title.split(" · ").next().unwrap_or_default();
+        let words = [title, &self.labels().line(text)].join(" · ");
+        Some((words, if *is_twin { TWIN } else { paper.tone }, paper.age))
+    }
+
+    /// Где висит листок. `None` — читать нечего, или его закрыло окно.
+    pub(super) fn paper_area(&self) -> Option<Area> {
+        let paper = self.paper.as_ref().filter(|_| !self.has_window())?;
+        Some(self.place_paper(paper).area)
     }
 
     /// Листок встаёт над своим терминалом мимо полосок котика, миникарты и кнопок, а мышкой — и
@@ -229,10 +289,12 @@ pub(super) mod tests {
         },
         *,
     };
-    use crate::Action;
+    use crate::{scene::Trip, screen::Device, worlds, Action};
     use mur_glitch_core::{
         body::cell_of,
+        canvas::Draw,
         terrain::Biome,
+        world::{GameWorld, KnockStage},
         worldgen::{Cell, Terminal},
     };
 
@@ -246,7 +308,7 @@ pub(super) mod tests {
         cell
     }
 
-    fn read(scene: &mut Scene) {
+    pub(in crate::scene) fn read(scene: &mut Scene) {
         for _ in 0..138 {
             scene.step(|action| action == Action::Use, Press::default());
         }
@@ -308,7 +370,7 @@ pub(super) mod tests {
             let away = (-6..=6).flat_map(|x| (-4..=2).map(move |y| (x * 40, y * 30)));
             for ((right, down), sheet) in away.zip(sheets.iter().cycle()) {
                 let at = hero.offset(right.into(), down.into());
-                let paper = Paper::new(vec![sheet.clone()], at).unwrap();
+                let paper = Paper::new(vec![sheet.clone()], at, 0).unwrap();
                 let Place { area, big, rows } = scene.place_paper(&paper);
                 let shape = scene.shape;
                 let [west, north, east, _] = shape.insets;
@@ -344,5 +406,71 @@ pub(super) mod tests {
         assert_eq!(with, without + 13);
         scene.world.land.terminals[0].cell.x += 60;
         assert!(drawn(&mut scene, &[Biome::Meadow, Biome::Snow]) < with);
+    }
+
+    /// Второй терминал лагеря стоит у самого пруда: конверт прыгает над табличкой «3/3», и сколько там рыбок, видно.
+    #[test]
+    fn an_envelope_hops_over_the_plate_of_the_pond() {
+        for seed in [31337, 7, 99] {
+            let mut trip = Trip::new(&format!("letters-pond-{seed}"), Device::Touch);
+            let player = worlds::player(&trip.app.profile, Device::Touch);
+            let mut world = GameWorld::new(seed, Biome::Meadow, player);
+            world.knock.stage = KnockStage::Called;
+            let desk = world.diary_terminal().expect("дневник ждёт");
+            world.hero.teleport(center((desk.x, desk.y)));
+            trip.app.start_world(world, None);
+            trip.app.key(Action::Use, true);
+            trip.live(3.);
+            trip.app.key(Action::Use, false);
+
+            let scene = trip.scene();
+            let plates = scene.world.critters.labels.iter().map(|label| label.at);
+            let plates: Vec<Vec2> = plates.collect();
+            let terminals = scene.world.land.terminals.iter();
+            let terminals = terminals.map(|it| center((it.cell.x, it.cell.y)));
+            let beside = terminals.filter_map(|at| {
+                let near = |plate: &&Vec2| plate.distance_to(at) < 40.;
+                Some((at, plates.iter().find(near)?.y()))
+            });
+            let beside: Vec<_> = beside.collect();
+            assert_eq!(beside.len(), 1, "{seed}: у пруда один терминал");
+            let (at, plate) = beside[0];
+            let mut sketch = canvas::Canvas::default();
+            for tenth in 0..30 {
+                scene.world.clock.seconds = f64::from(tenth) * 0.1;
+                scene.draw_letters(&mut sketch, Rect::new(at.x - 1., at.y - 1., 2., 2.));
+            }
+            let bottoms = sketch.list.iter().map(|draw| draw.bounds());
+            let bottoms = bottoms.filter(|place| (place.x - at.x).abs() < 16.);
+            let bottom = bottoms.map(|place| place.bottom()).fold(0., f32::max);
+            let gap = plate - f64::from(bottom);
+            assert!((0.5..3.).contains(&gap), "{seed}: {gap}");
+        }
+    }
+
+    /// У почты Снега конверт прыгает рядом с облачком Ивы: буквы ложатся поверх него.
+    #[test]
+    fn an_envelope_hides_no_words() {
+        let mut trip = Trip::new("letters-words", Device::Touch);
+        let player = worlds::player(&trip.app.profile, Device::Touch);
+        let mut world = GameWorld::new(31337, Biome::Snow, player);
+        world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+        world.step();
+        let stove = world.post.site.expect("почта стоит").stove();
+        world.hero.teleport(stove.offset(-40., -1.));
+        trip.app.start_world(world, None);
+        trip.live(0.7);
+        let scene = trip.scene();
+        let frame = scene.frame();
+        let first = |draw: &dyn Fn(&mut canvas::Canvas)| {
+            let mut sketch = canvas::Canvas::default();
+            draw(&mut sketch);
+            sketch.list.swap_remove(0)
+        };
+        let envelope = first(&|sketch| scene.draw_letters(sketch, frame));
+        let bubble = first(&|sketch| scene.draw_post_speech(sketch, frame));
+        let place = |draw: Draw| scene.sketch.list.iter().position(|it| *it == draw);
+        let [envelope, bubble] = [envelope, bubble].map(|draw| place(draw).unwrap());
+        assert!(envelope < bubble, "{envelope} и {bubble}");
     }
 }

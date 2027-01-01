@@ -145,10 +145,14 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         letter,
         at,
         make,
+        // Вещь в лапу карточка кладёт только в этой версии.
+        paw: _,
         send,
         aim,
         desk,
         scheme,
+        // В Godot карточка лишнего не называла.
+        spare: _,
     } = card;
     let detail = if whose.as_str() == Some("котолёт") {
         detail
@@ -157,7 +161,7 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
     };
     let at = at.unwrap_or(Vec2::new(-1.0, -1.0));
     // Конверт в игре — свой номер картинки (`HUD.ICON_LETTER`).
-    let icon = if letter { -2 } else { i64::from(icon.0) };
+    let icon = if letter.is_some() { -2 } else { i64::from(icon.0) };
     vec![
         Variant::String(text),
         have.into(),
@@ -340,7 +344,6 @@ pub fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
                 drop,
                 bag,
                 bag_owner: None,
-                kept_for: 0,
             });
         }
         "day" => world.clock.day = int(1),

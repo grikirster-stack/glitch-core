@@ -117,26 +117,24 @@ fn a_world_on_the_network_is_not_an_invitation_until_the_reply_matches() {
     assert_eq!(Card::online(&found, Lang::default()).2, None);
     found.about.as_mut().unwrap().players = 0;
     assert_eq!(Card::online(&found, Lang::default()).2, Some(found.at));
+    // С другой версией внутрь не пустят, но сервер узнает по стуку, что игры обновились.
     found.is_same = false;
-    assert!(Card::online(&found, Lang::default())
-        .0
-        .contains("другая версия"));
-    assert!(Card::online(&found, Lang::default()).2.is_none());
-    found.about = None;
-    assert!(Card::online(&found, Lang::default()).2.is_none());
+    for about in [found.about.clone(), None] {
+        found.about = about;
+        let (words, _, at) = Card::online(&found, Lang::default());
+        assert!(words.contains("другая версия"));
+        assert_eq!(at, Some(found.at));
+    }
 }
 
-#[test]
-fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
-    let ether = Ether::new(Air::default());
-    let at = Ether::address(1);
-    let mut host = Host::serve(ether.wire(1), "Мурград", 8);
+/// Страница с одной открыткой, и та спрашивает мир по этому адресу.
+fn asking(ether: &Ether, at: SocketAddr) -> Lobby {
     let mut card = Card::from_print(&PRINTS[0]);
     card.route = Route::Listed {
         place: Place::At(at),
         probe: Some(Probe::new(ether.wire(2), Place::At(at))),
     };
-    let mut lobby = Lobby {
+    Lobby {
         knows_rules: true,
         worlds: Some(Worlds {
             cards: vec![card],
@@ -147,7 +145,49 @@ fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
             selected: None,
         }),
         ..Lobby::default()
-    };
+    }
+}
+
+/// Войти нельзя, но стук слышен: по нему сервер и узнаёт, что игры обновились.
+#[test]
+fn a_server_of_another_version_hears_the_knock_and_the_player_learns_what_to_do() {
+    let ether = Ether::new(Air::default());
+    let at = Ether::address(1);
+    let mut server = ether.wire(1);
+    let mut lobby = asking(&ether, at);
+    lobby.advance(17);
+    let (from, ask) = server.receive().unwrap();
+    assert_eq!(ask, b"MG\0");
+    // Рассказ о мире другая сборка не поймёт, а номер — да.
+    server.send(from, b"MG\x01\x07\0\0\0");
+    lobby.advance(17);
+    let plea = Some(Plea::Knock(Place::At(at), 0));
+    assert_eq!(lobby.press(Spot::Card(0)), plea);
+    let me = Trip::new("another-build", Device::Keys).app.me();
+    lobby.knock_over(ether.wire(3), at, 0, me);
+    lobby.advance(17);
+    let (from, knock) = server.receive().unwrap();
+    assert!(knock.starts_with(b"MG\x02"));
+    // «Версии разные» — с номером встречи из стука.
+    let refusal = [b"MG\x03", &knock[3..7], &[0]].concat();
+    server.send(from, &refusal);
+    lobby.advance(17);
+    assert!(lobby.road.is_none());
+    assert!(
+        lobby.told.contains("сервер обновится сам"),
+        "{}",
+        lobby.told
+    );
+    // И сама игра спросит, не вышла ли новая.
+    assert!(lobby.is_misfit);
+}
+
+#[test]
+fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
+    let ether = Ether::new(Air::default());
+    let at = Ether::address(1);
+    let mut host = Host::serve(ether.wire(1), "Мурград", 8);
+    let mut lobby = asking(&ether, at);
     assert_eq!(lobby.press(Spot::Card(0)), None);
     lobby.advance(17);
     host.step(Input::default(), Vec::new(), 0);
@@ -198,7 +238,7 @@ fn cards_follow_the_rules_fit_the_screen_and_give_back_the_lobby() {
     lobby.draw(&mut Canvas::new(&mut dots, (640, 360)), false, None, false);
     // Жёлтая нитка-солнце на первой открытке, ряд 1, столбец 25.
     assert_eq!(
-        dots[(60 + 5 + 3) * 640 + 38 + 7 + 25 * 3] & 0xffffff,
+        dots[(66 + 5 + 3) * 640 + 38 + 7 + 25 * 3] & 0xffffff,
         0xf2d03b
     );
     assert_eq!(lobby.press(Spot::Back), None);
@@ -364,6 +404,7 @@ fn a_list_postcard_accepts_only_fourteen_rows_of_palette_dots() {
     card.draw(
         &mut Canvas::new(&mut pixels, (640, 360)),
         (38, 60, 564, 52),
+        &Pass::default(),
         false,
         false,
     );
@@ -418,6 +459,76 @@ fn the_postcard_page_translates_status_but_leaves_names_alone() {
             assert!(text::width(lang.text(key), 1) < wide - 6, "{code}: {key}");
         }
     }
+}
+
+/// Где котик был, на карточке штемпель, а помог соседу — на нём звёздочка. Слова до штемпеля не доходят ни на одном
+/// языке, и строка паспорта помещается над карточками.
+#[test]
+fn a_visited_world_has_a_stamp_on_its_card() {
+    let day = 1_798_502_400; // 29 декабря, полночь по Гринвичу.
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    let draw = |lobby: &Lobby, code: &str| {
+        let mut dots = vec![0; 640 * 360];
+        let mut canvas = Canvas::new(&mut dots, (640, 360));
+        canvas.lang = Lang::from_code(code);
+        let words = text::shown(|| lobby.draw(&mut canvas, false, None, false));
+        (dots, words)
+    };
+    let (empty, words) = draw(&lobby, "ru");
+    assert!(words.iter().any(|line| line.starts_with("Паспорт пуст")));
+
+    lobby.pass.zone = -3600;
+    let passport = &mut lobby.pass.passport;
+    assert!(passport.stamp("murgrad", day) && passport.stamp("kosmosklon", day));
+    assert!(passport.help("kosmosklon", day));
+    let (stamped, words) = draw(&lobby, "ru");
+    let line = "Паспорт: штампов 2 из 4. Облети все миры!";
+    assert!(words.iter().any(|known| known == line), "{words:?}");
+    // День на штемпеле — по часам устройства: к западу от Гринвича ещё двадцать восьмое.
+    let letters: String = words
+        .iter()
+        .filter(|word| word.len() == 1)
+        .cloned()
+        .collect();
+    assert_eq!(letters, "28.1228.12");
+    let changed = |row: i32| {
+        let (left, top) = (602 - stamp::WIDE, 66 + row * 55);
+        let dots = (top..top + 52).flat_map(|y| (left..602).map(move |x| (y * 640 + x) as usize));
+        dots.filter(|&i| empty[i] != stamped[i]).count()
+    };
+    assert!(changed(0) > 800 && changed(1) > changed(0));
+    assert_eq!([2, 3].map(changed), [0, 0], "там котик ещё не был");
+    for code in crate::title::languages::LANGUAGES {
+        let (_, words) = draw(&lobby, code);
+        let line = words
+            .iter()
+            .find(|line| line.contains('2') && line.contains('4'));
+        let line = line.unwrap_or_else(|| panic!("{code}: {words:?}"));
+        assert!(!crate::title::languages::russian(line), "{code}: {line}");
+        assert!(text::width(line, 1) <= 636, "{code}: {line}");
+    }
+}
+
+/// Штампы собирают по тем мирам, что видно в меню: наши четыре, новые из файла канала или список взрослого.
+#[test]
+fn the_passport_counts_the_worlds_of_the_menu() {
+    let folder = std::env::temp_dir().join(format!("mur-stamps-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let ids = |folder: &Path| our_worlds(folder).into_iter().map(|(id, _)| id);
+    let ours = ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"];
+    assert!(ids(&folder).eq(ours));
+    let nova = r#"[{"id": "nova", "title": "Нова", "addr": "127.0.0.1:7"}]"#;
+    let news = Variant::from_json(nova).unwrap();
+    remember(&folder, news.as_array().unwrap()).unwrap();
+    assert!(ids(&folder).eq(ours.into_iter().chain(["nova"])));
+    let own = format!(r#"{{"format": "{FORMAT}", "worlds": {nova}}}"#);
+    fs::write(folder.join(LIST), own).unwrap();
+    assert_eq!(our_worlds(&folder), [("nova".into(), "Нова".into())]);
+    fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

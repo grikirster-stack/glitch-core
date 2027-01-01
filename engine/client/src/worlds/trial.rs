@@ -10,14 +10,14 @@ use std::{
     time::SystemTime,
 };
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct MapFile {
     path: PathBuf,
     bytes: Vec<u8>,
     stamp: Option<Stamp>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Stamp {
     len: u64,
     modified: SystemTime,

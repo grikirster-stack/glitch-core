@@ -115,7 +115,7 @@ impl App {
         self.zone = seconds;
     }
 
-    pub(super) fn today(&self) -> Date {
+    pub(crate) fn today(&self) -> Date {
         Date::of_clock(worlds::unix_now() + self.zone)
     }
 
@@ -151,10 +151,18 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::text;
+    use crate::{
+        scene::Trip,
+        text,
+        title::languages::{drawn, russian, LANGUAGES},
+        Device,
+    };
     use mur_glitch_core::{
+        daily::{Goal, TASKS},
+        math::Vec2,
         skills::Skills,
-        world::{save::encode, Player},
+        world::{save::encode, Input, Player},
+        worldgen::{house::Kind, Lot},
     };
     use std::fs;
 
@@ -173,6 +181,146 @@ mod tests {
             .into_iter()
             .map(|(line, _)| line)
             .collect()
+    }
+
+    /// По дню на каждое задание. Тени ходят ночью, к ним — и час.
+    const DAYS: [(i64, f64); 12] = [
+        (20261215, 0.8),
+        (20261216, 0.3),
+        (20261217, 0.3),
+        (20261218, 0.3),
+        (20261230, 0.3),
+        (20261220, 0.8),
+        (20261221, 0.3),
+        (20261222, 0.3),
+        (20261223, 0.3),
+        (20261224, 0.3),
+        (20261225, 0.3),
+        (20270102, 0.3),
+    ];
+
+    /// Мир дня с первой же секунды говорит о своём задании, и на любом языке. Днём о ночном — чего ждать.
+    #[test]
+    fn the_card_speaks_of_the_task_in_every_language() {
+        let mut goals = Vec::new();
+        let mornings = DAYS.map(|(number, _)| (number, 0.3));
+        for (number, hour) in DAYS.into_iter().chain(mornings) {
+            goals.push(date(number).task().goal);
+            let mut world = GameWorld::of_day(date(number), PLAYER);
+            world.give_kit();
+            world.clock.time = hour;
+            for _ in 0..30 {
+                world.play(Input::default());
+            }
+            let card = world.now(false).expect("карточка есть");
+            assert_eq!(card.title, "Задание дня", "{number}: {card:?}");
+            for code in LANGUAGES {
+                for words in [&card.title, &card.text, &card.detail] {
+                    let shown = Lang::from_code(code).say(words);
+                    let is_told = shown.as_ref().is_some_and(|shown| !russian(shown));
+                    assert!(is_told, "{number}, {code}: {words} → {shown:?}");
+                }
+            }
+        }
+        for task in &TASKS {
+            assert!(goals.contains(&task.goal), "{:?}", task.goal);
+        }
+    }
+
+    /// Задание дня в ленте — последнее слово, и длинные рассказы его не заслоняют. А о самой Мурре говорят один раз.
+    #[test]
+    fn the_task_has_the_last_word_and_murra_is_introduced_once() {
+        let mut trip = Trip::new("daily-words", Device::Keys);
+        trip.app.enter_today();
+        trip.live(3.);
+        let shown = drawn(&trip.app);
+        let is_shown = shown.iter().any(|line| line.starts_with("Задание дня: "));
+        assert!(is_shown, "{shown:?}");
+        assert!(trip.said("Мурра, планета котиков"));
+
+        // В этом мире что-то сделали, и он записан.
+        trip.scene().touched = true;
+        trip.app.leave();
+        let world = GameWorld::of_day(date(20261217), PLAYER);
+        trip.app.begin(world, None);
+        trip.live(1.);
+        assert!(trip.said("Задание дня: ") && !trip.said("Мурра, планета котиков"));
+    }
+
+    /// Котик уже у цели: у двери, в комнате, у шахты или рядом с тенью.
+    fn arrive(trip: &mut Trip, goal: Goal) {
+        let door = |world: &GameWorld, is_wanted: &dyn Fn(&Lot) -> bool| {
+            let mut houses = world.land.houses.iter();
+            let lot = houses.find(|lot| is_wanted(lot)).unwrap();
+            let x = f64::from(lot.cell.x * 16) + lot.house.door + 11.;
+            Vec2::new(x, f64::from(lot.cell.y * 16 - 12))
+        };
+        let world = trip.scene().world_mut_for_tests();
+        let at = match goal {
+            Goal::Roof => door(world, &|lot| lot.house.kind == Kind::Hero),
+            Goal::Scope => door(world, &|lot| lot.house.kind == Kind::Stars),
+            Goal::Secret => door(world, &|lot| lot.house.kind == Kind::Smith),
+            Goal::Kitten => {
+                let x = world.kitten.as_ref().unwrap().body.position.x();
+                let wide = |lot: &Lot| f64::from(lot.house.cols * 16);
+                let left = |lot: &Lot| f64::from(lot.cell.x * 16);
+                door(world, &|lot| {
+                    (left(lot)..left(lot) + wide(lot)).contains(&x)
+                })
+            }
+            _ => match world.now(false).and_then(|card| card.at) {
+                Some(at) => at,
+                None => world.hero.position,
+            },
+        };
+        world.hero.teleport(at);
+        trip.live(1.);
+        if matches!(goal, Goal::Scope | Goal::Secret) {
+            trip.press(crate::Action::Use);
+            trip.live(22.);
+        }
+        for _ in 0..60 {
+            let is_dark = goal == Goal::Shades;
+            if !is_dark || !trip.scene().world_mut_for_tests().phantoms.is_empty() {
+                break;
+            }
+            trip.live(1.);
+        }
+    }
+
+    /// Она же глазами игрока, а по-русски — и у самой цели: `MUR_FRAMES=папка cargo test frames_of_the_day -- --ignored`.
+    #[test]
+    #[ignore = "пишет кадры на диск для глаз человека"]
+    fn frames_of_the_day() {
+        let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+        fs::create_dir_all(&folder).unwrap();
+        let save = |app: &App, name: &str| {
+            let (wide, tall) = app.frame.size;
+            let mut dots = vec![0u32; (wide * tall) as usize];
+            app.render(&mut dots);
+            let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+            fs::write(folder.join(format!("{name}-{wide}x{tall}.bgra")), bytes).unwrap();
+        };
+        for code in ["ru"].into_iter().chain(LANGUAGES) {
+            for home in [Device::Keys, Device::Touch] {
+                for (number, hour) in DAYS {
+                    let goal = date(number).task().goal;
+                    let name = format!("{code}-{home:?}-{goal:?}");
+                    let mut trip = Trip::new(&format!("day-{name}"), home);
+                    trip.app.profile.language = code.into();
+                    let player = worlds::player(&trip.app.profile, home);
+                    let mut world = GameWorld::of_day(date(number), player);
+                    world.clock.time = hour;
+                    trip.app.begin(world, None);
+                    trip.live(if goal == Goal::Shades { 12. } else { 6. });
+                    save(&trip.app, &name);
+                    if code == "ru" {
+                        arrive(&mut trip, goal);
+                        save(&trip.app, &format!("{name}-there"));
+                    }
+                }
+            }
+        }
     }
 
     #[test]

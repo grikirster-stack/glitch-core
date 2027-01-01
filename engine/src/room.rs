@@ -107,6 +107,19 @@ pub enum Fixture {
     Gears,
 }
 
+impl Fixture {
+    /// На сколько точек выше лапок котика видно то, что в кабине трогают: сама красная кнопка — не тумба под ней.
+    pub fn up(self) -> f64 {
+        match self {
+            Self::Seat => 12.0,
+            Self::Map => 30.0,
+            Self::Button => 20.0,
+            Self::Hold => 14.0,
+            _ => 0.0,
+        }
+    }
+}
+
 /// Что и где стоит: левый столбец, ширина в клетках и этаж, считая с нуля.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Thing {
@@ -341,24 +354,47 @@ impl Room {
         floor(up).clamp(0, self.spans.len() as i32 - 1)
     }
 
-    /// Вещь, до которой отсюда достаёт E, и где она. С другого этажа не достать.
+    /// Далеко ли до вещи, если лапа отсюда до неё достаёт. С другого этажа не достать.
+    fn away(&self, at: Vec2, thing: &Thing) -> Option<f64> {
+        let away = (self.corner + self.middle(thing)).distance_to(at);
+        let reach = REACH + f64::from(thing.width - 1) * WIDER;
+        let is_near = away < reach && away < REACH + WIDER;
+        (is_near && thing.floor == self.floor_of(at)).then_some(away)
+    }
+
+    pub(crate) fn reaches(&self, at: Vec2, thing: &Thing) -> bool {
+        self.away(at, thing).is_some()
+    }
+
+    /// Вещь, до которой отсюда достаёт E, и где она: ближайшая из всех.
     pub fn thing_near(&self, at: Vec2) -> Option<(Thing, Vec2)> {
-        let floor = self.floor_of(at);
-        let near = self.things.iter().filter(|thing| thing.floor == floor);
-        let near = near.filter_map(|&thing| {
-            let place = self.corner + self.middle(&thing);
-            let away = place.distance_to(at);
-            let reach = REACH + f64::from(thing.width - 1) * WIDER;
-            (away < reach && away < REACH + WIDER).then_some((away, thing, place))
-        });
-        let best = near.min_by(|(a, ..), (b, ..)| a.total_cmp(b));
-        best.map(|(_, thing, place)| (thing, place))
+        let things = self.things.iter();
+        let near = things.filter_map(|thing| Some((self.away(at, thing)?, *thing)));
+        let (_, thing) = near.min_by(|(a, _), (b, _)| a.total_cmp(b))?;
+        Some((thing, self.corner + self.middle(&thing)))
+    }
+
+    /// Первая вещь такого рода и где она.
+    pub(crate) fn find(&self, is_wanted: impl Fn(Fixture) -> bool) -> Option<(Thing, Vec2)> {
+        let thing = *self.things.iter().find(|thing| is_wanted(thing.kind))?;
+        Some((thing, self.corner + self.middle(&thing)))
+    }
+
+    /// Вещь комнаты, которая стоит в этой точке.
+    pub fn thing_at(&self, at: Vec2) -> Option<&Thing> {
+        let is_here = |thing: &&Thing| (self.corner + self.middle(thing)).distance_to(at) < 1.0;
+        self.things.iter().find(is_here)
+    }
+
+    /// Котик у самой двери.
+    pub(crate) fn at_door(&self, at: Vec2) -> bool {
+        at.distance_to(self.threshold()) < DOOR_REACH
     }
 
     /// Отсюда E выпускает наружу: котик у двери, и вещи ближе неё нет.
     pub fn leads_out(&self, at: Vec2) -> bool {
         let away = at.distance_to(self.threshold());
         let thing = self.thing_near(at);
-        away < DOOR_REACH && thing.is_none_or(|(_, place)| away <= place.distance_to(at))
+        self.at_door(at) && thing.is_none_or(|(_, place)| away <= place.distance_to(at))
     }
 }

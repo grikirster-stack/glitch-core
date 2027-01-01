@@ -184,12 +184,13 @@ impl GameWorld {
             return;
         }
         let to = self.course();
-        let is_star = matches!(to, Some(Port::Star(_)));
+        // К звезде и в новый мир провожают без ночи и без врагов.
+        let is_calm = matches!(to, Some(Port::Star(_) | Port::Cradle));
         let known = match to {
             Some(Port::Land(to)) => self.voyage.visited.contains(&to),
             // Рейс к соседям — как в знакомый край.
             Some(Port::World(_)) => true,
-            _ => is_star,
+            _ => is_calm,
         };
         let core = self.rainbow.cell.is_some_and(|cell| {
             (cell.x - place.x).abs() <= CORE && (cell.y - place.y).abs() <= CORE
@@ -218,7 +219,7 @@ impl GameWorld {
         if !siege.fuels {
             // Без груза никто не улетает: дуги зажгли ради сигнала.
             if lit && rocket.build >= 1.0 && loaded {
-                if is_star {
+                if is_calm {
                     (siege.fuels, siege.paused) = (true, false);
                     voyage.events.push(VoyageEvent::SendOff);
                     self.hear(Sound::Power, -6.0, 1.3);
@@ -238,7 +239,7 @@ impl GameWorld {
         } else if paused {
             voyage.events.push(VoyageEvent::Resumed);
         }
-        let fill = if is_star { SEND_OFF } else { FILL };
+        let fill = if is_calm { SEND_OFF } else { FILL };
         rocket.fuel = (rocket.fuel + STEP / fill).min(1.0);
         if !dark {
             // Рассвело — остальные разошлись.

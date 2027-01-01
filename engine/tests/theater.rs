@@ -19,8 +19,8 @@ use mur_glitch_core::{
     terrain::Biome,
     theater::{Act, Booth, HALF, MIDDLE},
     world::{
-        Deed, GameWorld, Input, KnockStage, Memo, Player, Record, Speaker, StarPhase, StoryStep,
-        STEP,
+        Command, Deed, GameWorld, Input, KnockStage, Memo, Outcome, Player, Record, Speaker,
+        StarPhase, StoryStep, REPLAY_HITCHES, STEP,
     },
     worldgen::Cell,
     yard,
@@ -64,7 +64,12 @@ struct Yard {
 impl Yard {
     /// На дереве висят колокольчики стольких друзей, а ещё один, если нужно, — в лапах.
     fn new(friends: usize, holds: bool) -> Self {
-        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        Self::at(31337, friends, holds)
+    }
+
+    /// То же в мире с этим зерном.
+    fn at(seed: i64, friends: usize, holds: bool) -> Self {
+        let mut world = GameWorld::new(seed, Biome::Meadow, PLAYER);
         world.sower.nick = "Мура".into();
         world.bag.slots.fill(Stack::EMPTY);
         world.clock.time = DAY;
@@ -174,6 +179,11 @@ impl Yard {
         seconds
     }
 
+    /// Попросить у доски улик сказку этого хоровода.
+    fn ask(&mut self, round: u16) -> bool {
+        self.world.fulfil(Command::ReplayTale(round)) == Outcome::Is(true)
+    }
+
     fn act(&self) -> Option<Act> {
         self.world.playbill().map(|bill| bill.act)
     }
@@ -248,7 +258,11 @@ fn it_plays_from_the_title_to_the_end() {
     assert!(!yard.world.afar.theater.is_on(), "издалека его не начинают");
     yard.come();
     assert_eq!(yard.act(), Some(Act::Closed));
-    assert_ne!(yard.card().1, "Посмотри сказку в театре", "уже смотрит");
+    // Пока идёт сказка, карточка молчит. А ночью тени важнее.
+    assert!(yard.world.now(false).is_none(), "уже смотрит");
+    let time = std::mem::replace(&mut yard.world.clock.time, 0.9);
+    assert!(yard.world.now(false).is_some());
+    yard.world.clock.time = time;
     let mut acts = Vec::new();
     let mut seconds = 0.;
     while yard.world.afar.theater.is_on() {
@@ -270,6 +284,7 @@ fn it_plays_from_the_title_to_the_end() {
     assert_eq!(acts, expected);
     assert_eq!(yard.lines, script(0));
     assert!((30. ..75.).contains(&seconds), "{seconds}");
+    assert_ne!(yard.card().1, "Посмотри сказку в театре", "и снова дела");
 }
 
 /// Гости — те самые друзья, по порядку хоровода. Сидят на земле и смотрят на сцену.
@@ -459,6 +474,101 @@ fn once_a_week_an_old_tale_is_back() {
     assert_eq!(yard.lines, script(1));
     let told = yard.chronicle("Тим и Кир сыграли сказку");
     assert_eq!(told, 2, "старую в летопись не пишут");
+}
+
+/// Двор, где уже досмотрели две сказки, а наступило утро без театра.
+fn after_two_tales() -> Yard {
+    let mut yard = Yard::new(2 * ROUND + 3, false);
+    for _ in 0..2 {
+        yard.come();
+        yard.press();
+        yard.watch();
+        yard.leave();
+    }
+    yard.next_morning();
+    assert_eq!(yard.world.theater_round(), None);
+    (yard.lines, yard.said) = (Vec::new(), Vec::new());
+    yard
+}
+
+/// У доски улик просят старую сказку: слетаются те же семеро, что сложили её. Ни счёта, ни летописи она не меняет, а
+/// балаганчик складывают, как только котик ушёл подальше.
+#[test]
+fn an_old_tale_is_told_again_when_asked() {
+    let mut yard = after_two_tales();
+    let before = yard.world.save();
+    assert!(!yard.ask(2), "этой ещё никто не видел");
+    assert!(yard.act().is_none());
+
+    yard.come();
+    assert!(yard.ask(0));
+    yard.live(0.1);
+    assert_eq!(yard.world.replay_hitch(), Some(REPLAY_HITCHES[0]));
+    assert!(!yard.ask(1), "одна уже идёт");
+    yard.live(3.);
+    let guests = yard.world.theater_guests().map(|guest| guest.name);
+    assert_eq!(
+        guests.collect::<Vec<_>>(),
+        (0..ROUND).map(star).collect::<Vec<_>>()
+    );
+    yard.watch();
+    assert_eq!(yard.lines, script(0));
+    assert_eq!(yard.told(PURRS), 0, "радуются только новой");
+    let afar = |save: &Variant| save.get("game").unwrap().get("afar").cloned();
+    assert_eq!(afar(&yard.world.save()), afar(&before));
+    assert_eq!(yard.chronicle("Тим и Кир сыграли сказку"), 2);
+
+    // Сами снова не начинают, а по E или с доски покажут ещё.
+    yard.live(6.);
+    assert!(!yard.world.afar.theater.is_on());
+    assert_eq!(yard.world.replay_hitch(), None);
+    yard.lines.clear();
+    assert!(yard.ask(1), "теперь другую");
+    yard.watch();
+    assert_eq!(yard.lines, script(1));
+
+    // Пока балаганчик видно, он стоит, а потом на его месте снова антенна.
+    yard.leave();
+    assert_eq!(yard.act(), Some(Act::Closed));
+    let far = yard.site().root().offset(-700., -40.);
+    yard.world.hero.teleport(far);
+    yard.live(1.);
+    assert_eq!((yard.world.theater_round(), yard.act()), (None, None));
+    assert_eq!(yard.world.theater_guests().count(), 0);
+}
+
+/// Просьба ничего не отнимает: утром друг всё равно позвонит в рупор, а пока он звонит или гостит, сказку не начнут.
+/// Новая сказка тоже идёт раньше старых.
+#[test]
+fn an_asked_tale_never_pushes_friends_away() {
+    let mut yard = after_two_tales();
+    yard.come();
+    assert!(yard.ask(0));
+    yard.watch();
+    // Наутро балаганчика уже нет, хотя котик так и остался во дворе.
+    yard.leave();
+    yard.next_morning();
+    assert_eq!(yard.world.theater_round(), None);
+    yard.next_morning();
+    yard.live(3.);
+    assert!(yard.world.horn_calls(), "три дня прошло");
+    assert_eq!(yard.world.replay_hitch(), Some(REPLAY_HITCHES[2]));
+    assert!(!yard.ask(0));
+    yard.come();
+    yard.press();
+    assert_eq!(
+        yard.world.replay_hitch(),
+        Some(REPLAY_HITCHES[3]),
+        "говорят"
+    );
+    yard.live(60.);
+    assert!(yard.world.afar.horn.guest.is_some(), "друг прилетел");
+    assert_eq!(yard.world.replay_hitch(), Some(REPLAY_HITCHES[3]));
+    assert!(!yard.ask(0));
+
+    let mut yard = Yard::new(ROUND, false);
+    assert_eq!(yard.world.replay_hitch(), Some(REPLAY_HITCHES[1]));
+    assert!(!yard.ask(0), "её ещё не видели");
 }
 
 /// Снимок для друзей помнит и реплику, а в файле остаётся только счёт: гости слетятся снова.
@@ -661,5 +771,62 @@ fn a_calm_theater_stands_still() {
     };
     for scene in scenes() {
         assert_eq!(drawn(scene, 0.2), drawn(scene, 3.1), "{scene:?}");
+    }
+}
+
+/// Карточка ведёт на свободное место с краю, а не к мачте: посередине котик заслонил бы кукол. Остановился — сел вместе
+/// с котятами, пошёл — встал, а досмотрел — тоже встал.
+#[test]
+fn a_cat_sits_beside_the_guests_and_hides_nobody() {
+    let mut yard = Yard::new(7, false);
+    yard.live(1.);
+    let goal = yard.world.now(false).unwrap().at.unwrap();
+    let root = yard.site().root();
+    let away = goal.x() - root.x();
+    assert!(
+        (away - MIDDLE).abs() > HALF + 16.,
+        "рамка перед сценой: {away}"
+    );
+    let sits = |yard: &Yard| yard.world.sits_at_show(&yard.world.hero) == Some(1);
+
+    yard.world.hero.teleport(goal);
+    yard.live(0.5);
+    assert!(yard.world.afar.theater.is_on() && sits(&yard));
+    // Гости сели рядом, но не на него.
+    yard.live(4.);
+    let guests = yard.world.theater_guests();
+    let near = guests.map(|guest| (guest.at.x() - yard.world.hero.position.x()).abs());
+    assert!(near.fold(f64::INFINITY, f64::min) > 10.);
+
+    let mut walks = Input::default();
+    walks.keys.left = true;
+    (0..10).for_each(|_| yard.play(walks));
+    assert!(!sits(&yard), "идёт — не сидит");
+    yard.live(1.);
+    assert!(sits(&yard));
+    yard.watch();
+    assert!(!sits(&yard), "сказка кончилась");
+}
+
+/// Слева от театра бывает и склон холма, и обрыв. Карточка всё равно ведёт на ровную землю, откуда видно сцену, и сказка
+/// там начинается сама.
+#[test]
+fn the_seat_is_never_inside_a_hill() {
+    for seed in [5, 11, 114, 300] {
+        let mut yard = Yard::at(seed, ROUND, false);
+        yard.live(1.);
+        yard.world.hero.teleport(yard.site().seat(Voice::Tim));
+        yard.live(0.1);
+        let goal = yard.world.show_seat(yard.site());
+        let away = goal.x() - yard.site().root().x();
+        let from_stage = (away - MIDDLE).abs() - HALF;
+        assert!(from_stage > 8., "{seed}: сцену видно с {away}");
+
+        yard.world.hero.teleport(goal);
+        yard.live(0.5);
+        let slid = yard.world.hero.position.distance_to(goal);
+        assert!(slid < 6., "{seed}: место в земле или в воздухе, {slid}");
+        assert!(yard.world.afar.theater.is_on(), "{seed}: сказка идёт");
+        assert_eq!(yard.world.sits_at_show(&yard.world.hero), Some(1));
     }
 }

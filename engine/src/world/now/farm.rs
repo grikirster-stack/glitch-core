@@ -11,6 +11,8 @@ mod pond;
 mod scheme;
 mod story;
 
+pub use story::{Heading, StoryAct};
+
 use super::{apart, middle, Card};
 use crate::{
     body::TILE,
@@ -157,6 +159,8 @@ pub(super) struct Memory {
     letter_calls: [u8; PARTS as usize],
     story: Option<i64>,
     tale: story::Tale,
+    /// Давно ли стоит дело с первым подарком снизу: к нему карточка ведёт сама.
+    led: Wait,
     mend: Option<i64>,
     mend_calls: u8,
     school: Option<i64>,
@@ -363,9 +367,9 @@ impl Memory {
     /// и ждёт. Двор тогда молчит, но письмо, новый голос и историю котик увезёт с собой недосказанными: к ним зовут
     /// и тут.
     fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
-        let knock = world.knock_card();
-        if knock.is_some() {
-            return knock;
+        let first = world.knock_card().or_else(|| self.lead(world));
+        if first.is_some() {
+            return first;
         }
         let (now, day) = (world.clock.seconds, world.clock.day);
         if let Some(call) = self.call {
@@ -394,9 +398,8 @@ impl Memory {
         };
         let since = self.since.filter(|&since| since <= now).unwrap_or(now);
         self.since = Some(since);
-        let Cell { x, y } = world.here();
-        let is_deep = y - world.land.grass(x) > DEEP;
-        if now - since < WAITS || world.clock.is_night() || is_deep {
+        let is_deep = || world.is_in_mine(world.here(), DEEP);
+        if now - since < WAITS || world.clock.is_night() || is_deep() {
             return None;
         }
         (self.call, self.since) = (Some(call), Some(now));
@@ -442,6 +445,15 @@ impl Memory {
         (self.done, self.trail) = (step.done, None);
         self.is_coming(step.card.at, world.hero.position); // Отсюда он и пойдёт.
         Some(step.card)
+    }
+
+    /// Снизу подарили росток, и лента тут же говорит: «Загляни!» Карточка ведёт туда же, а не к удочке: до подарка, до
+    /// мягкой земли, до первого луча, а раскрылся цветок — до озера, где ждёт лапа. Так же и к семёрке: она зовёт
+    /// ночью, а ночь коротка. Дело стоит [`KEEP`] секунд — котик занят своим, и дальше к нему зовут раз в день.
+    fn lead(&mut self, world: &GameWorld) -> Option<Card> {
+        let Step { card, done } = world.lead_step(&mut self.tale)?;
+        let is_told = self.led.is_over(world.clock.seconds, done);
+        (!is_told).then_some(card)
     }
 
     /// Идёт ли котик туда, куда позвали: стал ближе ещё на [`STRIDE`]. Дорога бывает длиннее минуты, а карточка
@@ -507,15 +519,7 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
-            Call::Signal => {
-                let (_, detail) = world.calls_from_core()?;
-                let card = Card::new(
-                    "Пошли сигнал",
-                    Item::RAINBOW_CORE,
-                    Some(middle(world.rainbow.cell?)),
-                );
-                Some(Step::new(card.told(detail).titled("Кто отзовётся?"), 0))
-            }
+            Call::Signal => world.signal_step(),
             Call::Letter => world.letter_step(),
             Call::Story => world.story_step(&mut self.tale).map(|(_, step)| step),
             Call::Mend => world.mend_step(),

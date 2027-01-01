@@ -217,6 +217,7 @@ fn main() {
             hero.hp = input.f64();
             let mut land = Land {
                 workshop,
+                free: workshop,
                 catalog: &catalog,
                 cells: &mut cells,
                 sheath: &mut sheath,
@@ -226,6 +227,7 @@ fn main() {
                 yard: &|_, _| false,
                 vent: &vent,
                 soiled: &|_, _| false,
+                pond: &|_, _, _| false,
             };
             let dt = 1. / 60.;
             let start = Instant::now();

@@ -10,7 +10,9 @@ use crate::{
     catalog::{balance::BEAM_LEN, Bucket, Item, Machine, Place, Slope, Tile},
     hero,
     math::Vec2,
-    paws::{breaks, far, first_hit, inside, is_open, pour_cell, vacant, REACH, WATER_REACH},
+    paws::{
+        breaks, far, first_hit, inside, is_open, pour_cell, vacant, Refusal, REACH, WATER_REACH,
+    },
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -117,12 +119,23 @@ impl GameWorld {
         }
         let around = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (x + dx, y + dy)));
         let around = around.filter(|&cell| cell != (x, y) && breaks(&space, cell));
+        // Пол лагеря под его же панелью лапа не возьмёт. В Godot палец всё равно на него целился.
+        let is_free =
+            |&(x, y): &(i32, i32)| self.bell_only || self.is_workshop() || !self.is_protected(x, y);
+        let around = around.filter(is_free);
         let near = around.filter(|&cell| !far(&self.hero, cell, REACH));
         let near = near.map(|cell| (gap(tap, cell), cell));
         let near = near.filter(|&(gap, _)| gap <= SLOP);
         // Из равных — последняя: так их обходит игра.
         let best = near.reduce(|best, next| if next.0 <= best.0 { next } else { best });
         best.map(|(_, (x, y))| Aim::at(Cell { x, y }))
+    }
+
+    /// Враг у пальца: его бьют, что бы ни было в лапе. Рядом с птицей строят как обычно.
+    pub fn aim_to_strike(&self, tap: Vec2) -> Option<Aim> {
+        let foe = self.foe_near(tap)?;
+        let is_bird = self.birds.iter().any(|bird| bird.position == foe);
+        (!is_bird).then(|| Aim::point(foe, Goal::Foe))
     }
 
     /// Куда встанет вещь из лапы, если палец в точке `tap`: в клетку под ним, а занята она или
@@ -281,6 +294,12 @@ impl GameWorld {
     pub fn can_place(&self, Cell { x, y }: Cell) -> bool {
         let built = |x, y| self.is_built(x, y);
         vacant(&self.aim_space(), &self.hero, (x, y), built).is_ok()
+    }
+
+    /// Почему вещь из лапы сюда не встанет. `None` — встанет.
+    pub fn why_not_here(&self, Cell { x, y }: Cell) -> Option<Refusal> {
+        let built = |x, y| self.is_built(x, y);
+        vacant(&self.aim_space(), &self.hero, (x, y), built).err()
     }
 
     fn aim_space(&self) -> Space<'_> {

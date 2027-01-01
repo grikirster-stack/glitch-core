@@ -19,12 +19,13 @@ pub(super) use heist::Pick;
 pub use sites::Bot;
 pub(super) use traps::{SEEN_SLACK, STRANGER};
 
-use super::{GameWorld, Work};
+use super::{guests::moving::change, GameWorld, Work};
 use crate::{
     catalog::{Item, Machine as Kind},
     fair::{is_drill, Id, Lane, Outcome, Phase, Yard, MERCHANT, MOST_YARDS},
     godot::{Dictionary, Variant},
     inventory::Stack,
+    profile::DEFAULT_NICK,
     state::State,
     worldgen::Cell,
 };
@@ -274,6 +275,24 @@ impl Fair {
         members.find_map(|&(owner, id)| (owner == uid).then_some(id))
     }
 
+    /// Двор котика `from` теперь у котика `to`. У того уже есть свой — всё остаётся как было.
+    pub(super) fn make_over(&mut self, from: i64, to: i64) {
+        if self.id_of(to).is_some() {
+            return;
+        }
+        let members = self.members.iter_mut().map(|(uid, _)| uid);
+        let marks = [
+            &mut self.traded,
+            &mut self.kitted,
+            &mut self.invited,
+            &mut self.raided,
+        ];
+        let marks = marks.into_iter().flatten();
+        members.chain(marks).for_each(|uid| change(uid, from, to));
+        self.spies.make_over(from, to);
+        self.traps.make_over(from, to);
+    }
+
     /// Чей это двор. `None` — Снежка или Ириски.
     fn owner(&self, id: Id) -> Option<i64> {
         let mut members = self.members.iter();
@@ -374,7 +393,8 @@ impl GameWorld {
 
     /// Бывает ли здесь ярмарка (`NeighborFair.available`).
     pub fn has_fair(&self) -> bool {
-        let is_free = !self.is_workshop() && !self.is_story() && !self.is_star() && !self.on_paper;
+        let is_free =
+            !self.is_workshop() && !self.is_story() && !self.is_beyond() && !self.on_paper;
         self.fair_rule() != FairRule::Off && is_free
     }
 
@@ -603,7 +623,17 @@ impl GameWorld {
         let id = fair.next.max(MERCHANT + 1);
         fair.next = id + 1;
         fair.members.push((self.uid, id));
-        fair.yards.push(Yard::new(id, &self.sower.nick, focus));
+        let nick = self.yard_nick();
+        self.fair.yards.push(Yard::new(id, &nick, focus));
+    }
+
+    /// Как зовётся двор этого котика. Имя друга приходит по сети и бывает пустым: тогда он «Игрок», как в меню, а не
+    /// « вызывает тебя на вражду!».
+    pub(super) fn yard_nick(&self) -> String {
+        match self.sower.nick.as_str() {
+            "" if !self.bell_only => DEFAULT_NICK.into(),
+            nick => nick.chars().take(crate::fair::NICK).collect(),
+        }
     }
 
     /// С какого дела двору начать: какое уже работает. Удочке нужен рыбак, а прилавку продавец не нужен.

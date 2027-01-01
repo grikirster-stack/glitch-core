@@ -11,10 +11,11 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-// Отдаёт файлы игры другой программе: мир — мессенджеру, который выбрал игрок, новую версию — установщику телефона.
+// Отдаёт файлы игры другой программе: мир, песню и открытку — мессенджеру, который выбрал игрок, новую версию —
+// установщику телефона.
 // Папка игры никому не видна, и доступ получает только эта программа и только к одному файлу.
 public final class Courier extends ContentProvider {
-    // Миры для друзей кладёт сюда worlds/parcel.rs, новую версию — Renewal.java.
+    // Миры, песни и открытки для друзей кладёт сюда worlds/parcel.rs, новую версию — Renewal.java.
     static final String WORLDS = "worlds/share", UPDATE = "update";
     static final String APK = "application/vnd.android.package-archive";
 
@@ -60,8 +61,15 @@ public final class Courier extends ContentProvider {
         return answer;
     }
 
+    // Песню друг откроет проигрывателем, открытку увидит прямо в чате, а у файла мира своего типа нет.
+    static String kind(String name) {
+        if (name.endsWith(".apk")) return APK;
+        if (name.endsWith(".png")) return "image/png";
+        return name.endsWith(".wav") ? "audio/x-wav" : "application/octet-stream";
+    }
+
     @Override public String getType(Uri uri) {
-        return String.valueOf(uri).endsWith(".apk") ? APK : "application/octet-stream";
+        return kind(String.valueOf(uri));
     }
 
     @Override public Uri insert(Uri uri, ContentValues values) {

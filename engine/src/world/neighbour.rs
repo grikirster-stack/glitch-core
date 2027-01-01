@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     catalog::Item,
+    hero::Ground,
     sound::Sound,
     worldgen::Place,
     yard::{self, SAY_TIME},
@@ -18,14 +19,16 @@ const HELLO: &str = "Мур-р… Ой, проснулся! Я Пушок, тв�
 const WAIT: &str = "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике.";
 const TIPS: [&str; 4] = [
     "В луже у лагеря плавает рыбка — подойди и лови лапкой [E]!",
-    "Видишь батут слева от лагеря? Держи прыжок — улетишь выше домика!",
+    TRAMPOLINE,
     "Залезь на макушку дерева — оттуда видно далеко, карта откроется сама.",
     "В домике сундук с гостинцами — бери, это тебе!",
 ];
+/// Пока на батуте стоит котолёт, с него не прыгнешь, и о нём молчат.
+const TRAMPOLINE: &str = "Видишь батут слева от лагеря? Держи прыжок — улетишь выше домика!";
 /// Ещё одна в тот же круг, когда у озера ждёт лапа.
 const GLINT: &str = "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!";
-/// Реплики идут по кругу, а он бывает разной длины: счёт годится для обеих.
-const ROUNDS: u8 = 30;
+/// Реплики идут по кругу, а в нём их то четыре, то пять, то шесть: счёт годится для любого.
+const ROUNDS: u8 = 60;
 
 impl GameWorld {
     /// Состояние задания остаётся в разделе game вместе с остальной историей двора.
@@ -104,7 +107,12 @@ impl GameWorld {
             }
             _ => {
                 let glint = self.has_paw().then_some(GLINT);
-                let tips: Vec<&str> = TIPS.into_iter().chain(glint).collect();
+                let trampoline = yard::trampoline(self.land.camp);
+                let is_pressed = self.is_pressed(trampoline.x, trampoline.y);
+                let tips = TIPS
+                    .into_iter()
+                    .filter(|&tip| tip != TRAMPOLINE || !is_pressed);
+                let tips: Vec<&str> = tips.chain(glint).collect();
                 let i = usize::from(self.neighbour.tip) % (tips.len() + 1);
                 self.neighbour.tip = (self.neighbour.tip + 1) % ROUNDS;
                 if let Some(text) = tips.get(i) {

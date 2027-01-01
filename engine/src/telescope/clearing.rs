@@ -122,14 +122,11 @@ impl Clearing {
             self.ship.flame(c, ship, z, flame * z, Rgba::WHITE);
         }
         self.ship.hull(c, ship, z, HEIGHT, flies, Rgba::WHITE);
-        let coats: [u16; 7] = [2, 10, 4, 13, 8, 5, 9];
         for (seat, x) in PLACES.into_iter().enumerate() {
             let feet = layout.at(x, 0.);
             let land = LANDS[seat];
             let phase = (seat + 2) as f64 * 1.7;
-            let coat = coats[(self.seed.rem_euclid(7) as usize + seat) % 7];
-            let head = 4 + ((self.seed >> 4) + (land as i64 - 1)).rem_euclid(4) as u16;
-            let look = Look(coat | head << 4 | 2 << 8 | (seat as u16 % 4) << 12);
+            let look = member(self.seed, seat);
             let color = tone(SCALE[seat]);
             let active = m.spot == Some(seat);
             let smile = (flies || active && m.arrived).then_some(Face::Happy);
@@ -168,7 +165,7 @@ impl Clearing {
             c,
             layout.at(KITTEN, 1.),
             z * 0.68,
-            Look(12 | 4 << 4 | 2 << 8 | 3 << 12),
+            NEWBORN,
             Outfit::default(),
             None,
             None,
@@ -248,8 +245,21 @@ impl Clearing {
     }
 }
 
+/// Котёнок Мурры.
+pub(crate) const NEWBORN: Look = Look(12 | 4 << 4 | 2 << 8 | 3 << 12);
+
+/// Как выглядит тот из Первой семёрки, чьё это место в гамме. Номер дома решает, какая у кого шёрстка: в линзе и в самом
+/// новом мире они одни и те же.
+pub(crate) fn member(home: i64, seat: usize) -> Look {
+    const COATS: [u16; 7] = [2, 10, 4, 13, 8, 5, 9];
+    let coat = COATS[(home.rem_euclid(7) as usize + seat) % 7];
+    let head = 4 + ((home >> 4) + (LANDS[seat] as i64 - 1)).rem_euclid(4) as u16;
+    Look(coat | head << 4 | 2 << 8 | (seat as u16 % 4) << 12)
+}
+
+/// Котик на поляне. `feet` — где он стоит, `z` — во сколько раз он крупнее обычного.
 #[allow(clippy::too_many_arguments)]
-fn actor(
+pub(crate) fn actor(
     c: &mut Canvas,
     feet: Vec2,
     z: f64,
@@ -333,29 +343,24 @@ fn actor(
         })
     });
 }
-fn garden(c: &mut Canvas, m: &Meeting, song: &Song) {
-    let ink = Rgba::opaque;
+
+/// Грядка: посередине её — точка ноль.
+pub(crate) fn bed(c: &mut Canvas) {
     for (x, y, w, h, col) in [
         (-10., -3., 21., 6., 0x482444),
         (-9., -4., 19., 5., 0xba6354),
         (-7., -5., 15., 4., 0x70384f),
         (-8., -1., 17., 1., 0xffc679),
     ] {
-        c.rect(Rect::new(x, y, w, h), ink(col));
+        c.rect(Rect::new(x, y, w, h), Rgba::opaque(col));
     }
-    if m.bloom == 0. {
-        star(
-            c,
-            Vec2::new(0., -8. + sin(m.time * 2.5)),
-            tone(m.mask(song)).lightened(0.42),
-            4.2,
-            1.,
-        );
-        return;
-    }
-    let h = f64::from(round((m.bloom * 1.8).min(1.) * 15.));
+}
+
+/// Цветок из семечка: `grown` — насколько он вырос, `hue` — его цвет. Возвращает середину венчика.
+pub(crate) fn flower(c: &mut Canvas, grown: f64, hue: Rgba) -> Vec2 {
+    let ink = Rgba::opaque;
+    let h = f64::from(round(grown * 15.));
     let tip = Vec2::new(0., -4. - h);
-    let hue = tone(song.gift);
     c.rect(Rect::new(0., tip.y, 2., h as f32), ink(0x7ecb59));
     c.rect(
         Rect::new(-4., (-5. - h * 0.4) as f32, 5., 3.),
@@ -371,6 +376,23 @@ fn garden(c: &mut Canvas, m: &Meeting, song: &Song) {
         );
     }
     star(c, tip, Rgba::WHITE, h * 0.27, 1.);
+    tip
+}
+
+fn garden(c: &mut Canvas, m: &Meeting, song: &Song) {
+    let ink = Rgba::opaque;
+    bed(c);
+    if m.bloom == 0. {
+        star(
+            c,
+            Vec2::new(0., -8. + sin(m.time * 2.5)),
+            tone(m.mask(song)).lightened(0.42),
+            4.2,
+            1.,
+        );
+        return;
+    }
+    let tip = flower(c, (m.bloom * 1.8).min(1.), tone(song.gift));
     let f = ((m.bloom - 0.55) / 0.45).clamp(0., 1.);
     if f > 0. {
         let seed = tip.offset(12. * f, 18. * f - 17. * sin(PI * f));

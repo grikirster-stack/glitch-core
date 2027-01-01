@@ -55,6 +55,9 @@ pub(super) const TIRED: &str = "Котик устал: пора на лежан�
 pub(super) const NIGHT_SLEEP: &str =
     "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит";
 
+/// Дом того, у кого стоит Радужное ядро, — у ядра.
+pub(super) const BY_CORE: &str = "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг";
+
 /// Что случилось с самим котиком. О гибели говорит экран передышки.
 pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     Some(match plight {
@@ -70,6 +73,8 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
         Plight::Sound => "Котик крепко спит… Проснётся, когда чуть отдохнёт",
         Plight::Startled => "Ай! Котика разбудили",
         Plight::Spared => "Девять жизней! Котик устоял. До рассвета подарок отдыхает",
+        Plight::Cradled => "Котёнок подхватил тебя у самой земли! В новом мире не пропадают",
+        Plight::Caught => "Звезда подхватила котика! На звёздах не пропадают",
         Plight::Home => "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг",
         Plight::Fell => return None,
     })
@@ -79,6 +84,7 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
 pub(super) fn hour(clock: &Clock) -> &'static str {
     match clock.sun() {
         _ if clock.held.is_some() && clock.is_night() => "всегда ночь",
+        ..0.3 if clock.held.is_some() => "всегда утро",
         _ if clock.held.is_some() => "всегда день",
         _ if clock.is_night() => "ночь",
         _ if clock.is_dusk() => "сумерки",
@@ -88,12 +94,25 @@ pub(super) fn hour(clock: &Clock) -> &'static str {
     }
 }
 
+/// То же в новом мире котёнка: солнце там ходит, только когда об этом попросят цветок.
+pub(super) fn cradle_hour(clock: &Clock) -> &'static str {
+    match clock.sun() {
+        _ if clock.is_night() => "вечер",
+        ..0.3 => "утро",
+        ..0.55 => "день",
+        _ => "сумерки",
+    }
+}
+
+/// В новом мире не раскопать ни поляну, ни имена, ни деревца с лианами.
+pub(super) const KEPT: &str = "Это пусть останется: копай чуть в стороне!";
+
 /// Почему у лап ничего не вышло.
 pub(super) fn refusal(why: Refusal) -> &'static str {
     match why {
         Refusal::Far => "Далеко",
         Refusal::Busy => "Занято",
-        Refusal::Hero => "Пересекается с героем",
+        Refusal::Hero => "Тут стоит котик: отойди на шаг",
         Refusal::Guarded => "Это фундамент Мурграда, копать нельзя",
         Refusal::Yard => "Здесь хозяйство соседа по ярмарке",
         Refusal::NoVent => "Решётку ставят на вентиляцию",
@@ -107,7 +126,8 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
         Refusal::Shallow => "Воды тут на донышке",
         Refusal::NoRoom => "Сюда воду не вылить: клетка занята",
         Refusal::Full => "Котик сыт, здоровье полное",
-        Refusal::Blocked => "",
+        // Чей это пруд, говорит мир.
+        Refusal::Blocked | Refusal::Pond => "",
     }
 }
 
@@ -181,6 +201,15 @@ fn barren(why: Barren) -> &'static str {
 /// Плашка жителя.
 pub(super) fn talk(name: &str) -> String {
     format!("{name}. E - поговорить")
+}
+
+/// На почте Снега ждёт письмо, и тот, кому оно.
+pub(super) fn take_letter(name: &str) -> String {
+    format!("{name}. E - взять письмо")
+}
+
+pub(super) fn give_letter(name: &str) -> String {
+    format!("{name}. E - отдать письмо")
 }
 
 /// Что вышло, когда растение срубили или посадили. `tip` — про ателье ещё не говорили, и нашивка здесь
@@ -321,13 +350,22 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 (Deed::Load, Work::Press(_)) => Some("положить волокно"),
                 (Deed::Load, _) => Some("положить"),
                 (_, Work::Oven(_) | Work::Cauldron(_)) => kitchen::deed(world, building),
+                (_, Work::Burner(burner)) => {
+                    let feeds = burner.burns(world.bag.selected_stack().item);
+                    let kindles = burner.is_out() && world.bag.count_of(Item::COAL) > 0;
+                    match (feeds, burner.is_out()) {
+                        (true, false) => Some("подбросить"),
+                        _ if feeds || kindles => Some("растопить"),
+                        _ => None,
+                    }
+                }
                 _ if building.kind == Machine::Pylon => cable::deed(world, target.cell),
                 _ => farm::deed(world, i),
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, радистов, котёнка звезды и гостя с неё, Большого Мура, червя, гондолы, проката,
-        // фонтана, комнаты, лапы из озера, светящейся земли и станции главы свои подсказки.
+        // У растения, мячика, жителя, радистов, почты, котёнка звезды и гостя с неё, тех, кто ждёт в новом мире, Большого
+        // Мура, червя, гондолы, проката, фонтана, комнаты, лапы из озера, светящейся земли и станции главы свои подсказки.
         Deed::Operate(_)
         | Deed::Paw
         | Deed::Knock
@@ -336,7 +374,11 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Giant
         | Deed::Neighbour
         | Deed::Aerial
+        | Deed::Post
+        | Deed::Postbox
+        | Deed::Clues
         | Deed::Pal
+        | Deed::Host
         | Deed::Guest
         | Deed::Talk
         | Deed::Treat
@@ -352,8 +394,12 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
 }
 
 /// Держат ли у этой вещи E, а не нажимают разок.
-pub(super) fn is_held(deed: Deed) -> bool {
-    matches!(deed, Deed::Launch | Deed::Read | Deed::Repair)
+pub(super) fn is_held(world: &GameWorld, deed: Deed) -> bool {
+    match deed {
+        Deed::Launch => world.core_waits(),
+        Deed::Read | Deed::Repair => true,
+        _ => false,
+    }
 }
 
 /// Цветок в лапе: у могилки его кладут, а не читают надпись.
@@ -421,6 +467,9 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
             });
         }
         _ => (),
+    }
+    if let Work::Burner(burner) = &world.buildings[i].work {
+        return burner.is_out().then(|| "Горелка ждёт топлива".into());
     }
     let farm = farm::status(world, i).or_else(|| crew::status(world, i));
     let farm = farm.or_else(|| super::echo::piano(world, i));
@@ -542,9 +591,13 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Fountain(wish) => fountain::reply(world, wish),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
-        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour | Reply::Station(_) | Reply::Sings => {
-            String::new()
-        }
+        Reply::Read(..)
+        | Reply::Rang(_)
+        | Reply::Neighbour
+        | Reply::Station(_)
+        | Reply::Sings
+        | Reply::Clues
+        | Reply::Postbox => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

@@ -8,33 +8,47 @@
 //! Кнопка «?» рядом с ней включает помощь [световой мастерской](guide): тогда карточка учит строить
 //! комнату со споровой грядкой, пока игрок её не свернёт.
 
+mod bake;
 mod calls;
+mod cradle;
+mod daily;
 mod errand;
 mod farm;
 mod guide;
 mod light;
+mod mail;
 mod make;
 mod ore;
 mod signal;
+mod spare;
+mod spot;
 mod star;
 mod store;
 
 pub use calls::Calls;
-pub use guide::Help;
+pub use farm::{Heading, StoryAct};
+pub use guide::{Help, ScreenNotes, WORKSHOP_DONE};
 
-use super::{voyage::siege::Foe, Chest, GameWorld};
+use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{
     body::{cell_of, center},
     catalog::{Item, Machine as Kind},
+    drops::MAGNET,
     inventory::Stack,
+    letters::Envelope,
     math::Vec2,
     sort,
-    worldgen::Cell,
+    worldgen::{walled, Cell},
 };
 use alloc::{format, string::String, vec::Vec};
+use spare::CRAMMED;
 
 /// Больше слов в первую строку карточки не берут.
 const WORDS: usize = 6;
+/// С этих слов начинаются дела, для которых вещь с рисунка берут в лапу.
+const PUTS: [&str; 4] = ["Поставь ", "Посади ", "Положи ", "Закрой "];
+/// А с этих — те, ради которых вещь с рисунка добывают.
+const GATHERS: [&str; 3] = ["Собери ", "Добудь ", "Накопай "];
 /// После гибели карточка столько секунд ведёт к мешку. Он лежит не дальше стольких точек от места
 /// гибели: мог упасть в шахту.
 const SACK: f64 = 300.0;
@@ -43,6 +57,10 @@ const FAR: f64 = 60.0 * 16.0;
 const NEAR: f64 = 3.0 * 16.0;
 /// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек.
 const GROUND: f64 = 24.0 * 16.0;
+/// Под землёй к месту не дальше стольких клеток роют прямо, а не идут в обход.
+const DUG: i32 = 24;
+/// Ближе стольких точек к краю магнита вещь ещё может прилететь сама.
+const MISSED: f64 = 4.0;
 
 /// За недостающим своим сундуком карточка ведёт не дальше стольких клеток, а за частью от десяти
 /// штук — только к ближнему: ради трёх камней через весь мир не ходят.
@@ -65,11 +83,13 @@ pub struct Card {
     /// [`Item::NONE`] — у дела нет своего рисунка.
     pub icon: Item,
     /// Вместо рисунка вещи — конверт: карточка ведёт к письму.
-    pub letter: bool,
+    pub letter: Option<Envelope>,
     /// Куда идти, точка мира. `None` — никуда.
     pub at: Option<Vec2>,
     /// Рецепт этой вещи открывает нажатие на карточку.
     pub make: Option<Item>,
+    /// Что для этого нужно в лапе. Вещь уже в рюкзаке: нажатие на карточку достаёт её, где бы она ни лежала.
+    pub paw: Option<Item>,
     /// В точке `at` стоит сундук, из которого груз уедет на склад.
     pub send: bool,
     /// Ради какой постройки всё это: её рецепт рюкзак тоже покажет первым.
@@ -78,6 +98,8 @@ pub struct Card {
     pub desk: Option<Desk>,
     /// Нажатие на карточку открывает эту страницу тетради схем.
     pub scheme: Option<usize>,
+    /// Нажатие на карточку бросает эту стопку: рюкзак полон, а её не жаль ([`GameWorld::spare`]).
+    pub spare: Option<Stack>,
 }
 
 /// Куда на доске хозяйства ведёт карточка.
@@ -99,13 +121,15 @@ impl Card {
             have: 0,
             need: 1,
             icon,
-            letter: false,
+            letter: None,
             at,
             make: None,
+            paw: None,
             send: false,
             aim: None,
             desk: None,
             scheme: None,
+            spare: None,
         }
     }
 
@@ -135,13 +159,14 @@ impl Card {
         Self { have, need, ..self }
     }
 
-    /// Дело то же, а сначала — вещь, что лежит на земле.
+    /// Дело то же, а сначала — вещь, что лежит на земле, или грядка, на которой нужное вырастет.
     fn after(self, lost: Self) -> Self {
         Self {
             text: lost.text,
             detail: lost.detail,
             icon: lost.icon,
             at: lost.at,
+            paw: lost.paw,
             ..self
         }
     }
@@ -155,6 +180,7 @@ pub(super) struct Focus {
     /// Где и когда котик погиб. Забрал мешок — забыли.
     fell: Option<(Vec2, f64)>,
     cargo: store::Memory,
+    daily: daily::Memory,
     farm: farm::Memory,
     guide: guide::Memory,
     signal: signal::Memory,
@@ -164,10 +190,10 @@ pub(super) struct Focus {
 }
 
 impl GameWorld {
-    /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской: там он сам
-    /// решает, что строить.
+    /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской и в новом мире, где всё названо: там он
+    /// сам решает, что строить. И пока у Большого дерева идёт сказка, а у ядра поёт семёрка.
     pub fn now(&mut self, touch: bool) -> Option<Card> {
-        if self.is_workshop() {
+        if self.is_workshop() || self.watches_show() || self.hears_song() {
             return None;
         }
         if self.is_story() {
@@ -176,7 +202,9 @@ impl GameWorld {
         self.focus.touch = touch;
         if self.is_star() {
             let card = self.sack_card().or_else(|| self.star_card());
-            return card.map(|card| self.short(card));
+            return card.map(|card| self.short(self.offer_spare(card)));
+        } else if self.is_cradle() {
+            return self.cradle_card().map(|card| self.short(card));
         }
         // Шаг помощи световой мастерской готовит экран заранее (`note_guide`).
         if let Some(card) = self.guide_card() {
@@ -184,7 +212,11 @@ impl GameWorld {
         }
         let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
-            None => match self.voyage_card() {
+            None => match self
+                .daily_step()
+                .or_else(|| self.mail_card())
+                .or_else(|| self.voyage_card())
+            {
                 Some(card) => Card {
                     detail: self.way_detail(&card),
                     ..card
@@ -192,7 +224,8 @@ impl GameWorld {
                 None => self.signal_card(),
             },
         };
-        Some(self.short(card))
+        let card = self.offer_spare(self.make_space(self.pick_up_first(card)));
+        Some(self.short(self.show_soil(card)))
     }
 
     /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему. Точка между словами — не слово:
@@ -203,9 +236,27 @@ impl GameWorld {
             count += usize::from(word != "·");
             count <= WORDS
         });
+        // Глава сама знает, что нужно лапе: «Закрой ставню кузницы» — не про фонарь с рисунка.
+        let puts = !self.is_story() && PUTS.iter().any(|word| card.text.starts_with(word));
+        // Просят поставить — рамка там, где вещь встанет. Урок мастерской и свою вещь, и место назвал сам, а сверки с
+        // Godot ждут саму постройку.
+        let puts_here = puts && card.paw.is_none() && card.text.starts_with(PUTS[0]);
+        let at = card.at.map(|at| {
+            let step = self.step_to(at);
+            if puts_here && !self.bell_only && step == at {
+                self.spot_for(at, card.icon)
+            } else {
+                step
+            }
+        });
+        // Рамка у начала дороги ничего не ждёт: вещь поставят, когда дойдут.
+        let is_way = card.at.is_some_and(|goal| self.step_to(goal) != goal);
+        let paw = card.paw.or(puts.then_some(card.icon));
+        let paw = paw.filter(|_| self.bell_only || self.is_story() || !is_way);
         Card {
             text: words.collect::<Vec<_>>().join(" "),
-            at: card.at.map(|at| self.step_to(at)),
+            at,
+            paw: paw.filter(|&item| item != Item::NONE && self.bag.count_of(item) > 0),
             ..card
         }
     }
@@ -227,13 +278,30 @@ impl GameWorld {
             return Some(Card::new(&words, Item::RAINBOW_CORE, None).titled(title));
         }
         let tasks = self.tasks();
-        let task = tasks
-            .iter()
-            .find(|task| !task.is_done())
-            .or(tasks.first())?;
+        let first = tasks.iter().position(|task| !task.is_done()).unwrap_or(0);
+        let (task, way) = (tasks.get(first)?, mission.episode()?.tasks[first]);
         let stages = mission.chapter.book().episodes.len();
         let title = format!("Шаг {} из {stages}", mission.stage + 1);
-        let card = Card::new(task.text, task.icon, task.at).titled(&title);
+        let make = self.story_craft(way);
+        // Есть из чего сделать — делают тут же, в рюкзаке, и к сундуку с медью не зовут.
+        let at = task.at.filter(|_| make.is_none());
+        let at = at.map(|at| {
+            let goal = cell_at(at);
+            let step = self.land.way_to_star(self.here(), goal);
+            let step = step.or_else(|| self.way_upstairs(goal));
+            step.map_or(at, middle)
+        });
+        let picture = self.story_picture(way);
+        let icon = match picture {
+            Some(Picture::Thing(item)) => item,
+            _ => task.icon,
+        };
+        let card = Card {
+            make,
+            paw: self.story_paw(way),
+            letter: (picture == Some(Picture::Letter)).then_some(Envelope::Lore),
+            ..Card::new(task.text, icon, at).titled(&title)
+        };
         let (have, need) = (task.have.max(0) as u32, task.need.max(0) as u32);
         Some(card.told(self.story_hint()).counted(have, need))
     }
@@ -243,9 +311,24 @@ impl GameWorld {
         cell_at(self.hero.position)
     }
 
+    /// К этой клетке роют прямо, без лиан и колодцев: фундамент её не загораживает, а она рядом под землёй, вровень с
+    /// котиком или это жила, которую он видит. В Godot жила у пещеры Мурграда гоняла его по колодцу вверх и вниз.
+    fn is_dug_to(&self, goal: Cell) -> bool {
+        let here = self.here();
+        let is_under = |cell: Cell| cell.y > self.land.grass(cell.x);
+        let is_near = is_under(goal) && apart(here, goal) <= DUG;
+        !self.bell_only
+            && (is_under(here) && (is_near || goal.y == here.y) || self.is_lode(goal))
+            && self.land.way_down(here).is_none()
+            && !walled(&self.land.protected, here, goal)
+    }
+
     /// Первый шаг по дороге к точке: к лиане или колодцу, а из-под улицы — в обход фундамента.
     fn step_to(&self, at: Vec2) -> Vec2 {
         let (here, goal) = (self.here(), cell_at(at));
+        if self.is_dug_to(goal) {
+            return at;
+        }
         let step = self.land.around(here, self.land.way_to(here, goal));
         if step == goal {
             at
@@ -259,7 +342,7 @@ impl GameWorld {
         let (here, goal) = (self.here(), cell_at(at));
         let land = &self.land;
         let step = land.way_to(here, goal);
-        if step == goal {
+        if step == goal || self.is_dug_to(goal) {
             ""
         } else if land.way_down(here) == Some(step) {
             "Вниз по лиане"
@@ -326,7 +409,7 @@ impl GameWorld {
         };
         let crammed = self.bag.is_full() && self.hero.position.distance_to(at) <= NEAR;
         let text = if crammed {
-            "Освободи место в рюкзаке"
+            CRAMMED
         } else {
             "Забери свой мешок"
         };
@@ -342,11 +425,17 @@ impl GameWorld {
 
     /// Одна из этих вещей лежит на земле рядом: ближайшая.
     fn lost_any(&self, items: &[Item]) -> Option<Card> {
+        self.lost_by(self.hero.position, items)
+    }
+
+    /// То же, но рядом с этим местом, а не с котиком.
+    fn lost_by(&self, place: Vec2, items: &[Item]) -> Option<Card> {
         let mut best = None;
         let mut least = GROUND * GROUND;
         let drops = self.drops.list.iter();
-        for drop in drops.filter(|drop| items.contains(&drop.stack.item)) {
-            let away = self.hero.position.distance_squared_to(drop.position);
+        let drops = drops.filter(|drop| items.contains(&drop.stack.item) && !self.is_kept(drop));
+        for drop in drops {
+            let away = place.distance_squared_to(drop.position);
             if away <= least {
                 (best, least) = (Some((drop.position, drop.stack.item)), away);
             }
@@ -356,21 +445,61 @@ impl GameWorld {
             ("Подбери вещь с земли", detail)
         } else if self.focus.touch {
             let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»";
-            ("Освободи место в рюкзаке", detail)
+            (CRAMMED, detail)
         } else {
             let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q";
-            ("Освободи место в рюкзаке", detail)
+            (CRAMMED, detail)
         };
         best.map(|(at, item)| Card::new(text, item, Some(at)).told(detail))
     }
 
+    /// Нужное уже добыто и лежит рядом, но дальше, чем дотянется магнит: сперва поднять его, а не бежать за новым. А не
+    /// влезло оно в рюкзак — освободить место: в Godot у дуг ядра карточка об этом молчала, и добытое копилось под лапами.
+    fn pick_up_first(&self, card: Card) -> Card {
+        let gathers = GATHERS.iter().any(|word| card.text.starts_with(word));
+        if !gathers || self.bell_only {
+            return card;
+        }
+        if let Some(spilled) = self.spilled(card.icon) {
+            return card.after(spilled);
+        }
+        if self.bag.is_full() {
+            return card;
+        }
+        let near = MAGNET * self.traits.magnet + MISSED;
+        let lost = self.lost(card.icon).filter(|lost| {
+            let away = lost.at.map(|at| at.distance_to(self.hero.position));
+            away.is_some_and(|away| away > near)
+        });
+        match lost {
+            Some(lost) => card.after(lost),
+            None => card,
+        }
+    }
+
     /// Вещь лежит на земле, потому что в рюкзаке ей нет места.
     fn spilled(&self, item: Item) -> Option<Card> {
+        self.lacks_room(item).then(|| self.lost(item)).flatten()
+    }
+
+    /// Такой вещи в рюкзаке места нет.
+    fn lacks_room(&self, item: Item) -> bool {
         let most = u32::from(self.catalog.item(item).stack);
         let mut open = self.bag.slots.iter().take(self.bag.open());
         let fits = open.any(|slot| slot.item == item && slot.count < most);
-        let crammed = self.bag.is_full() && !fits;
-        crammed.then(|| self.lost(item)).flatten()
+        self.bag.is_full() && !fits
+    }
+
+    /// Из сундука берут в рюкзак, а он полон: сперва сложить лишнее, туда же. В Godot карточка звала брать дальше.
+    fn make_space(&self, card: Card) -> Card {
+        let takes = card.text.starts_with("Возьми ") && !card.send;
+        if self.bell_only || !takes || !self.lacks_room(card.icon) {
+            return card;
+        }
+        Card {
+            text: CRAMMED.into(),
+            ..card.told("Рюкзак полон: сложи лишнее в этот сундук")
+        }
     }
 
     /// Добывать дальше незачем, если добытому нет места: сначала освободить его.

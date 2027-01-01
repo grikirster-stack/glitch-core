@@ -22,10 +22,11 @@ fn team(world: &mut GameWorld, omens: &mut BTreeMap<String, u32>) -> Vec<Variant
         let lamp = world.lamp().map_or(0, |answered| 1 + i64::from(answered));
         *omens.entry(format!("огонёк {lamp}")).or_insert(0) += 1;
         parts.extend([lit.into(), rest.into(), lamp.into()]);
-        let said = world
-            .said
-            .iter()
-            .map(|words| words.replace(" G - ", " [G] — "));
+        let said = world.said.iter().map(|words| {
+            let words = words.replace(" G - ", " [G] — ");
+            // Друга без имени мы зовём котиком, а в Godot после двоеточия пусто.
+            words.replace("Свой: Котик", "Свой: ")
+        });
         words.extend(
             said.filter(|words| words.contains("ерекличка") || words.starts_with("Свой: ")),
         );

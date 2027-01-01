@@ -22,6 +22,7 @@ use paws::Paws;
 use std::{
     env, fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering::Relaxed},
 };
 use yard::{furnish, seeds, setting, Dice, Tale};
 
@@ -58,6 +59,8 @@ struct Monkey {
     device: Device,
     /// Открыто ли меню: там есть куда нажать.
     in_menu: bool,
+    /// Игра то и дело спотыкается сама.
+    stumbles: bool,
     folder: PathBuf,
     tale: Tale,
 }
@@ -108,8 +111,12 @@ fn open(folder: &Path, device: Device) -> App {
 
 impl Monkey {
     fn new(seed: u32, device: Device) -> Self {
+        // Проверки идут разом, и зёрна у них бывают одинаковые, а папка у каждой обезьянки своя: в чужой мир меняла бы
+        // соседка, и игра приняла бы её за другое окно.
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let (number, process) = (COUNT.fetch_add(1, Relaxed), std::process::id());
         let mut dice = Dice(seed.into());
-        let folder = env::temp_dir().join(format!("mur-monkey-{seed}-{}", std::process::id()));
+        let folder = env::temp_dir().join(format!("mur-monkey-{seed}-{number}-{process}"));
         let _ = fs::remove_dir_all(&folder);
         fill(&folder, &mut dice);
         Self {
@@ -118,6 +125,7 @@ impl Monkey {
             paws: Paws::new(device, PAINTS),
             device,
             in_menu: true,
+            stumbles: false,
             folder,
             tale: Tale::new(format!("MONKEY_SEED={seed}, {device:?}")),
         }
@@ -140,6 +148,10 @@ impl Monkey {
             paws.act(app, dice, tale, if *in_menu { &DOORS } else { &[] });
             if dice.once_in(130) {
                 paws.disturb(app, dice, tale);
+            }
+            if self.stumbles && dice.once_in(60) {
+                tale.note("игра споткнулась".into());
+                app.stumble_for_tests();
             }
             if dice.once_in(500) {
                 self.restart();
@@ -207,4 +219,16 @@ fn keys_and_mouse() {
 #[test]
 fn a_gamepad_in_charge() {
     runs(Device::Gamepad);
+}
+
+/// Мир поднимается из чего угодно: с открытым окном, в полёте, в главе и в мастерской. А ошибку самого подъёма здесь видно.
+#[test]
+fn a_game_that_stumbles_goes_on() {
+    env::set_var("MUR_NO_NET", "1");
+    let devices = [Device::Keys, Device::Touch, Device::Gamepad];
+    for seed in seeds(3, 4) {
+        let mut monkey = Monkey::new(seed, devices[(seed / 4 % 3) as usize]);
+        monkey.stumbles = true;
+        monkey.live(setting("MONKEY_STEPS", 300));
+    }
 }

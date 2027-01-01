@@ -64,9 +64,14 @@ fn slug(text: &str) -> String {
 }
 
 impl PackBlock {
+    /// Как блок зовут в файле. Пусто — ключа нет, или в нём ни одной латинской буквы.
+    pub(crate) fn key_of(saved: &Variant) -> String {
+        slug(saved.text("key", ""))
+    }
+
     /// `None` — у блока нет ключа или цвета.
-    fn read(saved: &Variant) -> Option<Self> {
-        let key = slug(saved.text("key", ""));
+    pub(crate) fn read(saved: &Variant) -> Option<Self> {
+        let key = Self::key_of(saved);
         if key.is_empty() {
             return None;
         }
@@ -123,6 +128,15 @@ impl Names<'_> {
     pub fn tile(self, name: &str) -> Option<Tile> {
         let own = self.slot(name).map(|slot| Tile(Tile::CUSTOM_0.0 + slot));
         own.or_else(|| Tile::from_key(name))
+    }
+
+    /// Как эту клетку зовут в файле мира (`KeeperHead.tile_key`).
+    pub fn key(self, tile: Tile) -> String {
+        let slot = tile.0.checked_sub(Tile::CUSTOM_0.0);
+        match slot.and_then(|slot| self.0.get(usize::from(slot))) {
+            Some(block) => alloc::format!("custom:{}", block.key),
+            None => tile.key().into(),
+        }
     }
 
     pub fn item(self, name: &str) -> Option<Item> {

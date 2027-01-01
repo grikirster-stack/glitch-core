@@ -1,7 +1,7 @@
 //! Перекличка у ядра глазами игрока. Время каждого удара сверяется отдельно с Godot (verify_seven).
 use mur_glitch_core::{
     body::center,
-    catalog::{balance::DUSK_START, Item, Machine, Rgba},
+    catalog::{balance::DUSK_START, Item, Machine, Rgba, Tile},
     echo::{
         song::{Shape, SCALE},
         tone,
@@ -10,10 +10,12 @@ use mur_glitch_core::{
     inventory::Stack,
     legacy_save::LegacySave,
     lore::{Page, LETTER_COUNT, PARTS},
+    night::Shadow,
+    paws::Hands,
     skills::Skills,
     sound::Sound,
     terrain::{Biome, Lands},
-    world::{GameWorld, Guest, Input, KnockStage as Stage, Player, Purse, Sower, STEP},
+    world::{Act, GameWorld, Guest, Input, KnockStage as Stage, Omen, Player, Purse, Sower, STEP},
     worldgen::Cell,
 };
 
@@ -185,7 +187,7 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Пушок".into(),
             ..Sower::default()
@@ -336,4 +338,118 @@ fn an_empty_free_world_is_answered_from_below_but_a_foreign_start_is_quiet() {
     signal(&mut other);
     assert!(other.rainbow.concert.is_none());
     assert_eq!(other.rainbow.sends, 1, "сам обычный сигнал всё же дошёл");
+}
+
+/// Ночь на площадке в небе: котик у ядра, а с обеих сторон подошли тени и отряд ниндзя.
+fn siege(lands: &[Biome]) -> GameWorld {
+    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    let (home, floor) = (world.land.camp.x + 90, 20);
+    for x in home - 40..=home + 40 {
+        for y in 0..floor {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        world.set_tile(x, floor, Tile::STEEL.0);
+    }
+    let at = |right| Cell {
+        x: home + right,
+        y: floor - 1,
+    };
+    let stand = |right| center((home + right, floor - 1)).offset(0., -3.);
+    world.build(Machine::RainbowCore, at(0)).unwrap();
+    world.rainbow.arcs = 0x3f;
+    world.hero.teleport(stand(-1));
+    let mut world = letters(&world, lands);
+    (world.clock.day, world.clock.time) = (6, 0.7);
+    for (right, kind) in [(-7, Shadow::Echo), (7, Shadow::Shade), (10, Shadow::Swarm)] {
+        world.beckon(at(right), kind);
+    }
+    for _ in 0..150 {
+        world.play(Input::default());
+    }
+    world.ninjas.clear();
+    world.send_squad(7);
+    for (ninja, right) in world.ninjas.iter_mut().zip([-9, 8, 11]) {
+        ninja.position = stand(right);
+    }
+    assert!(world.phantoms.len() > 2 && world.ninjas.len() > 1);
+    world.hero.hp = 60.;
+    world
+}
+
+/// Прослушать песню до конца: что сказали и сколько здоровья осталось в худшую минуту.
+fn listen(world: &mut GameWorld) -> (Vec<String>, f64, Vec<Omen>) {
+    signal(world);
+    let (mut said, mut worst, mut omens) = (world.said.clone(), world.hero.hp, Vec::new());
+    while world.rainbow.concert.is_some() {
+        world.play(Input::default());
+        said.append(&mut world.said);
+        omens.append(&mut world.omens.clone());
+        worst = worst.min(world.hero.hp);
+    }
+    (said, worst, omens)
+}
+
+/// Тени — сны того же котёнка: пока поют, они стоят и слушают, а допели — тают. Ниндзя услышали чужие имена и
+/// вспомнили свои.
+#[test]
+fn shadows_and_ninjas_listen_to_the_song_and_nobody_is_hurt() {
+    let is_attack = |omen: &Omen| {
+        matches!(
+            omen,
+            Omen::Bite { .. } | Omen::WindUp { .. } | Omen::Threw { .. } | Omen::Pricked { .. }
+        )
+    };
+    let mut world = siege(&Biome::ALL[1..]);
+    let squad = world.ninjas.len();
+    let (said, worst, omens) = listen(&mut world);
+    assert!(worst >= 60. && !omens.iter().any(is_attack), "{worst}");
+    let freed = omens.iter();
+    let freed = freed.filter(|omen| matches!(omen, Omen::Freed { credit: None, .. }));
+    assert_eq!(freed.count(), squad);
+    let place = |words: &str| said.iter().position(|line| line.starts_with(words));
+    let names = place("Ниндзя послушали семёрку — и вспомнили свои имена!");
+    let call = place("Теперь твоя очередь!");
+    assert!(names.is_some() && names < call, "{said:?}");
+    assert!(world.phantoms.is_empty());
+    assert!(world.ninjas.iter().all(|ninja| ninja.act == Act::Freed));
+
+    // В Godot ночь идёт своим чередом, и до конца песни котик без защиты не дотянет.
+    let mut world = siege(&Biome::ALL[1..]);
+    world.bell_only = true;
+    let (_, worst, omens) = listen(&mut world);
+    assert!(worst < 60. && omens.iter().any(is_attack));
+
+    // Никто не отозвался: имён не звучало, и ниндзя просто уходят.
+    let mut world = siege(&[]);
+    let (said, worst, _) = listen(&mut world);
+    assert!(worst >= 60. && world.ninjas.is_empty() && world.phantoms.is_empty());
+    assert!(!said.iter().any(|line| line.contains("вспомнили")));
+}
+
+/// Пока поют, E у ядра молчит: новый отсчёт позовёт теней посреди песни.
+#[test]
+fn the_core_waits_for_the_end_of_the_song() {
+    let mut world = yard(&[Biome::Snow]);
+    signal(&mut world);
+    let core = world.rainbow.cell.unwrap();
+    let press = Input {
+        hands: Hands {
+            at: center((core.x, core.y)),
+            ..Hands::default()
+        },
+        touch: true,
+        ..Input::default()
+    };
+    assert!(!world.core_waits());
+    for _ in 0..240 {
+        world.play(press);
+        assert!(world.rainbow.hold.is_none() && world.key.progress() == 0.);
+    }
+    assert!(world.rainbow.concert.is_some());
+    finish(&mut world);
+    assert!(world.core_waits());
+    for _ in 0..240 {
+        world.play(press);
+    }
+    assert!(world.rainbow.hold.is_some() && !world.core_waits());
 }

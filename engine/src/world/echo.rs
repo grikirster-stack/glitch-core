@@ -11,8 +11,8 @@ mod draw;
 mod dream;
 
 use super::{
-    farm::flower::color_of, finds::how_to_grow, petal, rainbow::seven, GameWorld, Memo, RaidStage,
-    StoryStep, STEP,
+    farm::flower::color_of, finds::how_to_grow, newyear, petal, rainbow::seven, GameWorld, Memo,
+    RaidStage, StoryStep, STEP,
 };
 use crate::{
     body::{cell_of, center},
@@ -164,6 +164,8 @@ pub struct Singer {
     guest: Option<Guest>,
     /// После скольких имён Гость уже прилетал.
     pub(super) dream: i64,
+    /// Поющий кубик нового мира, на котором он стоит.
+    pub(super) cube: Option<Cell>,
 }
 
 impl Singer {
@@ -192,6 +194,12 @@ impl Singer {
 
     fn awaits_star(&self) -> bool {
         self.is_due || self.fall > 0.0
+    }
+
+    /// Поют ли ему сейчас, примеряет ли он имя, прилетел ли Гость: музыка подождёт.
+    pub(super) fn is_busy(&self) -> bool {
+        let sings = !self.chant.is_silent() || self.chant.pulse > 0.0 || self.chant.echo > 0.0;
+        sings || self.trial.is_some() || self.guest.is_some() || self.awaits_star()
     }
 
     /// Насколько сейчас звучит ответ рощи и чья это песенка.
@@ -224,7 +232,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ОЗЕРО
 
     /// Идёт ли здесь история и спокоен ли мир: в налёт, у запущенного ядра и на старте котолёта лапа прячется.
-    fn is_peaceful(&self) -> bool {
+    pub(super) fn is_peaceful(&self) -> bool {
         let voyage = &self.voyage;
         let flies = voyage.siege.fuels || voyage.countdown.is_some() || voyage.flight.is_some();
         self.raid.stage == RaidStage::Quiet && self.rainbow.hold.is_none() && !flies
@@ -410,7 +418,7 @@ impl GameWorld {
             self.singer.from = hero.offset(-side * START.0, START.1);
         }
         if take(&mut self.singer.is_called) {
-            self.said.push(CALLS.into());
+            self.recite(CALLS);
         }
         self.singer.fall = (self.singer.fall - STEP).max(0.0);
         let is_paw_near = self.echo.song.awake && (hero.x() - paw.x()).abs() < SIGHT;
@@ -500,7 +508,7 @@ impl GameWorld {
         }
         let color = any_petal(&self.bag);
         if color == 0 {
-            return self.said.push(EMPTY.into());
+            return self.recite(EMPTY);
         }
         let trial = Trial {
             color,
@@ -521,7 +529,13 @@ impl GameWorld {
         if self.singer.trial.is_some_and(|trial| trial.color != held) {
             self.singer.trial = None;
         }
+        // Без примерки над лапой только голоса, поэтому палец разбираем после неё.
         let pointed = self.pick_voice(self.singer.pointer);
+        let fresh = self.petal_to_show();
+        if pointed.is_none() && fresh != 0 {
+            self.bag.grab(petal(fresh));
+        }
+        let held = held_petal(&self.bag);
         let song = &self.echo.song;
         let Some(mut trial) = self.singer.trial else {
             let color = match pointed {
@@ -534,12 +548,14 @@ impl GameWorld {
                 let has_more = song.words.len() < EXTRA;
                 self.singer.sing(tune, shape, shore.at(), true);
                 if shape == Shape::Grove && pointed.is_none() && has_more {
-                    self.said.extend(self.paw_clue());
+                    self.paw_clue()
+                        .into_iter()
+                        .for_each(|clue| self.recite(clue));
                 }
                 return;
             }
             let Some(shape) = song.next_shape(Shape::Grove) else {
-                return self.said.push(self.paw_wants().into());
+                return self.recite(self.paw_wants());
             };
             let last = song.words.last().map(|word| word.color);
             self.try_name(Trial {
@@ -548,7 +564,7 @@ impl GameWorld {
                 second: last.unwrap_or(song.color),
                 size: 0,
             });
-            return self.said.push(CHOOSE.into());
+            return self.recite(CHOOSE);
         };
         match pointed {
             Some(Pick::Shape) => {
@@ -586,7 +602,7 @@ impl GameWorld {
             let song = i64::from(color) * 10 + tune.len() as i64;
             self.note("grove", "", song);
         } else if !song.learn(trial.shape, color, &tune) {
-            return self.said.push(TAKEN.into());
+            return self.recite(TAKEN);
         }
         self.jot(Memo::Story(match trial.shape {
             Shape::Grove => StoryStep::Grove,
@@ -600,32 +616,46 @@ impl GameWorld {
         });
         let (name, place) = (title(&tune), trial.shape.name());
         let count = self.echo.song.words.len() + 1;
-        self.said.push(match trial.shape {
+        self.recite(match trial.shape {
             Shape::Grove => {
                 format!("«{name}!» Смотри, за озером выросла роща. Она поёт за тобой!")
             }
             _ => format!("{place} «{name}»! Голосов теперь {count} из 7."),
         });
         let nick = self.shown_nick();
-        self.tell_friends(&format!(
+        self.recite_friends(&format!(
             "{nick} даёт имя за озером: {place} «{name}»! Голосов теперь {count} из 7."
         ));
     }
 
     /// Лепесток цвета, который за озером ещё не поёт, — в рюкзаке. Ноль — таких нет. Радужный годится только
-    /// роще.
+    /// роще. Какой из новых котик взял в лапку, такой он и выбрал. В Godot карточка просила первый по гамме.
     pub(super) fn new_petal(&self) -> u8 {
         let song = &self.echo.song;
-        let mut fresh = SCALE
+        let held = Some(held_petal(&self.bag)).filter(|&color| color != 0 && !self.bell_only);
+        let mut fresh = held
             .into_iter()
+            .chain(SCALE)
             .filter(|&color| song.shape_of(color).is_none());
         fresh
             .find(|&color| self.bag.count_of(petal(color)) > 0)
             .unwrap_or(0)
     }
 
+    /// Новый лепесток, который котик сам достанет из рюкзака: места за озером хватает, а в лапке не то. Ноль — доставать
+    /// нечего. В Godot лапа только просила взять его, а в шести ячейках телефона его ещё надо найти.
+    fn petal_to_show(&self) -> u8 {
+        let song = &self.echo.song;
+        let held = held_petal(&self.bag);
+        let is_shown = self.singer.trial.is_some() || held != 0 && song.shape_of(held).is_none();
+        if self.bell_only || is_shown || song.next_shape(Shape::Grove).is_none() {
+            return 0;
+        }
+        self.new_petal()
+    }
+
     /// Новый лепесток есть, а места для него нет: какое дело двора его откроет.
-    fn paw_wants(&self) -> &'static str {
+    pub(super) fn paw_wants(&self) -> &'static str {
         if self.echo.song.knows(Shape::Lake) {
             NEED_WORK
         } else {
@@ -658,7 +688,7 @@ impl GameWorld {
     /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом, о
     /// перекличке у ядра — её цветом. `None` — они не о голосах котёнка и семёрки.
     pub fn paw_ink(&self, words: &str) -> Option<Rgba> {
-        if let Some(ink) = seven::ink(words) {
+        if let Some(ink) = seven::ink(words).or_else(|| newyear::ink(words)) {
             return Some(ink);
         }
         let song = &self.echo.song;
@@ -703,9 +733,10 @@ impl GameWorld {
                 None => format!("[E] {} «{name}» · выбери голос над лапой", shape.name()),
             };
         }
-        let color = match pointed {
-            Some(Pick::Voice(voice)) => voice,
-            _ => held_petal(&self.bag),
+        let color = match (pointed, self.petal_to_show()) {
+            (Some(Pick::Voice(voice)), _) => voice,
+            (_, 0) => held_petal(&self.bag),
+            (_, fresh) => fresh,
         };
         match (song.shape_of(color), song.next_shape(Shape::Grove)) {
             (Some(shape), _) if shape != Shape::Grove => {
@@ -900,7 +931,7 @@ impl GameWorld {
             .sing(tune, shape.unwrap_or_default(), paw, false);
         self.jot(Memo::Story(StoryStep::Glint));
         if !core::mem::replace(&mut self.lessons.glint, true) {
-            self.said.push(GLINT.into());
+            self.recite(GLINT);
         }
     }
 

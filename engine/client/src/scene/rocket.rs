@@ -2,6 +2,7 @@
 //! engine/src/world/voyage.rs, рисунок — engine/src/rocket.rs, окно склада — `bag/board.rs`, а как
 //! идёт заправка, говорит карточка «Сейчас» в `now.rs`.
 use super::Scene;
+use crate::narrator::Rank;
 use mur_glitch_core::{
     art::SIZE,
     body::center,
@@ -20,13 +21,14 @@ impl Scene {
             self.touched = true;
             if event == VoyageEvent::Landed {
                 self.steam.land();
-                // Облёт: о посадке говорят только тем, кто летал. А кто улетел к соседям, тому скажет их мир.
+                // На сервере о посадке говорят только тем, кто летал. А кто улетел к соседям, тому скажет их мир.
                 let is_aboard = self.world.is_aboard(self.world.seated());
-                if self.world.flies_out() || self.world.laps() && !is_aboard {
+                if self.world.flies_out() || self.world.takes_riders() && !is_aboard {
                     continue;
                 }
             }
-            self.announce(event.words(&self.world).replace("[E]", "E"));
+            let words = event.words(&self.world).replace("[E]", "E");
+            self.say_aloud(&words, None, Some(Rank::Tale));
         }
     }
 
@@ -97,6 +99,8 @@ pub(super) mod tests {
     /// Загруженный котолёт на ровном дворе, рядом ядро со всеми дугами, котик у корпуса.
     pub(in crate::scene) fn launchpad() -> Scene {
         let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        // Двор с Большим деревом срыт, и в ту же ночь стучали бы из-под земли. Сценарий не о стуке.
+        world.bell_only = true;
         let floor = i32::from(world.land.surface[HOME as usize]);
         for x in HOME - 30..=HOME + 30 {
             for y in 0..floor {

@@ -4,7 +4,7 @@ use crate::screen::Device;
 type Row = (&'static str, &'static str);
 
 const KEYS: &[Row] = &[
-    ("A, D или стрелки", "идти"),
+    (WALK, "идти"),
     ("Пробел или W", "прыжок; у стены держи — лезет вверх"),
     ("Shift", "бежать"),
     ("S", "вниз: слезть с лианы, сесть на резину"),
@@ -17,8 +17,8 @@ const KEYS: &[Row] = &[
         "поставить блок, съесть плод, повернуть",
     ),
     (
-        "Правая — по сундуку, двери, лежанке",
-        "открыть, лечь спать — то же, что E",
+        "Правая по сундуку",
+        "открыть; дверь и лежанка — тоже, как и E",
     ),
     ("E", "действие рядом; рядом пусто — рюкзак"),
     ("E — держи", "читать терминал, чинить, запустить сигнал"),
@@ -61,6 +61,8 @@ const TOUCH: &[Row] = &[
     (BOX, "подарок рассвета: взять один из трёх"),
     ("«меню»", "пауза и это окно"),
 ];
+/// Кто играет без геймпада, тому не узнать, что он умеет и так: отзыв игрока 31.12.2026.
+const PLUG: Row = ("Геймпад", "подключи любой — игра увидит его сама");
 /// Колесо мыши листает вещи, а с Ctrl приближает. С настройкой «Колесо мыши: зум» — наоборот.
 const WHEEL_ITEMS: &str = "1 … 0, колесо мыши";
 const WHEEL_ZOOM: &str = "Ctrl и колесо,  +  −";
@@ -71,8 +73,10 @@ const GIFTS: &str = "K, P";
 const BOX: &str = "Коробочка вверху";
 const CARD: &str = "Карточка слева вверху";
 const GOAL: &str = "Back";
+/// Идти, а на ступеньку котик зайдёт сам. В настройках — «кнопкой», и тогда прыгают сами.
+const WALK: &str = "A, D или стрелки";
 const STEP: &str = "Ступенька на пути";
-/// То же, когда ступеньки в настройках — кнопкой.
+pub(super) const STEPS_UP: &str = "идти; на ступеньку котик зайдёт сам";
 pub(super) const JUMPED: &str = "«прыжок» или джойстик вверх";
 
 const PAD: &[Row] = &[
@@ -139,7 +143,9 @@ pub(super) fn rows(
         .chain(workshop.then_some(flight))
         .filter(move |(key, _)| !workshop || *key != "«импульс»")
         .chain(workshop.then_some(view))
+        .chain((device != Device::Gamepad).then_some(PLUG))
         .map(move |(key, what)| match key {
+            WALK if auto_step => (key, STEPS_UP),
             STEP if !auto_step => (key, JUMPED),
             WHEEL_ITEMS if by_wheel => (CTRL_ITEMS, what),
             WHEEL_ZOOM if by_wheel => (ALONE_ZOOM, what),

@@ -18,7 +18,6 @@ use crate::{
     world::{
         building::{self, Building, YARDS},
         plant::{self, Plant},
-        quests::local,
     },
     worldgen::{Area, Cell, PlantKind},
 };
@@ -201,9 +200,12 @@ impl GameWorld {
         decks.any(|deck| deck.intersects(area))
     }
 
-    /// Не копается: фундамент деревни или двор соседа (`World.is_protected`).
+    /// Не копается: фундамент деревни или двор соседа (`World.is_protected`). В главе кампании — ещё и пол шахты.
     pub(in crate::world) fn is_protected(&self, x: i32, y: i32) -> bool {
-        self.yard_at(Cell { x, y }).is_some() || self.land.is_protected(x, y)
+        let mission = self.mission.as_ref();
+        self.yard_at(Cell { x, y }).is_some()
+            || self.land.is_protected(x, y)
+            || mission.is_some_and(|mission| mission.is_rock(x, y))
     }
 
     /// Чей это сад. С деревьев соседа плоды не собирают и сами деревья не рубят (`orchard_at`).
@@ -357,7 +359,7 @@ impl GameWorld {
         let store = self.put_up(Bot::Merchant, Kind::Chest, STORE, Vec::new());
         self.put_up(Bot::Merchant, Kind::Mail, PAD, Vec::new());
         if let Some(store) = store {
-            let fruit = local(Item::APPLE, self.land.biome);
+            let fruit = self.fruits().local(Item::APPLE);
             self.stow_goods(store, fruit, 30);
             self.stow_goods(store, Item::COAL, 4);
             // Первую посылку Ириска отправила накануне: иначе первые смены выходили бы у неё пустыми.

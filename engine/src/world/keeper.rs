@@ -4,18 +4,24 @@
 //! своих шахт.
 //!
 //! Считает его каждый мир сам, как и остальных жителей, поэтому по сети о нём ничего не говорят. Что он держит — в
-//! [`rules`], куда ходит — в [`trip`], шахта зарастает в [`gel`], свои постройки и библиотека — в [`shelf`], чужое в его
-//! сундуке — в [`chest`], слова — в [`words`].
+//! [`rules`], куда ходит — в [`trip`], шахта зарастает в [`gel`], библиотека — в [`shelf`], что он придумал сам — в
+//! [`head`], [`yard`] и [`lot`], чужое в его сундуке — в [`chest`], слова — в [`words`].
 
 mod chest;
 mod gel;
+mod head;
+mod lot;
+pub(super) mod report;
 mod rules;
 mod save;
 mod shelf;
 mod trade;
 mod trip;
 mod words;
+mod yard;
 
+pub use head::{Idea, Plan};
+pub(super) use lot::is_template;
 pub(super) use rules::Print;
 pub use words::{Line, Voice};
 
@@ -174,6 +180,7 @@ pub struct Keeper {
     sewing: Sewing,
     library: Library,
     works: Vec<Own>,
+    head: head::Head,
     /// Сколько секунд он отдыхает после своей постройки и сколько её нечем достроить.
     rest: f64,
     stall: f64,
@@ -245,6 +252,7 @@ impl Default for Keeper {
             },
             library: Library::default(),
             works: Vec::new(),
+            head: head::Head::default(),
             rest: 0.0,
             stall: 0.0,
             voice: words::Voice::default(),
@@ -548,7 +556,7 @@ impl GameWorld {
     fn live_keeper(&mut self, keeper: &mut Keeper, post: &Post) {
         keeper.clock += STEP;
         keeper.voice.tick();
-        if !keeper.is_inventing() {
+        if !keeper.is_inventing() && !keeper.is_waiting_for_plan() {
             keeper.rest += STEP;
         }
         self.answer_phrase(keeper, post);

@@ -2,10 +2,10 @@
 //! площадка. Она встаёт на рельеф мира [`campaign::SEED`](crate::campaign::SEED), поэтому в другом мире главы
 //! не начинают.
 
-use super::Mission;
+use super::{mine, Mission};
 use crate::{
-    body::{cell_of, TILE},
-    campaign::{Chapter, Spot, Station, Station::*},
+    body::{cell_of, center, TILE},
+    campaign::{props::WINDOW, Chapter, Spot, Station, Station::*},
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
     inventory::Stack,
@@ -32,10 +32,14 @@ const HEADROOM: i32 = 2;
 const PORCH: i32 = 8;
 /// Котика, на месте которого выросла лестница, поднимают не выше стольких клеток.
 const LIFT: usize = 12;
+/// На столько клеток вверх он запрыгивает сам.
+const LEAP: i32 = 3;
 
 /// К этим станциям последней главы лестница вырастает, когда до них дошло дело. Вставай они все разом,
 /// между базой и котельной стоял бы лес ступеней.
 const LATE: [Station; 4] = [Stair, Ridge, Beacon, Reply];
+/// Что осталось на месте с прошлой главы: почта с печкой, труба и маяк. Дел у них в шестой уже нет.
+const LANDMARKS: [Station; 4] = [Home, Stove, Pipe, Beacon];
 /// Дворы световой почты: горелка, два зеркала и лампа.
 const YARDS: [Station; 3] = [Eaves, Workshop, Receive];
 
@@ -51,7 +55,7 @@ const STORES: [(Item, u32); 6] = [
 ];
 
 /// Клетка в стороне от этой.
-fn beside(Cell { x, y }: Cell, (right, down): (i32, i32)) -> Cell {
+pub(super) fn beside(Cell { x, y }: Cell, (right, down): (i32, i32)) -> Cell {
     Cell {
         x: x + right,
         y: y + down,
@@ -76,7 +80,7 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
     let hangar = within(middle + if middle < W / 2 { HANGAR } else { -HANGAR });
     let start = match chapter {
         Chapter::Launch => hangar,
-        Chapter::Snow => within(land.camp.x - 4),
+        Chapter::Snow | Chapter::Mine => within(land.camp.x - 4),
         _ => middle,
     };
     let on_ground = |x: i32| Cell {
@@ -98,12 +102,14 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
                 (Scope, beside(island, (2, 0))),
             ];
             for lot in &land.houses {
-                let station = match lot.house.kind.owner() {
-                    Some(0) => Table,
-                    Some(1) => Shutter,
+                let (station, aside) = match lot.house.kind.owner() {
+                    Some(0) => (Table, 3),
+                    // Окно висит на стене кузницы, у самой двери. В Godot метка стояла на Рыжике, и стрелка звала закрыть
+                    // ставню на нём.
+                    Some(1) => (Shutter, 3 - WINDOW),
                     _ => continue,
                 };
-                moved.push((station, on_ground(cell_of(lot.door()).0 + 3)));
+                moved.push((station, on_ground(cell_of(lot.door()).0 + aside)));
             }
             moved
         }),
@@ -128,6 +134,13 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
             (Cross1, on_ground(start - 35)),
             (Cross2, on_ground(start - 43)),
         ],
+        Chapter::Mine => {
+            let old = LANDMARKS.into_iter();
+            let old = old.filter_map(|station| Chapter::Snow.book().spot(station));
+            places.extend(old.map(place));
+            let mouth = places.iter().find(|(station, _)| *station == Drift);
+            mouth.map_or(Vec::new(), |&(_, mouth)| mine::places(mouth))
+        }
     };
     for (station, cell) in moved {
         if let Some(place) = places.iter_mut().find(|(other, _)| *other == station) {
@@ -148,7 +161,7 @@ impl Mission {
     }
 
     /// Столбцы двух ям на дороге.
-    fn pits(&self) -> [i32; 2] {
+    pub fn pits(&self) -> [i32; 2] {
         let pits = match self.chapter {
             // Западнее деревни, чтобы яма не прошла под фонтаном.
             Chapter::Cargo => [-54, -61],
@@ -175,6 +188,9 @@ impl GameWorld {
             let is_built = matches!(spot.station, Vine | Card | Scope) && has_village;
             if is_built || YARDS.contains(&spot.station) {
                 continue;
+            } else if spot.station == Shutter {
+                // Площадка осталась под Рыжиком.
+                grounded.push(beside(cell, (WINDOW, 0)));
             } else if spot.height == 0 {
                 grounded.push(cell);
             } else if !LATE.contains(&spot.station) {
@@ -199,6 +215,15 @@ impl GameWorld {
                 self.dig_pits(&mission);
                 // Котолёт, на котором прилетели: к нему же и возвращаться.
                 self.land_rocket();
+                self.clear_fins();
+            }
+            Chapter::Mine => {
+                if let Some(beacon) = mission.cell_of(Beacon) {
+                    self.raise_stairs(beacon, mission.homeward(beacon), true);
+                }
+                self.land_rocket();
+                self.clear_fins();
+                self.dig_mine(&mission);
             }
         }
         let first = mission.chapter.book().spots[0].station;
@@ -246,18 +271,23 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КЛЕТКИ
 
-    fn is_solid(&self, x: i32, y: i32) -> bool {
+    pub(super) fn is_solid(&self, x: i32, y: i32) -> bool {
         self.space().def(x, y).solid
     }
 
-    fn put(&mut self, x: i32, y: i32, tile: Tile) {
+    pub(super) fn put(&mut self, x: i32, y: i32, tile: Tile) {
         if self.space().tile(x, y) != tile {
             self.set_tile(x, y, tile.0);
         }
     }
 
     /// Залить клетки от левой верхней до правой нижней.
-    fn pave(&mut self, (left, top): (i32, i32), (right, bottom): (i32, i32), tile: Tile) {
+    pub(super) fn pave(
+        &mut self,
+        (left, top): (i32, i32),
+        (right, bottom): (i32, i32),
+        tile: Tile,
+    ) {
         for y in top..=bottom {
             for x in left..=right {
                 self.put(x, y, tile);
@@ -310,9 +340,40 @@ impl GameWorld {
             }
             self.lay_step(near, far, row, side);
         }
-        if deck {
-            self.open_porches(Cell { x, y }, side);
+        self.open_porches(Cell { x, y }, side);
+    }
+
+    /// Куда идти к станции на лестнице. Котик под ней или с другой стороны — к подножию, у подножия — на нижнюю ступень, а
+    /// на крыльцо запрыгивают отовсюду. `None` — он уже на лестнице, или её нет. В Godot стрелка сразу смотрела на
+    /// станцию: придёшь от маяка — она зовёт сквозь площадку вверх, а ступени с другой стороны.
+    pub(in crate::world) fn way_upstairs(&self, station: Cell) -> Option<Cell> {
+        let mission = self.mission.as_ref().filter(|_| !self.bell_only)?;
+        let side = mission.homeward(station);
+        let is_log = |x: i32, y: i32| self.space().tile(x, y) == LOG;
+        let step = |k: i32| (station.x + side * 3 * k, station.y + 1 + 2 * k);
+        let steps = (1..STEPS).map(step);
+        let (last, row) = steps.take_while(|&(x, y)| is_log(x, y)).last()?;
+        let (x, y) = cell_of(self.hero.position);
+        // Сколько клеток до нижней ступени: положительные — снаружи.
+        let away = (x - last) * side;
+        let is_climbing = away <= 1 && (x - station.x) * side >= -1 && y < row;
+        if is_climbing || y <= station.y + 1 {
+            return None;
         }
+        let foot = last + side * 2;
+        let is_porch = self.is_solid(last, row + 1);
+        Some(if away >= 0 || is_porch {
+            Cell {
+                x: last,
+                y: row - 1,
+            }
+        } else {
+            let ground = self.ground_below(foot, row - HEADROOM - 1);
+            Cell {
+                x: foot,
+                y: ground - 1,
+            }
+        })
     }
 
     /// Одна ступень вместе с зазором до следующей: оступился — упал на две клетки, а не до земли.
@@ -344,7 +405,8 @@ impl GameWorld {
             if !(2..=W - 3).contains(&inner) || tile(self, gap, row) != LOG {
                 return;
             }
-            let hangs = tile(self, gap, row + 1) != LOG;
+            // Под висящей ступенью проходят, а лежит она и на крыльце, и прямо на земле.
+            let hangs = !self.is_solid(gap, row + 1);
             if hangs || self.is_solid(inner, row - 1) {
                 continue;
             }
@@ -361,7 +423,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПОСТРОЙКИ ГЛАВЫ
 
     /// Поставить постройку базы: разобрать её нельзя.
-    fn rig(&mut self, kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) {
+    pub(super) fn rig(&mut self, kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) {
         if self.building_at(cell).is_some() {
             return;
         }
@@ -384,7 +446,7 @@ impl GameWorld {
         }
     }
 
-    fn install_chest(&mut self, cell: Cell, stock: &[(Item, u32)]) {
+    pub(super) fn install_chest(&mut self, cell: Cell, stock: &[(Item, u32)]) {
         self.rig(Kind::Chest, cell, Vec::new());
         let Some(chest) = self.building_at(cell) else {
             return;
@@ -465,13 +527,47 @@ impl GameWorld {
         self.install_chest(beside(core, (8, 0)), &STORES);
     }
 
+    /// Котолёт сел посреди лагеря, и стенки за его стабилизаторами не видно: котик упёрся бы в пустоту.
+    fn clear_fins(&mut self) {
+        let Some(Cell { x, y }) = self.voyage.rocket.as_ref().map(|rocket| rocket.cell) else {
+            return;
+        };
+        for x in [x - 2, x + 2] {
+            for y in [y - 1, y] {
+                if self.is_solid(x, y) {
+                    self.put(x, y, Tile::AIR);
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ ПЕРЕХОДЫ
 
+    /// Две ямы на дороге. Стенки у них выше прыжка, и тому, кто оступился, у каждой лежат камни: по ним он
+    /// выпрыгнет сам.
     fn dig_pits(&mut self, mission: &Mission) {
+        let bottom = |world: &Self, x: i32| i32::from(world.land.surface[x as usize]) + 4;
         for x in mission.pits() {
-            let y = i32::from(self.land.surface[x as usize]);
-            self.pave((x - 2, y - 2), (x + 2, y + 3), Tile::AIR);
-            self.pave((x - 2, y + 4), (x + 2, y + 4), Tile::STONE);
+            let floor = bottom(self, x);
+            self.pave((x - 2, floor - 6), (x + 2, floor - 1), Tile::AIR);
+            self.pave((x - 2, floor), (x + 2, floor), Tile::STONE);
+        }
+        for x in mission.pits() {
+            let floor = bottom(self, x);
+            for side in [-1, 1] {
+                let bank = self.ground_below(x + 3 * side, floor - 12);
+                let mut top = bank;
+                for x in (0..=2).map(|inner| x + side * (2 - inner)) {
+                    // Площадка станции бывает шире берега и нависает над ямой. Под ней камни лежат до самого
+                    // верха: прыгают от её края, а в нише под ней упёрлись бы головой.
+                    if self.is_solid(x, bank) {
+                        self.pave((x, bank + 1), (x, floor - 1), Tile::STONE);
+                    } else {
+                        top += LEAP;
+                        self.pave((x, top), (x, floor - 1), Tile::STONE);
+                    }
+                }
+            }
         }
     }
 
@@ -482,6 +578,18 @@ impl GameWorld {
         };
         for x in mission.pits()[pits].to_vec() {
             self.span_pit(x, below);
+            self.each_cat(|world| world.climb_onto(x));
+        }
+    }
+
+    /// Дорогу построили, а котик сидел в яме: он стоит на ней, а не под досками.
+    fn climb_onto(&mut self, pit: i32) {
+        let (x, y) = cell_of(self.hero.position);
+        let sky = i32::from(self.land.surface[pit as usize]) - 5;
+        let road = self.ground_below(x, sky);
+        if (x - pit).abs() <= 3 && y >= road && !self.hero.is_dead() {
+            let above = center((x, road - 1)).offset(0.0, -3.0);
+            self.hero.teleport(above);
         }
     }
 

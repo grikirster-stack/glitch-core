@@ -60,6 +60,7 @@ impl GameWorld {
             let runs = input.keys.sprint && !self.traits.exhausted;
             self.hero.rustle(runs, STEP);
             self.hear_steps(runs);
+            self.step_on_cube();
         }
     }
 
@@ -75,7 +76,7 @@ impl GameWorld {
     pub fn liana_runs(&self, number: usize) -> Vec<(i32, i32)> {
         let liana = &self.land.lianas[number];
         let held = match liana.anchor {
-            Some(tree) => self.plants[tree].alive,
+            Some(tree) => self.plants.get(tree).is_some_and(|tree| tree.alive),
             None => number + 1 < self.land.lianas.len() || self.yard_stands(),
         };
         if held {
@@ -103,6 +104,10 @@ impl Ground for GameWorld {
         const LEAVES: i32 = 2;
         const STREET: i32 = 52;
         let land = &self.land;
+        let mission = self.mission.as_ref();
+        if mission.is_some_and(|mission| mission.is_shaft_snow(x, y)) {
+            return Some(hero::Soft::Drift);
+        }
         let mossy = land.village.as_ref().is_some_and(|village| {
             let street = village.place == Place::Deep && y == village.cell.y;
             village.burrow.contains(x, y) || street && (x - village.cell.x).abs() <= STREET
@@ -115,6 +120,21 @@ impl Ground for GameWorld {
         } else {
             (shaded && self.yard_stands()).then_some(hero::Soft::Leaves)
         }
+    }
+
+    /// Лужа у лагеря — корытце между двумя вещами: без этого котик, который идёт сам, остался бы в ней.
+    fn wades(&self) -> bool {
+        !self.bell_only
+    }
+
+    /// Дома котолёт садится на батут у лагеря: ровного места под открытым небом рядом больше нет. Прыгнешь у дверцы —
+    /// и улетишь выше домика, а раскачаешься — разобьёшься за двором. Поэтому под котолётом резина не пружинит.
+    fn is_pressed(&self, x: i32, y: i32) -> bool {
+        let rocket = self.voyage.rocket.as_ref().filter(|_| !self.bell_only);
+        rocket.is_some_and(|rocket| {
+            let Cell { x: middle, y: over } = rocket.cell;
+            (x - middle).abs() <= 1 && y == over + 1
+        })
     }
 
     /// Лианы не перекрываются, в клетке бывает только одна.

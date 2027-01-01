@@ -10,13 +10,17 @@ impl Scene {
             return party.ask(command);
         }
         let (bag, hand) = (self.world.bag.clone(), self.world.hand);
+        let best = self.running_best();
         let outcome = self.world.fulfil(command.clone());
         // Взять в лапу другую вещь — ещё не изменить мир.
         if !matches!(command, Command::Select(_)) {
             self.touched |= self.world.hand != hand || self.world.bag != bag;
         }
         self.heed(command, outcome);
+        self.hear_answer();
         self.discover(bag.seen);
+        // Последнее дело главы делают и в окне станции, между шагами мира.
+        self.meet_win(best);
     }
 
     /// Мир ответил: сказать об этом в том окне, которое просило.

@@ -1,6 +1,18 @@
 //! Стук у Большого дерева глазами игрока: что качается, что светится и что написано на плашке.
 use super::*;
-use crate::{scene::Trip, screen::Device, worlds, Action};
+use crate::{
+    scene::{
+        tests::{
+            language::{is_russian, LANGUAGES},
+            proof::keep,
+        },
+        Trip,
+    },
+    screen::Device,
+    text,
+    tr::Lang,
+    worlds, Action,
+};
 use mur_glitch_core::{
     afar::Name,
     body::{cell_of, center},
@@ -17,6 +29,8 @@ use mur_glitch_core::{
     world::{GameWorld, KnockStage},
     worldgen::Cell,
 };
+
+mod kitten;
 
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const DUSK: f64 = 0.66;
@@ -74,6 +88,27 @@ fn at_dusk_the_bell_swings_by_itself_and_light_pushes_from_below() {
     assert_eq!(light(trip.scene()), 0);
 }
 
+/// Телефон вздрагивает в такт: два коротких и длинный, похожий на мурлыканье. Без «Вибрации» он лежит спокойно.
+#[test]
+fn the_knock_is_felt_in_the_hands() {
+    for is_on in [true, false] {
+        let mut trip = yard_at(DUSK, &format!("knock-buzz-{is_on}"), Device::Touch);
+        trip.app.profile.vibration = is_on;
+        let mut felt = Vec::new();
+        for _ in 0..80 {
+            trip.live(0.05);
+            felt.extend(trip.app.asks_buzz().map(|pulses| pulses.len()));
+        }
+        assert_eq!(trip.scene().world.knock.stage, KnockStage::Called);
+        if is_on {
+            assert_eq!(felt[..2], [1, 1]);
+            assert!(felt[2] > 20 && felt.len() == 3, "{felt:?}");
+        } else {
+            assert_eq!(felt, [0; 0]);
+        }
+    }
+}
+
 #[test]
 fn the_plate_tells_what_the_bell_waits_for() {
     for home in [Device::Keys, Device::Touch] {
@@ -102,6 +137,28 @@ fn the_plate_tells_what_the_bell_waits_for() {
         trip.live(0.1);
         assert_eq!(plate(&mut trip).0, "E - позвонить в колокольчик");
     }
+}
+
+/// Просили читать вслух: первый вечер понятен и тому, кто не читает. Пушка рядом слышно из облачка, строкой его не
+/// повторяют.
+#[test]
+fn the_first_evening_is_read_aloud() {
+    let mut trip = yard_at(DUSK, "knock-aloud", Device::Keys);
+    trip.read_aloud();
+    let hear = |trip: &mut Trip| {
+        let words = trip.listen().into_iter().map(|speech| speech.text);
+        words.collect::<Vec<_>>()
+    };
+    let has =
+        |heard: &[String], words: &str| heard.iter().filter(|line| line.contains(words)).count();
+    let call = hear(&mut trip);
+    assert_eq!(has(&call, "Колокольчик у Большого дерева зазвонил сам"), 1);
+    assert_eq!(has(&call, "Это не я звонил, честно!"), 1, "{call:?}");
+    trip.live(2.);
+    trip.press(Action::Use);
+    trip.live(7.);
+    let answer = hear(&mut trip);
+    assert_eq!(has(&answer, "Тебя услышали!"), 1, "{answer:?}");
 }
 
 /// До колокольчика полмира, а в ответ стучат рядом, прямо по светящейся земле.
@@ -148,6 +205,99 @@ fn far_from_the_yard_a_paw_knocks_where_the_ground_glows() {
         let scene = trip.scene();
         assert_eq!((light(scene), scene.knock_words()), (0, None));
     }
+}
+
+/// Игру начали в другом краю: под лапами толкается свет, в ответ стучат прямо по земле, а утром там же лежит росток. И
+/// всё это сказано на языке игрока.
+#[test]
+fn another_land_knocks_from_the_ground_and_leaves_the_gift_there() {
+    let mut wrong = Vec::new();
+    for home in [Device::Keys, Device::Touch] {
+        for code in ["ru"].into_iter().chain(LANGUAGES) {
+            let name = format!("knock-bones-{code}-{home:?}");
+            let mut trip = Trip::new(&name, home);
+            let player = worlds::player(&trip.app.profile, home);
+            let mut world = GameWorld::new(31337, Biome::Bones, player);
+            world.clock.time = DUSK;
+            trip.app.start_world(world, None);
+            trip.app.profile.language = code.into();
+            trip.scene().lang = Lang::from_code(code);
+            let mut look = |trip: &mut Trip, step: &str| {
+                let size @ (wide, tall) = trip.app.frame.size;
+                let mut dots = vec![0; (wide * tall) as usize];
+                let labels = text::labels(|| trip.app.render(&mut dots));
+                keep(&format!("{name}-{step}"), &dots, size);
+                let left = labels.iter().filter(|label| is_russian(&label.words));
+                let left = left.filter(|_| code != "ru");
+                wrong.extend(left.map(|label| format!("{code}, {step}: «{}»", label.words)));
+            };
+            trip.live(1.);
+            assert!(light(trip.scene()) > 0);
+            look(&mut trip, "call");
+            trip.live(5.);
+            let says = |trip: &mut Trip, words: &str| code != "ru" || trip.said(words);
+            assert!(says(&mut trip, "Под лапами кто-то стучит"));
+            assert!(says(&mut trip, "Постучи лапой там, где светится земля"));
+            let answer = ("E - постучать в ответ".to_owned(), true);
+            assert_eq!(plate(&mut trip), answer);
+            look(&mut trip, "spot");
+            trip.press(Action::Use);
+            trip.live(8.);
+            assert!(says(&mut trip, "Тебя услышали!"));
+            assert!(says(&mut trip, "Про этот стук написано в дневнике"));
+            look(&mut trip, "reply");
+
+            trip.scene().world.clock.time = NIGHT_END - 0.0001;
+            trip.live(1.);
+            assert!(says(&mut trip, "Там, где вчера стучали, что-то светится"));
+            let gift = ("E - взять подарок снизу".to_owned(), true);
+            assert_eq!(plate(&mut trip), gift);
+            let mut sketch = Canvas::default();
+            let scene = trip.scene();
+            scene.draw_knock_gift(&mut sketch, Thing::Bell.layer());
+            assert!(!sketch.list.is_empty());
+            look(&mut trip, "gift");
+            trip.press(Action::Use);
+            let world = &trip.scene().world;
+            assert_eq!(world.knock.stage, KnockStage::Done);
+            assert_eq!(world.bag.count_of(Item::LIGHT_BUD), 1);
+            assert!(says(&mut trip, "А громче всего стучат у Большого дерева"));
+            look(&mut trip, "taken");
+        }
+    }
+    wrong.dedup();
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// На рассвете мир записывается сам. Дневник, который котик читает, при этом не закрывается, а стопка под курсором
+/// остаётся в лапе: в рюкзак она ложится только в файле.
+#[test]
+fn the_dawn_closes_no_window() {
+    let mut trip = yard_at(DAY, "dawn-window", Device::Keys);
+    (trip.app.file, trip.app.first_write) = (trip.app.worlds.join("dawn.mgw"), true);
+    let dawn = |trip: &mut Trip| {
+        let scene = trip.scene();
+        (scene.touched, scene.world.clock.time) = (true, NIGHT_END - 0.0001);
+        trip.live(0.5);
+        let player = worlds::player(&trip.app.profile, Device::Keys);
+        let saved = worlds::open(&trip.app.file, player).unwrap();
+        assert_eq!(saved.clock.day, trip.scene().world.clock.day);
+        saved
+    };
+    trip.scene().open_journal();
+    dawn(&mut trip);
+    let scene = trip.scene();
+    assert!(scene.journal.is_some());
+
+    scene.close_window();
+    scene.open_window(None);
+    let held = Stack::new(Item::CRYSTAL, 7);
+    scene.world.hand = held;
+    let saved = dawn(&mut trip);
+    let scene = trip.scene();
+    assert!(scene.has_window() && scene.world.hand == held);
+    assert_eq!(scene.world.bag.count_of(held.item), 0);
+    assert_eq!(saved.bag.count_of(held.item), held.count);
 }
 
 /// Динамит — тоже ответ на стук: отгремело — и под лапами толкается свет, а в ленте написано, кто повторил «бум».
@@ -231,7 +381,7 @@ fn nobody_at_the_game_and_the_knock_waits() {
 // ---------------------------------------------------------------- ЗВЁЗДЫ
 
 /// Песня котёнка Мурры рассказана, и в новом мире растёт семечко: дальше стучат звёзды.
-fn whole_song() -> Song {
+pub(in crate::scene) fn whole_song() -> Song {
     let mut song = Song::default();
     (song.color, song.beats) = (SCALE[0], 2);
     (song.awake, song.fallen) = (true, true);
@@ -288,14 +438,15 @@ fn lit_bells(scene: &Scene) -> Vec<usize> {
     (0..bells.len()).filter(|&i| is_lit(bells[i].at)).collect()
 }
 
-/// Вечером колокольчики друзей звенят по одному, по порядку, а колокольчик двора при этом висит тихо.
+/// Вечером колокольчик двора звенит за новую звезду, а потом колокольчики друзей поют по одному, по порядку, и он уже
+/// висит тихо.
 #[test]
 fn bells_of_friends_ring_one_by_one() {
     let mut trip = starry_yard("bells-ring", Device::Keys, 3, None);
     assert_eq!(trip.scene().world.star_bells().len(), 3);
     trip.scene().world.clock.time = DUSK;
     let mut order = Vec::new();
-    for _ in 0..120 {
+    for _ in 0..200 {
         trip.live(0.05);
         let scene = trip.scene();
         for bell in lit_bells(scene) {
@@ -303,7 +454,7 @@ fn bells_of_friends_ring_one_by_one() {
                 order.push(bell);
             }
         }
-        if order.len() == 1 {
+        if order.len() == 2 {
             assert_eq!(scene.sights.street.swing.remaining(), 0.);
         }
     }

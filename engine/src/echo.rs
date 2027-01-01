@@ -7,7 +7,9 @@ pub mod choir;
 pub mod glint;
 mod guest;
 pub mod horizon;
+pub mod note;
 pub mod song;
+pub mod staff;
 
 use crate::{art::pal, catalog::Rgba, world::RAINBOW};
 

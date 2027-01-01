@@ -4,6 +4,7 @@
 mod board;
 mod chat;
 mod clockwork;
+mod clues;
 mod display;
 mod draw;
 mod journal;
@@ -11,11 +12,14 @@ mod logbook;
 mod neuron;
 mod orders;
 mod pause;
+mod postcard;
 mod press;
 mod progress;
 mod request;
 mod sample;
 mod schemes;
+mod score;
+mod sending;
 mod signs;
 mod station;
 mod steer;
@@ -38,15 +42,19 @@ use mur_glitch_core::{
 pub(super) use board::Board;
 pub(super) use chat::ChatPanel;
 pub(super) use clockwork::ClockworkPanel;
+pub(super) use clues::Clues;
 pub(super) use display::ScreenPanel;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
+pub(super) use postcard::Postcard;
 pub(super) use press::Pressed;
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
+pub(super) use score::Score;
+pub(crate) use sending::Parcel;
 pub(super) use station::Station;
 pub(super) use telescope::{Chant, Heard, Lookout, Whom};
 
@@ -310,8 +318,9 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        let other = self.sample.is_some() || self.board.is_some();
+        let other = self.sample.is_some() || self.board.is_some() || self.clues.is_some();
         let other = other || self.lookout.is_some() || self.chant.is_some();
+        let other = other || self.score.is_some() || self.postcard.is_some();
         let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
             || self.is_naming()
@@ -448,17 +457,27 @@ impl Scene {
         if self.fold_answers() || self.fold_clockwork() || self.fold_schemes() {
             return;
         }
+        self.heed_talk();
         let list = self.sample.take_if(|sample| sample.is_over_box());
         if list.is_none() {
             self.close_window();
         }
     }
 
+    /// Перед записью пробы стопка под курсором ложится в рюкзак: в файле ей места нет. Обычный мир пишут копией
+    /// ([`Scene::shot_to_save`]), и окно остаётся открытым.
+    pub fn empty_hand(&mut self) {
+        if !self.world.hand.is_empty() {
+            self.close_window();
+        }
+    }
+
     pub fn close_window(&mut self) {
-        (self.sample, self.board) = (None, None);
+        (self.sample, self.board, self.clues) = (None, None, None);
         (self.lookout, self.chant) = (None, None);
         (self.station, self.logbook) = (None, None);
         (self.journal, self.schemes) = (None, None);
+        (self.score, self.postcard) = (None, None);
         (self.neuron, self.clockwork) = (None, None);
         self.display = None;
         self.chat_panel = None;
@@ -567,6 +586,12 @@ impl Scene {
             }
         } else if self.board.is_some() {
             self.press_board();
+        } else if self.clues.is_some() {
+            self.press_clues();
+        } else if self.score.is_some() {
+            self.press_score();
+        } else if self.postcard.is_some() {
+            self.press_postcard();
         } else if self.chant.is_some() {
             if !second {
                 self.press_chant();
@@ -714,6 +739,10 @@ impl Scene {
         }
         if self.window.open {
             self.window.book.refresh(catalog, &known);
+        }
+        // В главе говорит она сама: рассказ о каждой вещи вытеснил бы её слова из ленты.
+        if world.is_story() {
+            return;
         }
         let fresh = known.seen.iter().filter(|&item| !seen.contains(item));
         let fresh: Vec<Item> = fresh.collect();

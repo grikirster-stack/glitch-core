@@ -18,6 +18,8 @@ const REMOVE: Area = [52, 178, 536, 44];
 const BACK: Area = [52, 268, 134, 44];
 /// Стоит не там, где была «Удалить мир»: двойным нажатием мир не стереть.
 const SURE: Area = [262, 268, 326, 44];
+/// На его месте, пока об удалении не спросили, — дорога к двери. На телефоне её нет.
+const DOOR: Area = SURE;
 
 pub(crate) struct Card {
     /// Мир, каким он был, когда открыли страницу.
@@ -34,7 +36,7 @@ pub(crate) struct Card {
     notice: Option<&'static str>,
 }
 
-fn inside([x, y, w, h]: Area, u: i32, v: i32) -> bool {
+pub(super) fn inside([x, y, w, h]: Area, u: i32, v: i32) -> bool {
     (x..x + w).contains(&u) && (y..y + h).contains(&v)
 }
 
@@ -49,6 +51,10 @@ impl App {
         let Some(Page::Own(own)) = &self.page else {
             return;
         };
+        if own.is_open {
+            // Пока мир держит сервер, файл в игре прежний: ни отправить, ни удалить его нельзя.
+            return self.open_hearth();
+        }
         let path = &self.own[own.number];
         let Ok(bytes) = fs::read(path) else {
             self.refusal = Some("Файл не читается");
@@ -89,6 +95,7 @@ impl App {
             }
             // При назначении удаления на Shift модификатор приходит первым.
             Action::Shift => (),
+            Action::Right if !card.armed && self.offers_hearth() => return self.open_hearth(),
             Action::Take if card.can_remove && !card.armed => {
                 card.armed = true;
                 card.notice = None;
@@ -130,12 +137,19 @@ impl App {
 
     /// Файл мира, который игрок отправляет другу. На телефоне его отдают окну «Поделиться», на компьютере кладут в
     /// буфер обмена. Вышло ли, скажет [`App::parcel_sent`].
+    /// Из мира так же уходят песня и открытка ([`App::asks_scribe`]).
     pub fn asks_parcel(&mut self) -> Option<PathBuf> {
-        self.parcel.as_mut()?.parcel.take()
+        match &mut self.parcel {
+            Some(card) => card.parcel.take(),
+            None => self.asks_scribe(),
+        }
     }
 
     pub fn parcel_sent(&mut self, done: bool) {
         let is_phone = self.home == Device::Touch;
+        if let Some(scene) = self.scene.as_mut().filter(|_| self.parcel.is_none()) {
+            return scene.parcel_sent(done);
+        }
         if let Some(card) = &mut self.parcel {
             card.notice = Some(match done {
                 false => "Не получилось. Попробуй ещё раз",
@@ -167,7 +181,9 @@ impl App {
                 (SEND, Action::Enter),
             ]
         };
-        let hit = buttons.into_iter().find(|&(area, _)| inside(area, x, y));
+        let door = (!card.armed).then_some((DOOR, Action::Right));
+        let mut buttons = door.into_iter().chain(buttons);
+        let hit = buttons.find(|&(area, _)| inside(area, x, y));
         if let Some((_, action)) = hit.filter(|_| fresh) {
             self.choose_parcel(action);
         }
@@ -187,15 +203,14 @@ impl App {
                 let [x, y, w, _] = OPEN;
                 title::control(c, OPEN.into(), pointer.over(OPEN));
                 let middle = x + w / 2;
-                c.symbol(
-                    middle - 7,
-                    y + 6,
-                    2,
-                    &[127, 99, 85, 73, 65, 65, 127],
-                    7,
-                    title::MINT,
-                );
-                title::centered(c, middle, y + 27, 1, lang.text("Файл мира"), title::TEXT);
+                let is_open = matches!(&self.page, Some(Page::Own(own)) if own.is_open);
+                let (picture, ink, words) = if is_open {
+                    ([8, 28, 62, 127, 62, 54, 54], title::GOLD, "Дверь открыта")
+                } else {
+                    ([127, 99, 85, 73, 65, 65, 127], title::MINT, "Файл мира")
+                };
+                c.symbol(middle - 7, y + 6, 2, &picture, 7, ink);
+                title::centered(c, middle, y + 27, 1, lang.text(words), title::TEXT);
                 let key = match self.device {
                     Device::Keys => labels.key("F"),
                     Device::Gamepad => "↓",
@@ -272,6 +287,9 @@ impl App {
             None,
         );
         button(c, BACK, &named(esc, "Назад"), true, None);
+        if self.offers_hearth() {
+            button(c, DOOR, &named(key("→", "→"), "Дверь друзьям"), true, None);
+        }
         let sending = match (card.can_send, is_phone) {
             (false, _) => "Этот файл не читается. Его можно только удалить.",
             (true, true) => {

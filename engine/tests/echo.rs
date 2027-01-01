@@ -7,7 +7,11 @@ use mur_glitch_core::{
         balance::{BOMB_WIDE_RADIUS, DUSK_START},
         Machine, Tile,
     },
-    echo::{song::Shape, Art},
+    echo::{
+        horizon::Lit,
+        song::{Shape, SCALE},
+        Art,
+    },
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -503,7 +507,7 @@ fn friends_share_the_grove_and_everyone_tries_a_name_alone() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Том".into(),
             ..Sower::default()
@@ -552,6 +556,9 @@ fn the_stick_reaches_every_head_while_a_name_is_tried() {
     assert!(usual < 100., "{usual}");
 }
 
+/// Музыка молчит.
+const SILENT: &[Lit] = &[];
+
 #[test]
 fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let size = (640, 360);
@@ -569,7 +576,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
             .collect::<Vec<_>>()
     };
     let empty = paint(&sky);
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let grove = paint(&sky);
     let dots = changed(&empty, &grove);
     let is_right = lake.world.echo.shore.unwrap().is_right();
@@ -577,7 +584,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     assert!(dots.iter().all(|&(x, _)| (x > size.0 / 2) == is_right));
 
     assert!(lake.world.echo.song.learn(Shape::Lake, 1, &[1, 2]));
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let islands = paint(&sky);
     assert!(changed(&grove, &islands).len() > 300);
     // Лапа зовёт озеро: отзывается его островок, а роща стоит как стояла.
@@ -587,7 +594,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let (voice, pulse) = lake.world.singer.echo();
     assert_eq!(voice, Shape::Lake);
     assert!(pulse > 0.);
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let answer = changed(&islands, &paint(&sky));
     assert!(
         !answer.is_empty() && answer.len() < 1200,
@@ -596,6 +603,62 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     );
     let target = lake.world.target(lake.world.aim_cell(lake.paw()));
     assert_eq!(target.map(|target| target.deed), Some(Deed::Paw));
+    // Имя поёт музыка — светится то же место, а над ним летит нотка. Живой голос у озера светит ярче.
+    let mut quiet = Lake::singing(&[Shape::Lake]);
+    assert!(quiet.world.echo.song.learn(Shape::Lake, 1, &[1, 2]));
+    let mut sky = Sky::new(Biome::Meadow, None, size, &quiet.world.clock);
+    let mut glows = |sung: &[Lit]| {
+        sky.grow(&quiet.world, None, sung);
+        paint(&sky)
+    };
+    let still = glows(SILENT);
+    let mut lit = |shape, left| {
+        let syllable = 0;
+        let lit = Lit {
+            shape,
+            syllable,
+            left,
+        };
+        changed(&still, &glows(&[lit]))
+    };
+    let (grove, isle) = (lit(Shape::Grove, 1.), lit(Shape::Lake, 1.));
+    assert!(grove.len() > 300 && isle.len() > 100);
+    let both = grove.iter().filter(|dot| isle.contains(dot)).count();
+    assert!(both < 20, "светится одно место: общих точек {both}");
+    let highest = |dots: &[(i32, i32)]| dots.iter().map(|dot| dot.1).min().unwrap();
+    assert!(
+        highest(&lit(Shape::Lake, 0.4)) < highest(&isle),
+        "нотка взлетает"
+    );
+}
+
+/// Двум последним местам имена дают уже в новом мире. Вернулся домой — за озером видно и их, а остальные не сдвинулись.
+#[test]
+fn names_given_in_the_new_world_are_seen_from_home() {
+    let size = (640, 360);
+    let mut lake = Lake::singing(&[Shape::Lake]);
+    let song = &mut lake.world.echo.song;
+    (song.color, song.beats) = (SCALE[0], 2);
+    for (i, shape) in Shape::ALL.into_iter().enumerate().take(7).skip(1) {
+        song.remember(shape);
+        assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
+    }
+    assert!(song.plant(SCALE[2]));
+    let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
+    let mut look = |world: &GameWorld| {
+        sky.grow(world, None, SILENT);
+        let mut pixels = vec![0; (size.0 * size.1) as usize];
+        sky.draw(&mut pixels, size.1, (4000, 600), 77.5);
+        pixels
+    };
+    let mut seen = look(&lake.world);
+    for (shape, name) in [(Shape::Beacon, [1, 3]), (Shape::Mill, [2, 3])] {
+        assert!(lake.world.echo.song.finish(shape, &name));
+        let next = look(&lake.world);
+        let dots = seen.iter().zip(&next).filter(|(a, b)| a != b).count();
+        assert!((60..400).contains(&dots), "{shape:?}: {dots}");
+        seen = next;
+    }
 }
 
 #[test]
@@ -614,17 +677,55 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     assert!(bare.far_grove().is_none());
     let mut sky = Sky::new(Biome::Meadow, None, size, &bare.clock);
     let empty = paint(&sky);
-    sky.grow(&bare, None);
+    sky.grow(&bare, None, SILENT);
     assert!(paint(&sky) == empty);
-    sky.grow(&bare, Some(&own));
+    sky.grow(&bare, Some(&own), SILENT);
     let seen = paint(&sky);
     assert!(seen.iter().zip(&empty).filter(|(a, b)| a != b).count() > 1000);
     // Своя роща мира главнее: гость видит её, а не свою.
     let mut other = own.clone();
     other.color = if own.color == 1 { 2 } else { 1 };
     let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
-    sky.grow(&lake.world, None);
+    sky.grow(&lake.world, None, SILENT);
     let world_grove = paint(&sky);
-    sky.grow(&lake.world, Some(&other));
+    sky.grow(&lake.world, Some(&other), SILENT);
     assert!(paint(&sky) == world_grove);
+}
+
+/// В лапке знакомый лепесток, а новый — на дне рюкзака: E у лапы достаёт его сама. В Godot лапа просила взять его, и на
+/// телефоне это ещё четыре нажатия.
+#[test]
+fn the_kitty_takes_the_new_petal_out_of_the_bag_himself() {
+    let lake = |deeds: &[Shape]| {
+        let mut lake = Lake::singing(deeds);
+        lake.hold(2);
+        lake.world.bag.slots[12] = Stack::new(petal(1), 1);
+        lake
+    };
+    let held = |lake: &Lake| lake.world.bag.selected_stack().item;
+    let mut ready = lake(&[Shape::Lake]);
+    assert_eq!(ready.hint(), "[E] Дать имя · Озеро · лепесток останется");
+    ready.press(PALM);
+    assert!(held(&ready) == petal(1) && ready.has("Выбери второй голос сверху"));
+    ready.press(PALM);
+    assert!(ready.has("Голосов теперь 2 из 7."));
+
+    // Показал на голову рощи — слушает её, и в лапке всё остаётся как было.
+    let mut asked = lake(&[Shape::Lake]);
+    assert!(asked.world.echo.song.learn(Shape::Lake, 4, &[4, 2, 4]));
+    asked.world.echo.song.remember(Shape::Cottage);
+    asked.live(STEP);
+    asked.press(head(0, 2));
+    assert_eq!(held(&asked), petal(2));
+
+    // Двор нового дела не сделал: лепесток лежит, а E зовёт рощу.
+    let mut early = lake(&[]);
+    assert!(early.hint().starts_with("[E] — позвать рощу"));
+    early.press(PALM);
+    assert_eq!(held(&early), petal(2));
+
+    let mut godot = lake(&[Shape::Lake]);
+    godot.world.bell_only = true;
+    godot.press(PALM);
+    assert!(held(&godot) == petal(2) && godot.has("Возьми его в лапку и покажи лапе"));
 }

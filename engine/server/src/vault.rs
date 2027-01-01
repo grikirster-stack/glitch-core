@@ -1,10 +1,11 @@
 //! Файл мира на диске и его копии за прошлые дни. Пишет его отдельный поток, чтобы мир не вздрагивал.
 
+use crate::Draft;
 use mur_glitch_core::{
     daily::Date,
     godot::Variant,
     legacy_save::{Error, LegacySave},
-    world::save,
+    world::{save, Park},
 };
 use std::{
     fs::{self, File},
@@ -17,17 +18,15 @@ use std::{
 /// Столько прошлых дней лежит рядом с миром.
 const DAYS: usize = 7;
 /// С какого часа мир стоит, независимо от того, когда последний раз записан сам файл.
-pub(crate) const SLEPT: &str = "server_slept_at";
-/// Раз в столько секунд отмечаем на диске, что сервер жив.
-const BEAT: i64 = 300;
+pub const SLEPT: &str = "server_slept_at";
+/// Этот файл сервер держит под замком, пока работает. По нему игра узнаёт, ушёл ли тот, которого она поднимала.
+pub const LOCK: &str = ".mur-server.lock";
 
 pub struct Vault {
     path: PathBuf,
     // Файл остановки один на папку; два процесса не должны распоряжаться одним миром или сигналом.
     _lease: File,
     job: Option<JoinHandle<io::Result<()>>>,
-    /// Когда отмечали, что сервер жив.
-    beat: i64,
 }
 
 impl Vault {
@@ -39,7 +38,7 @@ impl Vault {
             .truncate(false)
             .read(true)
             .write(true)
-            .open(folder.join(".mur-server.lock"))?;
+            .open(folder.join(LOCK))?;
         lease.try_lock().map_err(io::Error::from)?;
         let name = title
             .chars()
@@ -49,7 +48,6 @@ impl Vault {
             path: folder.join(format!("{name}.mgw")),
             _lease: lease,
             job: None,
-            beat: 0,
         })
     }
 
@@ -71,24 +69,22 @@ impl Vault {
         Ok(Some((world, since)))
     }
 
-    /// Отметка рядом с миром: сервер жив.
-    fn stamp(&self) -> PathBuf {
-        self.path.with_extension("alive")
-    }
-
-    /// Отметить, что сервер жив, — раз в пять минут, а `at_once` — сейчас же. Мир может и месяц стоять без гостей, и по
-    /// его файлу не узнать, сколько сервер простоял выключенным (`NetLapse.beat`).
-    pub fn beat(&mut self, unix: i64, at_once: bool) {
-        if at_once || unix.abs_diff(self.beat) >= BEAT as u64 {
-            self.beat = unix;
-            // Не записалась — после остановки спросим файл мира.
-            let _ = fs::write(self.stamp(), unix.to_string());
-        }
+    /// Последняя запись одного края: из неё его поднимают, если он сломается. `land` — как его зовёт файл, `None` — дом: он и есть
+    /// сам файл, а остальные лежат внутри. В ответе `None` — такого края в нём ещё нет.
+    pub fn spare(path: &Path, land: Option<&str>) -> Result<Option<LegacySave>, String> {
+        let world = Self::read(path)?;
+        let (mut world, _) = world.ok_or("файла мира нет")?;
+        let Some(land) = land else {
+            Park::stow([], &mut world.data);
+            return Ok(Some(world));
+        };
+        let file = Park::find(&world.data, land).map(save::read).transpose();
+        file.map_err(|error| refusal(error).into())
     }
 
     /// Когда последний раз видели живым сервер, который держал мир из этого файла, секунды Unix. Ноль — неизвестно.
     pub fn alive_at(&self, world: &Path) -> i64 {
-        let stamp = fs::read_to_string(self.stamp()).ok();
+        let stamp = fs::read_to_string(stamp(&self.path)).ok();
         let stamp = stamp.filter(|_| world == self.path);
         let stamp = stamp.and_then(|stamp| stamp.trim().parse().ok());
         stamp.unwrap_or(0).max(written(world))
@@ -115,10 +111,11 @@ impl Vault {
     }
 
     /// Начать запись. Прошлая, если ещё идёт, сперва дойдёт до конца: ответ — о ней.
-    pub fn save(&mut self, world: Variant, unix: i64) -> io::Result<()> {
+    pub fn save(&mut self, world: impl Into<Draft>, unix: i64) -> io::Result<()> {
         let last = self.finish();
-        let path = self.path.clone();
-        self.job = Some(std::thread::spawn(move || write(&path, &world, unix)));
+        let (path, world) = (self.path.clone(), world.into());
+        let write = move || write(&path, &world.finish(), unix);
+        self.job = Some(std::thread::spawn(write));
         last
     }
 
@@ -141,6 +138,27 @@ impl Drop for Vault {
         // Не отдавать папку следующему процессу, пока поток ещё пишет.
         let _ = self.finish();
     }
+}
+
+/// Отложить мир, прежде чем его возьмёт новая версия: назад её файл уже не прочесть. Лежит он с прошлыми днями.
+pub fn keep_before_renewal(world: &Path) -> io::Result<()> {
+    let folder = world.with_extension("history");
+    fs::create_dir_all(&folder)?;
+    let name = world.file_stem().unwrap_or_default().to_string_lossy();
+    let copy = folder.join(format!("{name}-до-обновления.mgw"));
+    fs::copy(world, copy).map(|_| ())
+}
+
+/// Отметка рядом с миром: сервер жив.
+fn stamp(world: &Path) -> PathBuf {
+    world.with_extension("alive")
+}
+
+/// Отметить, что сервер, который держит этот мир, жив. Мир может и месяц стоять без гостей, и по его файлу не узнать,
+/// сколько сервер простоял выключенным (`NetLapse.beat`).
+pub fn mark_alive(world: &Path, unix: i64) {
+    // Не записалась — после остановки спросим файл мира.
+    let _ = fs::write(stamp(world), unix.to_string());
 }
 
 /// Когда записан файл. Ноль — неизвестно.

@@ -94,7 +94,7 @@ def server_of(channel):
         if asset["name"].endswith(RUST_SERVER) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             build = channel_build(channel, "rust")
             return RustRelease(build, digest.removeprefix("sha256:"), asset["browser_download_url"])
-    raise RuntimeError(f"У {tag} нет сервера для Linux с опубликованным SHA-256")
+    raise RuntimeError(f"У {tag} нет сервера «…{RUST_SERVER}» с опубликованным SHA-256")
 
 
 def stage(root, release):

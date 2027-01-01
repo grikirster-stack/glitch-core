@@ -9,6 +9,7 @@ pub(super) mod post;
 mod shop;
 pub(super) mod siege;
 pub(super) mod sights;
+mod universe;
 pub(super) mod words;
 mod worlds;
 
@@ -16,6 +17,8 @@ pub use flight::{Hitch, FLIGHT};
 pub use post::{lot, Barter, Letter, Load, Pay, Trade, ASKS, GIVES};
 pub use siege::{Siege, Watch};
 pub use sights::{Guide, Offer as SightOffer, Sighting, Spot};
+pub(super) use universe::PARKS;
+pub use universe::{Common, FarFriend, Park, Traveler};
 pub use worlds::{Arrival, Departure, Shut, Sister, WorldId};
 
 use super::{cell, Building, GameWorld, Memo, STEP};
@@ -52,10 +55,11 @@ const COUNT: f64 = 0.25;
 const LOOK: f64 = 0.5;
 const GROUND: f64 = 0.5;
 
-/// Куда летает котолёт: в край Мурры, к звезде, которой дали имя, или в соседний мир.
+/// Куда летает котолёт: в край Мурры, в новый мир котёнка, к звезде, которой дали имя, или в соседний мир.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Port {
     Land(Biome),
+    Cradle,
     Star(Name),
     World(WorldId),
 }
@@ -73,11 +77,11 @@ impl From<WorldId> for Port {
 }
 
 impl Port {
-    /// Край Мурры. `None` — это звезда или соседний мир.
+    /// Край Мурры. `None` — это новый мир, звезда или мир соседей.
     pub fn land(self) -> Option<Biome> {
         match self {
             Self::Land(land) => Some(land),
-            Self::Star(_) | Self::World(_) => None,
+            Self::Cradle | Self::Star(_) | Self::World(_) => None,
         }
     }
 
@@ -85,14 +89,19 @@ impl Port {
     pub fn id(self) -> String {
         match self {
             Self::Land(land) => land.id().into(),
+            Self::Cradle => CRADLE.into(),
             Self::Star(name) => format!("{STAR}{}", name.number()),
             Self::World(id) => format!("{WORLD}{}", id.as_str()),
         }
     }
 
-    /// Место, которое лежит в этой записи. Звезду выдаёт её котёнок: землю она взяла у одного из краёв.
+    /// Место, которое лежит в этой записи. Звезду выдаёт её котёнок, а новый мир — его островки: землю они взяли у краёв.
     pub fn of(save: &LegacySave) -> Option<Self> {
-        let pal = save.data.get("game").and_then(|game| game.get("pal"));
+        let game = save.data.get("game");
+        if game.is_some_and(|game| game.get("cradle").is_some()) {
+            return Some(Self::Cradle);
+        }
+        let pal = game.and_then(|game| game.get("pal"));
         let star = pal.and_then(|pal| Name::numbered(pal.int("name", -1)));
         let here = || land(save.data.text("biome", Biome::Meadow.id()));
         star.map(Self::Star).or_else(|| here().map(Self::Land))
@@ -103,12 +112,16 @@ impl Port {
             Name::numbered(number.parse().ok()?).map(Self::Star)
         } else if let Some(id) = id.strip_prefix(WORLD) {
             WorldId::named(id).map(Self::World)
+        } else if id == CRADLE {
+            Some(Self::Cradle)
         } else {
             land(id).map(Self::Land)
         }
     }
 }
 
+/// Так в файле зовётся новый мир.
+const CRADLE: &str = "cradle";
 /// С этого в файле начинается звезда, а с этого — соседний мир.
 const STAR: &str = "star/";
 const WORLD: &str = "@";
@@ -771,7 +784,12 @@ impl GameWorld {
     /// Мир на сервере никуда не улетает: на земле остаются другие котики и их дома. Соседних миров у него нет, поэтому
     /// котолёт облетает планету с теми, кто сел в кабину, и садится на ту же площадку.
     pub fn laps(&self) -> bool {
-        self.takes_riders() && !self.flies_out()
+        self.is_alone() && !self.flies_out()
+    }
+
+    /// Этот край у сервера один: в другие отсюда не попасть. У вселенной они есть.
+    pub fn is_alone(&self) -> bool {
+        self.takes_riders() && !self.is_universe
     }
 
     /// Летит ли котик, чей ход. На сервере полёт видят только те, кто в кабине.
@@ -780,24 +798,25 @@ impl GameWorld {
         self.voyage.flight.is_some() && (!self.takes_riders() || rides)
     }
 
-    /// Груз для рейса туда. Котёнку звезды везут гостинцы, и список у них один.
+    /// Груз для рейса туда. Котёнку звезды и семёрке в новый мир везут гостинцы, и список у них один.
     fn cargo_for(&self, to: Port) -> Vec<(Item, u32)> {
-        let here = self.land.biome;
+        let here = self.fruits();
         match to {
             Port::Land(to) => cargo::list(to, self.voyage.visited.contains(&to), here),
-            Port::Star(_) => cargo::treats(here),
+            Port::Cradle | Port::Star(_) => cargo::treats(to, here),
             Port::World(to) => self.ticket(to),
         }
     }
 
     /// Открыт ли маршрут туда. В край, где уже были, — всегда, а дальше по цепочке пускают задания
-    /// деревни. Первый перелёт открыт сразу. К звёздам летают из Мурграда, а от них — только домой. А где есть соседние
-    /// миры, летают только туда.
+    /// деревни. Первый перелёт открыт сразу. К звёздам и в новый мир летают из Мурграда, а оттуда — только домой. А где
+    /// есть соседние миры, летают только туда.
     pub fn can_fly(&self, to: impl Into<Port>) -> bool {
         let to = match to.into() {
             Port::World(id) => return self.flies_out() && self.sister(id).is_some(),
             _ if self.flies_out() => return false,
-            to if self.is_star() => return to == Port::Land(Biome::Meadow),
+            to if self.is_beyond() => return to == Port::Land(Biome::Meadow),
+            Port::Cradle => return self.knows_cradle(),
             Port::Star(name) => return self.knows_way(name),
             Port::Land(to) => to,
         };
@@ -842,8 +861,20 @@ impl GameWorld {
             return own.or_else(|| self.sisters.first().map(|sister| sister.id.into()));
         }
         let further = || self.further().map(Port::Land).filter(open);
-        let lands = || Biome::ALL.into_iter().map(Port::Land);
-        own.or_else(further).or_else(|| lands().find(open))
+        own.or_else(further)
+            .or_else(|| self.round().map(Port::Land).find(open))
+    }
+
+    /// Края по кругу, начиная со следующего. Котик уже везде побывал — котолёт зовут вокруг планеты ещё раз. В Godot он
+    /// тогда сновал между Мурградом и Снегом.
+    fn round(&self) -> impl Iterator<Item = Biome> {
+        let first = if self.bell_only {
+            0
+        } else {
+            place(self.land.biome) + 1
+        };
+        let lands = Biome::ALL.into_iter().cycle();
+        lands.skip(first).take(Biome::ALL.len())
     }
 
     /// Край, куда сейчас собирают груз. `None` — летят не в край.
@@ -851,12 +882,13 @@ impl GameWorld {
         self.course()?.land()
     }
 
-    /// Соседнее открытое место по кругу: `step` 1 — следующее, −1 — предыдущее. За краями идут звёзды, а у сервера с
-    /// соседями — только их миры.
+    /// Соседнее открытое место по кругу: `step` 1 — следующее, −1 — предыдущее. За краями идут новый мир и звёзды, а у
+    /// сервера с соседями — только их миры.
     pub fn turn_course(&self, step: i32) -> Option<Port> {
         let lands = Biome::ALL.into_iter().map(Port::Land);
         let worlds = self.sisters.iter().map(|sister| sister.id.into());
-        let ports = lands.chain(self.star_names().map(Port::Star)).chain(worlds);
+        let stars = self.star_names().map(Port::Star);
+        let ports = lands.chain([Port::Cradle]).chain(stars).chain(worlds);
         let open: Vec<Port> = ports.filter(|&port| self.can_fly(port)).collect();
         let now = open.iter().position(|&port| Some(port) == self.course());
         let now = now.map_or(-1, |i| i as i32);

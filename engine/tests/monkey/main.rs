@@ -9,12 +9,16 @@
 mod yard;
 
 use mur_glitch_core::{
+    afar::Name,
     body::{cell_of, center},
     campaign::{Cargo, Chapter},
     catalog::{Catalog, Item, Machine, Place},
     chat,
     clockwork::Cmd,
+    cradle::cube,
     craft::Line,
+    daily::Date,
+    echo::song::{Promise, Shape, Song, SCALE},
     fair::Lane,
     godot::Variant,
     hero::Keys,
@@ -27,11 +31,12 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         work::Deal,
-        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, Memo,
-        NeuronOp, Outcome, Player, Purse, Record, RequestOp, ScreenOp, Sight, Slot, Sower, Stop,
-        Turn, STEP,
+        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Host, Input,
+        KnockStage, Memo, NeuronOp, Outcome, Player, Port, Purse, Record, RequestOp, ScreenOp,
+        Sight, Slot, Sower, StarPhase, Stop, Turn, STEP,
     },
     worldgen::Cell,
+    yard::bell_center as yard_bell,
 };
 use std::collections::BTreeMap;
 use yard::{furnish, is_replay, seeds, setting, Dice, Tale, RELICS};
@@ -374,7 +379,7 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
 fn noise(dice: &mut Dice) -> Command {
     loop {
         let bytes: Vec<u8> = (0..64).map(|_| dice.roll(256) as u8).collect();
-        let bytes = [&[dice.roll(40) as u8], &bytes[..]].concat();
+        let bytes = [&[dice.roll(64) as u8], &bytes[..]].concat();
         if let Some(command) = Command::read(&mut &bytes[..]) {
             return command;
         }
@@ -605,6 +610,13 @@ impl Monkey {
                 let world = GameWorld::begin_chapter(chapter, player, cargo, dice.once_in(3));
                 (world, format!("глава {chapter:?}"))
             }
+            // Мир дня: у каждого своё задание, и оно зовёт котёнка на крышу, а теней — к котику.
+            3 | 4 => {
+                let date = Date::of_clock((20_802 + i64::from(dice.roll(400))) * 86_400);
+                let mut world = GameWorld::of_day(date, player);
+                world.give_kit();
+                (world, date.title())
+            }
             _ => {
                 let mut world = GameWorld::new(land, biome, player);
                 world.give_kit();
@@ -623,6 +635,75 @@ impl Monkey {
             host.clock.day = 1 + i64::from(dice.roll(12));
             host.clock.time = f64::from(dice.roll(100)) / 100.0;
         }
+        let head = format!("MONKEY_SEED={seed}, {place}, {biome:?}, сид мира {land}");
+        Self::begin(host, dice, head)
+    }
+
+    /// Новый мир котёнка: всё в нём названо, а на дачу собираются друзья со звёзд.
+    fn in_new_world(seed: u64) -> Self {
+        let mut dice = Dice(seed);
+        let (land, player) = (i64::from(dice.roll(1 << 30)), player(&mut dice));
+        let mut world = GameWorld::new(land, Biome::Meadow, player);
+        world.give_kit();
+        world.sower.nick = "Барсик".into();
+        world.knock.stage = KnockStage::Done;
+        world.echo.song = whole_song();
+        let mut data = world.save();
+        let names = (0..dice.between(1, 8)).map(|i| i64::from(i) * 41 % Name::COUNT);
+        let mut afar = Variant::Nil;
+        afar.set("friends", names.map(Variant::Int).collect::<Variant>());
+        data.get_mut("game").unwrap().set("afar", afar);
+        let mut host = GameWorld::open(decode(&encode(&data)).unwrap(), player).unwrap();
+        host.set_course(Port::Cradle);
+        host.voyage.flight = Some(2.9);
+        for _ in 0..1000 {
+            host.play(Input::default());
+        }
+        assert!(host.is_cradle(), "котолёт сел");
+        // Иногда рисунок ждёт имени и дальше.
+        let (is_named, is_evening) = (!dice.once_in(5), dice.once_in(2));
+        if is_named || is_evening {
+            name_drawing(&mut host);
+        }
+        if is_evening {
+            bring_evening(&mut host);
+        }
+        let hour = if is_evening { "вечер" } else { "утро" };
+        let head = format!("MONKEY_SEED={seed}, новый мир, {hour}, сид дома {land}");
+        Self::begin(host, dice, head)
+    }
+
+    /// Дом после первого вечера в новом мире: темнеет, и на стук отзывается котёнок, а звезда где-то ждёт своего.
+    fn after_the_evening(seed: u64) -> Self {
+        let mut dice = Dice(seed);
+        let (land, player) = (i64::from(dice.roll(1 << 30)), player(&mut dice));
+        let mut host = GameWorld::new(land, Biome::Meadow, player);
+        host.give_kit();
+        host.sower.nick = "Барсик".into();
+        host.knock.stage = KnockStage::Done;
+        host.echo.song = whole_song();
+        let song = &mut host.echo.song;
+        (song.visited, song.homes) = (true, 1 + dice.roll(3) as u8);
+        song.promise = dice.pick(&[Promise::Given, Promise::Kept]);
+        let phases = [
+            StarPhase::Quiet,
+            StarPhase::Calls,
+            StarPhase::Hears,
+            StarPhase::Named,
+        ];
+        host.afar.phase = dice.pick(&phases);
+        // От вечера к вечеру не дожить: прогон короткий, поэтому он весь ночной.
+        (host.clock.day, host.clock.time) = (2, 0.63 + f64::from(dice.roll(20)) / 100.0);
+        if !dice.once_in(4) {
+            let bell = yard_bell(host.land.camp);
+            host.hero
+                .teleport(bell.offset(f64::from(dice.between(-30, 30)), -4.0));
+        }
+        let head = format!("MONKEY_SEED={seed}, вечер дома, сид мира {land}");
+        Self::begin(host, dice, head)
+    }
+
+    fn begin(mut host: GameWorld, dice: Dice, head: String) -> Self {
         let guest = GameWorld::from_snapshot(&host.snapshot()).expect("снимок нового мира");
         Self {
             dice,
@@ -635,9 +716,7 @@ impl Monkey {
             given: Default::default(),
             counts: Default::default(),
             unix: 1_700_000_000,
-            tale: Tale::new(format!(
-                "MONKEY_SEED={seed}, {place}, {biome:?}, сид мира {land}"
-            )),
+            tale: Tale::new(head),
         }
     }
 
@@ -650,6 +729,9 @@ impl Monkey {
             }
             if self.dice.once_in(1100) {
                 self.reopen();
+            }
+            if self.dice.once_in(900) {
+                self.stand_up();
             }
             self.step();
             if step.is_multiple_of(often) || step == steps {
@@ -705,7 +787,11 @@ impl Monkey {
         let said = self.host.take_turn(&turn);
         let heard = self.guest.take_turn(&turn);
         assert_eq!(said, heard, "дела кончились по-разному");
-        if self.host.land.biome != land && turn.crossings.is_empty() {
+        // Этот же шаг мог унести вещь из рюкзака: под курсор, на землю, в сундук или в стену.
+        let is_idle = |input: &Input| !input.hands.place && !input.touch;
+        let is_quiet =
+            turn.crossings.is_empty() && turn.deeds.is_empty() && turn.inputs.iter().all(is_idle);
+        if self.host.land.biome != land && is_quiet {
             // Стопка из-под курсора ложится в рюкзак, а в полном рюкзаке ей не место.
             let packed = packed.expect("край меняется только в полёте");
             let landed = relics(&mut self.host, |spot| matches!(spot, Spot::Bag(_)));
@@ -812,7 +898,13 @@ impl Monkey {
                         check_words(words);
                     }
                     let card = world.now(touch);
-                    assert!(card.is_some() != world.is_workshop(), "карточка «Сейчас»");
+                    // В новом мире котик сам решает, что строить, а под сказку и песню дела ждут.
+                    let is_quiet = world.is_workshop()
+                        || world.is_cradle()
+                        || world.watches_show()
+                        || world.song_at().is_some();
+                    assert!(card.is_some() || is_quiet, "карточка «Сейчас»");
+                    assert!(card.is_none() || !world.is_workshop());
                     if let Some(card) = &card {
                         check_words(&card.text);
                         let more = [&card.title, &card.detail];
@@ -838,8 +930,8 @@ impl Monkey {
             panic!("миры хозяина и гостя разошлись\n{why}");
         }
         inspect(&mut self.host);
-        if self.host.is_workshop() {
-            return; // Там любую вещь берут даром.
+        if self.host.is_workshop() || self.host.is_cradle() {
+            return; // Там любую вещь берут даром, а тут поставленное не кончается.
         }
         let things = things(&mut self.host);
         for (i, item) in RELICS.into_iter().enumerate() {
@@ -868,6 +960,11 @@ impl Monkey {
         let who = self.dice.roll(self.host.players() as u32) as usize;
         let at = cell_of(self.host.cat(who).position);
         let seed = i64::from(self.dice.roll(1 << 20));
+        if self.host.is_cradle() && self.dice.once_in(2) {
+            return self.build_home(who);
+        } else if self.host.is_cradle() && self.dice.once_in(2) {
+            return self.come_to_glade(who);
+        }
         match self.dice.roll(16) {
             0..=3 => {
                 for _ in 0..6 {
@@ -970,6 +1067,43 @@ impl Monkey {
         }
     }
 
+    /// К цветку — позвать вечер, или к котёнку — за сказкой. Клавишу E обезьянка нажмёт сама.
+    fn come_to_glade(&mut self, who: usize) {
+        let host = self.dice.pick(&[Host::Flower, Host::Kitten]);
+        let at = self.host.host_place(host).offset(0., -12.);
+        self.both(
+            format!("место {who} — на поляну: {host:?}"),
+            |world| {
+                as_cat(world, who, |world| world.hero.teleport(at));
+            },
+        );
+    }
+
+    /// Кто-то из котиков пришёл к даче и ставит стены по пунктиру: одну или все сразу.
+    fn build_home(&mut self, who: usize) {
+        let homes = self.host.cradle.as_ref().map_or(&[][..], |it| it.homes());
+        let home = homes.iter().find(|home| !home.is_built);
+        let Some(home) = home.or(homes.last()).cloned() else {
+            return;
+        };
+        let door = home.seat();
+        let mut gaps = self.host.wall_gaps(&home);
+        gaps.truncate(self.dice.pick(&[1, 3, 100]));
+        let tile = self.dice.pick(&[1_u8, 19, 54, 36, 50]);
+        self.both(
+            format!("место {who} — к даче {door:?}, стен {}", gaps.len()),
+            |world| {
+                as_cat(world, who, |world| {
+                    let at = center((door.x, door.y)).offset(0., -4.);
+                    world.hero.teleport(at);
+                });
+                for &Cell { x, y } in &gaps {
+                    world.set_tile(x, y, tile);
+                }
+            },
+        );
+    }
+
     /// Положить вещь в случайную ячейку. Что там лежало, пропадает.
     fn give(&mut self, who: usize, item: Item) {
         let most = u32::from(self.host.catalog.item(item).stack);
@@ -989,6 +1123,31 @@ impl Monkey {
         );
     }
 
+    /// Мир сломался посреди хода и поднимается из самого себя: все, кто в нём играл, остаются на своих местах и при своих вещах.
+    fn stand_up(&mut self) {
+        self.tale.note("мир поднят из самого себя".into());
+        let player = as_cat(&mut self.host, 0, |world| world.guest().player);
+        let mut world = self.host.mended_at_home(player).expect("мир поднялся");
+        let cats = |world: &mut GameWorld| -> Vec<_> {
+            let seats = 0..world.players();
+            let cat = |world: &mut GameWorld| {
+                let (at, hp) = (world.hero.position, world.hero.hp);
+                (world.uid, at, hp, world.bag.slots.clone())
+            };
+            seats.map(|who| as_cat(world, who, cat)).collect()
+        };
+        assert_eq!(cats(&mut world), cats(&mut self.host), "котики");
+        assert_eq!(stock(&mut world), stock(&mut self.host), "вещи");
+        let place = |world: &GameWorld| (world.land.biome, world.clock.day, world.buildings.len());
+        assert_eq!(place(&world), place(&self.host));
+        as_cat(&mut world, 0, |world| {
+            (world.purse, world.sower) = (self.host.purse.clone(), self.host.sower.clone());
+        });
+        self.guest = GameWorld::from_snapshot(&world.snapshot()).expect("снимок поднятого мира");
+        self.host = world;
+        self.record = Record::new(&mut self.host);
+    }
+
     /// Записать мир, открыть его снова и дать ему прожить время без котиков. Гость входит заново.
     fn reopen(&mut self) {
         let away = f64::from(self.dice.pick(&[0, 60, 700, 5000, 200_000]));
@@ -997,11 +1156,9 @@ impl Monkey {
         // Друзья уходят, окна закрыты, погибшие проснулись: так пишет мир игра.
         let before = relics(&mut self.host, |_| true);
         self.host.close_to_friends();
-        assert_eq!(
-            relics(&mut self.host, |_| true),
-            before,
-            "друзья ушли с вещами"
-        );
+        // Поющий кубик в новом мире дают каждому, и кто больше ничего не взял, того мир не помнит.
+        let is_kept = self.host.is_cradle() || relics(&mut self.host, |_| true) == before;
+        assert!(is_kept, "друзья ушли с вещами: было {before:?}");
         self.host.close_bag();
         self.host.wake_home();
         let file = encode(&self.host.save());
@@ -1158,11 +1315,104 @@ fn inspect(world: &mut GameWorld) {
     assert_eq!(cells.len(), count, "две постройки в одной клетке");
 }
 
+/// Дать имя тому, что котёнок нарисовал к прилёту: пока оно без имени, друзья со звёзд на дачу не летят.
+fn name_drawing(world: &mut GameWorld) {
+    let places = world.cradle.as_ref().unwrap().places();
+    let Some(isle) = places.iter().position(|place| place.notes.is_empty()) else {
+        return;
+    };
+    let slots = world.land.isles[isle].slots();
+    for (slot, color) in slots.iter().zip([7, 5]) {
+        world.set_tile(slot.x, slot.y, cube(color).0);
+    }
+    (0..600).for_each(|_| _ = world.play(Input::default()));
+    let places = world.cradle.as_ref().unwrap().places();
+    assert!(
+        places.iter().all(|place| !place.notes.is_empty()),
+        "имя прочитано"
+    );
+}
+
+/// Построить первую дачу, попросить цветок спеть и дослушать котёнка: за короткий прогон вечера не дождаться.
+fn bring_evening(world: &mut GameWorld) {
+    let wait = |world: &mut GameWorld, steps: u32| {
+        (0..steps).for_each(|_| _ = world.play(Input::default()));
+    };
+    let mut home = None;
+    for _ in 0..40 {
+        wait(world, 60);
+        home = world.cradle.as_ref().unwrap().homes().first().cloned();
+        if home.is_some() {
+            break;
+        }
+    }
+    let Some(home) = home else {
+        let cradle = world.cradle.as_ref().unwrap();
+        panic!("друг так и не прилетел: {:?}", cradle.places());
+    };
+    for Cell { x, y } in world.wall_gaps(&home) {
+        world.set_tile(x, y, 1);
+    }
+    wait(world, 900);
+    let stand = |world: &mut GameWorld, host: Host| {
+        let at = world.host_place(host).offset(0., -12.);
+        world.hero.teleport(at);
+    };
+    stand(world, Host::Flower);
+    wait(world, 30);
+    world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    stand(world, Host::Kitten);
+    wait(world, 3000);
+}
+
 /// Прогоны одного края. Упавший повторяют со сверкой на каждом шаге: последние дела тогда и есть причина.
 fn runs(land: Biome) {
     let often = if is_replay() { 1 } else { 50 };
     for seed in seeds(land as u32, Biome::ALL.len() as u32) {
         Monkey::new(seed.into()).live(setting("MONKEY_STEPS", 300), often);
+    }
+}
+
+/// Песня котёнка, где имя есть у каждого места.
+fn whole_song() -> Song {
+    let mut song = Song::default();
+    (song.awake, song.fallen) = (true, true);
+    (song.color, song.beats) = (SCALE[0], 2);
+    let shapes = Shape::ALL
+        .into_iter()
+        .filter(|&shape| shape != Shape::Grove);
+    let shapes: Vec<Shape> = shapes.collect();
+    let (known, last) = shapes.split_at(SCALE.len() - 1);
+    for (&shape, &color) in known.iter().zip(&SCALE[1..]) {
+        song.remember(shape);
+        assert!(song.learn(shape, color, &[color, SCALE[0], color]));
+    }
+    // Последним местам имена дают уже там, когда семечко посажено.
+    assert!(song.plant(SCALE[2]));
+    for (&shape, &color) in last.iter().zip(&SCALE[1..]) {
+        assert!(song.finish(shape, &[SCALE[0], color]));
+    }
+    song
+}
+
+/// Новый мир котёнка: сюда долетают не все, а построено тут много своего.
+#[test]
+fn new_world() {
+    let often = if is_replay() { 1 } else { 50 };
+    for seed in seeds(8, 9) {
+        Monkey::in_new_world(seed.into()).live(setting("MONKEY_STEPS", 300), often);
+    }
+}
+
+/// Вечер дома: стучат в колокольчик, зовут звезду и бегают за огоньком.
+#[test]
+fn evening_at_home() {
+    let often = if is_replay() { 1 } else { 50 };
+    for seed in seeds(9, 10) {
+        Monkey::after_the_evening(seed.into()).live(setting("MONKEY_STEPS", 300), often);
     }
 }
 

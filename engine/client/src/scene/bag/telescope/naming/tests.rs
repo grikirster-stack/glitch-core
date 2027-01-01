@@ -16,9 +16,10 @@ use crate::{
     Action, Button, Screen,
 };
 use mur_glitch_core::{
-    afar::Temper,
+    afar::{tales::TALES, Temper},
     godot::Variant,
     legacy_save::LegacySave,
+    telescope::stars::{near, Near},
     terrain::Biome,
     world::{GameWorld, Guide, Port, StarPhase},
 };
@@ -79,6 +80,98 @@ fn touch_call(trip: &mut Trip) {
     let (x, y) = page.call.expect("кнопка есть").middle();
     let (left, top) = scene.shape.stage();
     tap(trip, 0, (left + x, top + y));
+}
+
+/// Точка кадра посередине того, что палец найдёт в линзе.
+fn in_lens(trip: &mut Trip, under: Near) -> (i32, i32) {
+    let scene = trip.scene();
+    let (sheet, view) = (
+        scene.tube(),
+        scene.lookout.as_ref().unwrap().view(&scene.world),
+    );
+    let (x, y, radius) = sheet.lens;
+    let rows = y - radius..y + radius;
+    let dots = rows.flat_map(|y| (x - radius..x + radius).map(move |x| (x, y)));
+    let is_under = |&(x, y): &(i32, i32)| {
+        near(sheet.lens(), &view, Vec2::new(x.into(), y.into())) == Some(under)
+    };
+    let dots: Vec<_> = dots.filter(is_under).collect();
+    let (x, y) = dots[dots.len() / 2];
+    let (left, top) = scene.shape.stage();
+    (left + x, top + y)
+}
+
+fn hint(trip: &mut Trip) -> Option<String> {
+    let lookout = trip.scene().lookout.as_ref().unwrap();
+    lookout.told().map(str::to_owned)
+}
+
+/// Звезду рядом с Муррой трогают пальцем и мышью: раз — и линза у неё, ещё раз — круг голосов. А клубочек Мурры ведёт
+/// обратно.
+#[test]
+fn a_star_beside_murra_answers_a_touch() {
+    let friend = star();
+    for home in [Device::Touch, Device::Keys] {
+        let mut trip = lens(&format!("name-beside-{home:?}"), home, &[friend]);
+        let touch = |trip: &mut Trip, under: Near| {
+            let at = in_lens(trip, under);
+            tap(trip, 0, at);
+        };
+        touch(&mut trip, Near::Murra);
+        assert_eq!(chosen(&mut trip), SightSpot::Land(Biome::Meadow));
+        // Первое место — у друга, второе — у той, что ждёт имени.
+        touch(&mut trip, Near::Star(0));
+        assert_eq!(chosen(&mut trip), SightSpot::Star(Some(friend)));
+        touch(&mut trip, Near::Close);
+        assert!(trip.scene().chant.is_none(), "у друга имя уже есть");
+        touch(&mut trip, Near::Star(1));
+        assert_eq!(chosen(&mut trip), SightSpot::Star(None));
+        touch(&mut trip, Near::Close);
+        assert_eq!(steps(&mut trip), [], "круг голосов открыт");
+    }
+}
+
+/// Линзу открыли засветло, а стемнело — и рядом с Муррой мигает звезда. О ней скажут один раз, а мигать и тихонько
+/// стучать она будет, пока ей не дадут имя.
+#[test]
+fn a_star_without_a_name_calls_from_beside_murra() {
+    let mut trip = lens("name-dusk", Device::Touch, &[]);
+    trip.scene().close_window();
+    trip.scene().world.clock.time = 0.4;
+    trip.scene().open_telescope(Guide::Stargazer);
+    trip.live(1.);
+    assert!(matches!(chosen(&mut trip), SightSpot::Land(_)));
+    assert_eq!(hint(&mut trip), None);
+
+    trip.scene().world.clock.time = 0.85;
+    trip.live(0.1);
+    assert!(hint(&mut trip).unwrap().contains("ещё нет имени"));
+    let mut lights = Vec::new();
+    for _ in 0..80 {
+        trip.live(0.1);
+        let scene = trip.scene();
+        let view = scene.lookout.as_ref().unwrap().view(&scene.world);
+        lights.push(view.specks[0].unwrap().star.light);
+    }
+    assert!(lights.iter().any(|&light| light > 0.5));
+    assert!(lights.contains(&0.), "между стуками она молчит");
+    assert!(hint(&mut trip).is_none_or(|words| !words.contains("нет имени")));
+}
+
+/// Имена есть у всех звёзд: о них у линзы тоже скажут один раз.
+#[test]
+fn named_stars_are_told_about_once() {
+    let mut trip = lens("name-friends", Device::Touch, &[]);
+    trip.scene().close_window();
+    trip.scene().world.befriend_star(star());
+    for is_first in [true, false] {
+        trip.scene().open_telescope(Guide::Computer);
+        trip.live(0.1);
+        let words = hint(&mut trip);
+        let is_told = words.is_some_and(|words| words.contains("Звёзды с именами"));
+        assert_eq!(is_told, is_first);
+        trip.scene().close_window();
+    }
 }
 
 #[test]
@@ -147,6 +240,59 @@ fn words_of_every_star_fit_beside_the_lens() {
         }
         world.land.biome = Biome::Snow;
         look(world, SightSpot::Star(Some(name)), None);
+    }
+}
+
+/// И рассказ о новом мире: до первого полёта, с курсом туда и после.
+#[test]
+fn words_of_the_new_world_fit_beside_the_lens() {
+    let mut trip = lens("cradle-fits", Device::Keys, &[]);
+    let world = &mut trip.scene().world;
+    world.echo.song = crate::scene::cradle::tests::whole_song();
+    world.bell_only = false;
+    let spot = SightSpot::Cradle;
+    assert!(world.sights().contains(&spot));
+    let look = |world: &GameWorld, answer: Option<String>| {
+        let sighting = world.sighting(spot);
+        let guides = [Guide::Computer, Guide::Stargazer];
+        let says = guides.map(|guide| world.guide_words(guide, spot));
+        for says in says.into_iter().chain(answer) {
+            for page in every_page() {
+                check_page(page, &sighting, &says, false);
+            }
+        }
+    };
+    look(world, None);
+    let answer = world.set_course(Port::Cradle).words(world);
+    look(world, Some(answer));
+    world.echo.song.visited = true;
+    look(world, None);
+}
+
+/// У звезды друга можно перечитать его строчку сказки: любая из них влезает рядом с линзой, даже когда отсюда туда не
+/// летают.
+#[test]
+fn a_friend_repeats_his_line_beside_the_lens() {
+    let lines: Vec<&str> = TALES.iter().flat_map(|tale| tale.lines).collect();
+    let numbers = 0..lines.len() as i64;
+    let friends: Vec<Name> = numbers
+        .map(|step| Name::numbered(step * 7 + 2).unwrap())
+        .collect();
+    let mut trip = lens("name-lines", Device::Keys, &friends);
+    let world = &mut trip.scene().world;
+    for land in [Biome::Meadow, Biome::Snow] {
+        world.land.biome = land;
+        for (&name, line) in friends.iter().zip(&lines) {
+            let spot = SightSpot::Star(Some(name));
+            let sighting = world.sighting(spot);
+            assert!(sighting.story.contains(line), "{}", sighting.story);
+            let guides = [Guide::Computer, Guide::Stargazer];
+            for says in guides.map(|guide| world.guide_words(guide, spot)) {
+                for page in every_page() {
+                    check_page(page, &sighting, &says, false);
+                }
+            }
+        }
     }
 }
 
@@ -297,6 +443,36 @@ fn naming_frames() {
         trip.scene().lang = Lang::from_code(code);
         trip.live(0.6);
         save(&mut trip, &format!("{at}-01-lens"));
+        trip.scene().look_at(SightSpot::Land(Biome::Meadow));
+        trip.live(0.6);
+        save(&mut trip, &format!("{at}-01-murra"));
+        // Семеро друзей, восьмая ждёт имени, письма прочитаны: Мурра — кошка.
+        let friends = [3, 53, 103, 153, 203, 253, 303].map(|name| Name::numbered(name).unwrap());
+        let mut sky = lens(&format!("name-sky-{at}"), home, &friends);
+        let scene = sky.scene();
+        scene.lang = Lang::from_code(code);
+        let mut data = scene.world.save();
+        let mut letters = Variant::Dictionary(Default::default());
+        letters.set(
+            "read_chapters",
+            (9..30).map(Variant::from).collect::<Variant>(),
+        );
+        data.set("tech", letters);
+        let read = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+        (scene.world.diary, scene.world.rainbow.sends) = (read.diary, 1);
+        assert!(
+            scene
+                .world
+                .set_course(Port::Star(friends[4]))
+                .words(&scene.world)
+                != ""
+        );
+        scene.look_at(SightSpot::Land(Biome::Meadow));
+        sky.live(0.6);
+        save(&mut sky, &format!("{at}-01-sky"));
+        sky.scene().look_at(SightSpot::Star(Some(friends[4])));
+        sky.live(0.6);
+        save(&mut sky, &format!("{at}-01-friend"));
         trip.scene().open_chant(Whom::Star);
         trip.live(0.2);
         save(&mut trip, &format!("{at}-02-empty"));

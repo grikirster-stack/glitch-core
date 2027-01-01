@@ -1,7 +1,7 @@
 //! Склад и котолёт глазами игрока: что считается складом, куда ложится груз и где встаёт корабль.
 //! Покадрово их сверяет examples/verify_voyage.rs, рисунок — examples/verify_rocket.rs.
 use mur_glitch_core::{
-    body::center,
+    body::{cell_of, center},
     catalog::{balance::DUSK_START, Item, Machine, Tile},
     chat::Mode,
     daily::{Date, Goal},
@@ -12,8 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Port, Purse,
-        Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
+        Answer, Chest, Deed, FountainReply, GameWorld, Guest, Help, Hitch, Input, KnockStage, Park,
+        Player, Port, Purse, Reply, Rocket, Rules, Tap, VoyageEvent, WorldFile, NPCS, STEP,
     },
     worldgen::{Cell, World},
 };
@@ -400,6 +400,25 @@ fn routes_open_one_by_one_and_the_way_back_costs_a_quarter() {
     assert_eq!(around, [Some(Biome::Mushroom); 2]);
 }
 
+/// Котик уже везде побывал — котолёт зовут вокруг планеты ещё раз, а не туда-сюда между Мурградом и Снегом.
+#[test]
+fn the_second_round_goes_from_land_to_land() {
+    let mut next = Biome::ALL;
+    next.rotate_left(1);
+    for (here, next) in Biome::ALL.into_iter().zip(next) {
+        let mut world = GameWorld::new(4242, here, PLAYER);
+        world.voyage.visited = Biome::ALL.to_vec();
+        assert_eq!(world.destination(), Some(next));
+        let first = Biome::ALL.into_iter().find(|&land| world.can_fly(land));
+        world.bell_only = true;
+        assert_eq!(world.destination(), first, "в Godot он летал туда-сюда");
+        // Свой выбор главнее.
+        world.bell_only = false;
+        world.set_course(first.unwrap());
+        assert_eq!(world.destination(), first);
+    }
+}
+
 #[test]
 fn another_course_asks_for_another_cargo() {
     let mut world = packed_yard();
@@ -527,6 +546,57 @@ fn a_ruin_beside_the_hatch_is_mended() {
     assert_eq!(world.tap(door, true), Some(Tap::Use));
 }
 
+/// Котолёт готов, и карточка зовёт на борт: E берёт дверцу издали. Тому, что ближе, она уступает, а пока бак пуст, зовёт
+/// только вблизи — как в Godot всегда.
+#[test]
+fn a_ready_rocket_is_boarded_from_two_cells_away() {
+    let mut world = ready_rocket();
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    let nowhere = Cell { x: 0, y: 0 };
+    let enters = |world: &GameWorld| {
+        let target = world.target(nowhere);
+        target.is_some_and(|target| target.deed == Deed::Enter)
+    };
+    let door = center((hatch.x, hatch.y));
+    world.hero.position = door.offset(-34., 0.);
+    assert!(enters(&world));
+    world.bell_only = true;
+    assert!(!enters(&world));
+    world.bell_only = false;
+    let fuel = |world: &mut GameWorld, fuel: f64| {
+        world.voyage.rocket.as_mut().unwrap().fuel = fuel;
+    };
+    fuel(&mut world, 0.4);
+    assert!(!enters(&world));
+    fuel(&mut world, 1.);
+
+    let chest = Cell {
+        x: hatch.x - 3,
+        ..hatch
+    };
+    world.build(Machine::Chest, chest).unwrap();
+    assert!(!enters(&world), "сундук ближе");
+    world.hero.position = door.offset(-20., 0.);
+    assert!(enters(&world));
+}
+
+/// Горелки для дуг стоят в двух шагах от котолёта. Показали на горелку — E ей, хоть котик и у самой дверцы.
+#[test]
+fn a_burner_beside_the_hatch_answers_when_pointed_at() {
+    let mut world = ready_rocket();
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    let burner = Cell {
+        x: hatch.x - 2,
+        ..hatch
+    };
+    world.build(Machine::Burner, burner).unwrap();
+    let deed = |world: &GameWorld, aim| world.target(aim).map(|target| target.deed);
+    assert_eq!(deed(&world, burner), Some(Deed::Use));
+    assert_eq!(deed(&world, Cell { x: 0, y: 0 }), Some(Deed::Enter));
+    world.bell_only = true;
+    assert_eq!(deed(&world, burner), Some(Deed::Enter), "так в Godot");
+}
+
 #[test]
 fn old_land_waits_and_everything_on_the_cat_flies() {
     let mut world = ready_rocket();
@@ -566,6 +636,58 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+/// Игра погостила на сервере со всеми краями и вернулась домой. Прежний номер хозяина ждёт её и в краях, которые лежат в
+/// файле: прилетела туда — и двор снова её.
+#[test]
+fn a_yard_in_another_land_is_hers_again_after_the_server() {
+    const MURA: i64 = 77;
+    let guest = |world: &GameWorld| Guest {
+        uid: MURA,
+        ..world.guest()
+    };
+    let mut own = ready_rocket();
+    give(&mut own, Item::LAMP, 3);
+    let file = decode(&encode(&own.save())).unwrap();
+    let mut home = GameWorld::open(file, PLAYER).unwrap();
+    home.unix = 1_900_000_000;
+    assert!(home.await_settler(home.unix));
+    home.open_to_guests(Mode::Text);
+    home.join_universe();
+    home.join(guest(&own));
+    let mut snow = home.open_land(Biome::Snow, None).unwrap();
+    let who = snow.join(guest(&own));
+    snow.pass_turn(who);
+    let (x, y) = cell_of(snow.spawn);
+    let mut cells = (3..60).map(|far| Cell { x: x + far, y });
+    let chest = cells.find(|&cell| snow.build(Machine::Chest, cell).is_ok());
+    let chest = chest.unwrap();
+    let owner = |world: &GameWorld| {
+        let i = world.building_at(chest)?;
+        world.buildings[i].chest.as_ref()?.owner
+    };
+    assert_eq!(owner(&snow), Some(MURA));
+    snow.part(MURA);
+    home.part(MURA);
+    let mut file = home.save();
+    let park = Park {
+        id: Biome::Snow.id().into(),
+        file: encode(&snow.save()),
+        left: home.unix,
+    };
+    Park::stow([park], &mut file);
+
+    let file = decode(&encode(&file)).unwrap();
+    let mut world = GameWorld::open(file, PLAYER).unwrap();
+    assert!(world.settle_home(MURA));
+    assert_eq!((world.uid, world.bag.count_of(Item::LAMP)), (0, 3));
+    let _ = world.set_course(Biome::Snow);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Snow);
+    assert_eq!(owner(&world), Some(0));
+    assert_eq!(world.bag.count_of(Item::LAMP), 3);
 }
 
 /// На сервере мир никуда не улетает: котолёт облетает планету с теми, кто в кабине, и садится на ту же площадку.
@@ -834,12 +956,83 @@ fn a_game_from_another_land_finds_its_way_to_the_story() {
         let mut world = GameWorld::new(4242, land, PLAYER);
         assert_eq!((world.course(), world.can_fly(home)), (Some(home), true));
         let seen = world.sighting(Biome::Meadow);
-        assert!(seen.is_known && seen.story.contains("кто-то стучит"));
+        assert!(seen.is_known && seen.story.contains("Там Большое дерево"));
         world.bell_only = true;
         assert!(!world.can_fly(home), "в Godot её нет");
     }
+    let mut world = from_bones(Biome::Meadow, KnockStage::Quiet);
+    assert!(world.land.has_yard);
+    let call = "Колокольчик у Большого дерева зазвонил сам";
+    let told = first_evening(&mut world);
+    assert!(told.iter().any(|line| line.starts_with(call)), "{told:?}");
+    // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
+    let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
+    assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
+}
+
+/// Дома котолёт садится на батут у лагеря. Пока он там стоит, резина под ним не пружинит: прыгнешь у дверцы — и не
+/// улетишь выше домика. И Пушок о батуте молчит. А без котолёта батут снова батут.
+#[test]
+fn the_rocket_presses_the_trampoline_it_stands_on() {
+    let mut world = from_bones(Biome::Meadow, KnockStage::Quiet);
+    let pad = world.voyage.rocket.as_ref().unwrap().cell;
+    assert_eq!(pad.x, world.land.camp.x - 16);
+    assert_eq!(Tile(world.cells.tile(pad.x, pad.y + 1)), Tile::RUBBER);
+
+    let floor = center((pad.x, pad.y)).offset(0., -3.);
+    // Прыжок держат шесть секунд. На сколько клеток котик поднялся?
+    let jump = |world: &mut GameWorld| {
+        world.hero.teleport(floor);
+        live(world, 0.3);
+        let mut top = world.hero.position.y();
+        for _ in 0..360 {
+            let mut input = Input::default();
+            input.keys.jump = true;
+            world.play(input);
+            top = top.min(world.hero.position.y());
+        }
+        (floor.y() - top) / 16.
+    };
+    assert!(jump(&mut world) < 4.);
+    world.bell_only = true;
+    assert!(jump(&mut world) > 8., "в Godot пружинит и под котолётом");
+    world.bell_only = false;
+
+    let tips = |world: &mut GameWorld| -> Vec<String> {
+        give(world, Item::APPLE, 1);
+        let mut told = (0..9).filter_map(|_| world.ask_neighbour());
+        let _ = told.by_ref().take(2).count();
+        told.collect()
+    };
+    let is_trampoline = |line: &String| line.starts_with("Видишь батут");
+    let told = tips(&mut world);
+    assert!(
+        told.len() == 7 && !told.iter().any(is_trampoline),
+        "{told:?}"
+    );
+    world.voyage.rocket = None;
+    assert!(tips(&mut world).iter().any(is_trampoline));
+    assert!(jump(&mut world) > 8.);
+}
+
+/// Игру начали в Костяном краю, дошли там до этого места истории — и улетели.
+fn from_bones(to: Biome, stage: KnockStage) -> GameWorld {
     let mut world = prepare_yard(GameWorld::new(4242, Biome::Bones, PLAYER));
-    assert_eq!(world.course_words()[0], "Летим в «Мурград»");
+    if to == Biome::Meadow {
+        assert_eq!(world.course_words()[0], "Летим в «Мурград»");
+    } else {
+        // Здесь котик уже бывал, а дома ещё нет.
+        world.voyage.visited.push(to);
+        world.set_course(to);
+    }
+    if stage > KnockStage::Quiet {
+        // Первый вечер прошёл ещё в Костяном краю.
+        let is_call = |line: &String| line.starts_with("Под лапами кто-то стучит");
+        assert!(first_evening(&mut world).iter().any(is_call));
+        assert_eq!(world.knock.stage, KnockStage::Called);
+        (world.clock.day, world.clock.time) = (world.clock.day + 1, 0.3);
+        world.knock.stage = stage;
+    }
     let store = chest(&mut world, 1);
     let list = world.voyage.cargo.iter().map(|line| (line.item, line.need));
     let list: Vec<_> = list.collect();
@@ -851,20 +1044,45 @@ fn a_game_from_another_land_finds_its_way_to_the_story() {
     live(&mut world, 4.1);
     beside_the_hatch(&mut world);
     fly(&mut world);
-    assert_eq!(world.land.biome, Biome::Meadow);
-    assert!(world.land.has_yard && world.voyage.visited.contains(&Biome::Bones));
+    assert_eq!(world.land.biome, to);
+    assert!(world.voyage.visited.contains(&Biome::Bones));
+    world
+}
 
+/// Что говорит первый вечер.
+fn first_evening(world: &mut GameWorld) -> Vec<String> {
     world.clock.time = DUSK_START;
     let mut told = Vec::new();
     for _ in 0..180 {
-        live(&mut world, STEP);
+        live(world, STEP);
         told.append(&mut world.said);
     }
-    let call = "Колокольчик у Большого дерева зазвонил сам";
-    assert!(told.iter().any(|line| line.starts_with(call)), "{told:?}");
-    // Отсюда — назад, в Костяной край, и дальше по порядку, как в любой игре.
-    let open = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
-    assert_eq!(open.collect::<Vec<_>>(), [Biome::Snow, Biome::Bones]);
+    told
+}
+
+/// Стук услышали в другом краю, а дома история идёт дальше: зовёт уже колокольчик, и подарок ждёт под ним.
+#[test]
+fn the_story_goes_on_at_home_from_the_same_place() {
+    let mut called = from_bones(Biome::Meadow, KnockStage::Called);
+    let told = first_evening(&mut called);
+    let again = "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик";
+    assert!(told.iter().any(|line| line.starts_with(again)), "{told:?}");
+    assert_eq!(called.bell_hint(), Some("[E] — ответить на стук"));
+
+    let mut gift = from_bones(Biome::Meadow, KnockStage::Gift);
+    assert!(!gift.clock.is_night());
+    live(&mut gift, 1.);
+    assert_eq!(gift.knock.stage, KnockStage::Gift);
+    assert_eq!(gift.bell_hint(), Some("[E] — взять подарок снизу"));
+
+    // Росток уже взят — второго не будет ни дома, ни в другом краю.
+    for land in [Biome::Meadow, Biome::Snow] {
+        let mut done = from_bones(land, KnockStage::Done);
+        let told = first_evening(&mut done);
+        let is_quiet = told.iter().all(|line| !line.contains("стуч"));
+        assert!(is_quiet, "{told:?}");
+        assert_eq!(done.knock.stage, KnockStage::Done);
+    }
 }
 
 #[test]

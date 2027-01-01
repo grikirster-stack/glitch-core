@@ -1,9 +1,9 @@
 //! Сверка глав кампании с Godot по свежей выгрузке tools/campaign_reference.gd: слова книги, приборы на
 //! случайных нажатиях, базы глав, их прохождение от первой станции до звёзд и путевой журнал.
 use mur_glitch_core::{
-    body::cell_of,
-    campaign::{Cargo, Chapter, Device, Dial, Station},
-    catalog::{Item, Machine},
+    body::{cell_of, center, TILE},
+    campaign::{props::WINDOW, Cargo, Chapter, Device, Dial, Station},
+    catalog::{Item, Machine, Tile},
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
@@ -21,6 +21,9 @@ const PLAYER: Player = Player {
 };
 /// Больше расхождений не печатаем: дальше они уже друг из-за друга.
 const SHOWN: usize = 40;
+/// Что говорят о телескопе тому, кто уже на его островке, и что в Godot — всем.
+const BESIDE_SCOPE: &str = "Телескоп рядом, на этом же островке. Подойди к нему и нажми E.";
+const FAR_SCOPE: &str = "Телескоп стоит на островке в небе. Лезь по лиане у фонтана: держи W.";
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/campaign.bin");
@@ -153,6 +156,13 @@ fn mission(world: &GameWorld) -> &Mission {
     world.mission.as_ref().expect("идёт глава")
 }
 
+/// Место из записи Godot — в мире Rust. Ставню закрывают у окна кузницы, а в Godot метка стояла на самом Рыжике.
+fn moved(mission: &Mission, at: Vec2) -> Vec2 {
+    let window = mission.place(Station::Shutter);
+    let is_smith = |window: &Vec2| window.offset(f64::from(WINDOW) * TILE, 0.0) == at;
+    window.filter(is_smith).unwrap_or(at)
+}
+
 /// Постройка строкой, как в инструменте.
 fn building(world: &GameWorld, i: usize) -> String {
     let building = &world.buildings[i];
@@ -198,11 +208,14 @@ impl Check {
             panic!("в книге четыре части");
         };
         let names = texts(names.as_array().unwrap());
+        // Шестая глава есть только на Rust.
+        let godot = Chapter::ALL.into_iter();
+        let godot = godot.filter(|&chapter| chapter != Chapter::Mine);
         self.same(
             "Книга",
             "главы",
             names,
-            Chapter::ALL.map(Chapter::id).to_vec(),
+            godot.map(Chapter::id).collect::<Vec<_>>(),
         );
         let routes = &routes.as_dictionary().unwrap().0;
         let help = help.as_dictionary().unwrap();
@@ -426,10 +439,12 @@ impl Check {
             world.plants.len() as i64,
         );
         for (name, place) in &saved.get("places").unwrap().as_dictionary().unwrap().0 {
-            let at = mission(world).place(station(text(name)));
+            let mission = mission(world);
+            let at = mission.place(station(text(name)));
             let at = at.map(cell_of);
             let Cell { x, y } = cell(place);
-            self.same(&when, text(name), Some((x, y)), at);
+            let godot = cell_of(moved(mission, center((x, y))));
+            self.same(&when, text(name), Some(godot), at);
         }
         let bag = saved.list("bag").iter().map(|slot| {
             let slot = slot.as_array().unwrap();
@@ -469,16 +484,23 @@ impl Check {
         let open = spots.filter(|spot| mission.is_open(spot.station));
         let open = open.map(|spot| spot.station.name()).collect();
         self.same(when, "открыты", texts(saved.list("open")), open);
+        // Открытку взяли на островке — телескоп рядом, и по лиане к нему Rust больше не зовёт. А рубильник у ядра
+        // слушается и занятой лапы.
+        let in_godot = |words: &str| {
+            let words = words.replace(BESIDE_SCOPE, FAR_SCOPE);
+            words.replace(" (E).", " (E пустой лапой).")
+        };
         self.same(
             when,
             "подсказка",
             saved.text("hint", "-"),
-            &world.story_hint(),
+            in_godot(&world.story_hint()).as_str(),
         );
         let goals = saved.list("goals").iter().map(|goal| {
             let goal = goal.as_array().unwrap();
             let [have, need, icon] = [1, 2, 3].map(|i| whole(&goal[i]));
-            (text(&goal[0]), have, need, icon, point(&goal[4]))
+            let at = moved(mission, point(&goal[4]));
+            (text(&goal[0]), have, need, icon, at)
         });
         let tasks = world.tasks();
         let tasks = tasks.iter().map(|task: &Task| {
@@ -493,7 +515,10 @@ impl Check {
         });
         self.same(when, "задачи", goals.collect::<Vec<_>>(), tasks.collect());
         let near = saved.list("near");
-        let near = (!near.is_empty()).then(|| (text(&near[0]), text(&near[1]), point(&near[2])));
+        let near = (!near.is_empty()).then(|| {
+            let at = moved(mission, point(&near[2]));
+            (text(&near[0]), text(&near[1]), at)
+        });
         let at_hand = world.stop_at_hand().map(|stop| {
             let place = world.stop_place(stop).unwrap();
             (stop_name(stop), mission.label(stop), place)
@@ -509,31 +534,68 @@ impl Check {
         );
         if let Some(log) = saved.get("log") {
             let known = world.logbook().unwrap();
-            let known = [known.title, known.now, known.lines.join("\n\n")];
+            let now = in_godot(&known.now);
+            let known = [known.title, now, known.lines.join("\n\n")];
             let known = known.iter().map(String::as_str).collect();
             self.same(when, "журнал", texts(log.as_array().unwrap()), known);
         }
+        let rocket = world.voyage.rocket.as_ref();
+        let rocket = rocket.filter(|_| mission.chapter == Chapter::Snow);
         if let Some(tiles) = saved.get("tiles").and_then(Variant::as_bytes) {
             let ours = world.cells.tiles();
-            let wrong = tiles
-                .iter()
-                .zip(ours)
-                .position(|(godot, rust)| godot != rust);
-            let place = |i: usize| {
-                let wide = mur_glitch_core::terrain::WIDTH;
-                (i % wide, i / wide, tiles[i], ours[i])
+            let wide = mur_glitch_core::terrain::WIDTH;
+            // Нижняя ступень лежит прямо на земле: бревно над подходом к ней Rust снимает, а в Godot из-под такой
+            // лестницы выбирались только копкой.
+            let is_freed = |i: usize| {
+                let is_log = |i: usize| Tile(ours[i]) == Tile::LOG;
+                let is_bottom = |step: usize| is_log(step) && !is_log(step + wide);
+                let steps = [i + 2 * wide - 1, i + 2 * wide + 1];
+                Tile(tiles[i]) == Tile::LOG
+                    && Tile(ours[i]) == Tile::AIR
+                    && steps.into_iter().any(is_bottom)
             };
+            // В ямы на дороге Rust кладёт камни, чтобы из них выпрыгивали, а за стабилизаторами котолёта
+            // убирает стенки лагеря: их не видно.
+            let has_pits = matches!(mission.chapter, Chapter::Cargo | Chapter::Snow);
+            let is_near = |i: usize, column: i32| (i % wide).abs_diff(column as usize) <= 2;
+            let is_stone = |i: usize| {
+                let is_laid = (Tile(tiles[i]), Tile(ours[i])) == (Tile::AIR, Tile::STONE);
+                is_laid && has_pits && mission.pits().iter().any(|&pit| is_near(i, pit))
+            };
+            let is_cleared = |i: usize| {
+                let is_gone = (Tile(tiles[i]), Tile(ours[i])) == (Tile::PANEL, Tile::AIR);
+                is_gone && rocket.is_some_and(|rocket| is_near(i, rocket.cell.x))
+            };
+            let is_eased = |i: usize| is_freed(i) || is_stone(i) || is_cleared(i);
+            let mut pairs = tiles.iter().zip(ours).enumerate();
+            let wrong = pairs.find(|&(i, (godot, rust))| godot != rust && !is_eased(i));
+            let wrong = wrong.map(|(i, _)| i);
+            let place = |i: usize| (i % wide, i / wide, tiles[i], ours[i]);
             self.same(when, "клетка, Godot и Rust", None, wrong.map(place));
         }
         if !exact {
             return;
         }
-        self.same(
-            when,
-            "сани и котики",
-            points(saved.list("party")),
-            mission.party.clone(),
-        );
+        // Где Rust убрал стенку лагеря, котики идут по земле, а в Godot — по стенке, на клетку выше.
+        let on_the_ground = |at: Vec2| {
+            let (x, y) = cell_of(at);
+            let is_cleared = rocket.is_some_and(|rocket| rocket.cell.x.abs_diff(x) == 2);
+            if is_cleared && !world.space().def(x, y + 1).solid {
+                at.offset(0.0, TILE)
+            } else {
+                at
+            }
+        };
+        // К горячей печке котики у Rust бегут сами, а в Godot остаются у котолёта.
+        if !mission.has(Station::Stove) {
+            let party = points(saved.list("party")).into_iter().map(on_the_ground);
+            self.same(
+                when,
+                "сани и котики",
+                party.collect(),
+                mission.party.clone(),
+            );
+        }
         let clock = [world.clock.time, world.clock.seconds].map(bits);
         let clock = format!("{} {}", clock[0], clock[1]);
         self.same(when, "часы", saved.text("clock", ""), &clock);

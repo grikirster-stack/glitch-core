@@ -61,6 +61,7 @@ impl Yard {
         let (built, guarded) = (self.built, self.guarded);
         let mut land = Land {
             workshop: false,
+            free: false,
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.sheath,
@@ -70,6 +71,7 @@ impl Yard {
             yard: &|_, _| false,
             vent: &|_, _| false,
             soiled: &|_, _| false,
+            pond: &|_, _, _| false,
         };
         let traits = Traits::default();
         let (hero, bag) = (&mut self.hero, &mut self.bag);

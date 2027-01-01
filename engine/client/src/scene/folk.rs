@@ -8,7 +8,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     cat::{self, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
-    hero,
+    hero, letters,
     math::Vec2,
     shadow, worker,
     world::{Citizen, Mark, Speech, Villager, Walker},
@@ -41,7 +41,7 @@ const READY: Rgba = Rgba::opaque(0x8CF08C);
 
 impl Scene {
     /// Жители, которых сейчас видно: на улице — все, в гостях — только хозяин.
-    fn villagers(&self) -> impl Iterator<Item = (usize, &Villager)> + Clone {
+    pub(super) fn villagers(&self) -> impl Iterator<Item = (usize, &Villager)> + Clone {
         let world = &self.world;
         let host = world.host();
         let shown = move |npc: usize| !world.hero.indoors || host == Some(npc);
@@ -61,13 +61,19 @@ impl Scene {
             let is_named = named == Some(npc);
             let low = above(is_named);
             let name = is_named.then(|| name_place(&self.villager_name(npc)).moved(body.at));
+            let mark = Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at);
             let over = match &body.speech {
-                Some(speech) => self.bubble(speech, COLUMNS, low - 2).place(body.at, frame),
-                None => Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at),
+                Some(speech) => Some(self.bubble(speech, COLUMNS, low - 2).place(body.at, frame)),
+                None => self.shows_marks().then_some(mark),
             };
-            name.into_iter().chain([over])
+            name.into_iter().chain(over)
         });
         rooms.collect()
+    }
+
+    /// Видно ли, у кого есть задание. В главе зовёт она сама: «!» над каждым жителем уводил бы от её стрелки.
+    fn shows_marks(&self) -> bool {
+        !self.world.is_story()
     }
 
     /// Горожане, которых сейчас видно.
@@ -105,11 +111,30 @@ impl Scene {
             if named == Some(npc) {
                 draw_name(sketch, &self.villager_name(npc));
             }
-            if self.show.speech(npc, body).is_none() {
+            let is_marked = self.shows_marks() && world.mail_to() != Some(npc);
+            if is_marked && self.show.speech(npc, body).is_none() {
                 draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Голубой конверт над тем, кому несут письмо с почты Снега. Он стоит вместо метки о задании, и видно его и ночью.
+    pub(super) fn draw_addressee(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some(to) = self.world.mail_to() else {
+            return;
+        };
+        let is_named = self.world.named_villager() == Some(to);
+        let mut villagers = self.villagers();
+        let found = villagers.find(|(npc, Villager { body, .. })| {
+            *npc == to
+                && REACH.moved(body.at).intersects(frame)
+                && self.show.speech(to, body).is_none()
+        });
+        if let Some((_, Villager { body, .. })) = found {
+            sketch.move_to(body.at);
+            letters::mail(sketch, above(is_named).into(), body.breath);
+        }
     }
 
     /// Котик, а вместо заколдованного — зверь. Под конец чар рисунок мигает котиком, а тень под ним остаётся
@@ -185,7 +210,13 @@ impl Scene {
         if self.target()?.deed == mur_glitch_core::world::Deed::Neighbour {
             return Some(words::talk(mur_glitch_core::yard::NAME));
         }
-        Some(words::talk(self.world.npc_name(self.companion()?)))
+        let npc = self.companion()?;
+        let name = self.world.npc_name(npc);
+        Some(if self.world.mail_to() == Some(npc) {
+            words::give_letter(name)
+        } else {
+            words::talk(name)
+        })
     }
 }
 
@@ -218,7 +249,7 @@ pub(super) fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
 }
 
 /// Плашка имени вокруг середины котика.
-fn name_place(name: &str) -> Rect {
+pub(super) fn name_place(name: &str) -> Rect {
     let wide = text::width(name, 1);
     Rect::new(
         (-wide / 2 - 2) as f32,
@@ -261,8 +292,9 @@ pub(super) fn draw_mark(sketch: &mut Canvas, mark: Mark, low: i32, breath: f64) 
 /// Облачко реплики: светлая плашка с хвостиком вниз, к говорящему.
 pub(super) struct Bubble {
     lines: Vec<String>,
-    /// Низ плашки.
+    /// Низ плашки, а у той, что висит под говорящим, — верх.
     low: i32,
+    hangs: bool,
     /// Доля роста и непрозрачность.
     grown: f64,
     alpha: f64,
@@ -283,6 +315,7 @@ impl Bubble {
         Self {
             lines: text::wrap(words, columns),
             low,
+            hangs: false,
             grown: speech.age / GROW,
             alpha: (speech.left / FADE).clamp(0., 1.),
             lang,
@@ -292,6 +325,11 @@ impl Bubble {
     /// Бледное облачко: этих слов ещё никто, кроме самого котика, не слышал.
     pub(super) fn pale(&mut self) {
         self.alpha *= PALE;
+    }
+
+    /// Говорят сверху: плашка висит ниже, хвостиком вверх.
+    pub(super) fn hang(&mut self) {
+        self.hangs = true;
     }
 
     /// Поднять облачко, чтобы оно не легло на соседнее.
@@ -308,7 +346,8 @@ impl Bubble {
         let (left, right) = (at.x - wide * 0.5, at.x + wide * 0.5);
         let over = (frame.x + MARGIN - left).max(0.) - (right - frame.right() + MARGIN).max(0.);
         let shift = over.round().clamp(-most, most);
-        Rect::new(left + shift, at.y + self.low as f32 - tall, wide, tall)
+        let rise = if self.hangs { 0. } else { tall };
+        Rect::new(left + shift, at.y + self.low as f32 - rise, wide, tall)
     }
 
     /// Рисует облачко над котиком в `at`. Хвостик всегда над котиком.
@@ -321,15 +360,20 @@ impl Bubble {
         let share = 0.3 + 0.7 * (1. + 2.7 * k * k * k + 1.7 * k * k);
         let (w, h) = ((wide * share).round(), (tall * share).round());
         let x = (shift * share - w * 0.5).round();
-        let paper = Rect::new(x, low - h, w, h);
+        let (top, tail) = if self.hangs {
+            (low, low - 2.)
+        } else {
+            (low - h, low)
+        };
+        let paper = Rect::new(x, top, w, h);
         sketch.rect(paper.grow(1.), EDGE.alpha(self.alpha));
         sketch.rect(paper, PAPER.alpha(self.alpha));
-        sketch.rect(Rect::new(-1., low, 3., 2.), PAPER.alpha(self.alpha));
+        sketch.rect(Rect::new(-1., tail, 3., 2.), PAPER.alpha(self.alpha));
         if self.grown < 0.8 {
             return;
         }
         let left = (shift - wide * 0.5).round() as i32 + 3;
-        let top = self.low - tall as i32 + 3;
+        let top = (place.y - at.y).round() as i32 + 3;
         for (row, line) in (0..).zip(&self.lines) {
             let place = (left, top + Self::ROW * row);
             text::write_in(sketch, self.lang, place, line, INK.alpha(self.alpha));

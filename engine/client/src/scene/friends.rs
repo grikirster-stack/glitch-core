@@ -15,7 +15,7 @@ use mur_glitch_core::{
     math::Vec2,
     nap::Doze,
     reactions::Reactions,
-    world::{GameWorld, Phantom, STEP},
+    world::{FarFriend, GameWorld, Phantom, STEP},
 };
 
 /// Ник стоит на столько точек выше середины котика, над ушами и огоньком, и светлее его шёрстки на
@@ -145,6 +145,32 @@ impl Scene {
     pub(super) fn friend_nicks(&self) -> impl Iterator<Item = &str> {
         let friends = self.party.iter().flat_map(|party| &party.friends);
         friends.map(|friend| friend.nick.as_str())
+    }
+
+    /// Как зовётся край, где сейчас этот друг, на языке игрока: «Снег», «Мур-ви-лу».
+    pub(super) fn far_place(&self, friend: &FarFriend) -> String {
+        let name = self.world.port_name(friend.place);
+        self.lang.shown(&name).into_owned()
+    }
+
+    /// Кто пришёл и вышел в других краях вселенной. Кто улетел отсюда или летит сюда, о том скажет его рейс.
+    pub(super) fn meet_far_friends(&mut self, now: &[FarFriend], landing: &[i64]) {
+        let world = &self.world;
+        let is_new = |friend: &&FarFriend| {
+            world.far_friend(friend.uid).is_none() && world.seat_of(friend.uid).is_none()
+        };
+        let is_gone = |friend: &&FarFriend| {
+            let is_known = |known: &FarFriend| known.uid == friend.uid;
+            !now.iter().any(is_known) && !landing.contains(&friend.uid)
+        };
+        let came = now.iter().filter(is_new).map(|friend| {
+            let place = world.port_name(friend.place);
+            format!("{} ({place}) теперь играет", friend.nick)
+        });
+        let left = world.far_friends.iter().filter(is_gone);
+        let left = left.map(|friend| format!("{} выходит из игры", friend.nick));
+        let news: Vec<String> = came.chain(left).collect();
+        news.iter().for_each(|words| self.say(words));
     }
 
     /// Друзья, которые на той же улице или в той же комнате.

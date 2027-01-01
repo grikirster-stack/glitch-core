@@ -11,7 +11,7 @@ use crate::{
     room::Fixture,
     terrain::Biome,
     words::capital,
-    world::{purse::LAP, work::words::plural},
+    world::{purse::LAP, work::words::plural, Deed},
 };
 use alloc::{format, string::String, vec::Vec};
 
@@ -60,6 +60,7 @@ impl GameWorld {
     pub fn port_name(&self, to: Port) -> String {
         match to {
             Port::Land(to) => self.host_land(to).unwrap_or(land(to)[0]).into(),
+            Port::Cradle => "Новый мир".into(),
             Port::Star(name) => name.title(),
             Port::World(id) => match self.sister(id) {
                 Some(sister) => sister.name.clone(),
@@ -73,6 +74,7 @@ impl GameWorld {
         let name = self.port_name(to);
         match to {
             Port::Land(_) => format!("в «{name}»"),
+            Port::Cradle => "в новый мир".into(),
             Port::Star(_) => format!("к звезде «{name}»"),
             Port::World(_) => format!("в мир «{name}»"),
         }
@@ -150,6 +152,10 @@ impl GameWorld {
         let to = match self.course() {
             None => return ["Лететь пока некуда".into(), String::new()],
             Some(Port::Land(to)) => to,
+            Some(to @ Port::Cradle) => {
+                let about = "Там цветёт твой цветок и ждёт семёрка. Возьми гостинцы!";
+                return [capital(&self.port_way(to)), about.into()];
+            }
             Some(to @ Port::Star(_)) => {
                 let about = "Там кто-то стучит и ждёт гостей. Возьми гостинцы!";
                 return [capital(&self.port_way(to)), about.into()];
@@ -227,20 +233,28 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КАБИНА И ПОЛЁТ
 
-    /// Что сделает E в кабине (`RocketCabin.hint_at`).
-    pub(in crate::world) fn cabin_words(&self) -> Option<String> {
+    /// Что сделает E в кабине (`RocketCabin.hint_at`). `shown` — что она сделает с тем, на что показывают мышью.
+    pub(in crate::world) fn cabin_words(&self, shown: Option<Deed>) -> Option<String> {
         let room = self.room()?;
         let at = self.hero.position;
         let left = self.voyage.countdown;
-        if room.leads_out(at) {
-            let words = match left {
-                Some(_) => "[E] — выскочить (отсчёт остановится)",
-                None => "[E] — выйти из котолёта",
-            };
-            return Some(words.into());
-        }
+        let leaves = || room.leads_out(at).then_some(Deed::Leave);
+        let thing = match shown.or_else(leaves) {
+            Some(Deed::Handle(thing)) => thing,
+            Some(_) => {
+                let words = match left {
+                    Some(_) => "[E] — выскочить (отсчёт остановится)",
+                    None => "[E] — выйти из котолёта",
+                };
+                return Some(words.into());
+            }
+            None => {
+                let called = self.called_thing(room);
+                called.or_else(|| room.thing_near(at))?.0
+            }
+        };
         let to = self.course();
-        Some(match room.thing_near(at)?.0.kind {
+        Some(match thing.kind {
             Fixture::Seat => "[E] — сесть в кресло".into(),
             Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),
             Fixture::Hold => self.hold_words(),
@@ -285,7 +299,7 @@ impl GameWorld {
             return format!("Облетаем «{}»…", self.port_name(self.land.biome.into()));
         }
         let to = if let Some(flown) = &self.flown {
-            Some(flown.to.into())
+            Some(flown.to)
         } else if self.voyage.swapped && !self.flies_out() {
             Some(self.harbour())
         } else {
@@ -393,7 +407,7 @@ impl VoyageEvent {
             Self::Count(_) if world.laps() => {
                 "Облёт планеты! Кто в кабине — летит. 10… 9… 8…".into()
             }
-            Self::Count(to @ Port::World(_)) => format!(
+            Self::Count(to) if world.takes_riders() => format!(
                 "Рейс {}! Кто в кабине — летит. 10… 9… 8…",
                 world.port_way(to)
             ),
@@ -409,6 +423,7 @@ impl VoyageEvent {
                 format!("Посадка! Облетели «{name}» — и снова дома.")
             }
             Self::Landed if world.is_star() => world.star_greeting(),
+            Self::Landed if world.is_cradle() => world.cradle_greeting(),
             Self::Landed => {
                 let here = world.land.biome;
                 let (name, [_, blurb]) = (world.port_name(here.into()), land(here));

@@ -16,8 +16,8 @@ use mur_glitch_core::{
     catalog::{Form, Place},
     hero::Keys,
     math::Vec2,
-    paws::{Hands, REACH},
-    world::{Aim, Deed, Goal, Target},
+    paws::{Hands, Refusal, REACH},
+    world::{Aim, Command, Deed, Goal, Target, Work},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -32,6 +32,11 @@ const FRESH: u8 = 20;
 /// Без касаний столько секунд — и пульт гаснет. Гаснет он не разом.
 const QUIET: f64 = 15.;
 const FADE: f64 = 0.25;
+/// Последняя вещь из лапы ушла, и палец отдыхает столько секунд — лапа снова копает. Раньше нельзя: ребёнок ставит
+/// блоки очередью, и лишний тап копнул бы только что поставленный.
+const REST: f64 = 0.7;
+/// Столько секунд виден крест на клетке, куда вещь не встала.
+const MISS: f64 = 0.5;
 
 /// Что держит палец.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -92,6 +97,12 @@ pub(super) struct Fingers {
     rest: Option<Vec2>,
     /// «Строить» включил призрак схемы, а не сам игрок.
     is_led: bool,
+    /// Что было в лапе на прошлом шаге: ничего ли.
+    was_empty: bool,
+    /// Ставить стало нечего: сколько ещё ждать, прежде чем снова копать.
+    spare: Option<f64>,
+    /// Куда вещь не встала и сколько ещё это видно.
+    miss: Option<((i32, i32), f64)>,
     /// Секунд без касаний.
     quiet: f64,
 }
@@ -102,6 +113,8 @@ impl Fingers {
         *self = Self {
             runs: self.runs,
             is_led: self.is_led,
+            was_empty: self.was_empty,
+            spare: self.spare,
             quiet: self.quiet,
             ..Self::default()
         };
@@ -142,6 +155,8 @@ impl Fingers {
             self.quiet + STEP
         };
         self.pulses = self.pulses.map(|left| left.saturating_sub(1));
+        let miss = self.miss.map(|(cell, left)| (cell, left - STEP));
+        self.miss = miss.filter(|&(_, left)| left > 0.);
     }
 }
 
@@ -208,6 +223,8 @@ impl Scene {
         self.fingers.rest = Some(point);
         if self.world.carried_grave().is_some() {
             self.taking = Some(point);
+            return Hold::Nothing;
+        } else if self.misses_frame(point) {
             return Hold::Nothing;
         }
         self.fingers.paw = Paw {
@@ -296,7 +313,7 @@ impl Scene {
         match key {
             Key::Run => self.fingers.runs = !self.fingers.runs,
             Key::Build => {
-                self.fingers.is_led = false;
+                (self.fingers.is_led, self.fingers.spare) = (false, None);
                 self.tool = match self.tool {
                     Tool::Dig => Tool::Build,
                     Tool::Build => Tool::Dig,
@@ -321,7 +338,12 @@ impl Scene {
             return false;
         }
         let target = self.target();
-        if let Some(Target { cell, .. }) = target.filter(|target| target.deed == Deed::Repair) {
+        if self.indoors.is_some() {
+            // Плашка говорит о ближней вещи, а палец мог остаться на соседней: она здесь — сама клавиша E.
+            self.fingers.pulses[Key::Use as usize] = TAP;
+        } else if let Some(Target { cell, .. }) =
+            target.filter(|target| target.deed == Deed::Repair)
+        {
             self.mend(cell, center((cell.x, cell.y)));
         } else if !self.has_mended() {
             self.taking = self.takeable();
@@ -338,47 +360,159 @@ impl Scene {
             return false;
         };
         self.select(slot);
-        self.fingers.is_led = false;
+        self.suit_tool();
+        true
+    }
+
+    /// Палец строит, если вещь в лапе ставят, а с остальными копает и нажимает.
+    pub(super) fn suit_tool(&mut self) {
+        (self.fingers.is_led, self.fingers.spare) = (false, None);
         self.tool = if self.world.can_apply() {
             Tool::Build
         } else {
             Tool::Dig
         };
-        true
+    }
+
+    /// Палец на горелке, где гореть нечему, а топливо у котика с собой. Её растапливают, даже если палец строит:
+    /// поворачивают потом, когда виден луч.
+    fn kindles(&self, at: Vec2) -> bool {
+        let building = self.world.building_at(self.world.aim_cell(at));
+        let work = building.map(|i| &self.world.buildings[i].work);
+        let Some(Work::Burner(burner)) = work else {
+            return false;
+        };
+        let bag = &self.world.bag;
+        let has_fuel = burner.burns(bag.selected_stack().item);
+        let has_fuel = has_fuel || bag.count_of(self.world.kindling()) > 0;
+        burner.is_out() && has_fuel
     }
 
     /// Палец встал на клетку призрака, которая ждёт блока: лапа ставит, что бы в ней ни лежало. Нужный блок котик
-    /// возьмёт сам, а нет его — скажет, чего не хватает.
+    /// возьмёт сам, а нет его — скажет, чего не хватает. Так же ждёт своей вещи и рамка карточки.
     fn follow_ghost(&mut self, point: Vec2) {
         let (x, y) = cell_of(point);
         let spot = self.world.ghost_at(Cell { x, y });
         let waits = spot.is_some_and(|spot| !spot.is_done && !self.world.is_blocked(spot));
+        let waits = waits || self.fill_frame(Cell { x, y });
         if waits && self.tool == Tool::Dig {
             (self.tool, self.fingers.is_led) = (Tool::Build, true);
         }
     }
 
-    /// «Строить» включил призрак, а в лапе больше нечего ставить — палец снова копает.
-    fn leave_ghost(&mut self) {
-        let fingers = &self.fingers;
-        let is_idle = fingers.holds.is_empty() && !fingers.paw.works();
+    /// Палец или правая кнопка в рамке карточки, а вещь, которую туда просят поставить, лежит в рюкзаке: котик берёт её в лапу.
+    pub(super) fn fill_frame(&mut self, cell: Cell) -> bool {
+        let is_framed = self
+            .goal()
+            .is_some_and(|at| cell_of(at) == (cell.x, cell.y));
+        let paw = self.now.card.as_ref().and_then(|card| card.paw);
+        let Some(item) = paw.filter(|_| is_framed && self.world.can_place(cell)) else {
+            return false;
+        };
+        let is_put = self.world.catalog.item(item).place != Place::None;
+        if is_put && self.needed().is_some() {
+            self.ask(Command::Grab(item));
+        }
+        is_put
+    }
+
+    /// В лапе больше нечего ставить — палец снова копает. После призрака сразу, а последнюю вещь поставил сам игрок —
+    /// когда он уберёт палец: дальше его ждут копать или нажимать, а «строить» с пустой лапой ничего не делает.
+    fn leave_build(&mut self) {
         let hand = self.world.bag.selected_stack();
         let has_block = !hand.is_empty() && self.world.catalog.item(hand.item).place != Place::None;
-        if fingers.is_led && is_idle && !has_block {
-            (self.tool, self.fingers.is_led) = (Tool::Dig, false);
+        let fingers = &mut self.fingers;
+        let was_empty = std::mem::replace(&mut fingers.was_empty, hand.is_empty());
+        if hand.is_empty() && !was_empty && self.tool == Tool::Build {
+            fingers.spare = Some(REST);
+        } else if !hand.is_empty() {
+            fingers.spare = None;
+        }
+        if !fingers.holds.is_empty() || fingers.paw.works() {
+            fingers.spare = fingers.spare.map(|_| REST);
+            return;
+        }
+        fingers.spare = fingers.spare.map(|left| left - STEP);
+        let is_spare = fingers.spare.is_some_and(|left| left <= 0.);
+        if is_spare || fingers.is_led && !has_block {
+            (fingers.is_led, fingers.spare) = (false, None);
+            self.tool = Tool::Dig;
+        }
+    }
+
+    /// Тап ничего не поставил: крест на клетке и почему. В Godot лапа молчала.
+    fn miss(&mut self, at: Vec2) {
+        let hand = self.world.bag.selected_stack();
+        let place = self.world.catalog.item(hand.item).place;
+        let is_put = matches!(place, Place::Machine(_) | Place::Tile(_) | Place::Sheath(_));
+        let (x, y) = cell_of(at);
+        let why = self.world.why_not_here(Cell { x, y });
+        if let Some(why) = why.filter(|_| is_put && !hand.is_empty()) {
+            self.tell_miss((x, y), why);
+        }
+    }
+
+    /// Палец в рамке карточки, а лапа до неё не достаёт или на этой клетке стоит сам котик. Иначе то, что в лапе,
+    /// встало бы где-нибудь по дороге к рамке.
+    fn misses_frame(&mut self, at: Vec2) -> bool {
+        let (x, y) = cell_of(at);
+        let is_framed = self.goal().is_some_and(|goal| cell_of(goal) == (x, y));
+        let card = self.now.card.as_ref();
+        let asks = is_framed && card.is_some_and(|card| card.paw.is_some());
+        let why = self.world.why_not_here(Cell { x, y }).filter(|_| asks);
+        match why {
+            Some(why @ (Refusal::Far | Refusal::Hero)) => self.tell_miss((x, y), why),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Тапают очередью, а в ленте хватит одной строки: крест на клетке отвечает каждому касанию.
+    fn tell_miss(&mut self, cell: (i32, i32), why: Refusal) {
+        self.fingers.miss = Some((cell, MISS));
+        let words = match why {
+            Refusal::Far => "Подойди ближе",
+            why => words::refusal(why),
+        };
+        let shown = self.translated(words).unwrap_or_else(|| words.into());
+        let last = self.notes.notes().last();
+        if last.is_none_or(|note| note.original() != shown) {
+            self.say(words);
         }
     }
 
     /// Тап по вещи, у которой есть дело для E, или по букве над ней.
     fn use_thing(&mut self, at: (i32, i32)) -> Option<Hold> {
-        let builds = self.tool == Tool::Build;
-        let used = self.use_at(self.under(at), builds);
+        let point = self.under(at);
+        let kindles = self.kindles(point);
+        let builds = self.tool == Tool::Build && !kindles;
+        let mut used = self.use_at(point, builds);
+        let is_far = self.is_far_switch(point)
+            || self.world.is_far_stop(point)
+            || !builds && self.world.is_far_yield(point);
+        if used.is_none() && (kindles || is_far) {
+            self.say("Подойди ближе");
+            used = Some(point);
+        } else if kindles {
+            // Второй тап вдогонку не должен её повернуть.
+            (self.tool, self.fingers.is_led) = (Tool::Dig, false);
+        }
         let used = used.or_else(|| self.use_key(at))?;
         self.fingers.rest = Some(self.after_choir_tap(used));
         Some(if self.is_holding() {
             Hold::Thing
         } else {
             Hold::Nothing
+        })
+    }
+
+    /// Палец на горелке базы, до которой E не дотянулась. Крутить её нельзя, и сказать надо не это.
+    fn is_far_switch(&self, at: Vec2) -> bool {
+        let building = self.world.building_at(self.world.aim_cell(at));
+        let building = building.map(|i| &self.world.buildings[i]);
+        building.is_some_and(|building| {
+            let is_burner = matches!(building.work, Work::Burner(_));
+            is_burner && building.permanent && !building.turn_free
         })
     }
 
@@ -454,13 +588,18 @@ impl Scene {
     /// Что делает палец на мире. Прошёл шаг и для самого пульта.
     pub(super) fn step_fingers(&mut self) -> Hands {
         self.fingers.step();
-        self.leave_ghost();
+        self.leave_build();
         if self.fingers.paw.works() {
             self.aim_paw();
         }
         let builds = self.tool == Tool::Build;
         let at = self.fingers.paw.at;
         let point = self.under(at);
+        let paw = &self.fingers.paw;
+        let is_lost = paw.left == TAP && !paw.is_down && !paw.has_parried && !paw.is_spent;
+        if builds && is_lost && paw.aim.is_none() {
+            self.miss(point);
+        }
         let Fingers { paw, rest, .. } = &mut self.fingers;
         if paw.is_down {
             *rest = Some(point);
@@ -469,7 +608,8 @@ impl Scene {
         paw.wait = paw.wait.saturating_sub(1);
         let hands = match paw.aim.filter(|_| paw.works() && !waits) {
             Some(aim) => {
-                let places = !paw.has_parried && (builds || paw.turn.is_some());
+                let places = aim.goal != Goal::Foe && (builds || paw.turn.is_some());
+                let places = places && !paw.has_parried;
                 Hands {
                     at: aim.at,
                     dig: !places,
@@ -525,16 +665,20 @@ impl Scene {
         } else if has_parried || waits {
             None
         } else if builds {
-            self.world.aim_to_place(tap)
+            // Тень рядом — не до стройки: её бьют и со стеной в лапе.
+            let foe = self.world.aim_to_strike(tap);
+            foe.or_else(|| self.world.aim_to_place(tap))
         } else {
             let turns = |i: usize| self.world.buildings[i].turns();
             let turns = self.pointed().is_some_and(turns);
             let aim = self.world.aim_to_dig(tap, is_loose);
-            // Зеркало поворачивает и лапа с киркой.
+            // Зеркало поворачивает и лапа с киркой. Крона, которая его заслонила, ему не помеха, и угол двери по пути —
+            // тоже: палец лежит на зеркале, а не на них.
+            let aim = aim.filter(|aim| !turns || aim.goal == Goal::Foe);
             let (x, y) = cell_of(tap);
             aim.or_else(|| turns.then(|| Aim::at(Cell { x, y })))
         };
-        if let Some(Aim { cell, .. }) = aim.filter(|aim| builds || aim.goal == Goal::Cell) {
+        if let Some(Aim { cell, .. }) = aim.filter(|aim| aim.goal == Goal::Cell) {
             turn = self.next_direction(cell);
         }
         let paw = &mut self.fingers.paw;
@@ -568,7 +712,7 @@ impl Scene {
     }
 
     pub(super) fn draw_pad(&self, canvas: &mut Canvas) {
-        let alpha = self.fingers.shown() as f32;
+        let alpha = (self.fingers.shown() * (1. - self.stars_over())) as f32;
         if alpha <= 0. || self.world.hero.is_dead() {
             return;
         }
@@ -589,7 +733,7 @@ impl Scene {
         let done = self.world.key.progress();
         let holds = || {
             let target = self.target();
-            target.is_some_and(|target| words::is_held(target.deed))
+            target.is_some_and(|target| words::is_held(&self.world, target.deed))
         };
         let words = match key {
             Key::Jump => "прыжок",
@@ -634,6 +778,9 @@ impl Scene {
 
     /// Пока палец на мире: докуда достаёт лапа, что она возьмёт и куда повернётся постройка.
     pub(super) fn draw_reach(&self, canvas: &mut Canvas) {
+        if let Some((cell, _)) = self.fingers.miss {
+            self.draw_no(canvas, cell);
+        }
         let paw = &self.fingers.paw;
         if !paw.works() {
             return;

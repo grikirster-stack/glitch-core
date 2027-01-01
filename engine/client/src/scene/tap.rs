@@ -77,7 +77,7 @@ impl Scene {
     /// кнопку мыши.
     pub fn is_holding(&self) -> bool {
         let target = || self.world.target(self.world.aim_cell(self.tapped.at));
-        let is_held = || target().is_some_and(|target| words::is_held(target.deed));
+        let is_held = || target().is_some_and(|target| words::is_held(&self.world, target.deed));
         self.tapped.waits() || self.tapped.left > 0 && is_held()
     }
 
@@ -95,6 +95,11 @@ impl Scene {
     /// Нажали на точку мира. `placing` — нажатие несёт смысл правой кнопки. Ответ — где теперь
     /// прицел пальца, а `None` — это дело лап.
     pub(super) fn use_at(&mut self, at: Vec2, placing: bool) -> Option<Vec2> {
+        // Облачко того, с кем говорят, — тоже кнопка. А с блоком в лапе строят и сквозь него.
+        let lays = placing && self.world.can_apply();
+        if let Some(talker) = self.talker_under(at).filter(|_| !lays) {
+            return Some(self.press_use(talker));
+        }
         let tap = match self.mends_again(at) {
             Some(cell) => {
                 let stands = self.world.building_at(self.world.aim_cell(at)).is_some();

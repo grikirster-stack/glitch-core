@@ -12,6 +12,7 @@ use crate::{
         temper, Name, Temper, ROUND,
     },
     body::{cell_of, center, TILE},
+    catalog::Tile,
     godot::Variant,
     hero::Hero,
     inventory::Stack,
@@ -139,6 +140,7 @@ impl Pal {
         let pal = Self {
             at: Vec2::new(file.float("at_x", seat.x()), file.float("at_y", seat.y())),
             is_friend: file.flag("friend", false),
+            is_met: file.flag("met", false),
             runs: number("runs").clamp(0, RUNS as i64) as usize,
             sought: file.float("sought", 0.0),
             ..own
@@ -155,6 +157,8 @@ impl Pal {
         file.set("at_x", self.at.x());
         file.set("at_y", self.at.y());
         file.set("friend", self.is_friend);
+        // Котик уже знает, где он и чего ждёт: пошёл к сундуку за бревном и закрыл игру — искать снова не надо.
+        file.set("met", self.is_met);
         file.set("runs", self.runs as i64);
         file.set("sought", self.sought);
         game.set("pal", file);
@@ -173,6 +177,11 @@ impl Pal {
     /// Бежит ли он.
     pub fn runs(&self) -> bool {
         self.goal.is_some()
+    }
+
+    /// Проказник набегался: больше не убежит.
+    pub fn is_tired(&self) -> bool {
+        self.temper == Temper::Rascal && self.runs >= RUNS && self.goal.is_none()
     }
 
     /// Он услышал гостя, и гость теперь знает, где он.
@@ -268,9 +277,10 @@ impl GameWorld {
         }
     }
 
-    /// Котёнок звезды, если мы на ней.
+    /// Котёнок звезды, если мы на ней. Улетает вся игра — он замер, а во вселенной улетают только те, кто в кабине.
     pub(in crate::world) fn tend_pal(&mut self) {
-        if self.on_paper || self.voyage.flight.is_some() {
+        let is_leaving = self.voyage.flight.is_some() && !self.takes_riders();
+        if self.on_paper || is_leaving {
             return;
         }
         let guest = self.pal_guest();
@@ -327,7 +337,7 @@ impl GameWorld {
         let (temper, at) = (pal.temper, pal.at);
         pal.say(vec![temper.plea().into()]);
         if temper == Temper::Silent {
-            self.tell_all("Кто-то мигает в темноте и молчит. Посвети ему: поставь рядом лампу!");
+            self.recite_all("Кто-то мигает в темноте и молчит. Посвети ему: поставь рядом лампу!");
         } else {
             self.hear_from(at, Sound::CatMeow, -12.0, 1.35..=1.5);
         }
@@ -521,17 +531,42 @@ impl GameWorld {
         }
     }
 
-    /// Над сколькими столбцами его коробки из трёх уже есть крыша.
-    pub fn pal_roof(&self) -> u32 {
+    /// Столбцы его коробки, над которыми крыши ещё нет, и куда положить блок: на клетку выше ушек.
+    fn roof_gaps(&self) -> Vec<Cell> {
         let Some(at) = self.pal.as_ref().map(Pal::body) else {
-            return 0;
+            return Vec::new();
         };
         let (x, y) = cell_of(at);
-        let is_covered = |x: &i32| {
+        let is_open = |x: &i32| {
             let mut rows = y - ROOF..y;
-            rows.any(|y| self.cells.solid(self.cells.tile(*x, y)))
+            !rows.any(|y| self.cells.solid(self.cells.tile(*x, y)))
         };
-        (x - 1..=x + 1).filter(is_covered).count() as u32
+        let columns = (x - 1..=x + 1).filter(is_open);
+        columns.map(|x| Cell { x, y: y - 2 }).collect()
+    }
+
+    /// Над сколькими столбцами его коробки из трёх уже есть крыша.
+    pub fn pal_roof(&self) -> u32 {
+        3 - self.roof_gaps().len() as u32
+    }
+
+    /// Куда положить следующий блок крыши.
+    pub(in crate::world) fn roof_gap(&self) -> Option<Cell> {
+        self.roof_gaps().first().copied()
+    }
+
+    /// Свободная клетка рядом с ним, куда поставить лампу: лучше с той стороны, где котика нет.
+    pub(in crate::world) fn lamp_spot(&self) -> Option<Cell> {
+        let at = self.pal.as_ref()?.body();
+        let (x, y) = cell_of(at);
+        let away = if self.hero.position.x() > at.x() {
+            -1
+        } else {
+            1
+        };
+        let spots = [2 * away, away, -2 * away, -away];
+        let mut spots = spots.map(|aside| Cell { x: x + aside, y }).into_iter();
+        spots.find(|&Cell { x, y }| Tile(self.cells.tile(x, y)) == Tile::AIR)
     }
 
     /// Светло ли у него.
@@ -639,7 +674,7 @@ impl GameWorld {
         self.jot_all(Memo::Story(StoryStep::AfarFriend));
         self.hear_from(at, Sound::CatMeow, -8.0, 1.5..=1.6);
         self.hear(Sound::Pickup, -4.0, 1.4);
-        self.tell_all(&format!(
+        self.recite_all(&format!(
             "Новый друг! Колокольчик «{}» теперь у тебя: вези его домой, на Большое дерево.",
             name.title()
         ));

@@ -3,6 +3,7 @@
 
 mod camp;
 mod city;
+pub(crate) mod cradle;
 mod hidden;
 pub mod house;
 mod lakes;
@@ -24,6 +25,7 @@ pub(crate) mod yard;
 
 pub(crate) use city::HEADROOM;
 pub use city::{Cable, City, Stroll};
+pub use cradle::Isle;
 pub use hidden::Place;
 pub use lakes::Lake;
 pub use nature::Murosaur;
@@ -40,6 +42,7 @@ pub use way::{Way, Well};
 
 use crate::afar::{Name, Temper};
 use crate::catalog::{Catalog, Machine as Kind, PackBlock};
+use crate::cradle::Site;
 use crate::godot::Variant;
 use crate::inventory::Stack;
 use crate::lore::Lore;
@@ -48,7 +51,7 @@ use crate::sky::Dome;
 use crate::state::State;
 use crate::terrain::{tile::*, Biome, Relief, Terrain, HEIGHT, WIDTH};
 use crate::weather::Mode;
-use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
+use alloc::{borrow::Cow, boxed::Box, string::String, sync::Arc, vec::Vec};
 
 /// Версия генератора. Поднимаем, когда тот же сид начинает давать другой мир: файл мира помнит,
 /// с каким генератором его строили.
@@ -57,7 +60,7 @@ pub const VERSION: u32 = 1;
 const W: i32 = WIDTH as i32;
 const H: i32 = HEIGHT as i32;
 /// Столбец лагеря, середина карты.
-const CAMP: i32 = W / 2;
+pub(crate) const CAMP: i32 = W / 2;
 /// Ряд уровня моря.
 pub(crate) const SEA: i32 = 52;
 
@@ -174,6 +177,8 @@ pub(crate) enum Plan {
     Story,
     /// Звезда с этим именем, а живёт на ней котёнок такого нрава.
     Star(Name, Temper),
+    /// Новый мир котёнка: что стоит на его островках и как зовётся, а ещё — где висят те, на которых рисует он сам.
+    Cradle(Vec<Site>, Vec<Cell>),
     /// Мир сервера со своим файлом: без двора у лагеря, курорта, вулкана и мурозавра.
     Town(Box<Shape>),
 }
@@ -263,6 +268,12 @@ pub struct World {
     pub has_city_cable: bool,
     /// Где на звезде живёт тот, кто стучит. В краях Мурры его дома нет.
     pub den: Option<Den>,
+    /// Парящие островки нового мира.
+    pub isles: Vec<Isle>,
+    /// Клетки двора, какими их поставил генератор: по ним видно, что построил котик. По сети их не посылают — гость посадит
+    /// такую же землю сам.
+    #[state(skip)]
+    untouched: Box<[u8]>,
 }
 
 impl World {
@@ -328,6 +339,7 @@ impl World {
     ) -> Self {
         let shape = match &plan {
             Plan::Town(shape) => Shape::clone(shape),
+            Plan::Cradle(..) => cradle::land(),
             _ => Shape::of(biome),
         };
         let is_flat = plan == Plan::Flat;
@@ -343,12 +355,14 @@ impl World {
         } else {
             Terrain::shaped(seed, biome, shape.relief)
         };
-        // Мурград — всегда дом, и каждый край мира сервера — тоже сам себе дом.
-        let home_seed = if biome == Biome::Meadow || matches!(plan, Plan::Town(_)) {
-            seed
-        } else {
-            home_seed
+        // Мурград — всегда дом, и каждый край мира сервера — тоже сам себе дом. Новый мир похож на луг, но семёрка там
+        // та же, что дома.
+        let is_home = match plan {
+            Plan::Cradle(..) => false,
+            Plan::Town(_) => true,
+            _ => biome == Biome::Meadow,
         };
+        let home_seed = if is_home { seed } else { home_seed };
         let mut world = Self {
             seed,
             biome,
@@ -393,10 +407,19 @@ impl World {
             sky_cache: None,
             has_city_cable: false,
             den: None,
+            isles: Vec::new(),
+            untouched: Box::default(),
         };
-        if let Plan::Star(name, temper) = plan {
-            world.place_star(name, temper);
-            return world;
+        match &plan {
+            Plan::Star(name, temper) => {
+                world.place_star(*name, *temper);
+                return world;
+            }
+            Plan::Cradle(places, own) => {
+                world.place_cradle(places, own);
+                return world;
+            }
+            _ => {}
         }
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);
@@ -457,6 +480,23 @@ impl World {
         self.place_obsidian_flows();
         self.place_peak_crystals();
         self.top_up_sand();
+    }
+
+    /// Земля только что построена и сейчас станет живым миром. Каким двор был до котика, она запомнит.
+    pub(crate) fn remember_untouched(&mut self) {
+        if self.has_yard {
+            self.untouched = self.tiles.clone();
+        }
+    }
+
+    /// Клетки, какими их поставил генератор. Не запомнили — строим землю ещё раз: это сотня миллисекунд, а на телефоне и
+    /// больше. `home` — сид дома.
+    pub(crate) fn untouched_tiles(&self, home: i64) -> Cow<'_, [u8]> {
+        if !self.untouched.is_empty() {
+            return Cow::Borrowed(&self.untouched);
+        }
+        let land = Self::planned(Plan::Full, home, self.seed, self.biome, self.refuge);
+        Cow::Owned(land.tiles.into_vec())
     }
 
     pub fn is_protected(&self, x: i32, y: i32) -> bool {

@@ -2,7 +2,7 @@
 //! расскажет байку, на лежанке можно выспаться, под подушкой спрятаны рыбки, а у прилавка — купить
 //! товар дня.
 
-use super::GameWorld;
+use super::{Deed, GameWorld};
 use crate::{
     brew,
     catalog::{balance::FLOUR_WHEAT, Item},
@@ -137,22 +137,29 @@ impl GameWorld {
         (owner < self.villagers.len()).then_some(owner)
     }
 
-    /// Подсказка в домике (`HouseInterior.hint_at`).
-    pub(super) fn home_words(&self) -> Option<String> {
+    /// Подсказка в домике (`HouseInterior.hint_at`). `shown` — что сделает E с тем, на что показывают мышью.
+    pub(super) fn home_words(&self, shown: Option<Deed>) -> Option<String> {
         let (room, at) = (self.room()?, self.hero.position);
-        if room.leads_out(at) {
-            return Some("[E] — выйти из домика".into());
-        }
-        let rung = room.ladder_at(at, SIZE.y()).map(|x| (at.x() - x).abs());
-        if rung.is_some_and(|gap| gap < RUNG) {
-            return Some(LADDER.into());
-        }
-        let Some((thing, place)) = room.thing_near(at) else {
-            return rung.map(|_| LADDER.into());
+        let leaves = || room.leads_out(at).then_some(Deed::Leave);
+        let thing = match shown.or_else(leaves) {
+            Some(Deed::Leave) => return Some("[E] — выйти из домика".into()),
+            Some(Deed::Handle(thing)) => thing,
+            Some(_) => return None,
+            None => {
+                let rung = room.ladder_at(at, SIZE.y()).map(|x| (at.x() - x).abs());
+                if rung.is_some_and(|gap| gap < RUNG) {
+                    return Some(LADDER.into());
+                }
+                let called = self.called_thing(room);
+                let Some((thing, place)) = called.or_else(|| room.thing_near(at)) else {
+                    return rung.map(|_| LADDER.into());
+                };
+                if called.is_none() && self.host_first(Some(place)).is_some() {
+                    return None;
+                }
+                thing
+            }
         };
-        if self.host_first(Some(place)).is_some() {
-            return None;
-        }
         let trade = self.offer_words(thing.kind);
         let trade = trade.or_else(|| self.hall_words(thing.kind));
         Some(trade.unwrap_or_else(|| format!("[E] — {}", deed(thing.kind))))

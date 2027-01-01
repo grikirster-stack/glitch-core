@@ -84,7 +84,9 @@ impl Scene {
             self.draw_finale(canvas, light, finale);
             return false;
         }
-        if self.phone {
+        if self.strip_top().is_some() {
+            // Полоса станции мир не гасит: котик стоит прямо над ней.
+        } else if self.phone {
             let (wide, tall) = canvas.size;
             canvas.rect(0, 0, wide, tall, PAPER);
         } else {
@@ -109,6 +111,12 @@ impl Scene {
             self.draw_sample(&mut stage, sample);
         } else if let Some(board) = &self.board {
             self.draw_board(&mut stage, board);
+        } else if let Some(clues) = &self.clues {
+            self.draw_clues(&mut stage, clues);
+        } else if let Some(score) = &self.score {
+            self.draw_score(&mut stage, score);
+        } else if let Some(card) = &self.postcard {
+            self.draw_postcard(&mut stage, card);
         } else if let Some(chant) = &self.chant {
             self.draw_chant(canvas, light, chant);
         } else if self.at_meeting() {

@@ -658,6 +658,11 @@ impl Tile {
         (!is_custom && !is_own).then_some(tile)
     }
 
+    /// То же имя.
+    pub(crate) fn key(self) -> &'static str {
+        ids::TILES[usize::from(self.0)]
+    }
+
     /// `blocks` — свои блоки этого мира.
     pub(crate) fn is_solid(self, blocks: &[PackBlock]) -> bool {
         let slot = self.0.checked_sub(Self::CUSTOM_0.0);

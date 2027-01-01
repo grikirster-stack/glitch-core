@@ -1,5 +1,6 @@
 //! Окно станции главы: слова, прибор и его кнопки (scripts/campaign/flight_desk.gd). Прибор рисует
-//! engine/src/campaign/picture.rs, а что выйдет из нажатия, решает engine/src/world/mission.rs.
+//! engine/src/campaign/picture.rs, а что выйдет из нажатия, решает engine/src/world/mission.rs. Разговор и прибор с одной
+//! кнопкой — это полоса внизу кадра: мир над ней видно, а кнопку нажимает та же E.
 #[cfg(test)]
 mod tests;
 
@@ -23,14 +24,15 @@ use mur_glitch_core::{
     campaign::{
         chart::{self, Walk},
         picture::{Label, Picture},
-        Device, Dial, Hands,
+        poke, Device, Dial, Hands,
     },
     canvas,
     cat::{self, Mood, Outfit},
     catalog::{Item, Rgba},
     math::Vec2,
-    world::{look_of, Command, Mission, Stop, STEP},
+    world::{look_of, name_of, Command, Mission, Stop, STEP},
 };
+use std::collections::VecDeque;
 
 /// Отойти от станции можно на столько пикселей, дальше окно закрывается.
 const AWAY: f64 = 64.;
@@ -38,6 +40,13 @@ const AWAY: f64 = 64.;
 const ANSWER: usize = 2;
 /// Строки ставят не ближе стольких точек к рисунку, а кнопки — друг к другу.
 const GAP: i32 = 4;
+/// Во сколько раз котик на портрете крупнее себя и на сколько своих точек его середина ниже верха рамки.
+const FACE: (f64, f64) = (5., 24.);
+/// Столько секунд после открытия полосы E и пробел молчат: их ещё не отпустили, а слов никто не прочёл.
+const LISTEN: f64 = 0.4;
+/// Кружок по карте шагает раз в столько секунд, чтобы дорогу было видно. Не ответил прибор за столько — дальше не идём.
+const PACE: f64 = 0.07;
+const PATIENCE: f64 = 1.0;
 
 /// Показания прибора и его ответ.
 const READOUT: u32 = 0x99e3d8;
@@ -47,16 +56,20 @@ const BUTTON: (u32, u32) = (CELL, EDGE);
 const MAIN: (u32, u32) = (PLAY_FILL, MINT);
 
 /// Раскладка в обычном кадре: слева рисунок, справа кнопки, над ними слова.
+#[derive(Clone, Copy)]
 struct Sheet {
     /// Во сколько раз крупнее буквы.
     big: i32,
     frame: Area,
-    close: Area,
+    /// У разговора его нет: что котик сказал, то услышано, как его ни закончи.
+    close: Option<Area>,
     head: (i32, i32),
     /// Левый верхний угол слов и их ширина.
     text: (i32, i32, i32),
     /// Левый край и ширина.
     picture: (i32, i32),
+    /// Верх рисунка, если он в полосе: там он стоит рядом со словами, а не под ними.
+    beside: Option<i32>,
     buttons: (i32, i32),
     /// Низ у обоих общий, а кнопка не выше стольких точек.
     low: i32,
@@ -64,34 +77,37 @@ struct Sheet {
 }
 
 /// Окно на весь экран телефона.
-static THUMBS: Sheet = Sheet {
+const THUMBS: Sheet = Sheet {
     big: 2,
     frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
-    close: Area(542, 4, 90, 34),
+    close: Some(Area(542, 4, 90, 34)),
     head: (10, 14),
     text: (10, 46, 620),
     picture: (8, 304),
+    beside: None,
     buttons: (320, 312),
     low: 354,
     tall: 50,
 };
 
 /// Окно под мышь.
-static DESK: Sheet = Sheet {
-    big: 1,
-    frame: Area(40, 12, 560, 336),
-    close: Area(577, 19, 15, 15),
-    head: (52, 24),
-    text: (52, 48, 536),
-    picture: (52, 290),
-    buttons: (350, 238),
-    low: 326,
-    tall: 26,
+const DESK: Sheet = Sheet {
+    big: 2,
+    frame: Area(20, 8, 600, 344),
+    close: Some(Area(599, 10, 17, 17)),
+    head: (30, 18),
+    text: (30, 40, 580),
+    picture: (30, 264),
+    beside: None,
+    buttons: (302, 308),
+    low: 332,
+    tall: 36,
 };
 
 /// Окно, пока оно открыто.
 pub(in crate::scene) struct Station {
     stop: Stop,
+    sheet: Sheet,
     /// Сколько секунд сюда смотрят.
     age: f64,
     /// Столько строк отдано словам. Пока окно открыто, их не становится меньше или больше: кнопки не
@@ -99,6 +115,16 @@ pub(in crate::scene) struct Station {
     rows: usize,
     sketch: canvas::Canvas,
     labels: Vec<Label>,
+    road: Road,
+}
+
+/// Кнопки, которые осталось нажать, чтобы вышло то, что тронули на рисунке.
+#[derive(Default)]
+struct Road {
+    buttons: VecDeque<usize>,
+    /// Сколько секунд назад нажали прошлую и каким по счёту нажатием прибор тогда менялся.
+    age: f64,
+    version: Option<u32>,
 }
 
 /// Кнопка пульта, рисунок и слова на своих местах.
@@ -121,12 +147,43 @@ fn is_tunnel(device: Device) -> bool {
 }
 
 impl Sheet {
+    /// Полоса, где словам отдано столько строк: слева рисунок, справа слова, а под ними кнопка. В разговоре рисунок —
+    /// портрет, и имя стоит над словами.
+    fn strip(is_talk: bool, rows: usize, phone: bool) -> Self {
+        // Пальцу нужны кнопки крупнее, чем мыши. «Закрыть» на телефоне — словом, как в больших окнах.
+        let (button, close) = if phone {
+            (42, (90, 28))
+        } else {
+            (28, (17, 17))
+        };
+        let (big, words, low) = (2, 32, STAGE.size.1 - 12);
+        let top = low - (words + rows as i32 * Self::row(big) + GAP + button);
+        let (left, wide) = if is_talk { (152, 456) } else { (284, 324) };
+        Self {
+            big,
+            frame: Area(20, top, 600, low + 8 - top),
+            close: (!is_talk).then_some(Area(616 - close.0, top + 2, close.0, close.1)),
+            head: (if is_talk { left } else { 28 }, top + 10),
+            text: (left, top + words, wide),
+            picture: (28, if is_talk { 108 } else { 240 }),
+            beside: Some(top + if is_talk { 8 } else { words }),
+            buttons: if is_talk { (412, 200) } else { (left, wide) },
+            low,
+            tall: button,
+        }
+    }
+
+    /// Высота строки таких букв.
+    fn row(big: i32) -> i32 {
+        7 * big + 4
+    }
+
     fn letters(&self) -> usize {
         text::fit(self.text.2 / self.big)
     }
 
     fn line(&self) -> i32 {
-        7 * self.big + 4
+        Self::row(self.big)
     }
 
     /// Сколько строк займут эти слова.
@@ -169,20 +226,21 @@ impl Sheet {
             let place = |i: usize| Area(left, top + i as i32 * (tall + GAP), wide, tall);
             buttons.extend((0..count).map(|i| (i, place(i))));
         }
-        let (left, wide) = self.picture;
+        let ((left, wide), over) = (self.picture, self.beside.unwrap_or(top));
         Places {
-            picture: Area(left, top, wide, room),
+            picture: Area(left, over, wide, self.low - over),
             buttons,
         }
     }
 }
 
 impl Scene {
-    fn bench(&self) -> &'static Sheet {
-        if self.phone {
-            &THUMBS
-        } else {
-            &DESK
+    /// Раскладка окна у такого прибора, когда словам отдано столько строк.
+    fn bench(&self, device: Device, rows: usize) -> Sheet {
+        match device.options().len() {
+            1 => Sheet::strip(device == Device::Cat, rows, self.phone),
+            _ if self.phone => THUMBS,
+            _ => DESK,
         }
     }
 
@@ -198,15 +256,44 @@ impl Scene {
         Some((stop, mission.device(stop), dial))
     }
 
+    /// С какой точки кадра вниз его закрыла полоса станции. `None` — её нет.
+    pub fn strip_top(&self) -> Option<i32> {
+        let sheet = &self.station.as_ref()?.sheet;
+        sheet.beside.map(|_| self.shape.stage().1 + sheet.frame.1)
+    }
+
+    /// Нажать единственную кнопку полосы: та же E её и открыла.
+    pub fn press_strip(&mut self) {
+        let is_read = |open: &Station| open.age >= LISTEN;
+        if self.station.as_ref().is_some_and(is_read) {
+            self.operate(0);
+        }
+        self.muted = true;
+    }
+
+    /// Что котик сказал, то услышано, как бы разговор ни закончили.
+    pub(super) fn heed_talk(&mut self) {
+        let dial = self.dial();
+        if dial.is_some_and(|(_, device, _)| device == Device::Cat) {
+            self.operate(0);
+        }
+    }
+
     pub(in crate::scene) fn open_station(&mut self, stop: Stop) {
         self.end_touch();
+        let Some(mission) = self.mission() else {
+            return;
+        };
+        let device = mission.device(stop);
         let rows = self.station_rows(stop);
         self.station = Some(Station {
             stop,
+            sheet: self.bench(device, rows),
             age: 0.,
             rows,
             sketch: canvas::Canvas::default(),
             labels: Vec::new(),
+            road: Road::default(),
         });
         self.chirp(1.1);
         if self.device == Hand::Gamepad {
@@ -232,6 +319,29 @@ impl Scene {
             self.station = None;
         } else if let Some(station) = &mut self.station {
             station.age += STEP;
+            station.road.age += STEP;
+            self.follow_road();
+        }
+    }
+
+    /// Следующая кнопка дороги по рисунку. По сети ответ на прошлую идёт дольше, и её дожидаются.
+    fn follow_road(&mut self) {
+        let Some(stop) = self.station.as_ref().map(|open| open.stop) else {
+            return;
+        };
+        let version = self.mission().map(|mission| mission.version(stop));
+        let Some(Station { road, .. }) = &mut self.station else {
+            return;
+        };
+        if road.version == version {
+            if road.age >= PATIENCE {
+                road.buttons.clear();
+            }
+        } else if road.age >= PACE {
+            if let Some(button) = road.buttons.pop_front() {
+                (road.age, road.version) = (0., version);
+                self.press_dial(button);
+            }
         }
     }
 
@@ -244,14 +354,7 @@ impl Scene {
         let lang = self.lang;
         let readout = device.readout(&dial.hands);
         // Показания прибор собирает по шаблону: «Питание: горит · Луч «туда»: ?».
-        let mut readout = self.translated(&readout).unwrap_or(readout);
-        if self.device == Hand::Keys && (is_map(device) || is_tunnel(device)) {
-            readout += lang.text(if readout.ends_with('.') {
-                " Можно стрелками на клавиатуре."
-            } else {
-                " · Можно стрелками на клавиатуре"
-            });
-        }
+        let readout = self.translated(&readout).unwrap_or(readout);
         let note = self
             .translated(&dial.note)
             .unwrap_or_else(|| dial.note.clone());
@@ -263,13 +366,27 @@ impl Scene {
         [text, readout, note]
     }
 
+    /// Открытая станция для чтения вслух: какая она и сколько раз её прибор уже менялся.
+    pub(in crate::scene) fn station_place(&self) -> Option<(Stop, u32)> {
+        let stop = self.station.as_ref()?.stop;
+        Some((stop, self.mission()?.version(stop)))
+    }
+
+    /// Что на ней сказано и что прибор ответил последним.
+    pub(in crate::scene) fn station_told(&self) -> Option<[String; 2]> {
+        let (stop, _, dial) = self.dial()?;
+        let [text, _, note] = self.station_words(stop, &dial);
+        Some([text, note])
+    }
+
     /// Сколько строк отдать словам: столько, чтобы и самый длинный рассказ прибора, и ответ на нажатие
     /// легли, не сдвинув кнопок. Рассказ меняется от первого же нажатия, а на карте — ещё и у флажков.
     fn station_rows(&self, stop: Stop) -> usize {
         let Some(mission) = self.mission() else {
             return 0;
         };
-        let (sheet, device) = (self.bench(), mission.device(stop));
+        let device = mission.device(stop);
+        let sheet = self.bench(device, 0);
         let dial = mission.dial(stop).cloned().unwrap_or_default();
         let count = |words: &str| match words {
             "" => 0,
@@ -297,18 +414,32 @@ impl Scene {
         let longest = told.max().unwrap_or(0);
         let answers = options > 1 || matches!(device, Device::Load | Device::Trial);
         let answered = if answers { longest + ANSWER } else { 0 };
-        answered.max(count(&self.station_words(stop, &dial)[0]) + longest)
+        // В полосе рядом со словами стоит рисунок, а он ниже не станет.
+        let least = match (sheet.beside, device) {
+            (None, _) => 0,
+            (_, Device::Cat) => 3,
+            _ => 4,
+        };
+        let said = count(&self.station_words(stop, &dial)[0]) + longest;
+        said.max(answered).max(least)
     }
 
     fn station_places(&self, station: &Station) -> Option<Places> {
         let mission = self.mission()?;
         let count = mission.buttons(station.stop).len();
         let device = mission.device(station.stop);
-        Some(self.bench().places(device, station.rows, count))
+        Some(station.sheet.places(device, station.rows, count))
     }
 
-    /// Нажать кнопку пульта.
+    /// Нажать кнопку пульта. Что начали по рисунку, на этом кончилось.
     fn operate(&mut self, button: usize) {
+        if let Some(station) = &mut self.station {
+            station.road = Road::default();
+        }
+        self.press_dial(button);
+    }
+
+    fn press_dial(&mut self, button: usize) {
         let (Some(station), Some(mission)) = (&self.station, self.mission()) else {
             return;
         };
@@ -335,6 +466,10 @@ impl Scene {
             let dial = self.dial();
             let is_refused = dial.is_some_and(|(_, _, dial)| !dial.note.is_empty());
             self.chirp_at(-14., if is_refused { 0.8 } else { 1.15 });
+            // Ящик на дороге подвинул друг.
+            if let Some(station) = self.station.as_mut().filter(|_| is_refused) {
+                station.road.buttons.clear();
+            }
         }
     }
 
@@ -345,7 +480,8 @@ impl Scene {
 
     pub(super) fn press_station(&mut self) {
         let at = self.cursor();
-        if self.bench().close.holds(at) {
+        let close = self.station.as_ref().and_then(|open| open.sheet.close);
+        if close.is_some_and(|close| close.holds(at)) {
             self.station = None;
             return;
         }
@@ -353,10 +489,33 @@ impl Scene {
             .station
             .as_ref()
             .and_then(|open| self.station_places(open));
-        let buttons = places.map_or(Vec::new(), |places| places.buttons);
+        let Some(Places { picture, buttons }) = places else {
+            return;
+        };
         let button = buttons.into_iter().find(|(_, area)| area.holds(at));
         if let Some((button, _)) = button {
             self.operate(button);
+        } else if picture.holds(at) {
+            self.poke_picture(picture, at);
+        }
+    }
+
+    /// Тронули сам рисунок: он нажмёт кнопки за палец. Полосу, которую открыл тот же палец, сначала читают.
+    fn poke_picture(&mut self, Area(x, y, wide, tall): Area, at: (i32, i32)) {
+        let is_read = |open: &Station| open.sheet.beside.is_none() || open.age >= LISTEN;
+        let is_read = self.station.as_ref().is_some_and(is_read);
+        let Some((_, device, dial)) = self.dial().filter(|_| is_read) else {
+            return;
+        };
+        let size = Vec2::new(wide.into(), tall.into());
+        let at = Vec2::new((at.0 - x).into(), (at.1 - y).into());
+        let buttons = poke::presses(device, &dial.hands, size, at);
+        if let Some(station) = self.station.as_mut().filter(|_| !buttons.is_empty()) {
+            station.road = Road {
+                buttons: buttons.into(),
+                age: PACE,
+                version: None,
+            };
         }
     }
 
@@ -435,6 +594,10 @@ impl Scene {
             self.operate(0);
         } else {
             self.lead_station();
+            // По тёмному ходу ходят стрелки, рамки при этом нет, и первый же Enter ставит фонарь.
+            if is_tunnel(device) {
+                self.operate(2);
+            }
         }
     }
 
@@ -471,7 +634,15 @@ impl Scene {
             let sketch = &mut station.sketch;
             sketch.clear();
             let size = Vec2::new(wide.into(), tall.into());
-            let guests = picture.draw(sketch, size);
+            let mut guests = picture.draw(sketch, size);
+            if device == Device::Cat {
+                // Мордочка во всю рамку, а лапки — сколько поместится.
+                let (scale, down) = FACE;
+                for cat in &mut guests.cats {
+                    (cat.at, cat.scale) = (Vec2::new(size.x() * 0.5, down * scale), scale);
+                }
+            }
+            let outfit = Outfit::of(self.world.land.biome);
             for guest in &guests.cats {
                 let Some(look) = look_of(guest.station) else {
                     continue;
@@ -479,7 +650,7 @@ impl Scene {
                 let pose = pose(1, 0., station.age);
                 sketch.aside(guest.at, |sketch| {
                     sketch.enlarged(guest.scale as f32, |sketch| {
-                        cat::draw(sketch, look, &pose, &Mood::default(), &Outfit::default());
+                        cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
                     });
                 });
             }
@@ -496,11 +667,15 @@ impl Scene {
         self.station = Some(station);
     }
 
-    /// Надпись на кнопке. Стрелкам на телефоне хватит самой стрелки, а у геймпада кнопки подписаны.
+    /// Надпись на кнопке. Стрелкам хватит самой стрелки, а у геймпада кнопки подписаны.
     fn station_label(&self, device: Device, button: usize, words: &str) -> String {
         const ARROWS: [&str; 4] = ["←", "↑", "↓", "→"];
-        if is_map(device) && button < 4 && self.phone {
+        if is_map(device) && button < 4 {
             return ARROWS[button].into();
+        }
+        if device.options().len() == 1 && self.device != Hand::Touch {
+            let words = format!("E - {}", self.lang.text(words));
+            return self.labels().line_in(self.lang, "E", &words);
         }
         let last = device.options().len() - 1;
         let pad = match button {
@@ -522,14 +697,20 @@ impl Scene {
         let Some(places) = self.station_places(station) else {
             return;
         };
-        let sheet = self.bench();
+        let sheet = station.sheet;
         let (big, line) = (sheet.big, sheet.line());
         let Area(x, y, wide, tall) = sheet.frame;
         title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
-        let head = self.lang.text(mission.label(stop));
+        let name = match stop {
+            Stop::Station(station) if device == Device::Cat => name_of(station),
+            _ => None,
+        };
+        let head = self.lang.text(name.unwrap_or(mission.label(stop)));
         canvas.label(sheet.head.0, sheet.head.1, 2, head, TITLE);
-        let close = self.lang.text(if self.phone { "Закрыть" } else { "×" });
-        self.draw_push(canvas, (sheet.close, big), close, BUTTON, true);
+        if let Some(close) = sheet.close {
+            let words = self.lang.text(if self.phone { "Закрыть" } else { "×" });
+            self.draw_push(canvas, (close, big), words, BUTTON, true);
+        }
 
         let words = self.station_words(stop, &dial);
         let rows = words.each_ref().map(|words| match words.as_str() {
@@ -566,9 +747,11 @@ impl Scene {
         let options = mission.buttons(stop);
         for (button, area) in places.buttons {
             let words = self.station_label(device, button, options[button]);
-            let is_main = options.len() == 1 || is_map(device) && button + 1 == options.len();
+            // «Начать заново» у ящиков зелёной не бывает: её нажимали, чтобы пойти дальше, а всё вставало как было.
+            let is_answer = is_map(device) && device != Device::Stow;
+            let is_main = options.len() == 1 || is_answer && button + 1 == options.len();
             let colors = if is_main { MAIN } else { BUTTON };
-            let is_arrow = is_map(device) && button < 4 && self.phone;
+            let is_arrow = is_map(device) && button < 4;
             let most = if is_arrow { 3 } else { big };
             let fits = |big: &i32| text::width(&words, *big) <= area.2 - 4;
             let size = (1..=most).rev().find(fits);
@@ -586,18 +769,20 @@ impl Scene {
                 canvas.centred(place, big, words, TEXT);
             }
         }
-        if !self.phone {
+        if !self.phone && sheet.beside.is_none() {
             let way = match self.device {
                 Hand::Gamepad if is_map(device) => "Крестовина - идти. B - закрыть",
                 Hand::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть",
                 _ => "E или Esc - закрыть",
             };
             let shown = self.lang.text(way);
-            let way = match self.device {
+            let mut way = match self.device {
                 Hand::Gamepad => shown.into(),
-                _ if shown != way => self.labels().line_in(self.lang, way, shown),
-                _ => self.labels().line(way),
+                _ => self.labels().line_in(self.lang, way, shown),
             };
+            if self.device == Hand::Keys && (is_map(device) || is_tunnel(device)) {
+                way += self.lang.text(" · Можно стрелками на клавиатуре");
+            }
             let Area(x, y, _, tall) = sheet.frame;
             canvas.label(x + 12, y + tall - 13, 1, &way, DIM);
         }

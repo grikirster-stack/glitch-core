@@ -76,6 +76,8 @@ pub struct Shade {
     pub life: f64,
     /// Идёт перекличка. Двойник на неё не отзовётся, и огонёк у него красный.
     pub called: bool,
+    /// Слушает песню у Радужного ядра, закрыв глаза.
+    pub listens: bool,
     /// Цвет шарфа, если это лазутчик соседа по ярмарке.
     pub scarf: Option<Rgba>,
 }
@@ -319,13 +321,19 @@ impl Brush<'_> {
         ] {
             self.part(part, helmet);
         }
-        let lit = sin(phase * 17.0) > -0.2;
+        let listens = self.shade.listens;
+        let lit = !listens && sin(phase * 17.0) > -0.2;
         if lit {
             self.part([-1.0, -8.0, 7.0, 6.0], DANGER.alpha(0.22));
         }
         let visor = if lit { DANGER } else { DANGER.darkened(0.55) };
         self.part([0.0, -7.0, 5.0, 4.0], visor);
-        self.part([1.0, -6.0, 1.0, 1.0], GLINT);
+        let glint = if listens {
+            [1.0, -5.0, 3.0, 1.0]
+        } else {
+            [1.0, -6.0, 1.0, 1.0]
+        };
+        self.part(glint, GLINT);
         for (i, x) in SPORE_X.into_iter().enumerate() {
             let life = (phase * 0.9 + i as f64 * 0.27) % 1.0;
             let x = if life > 0.5 && i % 2 == 0 { x + 1.0 } else { x };
@@ -347,7 +355,8 @@ impl Brush<'_> {
         self.part([-5.0, wing, 3.0, 2.0], WING);
         self.part([2.0, wing, 3.0, 2.0], WING);
         self.part([-2.0, -2.0, 4.0, 3.0], color);
-        self.part([1.0, -2.0, 1.0, 1.0], DANGER);
+        let eye = if self.shade.listens { color } else { DANGER };
+        self.part([1.0, -2.0, 1.0, 1.0], eye);
         let turn = phase * 4.0 + 1.7;
         let x = (round(cos(turn) * 3.0) - 1) as f32;
         let y = (round(sin(turn) * 2.0) - 6) as f32;
@@ -355,7 +364,7 @@ impl Brush<'_> {
         self.part([x - 2.0, wing, 2.0, 1.0], WING);
         self.part([x + 2.0, wing, 2.0, 1.0], WING);
         self.part([x, y, 2.0, 2.0], color);
-        self.part([x + 1.0, y, 1.0, 1.0], DANGER);
+        self.part([x + 1.0, y, 1.0, 1.0], eye);
     }
 
     /// Капюшон с двумя щелями глаз, из подола свисают нити со светящимися кончиками.
@@ -377,7 +386,7 @@ impl Brush<'_> {
         }
         self.part([-2.0, -8.0, 6.0, 4.0], FACE);
         let own = self.shade.scarf;
-        if !blinks(phase) {
+        if !self.shade.listens && !blinks(phase) {
             let eyes = own.map_or([DANGER, DANGER.alpha(0.6)], |own| [own, own.darkened(0.3)]);
             self.part([2.0, -7.0, 2.0, 1.0], eyes[0]);
             self.part([-1.0, -7.0, 2.0, 1.0], eyes[1]);
@@ -432,9 +441,15 @@ impl Brush<'_> {
             self.part(bump, self.style.1.alpha(0.75));
         }
         self.part([-9.0, FEET - 1.0, 16.0, 1.0], color.darkened(0.4));
-        self.part([4.0, FEET - 6.0, 2.0, 1.0], DANGER);
-        // Грани бура меняются местами: он вращается.
-        let spin = (phase * 14.0) as usize % 2;
+        let listens = self.shade.listens;
+        let eye = if listens { color.darkened(0.4) } else { DANGER };
+        self.part([4.0, FEET - 6.0, 2.0, 1.0], eye);
+        // Грани бура меняются местами: он вращается, а под песню молчит и он.
+        let spin = if listens {
+            0
+        } else {
+            (phase * 14.0) as usize % 2
+        };
         for i in 0..4 {
             let step = i as f32;
             let blade = [7.0 + step, FEET - 8.0 + step, 1.0, 8.0 - 2.0 * step];
@@ -452,6 +467,7 @@ impl Brush<'_> {
             phase,
             frozen,
             stunned,
+            listens,
             ..
         } = *self.shade;
         self.left = (pose.facing < 0) != self.left;
@@ -466,7 +482,7 @@ impl Brush<'_> {
         let mood = cat::Mood {
             hurt: 0.0,
             tint: stunned.then_some((STUNNED, 0.55)),
-            impostor: Some(sin(phase * rate) > 0.1),
+            impostor: Some(!listens && sin(phase * rate) > 0.1),
         };
         let mut copy = Canvas::default();
         cat::draw_stitched(&mut copy, look, pose, &mood, outfit, stitch);

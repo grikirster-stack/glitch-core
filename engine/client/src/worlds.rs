@@ -3,9 +3,14 @@
 
 mod album;
 pub(crate) mod atelier;
+pub(crate) mod clerk;
 mod favorites;
+pub(crate) use clerk::Clerk;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
+mod hearth;
+pub(crate) use hearth::Hearth;
+pub use hearth::CLOSED;
 pub(crate) mod history;
 mod lived;
 pub(crate) use lived::lay_to_rest;
@@ -42,6 +47,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -115,6 +121,8 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
     profile.skills = learnt.best(Skills(profile.skills)).0;
     profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
     profile.add_chapters(&legacy);
+    // И штампы: в «Наши миры» летали и на Godot.
+    profile.passport.join(legacy.passport);
     profile
 }
 
@@ -144,10 +152,14 @@ fn parse(file: &[u8]) -> ConfigFile {
     ConfigFile::parse(file).unwrap_or_else(|partial| partial)
 }
 
-/// Игрок здесь уже был: в этой версии или в версии на Godot.
+/// Игрок здесь уже был: в этой версии или в версии на Godot. Настройки появляются, когда он что-то в них поменяет, а мир
+/// записан с первого же рассвета.
 pub(crate) fn has_player(own: &Path, godot: Option<&Path>) -> bool {
     let mut profiles = godot_folders(godot).map(|folder| folder.join("profile.cfg"));
-    own.join(SETTINGS).exists() || profiles.any(|profile| profile.exists())
+    let mut files = fs::read_dir(own).into_iter().flatten().flatten();
+    own.join(SETTINGS).exists()
+        || files.any(|file| file.path().extension().is_some_and(|kind| kind == OWN))
+        || profiles.any(|profile| profile.exists())
 }
 
 fn settings(own: &Path) -> io::Result<Vec<u8>> {
@@ -162,10 +174,14 @@ pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::R
     set_fields(own, [(section, key, value)])
 }
 
-fn set_fields<'a>(
+/// Настройки правят и кадр, и писарь: каждый читает файл, меняет своё и кладёт обратно.
+static EDITING: Mutex<()> = Mutex::new(());
+
+pub(crate) fn set_fields<'a>(
     own: &Path,
     fields: impl IntoIterator<Item = (&'a str, &'a str, Variant)>,
 ) -> io::Result<()> {
+    let _guard = EDITING.lock().unwrap_or_else(PoisonError::into_inner);
     // Другое окно игры могло записать своё, а файл, который не читается, оставляем как есть.
     let invalid = || {
         io::Error::new(
@@ -234,7 +250,7 @@ pub(crate) fn player(profile: &Profile, device: Device) -> Player {
             chosen => chosen.into(),
         },
         skills: Skills(profile.skills),
-        auto_step: touch && profile.auto_step,
+        auto_step: profile.auto_step,
     }
 }
 
@@ -456,6 +472,8 @@ pub(crate) fn receive(
         written,
     });
     let mut save = with_parks(save, parks.collect());
+    // Файл мог вернуться с сервера, а следующий сервер принял бы его пометку за свою.
+    save.data.set_or_drop(hearth::SLEPT, None::<i64>);
     let named = save.summary().title;
     let stem = Path::new(name).file_stem().unwrap_or_default();
     for title in [&title, &named, &*stem.to_string_lossy(), "Мир друга"] {

@@ -98,6 +98,8 @@ macro_rules! own {
             fireworks: _,
             voyage: _,
             sisters: _,
+            is_universe: _,
+            far_friends: _,
             outbox: _,
             woke: _,
             mission: _,
@@ -111,9 +113,13 @@ macro_rules! own {
             cheered: _,
             knock: _,
             aerial: _,
+            post: _,
             afar: _,
             pal: _,
+            cradle: _,
             echo: _,
+            new_year: _,
+            murra: _,
             is_idle: _,
             bell_only: _,
             citizens: _,
@@ -221,6 +227,7 @@ own! {
     roof: Roof,
     ear: Ear,
     said: Vec<String>,
+    recited: Vec<String>,
     lessons: Lessons,
     singer: Singer,
     effort: Effort,
@@ -358,6 +365,7 @@ impl Mate {
             roof: Roof::default(),
             ear: Ear::default(),
             said: Vec::new(),
+            recited: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
             effort: Effort::default(),
@@ -503,6 +511,23 @@ impl GameWorld {
         self.mates = mates;
     }
 
+    /// Забрать из мира котика, чей ход, со всем, что у него есть. На его месте остаётся пустышка.
+    pub(super) fn lift_cat(&mut self) -> Mate {
+        let blank = Guest::blank(self.uid, self.player());
+        let mut cat = Mate::new(blank, self.spawn);
+        cat.trade_places(self);
+        cat
+    }
+
+    /// Он же байтами, а сам остаётся на месте.
+    pub(super) fn copy_cat(&mut self) -> Vec<u8> {
+        let mut cat = self.lift_cat();
+        let mut bytes = Vec::new();
+        cat.write(&mut bytes);
+        cat.trade_places(self);
+        bytes
+    }
+
     /// Убрать котика с этого места. Нулевое пустым не бывает: его занимает следующий.
     pub(super) fn vacate(&mut self, who: usize) {
         self.share_turn();
@@ -578,6 +603,36 @@ impl GameWorld {
             if who != own {
                 mate.said.push(words.into());
             }
+        }
+    }
+
+    /// Сказать словами истории: их слышит и тот, кто не читает ([`GameWorld::recited`]).
+    pub(super) fn recite(&mut self, words: impl Into<String>) {
+        let words = words.into();
+        self.recited.push(words.clone());
+        self.said.push(words);
+    }
+
+    /// То же всем.
+    pub(super) fn recite_all(&mut self, words: &str) {
+        self.recite(words);
+        self.recite_friends(words);
+    }
+
+    /// То же одному, как [`Self::tell_one`].
+    pub(super) fn recite_one(&mut self, uid: i64, words: &str) {
+        if let Some(who) = self.seat_of(uid) {
+            self.as_cat(who, |world| world.recite(words));
+        }
+    }
+
+    /// То же всем, кроме котика, чей ход.
+    pub(super) fn recite_friends(&mut self, words: &str) {
+        let own = self.seated();
+        let mates = self.mates.iter_mut().enumerate();
+        for (_, mate) in mates.filter(|(who, _)| *who != own) {
+            mate.recited.push(words.into());
+            mate.said.push(words.into());
         }
     }
 

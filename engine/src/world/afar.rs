@@ -5,8 +5,8 @@
 //!
 //! Имя, мир по нему, нравы и сказки — в [`crate::afar`], как это звучит — в [`crate::knock`]. Правил здесь три:
 //! звезда ждёт сколько угодно вечеров, наград за неё нет, и конца у этой истории тоже нет. На Godot её нет вовсе,
-//! поэтому сверки с ней включают [`GameWorld::bell_only`]. Мир на сервере никуда не летает, и звёзды там пока
-//! молчат.
+//! поэтому сверки с ней включают [`GameWorld::bell_only`]. Сервер с одним краем никуда не летает, и звёзды там молчат, а
+//! во вселенной стучат: одна на всех, как и у друзей.
 
 mod guest;
 mod horn;
@@ -36,7 +36,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::mem::take;
+use core::{cmp::Reverse, mem::take};
 
 /// Столько вечеров звезда зовёт словами.
 const CALLS: i64 = 3;
@@ -65,6 +65,8 @@ const REPLIED: &str = "Звезда повторила твой стук! Теп
 const NEIGHBOUR_CALLS: &str = "Это не снизу! Гляди, звезда мигает в такт. Она тоже стучит!";
 const NEIGHBOUR_HEARS: &str =
     "Она тебя слышит! А имени у неё нет. Загляни ночью в телескоп и придумай!";
+/// То же самое тому, кто от Пушка далеко.
+const NAMELESS: &str = "А имени у этой звезды нет. Загляни ночью в телескоп и придумай!";
 /// Слова того, кто живёт далеко от двора, — место, где отвечают лапой.
 pub(super) const INVITES: &str =
     "До колокольчика далеко? Постучи лапой там, где светится земля: звезда увидит!";
@@ -193,6 +195,18 @@ impl Afar {
         self.friends.get(from..from + ROUND).unwrap_or_default()
     }
 
+    /// Кто из этого хоровода уже подружился с котиком: все семеро, трое или пока никто.
+    pub(super) fn friends_of(&self, round: usize) -> &[Name] {
+        let from = (round * ROUND).min(self.friends.len());
+        let to = (from + ROUND).min(self.friends.len());
+        &self.friends[from..to]
+    }
+
+    /// Висит ли его колокольчик на Большом дереве.
+    pub(super) fn knows(&self, name: Name) -> bool {
+        self.friends.contains(&name)
+    }
+
     /// Прежние хороводы: их сказки уже рассказаны.
     fn told_rounds(&self) -> impl Iterator<Item = &[Name]> {
         self.friends[..self.shown_round() * ROUND].chunks(ROUND)
@@ -233,14 +247,48 @@ impl Afar {
     }
 
     /// Какая она по счёту, от нуля. Та, с которой знакомятся, — следующая за друзьями.
-    fn number_of(&self, name: Name) -> usize {
+    pub(super) fn number_of(&self, name: Name) -> usize {
         let known = self.friends.iter().position(|&friend| friend == name);
         known.unwrap_or(self.friends.len())
+    }
+
+    /// Строчка общей сказки, которую рассказывает котёнок этой звезды.
+    pub(super) fn line_of(&self, name: Name) -> &'static str {
+        let number = self.number_of(name);
+        tale(number / ROUND).lines[number % ROUND]
     }
 
     /// Так уже зовут другую звезду. Когда все имена разобраны, они идут по второму кругу.
     pub fn is_taken(&self, name: Name) -> bool {
         self.friends.len() < Name::COUNT as usize && self.friends.contains(&name)
+    }
+}
+
+/// Что о звёздах знают все края вселенной: с кем уже подружились и докуда дошло знакомство с той, что стучит. Театр и
+/// рупор живут только дома.
+#[derive(Clone, Debug, Default, PartialEq, State)]
+pub(super) struct Stars {
+    friends: Vec<Name>,
+    phase: Phase,
+    name: Option<Name>,
+    calls: i64,
+    said: i64,
+    answered: i64,
+}
+
+impl Stars {
+    /// Кто дальше: у кого друзей больше, а поровну — кто зашёл дальше с новой звездой. Двое в разных краях назвали её
+    /// в одну секунду — верным станет одно имя, у всех одно и то же.
+    fn rank(&self) -> (usize, Phase, Reverse<i64>) {
+        let name = self.name.map_or(-1, Name::number);
+        (self.friends.len(), self.phase, Reverse(name))
+    }
+
+    /// Узнать то, что знает другой край, если он зашёл дальше.
+    pub(super) fn absorb(&mut self, other: &Self) {
+        if other.rank() > self.rank() {
+            self.clone_from(other);
+        }
     }
 }
 
@@ -296,6 +344,9 @@ impl GameWorld {
 
     /// Где мы сейчас.
     pub fn harbour(&self) -> Port {
+        if self.is_cradle() {
+            return Port::Cradle;
+        }
         let land = Port::Land(self.land.biome);
         self.star_name().map_or(land, Port::Star)
     }
@@ -317,9 +368,66 @@ impl GameWorld {
         names.into_iter()
     }
 
+    /// Долетит ли котолёт отсюда до звезды. На сервере с одним краем он облетает планету и садится там же.
+    pub(super) fn reaches_stars(&self) -> bool {
+        !self.is_served() || self.is_universe
+    }
+
     /// Есть ли отсюда дорога к этой звезде: летают к ним из Мурграда.
     pub(super) fn knows_way(&self, name: Name) -> bool {
-        self.has_prologue() && !self.is_served() && self.star_names().any(|known| known == name)
+        self.has_prologue() && self.reaches_stars() && self.star_names().any(|known| known == name)
+    }
+
+    /// Что из этого уже знают все. Колокольчик, который котёнок подарил на звезде, домой ещё везут ([`Self::carried_bell`]).
+    pub(super) fn known_stars(&self) -> Stars {
+        let afar = &self.afar;
+        let phase = if self.is_star() {
+            afar.phase.min(Phase::Named)
+        } else {
+            afar.phase
+        };
+        Stars {
+            friends: afar.friends.clone(),
+            phase,
+            name: afar.name,
+            calls: afar.calls,
+            said: afar.said,
+            answered: afar.answered,
+        }
+    }
+
+    /// В другом краю вселенной о звёздах узнали новое.
+    pub(super) fn follow_stars(&mut self, stars: &Stars) {
+        let mine = Stars {
+            phase: self.afar.phase,
+            ..self.known_stars()
+        };
+        if stars.rank() > mine.rank() {
+            let stars = stars.clone();
+            let afar = &mut self.afar;
+            (afar.friends, afar.phase, afar.name) = (stars.friends, stars.phase, stars.name);
+            (afar.calls, afar.said, afar.answered) = (stars.calls, stars.said, stars.answered);
+        }
+    }
+
+    /// Кто из друзей гостил последним, помнит только дом. Прилетишь к нему — он вспомнит, как гостил.
+    pub(super) fn recall_guest(&mut self, home: &Self) {
+        self.afar.horn.last = home.afar.horn.last.or(self.afar.horn.last);
+    }
+
+    /// Колокольчик, который подарил котёнок этой звезды. Кто отсюда улетает, тот его и везёт.
+    pub(super) fn carried_bell(&self) -> Option<Name> {
+        let bell = self
+            .star_name()
+            .filter(|_| self.afar.phase == Phase::Found)?;
+        self.afar.name.filter(|&name| name == bell)
+    }
+
+    /// Колокольчик привезли домой. Привёз его кто-то раньше — второй такой же ни к чему.
+    pub(super) fn bring_bell(&mut self, name: Name) {
+        if self.afar.name == Some(name) && self.afar.phase == Phase::Named {
+            self.befriend_star(name);
+        }
     }
 
     /// Нрав котёнка этой звезды.
@@ -335,16 +443,16 @@ impl GameWorld {
         })
     }
 
-    /// Причуда звезды: солнце стоит, а котик меняется. Дома всё как обычно.
+    /// Причуда звезды и утро нового мира: солнце стоит, а котик меняется. Дома всё как обычно.
     pub(super) fn settle_quirk(&mut self) {
         let quirk = self.star_name().map(Name::quirk);
-        self.clock.held = quirk.and_then(Quirk::sun);
-        self.each_cat(Self::tune);
+        self.clock.held = quirk.and_then(Quirk::sun).or(self.cradle_sun());
+        self.each_cat(Self::settle_in);
     }
 
     /// Навыки и подарки вместе с правилами мира и причудой звезды.
     pub(super) fn quirky(&self, traits: Traits) -> Traits {
-        let traits = self.rules().change(traits);
+        let traits = self.cradle_traits(self.rules().change(traits));
         let name = self.star_name();
         name.map_or(traits, |name| name.quirk().change(traits))
     }
@@ -356,7 +464,7 @@ impl GameWorld {
         self.echo.song.gift != 0
             && self.knock.stage > Stage::Called
             && !self.bell_only
-            && !self.is_served()
+            && self.reaches_stars()
             && self.has_prologue()
     }
 
@@ -376,10 +484,10 @@ impl GameWorld {
         Chime::of(shines.to_vec(), false)
     }
 
-    /// Её стук, а если имя уже есть — по его нотам. Первый удар — через `from` секунд.
-    fn star_score(&self, from: f64) -> Vec<Hit> {
+    /// Её стук, а если имя уже есть — по его нотам.
+    fn star_score(&self) -> Vec<Hit> {
         let notes = self.afar.name.map(Name::notes);
-        self.star_temper().score(notes, from).to_vec()
+        self.star_temper().score(notes, 0.0).to_vec()
     }
 
     /// Песенка колокольчиков: ритм каждому дала звезда, а ноты — тот, кто выбирал слоги.
@@ -401,22 +509,24 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ВЕЧЕР
 
-    /// Сумерки: сперва тихонько звенят колокольчики на дереве, а за ними стучит звезда. Пока ей не ответили, она
-    /// зовёт и словами, но не больше [`CALLS`] вечеров — и ещё один после каждой загрузки.
+    /// Сумерки: стучит звезда, а за ней звенят колокольчики на дереве. Отвечают ей, не дослушав песню: семь колокольчиков
+    /// поют двадцать секунд. Пока не ответили, она зовёт и словами, но не больше [`CALLS`] вечеров — и ещё один после
+    /// каждой загрузки.
     pub(super) fn ring_from_afar(&mut self) {
-        let mut score = self.bell_song();
         if self.afar.phase == Phase::Quiet {
             (self.afar.phase, self.afar.calls) = (Phase::Calls, 0);
         }
         // Колокольчик этой звезды уже у котика: стучать ей больше незачем.
-        if self.afar.phase != Phase::Found {
-            let from = score.last().map_or(0.0, |hit| hit.at + NEXT_STAR);
-            score.extend(self.star_score(from).into_iter().map(|hit| Hit {
-                rings: true,
-                shines: true,
-                ..hit
-            }));
-        }
+        let knock = if self.afar.phase == Phase::Found {
+            Vec::new()
+        } else {
+            self.star_score()
+        };
+        let knock = knock.into_iter().map(|hit| Hit {
+            rings: true,
+            shines: true,
+            ..hit
+        });
         let calls = self.afar.phase == Phase::Calls;
         let day = self.clock.day;
         let afar = &mut self.afar;
@@ -425,8 +535,9 @@ impl GameWorld {
             afar.calls = (afar.calls + 1).min(CALLS);
             afar.said = day;
         }
-        if !score.is_empty() {
-            self.start_chime(Chime::of(score, !calls));
+        let song = self.bell_song();
+        if self.afar.phase != Phase::Found || !song.is_empty() {
+            self.start_chime(Chime::of(knock.collect(), !calls).then_song(song, NEXT_STAR));
         }
         if !is_spoken {
             return;
@@ -436,16 +547,16 @@ impl GameWorld {
         }
         match (self.afar.count(), self.afar.calls) {
             (0, 1) => {
-                self.tell_all(FIRST);
-                self.quote_neighbour(NEIGHBOUR_CALLS);
+                self.recite_all(FIRST);
+                self.quote_neighbour(NEIGHBOUR_CALLS, "");
             }
             (_, 1) => {
                 let sound = self.star_temper().sound();
-                self.tell_all(&format!(
+                self.recite_all(&format!(
                     "Стучит новая звезда: «{sound}». Ответь — позвони в колокольчик у Большого дерева!"
                 ));
             }
-            _ => self.tell_all(AGAIN),
+            _ => self.recite_all(AGAIN),
         }
     }
 
@@ -474,7 +585,7 @@ impl GameWorld {
         (self.afar.phase, self.afar.answered) = (Phase::Hears, self.clock.day);
         self.jot(Memo::Story(StoryStep::AfarAnswer));
         self.afar.is_replying = true;
-        let mut phrase = Chime::phrase_for(Listener::Star, self.star_score(0.0));
+        let mut phrase = Chime::phrase_for(Listener::Star, self.star_score());
         phrase.caller = caller;
         self.start_chime(phrase);
     }
@@ -482,14 +593,14 @@ impl GameWorld {
     /// Отзвучало. На первый ответ звезды Пушок посылает к телескопу.
     pub(super) fn finish_star(&mut self) {
         if take(&mut self.afar.is_replying) {
-            self.tell_all(REPLIED);
-            self.quote_neighbour(NEIGHBOUR_HEARS);
+            self.recite_all(REPLIED);
+            self.quote_neighbour(NEIGHBOUR_HEARS, NAMELESS);
         }
     }
 
     /// Видно ли на небе хоровод: ту звезду, что стучит, и тех, с кем подружились.
     pub fn sees_round(&self) -> bool {
-        self.afar.is_met() && self.has_saga() && !self.is_served()
+        self.afar.is_met() && self.has_saga() && self.reaches_stars()
     }
 
     /// Как ярко звезда мигает сейчас: от нуля до единицы.
@@ -507,7 +618,7 @@ impl GameWorld {
     /// Видно ли звезду в телескоп и на карте кабины: с первого ответа, в любом краю этой игры.
     pub fn sees_star(&self) -> bool {
         let is_away = self.is_star() || self.has_seven();
-        self.afar.phase >= Phase::Hears && is_away && !self.is_served()
+        self.afar.phase >= Phase::Hears && is_away && self.reaches_stars()
     }
 
     /// Ждёт ли она имени.
@@ -532,7 +643,7 @@ impl GameWorld {
         self.said
             .push(format!("Звезда «{title}» загорелась на карте полётов!"));
         let who = self.shown_nick();
-        self.tell_friends(&format!("{who} даёт звезде имя: «{title}»!"));
+        self.recite_friends(&format!("{who} даёт звезде имя: «{title}»!"));
         true
     }
 
@@ -560,29 +671,21 @@ impl GameWorld {
         let own = song.len() - 3;
         // Новый колокольчик звенит сам, а потом поют все по порядку.
         let from = song[own].at;
-        let mut score: Vec<Hit> = song[own..]
-            .iter()
-            .map(|hit| Hit {
-                at: hit.at - from,
-                ..*hit
-            })
-            .collect();
-        if own > 0 {
-            let rest = score[2].at + NEXT_STAR;
-            score.extend(song.iter().map(|hit| Hit {
-                at: rest + hit.at,
-                ..*hit
-            }));
-        }
-        self.start_chime(Chime::of(score, false));
+        let score = song[own..].iter().map(|hit| Hit {
+            at: hit.at - from,
+            ..*hit
+        });
+        let score = Chime::of(score.collect(), false);
+        let song = if own > 0 { song } else { Vec::new() };
+        self.start_chime(score.then_song(song, NEXT_STAR));
         self.hear(Sound::Pickup, -6.0, 1.3);
-        self.tell_all(&format!(
+        self.recite_all(&format!(
             "Колокольчик «{}» висит на Большом дереве. Теперь он звенит каждый вечер!",
             name.title()
         ));
         if self.afar.count() % ROUND == 0 {
             let told = tale(self.afar.shown_round());
-            self.tell_all(&format!(
+            self.recite_all(&format!(
                 "Сказка «{}» сложилась! Тим и Кир ставят у дерева кукольный театр: пойдём смотреть!",
                 told.title
             ));

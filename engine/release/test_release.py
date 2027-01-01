@@ -79,7 +79,7 @@ class Notes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             made = {path.name for path in make(Path(folder))}
         named = set(re.findall(r"`(mur-glitch-v[^`]+)`", text))
-        self.assertEqual(len(named), 6)
+        self.assertEqual(len(named), 8)
         self.assertLessEqual(named, made)
 
 
@@ -92,10 +92,13 @@ def make(folder):
     (folder / "mur-episode").write_text("linux")
     (folder / "game.apk").write_text("на место старой")
     (folder / "beside.apk").write_text("рядом")
-    (folder / "mur-server").write_text("server")
+    for system in ["linux-x86_64", "linux-aarch64", "windows"]:
+        place = folder / "servers" / f"mur-server-{system}"
+        place.mkdir(parents=True)
+        (place / ("mur-server.exe" if system == "windows" else "mur-server")).write_text(system)
     release.pack(argparse.Namespace(
         repo="grikirster-stack/glitch-core", version="0.94.3", windows=windows, linux=folder / "mur-episode",
-        game=folder / "game.apk", beside=folder / "beside.apk", server=folder / "mur-server", out=folder / "out",
+        game=folder / "game.apk", beside=folder / "beside.apk", servers=folder / "servers", out=folder / "out",
         channel=folder / "rust.json"))
     return sorted((folder / "out").iterdir())
 
@@ -105,7 +108,7 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             files = {path.name: path for path in make(folder)}
-            self.assertEqual(len(files), 8)
+            self.assertEqual(len(files), 10)
             for end, program in {"x86_64": release.OLD_PROGRAM, "update": release.PROGRAM}.items():
                 with zipfile.ZipFile(files[f"mur-glitch-v0.94.3-windows-{end}.zip"]) as archive:
                     self.assertEqual(sorted(archive.namelist()), ["THIRD_PARTY.txt", program])
@@ -114,10 +117,17 @@ class Files(unittest.TestCase):
                 rights = {entry.filename: entry.external_attr >> 16 & 0o777 for entry in archive.infolist()}
                 self.assertEqual(rights, {release.LINUX_PROGRAM: 0o755, "THIRD_PARTY.txt": 0o644})
                 self.assertEqual(archive.read(release.LINUX_PROGRAM), b"linux")
-            with tarfile.open(files["mur-glitch-v0.94.3-server-linux-x86_64.tar.gz"]) as archive:
-                self.assertEqual([(entry.name, entry.mode) for entry in archive], [("mur-server", 0o755)])
+            guide = "Прочти меня.txt"
+            for machine in "x86_64", "aarch64":
+                with tarfile.open(files[f"mur-glitch-v0.94.3-server-linux-{machine}.tar.gz"]) as archive:
+                    self.assertEqual([(entry.name, entry.mode) for entry in archive],
+                                     [("mur-server", 0o755), (guide, 0o644), ("THIRD_PARTY.txt", 0o644)])
+                    self.assertEqual(archive.extractfile("mur-server").read(), f"linux-{machine}".encode())
+            with zipfile.ZipFile(files["mur-glitch-v0.94.3-server-windows.zip"]) as archive:
+                self.assertEqual(archive.namelist(), ["mur-server.exe", guide, "THIRD_PARTY.txt"])
+                self.assertIn("«Мур-Глитч» 0.94.3", archive.read(guide).decode("utf-8"))
             sums = files["SHA256SUMS.txt"].read_text("utf-8").splitlines()
-            self.assertEqual(len(sums), 7)
+            self.assertEqual(len(sums), 9)
             for line in sums:
                 digest, name = line.split("  ")
                 self.assertEqual(digest, hashlib.sha256(files[name].read_bytes()).hexdigest())
@@ -126,7 +136,9 @@ class Files(unittest.TestCase):
             self.assertEqual((news["format"], news["channel"], news["build"]), (release.FORMAT, "rust", "v0.94.3"))
             self.assertTrue(news["page"].endswith("/releases/tag/v0.94.3"))
             ends = {"windows": "windows-update.zip", "linux": "linux.zip", "android": "android-beside.apk",
-                    "android-game": "android.apk"}
+                    "android-game": "android.apk", "server-windows": "server-windows.zip",
+                    "server-linux-x86_64": "server-linux-x86_64.tar.gz",
+                    "server-linux-aarch64": "server-linux-aarch64.tar.gz"}
             self.assertEqual(set(news["files"]), set(ends))
             for build, end in ends.items():
                 file = news["files"][build]
@@ -215,19 +227,25 @@ class Files(unittest.TestCase):
 
     def test_the_game_and_the_release_speak_about_the_same_things(self):
         """Адрес и вид файла канала, имя программы: их знают и игра, и выпуск."""
-        client = ENGINE / "client" / "src"
-        update = (client / "update.rs").read_text("utf-8")
-        self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', update)
-        address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', update)[1]
+        channel = (ENGINE / "renew" / "src" / "channel.rs").read_text("utf-8")
+        self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', channel)
+        address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', channel)[1]
         tag, name = address.rsplit("/", 2)[1:]
         for workflow in ["episode.yml", "our-worlds.yml"]:
             steps = (ENGINE.parent / ".github" / "workflows" / workflow).read_text("utf-8")
             for line in [f"CHANNEL_TAG: {tag}\n", f"release.py worlds --channel {name}", "concurrency: rust-channel\n"]:
                 self.assertIn(line, steps, workflow)
         self.assertIn(f"--out out --channel {name}", (ENGINE.parent / ".github/workflows/episode.yml").read_text("utf-8"))
+        update = (ENGINE / "client" / "src" / "update.rs").read_text("utf-8")
         self.assertIn(f'"linux" => "{release.LINUX_PROGRAM}"', update)
         self.assertIn(f'_ => "{release.PROGRAM}"', update)
         self.assertIn('const INSTEAD_OF_GODOT: &str = "android-game";', update)
+        scout = (ENGINE / "server" / "src" / "renew" / "scout.rs").read_text("utf-8")
+        code = (ENGINE / "release" / "release.py").read_text("utf-8")
+        # Сервер внутри игры берёт из выпуска файлы игры.
+        for build in "server-windows", "server-linux-x86_64", "server-linux-aarch64", "windows", "linux":
+            self.assertIn(f'=> "{build}",', scout)
+            self.assertIn(f'"{build}": place(', code)
 
 
 if __name__ == "__main__":

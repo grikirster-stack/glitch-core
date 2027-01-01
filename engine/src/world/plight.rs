@@ -59,6 +59,11 @@ pub enum Plight {
     Fell,
     /// Проснулся дома.
     Home,
+    /// Удар свалил бы котика, но он на звезде, и она его подхватила. В Godot звёзд нет, а остальное там идёт по
+    /// номерам, поэтому своё — последнее.
+    Caught,
+    /// То же в новом мире: там подхватил его котёнок.
+    Cradled,
 }
 
 /// Что котик успел за всю игру (`_base_stats` из scripts/main.gd).
@@ -119,9 +124,10 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ УСТАЛОСТЬ И СОН
 
-    /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`).
+    /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`). В новом мире утро не кончается, и спать некогда.
     pub fn fatigue_on(&self) -> bool {
-        self.tires && self.rules.weariness > 0. && !self.is_workshop() && !self.is_story()
+        let is_free = self.is_workshop() || self.is_story() || self.is_cradle();
+        self.tires && self.rules.weariness > 0. && !is_free
     }
 
     /// Усталость копится, пока котик не спит, а во сне проходит.
@@ -256,12 +262,13 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГИБЕЛЬ
 
-    /// «Девять жизней» в этот день ещё не выручали.
+    /// Смертельный удар оставит котика на лапах: на звезде и в новом мире всегда, а «Девять жизней» выручают раз в день.
+    /// Врагов там нет, и засыпать не от чего: упал в темноте с обрыва — и ищи котёнка дальше.
     pub(super) fn has_spare_life(&self) -> bool {
-        self.traits.lives && self.doze.life_day != self.clock.day
+        self.is_beyond() || self.traits.lives && self.doze.life_day != self.clock.day
     }
 
-    /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают «Девять
+    /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают звезда или «Девять
     /// жизней», а без них он гибнет.
     pub(super) fn check_life(&mut self) {
         if core::mem::take(&mut self.hero.startled) {
@@ -272,10 +279,16 @@ impl GameWorld {
         }
         let day = self.clock.day;
         if self.has_spare_life() {
-            self.doze.life_day = day;
             self.hero.hp = LIFE_HP.min(self.traits.max_hp);
             self.hero.invuln = LIFE_INVULN;
-            self.plight = Some(Plight::Spared);
+            self.plight = Some(if self.is_star() {
+                Plight::Caught
+            } else if self.is_cradle() {
+                Plight::Cradled
+            } else {
+                self.doze.life_day = day;
+                Plight::Spared
+            });
             self.hear(Sound::Pickup, -4.0, 0.7);
             return;
         }
@@ -334,19 +347,13 @@ impl GameWorld {
             drop,
             bag,
             bag_owner: (self.players() > 1).then_some(self.uid),
-            kept_for: 0,
         });
     }
 
     /// Первые `count` мешков падают и летят к котику, а опустевшие исчезают.
     pub(super) fn step_loot(&mut self, count: usize) {
-        // Вещь, что ждала другого игрока сервера, в своей игре берёт любой.
+        // Котик играет один — и чужой мешок, который остался от гостей, его.
         let is_shared = self.players() > 1;
-        let owners = self.loot[..count].iter().map(|thing| {
-            let owner = thing.waits_for().filter(|_| is_shared)?;
-            self.loot_owners(owner, thing.kept_for != 0)
-        });
-        let owners: Vec<Option<Vec<i64>>> = owners.collect();
         let Self {
             loot,
             drops,
@@ -366,30 +373,19 @@ impl GameWorld {
             traits,
         };
         let mut takers = takers(own, mates);
-        for (thing, owners) in loot[..count].iter_mut().zip(&owners) {
-            let lone = thing.bag.is_empty();
-            let mut sack = core::mem::take(&mut thing.bag);
-            if lone {
-                sack.push(thing.drop.stack);
-            }
+        for sack in &mut loot[..count] {
+            let owner = sack.waits_for().filter(|_| is_shared);
             drops.step_sack(
-                &mut thing.drop,
-                &mut sack,
-                owners.as_deref(),
+                &mut sack.drop,
+                &mut sack.bag,
+                owner.as_ref().map(core::slice::from_ref),
                 catalog,
                 cells,
                 &mut takers,
                 STEP,
             );
-            if sack.is_empty() {
-                thing.drop.stack = Stack::EMPTY;
-            } else if lone {
-                thing.drop.stack = sack[0];
-            } else {
-                thing.bag = sack;
-            }
         }
-        loot.retain(|thing| !thing.drop.stack.is_empty());
+        loot.retain(|sack| !sack.bag.is_empty());
     }
 
     /// Погибший лежит три секунды, потом просыпается дома.

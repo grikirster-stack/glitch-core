@@ -71,16 +71,18 @@ impl Scene {
         }
     }
 
-    fn reading_recap(&self) -> bool {
+    pub(super) fn reading_recap(&self) -> bool {
         self.recap.left > 0.
             && !self.has_window()
             && !self.world.is_workshop()
             && self.respite.is_none()
             && !self.world.hero.is_dead()
             && self.world.voyage.flight.is_none()
+            && self.world.rainbow.concert.is_none()
             && self.waiting_words().is_none()
             && self.paper.is_none()
             && self.discovery.opacity() <= 0.
+            && self.heading.is_away()
     }
 
     pub(super) fn age_recap(&mut self, dt: f64) {

@@ -1,11 +1,13 @@
 //! Роща за озером на небе: стоит между деревьями и спорами, на той половине, где берег, чтобы сама лапа её не
-//! закрывала. Рисунок меняется только с именами, а отзывается один островок — тот, чьё имя поют.
+//! закрывала. Рисунок меняется только с именами, а отзывается один островок — тот, чьё имя поют. Поёт музыка — над ним ещё и
+//! взлетают нотки.
 
 use super::paint::over;
 use crate::{
     catalog::Rgba,
     echo::{
-        horizon::Panorama,
+        horizon::{Lit, Panorama},
+        note,
         song::{Shape, Song, Word},
     },
     math::{floor, smooth},
@@ -19,6 +21,9 @@ const RIGHT: f32 = 0.72;
 /// Свет, который заливает поющий островок, и огонёк в его глазках.
 const SHINE: Rgba = Rgba::rgb(1., 0.97, 0.83);
 const SPARK: Rgba = Rgba::rgb(1., 0.96, 0.65);
+/// На сколько точек взлетает нотка и насколько каждая вторая — в стороне.
+const RISE: f32 = 16.;
+const ASIDE: i32 = 6;
 
 pub struct Grove {
     /// Имена, с которыми она нарисована.
@@ -28,27 +33,51 @@ pub struct Grove {
     is_right: bool,
     /// Чей островок отзывается и насколько громко.
     echo: (Shape, f32),
+    /// Макушки мест и их голоса: оттуда взлетают нотки.
+    tops: Vec<(Shape, (i32, i32), u8)>,
+    /// Нотки над теми, кого поёт музыка.
+    notes: Vec<Lit>,
 }
 
 impl Grove {
-    /// Роща этого мира, а если её нет — своя роща гостя. Прежний рисунок годится, пока имена те же.
-    pub(super) fn of(world: &GameWorld, own: Option<&Song>, old: Option<Self>) -> Option<Self> {
-        let song = world.far_grove().or(own.filter(|own| own.color != 0))?;
-        let (voice, pulse) = world.singer.echo();
+    /// Роща этого мира, а если её нет — своя роща гостя. Прежний рисунок годится, пока имена те же. Кто в неё прилетел,
+    /// тому на небе она ни к чему.
+    pub(super) fn of(
+        world: &GameWorld,
+        own: Option<&Song>,
+        sung: &[Lit],
+        old: Option<Self>,
+    ) -> Option<Self> {
+        let song = world.far_grove().or(own.filter(|own| own.color != 0));
+        let song = song.filter(|_| !world.is_cradle())?;
+        // Живой голос у озера громче музыки.
+        let live = world.singer.echo();
+        let sings = sung.last().map(|lit| (lit.shape, lit.left));
+        let (voice, pulse) = sings.filter(|sung| sung.1 > live.1).unwrap_or(live);
         let is_right = world.echo.shore.is_some_and(|shore| shore.is_right());
-        let old = old.filter(|old| old.color == song.color && old.words == song.words);
+        let names = || song.words.iter().chain(&song.late);
+        let old = old.filter(|old| old.color == song.color && old.words.iter().eq(names()));
         let mut grove = old.or_else(|| Self::paint(song))?;
         (grove.is_right, grove.echo) = (is_right, (voice, pulse as f32));
+        grove.notes.clear();
+        grove.notes.extend(sung);
         Some(grove)
     }
 
     fn paint(song: &Song) -> Option<Self> {
+        let picture = Panorama::of(song)?;
+        let names = song.words.iter().chain(&song.late);
+        let words = names.clone().map(|word| (word.shape, word.color));
+        let places = [(Shape::Grove, song.color)].into_iter().chain(words);
+        let top = |(shape, color)| Some((shape, picture.top_of(shape)?, color));
         Some(Self {
             color: song.color,
-            words: song.words.clone(),
-            picture: Panorama::of(song)?,
+            words: names.cloned().collect(),
+            tops: places.filter_map(top).collect(),
+            picture,
             is_right: false,
             echo: (Shape::Grove, 0.),
+            notes: Vec::new(),
         })
     }
 
@@ -89,6 +118,25 @@ impl Grove {
                     over(&mut pixels[(y * width + x) as usize], ink, share);
                 }
             }
+        }
+        let on_screen = |(x, y): (i32, i32)| {
+            let away = |at: i32, size: i32| floor(((at - size / 2) as f32 * scale).into());
+            [center[0] + away(x, wide), center[1] + away(y, tall)]
+        };
+        for lit in &self.notes {
+            let Some(&(_, top, voice)) = self.tops.iter().find(|top| top.0 == lit.shape) else {
+                continue;
+            };
+            let [x, y] = on_screen(top);
+            let left = lit.left as f32;
+            let x = x + [-ASIDE, ASIDE][lit.syllable % 2] - note::SIZE.0 / 2;
+            let y = y - note::SIZE.1 - floor(((1. - left) * RISE).into());
+            note::draw(voice, (2. * left).min(1.), &mut |dx, dy, ink, share| {
+                let (x, y) = (x + dx, y + dy);
+                if (0..width).contains(&x) && (0..rows).contains(&y) {
+                    over(&mut pixels[(y * width + x) as usize], ink, share);
+                }
+            });
         }
     }
 

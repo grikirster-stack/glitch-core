@@ -5,7 +5,9 @@ use super::{apart, farm::Main, light::arc_words, make::trunk, middle, Card, PART
 use crate::{
     catalog::Item,
     math::{floor, Vec2},
+    room::Fixture,
     terrain::Biome,
+    words::capital,
     world::{
         garden::CHOP_REACH,
         voyage::{flight::COUNTDOWN, siege::CORE, STORE},
@@ -93,7 +95,9 @@ impl GameWorld {
         } else {
             title
         };
-        if self.voyage.flight.is_some() {
+        // Котолёт, который построили здесь, улетел насовсем, и кто остался, тем ждать нечего.
+        let is_seen = self.is_in_flight() || self.voyage.rocket.is_some();
+        if self.voyage.flight.is_some() && is_seen {
             let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
             return Some(card.told("Дождись посадки").titled(&title));
         }
@@ -158,7 +162,7 @@ impl GameWorld {
     /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
     fn closed_land(&self) -> Option<Biome> {
         // С сервера в другой край не улететь, и открывать его незачем.
-        if self.takes_riders() {
+        if self.is_alone() {
             return None;
         }
         let voyage = &self.voyage;
@@ -198,8 +202,8 @@ impl GameWorld {
             return card.counted(watch.have as u32, watch.need as u32);
         }
         let fuel = self.voyage.fuel();
-        // На звезде двора нет: оттуда — только домой.
-        let to = self.course().filter(|_| !self.is_star());
+        // На звезде и в новом мире двора нет: оттуда — только домой.
+        let to = self.course().filter(|_| !self.is_beyond());
         if fuel >= 1.0 {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
@@ -209,7 +213,12 @@ impl GameWorld {
                 let detail = format!("мир «{name}» сейчас {why} · выбери другой на доске склада");
                 Card::new("Рейса пока нет", Item::STORAGE, Some(door)).told(detail)
             } else if self.is_aboard(self.seated()) {
-                card("Жми красную кнопку!", "все на борту").counted(1, 1)
+                let ready = card("Жми красную кнопку!", "все на борту").counted(1, 1);
+                let button = self.place_in_room(Fixture::Button);
+                Card {
+                    at: button.or(ready.at),
+                    ..ready
+                }
             } else {
                 // Друзья уже в кабине — ждут только его.
                 let is_late = (0..self.players()).any(|who| self.is_aboard(who));
@@ -261,7 +270,7 @@ impl GameWorld {
 
     /// Двор, пока дуги стоят на месте. Из глубины не отзываем: там копают для них кристалл.
     fn yard_by_arcs(&mut self, to: Port) -> Option<Card> {
-        if self.below(self.here()) > DEEP {
+        if self.is_in_mine(self.here(), DEEP) {
             return None;
         }
         let done = self.arcs_done();
@@ -352,8 +361,15 @@ impl GameWorld {
         }
         let stored = self.chest_card(Item::COPPER_ORE, all - ore);
         let card = stored.unwrap_or_else(|| {
-            let card = Card::new("Добудь медную руду", Item::COPPER_ORE, None);
-            self.gather(card.told("Из руды сделай слитки для склада"))
+            let (ore, why) = (Item::COPPER_ORE, "Из руды сделай слитки для склада");
+            // В Godot эта карточка никуда не вела: где медь и как глубоко, знала только строка о грузе.
+            let (at, detail) = if self.bell_only {
+                (None, why.into())
+            } else {
+                let how = capital(&self.ore_words(ore));
+                (self.ore_at(ore), format!("{how} · {why}"))
+            };
+            self.gather(Card::new("Добудь медную руду", ore, at).told(detail))
         });
         card.counted(ore, all)
     }
@@ -386,7 +402,11 @@ impl GameWorld {
         } else {
             "Сруби дерево и подбери брёвна"
         };
-        self.gather(Card::new(text, Item::LOG, tree.map(trunk)).told(detail))
+        if let Some(sow) = self.sow_card() {
+            return sow;
+        }
+        let (detail, at) = self.treeless().unwrap_or((detail, tree.map(trunk)));
+        self.gather(Card::new(text, Item::LOG, at).told(detail))
     }
 
     // ------------------------------------------------------------------ ГРУЗ
@@ -589,7 +609,7 @@ impl GameWorld {
     /// Сколько секунд груз не растёт. Под землёй и сразу после подъёма — ноль.
     fn cargo_still(&mut self) -> f64 {
         let (now, here) = (self.clock.seconds, self.here());
-        let deep = here.y - self.land.grass(here.x) > DEEP;
+        let deep = self.is_in_mine(here, DEEP);
         let memory = &mut self.focus.cargo;
         if deep {
             memory.down = now;
