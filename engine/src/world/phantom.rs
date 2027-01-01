@@ -161,7 +161,9 @@ pub(super) struct Glimpse {
 impl Glimpse {
     fn look(&mut self, lights: &Lights, at: Vec2, now: u64, keeps: u64) -> f64 {
         let lamps = lights.count();
-        if lamps != self.lamps || self.seen.is_none_or(|seen| now - seen >= keeps) {
+        // Котик мог прийти из мира, где шагов прошло больше: увиденное там тоже устарело.
+        let is_old = |seen: u64| now.wrapping_sub(seen) >= keeps;
+        if lamps != self.lamps || self.seen.is_none_or(is_old) {
             let (x, y) = cell_of(at);
             *self = Self {
                 value: lights.at(x, y),

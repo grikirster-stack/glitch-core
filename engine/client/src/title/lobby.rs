@@ -97,6 +97,8 @@ pub(super) enum Road {
     /// Свой сервер просыпается: спрашиваем, пока он не отзовётся.
     Raising(Raising),
     Knocking(Visit),
+    /// Играли только что, но мир сломался: хозяин шлёт его заново.
+    Returning(Visit),
 }
 
 /// Сервер за своей открытой дверью.
@@ -567,6 +569,11 @@ impl Lobby {
         self.road = Some(Road::Knocking(visit.with_secret(self.secret)));
     }
 
+    /// Мир сломался, а связь с ним цела: ждём его заново.
+    pub fn wait(&mut self, visit: Visit, is_home: bool) {
+        (self.road, self.is_home) = (Some(Road::Returning(visit)), is_home);
+    }
+
     /// Сервер ли по этому адресу: у него, в отличие от мира друга, хозяина нет.
     fn is_server(&self, at: SocketAddr) -> bool {
         let has_no_host = |found: &&Found| {
@@ -581,8 +588,8 @@ impl Lobby {
         (self.road, self.told) = (None, why.into());
     }
 
-    /// Прошло столько миллисекунд. В ответе мир друга, если он уже пришёл.
-    pub fn advance(&mut self, ms: u32) -> Option<(GameWorld, Visit)> {
+    /// Прошло столько миллисекунд. В ответе мир друга, если он уже пришёл. `true` — играли в нём только что.
+    pub fn advance(&mut self, ms: u32) -> Option<(GameWorld, Visit, bool)> {
         self.remainder += ms.min(250) * 60;
         while self.remainder >= 1000 {
             self.remainder -= 1000;
@@ -647,15 +654,17 @@ impl Lobby {
                         },
                     }
                 }
-                Some(Road::Knocking(visit)) => {
+                Some(Road::Knocking(visit) | Road::Returning(visit)) => {
                     visit.step(Input::default(), Vec::new());
                     if let Some(Next::World(bytes)) = visit.due() {
                         let world = GameWorld::from_snapshot(&bytes);
-                        let Some(Road::Knocking(visit)) = self.road.take() else {
-                            return None;
+                        let (visit, is_back) = match self.road.take()? {
+                            Road::Knocking(visit) => (visit, false),
+                            Road::Returning(visit) => (visit, true),
+                            _ => return None,
                         };
                         self.told = why(End::Silent).into();
-                        return Some((world?, visit));
+                        return Some((world?, visit, is_back));
                     }
                     let at = visit.host();
                     if let Status::Over(end) = visit.status() {
@@ -700,12 +709,15 @@ impl Lobby {
                 }
                 (0., lang.text("Открываем дверь…").into())
             }
-            Road::Knocking(visit) => match visit.status() {
+            Road::Knocking(visit) | Road::Returning(visit) => match visit.status() {
                 Status::Loading(done) => {
                     slow = Some("Связь слабая — ждём, мир придёт.");
                     let share = format!("{:.0}", done * 100.);
-                    let words = lang.fill("Мир в пути: {share} %", &[("share", &share)]);
-                    (done, words)
+                    let words = match road {
+                        Road::Returning(_) => "Мир споткнулся и поднимается: {share} %",
+                        _ => "Мир в пути: {share} %",
+                    };
+                    (done, lang.fill(words, &[("share", &share)]))
                 }
                 _ if self.is_home => (0., lang.text("Открываем дверь…").into()),
                 _ => (0., lang.text("Стучимся к другу…").into()),
@@ -1013,6 +1025,7 @@ mod tests {
             for words in [
                 "Ищем адрес…",
                 "Мир в пути: {share} %",
+                "Мир споткнулся и поднимается: {share} %",
                 "Связь слабая — ждём, мир придёт.",
             ] {
                 let words = lang.text(words);

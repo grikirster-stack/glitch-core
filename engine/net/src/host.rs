@@ -100,7 +100,7 @@ struct Friend {
     mended: u64,
     /// В каком он мире.
     table: usize,
-    /// Сколько раз его перевели в другой мир, а он ещё не ответил, что видит его.
+    /// Сколько раз ему послали [мир, где всё заново](kind::LAND), а он ещё не ответил, что видит его.
     moves: u32,
 }
 
@@ -126,6 +126,16 @@ impl Friend {
             table: 0,
             moves: 0,
         }
+    }
+
+    /// С ближайшим ходом он получит мир, где для него всё начинается заново. Что он нажал в прежнем, уже не считается.
+    fn start_over(&mut self) {
+        self.stage = Stage::Entering;
+        self.moves += 1;
+        (self.last, self.cushion) = Default::default();
+        (self.owed, self.made_up, self.taps) = Default::default();
+        self.waiting.clear();
+        self.deeds.clear();
     }
 
     /// Вошёл ли он.
@@ -196,6 +206,9 @@ impl Friend {
                         self.waiting.push_back(self.heard);
                     }
                 }
+                // Когда он это говорил, новый мир был уже в пути.
+                kind::LOST if self.moves > 0 => {}
+                kind::LOST => self.start_over(),
                 kind::DEED | kind::DIGEST if self.moves > 0 => {}
                 kind::DEED if self.deeds.len() < QUEUE => self.deeds.push_back(read(&body)?),
                 kind::DIGEST => {
@@ -408,12 +421,8 @@ impl Host {
         let new = &mut self.tables[to];
         new.seats.push(uid);
         new.crossings.push(crossing);
-        (friend.table, friend.stage) = (to, Stage::Entering);
-        friend.moves += 1;
-        (friend.last, friend.cushion) = Default::default();
-        (friend.owed, friend.made_up, friend.taps) = Default::default();
-        friend.waiting.clear();
-        friend.deeds.clear();
+        friend.table = to;
+        friend.start_over();
     }
 
     /// Мир под этим номером сломался, и его подняли заново. `seats` — кто в нём есть, номера профилей по местам: каждый получит его
@@ -438,11 +447,14 @@ impl Host {
                 self.dismiss(i);
             }
         }
-        let friends = self.friends.iter().filter(|friend| friend.table == number);
+        // Прежний мир сломался и у них: ход у всех один. Поэтому и начинают все заново.
+        let friends = self.friends.iter_mut();
+        let here = |friend: &&mut Friend| friend.table == number && friend.stage == Stage::Playing;
+        friends.filter(here).for_each(Friend::start_over);
         let table = &mut self.tables[number];
-        table.astray = friends.map(|friend| friend.session).collect();
         table.seats = seats;
         (table.ready, table.fresh) = (None, 0);
+        table.astray.clear();
         table.checks.clear();
     }
 

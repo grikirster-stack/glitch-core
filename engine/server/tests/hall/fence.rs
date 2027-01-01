@@ -104,6 +104,13 @@ fn a_broken_land_stands_up_again_and_the_others_play_on() {
     };
     all.live(&mut [&mut mura, &mut pushok], right, 1300);
     assert_eq!((all.hall.repairs(), all.hall.players()), (0, 2));
+
+    // Ошибка обычно в самом ходе, а он у всех один: мир ломается и у игры. Она ждёт его заново и никуда не уходит.
+    all.hall.break_land(1, 1);
+    mura.visit = mura.visit.lose_world().expect("она играла");
+    all.live(&mut [&mut mura, &mut pushok], still, 60);
+    assert_eq!(mura.visit.status(), Status::Playing);
+    assert_eq!((falls(&mut all).len(), all.hall.repairs()), (1, 0));
     std::fs::remove_dir_all(folder).unwrap();
 }
 

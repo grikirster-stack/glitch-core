@@ -689,6 +689,9 @@ impl Monkey {
             if self.dice.once_in(1100) {
                 self.reopen();
             }
+            if self.dice.once_in(900) {
+                self.stand_up();
+            }
             self.step();
             if step.is_multiple_of(often) || step == steps {
                 self.compare();
@@ -1064,6 +1067,31 @@ impl Monkey {
                 });
             },
         );
+    }
+
+    /// Мир сломался посреди хода и поднимается из самого себя: все, кто в нём играл, остаются на своих местах и при своих вещах.
+    fn stand_up(&mut self) {
+        self.tale.note("мир поднят из самого себя".into());
+        let player = as_cat(&mut self.host, 0, |world| world.guest().player);
+        let mut world = self.host.mended_at_home(player).expect("мир поднялся");
+        let cats = |world: &mut GameWorld| -> Vec<_> {
+            let seats = 0..world.players();
+            let cat = |world: &mut GameWorld| {
+                let (at, hp) = (world.hero.position, world.hero.hp);
+                (world.uid, at, hp, world.bag.slots.clone())
+            };
+            seats.map(|who| as_cat(world, who, cat)).collect()
+        };
+        assert_eq!(cats(&mut world), cats(&mut self.host), "котики");
+        assert_eq!(stock(&mut world), stock(&mut self.host), "вещи");
+        let place = |world: &GameWorld| (world.land.biome, world.clock.day, world.buildings.len());
+        assert_eq!(place(&world), place(&self.host));
+        as_cat(&mut world, 0, |world| {
+            (world.purse, world.sower) = (self.host.purse.clone(), self.host.sower.clone());
+        });
+        self.guest = GameWorld::from_snapshot(&world.snapshot()).expect("снимок поднятого мира");
+        self.host = world;
+        self.record = Record::new(&mut self.host);
     }
 
     /// Записать мир, открыть его снова и дать ему прожить время без котиков. Гость входит заново.
