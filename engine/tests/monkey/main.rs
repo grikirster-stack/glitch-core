@@ -52,6 +52,38 @@ const NAMED: [&str; 5] = [
     include_str!("../../../worlds/keeper_glade.json"),
 ];
 
+/// В мире из файла уже что-то было: прошлые дни лежат в хронике, а кое-кто из гостей слышал рассказ соседа и знает имя мира.
+fn remember_days(mut host: GameWorld, dice: &mut Dice) -> GameWorld {
+    let kinds = [
+        "gift", "kitten", "in", "out", "lib", "own", "jump", "speed", "raid", "hit", "brew",
+        "muro", "mine", "star", "?",
+    ];
+    let names = [
+        "",
+        "Барсик",
+        "Кира",
+        "{thing}",
+        "Ёлка с огнями",
+        "Футбольное поле",
+    ];
+    for day in 1..host.clock.day {
+        for _ in 0..dice.roll(4) {
+            let event = [dice.pick(&kinds), dice.pick(&names), dice.pick(&names)];
+            host.chronicle.note(day, event, dice.between(0, 90).into());
+        }
+        if dice.once_in(2) {
+            host.chronicle.meet(day, dice.pick(&names));
+        }
+    }
+    let cats = FRIENDS.into_iter().chain([host.uid_of(0)]);
+    let known = cats.map(|uid| Variant::from_iter([uid, i64::from(dice.roll(4))]));
+    let known: Variant = known.collect();
+    let mut data = host.save();
+    data.get_mut("game").unwrap().set("named", known);
+    let player = player(dice);
+    GameWorld::open(decode(&encode(&data)).unwrap(), player).expect("мир открылся")
+}
+
 // ------------------------------------------------------------------ КНОПКИ
 
 /// Котик держит одно и то же несколько шагов: иначе ему не дойти и не выкопать.
@@ -736,6 +768,8 @@ impl Monkey {
             let at = center((x + dice.between(-6, 6), y)).offset(0., -4.);
             host.hero.teleport(at);
         }
+        let mut host = remember_days(host, &mut dice);
+        host.hero.quiet = dice.roll(3) as u8;
         let title = host.host_title().unwrap_or_default();
         let head = format!("MONKEY_SEED={seed}, «{title}», сид мира {land}");
         Self::begin(host, dice, head)
