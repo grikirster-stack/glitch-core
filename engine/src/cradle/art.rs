@@ -38,6 +38,8 @@ pub struct Figure {
     pub facing: i32,
     /// Говорит, и лапа поднята.
     pub speaks: bool,
+    /// Спит: глаза закрыты, и над ушками плывёт «z».
+    pub sleeps: bool,
     /// Часы рисунка.
     pub time: f64,
     /// Меньше мерцания: все стоят смирно.
@@ -99,8 +101,12 @@ fn overhead(seat: usize, show: Figure) -> Vec2 {
 }
 
 pub fn draw_kitten(canvas: &mut Canvas, show: Figure) {
-    let face = if show.speaks { Face::Sing } else { Face::Happy };
-    let hops = !show.is_calm && show.time % 6.0 < 0.5;
+    let face = match show {
+        Figure { speaks: true, .. } => Face::Sing,
+        Figure { sleeps: true, .. } => Face::Blink,
+        _ => Face::Happy,
+    };
+    let hops = !show.is_calm && !show.sleeps && show.time % 6.0 < 0.5;
     let up = if hops {
         sin(show.time % 6.0 / 0.5 * TAU * 0.5) * 6.0
     } else {
@@ -122,6 +128,29 @@ pub fn draw_kitten(canvas: &mut Canvas, show: Figure) {
         show.time,
         show.is_calm,
     );
+}
+
+/// «z» спящего котёнка: всплывают одна за другой, а с «Меньше глитча» висит одна.
+pub fn draw_snore(canvas: &mut Canvas, time: f64, is_calm: bool) {
+    /// Сколько секунд летит одна, куда и откуда, точки.
+    const FLIES: f64 = 2.8;
+    const WAY: (f64, f64) = (9.0, 20.0);
+    const FROM: (f64, f64) = (7.0, -26.0);
+    let letter = |canvas: &mut Canvas, share: f64, light: f64| {
+        let sway = if is_calm { 0.0 } else { 1.5 * sin(share * TAU) };
+        let at = Vec2::new(FROM.0 + WAY.0 * share + sway, FROM.1 - WAY.1 * share).rounded();
+        let ink = Rgba::rgb(0.92, 0.95, 1.0).alpha(light);
+        for (x, y, wide) in [(0.0, 0.0, 4.0), (2.0, 1.0, 1.0), (1.0, 2.0, 1.0), (0.0, 3.0, 4.0)] {
+            canvas.rect(Rect::new(at.x + x, at.y + y, wide, 1.0), ink);
+        }
+    };
+    if is_calm {
+        return letter(canvas, 0.35, 0.8);
+    }
+    for late in [0.0, 0.5] {
+        let share = (time / FLIES + late) % 1.0;
+        letter(canvas, share, 0.9 * (1.0 - share));
+    }
 }
 
 /// Цветок из семечка. `sings` — какой голос сейчас звучит и насколько громко: он отзывается на песенки.

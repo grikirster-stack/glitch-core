@@ -58,7 +58,9 @@ impl Scene {
         let is_radist = || self.radist_bubble(frame).is_some_and(is_on);
         let is_pal = || self.pal_bubble(frame).is_some_and(is_on);
         let is_guest = || self.guest_bubble(frame).is_some_and(is_on);
-        let is_host = || self.host_bubble(frame).is_some_and(is_on);
+        // Сказку на ночь листают у котёнка, какая бы звезда ни говорила.
+        let is_tale = || self.tale_bubble(frame).is_some_and(is_on);
+        let is_host = || self.host_bubble(frame).is_some_and(is_on) || is_tale();
         let radist = world.aerial_at_hand().filter(|_| is_radist());
         let pal = || world.pal_at_hand().filter(|_| is_pal());
         let guest = || world.guest_at_hand().filter(|_| is_guest());
@@ -107,6 +109,7 @@ pub(super) mod tests {
         let said = said.or_else(|| scene.pal_bubble(frame));
         let said = said.or_else(|| scene.guest_bubble(frame));
         let said = said.or_else(|| scene.host_bubble(frame));
+        let said = said.or_else(|| scene.tale_bubble(frame));
         let (feet, bubble, room) = said.expect("облачко есть");
         let place = bubble.place(feet, room);
         let (left, top) = scene.corner();

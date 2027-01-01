@@ -6,6 +6,7 @@
 //! со звёзд — в [`homes`]. Земля — в `worldgen::cradle`, правила — в `world::cradle`. На Godot этого мира нет.
 
 pub mod art;
+pub mod bedtime;
 pub mod drawing;
 pub mod evening;
 pub mod homes;

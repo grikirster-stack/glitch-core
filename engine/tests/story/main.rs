@@ -460,6 +460,11 @@ impl Walk {
                 self.come(at);
                 self.live(0.5);
             }
+            "Попроси у котёнка сказку" => {
+                self.come(at);
+                self.press(at);
+                self.live(1.);
+            }
             "Постучи котёнку" => {
                 self.knock_back(at);
                 self.live(12.);

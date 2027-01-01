@@ -267,8 +267,9 @@ pub(super) fn draw_mark(sketch: &mut Canvas, mark: Mark, low: i32, breath: f64) 
 /// Облачко реплики: светлая плашка с хвостиком вниз, к говорящему.
 pub(super) struct Bubble {
     lines: Vec<String>,
-    /// Низ плашки.
+    /// Низ плашки, а у той, что висит под говорящим, — верх.
     low: i32,
+    hangs: bool,
     /// Доля роста и непрозрачность.
     grown: f64,
     alpha: f64,
@@ -289,6 +290,7 @@ impl Bubble {
         Self {
             lines: text::wrap(words, columns),
             low,
+            hangs: false,
             grown: speech.age / GROW,
             alpha: (speech.left / FADE).clamp(0., 1.),
             lang,
@@ -298,6 +300,11 @@ impl Bubble {
     /// Бледное облачко: этих слов ещё никто, кроме самого котика, не слышал.
     pub(super) fn pale(&mut self) {
         self.alpha *= PALE;
+    }
+
+    /// Говорят сверху: плашка висит ниже, хвостиком вверх.
+    pub(super) fn hang(&mut self) {
+        self.hangs = true;
     }
 
     /// Поднять облачко, чтобы оно не легло на соседнее.
@@ -314,7 +321,8 @@ impl Bubble {
         let (left, right) = (at.x - wide * 0.5, at.x + wide * 0.5);
         let over = (frame.x + MARGIN - left).max(0.) - (right - frame.right() + MARGIN).max(0.);
         let shift = over.round().clamp(-most, most);
-        Rect::new(left + shift, at.y + self.low as f32 - tall, wide, tall)
+        let rise = if self.hangs { 0. } else { tall };
+        Rect::new(left + shift, at.y + self.low as f32 - rise, wide, tall)
     }
 
     /// Рисует облачко над котиком в `at`. Хвостик всегда над котиком.
@@ -327,15 +335,16 @@ impl Bubble {
         let share = 0.3 + 0.7 * (1. + 2.7 * k * k * k + 1.7 * k * k);
         let (w, h) = ((wide * share).round(), (tall * share).round());
         let x = (shift * share - w * 0.5).round();
-        let paper = Rect::new(x, low - h, w, h);
+        let (top, tail) = if self.hangs { (low, low - 2.) } else { (low - h, low) };
+        let paper = Rect::new(x, top, w, h);
         sketch.rect(paper.grow(1.), EDGE.alpha(self.alpha));
         sketch.rect(paper, PAPER.alpha(self.alpha));
-        sketch.rect(Rect::new(-1., low, 3., 2.), PAPER.alpha(self.alpha));
+        sketch.rect(Rect::new(-1., tail, 3., 2.), PAPER.alpha(self.alpha));
         if self.grown < 0.8 {
             return;
         }
         let left = (shift - wide * 0.5).round() as i32 + 3;
-        let top = self.low - tall as i32 + 3;
+        let top = (place.y - at.y).round() as i32 + 3;
         for (row, line) in (0..).zip(&self.lines) {
             let place = (left, top + Self::ROW * row);
             text::write_in(sketch, self.lang, place, line, INK.alpha(self.alpha));

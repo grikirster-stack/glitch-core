@@ -6,10 +6,11 @@
 //! повторяет за гостем. Унести отсюда ничего нельзя: имя — не сила. И бояться тут некого: снов у котёнка ещё не было.
 //!
 //! Имена есть у всех — и к следующему возвращению котёнок рисует что-то сам ([`own`]), а друзья со звёзд слетают сюда на дачу
-//! ([`homes`]). Построена первая — и в новом мире бывает вечер ([`evening`]).
+//! ([`homes`]). Построена первая — и в новом мире бывает вечер ([`evening`]), а вечером — сказка на ночь ([`bedtime`]).
 //!
 //! Рисунки мест, кубики и слова — в [`crate::cradle`], земля — в `worldgen::cradle`. На Godot этого мира нет.
 
+mod bedtime;
 mod evening;
 mod homes;
 mod own;
@@ -39,6 +40,7 @@ use crate::{
     worldgen::{cradle::PLANK_BACK, Cell, Isle, Place, Plan, World},
 };
 use alloc::{format, string::String, vec::Vec};
+use bedtime::Bedtime;
 use evening::Evening;
 pub use evening::Hour;
 use homes::Homes;
@@ -120,6 +122,7 @@ pub struct Cradle {
     proud: Option<usize>,
     homes: Homes,
     evening: Evening,
+    bedtime: Bedtime,
     /// Часы рисунка.
     pub time: f64,
     /// Кто говорит, что и сколько секунд.
@@ -146,6 +149,7 @@ impl Cradle {
             proud: None,
             homes: Homes::default(),
             evening: Evening::default(),
+            bedtime: Bedtime::default(),
             time: 0.0,
             speech: None,
             age: 0.0,
@@ -176,6 +180,7 @@ impl Cradle {
             is_told: file.flag("told", false),
             homes: Homes::read(file),
             evening: Evening::read(file),
+            bedtime: Bedtime::read(file),
             is_new: false,
             ..Self::new(places)
         };
@@ -208,6 +213,7 @@ impl Cradle {
         }
         self.homes.save(&mut file);
         self.evening.save(&mut file);
+        self.bedtime.save(&mut file);
         file
     }
 
@@ -232,9 +238,10 @@ impl Cradle {
         Some((*who, speech))
     }
 
-    /// Поёт поляна, растёт место или сам поёт кубик: музыка подождёт.
+    /// Поёт поляна, растёт место, сам поёт кубик или рассказывают сказку: музыка подождёт.
     pub(super) fn is_busy(&self) -> bool {
-        self.chant.left > 0 || self.growth.is_some() || !self.rings.is_empty()
+        let is_singing = self.chant.left > 0 || !self.rings.is_empty();
+        is_singing || self.growth.is_some() || self.tells_tale()
     }
 
     /// Каким местом сейчас поёт поляна и насколько громко: от единицы до нуля.
@@ -467,7 +474,8 @@ impl GameWorld {
         }
         let line = match who {
             Host::Seat(seat) => self.seat_line(seat.into()),
-            Host::Kitten => self.kitten_line(),
+            Host::Kitten if self.ask_tale() => return,
+            Host::Kitten => self.wake_kitten().unwrap_or_else(|| self.kitten_line()),
             Host::Flower => return self.wake_flower(at),
             Host::Friend(friend) => self.friend_line(friend),
         };
@@ -663,6 +671,7 @@ impl GameWorld {
         self.grow_place();
         self.tend_homes();
         self.tend_evening();
+        self.tend_bedtime();
     }
 
     /// Что стоит на камне островка, слева направо.
