@@ -214,3 +214,28 @@ fn the_story_knocks_with_three_notes() {
         assert!(loudness(&end[end.len() - RATE as usize..]) < 0.05 * usual);
     }
 }
+
+/// Имя, которое дали не слогами, поют по гласным: на такт — два слога или три, и ни один не потерялся.
+#[test]
+fn a_usual_name_takes_as_many_bars_as_it_needs() {
+    let sung = |name: &str| -> Vec<usize> {
+        let bars = Name::called(name);
+        let whole: Vec<u8> = bars.iter().flat_map(Name::voices).collect();
+        let notes = crate::knock::name_notes(name);
+        match notes[..] {
+            [only] => assert_eq!(whole, [only; 2], "{name}"),
+            _ => assert_eq!(whole, notes, "{name}"),
+        }
+        let eighths = |bar: &Name| bar.steps().iter().map(|&(_, long)| long).sum::<u8>();
+        assert!(bars.iter().all(|bar| eighths(bar) == BAR), "{name}");
+        bars.iter().map(|bar| bar.steps().len()).collect()
+    };
+    assert_eq!(sung("Мурград"), [2]);
+    assert_eq!(sung("Космосклон"), [3]);
+    assert_eq!(sung("Заводной двор"), [2, 2]);
+    assert_eq!(sung("Резиновый лес"), [3, 2]);
+    assert_eq!(sung("Поляна Попрыгуна"), [3, 2, 2]);
+    assert_eq!(sung("Кот"), [2]);
+    assert_eq!(sung("KUKOREKEN"), [2, 2]);
+    assert_eq!(sung("Мрр 7"), [2]);
+}

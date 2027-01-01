@@ -33,6 +33,7 @@ const OWN: &str = "Моя песня";
 const COMMON: &str = "Наша песня";
 const STARS: &str = "Песня звёзд";
 const CRADLE: &str = "Песня нового мира";
+const WORLD: &str = "Песня мира";
 const LISTEN: &str = "Послушать";
 const STOP: &str = "Остановить";
 const COPIED: &str = "Песня скопирована. Вставь её в чат другу или в папку: Ctrl+V";
@@ -114,9 +115,14 @@ impl Scene {
         }
     }
 
-    /// Есть ли что показать: в этом краю поют хотя бы одно имя.
-    pub(super) fn has_score(&self) -> bool {
-        !self.songs().is_empty()
+    /// Есть ли что показать: в этом краю поют хотя бы одно имя. Тогда это и надпись на кнопке.
+    pub(super) fn score_label(&self) -> Option<&'static str> {
+        let songs = self.songs();
+        let first = songs.first()?.first()?;
+        Some(match first {
+            (Sung::World(_), _) => WORLD,
+            _ => OWN,
+        })
     }
 
     pub(in crate::scene) fn open_score(&mut self) {
@@ -149,7 +155,9 @@ impl Scene {
         match choir.first() {
             Some((Sung::Star(_), _)) => STARS,
             Some((Sung::Isle(_), _)) => CRADLE,
-            _ if self.party.is_some() => COMMON,
+            Some((Sung::World(_), _)) => WORLD,
+            // В гостях на сервере поют и свою рощу: она принадлежит только котику.
+            _ if self.party.is_some() && !self.shows_own_grove() => COMMON,
             _ => OWN,
         }
     }
@@ -322,10 +330,11 @@ impl Scene {
         }
         for (i, (who, name)) in choir.iter().enumerate().take(Staff::MOST) {
             let bar = staff.bar(i);
-            let words = self.lang.shown(&self.singer(*who)).into_owned();
+            let words = self.singer(*who);
             let left = corner.0 + bar.x as i32 + 6;
             let high = corner.1 + bar.y as i32 + 5 - 2 * size;
-            canvas.say((left, high), size, bar.w as i32 - 10, &words, PALE);
+            let (fits, words) = text::squeeze(&words, size, bar.w as i32 - 10);
+            canvas.label(left, high + (size - fits) * 7 / 2, fits, &words, PALE);
             for (n, syllable) in name.syllables().into_iter().enumerate() {
                 let shown = self.lang.shown(&syllable).into_owned();
                 let at = staff.note(i, name, n);
@@ -365,17 +374,25 @@ impl Scene {
         canvas.sketch(&sketch.list);
     }
 
-    /// Кого так зовут: место за озером, островок или звезда.
+    /// Кого так зовут, на языке игрока: место за озером, островок, звезда, сам мир или его сосед. Ник котика не переводят.
     fn singer(&self, who: Sung) -> String {
-        match who {
-            Sung::Far(shape) => shape.name().into(),
+        let name = match who {
+            Sung::Far(shape) => shape.name(),
             Sung::Isle(isle) => {
                 let cradle = self.world.cradle.as_ref();
                 let place = cradle.and_then(|cradle| cradle.places().get(isle));
-                place.map_or_else(String::new, |place| place.model.name().into())
+                place.map_or("", |place| place.model.name())
             }
+            // Длинное имя мира поют несколько тактов, а написано оно над первым.
+            Sung::World(0) => self.world.host_title().unwrap_or_default(),
+            Sung::Keeper => self
+                .world
+                .charter()
+                .map_or("", |charter| charter.name.as_str()),
+            Sung::Cat(uid) => return self.sung_nick(uid).unwrap_or_default(),
             // Звезду зовут только по имени, а оно и так под нотами.
-            Sung::Star(_) => String::new(),
-        }
+            Sung::Star(_) | Sung::World(_) => "",
+        };
+        self.lang.shown(name).into_owned()
     }
 }

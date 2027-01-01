@@ -19,7 +19,7 @@ use crate::{
     state::State,
     world::{knock::AT_HOME, GameWorld, Memo, StoryStep, STEP},
 };
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{string::String, vec::Vec};
 
 /// Ближе стольких точек к табличке котик — гость, а дальше стольких рассказа уже не слышно.
 const BESIDE: f64 = 144.0;
@@ -36,6 +36,7 @@ const WAITS: &str = "Приходи сюда вечером: земля засв
 const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе тут рады.";
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
 const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
+const SINGS: &str = "Теперь в его песне есть и твоё имя!";
 
 /// Что он сейчас вспоминает.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -50,17 +51,20 @@ pub enum Part {
     Home,
     /// Новенькому: [первые ночи](super::super::guests) его не замечают.
     Watches,
+    /// Мир запомнил имя гостя и поёт его.
+    Sings,
     /// Что тут было и как давно.
     Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 5] = [
+    pub const AFTER: [Self; 6] = [
         Self::Invites,
         Self::Waits,
         Self::Glad,
         Self::Home,
         Self::Watches,
+        Self::Sings,
     ];
 
     pub fn words(self, charter: &Charter) -> &str {
@@ -71,6 +75,7 @@ impl Part {
             Self::Glad => GLAD,
             Self::Home => HOME,
             Self::Watches => WATCHES,
+            Self::Sings => SINGS,
             Self::Memory(memory, _) => memory.words(),
         }
     }
@@ -233,7 +238,11 @@ impl GameWorld {
         keeper.recall.pause -= STEP;
         if keeper.recall.pause <= 0.0 {
             keeper.recall.pause = PAUSE;
-            let saying = keeper.recall.script.remove(0);
+            let mut saying = keeper.recall.script.remove(0);
+            // Пока он рассказывал, стемнело: вечера ждать уже не надо.
+            if saying.part == Part::Waits && self.name_spot_by(post.cell).is_some() {
+                saying.part = Part::Invites;
+            }
             let part = saying.part;
             self.keeper_recalls(keeper, post, saying);
             self.show_part(keeper, post, part);
@@ -320,13 +329,14 @@ impl GameWorld {
         }
     }
 
-    /// Мир спел гостю своё имя: сосед рад за него и напоминает о доме. `false` — соседа у таблички нет.
+    /// Мир спел гостю своё имя и запомнил его: сосед рад и напоминает о доме. `false` — соседа у таблички нет.
     pub(in crate::world) fn keeper_rejoices(&mut self) -> bool {
         let cheer = |_: &mut Self, keeper: &mut Keeper, _: &Post| {
             let is_home = matches!(keeper.duty, Duty::Home | Duty::Waits);
             if is_home {
                 keeper.voice.left = 0.0;
-                keeper.recall.script = vec![Saying::of(Part::Glad), Saying::of(Part::Home)];
+                let script = [Part::Glad, Part::Sings, Part::Home];
+                keeper.recall.script = script.map(Saying::of).to_vec();
                 keeper.recall.pause = PAUSE;
             }
             is_home

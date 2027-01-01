@@ -1,7 +1,10 @@
 //! «Моя песня» глазами игрока: кнопка в журнале, ноты, послушать, остановить и отправить.
 use super::*;
 use crate::{
-    scene::{knock::tests::starry_yard, tests::language::is_russian, Order, Trip},
+    scene::{
+        knock::tests::starry_yard, tests::language::is_russian, tune::tests::sung_world, Order,
+        Trip,
+    },
     text::{clashes, labels},
     worlds, Action,
 };
@@ -60,7 +63,41 @@ fn the_journal_leads_to_the_notes() {
     let world = GameWorld::new(31337, Biome::Meadow, player);
     trip.app.start_world(world, None);
     trip.scene().open_tale();
-    assert!(!trip.scene().has_score() && !read(&mut trip).0.contains(&OWN.into()));
+    let label = trip.scene().score_label();
+    assert!(label.is_none() && !read(&mut trip).0.contains(&OWN.into()));
+}
+
+/// В мире, у которого уже есть имя, на странице истории — «Песня мира»: он сам, сосед и те, кто стучал у таблички. Имена мира и
+/// соседа переведены, а ники — нет.
+#[test]
+fn a_world_with_a_name_has_its_own_song() {
+    for code in LANGUAGES {
+        let mut trip = Trip::new(&format!("score-world-{code}"), Device::Touch);
+        let player = worlds::player(&trip.app.profile, Device::Touch);
+        let guests = [(77, "Пушок"), (78, "Kira"), (79, "Тим")];
+        trip.app.profile.language = code.into();
+        trip.app.start_world(sung_world(player, &guests), None);
+        let scene = trip.scene();
+        scene.lang = crate::tr::Lang::from_code(code);
+        scene.open_tale();
+        let label = scene.lang.text(WORLD);
+        assert!(is_russian(label) == (code == "ru"));
+        let (words, _) = read(&mut trip);
+        assert!(words.iter().any(|line| line == label), "{code}: {words:?}");
+        trip.scene().open_score();
+        assert_eq!(title(&mut trip), WORLD);
+        trip.live(0.1);
+        let (words, wrong) = read(&mut trip);
+        assert!(wrong.is_empty(), "{code}: {wrong:?}");
+        let lang = trip.scene().lang;
+        for name in ["Мурград", "Пончик"] {
+            let name = lang.text(name);
+            assert!(words.iter().any(|line| line == name), "{code}: {words:?}");
+        }
+        for (_, nick) in guests {
+            assert!(words.iter().any(|line| line == nick), "{code}: {words:?}");
+        }
+    }
 }
 
 /// Попросили спеть — песня звучит сразу, даже если «Музыка» выключена, и слоги светятся. Нажали ещё раз — смолкла.

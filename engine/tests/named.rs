@@ -9,10 +9,14 @@ use mur_glitch_core::{
     knock::name_song,
     math::Vec2,
     skills::Skills,
-    sound::Sound,
-    terrain::Lands,
+    sound::{
+        tune::{Name, Tune},
+        Sound,
+    },
+    terrain::{Biome, Lands},
     world::{
         save::{decode, encode},
+        tune::Sung,
         Deed, GameWorld, Guest, Input, KeeperDuty, Player, Purse, Sower, WorldFile, STEP,
     },
     worldgen::Cell,
@@ -40,6 +44,7 @@ const WAITS: &str = "Приходи сюда вечером: земля засв
 const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе тут рады.";
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
 const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
+const IN_SONG: &str = "Теперь в его песне есть и твоё имя!";
 
 /// Котик в гостях у такого мира: что ему сказали, что говорил сосед и какие ноты пела земля.
 struct Visit {
@@ -134,7 +139,7 @@ impl Visit {
     fn told(&self) -> Vec<&str> {
         let charter = self.world.charter().unwrap();
         let own = charter.tale();
-        let after = [INVITES, WAITS, GLAD, HOME, WATCHES];
+        let after = [INVITES, WAITS, GLAD, HOME, WATCHES, IN_SONG];
         let lines = self.tale.iter().map(String::as_str);
         lines
             .filter(|line| own.contains(line) || after.contains(line))
@@ -264,7 +269,7 @@ fn every_named_world_tells_its_story_and_sings() {
         visit.live(20.);
         // Земля повторила три удара и спела имя.
         assert_eq!(visit.notes, [&[0; 3][..], &song].concat(), "{title}");
-        assert_eq!(visit.told(), [GLAD, HOME], "{title}");
+        assert_eq!(visit.told(), [GLAD, IN_SONG, HOME], "{title}");
         assert!(visit
             .said
             .iter()
@@ -300,6 +305,13 @@ fn a_late_guest_is_invited_at_once() {
         .iter()
         .any(|line| line.contains("Сосед у таблички знает почему!")));
 
+    // Начал рассказывать днём, а договорил уже вечером.
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.clock.time = 0.51;
+    visit.go(-2);
+    visit.live(40.);
+    assert_eq!(visit.told()[3..], [INVITES]);
+
     let mut visit = Visit::to(MURGRAD);
     visit.dusk();
     visit.live(4.);
@@ -308,8 +320,8 @@ fn a_late_guest_is_invited_at_once() {
     visit.press();
     visit.live(40.);
     let told = visit.told();
-    assert_eq!(told[..2], [GLAD, HOME], "{told:?}");
-    assert_eq!((told.len(), told[5]), (6, HOME), "стучать уже не зовут");
+    assert_eq!(told[..3], [GLAD, IN_SONG, HOME], "{told:?}");
+    assert_eq!((told.len(), told[6]), (7, HOME), "стучать уже не зовут");
 }
 
 /// Мимо пробегают — он молчит, ушли посреди рассказа — замолкает и потом начинает сначала.
@@ -648,4 +660,79 @@ fn he_promises_a_newcomer_quiet_nights() {
     visit.world.pass_turn(0);
     visit.live(45.);
     assert_eq!(visit.told()[3..], [WAITS]);
+}
+
+/// Песня мира: сперва он сам и сосед, а постучал котик — мир ответил и поёт теперь и его. Имя остаётся в песне и после записи,
+/// и без самого котика, а сменил он ник и постучал снова — звучит новый.
+#[test]
+fn whoever_knocks_stays_in_the_song_of_the_world() {
+    let knock = |visit: &mut Visit| {
+        visit.dusk();
+        visit.live(4.);
+        let Cell { x, y } = visit.world.knock_spot().unwrap();
+        visit.world.hero.teleport(center((x, y)));
+        visit.press();
+        visit.live(10.);
+    };
+    let singers = |world: &GameWorld| -> Vec<Sung> {
+        let book = world.songbook(None);
+        book[0].iter().map(|(who, _)| *who).collect()
+    };
+    for pack in WORLDS {
+        let mut visit = Visit::to(pack);
+        visit.live(0.1);
+        let title = visit.world.host_title().unwrap().to_owned();
+        let bars = Name::called(&title).len();
+        let own: Vec<Sung> = (0..bars).map(Sung::World).chain([Sung::Keeper]).collect();
+        assert_eq!(singers(&visit.world), own, "{title}");
+        let sign = visit.world.sung_above(Sung::World(0)).unwrap();
+        assert!(sign.distance_to(center((visit.post().x, visit.post().y))) < 32.);
+
+        knock(&mut visit);
+        let me = Sung::Cat(visit.world.uid_of(0));
+        let all = [&own[..], &[me]].concat();
+        assert_eq!(singers(&visit.world), all, "{title}");
+        let above = visit.world.sung_above(me).unwrap();
+        assert!(above.distance_to(visit.world.hero.position) < 40.);
+        let names: Vec<Name> = visit.world.songbook(None)[0]
+            .iter()
+            .map(|(_, name)| name.clone())
+            .collect();
+        let tune = Tune::of(&names, visit.world.tune_mood(), 0).expect("есть что спеть");
+        assert!((10. ..60.).contains(&tune.long), "{title}: {}", tune.long);
+
+        let saved = decode(&encode(&visit.world.save())).unwrap();
+        let world = GameWorld::open(saved, PLAYER).unwrap();
+        assert_eq!(singers(&world), all, "{title}");
+        assert_eq!(world.songbook(None), visit.world.songbook(None));
+    }
+
+    // Друг постучал и ушёл: мир помнит и его. Поют его теперь у таблички соседа.
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    visit.invite();
+    knock(&mut visit);
+    visit.world.pass_turn(1);
+    let at = visit.world.hero.position;
+    let above = visit.world.sung_above(Sung::Cat(FRIEND)).unwrap();
+    assert!(above.distance_to(at) < 40.);
+    visit.world.pass_turn(0);
+    let guests = |visit: &Visit| -> Vec<String> {
+        let guests = visit.world.sung_guests();
+        guests.map(|(_, nick)| nick.to_owned()).collect()
+    };
+    assert_eq!(guests(&visit), ["Мура", "Пушок"]);
+    visit.world.part(FRIEND);
+    visit.live(1.);
+    assert_eq!(guests(&visit), ["Мура", "Пушок"]);
+    let sign = visit.world.sung_above(Sung::World(0));
+    assert_eq!(visit.world.sung_above(Sung::Cat(FRIEND)), sign);
+    visit.world.sower.nick = "Мурзилка".into();
+    visit.world.clock.day += 1;
+    knock(&mut visit);
+    assert_eq!(guests(&visit), ["Пушок", "Мурзилка"]);
+
+    // В своём мире, где соседа нет, такой песни нет.
+    let world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    assert!(world.songbook(None).is_empty());
 }
