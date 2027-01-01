@@ -204,6 +204,24 @@ fn the_isles_of_the_new_world_answer_with_rings() {
     assert!(!sketch.list.is_empty());
 }
 
+/// Стемнело в новом мире — песня скоро зазвучит снова, уже колыбельной: под неё мурлычет котёнок.
+#[test]
+fn an_evening_in_the_new_world_brings_a_lullaby() {
+    let mut trip = Trip::new("tune-evening", Device::Keys);
+    let player = worlds::player(&trip.app.profile, Device::Keys);
+    trip.app.start_world(landed(player), None);
+    let scene = trip.scene();
+    hear(scene, CRADLE.0 + 1.);
+    while scene.music.song.is_some() {
+        hear(scene, 1.);
+    }
+    assert!(!scene.world.tune_mood().is_night);
+    scene.world.clock.held = Some(0.9);
+    let orders = hear(scene, NEWS + 2. * LOOK);
+    assert_eq!(songs(&orders), 1);
+    assert!(scene.world.tune_mood().is_night);
+}
+
 /// На звезде тихо, пока котёнка ищут на слух. Подружились — и первым поют его имя.
 #[test]
 fn a_star_sings_only_when_its_kitten_is_a_friend() {

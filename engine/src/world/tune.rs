@@ -88,7 +88,8 @@ impl GameWorld {
         Mood {
             beat: if is_night { beat * SLEEPY } else { beat },
             is_minor: !self.is_beyond() && matches!(biome, Biome::Hell | Biome::Bones),
-            is_night: is_night && self.has_saga(),
+            // На звёздах Мурру не слышно, а в новом мире мурлычет сам котёнок.
+            is_night: is_night && (self.has_saga() || self.is_cradle()),
         }
     }
 

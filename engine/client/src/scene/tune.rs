@@ -66,8 +66,9 @@ pub(super) struct Music {
     /// Которую из песен края поют следующей и с какого имени она начнётся.
     next: usize,
     first: usize,
-    /// Сколько имён было в каждой, когда смотрели в последний раз. `None` — ещё не смотрели.
+    /// Сколько имён было в каждой и было ли темно, когда смотрели в последний раз. `None` — ещё не смотрели.
     known: Option<Vec<usize>>,
+    was_night: Option<bool>,
     orders: Vec<Order>,
     /// Чьи места на горизонте светятся и насколько: последние слоги по порядку.
     glow: Vec<Lit>,
@@ -84,6 +85,7 @@ impl Music {
             next: 0,
             first: 0,
             known: None,
+            was_night: None,
             // Песня прежнего мира смолкает.
             orders: vec![Order::Sing(Vec::new())],
             glow: Vec::new(),
@@ -202,6 +204,12 @@ impl Scene {
         let own = self.shows_own_grove().then_some(&self.own_grove);
         let mut book = self.world.songbook(own);
         self.music.notice(&book);
+        let mood = self.world.tune_mood();
+        let was_night = self.music.was_night.replace(mood.is_night);
+        if self.world.is_cradle() && was_night.is_some_and(|was| was != mood.is_night) {
+            // В новом мире стемнело или рассвело: пора петь по-другому.
+            self.music.greet();
+        }
         if self.music.wait > 0. || book.is_empty() {
             return;
         }
@@ -209,7 +217,7 @@ impl Scene {
         let choir = book.swap_remove(song);
         let names: Vec<_> = choir.iter().map(|(_, name)| name.clone()).collect();
         let first = self.music.first;
-        let Some(tune) = Tune::of(&names, self.world.tune_mood(), first) else {
+        let Some(tune) = Tune::of(&names, mood, first) else {
             return;
         };
         let rest = if self.world.is_cradle() {
