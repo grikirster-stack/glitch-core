@@ -13,11 +13,14 @@ use crate::{
     canvas::Canvas,
     cat::{self, patch::Embroidery, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
+    globe::{self, FUR},
     math::{round, sin, sqrt, Vec2},
     sound::Sound,
+    telescope::curl,
     terrain::Biome,
     world::look_of,
 };
+use alloc::rc::Rc;
 use core::f64::consts::FRAC_PI_2;
 
 /// Сколько картинок перед главой и какого они размера.
@@ -96,6 +99,8 @@ pub enum Comic {
     Flight(Chapter),
     /// Свободная игра: её история начинается вечером.
     Knock,
+    /// Письма сложены и говорят, кто стучит.
+    Answer,
 }
 
 /// Что слышно, когда появляется эта картинка.
@@ -107,6 +112,9 @@ pub fn notes(comic: Comic, frame: usize) -> &'static [Note] {
         (Comic::Flight(Chapter::Snow | Chapter::Mine) | Comic::Knock, 1) => &KNOCKS,
         (Comic::Knock, 0) => &[(0.0, Sound::Place, -14.0, 1.0)],
         (Comic::Knock, _) => &[(0.1, Sound::CatMeow, -14.0, 1.5)],
+        (Comic::Answer, 0) => &[(0.0, Sound::KnockPurr, -6.0, 1.0)],
+        (Comic::Answer, 1) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
+        (Comic::Answer, _) => &KNOCKS,
         _ => &PAGES[frame.min(FRAMES - 1)],
     }
 }
@@ -120,6 +128,13 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
                 "Мурра — планета котиков. Копай, строй, дружи!",
                 "А вечером, когда всё стихнет: тук, тук, ту-у-ук",
                 "Кто-то стучит из-под земли. Ответишь ему?",
+            ]
+        }
+        Comic::Answer => {
+            return [
+                "Мурра — кошка! Спит клубком среди звёзд",
+                "Она такая большая, что мы живём у неё на спине",
+                "А в серединке спит её котёнок. Это он стучит!",
             ]
         }
     };
@@ -165,6 +180,7 @@ pub fn draw(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'_>, ti
         match comic {
             Comic::Flight(chapter) => shot.draw(chapter, frame),
             Comic::Knock => shot.draw_home(frame),
+            Comic::Answer => shot.draw_answer(frame),
         }
     });
 }
@@ -210,6 +226,14 @@ impl Shot<'_, '_> {
             0 => self.yard(false),
             1 => self.yard(true),
             _ => self.deep(),
+        }
+    }
+
+    fn draw_answer(&mut self, frame: usize) {
+        match frame {
+            0 => self.curled(),
+            1 => self.on_her_back(),
+            _ => self.kitten(),
         }
     }
 
@@ -1175,6 +1199,101 @@ impl Shot<'_, '_> {
         );
         self.question((48.0, 22.0), AMBER);
     }
+
+    // ---------------------------------------------------------------- ВОТ КТО СТУЧИТ
+
+    /// На сколько спящая кошка приподнялась на вдохе.
+    fn breath(&self) -> f64 {
+        round(0.5 - 0.5 * sin(self.time * 1.5 + FRAC_PI_2)).into()
+    }
+
+    /// Мурра среди звёзд — такая же, какой её видно в телескоп.
+    fn curled(&mut self) {
+        self.pen.rect((0.0, 0.0, WIDE, TALL), c(0x0B0D1E));
+        self.stars();
+        for (x, y) in [(6.0, 41.0), (17.0, 50.0), (80.0, 44.0), (90.0, 53.0)] {
+            self.pen.rect((x, y, 1.0, 1.0), WHITE.alpha(0.6));
+        }
+        self.glow((46.0, 32.0), 25.0, FUR[2], 0.4);
+        let murra = Rc::new(globe::paint_murra(18));
+        let breath = self.breath();
+        curl(self.pen.0, &murra, Vec2::new(46.0, 32.0), 1.0, breath);
+        // Сопит во сне.
+        for i in 0..3 {
+            let share = (self.time * 0.3 + f64::from(i) / 3.0) % 1.0;
+            let (x, y) = (70.0 + 13.0 * share, 19.0 - 15.0 * share);
+            let (x, y) = (f64::from(round(x)), f64::from(round(y)));
+            let ink = LIGHT.alpha(1.0 - share);
+            self.pen.rect((x, y, 4.0, 1.0), ink);
+            self.pen.rect((x + 2.0, y + 1.0, 1.0, 1.0), ink);
+            self.pen.rect((x + 1.0, y + 2.0, 1.0, 1.0), ink);
+            self.pen.rect((x, y + 3.0, 4.0, 1.0), ink);
+        }
+    }
+
+    /// Её спина — целые холмы: на них дерево, домик и мы. А по краям видно ушко и хвост.
+    fn on_her_back(&mut self) {
+        self.sky(DAY);
+        let rise = self.breath();
+        // Ушко изредка вздрагивает: приснилось что-то.
+        let twitch = if self.time % 2.6 > 2.3 { 3.0 } else { 0.0 };
+        let (ear, inside) = ((10.0 - twitch, 12.0), (12.0 - twitch, 23.0));
+        self.pen.shape(&[(0.0, 62.0), ear, (31.0, 60.0)], FUR[0]);
+        self.pen.shape(&[(2.0, 62.0), ear, (28.0, 60.0)], FUR[1]);
+        self.pen
+            .shape(&[(8.0, 62.0), inside, (23.0, 60.0)], c(0xE79AA8));
+        // Хвост в полоску, кончик у него светлый.
+        for i in 0..22 {
+            let share = f64::from(i) / 21.0;
+            let (x, y) = (96.0 - 15.0 * share * share, 54.0 - 40.0 * share);
+            let ink = match i {
+                18.. => c(0xDDEFE2),
+                _ if i / 3 % 2 == 0 => FUR[1],
+                _ => c(0x1F4F4E),
+            };
+            self.ball((f64::from(round(x)), f64::from(round(y)) - rise), 5.0, ink);
+        }
+        self.ball((48.0, 127.0 - rise), 90.0, FUR[1]);
+        self.ball((48.0, 129.0 - rise), 90.0, FUR[2]);
+        for i in 0..34 {
+            let i = f64::from(i);
+            let (x, y) = (8.0 + (i * 29.0) % 80.0, 44.0 + (i * 5.0) % 13.0);
+            let ink = FUR[[0, 3][i as usize % 2]];
+            self.pen.rect((x, y - rise, 2.0, 1.0), ink);
+            self.pen.rect((x + 2.0, y - rise + 1.0, 1.0, 1.0), ink);
+        }
+        // Домик и дерево.
+        self.boards((29.0, 28.0 - rise, 15.0, 13.0), WALL, SEAM);
+        self.pen.rect((27.0, 24.0 - rise, 19.0, 4.0), c(0x9E5A52));
+        self.pen.rect((30.0, 21.0 - rise, 13.0, 3.0), c(0x9E5A52));
+        self.pane((33.0, 31.0 - rise, 6.0, 6.0), WARM);
+        self.pen.rect((74.0, 30.0 - rise, 3.0, 13.0), WOOD_DARK);
+        self.ball((75.0, 26.0 - rise), 8.0, c(0x538A48));
+        self.ball((74.0, 25.0 - rise), 6.0, c(0x6FA854));
+        self.own(
+            (57.0, 39.0 - rise),
+            &stands(1, self.time),
+            &Outfit::default(),
+        );
+    }
+
+    /// В самой серединке, в тепле, спит клубком котёнок. И стучит во сне.
+    fn kitten(&mut self) {
+        self.pen.rect((0.0, 0.0, WIDE, TALL), FUR[0].darkened(0.5));
+        for (radius, dark) in [(47.0, 0.42), (40.0, 0.32), (33.0, 0.22), (26.0, 0.1)] {
+            self.ball((48.0, 31.0), radius, FUR[0].darkened(dark));
+        }
+        let rings = [(21.0, 0x8A5A2E), (19.0, 0xC4843A), (17.0, 0xEDB45A)];
+        for (radius, ink) in rings {
+            self.ball((48.0, 32.0), radius, c(ink));
+        }
+        let warm = 0.5 + 0.5 * sin(self.time * 1.5);
+        self.ball((48.0, 32.0), 14.0, c(0xFFE29A).alpha(0.4 + 0.3 * warm));
+        self.knocks((48.0, 32.0), 21.0, LIGHT);
+        let kitten = Rc::new(globe::paint_star(10, c(0xFFF0B8)));
+        let breath = self.breath();
+        curl(self.pen.0, &kitten, Vec2::new(48.0, 33.0), 1.0, breath);
+    }
 }
 
 /// Контур всего реквизита, как у котиков.
@@ -1211,7 +1330,7 @@ mod tests {
 
     fn frames() -> impl Iterator<Item = (Comic, usize)> {
         let all = Chapter::ALL.into_iter().map(Comic::Flight);
-        let all = all.chain([Comic::Knock]);
+        let all = all.chain([Comic::Knock, Comic::Answer]);
         all.flat_map(|comic| (0..FRAMES).map(move |frame| (comic, frame)))
     }
 

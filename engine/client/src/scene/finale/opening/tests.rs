@@ -17,7 +17,7 @@ const BEGIN: (i32, i32) = (320, 330);
 
 fn comics() -> impl Iterator<Item = Comic> {
     let flights = Chapter::ALL.into_iter().map(Comic::Flight);
-    flights.chain([Comic::Knock])
+    flights.chain([Comic::Knock, Comic::Answer])
 }
 
 /// Открыть впервые то, перед чем стоят эти картинки.
@@ -29,6 +29,12 @@ fn open(trip: &mut Trip, comic: Comic) {
             let player = worlds::player(&trip.app.profile, trip.app.home);
             let world = GameWorld::new(31337, Biome::Meadow, player);
             trip.app.begin(world, None);
+        }
+        Comic::Answer => {
+            let player = worlds::player(&trip.app.profile, trip.app.home);
+            let world = GameWorld::new(31337, Biome::Bones, player);
+            trip.app.start_world(world, None);
+            trip.scene().open_answer();
         }
     }
     assert!(trip.scene().has_opening(), "{comic:?}");
@@ -247,7 +253,7 @@ fn every_picture_has_a_sound() {
         let knocks = opening.heard(0., 20.).into_iter();
         let knocks = knocks.filter(|cue| cue.sound == Sound::KnockDeep).count();
         let knocking = [Chapter::Snow, Chapter::Mine].map(Comic::Flight);
-        let is_knocking = comic == Comic::Knock || knocking.contains(&comic);
+        let is_knocking = !matches!(comic, Comic::Flight(_)) || knocking.contains(&comic);
         assert_eq!(knocks, if is_knocking { 3 } else { 0 }, "{comic:?}");
     }
 }

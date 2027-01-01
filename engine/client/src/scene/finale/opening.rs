@@ -47,6 +47,8 @@ enum Start {
     /// Первые слова главы.
     Flight(Vec<String>),
     World(Hello),
+    /// Игра и так идёт: картинки рассказали, что узнали из писем.
+    Game,
 }
 
 /// С чего начинается новый мир.
@@ -111,6 +113,14 @@ impl Scene {
         }));
     }
 
+    /// Письмо сказало, кто стучит: то же — картинками.
+    pub(super) fn open_answer(&mut self) {
+        self.conclude(About::Opening(Opening {
+            comic: Comic::Answer,
+            start: Start::Game,
+        }));
+    }
+
     pub(crate) fn begin_world(&mut self, hello: Hello) {
         if hello.teaches {
             self.teach_keys();
@@ -172,14 +182,16 @@ impl Scene {
             match start {
                 Start::Flight(said) => self.begin_story(said),
                 Start::World(hello) => self.begin_world(hello),
+                Start::Game => {}
             }
         }
     }
 
     /// Что написано на кнопке под картинками.
     pub(super) fn begin_label(&self) -> &'static str {
-        match self.opening() {
-            Some((opening, _)) if opening.comic == Comic::Knock => "Играть",
+        match self.opening().map(|(opening, _)| opening.comic) {
+            Some(Comic::Knock) => "Играть",
+            Some(Comic::Answer) => "Дальше",
             _ => "Начать главу",
         }
     }
@@ -192,6 +204,7 @@ impl Scene {
                 self.translated(&head).unwrap_or(head)
             }
             Comic::Knock => self.lang.text("Кто стучит?").to_owned(),
+            Comic::Answer => self.lang.text("Вот кто стучит!").to_owned(),
         };
         let words = comic::words(comic).map(|words| self.lang.text(words).to_owned());
         (head, words)

@@ -1185,6 +1185,16 @@ impl App {
         }
     }
 
+    /// Игрок увидел, кто стучит: в других его мирах этих картинок уже не покажут. Не записалось — увидит ещё раз, не беда.
+    fn keep_reveal(&mut self) {
+        let scene = self.scene.as_ref();
+        let is_seen = scene.is_some_and(|scene| scene.has_seen_reveal());
+        if is_seen && !self.profile.knows_knocker {
+            self.profile.knows_knocker = true;
+            self.jot("story", "knocker", true.into(), "");
+        }
+    }
+
     /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
     fn keep_cards(&mut self) {
         let Some(scene) = &self.scene else { return };
@@ -1388,6 +1398,7 @@ impl App {
         self.welcome_to_workshop();
         if let Some(scene) = &mut self.scene {
             scene.remind();
+            scene.owe_reveal(self.profile.knows_knocker);
             if let Some(home) = rested {
                 scene.greet(&home, question);
             }
@@ -3123,6 +3134,7 @@ impl App {
             self.keep_cards();
             self.keep_shifts();
             self.keep_zoom();
+            self.keep_reveal();
             let scene = self.scene.as_mut().unwrap();
             if let Some(to) = scene.departure() {
                 self.depart(&to);

@@ -314,6 +314,7 @@ pub(crate) struct Scene {
     pub(crate) discovery: Discovery,
     /// Заглавие части истории, которая только что началась.
     heading: heading::Headings,
+    reveal: finale::Reveal,
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
@@ -494,6 +495,7 @@ impl Scene {
         let sky = Sky::new(land.biome, land.dome, STAGE.size, &world.clock);
         let music = tune::Music::new(&world);
         let heading = heading::Headings::new(&world);
+        let reveal = finale::Reveal::new(&world);
         let keepsakes = keepsake::Keepsakes::new(&world);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
@@ -581,6 +583,7 @@ impl Scene {
             notes: Feed::default(),
             discovery: Discovery::default(),
             heading,
+            reveal,
             fly_told: false,
             color_marks: false,
             less_glitch: false,
@@ -1396,6 +1399,7 @@ impl Scene {
         self.step_board();
         self.step_clues();
         self.step_heading();
+        self.step_reveal();
         self.step_keepsakes();
         self.step_aloud();
         self.advise(STEP);
