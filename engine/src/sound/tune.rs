@@ -446,5 +446,36 @@ impl Tune {
     }
 }
 
+/// Между ударами истории столько секунд.
+pub const KNOCK: f64 = 0.42;
+
+/// Три ноты, с которых начинается каждая часть истории: тук, тук, ту-у-ук. Две зовут, третья приходит домой, и под ней
+/// раскрывается аккорд.
+pub fn motif(mood: Mood) -> Vec<Note> {
+    let root = if mood.is_minor { 5 } else { 0 };
+    let home = chord(root, SONG - 3.0)[0];
+    let note = |voice: Voice, key: f64, (at, long): (f64, f64), power: f32, side: f32| Note {
+        at,
+        long,
+        voice,
+        pitch: hertz(key),
+        power,
+        side,
+    };
+    let last = 2.0 * KNOCK;
+    let calls = [0.0, KNOCK].map(|at| note(Voice::Bell, home - 5.0, (at, 1.2), 0.2, 0.0));
+    let arrival = [
+        note(Voice::Bell, home, (last, 4.0), 0.22, 0.0),
+        note(Voice::Bass, home - 24.0, (last, 2.6), 0.1, 0.0),
+    ];
+    let pad = chord(root, 60.0).map(|key| note(Voice::Pad, key, (last, 2.6), 0.034, 0.0));
+    let dust = (0..3).zip(chord(root, 84.0)).map(|(i, key)| {
+        let at = last + 0.6 + 0.13 * f64::from(i);
+        note(Voice::Bell, key, (at, 1.5), 0.02, 0.5 - 0.5 * i as f32)
+    });
+    let notes = calls.into_iter().chain(arrival).chain(pad).chain(dust);
+    notes.collect()
+}
+
 #[cfg(test)]
 mod tests;
