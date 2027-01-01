@@ -104,6 +104,10 @@ impl Ground for GameWorld {
         const LEAVES: i32 = 2;
         const STREET: i32 = 52;
         let land = &self.land;
+        let mission = self.mission.as_ref();
+        if mission.is_some_and(|mission| mission.is_shaft_snow(x, y)) {
+            return Some(hero::Soft::Drift);
+        }
         let mossy = land.village.as_ref().is_some_and(|village| {
             let street = village.place == Place::Deep && y == village.cell.y;
             village.burrow.contains(x, y) || street && (x - village.cell.x).abs() <= STREET

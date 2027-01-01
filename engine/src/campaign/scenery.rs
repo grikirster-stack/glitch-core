@@ -1,6 +1,8 @@
 //! Здания глав за клетками мира: вышка и ива в первой, почта и мастерская во второй, ангар в третьей, почта
-//! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd). Это фон: котик ходит перед ними, и они ему не
-//! мешают.
+//! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd), а в шестой ещё и шахта. Это фон: котик ходит перед
+//! ними, и они ему не мешают.
+
+mod deep;
 
 use super::{
     sketch::{Pen, ROOF as RED_ROOF, WOOD_DARK as TIMBER},
@@ -87,6 +89,10 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
         Chapter::Cargo => site.hangar(canvas, hold),
         Chapter::Launch => {}
         Chapter::Snow => site.snowy_post(canvas),
+        Chapter::Mine => {
+            site.snowy_post(canvas);
+            site.mine(canvas);
+        }
     }
 }
 
@@ -94,7 +100,7 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
 /// воздухе. Здания из [`draw`] сверяют с Godot, поэтому балкон рисуют отдельно.
 pub fn draw_balcony(canvas: &mut Canvas, world: &GameWorld) {
     let snow = world.mission.as_ref();
-    let snow = snow.filter(|mission| mission.chapter == Chapter::Snow);
+    let snow = snow.filter(|mission| matches!(mission.chapter, Chapter::Snow | Chapter::Mine));
     let Some(Cell { x, y }) = snow.and_then(|mission| mission.cell_of(Station::Beacon)) else {
         return;
     };
@@ -118,8 +124,10 @@ impl Site<'_> {
         self.mission.cell_of(station)
     }
 
+    /// Сделано ли это дело. Печку и маяк, которые стоят здесь с прошлой главы, — давно.
     fn is_done(&self, station: Station) -> bool {
-        self.mission.has(station) || !self.mission.is_running()
+        let is_old = self.mission.chapter.book().spot(station).is_none();
+        self.mission.has(station) || is_old || !self.mission.is_running()
     }
 
     /// Первая твёрдая клетка столбца, начиная с этого ряда.

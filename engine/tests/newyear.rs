@@ -144,7 +144,7 @@ fn nobody_misses_it_in_a_mine_or_with_friends() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),

@@ -252,7 +252,7 @@ fn a_crowd_meets_a_stronger_worm() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),

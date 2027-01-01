@@ -16,7 +16,7 @@ use mur_glitch_core::{
     yard,
 };
 
-/// Столько секунд после победы в последней главе внизу слушают маяк, а потом отвечают.
+/// Столько секунд после победы в главах Снега внизу слушают, а потом отвечают.
 const REPLY: f64 = 1.8;
 
 /// Ответ на сигнал маяка в конце кампании. Мир под итогом главы стоит, поэтому звучит он отдельно.
@@ -59,11 +59,15 @@ impl Scene {
             .intersects(frame)
     }
 
-    /// Последняя глава пройдена: скоро ответят снизу.
-    pub(super) fn await_answer(&mut self) {
+    /// Глава в Снегу пройдена: скоро ответят снизу. `rings` — вместе с колокольчиком, который теперь у котика.
+    pub(super) fn await_answer(&mut self, rings: bool) {
         self.story.answer = Some(Answer {
             wait: REPLY,
-            chime: Chime::below(self.world.hero.position),
+            chime: if rings {
+                Chime::call(false)
+            } else {
+                Chime::below(self.world.hero.position)
+            },
             pool: self.world.glow_below(),
         });
     }
@@ -78,6 +82,17 @@ impl Scene {
         }
         let (strikes, is_over) = answer.chime.step(STEP);
         let at = Some(answer.pool);
+        let bells = strikes.iter().filter(|hit| hit.rings);
+        self.cues.extend(bells.map(|hit| Cue {
+            sound: if hit.is_long {
+                Sound::KnockDong
+            } else {
+                Sound::KnockDing
+            },
+            at: None,
+            volume: -8.,
+            pitch: 1.0.into(),
+        }));
         self.cues.extend(strikes.iter().map(|hit| Cue {
             sound: if hit.is_long {
                 Sound::KnockPurr

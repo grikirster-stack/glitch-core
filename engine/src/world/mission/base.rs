@@ -2,7 +2,7 @@
 //! площадка. Она встаёт на рельеф мира [`campaign::SEED`](crate::campaign::SEED), поэтому в другом мире главы
 //! не начинают.
 
-use super::Mission;
+use super::{mine, Mission};
 use crate::{
     body::{cell_of, center, TILE},
     campaign::{props::WINDOW, Chapter, Spot, Station, Station::*},
@@ -38,6 +38,8 @@ const LEAP: i32 = 3;
 /// К этим станциям последней главы лестница вырастает, когда до них дошло дело. Вставай они все разом,
 /// между базой и котельной стоял бы лес ступеней.
 const LATE: [Station; 4] = [Stair, Ridge, Beacon, Reply];
+/// Что осталось на месте с прошлой главы: почта с печкой, труба и маяк. Дел у них в шестой уже нет.
+const LANDMARKS: [Station; 4] = [Home, Stove, Pipe, Beacon];
 /// Дворы световой почты: горелка, два зеркала и лампа.
 const YARDS: [Station; 3] = [Eaves, Workshop, Receive];
 
@@ -53,7 +55,7 @@ const STORES: [(Item, u32); 6] = [
 ];
 
 /// Клетка в стороне от этой.
-fn beside(Cell { x, y }: Cell, (right, down): (i32, i32)) -> Cell {
+pub(super) fn beside(Cell { x, y }: Cell, (right, down): (i32, i32)) -> Cell {
     Cell {
         x: x + right,
         y: y + down,
@@ -78,7 +80,7 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
     let hangar = within(middle + if middle < W / 2 { HANGAR } else { -HANGAR });
     let start = match chapter {
         Chapter::Launch => hangar,
-        Chapter::Snow => within(land.camp.x - 4),
+        Chapter::Snow | Chapter::Mine => within(land.camp.x - 4),
         _ => middle,
     };
     let on_ground = |x: i32| Cell {
@@ -132,6 +134,13 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
             (Cross1, on_ground(start - 35)),
             (Cross2, on_ground(start - 43)),
         ],
+        Chapter::Mine => {
+            let old = LANDMARKS.into_iter();
+            let old = old.filter_map(|station| Chapter::Snow.book().spot(station));
+            places.extend(old.map(place));
+            let mouth = places.iter().find(|(station, _)| *station == Drift);
+            mouth.map_or(Vec::new(), |&(_, mouth)| mine::places(mouth))
+        }
     };
     for (station, cell) in moved {
         if let Some(place) = places.iter_mut().find(|(other, _)| *other == station) {
@@ -208,6 +217,14 @@ impl GameWorld {
                 self.land_rocket();
                 self.clear_fins();
             }
+            Chapter::Mine => {
+                if let Some(beacon) = mission.cell_of(Beacon) {
+                    self.raise_stairs(beacon, mission.homeward(beacon), true);
+                }
+                self.land_rocket();
+                self.clear_fins();
+                self.dig_mine(&mission);
+            }
         }
         let first = mission.chapter.book().spots[0].station;
         if let Some(at) = mission.place(first) {
@@ -254,18 +271,23 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КЛЕТКИ
 
-    fn is_solid(&self, x: i32, y: i32) -> bool {
+    pub(super) fn is_solid(&self, x: i32, y: i32) -> bool {
         self.space().def(x, y).solid
     }
 
-    fn put(&mut self, x: i32, y: i32, tile: Tile) {
+    pub(super) fn put(&mut self, x: i32, y: i32, tile: Tile) {
         if self.space().tile(x, y) != tile {
             self.set_tile(x, y, tile.0);
         }
     }
 
     /// Залить клетки от левой верхней до правой нижней.
-    fn pave(&mut self, (left, top): (i32, i32), (right, bottom): (i32, i32), tile: Tile) {
+    pub(super) fn pave(
+        &mut self,
+        (left, top): (i32, i32),
+        (right, bottom): (i32, i32),
+        tile: Tile,
+    ) {
         for y in top..=bottom {
             for x in left..=right {
                 self.put(x, y, tile);
@@ -401,7 +423,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПОСТРОЙКИ ГЛАВЫ
 
     /// Поставить постройку базы: разобрать её нельзя.
-    fn rig(&mut self, kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) {
+    pub(super) fn rig(&mut self, kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) {
         if self.building_at(cell).is_some() {
             return;
         }
@@ -424,7 +446,7 @@ impl GameWorld {
         }
     }
 
-    fn install_chest(&mut self, cell: Cell, stock: &[(Item, u32)]) {
+    pub(super) fn install_chest(&mut self, cell: Cell, stock: &[(Item, u32)]) {
         self.rig(Kind::Chest, cell, Vec::new());
         let Some(chest) = self.building_at(cell) else {
             return;

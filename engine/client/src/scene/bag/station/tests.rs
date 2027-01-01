@@ -50,9 +50,10 @@ fn crosses(a: Area, b: Area) -> bool {
     a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
 }
 
-/// Остановки главы: её станции, а ещё сани и третий ящик у котолёта.
+/// Остановки главы: её станции, а ещё сани и третий ящик у котолёта. Что делают в самом мире, то без окна.
 fn stops(chapter: Chapter) -> Vec<Stop> {
     let spots = chapter.book().spots.iter();
+    let spots = spots.filter(|spot| spot.device != Device::Bare);
     let mut stops: Vec<_> = spots.map(|spot| Stop::Station(spot.station)).collect();
     match chapter {
         Chapter::Cargo => stops.push(Stop::Sled),

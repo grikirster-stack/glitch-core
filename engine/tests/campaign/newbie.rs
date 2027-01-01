@@ -1,5 +1,5 @@
-//! Новичок проходит все пять глав и слушается только карточки. За стрелкой он бежит: прыгает, когда упёрся или цель выше,
-//! и лезет по лиане. У станции решает её прибор, а зеркала, стену и горелки ставит и крутит лапами. Где он заблудится,
+//! Новичок проходит все шесть глав и слушается только карточки. За стрелкой он бежит: прыгает, когда упёрся или цель выше,
+//! не допрыгнул — пробует понизу, и лезет по лиане. У станции решает её прибор, а зеркала, стену и горелки ставит и крутит лапами. Где он заблудится,
 //! там заблудится и ребёнок, поэтому дорогу, которую он не нашёл, тест не прощает.
 use super::{solution, Flight, PLAYER};
 use mur_glitch_core::{
@@ -17,6 +17,8 @@ use mur_glitch_core::{
 /// Столько секунд он не подходит к метке ближе — дороги не нашёл. А мечется стрелка — столько на всю дорогу.
 const LOST: f64 = 12.;
 const LONG: f64 = 90.;
+/// Прыгает, а ближе не становится — через столько секунд секунду бежит понизу.
+const LEAPS: f64 = 3.;
 /// Столько дел хватает на главу.
 const DEEDS: usize = 400;
 /// Дела под открытым небом: котик у метки, хотя прибора там нет. А троих котиков доводят до неё самой.
@@ -29,6 +31,16 @@ const OPEN_AIR: [(Station, f64); 8] = [
     (Station::Fuel, 40.),
     (Station::Defend, 40.),
     (Station::Home, 8.),
+];
+/// Дела шестой главы: как их зовёт карточка и как близко к стрелке надо подойти.
+const MINE: [(&str, f64); 7] = [
+    ("Раскопай", 40.),
+    ("Натяни", 30.),
+    ("Повесь гондолу", 40.),
+    ("Спустись", 30.),
+    ("Разбери", 40.),
+    ("Постучи", 80.),
+    ("Поднимись к почте", 30.),
 ];
 /// Как карточка зовёт горелки у ядра и какого цвета их пламя.
 const FLAMES: [(&str, u8); 3] = [("красную", 1), ("зелёную", 2), ("синюю", 4)];
@@ -127,13 +139,17 @@ impl Newbie {
         let is_reached =
             |(station, near): (Station, f64)| mission.place(station) == Some(at) && away < near;
         let boards = card.text.starts_with("Садись в котолёт") && away < 40.;
-        self.stop_at(at).is_some() || boards || OPEN_AIR.into_iter().any(is_reached)
+        let is_deed = |(words, near): (&str, f64)| card.text.starts_with(words) && away < near;
+        let digs = mission.chapter == Chapter::Mine && MINE.into_iter().any(is_deed);
+        self.stop_at(at).is_some() || boards || digs || OPEN_AIR.into_iter().any(is_reached)
     }
 
-    /// Четверть секунды бежать к этой точке.
-    fn run(&mut self, at: Vec2, is_stuck: bool) {
+    /// Четверть секунды бежать к этой точке, до которой уже столько секунд не становится ближе.
+    fn run(&mut self, at: Vec2, stale: f64) {
+        let is_low = stale % (LEAPS + 1.) >= LEAPS;
         for tick in 0..15 {
-            let keys = self.keys(at, is_stuck && tick < 12);
+            let mut keys = self.keys(at, stale > 0.3 && tick < 12);
+            keys.jump &= !is_low;
             let input = Input {
                 keys,
                 ..Input::default()
@@ -190,7 +206,7 @@ impl Newbie {
                 (best, stale) = (away, 0.);
             }
             assert!(stale < LOST && whole < LONG, "заблудился: {}", card.text);
-            self.run(at, stale > 0.3);
+            self.run(at, stale);
             stale += 0.25;
             whole += 0.25;
         }
@@ -236,8 +252,23 @@ impl Newbie {
         self.flight.world.fulfil(Command::Grab(item));
         let side = if self.here().x() < at.x() { -34. } else { 34. };
         for _ in 0..2 {
-            self.run(at.offset(side, 0.), false);
+            self.run(at.offset(side, 0.), 0.);
         }
+        let hands = Hands {
+            at,
+            place: true,
+            dig: false,
+        };
+        let input = Input {
+            hands,
+            ..Input::default()
+        };
+        self.act(input, STEP);
+        self.wait(0.3);
+    }
+
+    /// Щёлкнуть вещью из лапы по этой клетке.
+    fn put_here(&mut self, at: Vec2) {
         let hands = Hands {
             at,
             place: true,
@@ -308,6 +339,41 @@ impl Newbie {
         self.wait(1.5);
     }
 
+    /// Держать лапу на этой клетке, пока она не выкопана.
+    fn dig(&mut self, at: Vec2) {
+        let hands = Hands {
+            at,
+            dig: true,
+            place: false,
+        };
+        let input = Input {
+            hands,
+            ..Input::default()
+        };
+        self.act(input, 0.5);
+    }
+
+    /// Сесть в гондолу и доехать. Выходит котик сам.
+    fn ride(&mut self, at: Vec2) {
+        self.press(at);
+        for _ in 0..40 {
+            if self.flight.world.hero.ride.is_none() {
+                return;
+            }
+            self.look();
+            self.wait(0.5);
+        }
+        panic!("гондола не доехала");
+    }
+
+    /// Три удара и подождать, пока ответят.
+    fn knock(&mut self, at: Vec2) {
+        for _ in 0..3 {
+            self.press(at);
+        }
+        self.wait(6.);
+    }
+
     /// Бить тех, кто рядом, а к дальним бежать.
     fn fight(&mut self) {
         let here = self.here();
@@ -328,7 +394,7 @@ impl Newbie {
                 };
                 self.act(input, 0.25);
             }
-            Some(foe) if away(&foe) < 260. => self.run(foe, false),
+            Some(foe) if away(&foe) < 260. => self.run(foe, 0.),
             _ => self.wait(0.25),
         }
     }
@@ -342,8 +408,11 @@ impl Newbie {
         if let Some(item) = card.make {
             return self.make(item);
         }
-        // Идти некуда — ждут: идёт отсчёт или полёт.
+        // Идти некуда — ждут: идёт отсчёт или полёт. А фонарик достают там, где стоят.
         let Some(at) = card.at else {
+            if let Some(item) = card.paw {
+                self.flight.world.fulfil(Command::Grab(item));
+            }
             return self.wait(1.);
         };
         let begins = |words: &str| card.text.starts_with(words);
@@ -360,6 +429,26 @@ impl Newbie {
             self.tend_fire(&card);
         } else if begins("Садись в котолёт") {
             self.press(at);
+        } else if begins("Раскопай") || begins("Разбери") {
+            let (x, y) = cell_of(at);
+            if self.flight.world.space().def(x, y).solid {
+                self.dig(at);
+            } else {
+                self.run(at, 0.);
+            }
+        } else if begins("Натяни трос") || begins("Повесь гондолу") {
+            self.flight
+                .world
+                .fulfil(Command::Grab(card.paw.expect("вещь в лапе")));
+            if begins("Натяни трос") {
+                self.press(at);
+            } else {
+                self.put_here(at);
+            }
+        } else if begins("Спустись") || begins("Поднимись к почте") {
+            self.ride(at);
+        } else if begins("Постучи") {
+            self.knock(at);
         } else {
             self.wait(0.5);
         }

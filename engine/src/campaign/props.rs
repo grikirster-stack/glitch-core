@@ -79,6 +79,9 @@ fn stage(world: &GameWorld) -> Option<&Mission> {
 
 /// Все метки главы. Ответ — котики, которых надо поставить рядом с метками.
 pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64, style: Style) -> Vec<Extra> {
+    if style == Style::Ours {
+        draw_warm_post(canvas, world, age);
+    }
     let Some(mission) = stage(world) else {
         return at_home(world, style);
     };
@@ -93,7 +96,7 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64, style: Style) -> V
         let Some(at) = place else {
             continue;
         };
-        let follows = TRIO.contains(&station) && !mission.party.is_empty();
+        let follows = TRIO.contains(&station.actor()) && !mission.party.is_empty();
         if spot.device == Device::Cat && !follows && !world.is_played(station) {
             let is_led = false;
             cats.push(Extra {
@@ -141,12 +144,37 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64, style: Style) -> V
     cats
 }
 
-/// Последняя глава пройдена: все трое греются у печки.
+/// Печка почты в шестой главе давно горит, а по трубе под крыльцом бегут дужки, когда стучат.
+fn draw_warm_post(canvas: &mut Canvas, world: &GameWorld, age: f64) {
+    let mission = world.mission.as_ref();
+    let Some(mission) = mission.filter(|mission| mission.chapter == Chapter::Mine) else {
+        return;
+    };
+    if let Some(at) = mission.place(Station::Pipe) {
+        let rings = world.knock.push() > 0.2;
+        canvas.aside(at, |canvas| things::pipe(&mut Pen(canvas), rings));
+    }
+    if let Some(at) = mission.place(Station::Stove) {
+        canvas.aside(at, |canvas| stove(&mut Pen(canvas), true, age));
+    }
+}
+
+/// Глава в «Снегу» пройдена. В пятой все трое греются у печки, а в шестой остались там, где были.
 fn at_home(world: &GameWorld, style: Style) -> Vec<Extra> {
     let mission = world
         .mission
         .as_ref()
         .filter(|mission| !mission.is_running());
+    if let Some(mission) = mission.filter(|mission| mission.chapter == Chapter::Mine) {
+        let party = TRIO.into_iter().zip(&mission.party);
+        let is_led = true;
+        let cats = party.map(|(station, &at)| Extra {
+            station,
+            at,
+            is_led,
+        });
+        return cats.collect();
+    }
     let snowy = mission.filter(|mission| mission.chapter == Chapter::Snow);
     let Some(stove) = snowy.and_then(|mission| mission.place(Station::Stove)) else {
         return Vec::new();
@@ -172,6 +200,8 @@ pub fn pins(world: &GameWorld) -> Vec<(Vec2, f64)> {
     };
     let spots = mission.chapter.book().spots.iter();
     let waits = |station: Station| mission.is_open(station) && !mission.has(station);
+    // Дела в самом мире показывает рамка карточки: она знает, какой блок копать и к какой опоре идти.
+    let spots = spots.filter(|spot| spot.device != Device::Bare);
     let stations = spots.map(|spot| spot.station);
     let stations = stations.filter(|&station| waits(station) && !is_bare(station));
     let pins = stations.filter_map(|station| {
@@ -258,6 +288,7 @@ impl Prop<'_> {
                     pen.line((-4.0, 3.0), (6.0, 3.0), 2.0, AMBER);
                 }
             }
+            (_, _, Device::Bare) => {}
             _ => {
                 pen.rect((-2.0, -10.0, 4.0, 17.0), WOOD);
                 pen.rect((-9.0, -14.0, 18.0, 10.0), INK);

@@ -247,7 +247,7 @@ fn a_kitten_rides_the_one_who_came_and_stays_when_he_leaves() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Мура".into(),
             ..Sower::default()
