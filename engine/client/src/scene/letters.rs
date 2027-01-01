@@ -35,6 +35,9 @@ const TEETH: i32 = 6;
 const HELD: f64 = 60.;
 /// Конверт не выходит за клетку терминала дальше.
 const REACH: f32 = 42.;
+/// Табличка запаса пруда задевает конверт, если до её верха меньше стольких точек вбок и по высоте. Над ней он и прыгает.
+const PLATE: (f64, f64) = (34., 16.);
+const OVER: f64 = 2.;
 /// Играют и те, кто ещё не читает. Подсказка одна на мир, вместе с первой же страницей.
 const LISTEN: &str = "Хочешь послушать? Пауза → «Настройки» → «Вслух»";
 
@@ -95,11 +98,23 @@ impl Scene {
         for terminal in terminals.filter(|t| is_everywhere || diary == Some(t.cell)) {
             let at = center((terminal.cell.x, terminal.cell.y));
             if frame.grow(REACH).contains(at.x, at.y) {
-                sketch.move_to(at);
+                sketch.move_to(at.offset(0., -self.envelope_lift(at)));
                 letters::envelope(sketch, world.clock.seconds);
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// На сколько поднять конверт над этим терминалом: в лагере рядом пруд, и «3/3» на его табличке видно под конвертом.
+    fn envelope_lift(&self, terminal: Vec2) -> f64 {
+        let low = terminal.y() - letters::LIFT;
+        let plates = self.world.critters.labels.iter().map(|label| label.at);
+        let beside = plates.filter(|plate| {
+            let (right, down) = (plate.x() - terminal.x(), plate.y() - low);
+            right.abs() < PLATE.0 && down.abs() < PLATE.1
+        });
+        let lifts = beside.map(|plate| low - plate.y() + OVER);
+        lifts.fold(0., f64::max)
     }
 
     /// Прочитали терминал — листок. Пока открыто окно, он ждёт, а ушли от него — остальное в
@@ -272,10 +287,12 @@ pub(super) mod tests {
         },
         *,
     };
-    use crate::Action;
+    use crate::{scene::Trip, screen::Device, worlds, Action};
     use mur_glitch_core::{
         body::cell_of,
+        canvas::Draw,
         terrain::Biome,
+        world::{GameWorld, KnockStage},
         worldgen::{Cell, Terminal},
     };
 
@@ -387,5 +404,71 @@ pub(super) mod tests {
         assert_eq!(with, without + 13);
         scene.world.land.terminals[0].cell.x += 60;
         assert!(drawn(&mut scene, &[Biome::Meadow, Biome::Snow]) < with);
+    }
+
+    /// Второй терминал лагеря стоит у самого пруда: конверт прыгает над табличкой «3/3», и сколько там рыбок, видно.
+    #[test]
+    fn an_envelope_hops_over_the_plate_of_the_pond() {
+        for seed in [31337, 7, 99] {
+            let mut trip = Trip::new(&format!("letters-pond-{seed}"), Device::Touch);
+            let player = worlds::player(&trip.app.profile, Device::Touch);
+            let mut world = GameWorld::new(seed, Biome::Meadow, player);
+            world.knock.stage = KnockStage::Called;
+            let desk = world.diary_terminal().expect("дневник ждёт");
+            world.hero.teleport(center((desk.x, desk.y)));
+            trip.app.start_world(world, None);
+            trip.app.key(Action::Use, true);
+            trip.live(3.);
+            trip.app.key(Action::Use, false);
+
+            let scene = trip.scene();
+            let plates = scene.world.critters.labels.iter().map(|label| label.at);
+            let plates: Vec<Vec2> = plates.collect();
+            let terminals = scene.world.land.terminals.iter();
+            let terminals = terminals.map(|it| center((it.cell.x, it.cell.y)));
+            let beside = terminals.filter_map(|at| {
+                let near = |plate: &&Vec2| plate.distance_to(at) < 40.;
+                Some((at, plates.iter().find(near)?.y()))
+            });
+            let beside: Vec<_> = beside.collect();
+            assert_eq!(beside.len(), 1, "{seed}: у пруда один терминал");
+            let (at, plate) = beside[0];
+            let mut sketch = canvas::Canvas::default();
+            for tenth in 0..30 {
+                scene.world.clock.seconds = f64::from(tenth) * 0.1;
+                scene.draw_letters(&mut sketch, Rect::new(at.x - 1., at.y - 1., 2., 2.));
+            }
+            let bottoms = sketch.list.iter().map(|draw| draw.bounds());
+            let bottoms = bottoms.filter(|place| (place.x - at.x).abs() < 16.);
+            let bottom = bottoms.map(|place| place.bottom()).fold(0., f32::max);
+            let gap = plate - f64::from(bottom);
+            assert!((0.5..3.).contains(&gap), "{seed}: {gap}");
+        }
+    }
+
+    /// У почты Снега конверт прыгает рядом с облачком Ивы: буквы ложатся поверх него.
+    #[test]
+    fn an_envelope_hides_no_words() {
+        let mut trip = Trip::new("letters-words", Device::Touch);
+        let player = worlds::player(&trip.app.profile, Device::Touch);
+        let mut world = GameWorld::new(31337, Biome::Snow, player);
+        world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+        world.step();
+        let stove = world.post.site.expect("почта стоит").stove();
+        world.hero.teleport(stove.offset(-40., -1.));
+        trip.app.start_world(world, None);
+        trip.live(0.7);
+        let scene = trip.scene();
+        let frame = scene.frame();
+        let first = |draw: &dyn Fn(&mut canvas::Canvas)| {
+            let mut sketch = canvas::Canvas::default();
+            draw(&mut sketch);
+            sketch.list.swap_remove(0)
+        };
+        let envelope = first(&|sketch| scene.draw_letters(sketch, frame));
+        let bubble = first(&|sketch| scene.draw_post_speech(sketch, frame));
+        let place = |draw: Draw| scene.sketch.list.iter().position(|it| *it == draw);
+        let [envelope, bubble] = [envelope, bubble].map(|draw| place(draw).unwrap());
+        assert!(envelope < bubble, "{envelope} и {bubble}");
     }
 }

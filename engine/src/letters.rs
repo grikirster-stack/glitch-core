@@ -17,7 +17,7 @@ const EDGE: Rgba = Rgba::hex(0x4A3524FF);
 const FOLD: Rgba = Rgba::hex(0xD9C08EFF);
 const SEAL: Rgba = Rgba::hex(0xE0483EFF);
 /// Низ конверта на столько выше середины терминала: под ним видна буква E.
-const LIFT: f64 = 25.0;
+pub const LIFT: f64 = 25.0;
 /// Стучат раз в столько секунд. Прыжки конверта: начало, длина, высота — два коротких и длинный.
 const KNOCK_EVERY: f64 = 3.0;
 const KNOCKS: [(f64, f64, f64); 3] = [(0.0, 0.18, 2.0), (0.3, 0.18, 2.0), (0.6, 0.5, 4.0)];
