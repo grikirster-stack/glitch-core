@@ -1,6 +1,10 @@
 //! Рисунок почты: дом — фон за клетками мира, а печка, труба и котики стоят перед ним.
 
-use super::{look, mail::draw_board, Act, Site, Voice, WIDE};
+use super::{
+    look,
+    mail::{draw_board, draw_postbox},
+    Act, Site, Voice, WIDE,
+};
 use crate::{
     campaign::{props, scenery},
     canvas::{Canvas, Rect},
@@ -73,9 +77,10 @@ impl Show {
         });
     }
 
-    /// Печка, труба и оба котика.
+    /// Почтовый ящик, печка, труба и оба котика.
     pub fn draw(&self, canvas: &mut Canvas) {
         let rings = self.rings.is_some();
+        canvas.aside(self.site.postbox(), draw_postbox);
         canvas.aside(self.site.pipe(), |canvas| props::draw_pipe(canvas, rings));
         canvas.aside(self.site.stove(), |canvas| {
             props::draw_stove(canvas, self.drift())

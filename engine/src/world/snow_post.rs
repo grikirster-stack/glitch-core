@@ -6,8 +6,9 @@
 
 use super::{knock::Stage, GameWorld, Speech, STEP};
 use crate::{
+    body::cell_of,
     campaign::Chapter,
-    catalog::Item,
+    catalog::{Item, Tile},
     godot::Variant,
     inventory::Stack,
     knock::CALL,
@@ -43,6 +44,7 @@ const SEEN: f64 = 230.0;
 const MEETS: f64 = 120.0;
 const LEAVES: f64 = 250.0;
 const TALK: f64 = 46.0;
+const BOX_REACH: f64 = 30.0;
 /// Реплику, которую только что начали, E не проглатывает.
 const SKIP: f64 = 0.4;
 /// Между сценками столько секунд тишины.
@@ -641,6 +643,16 @@ impl GameWorld {
         let gaps = seats.map(|at| (self.hero.position.distance_to(at), at));
         let near = gaps.into_iter().min_by(|(a, _), (b, _)| a.total_cmp(b));
         near.filter(|(gap, _)| *gap < TALK).map(|(_, at)| at)
+    }
+
+    /// Почтовый ящик, до которого достаёт клавиша E: середина его клетки. Клетку застроили — ящика не видно.
+    pub fn postbox_at_hand(&self) -> Option<Vec2> {
+        let at = self.post.site.filter(|_| !self.hero.indoors)?.postbox();
+        let (x, y) = cell_of(at);
+        let is_free = self.cells.tile(x, y) == Tile::AIR.0;
+        let is_free = is_free && self.building_at(Cell { x, y }).is_none();
+        let near = self.hero.position.distance_to(at) < BOX_REACH;
+        (is_free && near).then_some(at)
     }
 
     /// E у почты: дальше по сценке, а если молчат — следующая.

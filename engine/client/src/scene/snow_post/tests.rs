@@ -179,6 +179,29 @@ fn a_blue_envelope_goes_from_iva_to_the_village() {
     assert_eq!(speech.text, MAIL[0].words);
 }
 
+/// Голубой ящик у крыльца: E — и окно открытки, а почта попадает на снимок. Терминал рядом свою E не отдаёт.
+#[test]
+fn the_blue_box_takes_postcards() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = visit(&format!("post-box-{home:?}"), home, "ru", Voice::Iva, 3);
+        let scene = trip.scene();
+        let at = scene.world.post.site.unwrap().postbox();
+        scene.world.hero.teleport(at.offset(4., -3.));
+        trip.live(0.1);
+        let scene = trip.scene();
+        assert_eq!(scene.marked().unwrap().0.deed, Deed::Postbox);
+        let plate = scene.plate_words().unwrap().0.join(" ");
+        assert_eq!(plate, "Почтовый ящик. E - послать открытку");
+        trip.press(Action::Use);
+        trip.live(0.1);
+        assert!(trip.scene().postcard.is_some());
+        trip.scene().postcard = None;
+        trip.scene().world.hero.teleport(at.offset(-26., -3.));
+        trip.live(0.1);
+        assert_eq!(trip.scene().marked().unwrap().0.deed, Deed::Read);
+    }
+}
+
 /// Каждая реплика переведена, и ни в одном переводе не осталось русских букв.
 #[test]
 fn every_line_speaks_every_language() {

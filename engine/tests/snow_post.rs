@@ -222,7 +222,7 @@ fn the_key_turns_the_lines_and_asks_for_more() {
     visit.live(4.);
     visit.listen();
     let mut chats = Vec::new();
-    for _ in 0..8 {
+    for _ in 0..9 {
         visit.told.clear();
         assert!(visit.press());
         visit.listen();
@@ -231,7 +231,7 @@ fn the_key_turns_the_lines_and_asks_for_more() {
     }
     chats.sort_unstable();
     chats.dedup();
-    assert_eq!(chats.len(), 8, "{chats:?}");
+    assert_eq!(chats.len(), 9, "{chats:?}");
 }
 
 /// Новость рассказывают один раз: о шахте — тому, кто в ней был, о письме — когда оно сложено.

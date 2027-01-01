@@ -117,6 +117,8 @@ pub enum Deed {
     Aerial,
     /// Поговорить с Ивой и Тишей у почты Снега.
     Post,
+    /// Бросить открытку в почтовый ящик.
+    Postbox,
     /// Подружиться с котёнком звезды, угостить его, спеть ему имя.
     Pal,
     /// Поговорить с другом со звезды, который в гостях.
@@ -216,6 +218,8 @@ pub enum Reply {
     Sings,
     /// Котик у доски улик: её окно открывает клиент.
     Clues,
+    /// Котик у почтового ящика: окно открытки тоже за клиентом.
+    Postbox,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -374,6 +378,14 @@ impl GameWorld {
         if let Some((_, target)) = bell.filter(|(_, t)| t.cell == aim) {
             return Some(target);
         }
+        let postbox = self.postbox_at_hand().map(|at| {
+            let (x, y) = cell_of(at);
+            let (cell, deed) = (Cell { x, y }, Deed::Postbox);
+            (self.hero.position.distance_to(at), Target { cell, deed })
+        });
+        if let Some((_, target)) = postbox.filter(|(_, t)| t.cell == aim) {
+            return Some(target);
+        }
         // Где светится земля, ждут лапу: место спорит с постройками вокруг, как ещё одна из них. Ответил — и
         // оно уступает всему.
         let spot = self.spot_at_hand();
@@ -461,6 +473,12 @@ impl GameWorld {
             }
         }
         if let Some((distance, target)) = waits {
+            if best.is_none_or(|(away, _)| distance < away) {
+                return Some(target);
+            }
+        }
+        // Ящик почты стоит рядом с терминалом: E — тому, кто ближе.
+        if let Some((distance, target)) = postbox {
             if best.is_none_or(|(away, _)| distance < away) {
                 return Some(target);
             }
@@ -876,6 +894,7 @@ impl GameWorld {
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
             Some(Deed::Post) => Some((self.post_at_hand()?, BOX)),
+            Some(Deed::Postbox) => Some((self.postbox_at_hand()?, BOX)),
             Some(Deed::Clues) => Some((self.clues_at_hand()?, CORK)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
             Some(Deed::Host) => Some((self.host_at_hand()?.1, BOX)),
@@ -1015,6 +1034,10 @@ impl GameWorld {
             (Deed::Clues, _) => {
                 key.used = true;
                 return fresh.then_some(Reply::Clues);
+            }
+            (Deed::Postbox, _) => {
+                key.used = true;
+                return fresh.then_some(Reply::Postbox);
             }
             (Deed::Pal, _) => {
                 key.used = true;

@@ -139,9 +139,12 @@ impl Scene {
         (target.deed == Deed::Post).then(|| self.world.post_at_hand())?
     }
 
-    /// Плашка: с кем поговорит клавиша E.
+    /// Плашка: с кем поговорит клавиша E, а у ящика — что в него бросят.
     pub(super) fn post_words(&self) -> Option<String> {
         let target = self.target()?;
+        if target.deed == Deed::Postbox {
+            return Some("Почтовый ящик. E - послать открытку".into());
+        }
         let words = if self.world.post_has_mail() && self.world.post.line().is_none() {
             words::take_letter
         } else {

@@ -152,6 +152,29 @@ const ROOM: f32 = 12.0;
 /// Где она висит: левый верхний угол от угла дома на земле.
 const PLACE: (f32, f32) = (42.0, -35.0);
 
+/// Почтовый ящик: голубой, как здешние конверты, под снежной шапкой и с флажком. Начало координат — середина клетки.
+pub(super) fn draw_postbox(canvas: &mut Canvas) {
+    const BLUE: Rgba = Rgba::opaque(0x4c8fd0);
+    const LIGHT: Rgba = Rgba::opaque(0x7fb9ee);
+    const SNOW: Rgba = Rgba::opaque(0xeef3f7);
+    const FLAG: Rgba = Rgba::opaque(0xe0483e);
+    let parts = [
+        ((-2.0, -3.0, 4.0, 11.0), EDGE),
+        ((-1.0, -3.0, 2.0, 11.0), EMPTY),
+        ((-8.0, -14.0, 16.0, 12.0), EDGE),
+        ((-7.0, -13.0, 14.0, 10.0), BLUE),
+        ((-7.0, -13.0, 14.0, 2.0), LIGHT),
+        ((-5.0, -10.0, 10.0, 2.0), EDGE),
+        ((-3.0, -7.0, 6.0, 3.0), PAPER),
+        ((-9.0, -16.0, 18.0, 3.0), SNOW),
+        ((8.0, -12.0, 1.0, 7.0), EDGE),
+        ((9.0, -12.0, 4.0, 3.0), FLAG),
+    ];
+    for ((x, y, wide, tall), ink) in parts {
+        canvas.rect(Rect::new(x, y, wide, tall), ink);
+    }
+}
+
 /// Дощечка с марками: сколько их уже висит, столько и видно, а остальные места пусты.
 pub(super) fn draw_board(canvas: &mut Canvas, stamps: usize) {
     let (left, top) = PLACE;

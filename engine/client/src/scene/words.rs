@@ -375,6 +375,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Neighbour
         | Deed::Aerial
         | Deed::Post
+        | Deed::Postbox
         | Deed::Clues
         | Deed::Pal
         | Deed::Host
@@ -595,7 +596,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         | Reply::Neighbour
         | Reply::Station(_)
         | Reply::Sings
-        | Reply::Clues => String::new(),
+        | Reply::Clues
+        | Reply::Postbox => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

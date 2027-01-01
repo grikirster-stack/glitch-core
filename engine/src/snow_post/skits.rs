@@ -223,7 +223,15 @@ const STAMPS: [&[Line]; MAIL.len()] = [
     ],
 ];
 
-const CHATS: [&[Line]; 8] = [
+const CHATS: [&[Line]; 9] = [
+    &[
+        Line::new(
+            Iva,
+            "Видишь голубой ящик? Брось открытку — её получит твой друг.",
+        ),
+        Line::new(Tisha, "Я туда однажды сам залез. Тесно!").with(Gasps),
+        Line::new(Iva, "Чуть не отправили его в Город котиков."),
+    ],
     &[
         Line::new(
             Tisha,
