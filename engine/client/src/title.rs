@@ -1465,7 +1465,7 @@ impl App {
             return chapters.draw(c, menu.steered, at, held.is_some());
         }
         let look = Look(self.profile.look);
-        portrait::cat(c, (213, 128), &self.profile, tick);
+        portrait::cat(c, (213, 128), &self.profile, tick, menu.hum.is_on());
         menu.hum
             .draw(c, self.calm_at_start || self.profile.less_glitch);
         c.label(325, 87, 1, lang.text("Как тебя зовут?"), MINT);

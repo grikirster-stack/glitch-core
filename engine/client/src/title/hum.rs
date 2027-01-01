@@ -90,6 +90,11 @@ impl Hum {
         Some(tune.notes)
     }
 
+    /// Поёт ли он сейчас.
+    pub fn is_on(&self) -> bool {
+        self.song.is_some()
+    }
+
     /// Нотки над котиком. `calm` — они не летят, а просто появляются.
     pub fn draw(&self, canvas: &mut Canvas, calm: bool) {
         for &(voice, number, age) in &self.notes {
@@ -97,7 +102,7 @@ impl Hum {
             let flown = if calm { 0.4 } else { way };
             let x = MOUTH.0 + (AWAY.0 * flown) as i32;
             let y = MOUTH.1 + (AWAY.1 * flown) as i32 + LOWER * (number % 2) as i32;
-            let share = (4. * way).min(2. * (1. - way)).clamp(0., 1.);
+            let share = (5. * way).min(3. * (1. - way)).clamp(0., 1.);
             note::draw(voice, share as f32, &mut |dx, dy, ink, share| {
                 let [r, g, b] = [ink.r, ink.g, ink.b].map(|part| (part * 255.).round() as u8);
                 let (ink, share) = (u32::from_be_bytes([0, r, g, b]), (share * 256.) as i32);
