@@ -7,12 +7,12 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    echo::song::pitch,
+    echo::song::{pitch, SCALE},
     math::{ease_out, floor, Vec2},
     seven::BELL_DO,
     state::State,
 };
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 
 /// Удар партитуры.
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]
@@ -87,6 +87,44 @@ const PRINT: [[f32; 4]; 4] = [
 ];
 const WARM: Rgba = Rgba::rgb(1.0, 0.82, 0.5);
 const DEEP: Rgba = Rgba::rgb(1.0, 0.62, 0.5);
+
+/// Голоса, которыми мир поёт своё имя: до, ре, ми, соль и ля. Вместе они звучат ладно в любом порядке.
+const SINGS: [usize; 5] = [0, 1, 2, 4, 5];
+/// Слогов в такой песне не больше.
+const SUNG: usize = 7;
+
+/// На каком голосе поют слог с этой гласной. `None` — это не гласная.
+fn vowel(letter: char) -> Option<usize> {
+    Some(match letter {
+        'а' | 'я' | 'a' => 0,
+        'и' | 'ы' | 'i' | 'y' => 1,
+        'о' | 'ё' | 'o' => 2,
+        'у' | 'ю' | 'u' => 3,
+        'е' | 'э' | 'e' => 4,
+        _ => return None,
+    })
+}
+
+/// Как мир поёт своё имя: слог — удар, гласная — нота, а последний слог длинный, как в позывном. Одинаковые гласные подряд
+/// поднимаются. «Мурград» — «соль, до»: этим кончается и стук «соль, соль, до».
+pub fn name_song(name: &str) -> Vec<Hit> {
+    let name = name.to_lowercase();
+    let (mut last, mut voices) = (None, Vec::new());
+    for own in name.chars().filter_map(vowel).take(SUNG) {
+        let above = voices.last().filter(|_| last == Some(own));
+        voices.push(above.map_or(own, |voice| (voice + 1) % SINGS.len()));
+        last = Some(own);
+    }
+    if voices.is_empty() {
+        voices = vec![3, 0];
+    }
+    let end = voices.len() - 1;
+    let hits = voices.into_iter().enumerate().map(|(i, voice)| Hit {
+        note: SCALE[SINGS[voice]],
+        ..hit(CALL[1].at * i as f64, i == end)
+    });
+    hits.collect()
+}
 
 /// Вспышка: сколько ей ещё гореть, сколько всего и когда она началась.
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]

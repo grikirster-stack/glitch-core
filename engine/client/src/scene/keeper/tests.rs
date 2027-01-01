@@ -17,12 +17,12 @@ use mur_glitch_core::{
     catalog::Item,
     godot::{ConfigFile, Dictionary, Variant},
     inventory::Stack,
-    keeper::Case,
+    keeper::{Case, USUAL_TALE},
     profile::Profile,
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Chronicle, GameWorld, KeeperDuty, KeeperPlan, WorldFile,
+        Chronicle, GameWorld, KeeperDuty, KeeperPart, KeeperPlan, WorldFile,
     },
     worldgen::Cell,
 };
@@ -345,6 +345,114 @@ fn frames_with_the_neighbour() {
     }
 }
 
+/// Гость подошёл к табличке: сосед рассказывает облачками, строчка держится, пока её читают, и в чат не идёт. А вечером у
+/// таблички светится земля, и плашка зовёт постучать.
+#[test]
+fn he_tells_how_he_answered_and_the_ground_glows_beside_him() {
+    let mut scene = show(world(WORLDS[1]));
+    scene.world.is_idle = false;
+    let tale: Vec<String> = scene
+        .world
+        .charter()
+        .unwrap()
+        .tale()
+        .into_iter()
+        .map(Into::into)
+        .collect();
+    let mut heard: Vec<String> = Vec::new();
+    for _ in 0..90 {
+        live(&mut scene, 0.5);
+        if let Some((_, speech)) = scene.resident_speech() {
+            assert!(speech.age >= 0. && speech.left > 0., "{speech:?}");
+            if heard.last() != Some(&speech.text) {
+                heard.push(speech.text);
+            }
+        }
+    }
+    let at = heard.iter().position(|line| *line == tale[0]).unwrap();
+    assert_eq!(heard[at..at + 3], tale, "{heard:?}");
+    let feed = feed(&scene);
+    assert!(!feed.iter().any(|line| line.contains("пирог")), "{feed:?}");
+
+    scene.world.clock.time = mur_glitch_core::catalog::balance::DUSK_START;
+    live(&mut scene, 5.);
+    let spot = scene.world.knock_spot().expect("земля светится");
+    scene.world.hero.teleport(center((spot.x, spot.y)));
+    live(&mut scene, 0.5);
+    let (lines, _) = scene.plate_words().unwrap();
+    assert!(lines[0].contains("мир отзовётся"), "{lines:?}");
+    let mut sketch = Canvas::default();
+    scene.world.draw_knock_spot(&mut sketch, false);
+    assert!(!sketch.list.is_empty());
+}
+
+/// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_the_named_world -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_the_named_world() {
+    use crate::screen::Screen;
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    for (name, home) in [("phone", Device::Touch), ("desk", Device::Keys)] {
+        let player = || worlds::player(&Profile::read(&ConfigFile::default()), home);
+        let mut number = 0;
+        let mut keep = |scene: &mut Scene, label: &str| {
+            let dots = scene.shot();
+            let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+            let (wide, tall) = scene.shape.size;
+            let file = format!("{name}_{number:02}_{label}-{wide}x{tall}.bgra");
+            number += 1;
+            std::fs::write(folder.join(file), bytes).unwrap();
+        };
+        for (pack, title) in [(WORLDS[1], "murgrad"), (WORLDS[3], "forest")] {
+            let world = WorldFile::read(pack).unwrap().found(31337, player());
+            let mut scene = show(world);
+            let screen = match home {
+                Device::Touch => Screen {
+                    size: (2400, 1080),
+                    dpi: 420,
+                    insets: [96, 0, 0, 0],
+                },
+                _ => Screen::default(),
+            };
+            scene.fit(screen.frame(), home);
+            scene.world.sower.nick = "Мурзик".into();
+            scene.world.clock.time = 0.35;
+            live(&mut scene, 0.1);
+            let Cell { x, y } = post(&scene.world);
+            scene.world.hero.teleport(center((x - 3, y)));
+            for shot in 0..24 {
+                live(&mut scene, 1.25);
+                if shot % 2 == 1 {
+                    keep(&mut scene, &format!("{title}_tale"));
+                }
+            }
+            scene.world.clock.time = 0.5495;
+            live(&mut scene, 1.);
+            for _ in 0..12 {
+                live(&mut scene, 0.2);
+                keep(&mut scene, &format!("{title}_song"));
+            }
+            live(&mut scene, 3.);
+            let spot = scene.world.knock_spot().unwrap();
+            scene.world.hero.teleport(center((spot.x, spot.y)));
+            live(&mut scene, 0.5);
+            keep(&mut scene, &format!("{title}_spot"));
+            for _ in 0..3 {
+                scene.step(|action| action == Action::Use, Press::default());
+                live(&mut scene, 0.4);
+            }
+            for _ in 0..16 {
+                live(&mut scene, 0.3);
+                keep(&mut scene, &format!("{title}_answer"));
+            }
+            for _ in 0..5 {
+                live(&mut scene, 1.5);
+                keep(&mut scene, &format!("{title}_glad"));
+            }
+        }
+    }
+}
+
 /// Всё, что сосед говорит и что о нём говорят, есть на каждом языке. Ники остаются как есть.
 #[test]
 fn he_speaks_the_players_language_in_every_world() {
@@ -353,8 +461,11 @@ fn he_speaks_the_players_language_in_every_world() {
         .flat_map(|case| case.usual())
         .chain(["новую штуку"])
         .chain(KeeperPlan::templates())
+        .chain(USUAL_TALE)
         .map(Into::into)
         .collect();
+    let charter = glade().charter().unwrap().clone();
+    keys.extend(KeeperPart::AFTER.map(|part| part.words(&charter).into()));
     for world in WORLDS {
         let world = Variant::from_json(world).unwrap();
         let keeper = world.get("keeper").unwrap();
@@ -365,7 +476,10 @@ fn he_speaks_the_players_language_in_every_world() {
             .iter()
             .flat_map(|(_, lines)| lines.as_array().unwrap());
         let builds = keeper.list("library").iter();
-        let words = phrases.chain(builds).map(|words| words.as_str().unwrap());
+        let tale = keeper.list("tale").iter();
+        assert!((3..=4).contains(&tale.len()), "как он отозвался");
+        let words = phrases.chain(builds).chain(tale);
+        let words = words.map(|words| words.as_str().unwrap());
         keys.extend(words.map(Into::into));
     }
     let mut scene = show(world(IDLE));

@@ -9,6 +9,7 @@ mod page;
 mod star;
 
 pub use heading::Heading;
+pub(in crate::world::now) use page::todo;
 pub use page::StoryAct;
 
 use super::{

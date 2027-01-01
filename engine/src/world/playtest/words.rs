@@ -111,6 +111,8 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::LetterTaken => "взял у Ивы письмо",
         StoryStep::LetterGiven => "отнёс письмо",
         StoryStep::Postman => "разнёс все письма и стал почтальоном Снега",
+        StoryStep::KeeperTale => "услышал от соседа мира, как тот отозвался на стук",
+        StoryStep::NameSung => "постучал — и мир спел в ответ своё имя",
     }
 }
 

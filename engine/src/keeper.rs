@@ -26,6 +26,8 @@ pub(crate) const THING: &str = "{thing}";
 pub(crate) const NAME: usize = 24;
 pub(crate) const LETTERS: usize = 90;
 pub(crate) const PHRASES: usize = 6;
+/// Строчек в рассказе о том, как он отозвался на стук.
+pub(crate) const TALE: usize = 4;
 pub(crate) const AREAS: usize = 8;
 pub(crate) const AREA_CELLS: i32 = 4000;
 pub(crate) const PATCHES: usize = 12;
@@ -41,6 +43,14 @@ pub(crate) const USUAL_SITE: (i32, i32) = (16, 10);
 pub(crate) const SITE_GAP: i32 = 2;
 /// Строк в билете порта: список должен помещаться на доске.
 pub(crate) const TICKET: usize = 6;
+
+/// Так он вспоминает, как отозвался, если файл мира об этом молчит. Первую строчку он показывает лапой: «тук, тук, ту-у-ук», а
+/// под последнюю мир поёт своё имя.
+pub const USUAL_TALE: [&str; 3] = [
+    "Однажды вечером тут постучали из-под земли: тук, тук, ту-у-ук!",
+    "Все гадали, кто это. А я взял и постучал в ответ.",
+    "И дал этому миру имя. Теперь он поёт его каждый вечер!",
+];
 
 /// Случай, на который у соседа есть слова. Порядок — как у `WorldPack.KEEPER_CASES`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -192,6 +202,8 @@ pub struct Charter {
     /// Каков он и что любит строить. В игре этого текста нет: его читает служба, которая придумывает ему постройки.
     pub prompt: String,
     phrases: Vec<(Case, Vec<String>)>,
+    /// Как он отозвался на стук и дал миру имя, по строчкам. В Godot он об этом молчит.
+    tale: Vec<String>,
 }
 
 /// Площадки под то, что он придумает сам.
@@ -368,6 +380,12 @@ fn phrases(saved: &Variant) -> Vec<(Case, Vec<String>)> {
     Case::ALL.into_iter().filter_map(lines).collect()
 }
 
+fn tale(saved: &Variant) -> Vec<String> {
+    let lines = saved.list("tale").iter().filter_map(Variant::as_str);
+    let lines = lines.map(|line| cut(line, LETTERS));
+    lines.filter(|line| !line.is_empty()).take(TALE).collect()
+}
+
 impl Charter {
     /// `None` — он держит постройку, которой в файле нет, или запас назван не так.
     pub(crate) fn read(saved: &Variant, builds: &[Build], names: Names) -> Option<Self> {
@@ -439,6 +457,7 @@ impl Charter {
             yards,
             prompt: cut(saved.text("prompt", ""), PROMPT),
             phrases: phrases(saved),
+            tale: tale(saved),
             name,
         })
     }
@@ -464,6 +483,15 @@ impl Charter {
         match own {
             Some((_, lines)) => lines.iter().map(String::as_str).collect(),
             None => case.usual().to_vec(),
+        }
+    }
+
+    /// Как он отозвался на стук: словами файла мира, а нет их — обычными.
+    pub fn tale(&self) -> Vec<&str> {
+        if self.tale.is_empty() {
+            USUAL_TALE.to_vec()
+        } else {
+            self.tale.iter().map(String::as_str).collect()
         }
     }
 

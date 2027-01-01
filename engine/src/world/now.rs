@@ -18,6 +18,7 @@ mod guide;
 mod light;
 mod mail;
 mod make;
+mod named;
 mod ore;
 mod signal;
 mod spare;
@@ -215,6 +216,7 @@ impl GameWorld {
             None => match self
                 .daily_step()
                 .or_else(|| self.mail_card())
+                .or_else(|| self.named_card())
                 .or_else(|| self.voyage_card())
             {
                 Some(card) => Card {

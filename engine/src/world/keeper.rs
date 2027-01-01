@@ -5,12 +5,14 @@
 //!
 //! Считает его каждый мир сам, как и остальных жителей, поэтому по сети о нём ничего не говорят. Что он держит — в
 //! [`rules`], куда ходит — в [`trip`], шахта зарастает в [`gel`], библиотека — в [`shelf`], что он придумал сам — в
-//! [`head`], [`yard`] и [`lot`], чужое в его сундуке — в [`chest`], слова — в [`words`].
+//! [`head`], [`yard`] и [`lot`], чужое в его сундуке — в [`chest`], слова — в [`words`], а как он отозвался на стук — в
+//! [`recall`].
 
 mod chest;
 mod gel;
 mod head;
 mod lot;
+mod recall;
 pub(super) mod report;
 mod rules;
 mod save;
@@ -22,6 +24,7 @@ mod yard;
 
 pub use head::{Idea, Plan};
 pub(super) use lot::is_template;
+pub use recall::Part;
 pub(super) use rules::Print;
 pub use words::{Line, Voice};
 
@@ -185,6 +188,7 @@ pub struct Keeper {
     rest: f64,
     stall: f64,
     voice: words::Voice,
+    recall: recall::Recall,
     /// Свои часы.
     clock: f64,
     /// Сколько осталось идти, сколько занимает дорога, до следующего блока и до следующей сверки.
@@ -256,6 +260,7 @@ impl Default for Keeper {
             rest: 0.0,
             stall: 0.0,
             voice: words::Voice::default(),
+            recall: recall::Recall::default(),
             clock: 0.0,
             timer: 0.0,
             span: 1.0,
@@ -458,6 +463,11 @@ impl GameWorld {
         self.buildings.iter().position(is_post)
     }
 
+    /// Клетка его таблички.
+    pub(super) fn keeper_cell(&self) -> Option<Cell> {
+        Some(self.buildings[self.keeper_post()?].cell)
+    }
+
     pub fn keeper(&self) -> Option<&Keeper> {
         match &self.buildings[self.keeper_post()?].work {
             Work::Keeper(keeper) => Some(keeper),
@@ -571,15 +581,21 @@ impl GameWorld {
                 self.grow_gel(keeper);
             }
         }
+        let waits = self.mind_guests(keeper, post);
         match keeper.duty {
+            Duty::Goes | Duty::Works if waits => keeper.hurry_home(),
             Duty::Home | Duty::Waits => {
+                if self.recall(keeper, post, waits) {
+                    return;
+                }
                 if keeper.junk == Some(0.0) {
                     self.put_junk_out(keeper, post);
                 }
                 self.greet_cats(keeper, post);
                 self.sew_patch(keeper, post);
                 keeper.scan -= STEP;
-                if keeper.scan <= 0.0 {
+                // У таблички ждут — он никуда не уходит.
+                if keeper.scan <= 0.0 && !waits {
                     keeper.scan = SCAN;
                     self.plan_trip(keeper, post);
                 }
