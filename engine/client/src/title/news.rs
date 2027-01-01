@@ -36,6 +36,7 @@ const BELL: [u8; 7] = [0x10, 0x38, 0x38, 0x7c, 0x7c, 0xfe, 0x10];
 const KITTEN: [u8; 7] = [0x42, 0x66, 0x7e, 0xdb, 0xff, 0x7e, 0x3c];
 const SKY: u32 = 0x9cc8ff;
 const ENVELOPE: [u8; 7] = [0x00, 0xfe, 0xc6, 0xaa, 0x92, 0x82, 0xfe];
+const STAMP: [u8; 7] = [0xaa, 0x7c, 0xc6, 0x54, 0xc6, 0x7c, 0xaa];
 const BOOTH: [u8; 7] = [0xff, 0xb5, 0xff, 0xc3, 0xc3, 0x81, 0xff];
 
 /// Новинка: картинка, имя и что с ней делать.
@@ -51,7 +52,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 32] = [
+const NEWS: [News; 33] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -206,6 +207,11 @@ const NEWS: [News; 32] = [
         Sign(CARD, PINK),
         "Открытка другу",
         "Ищи в журнале, на странице «Мир». На марке — твой котик!",
+    ),
+    news(
+        Sign(STAMP, SKY),
+        "Стань почтальоном Снега",
+        "Возьми у Ивы письмо, а кому оно — покажет голубой конверт.",
     ),
     news(
         Sign(BOOTH, GOLD),

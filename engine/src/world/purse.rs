@@ -15,6 +15,8 @@ const DAWN: i32 = 3;
 /// За задание жителя, и на столько больше с каждым новым кругом его заданий (`Game.FISH_QUEST`).
 const QUEST: i32 = 5;
 const QUEST_LAP: i32 = 3;
+/// Почтальону за письмо.
+const LETTER: i32 = 3;
 /// Каждому, кто облетел планету (`Voyage.LAP_FISH`).
 pub(super) const LAP: i32 = 5;
 /// За кодовый замок звездочёту (`Game.LOCK_QUEST_FISH`).
@@ -305,6 +307,12 @@ impl GameWorld {
 }
 
 impl GameWorld {
+    /// Котик отнёс письмо с почты Снега. `done` — какое оно по счёту.
+    pub(super) fn pay_mail(&mut self, done: i64) {
+        let key = format!("post_{}_{}", self.run(), self.uid);
+        self.purse.credit(key, done, LETTER, Cause::Mail);
+    }
+
     /// Сколько рыбок стоит задание. `lap` — какой это круг заданий жителя, считая с нуля.
     pub(super) fn quest_price(lap: i64) -> i32 {
         QUEST + QUEST_LAP * i32::try_from(lap).unwrap_or(0)

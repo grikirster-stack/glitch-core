@@ -30,7 +30,7 @@ fn snow() -> GameWorld {
 
 /// Карточка, если она о письме.
 fn letter(world: &mut GameWorld) -> Option<Card> {
-    world.now(false).filter(|card| card.letter)
+    world.now(false).filter(|card| card.letter.is_some())
 }
 
 /// Она же через столько секунд. Котик всё это время стоял.

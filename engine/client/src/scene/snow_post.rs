@@ -6,6 +6,7 @@ mod tests;
 use super::{folk, pages::Said, words, Scene};
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
+    letters,
     math::Vec2,
     snow_post::{Show, Site, Voice, AROUND, IVA_NAME, NAMES, TISHA_NAME},
     world::{Deed, Speech},
@@ -17,6 +18,8 @@ const NAMED: f64 = 64.;
 const COLUMNS: usize = 26;
 const LOW: i32 = -28;
 const LOW_NAMED: i32 = -40;
+/// Низ голубого конверта над Ивой, пока письмо у неё: над самой головой или над именем.
+const ENVELOPE: [f64; 2] = [-26., -38.];
 /// Облачко Ивы растёт влево от печки, а Тиши — вправо: так видно обоих. За печку оно заходит на столько точек.
 const OVER: f32 = 22.;
 
@@ -37,6 +40,7 @@ impl Scene {
             guest: Some(self.world.hero.position),
             is_out: post.is_out,
             rings: post.rings(),
+            stamps: post.stamps,
             calm: self.less_glitch,
         }
     }
@@ -85,6 +89,18 @@ impl Scene {
         sketch.move_to(Vec2::default());
     }
 
+    /// У Ивы есть письмо, и отнести его некому: над ней прыгает конверт. Заговорили — он не мешает облачку.
+    pub(super) fn draw_mail(&self, sketch: &mut Canvas, frame: Rect) {
+        let waits = self.world.post_has_mail() && self.world.post.line().is_none();
+        let Some(site) = self.post_in(frame).filter(|_| waits) else {
+            return;
+        };
+        let low = ENVELOPE[usize::from(self.is_named_postman(site, Voice::Iva))];
+        sketch.move_to(site.seat(Voice::Iva));
+        letters::mail(sketch, low, self.world.post.time);
+        sketch.move_to(Vec2::default());
+    }
+
     fn is_named_postman(&self, site: Site, who: Voice) -> bool {
         let near = self.world.hero.position.distance_to(site.seat(who)) < NAMED;
         near && self.world.post.is_out
@@ -123,9 +139,17 @@ impl Scene {
         (target.deed == Deed::Post).then(|| self.world.post_at_hand())?
     }
 
-    /// Плашка: с кем поговорит клавиша E.
+    /// Плашка: с кем поговорит клавиша E, а у ящика — что в него бросят.
     pub(super) fn post_words(&self) -> Option<String> {
         let target = self.target()?;
-        (target.deed == Deed::Post).then(|| words::talk(NAMES))
+        if target.deed == Deed::Postbox {
+            return Some("Почтовый ящик. E - послать открытку".into());
+        }
+        let words = if self.world.post_has_mail() && self.world.post.line().is_none() {
+            words::take_letter
+        } else {
+            words::talk
+        };
+        (target.deed == Deed::Post).then(|| words(NAMES))
     }
 }

@@ -917,6 +917,8 @@ impl Scene {
         }
         done(&sketch, Material::Glowing);
         self.atoms.draw(&mut sketch, frame, self.less_glitch);
+        // Конверт прыгает над терминалом, а говорят рядом: облачка ложатся поверх него.
+        self.draw_letters(&mut sketch, frame);
         self.draw_splash(&mut sketch, frame);
         self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
@@ -943,7 +945,6 @@ impl Scene {
             world.draw_tale_lights(&mut shine, self.less_glitch);
         }
         self.draw_seven(&mut sketch, &mut shine, frame);
-        self.draw_letters(&mut sketch, frame);
         if self.editor_camera().is_none() {
             self.draw_links(&mut sketch);
             self.draw_preview(&mut sketch);

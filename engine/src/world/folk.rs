@@ -773,7 +773,8 @@ impl GameWorld {
     /// Заговорить с жителем. `None` — он только что ответил, и ответ ещё читают.
     pub fn talk_to(&mut self, npc: usize) -> Option<Reply> {
         let me = self.uid;
-        let waits = self.villagers[npc].is_read(me) && !self.brings(npc);
+        let brings = self.brings(npc) || self.mail_to() == Some(npc);
+        let waits = self.villagers[npc].is_read(me) && !brings;
         self.hear(Sound::CatMeow, -10.0, 1.1..=1.35);
         if waits {
             return None;

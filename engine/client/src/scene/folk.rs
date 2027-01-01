@@ -8,7 +8,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     cat::{self, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
-    hero,
+    hero, letters,
     math::Vec2,
     shadow, worker,
     world::{Citizen, Mark, Speech, Villager, Walker},
@@ -111,11 +111,30 @@ impl Scene {
             if named == Some(npc) {
                 draw_name(sketch, &self.villager_name(npc));
             }
-            if self.show.speech(npc, body).is_none() && self.shows_marks() {
+            let is_marked = self.shows_marks() && world.mail_to() != Some(npc);
+            if is_marked && self.show.speech(npc, body).is_none() {
                 draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Голубой конверт над тем, кому несут письмо с почты Снега. Он стоит вместо метки о задании, и видно его и ночью.
+    pub(super) fn draw_addressee(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some(to) = self.world.mail_to() else {
+            return;
+        };
+        let is_named = self.world.named_villager() == Some(to);
+        let mut villagers = self.villagers();
+        let found = villagers.find(|(npc, Villager { body, .. })| {
+            *npc == to
+                && REACH.moved(body.at).intersects(frame)
+                && self.show.speech(to, body).is_none()
+        });
+        if let Some((_, Villager { body, .. })) = found {
+            sketch.move_to(body.at);
+            letters::mail(sketch, above(is_named).into(), body.breath);
+        }
     }
 
     /// Котик, а вместо заколдованного — зверь. Под конец чар рисунок мигает котиком, а тень под ним остаётся
@@ -191,7 +210,13 @@ impl Scene {
         if self.target()?.deed == mur_glitch_core::world::Deed::Neighbour {
             return Some(words::talk(mur_glitch_core::yard::NAME));
         }
-        Some(words::talk(self.world.npc_name(self.companion()?)))
+        let npc = self.companion()?;
+        let name = self.world.npc_name(npc);
+        Some(if self.world.mail_to() == Some(npc) {
+            words::give_letter(name)
+        } else {
+            words::talk(name)
+        })
     }
 }
 

@@ -23,6 +23,7 @@ use crate::{
     beams::RED,
     catalog::{balance::COAL_BURN, Item},
     echo::song::{Promise, Shape},
+    letters::Envelope,
     math::Vec2,
     paws::covers,
     words::capital,
@@ -406,7 +407,7 @@ impl GameWorld {
             done,
             detail,
         );
-        step.card.letter = true;
+        step.card.letter = Some(Envelope::Lore);
         Some(step)
     }
 

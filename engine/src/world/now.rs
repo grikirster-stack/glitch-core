@@ -16,6 +16,7 @@ mod errand;
 mod farm;
 mod guide;
 mod light;
+mod mail;
 mod make;
 mod ore;
 mod signal;
@@ -34,6 +35,7 @@ use crate::{
     catalog::{Item, Machine as Kind},
     drops::MAGNET,
     inventory::Stack,
+    letters::Envelope,
     math::Vec2,
     sort,
     worldgen::{walled, Cell},
@@ -81,7 +83,7 @@ pub struct Card {
     /// [`Item::NONE`] — у дела нет своего рисунка.
     pub icon: Item,
     /// Вместо рисунка вещи — конверт: карточка ведёт к письму.
-    pub letter: bool,
+    pub letter: Option<Envelope>,
     /// Куда идти, точка мира. `None` — никуда.
     pub at: Option<Vec2>,
     /// Рецепт этой вещи открывает нажатие на карточку.
@@ -119,7 +121,7 @@ impl Card {
             have: 0,
             need: 1,
             icon,
-            letter: false,
+            letter: None,
             at,
             make: None,
             paw: None,
@@ -210,7 +212,11 @@ impl GameWorld {
         }
         let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
-            None => match self.daily_step().or_else(|| self.voyage_card()) {
+            None => match self
+                .daily_step()
+                .or_else(|| self.mail_card())
+                .or_else(|| self.voyage_card())
+            {
                 Some(card) => Card {
                     detail: self.way_detail(&card),
                     ..card
@@ -293,7 +299,7 @@ impl GameWorld {
         let card = Card {
             make,
             paw: self.story_paw(way),
-            letter: picture == Some(Picture::Letter),
+            letter: (picture == Some(Picture::Letter)).then_some(Envelope::Lore),
             ..Card::new(task.text, icon, at).titled(&title)
         };
         let (have, need) = (task.have.max(0) as u32, task.need.max(0) as u32);

@@ -161,7 +161,7 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
     };
     let at = at.unwrap_or(Vec2::new(-1.0, -1.0));
     // Конверт в игре — свой номер картинки (`HUD.ICON_LETTER`).
-    let icon = if letter { -2 } else { i64::from(icon.0) };
+    let icon = if letter.is_some() { -2 } else { i64::from(icon.0) };
     vec![
         Variant::String(text),
         have.into(),
