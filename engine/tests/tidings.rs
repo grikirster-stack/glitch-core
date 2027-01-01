@@ -9,7 +9,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        GameWorld, Player, Tiding, NPCS, STEP,
+        GameWorld, Memo, Player, StoryStep, Tiding, NPCS, STEP,
     },
 };
 
@@ -105,12 +105,16 @@ fn tomorrow_every_villager_speaks_of_the_grove_once() {
     );
     world.clock.day += 1;
     let mut world = reopen(&world);
+    world.take_memos();
     let said = walk_around(&mut world);
     assert_eq!(
         about(&said, Tiding::Grove, &name),
         lines(Tiding::Grove, &name),
         "{said:?}"
     );
+    let steps = world.take_memos().into_iter();
+    let heard = steps.filter(|&memo| memo == Memo::Story(StoryStep::TownNews));
+    assert_eq!(heard.count(), 1, "«Запись прогона» помнит и это");
     for _ in 0..2 {
         world.clock.day += 1;
         world = reopen(&world);

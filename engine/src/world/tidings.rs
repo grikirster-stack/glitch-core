@@ -5,7 +5,7 @@
 //! Дел тут не поручают: что дальше, говорит карточка. И не спрашивают, кто это сделал: имени, которое дал друг, рады так же.
 //! На Godot жители об этом молчат, и сверки с ним включают [`GameWorld::bell_only`].
 
-use super::{folk::Villager, quests::NPCS, GameWorld};
+use super::{folk::Villager, quests::NPCS, GameWorld, Memo, StoryStep};
 use crate::{echo::song::title, sound::Sound};
 use alloc::string::String;
 
@@ -167,7 +167,8 @@ impl GameWorld {
         let at = villagers[npc].body.at;
         let is_quiet = villagers.iter().all(|other| other.body.speech.is_none());
         let is_calm = self.is_peaceful() && !self.is_listening() && !self.is_foe_by(at);
-        let is_beside = self.cat_beside(at).distance_to(at) < BESIDE;
+        let who = self.cat_near(at, |_| true).unwrap_or(0);
+        let is_beside = self.cat(who).position.distance_to(at) < BESIDE;
         if !villagers[npc].is_silent() || !is_quiet || !is_calm || !is_beside {
             return;
         }
@@ -180,6 +181,9 @@ impl GameWorld {
         if let Some(words) = words {
             villagers[npc].say(words);
             self.hear_from(at, Sound::CatMeow, -12.0, 1.1..=1.35);
+            if told == 0 {
+                self.as_cat(who, |world| world.jot(Memo::Story(StoryStep::TownNews)));
+            }
         }
     }
 }
