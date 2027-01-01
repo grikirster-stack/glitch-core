@@ -141,7 +141,7 @@ fn three_voices_make_a_word_and_all_the_worlds_hear_it() {
     assert_eq!(lake.hint(), "[E] — поймать ещё один голос · «Ля-…»");
     lake.catch(2);
     lake.catch(0);
-    assert_eq!(lake.hint(), "«Ля-ми-лу»!", "слово ещё поют");
+    assert_eq!(lake.hint(), "Слушай: «Ля-ми-лу»!", "слово ещё поют");
     lake.press(RING);
     assert!(lake.world.lumin().is_none(), "второй раз лапка нажала зря");
     lake.live(2.5);

@@ -24,7 +24,7 @@ use crate::{
         chant::Chant,
         choir::{self, Pick},
         glint::{Glint, Hunt, FAR},
-        lumin::{Circle, Lumin},
+        lumin::{words as feast, Circle, Lumin},
         song::{compose, grove_title, pitch, title, voice, Shape, Song, EXTRA, SCALE},
         tone,
     },
@@ -707,7 +707,8 @@ impl GameWorld {
     /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом, о
     /// перекличке у ядра — её цветом. `None` — они не о голосах котёнка и семёрки.
     pub fn paw_ink(&self, words: &str) -> Option<Rgba> {
-        if let Some(ink) = seven::ink(words).or_else(|| newyear::ink(words)) {
+        let ink = seven::ink(words).or_else(|| newyear::ink(words));
+        if let Some(ink) = ink.or_else(|| feast::ink(words)) {
             return Some(ink);
         }
         let song = &self.echo.song;
@@ -722,8 +723,7 @@ impl GameWorld {
             CALLS, EMPTY, CHOOSE, TAKEN, TAKE_PETAL, NEED_FISH, NEED_WORK,
         ];
         let is_ours = lines.contains(&words)
-            || STARTS.iter().any(|start| words.starts_with(start))
-            || lumin::is_ours(words);
+            || STARTS.iter().any(|start| words.starts_with(start));
         is_ours.then_some(LIGHT)
     }
 

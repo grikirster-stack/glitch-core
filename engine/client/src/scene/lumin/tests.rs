@@ -1,16 +1,18 @@
 //! Луминара глазами игрока: что написано на плашке и в облачке, куда жмёт палец и что видно на экране.
-use crate::{scene::Trip, screen::Device, worlds, Action};
+use super::spoken;
+use crate::{scene::Trip, screen::Device, tr::Lang, worlds, Action, Button};
 use mur_glitch_core::{
     afar::Name,
     catalog::balance::DUSK_START,
+    cradle::words::password,
     echo::{
-        lumin::VOICES,
+        lumin::{words, VOICES},
         song::{Shape, SCALE},
     },
     inventory::Stack,
     math::Vec2,
     terrain::Biome,
-    world::{GameWorld, KnockStage},
+    world::{GameWorld, Heading, KnockStage},
 };
 
 /// Куда показывают от ладони: на саму лапу и на хор над ней.
@@ -70,6 +72,164 @@ fn wait_for(trip: &mut Trip, step: u8) {
         }
     }
     panic!("голос {step} не вышел вперёд");
+}
+
+fn plate(trip: &mut Trip) -> (String, bool) {
+    let (lines, is_button) = trip.scene().plate_words().expect("котик у лапы");
+    (lines.join(" "), is_button)
+}
+
+/// Нажать на плашку: клавишей, пальцем или кнопкой геймпада.
+fn act(trip: &mut Trip, device: Device) {
+    match device {
+        Device::Keys => trip.press(Action::Use),
+        Device::Touch => {
+            let ([x, y, w, h], _) = trip.scene().plate().unwrap();
+            for is_down in [true, false] {
+                trip.app.pointer(0, x + w / 2, y + h - 2, is_down);
+                trip.live(0.05);
+            }
+        }
+        Device::Gamepad => trip.push(Button::X),
+    }
+    trip.live(0.05);
+}
+
+fn touch(trip: &mut Trip, at: Vec2) {
+    let (left, top) = trip.scene().corner();
+    for is_down in [true, false] {
+        trip.app
+            .pointer(0, at.x() as i32 - left, at.y() as i32 - top, is_down);
+        trip.live(0.05);
+    }
+}
+
+/// Одной кнопкой: плашка ведёт от первого голоса до песни, чем бы ни играли.
+#[test]
+fn one_button_sings_a_word_to_all_the_worlds() {
+    for device in [Device::Keys, Device::Touch, Device::Gamepad] {
+        let mut trip = by_the_choir(&format!("lumin-plate-{device:?}"), device);
+        assert_eq!(
+            plate(&mut trip),
+            ("E - сказать хору одно слово".into(), true)
+        );
+        act(&mut trip, device);
+        trip.live(1.);
+        assert_eq!(plate(&mut trip).0, "E - поймать голос, который поёт");
+        for (step, words) in [
+            (5, "E - поймать ещё один голос · «Ля-…»"),
+            (2, "E - поймать ещё один голос · «Ля-ми-…»"),
+            (0, "Слушай: «Ля-ми-лу»!"),
+        ] {
+            wait_for(&mut trip, step);
+            act(&mut trip, device);
+            assert_eq!(plate(&mut trip).0, words, "{device:?}");
+            trip.live(0.4);
+        }
+        assert!(!plate(&mut trip).1, "пока слово поют, нажимать нечего");
+        trip.live(2.4);
+        assert_eq!(plate(&mut trip).0, "E - спеть «Ля-ми-лу» на все миры", "{device:?}");
+        act(&mut trip, device);
+        assert!(trip.scene().world.lumin().is_some(), "{device:?}");
+        assert_eq!(plate(&mut trip), ("Тс-с… слушай!".into(), false));
+        trip.live(18.);
+        let word = Name::new([5, 2, 0]).unwrap();
+        assert!(trip.said(&words::heard(word)), "{device:?}");
+    }
+}
+
+/// Палец ловит голову там, где её видно, а слово для одной лапы шепчут самой лапе.
+#[test]
+fn a_finger_catches_heads_and_whispers_to_the_paw() {
+    let mut trip = by_the_choir("lumin-finger", Device::Touch);
+    let palm = paw(&mut trip, PALM);
+    touch(&mut trip, palm);
+    trip.live(1.);
+    for count in 1..=3 {
+        // Голова, которая сейчас не впереди.
+        let shore = paw(&mut trip, (0., 0.));
+        let circle = trip.scene().world.circle().unwrap().clone();
+        let front = circle.front();
+        let spots = (-80..=80).map(|x| Vec2::new(f64::from(x), -60.));
+        let mut side = spots.filter(|&at| circle.pick(at, false).is_some_and(|k| Some(k) != front));
+        let at = side.next().expect("сбоку кто-то есть");
+        let step = circle.pick(at, false).unwrap();
+        touch(&mut trip, shore + at);
+        let notes = trip.scene().world.circle().unwrap().notes();
+        assert_eq!((notes.len(), notes.last()), (count, Some(&SCALE[usize::from(step)])));
+        trip.live(0.5);
+    }
+    trip.live(2.2);
+    assert!(plate(&mut trip).0.starts_with("E - спеть «"), "палец был на хоре");
+    touch(&mut trip, palm);
+    assert!(trip.scene().world.lumin().is_none());
+    let secret = trip.scene().world.echo.song.said.secret;
+    assert!(trip.said(&words::secret(secret.expect("слово у лапы"))));
+}
+
+/// Слова хора читают вслух, а слоги поют на языке игрока.
+#[test]
+fn the_choir_speaks_every_language() {
+    let word = Name::new([4, 6, 0]).unwrap();
+    let name = word.title();
+    let keepsakes = (0..7).map(|step| words::heard(Name::new([4, 6, step]).unwrap()));
+    let plain = [
+        words::SAY_IT,
+        words::WHOM,
+        words::CALLED,
+        words::MINE,
+        words::OPENS,
+        words::TAIL,
+        words::WAITS,
+        words::CATCH,
+        words::LISTEN,
+        "Луминара",
+        "Скажи хору одно слово",
+        "Семь голосов у озера ждут одного слова: повторят — и услышат все миры",
+        "Позови друга со звезды",
+        Heading::Luminara.words(),
+    ];
+    let mut lines: Vec<String> = plain.map(String::from).into();
+    lines.extend(keepsakes);
+    lines.extend([words::friend(word, true), words::friend(word, false)]);
+    lines.extend([words::twin(word), words::secret(word), words::invites("Mia")]);
+    lines.extend([words::sing(&name), words::whisper(&name), words::catch_more("Мур-ви")]);
+    lines.extend([0, 1].map(|turn| password(&name, turn)));
+    lines.push(words::hear(&name));
+    lines.push(format!(
+        "Вечером спой с хором его имя — «{name}». Он услышит и утром позвонит!"
+    ));
+    let is_russian = |line: &str| line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+    let mut left = Vec::new();
+    for code in ["en", "es", "pt", "id", "tr"] {
+        let lang = Lang::from_code(code);
+        for line in &lines {
+            let shown = lang.shown(line).into_owned();
+            if is_russian(&shown) {
+                left.push(format!("{code}: {line} → {shown}"));
+            }
+        }
+        for line in ["Мур…", "Мур-ви…", "Мур-ви-лу!", "…Мур-ви-лу…", "Лу-ми-на-ра!"] {
+            let shown = spoken(lang, line);
+            if is_russian(&shown) {
+                left.push(format!("{code}: {line} → {shown}"));
+            }
+        }
+    }
+    assert!(left.is_empty(), "{}", left.join("\n"));
+    assert_eq!(spoken(Lang::from_code("en"), "…Ля-ми-лу…"), "…La-mi-lu…");
+}
+
+#[test]
+fn the_choir_is_read_aloud() {
+    let mut trip = by_the_choir("lumin-aloud", Device::Keys);
+    trip.read_aloud();
+    trip.live(8.);
+    trip.press(Action::Use);
+    trip.live(1.);
+    let heard: Vec<String> = trip.listen().into_iter().map(|speech| speech.text).collect();
+    let says = |words: &str| heard.iter().any(|line| line.contains(words));
+    assert!(says("Скажи одно слово"), "{heard:?}");
 }
 
 /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test lumin_frames -- --ignored`.

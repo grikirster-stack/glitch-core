@@ -6,7 +6,7 @@
 use super::*;
 use crate::{
     afar::{Name, SYLLABLES},
-    echo::lumin::{Beat, Circle, Cry, Lumin, Plea, Reply, Turn, LUMINARA},
+    echo::lumin::{words, Beat, Circle, Cry, Lumin, Plea, Reply, Turn, LUMINARA},
     light::Light,
     seven::BELL_DO,
     sound::mixer::HEARING,
@@ -29,18 +29,6 @@ const GLOW: Light = Light {
 };
 /// Голоса хора: одни поют выше, другие ниже.
 const TIMBRE: [f64; 7] = [1.0, 2.0, 1.0, 0.5, 1.0, 2.0, 1.0];
-
-const OPENS: &str = "Хор зовёт: скажи одно слово, а мы повторим его на все миры! Поймай три голоса — жми, когда поёт тот, что нравится.";
-const TAIL: &str = "Кто-то повторил последним, тихо-тихо, из темноты. Кто бы это?";
-const STARTS_WITH: [&str; 2] = ["Луминара! ", "Тс-с… Слово «"];
-const HAS: [&str; 3] = ["зовёт всех на Луминару!", "услышал своё имя", "это же имя двойника"];
-
-/// Слова праздника светятся, как и остальные слова у озера.
-pub(super) fn is_ours(words: &str) -> bool {
-    [OPENS, TAIL].contains(&words)
-        || STARTS_WITH.iter().any(|start| words.starts_with(start))
-        || HAS.iter().any(|part| words.contains(part))
-}
 
 /// Показали на саму лапу, а не на хор над ней.
 fn is_palm(spot: Vec2) -> bool {
@@ -89,11 +77,11 @@ impl GameWorld {
         let Some(show) = self.lumin() else {
             let (plea, age, left) = self.circle()?.plea()?;
             let top = self.echo.shore?.at().offset(SAYS.0, SAYS.1);
-            let words = match plea {
-                Plea::Word => "Скажи одно слово, а мы повторим!",
-                Plea::Whom => "Всем или только лапе?",
+            let line = match plea {
+                Plea::Word => words::SAY_IT,
+                Plea::Whom => words::WHOM,
             };
-            return say(top, words.into(), age, left);
+            return say(top, line.into(), age, left);
         };
         let (cry, age, left) = show.cry()?;
         let top = show.at.offset(SAYS.0, SAYS.1);
@@ -110,8 +98,8 @@ impl GameWorld {
                 (top, sung(&notes[..count], LUMINARA.len()))
             }
             Cry::Reply => match show.reply {
-                Reply::Friend => (top, "Это меня зовут!".into()),
-                Reply::Twin => (aside, "Это же я!".into()),
+                Reply::Friend => (top, words::CALLED.into()),
+                Reply::Twin => (aside, words::MINE.into()),
                 Reply::Echo(true) => (aside, format!("{word}!")),
                 Reply::Echo(false) => (aside, format!("…{word}…")),
             },
@@ -162,7 +150,7 @@ impl GameWorld {
         self.singer.circle = Some(Circle::default());
         self.overhear(shore.at(), Sound::CatMeow, -8.0, pitch(SCALE[0]));
         if self.echo.song.said.word.is_none() {
-            self.recite(OPENS);
+            self.recite(words::OPENS);
         }
     }
 
@@ -192,28 +180,28 @@ impl GameWorld {
     /// Что сделает E у лапы, пока хор ждёт. `None` — у лапы всё как обычно.
     pub(super) fn circle_hint(&self, at: Vec2) -> Option<String> {
         if self.echo.lumin.is_some() {
-            return Some("Тс-с… слушай!".into());
+            return Some(words::LISTEN.into());
         } else if !self.choir_waits() {
             return None;
         }
         let Some(circle) = &self.singer.circle else {
             let listens = self.pick_voice(at).is_some();
-            return (!listens).then(|| "[E] — сказать хору одно слово".into());
+            return (!listens).then(|| words::WAITS.into());
         };
         let name = title(&circle.notes());
         Some(if circle.asks().is_some() {
             let spot = at - self.echo.shore.map(Shore::at).unwrap_or_default();
             if is_palm(spot) {
-                format!("[E] — шепнуть «{name}» только лапе")
+                words::whisper(&name)
             } else {
-                format!("[E] — спеть «{name}» на все миры")
+                words::sing(&name)
             }
         } else if circle.word().is_some() {
-            format!("«{name}»!")
+            words::hear(&name)
         } else if name.is_empty() {
-            "[E] — поймать голос, который поёт".into()
+            words::CATCH.into()
         } else {
-            format!("[E] — поймать ещё один голос · «{name}-…»")
+            words::catch_more(&name)
         })
     }
 
@@ -223,10 +211,7 @@ impl GameWorld {
         self.singer.circle = None;
         self.echo.song.said.secret = Some(word);
         self.jot(Memo::Story(StoryStep::Whisper));
-        self.recite(format!(
-            "Тс-с… Слово «{}» знаете теперь только ты и лапа. Она его никому не скажет!",
-            word.title()
-        ));
+        self.recite(words::secret(word));
         let notes = word.notes().into_iter().enumerate();
         let score = notes.map(|(i, note)| Hit {
             at: 0.5 + 0.5 * i as f64,
@@ -265,9 +250,7 @@ impl GameWorld {
         });
         self.shine_shore(Some(at));
         let nick = self.shown_nick();
-        self.recite_friends(&format!(
-            "{nick} зовёт всех на Луминару! Слышишь? Это поёт озеро."
-        ));
+        self.recite_friends(&words::invites(&nick));
     }
 
     pub(in crate::world) fn step_lumin(&mut self) {
@@ -330,10 +313,7 @@ impl GameWorld {
             }
             Beat::Told => {
                 self.jot_all(Memo::Story(StoryStep::Luminara));
-                let (word, what) = (show.word.title(), show.word.keepsake().name());
-                self.recite_all(&format!(
-                    "Луминара! «{word}» слышали все миры. Смотри, что горит в небе: {what}!"
-                ));
+                self.recite_all(&words::heard(show.word));
             }
             Beat::Answer => self.answer_lumin(show),
             Beat::Leave => {}
@@ -342,24 +322,17 @@ impl GameWorld {
 
     /// Все уже спели, и отзывается ещё один.
     fn answer_lumin(&mut self, show: &Lumin) {
-        let name = show.word.title();
         let notes = show.word.notes();
         match show.reply {
             Reply::Friend => {
                 let today = self.clock.day;
                 self.echo.song.said.has_called = true;
                 let calls = self.has_horn() && self.afar.invite(show.word, today + 1);
-                self.recite_all(&if calls {
-                    format!("«{name}» услышал своё имя: «Это меня зовут? Утром позвоню!»")
-                } else {
-                    format!("«{name}» услышал своё имя и мигает тебе с неба!")
-                });
+                self.recite_all(&words::friend(show.word, calls));
             }
-            Reply::Twin => self.recite_all(&format!(
-                "«{name}» — это же имя двойника! Поёт всё небо, а он слушает и не прячется."
-            )),
+            Reply::Twin => self.recite_all(&words::twin(show.word)),
             // Кто повторяет, ещё загадка: о ней говорят один раз.
-            Reply::Echo(false) if self.echo.song.said.seen() == 1 => self.recite_all(TAIL),
+            Reply::Echo(false) if self.echo.song.said.seen() == 1 => self.recite_all(words::TAIL),
             Reply::Echo(_) => {}
         }
         let (volume, timbre) = match show.reply {

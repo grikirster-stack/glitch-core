@@ -8,6 +8,7 @@
 
 mod art;
 mod picture;
+pub mod words;
 
 use super::song::SCALE;
 use crate::{
