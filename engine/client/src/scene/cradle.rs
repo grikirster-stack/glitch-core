@@ -97,16 +97,31 @@ impl Scene {
                         folk::draw_name(sketch, &name);
                     }
                 }
-                _ => art::draw_kitten(sketch, show),
+                _ => {
+                    // Котёнок подпевает музыке.
+                    let sings = self.music.voice().1 > 0.5;
+                    let speaks = show.speaks || sings && !is_calm;
+                    art::draw_kitten(sketch, Figure { speaks, ..show });
+                }
             }
         }
         self.draw_settlers(sketch, cradle, frame);
         let bed = world.host_place(Host::Flower);
         if AROUND.moved(bed).intersects(frame) {
             sketch.move_to(bed);
-            art::draw_flower(sketch, world.echo.song.gift, cradle.sings());
+            art::draw_flower(sketch, world.echo.song.gift, self.cradle_sings(cradle));
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Каким голосом поёт поляна, а молчит она — каким поёт музыка.
+    fn cradle_sings(&self, cradle: &Cradle) -> (u8, f64) {
+        let own = cradle.sings();
+        if own.1 > 0. {
+            own
+        } else {
+            self.music.voice()
+        }
     }
 
     /// Позывной того из семёрки, кто тут стоит.

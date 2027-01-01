@@ -9,8 +9,8 @@ use super::Scene;
 use mur_glitch_core::{
     body::center,
     canvas::{Canvas, Rect},
-    cradle::art::draw_ring,
-    echo::horizon::Lit,
+    cradle::art::draw_note,
+    echo::{horizon::Lit, song::step_of},
     math::Vec2,
     sound::{
         mixer::HEARING,
@@ -19,7 +19,7 @@ use mur_glitch_core::{
     },
     world::{
         tune::{Choir, Sung},
-        CubeRing, GameWorld, CUBE_RING,
+        GameWorld, Host, CUBE_RING,
     },
 };
 use std::collections::VecDeque;
@@ -32,6 +32,8 @@ const NEWS: f64 = 5.;
 const AFTER: f64 = 35.;
 /// В новом мире музыка живёт: звучит она скорее и чаще.
 const CRADLE: (f64, f64) = (9., 50.);
+/// Огонёк того из семёрки, кто стоит на поляне, — на столько точек выше его лапок.
+const CROWN: f64 = -38.;
 /// Как часто смотрим, не прибавилось ли имён.
 const LOOK: f64 = 0.5;
 /// За столько секунд гаснет место на горизонте, чьё имя спели, и тает его нотка.
@@ -69,8 +71,8 @@ pub(super) struct Music {
     orders: Vec<Order>,
     /// Чьи места на горизонте светятся и насколько: последние слоги по порядку.
     glow: Vec<Lit>,
-    /// Круги от имён на островках нового мира.
-    rings: Vec<CubeRing>,
+    /// Круги в новом мире: где они, каким голосом поют и сколько секунд расходятся.
+    rings: Vec<(Vec2, u8, f64)>,
 }
 
 impl Music {
@@ -92,6 +94,12 @@ impl Music {
     /// Музыку включили: песня скоро зазвучит, и понятно, какая она.
     pub fn greet(&mut self) {
         self.wait = self.wait.min(NEWS);
+    }
+
+    /// Каким голосом сейчас поют в новом мире и насколько громко: от единицы до нуля.
+    pub fn voice(&self) -> (u8, f64) {
+        let last = self.rings.last();
+        last.map_or((0, 0.), |&(_, voice, age)| (voice, 1. - age / CUBE_RING))
     }
 
     /// Кого за озером поют: последние слоги и насколько каждый ещё звучит.
@@ -148,8 +156,8 @@ impl Scene {
         let music = &mut self.music;
         music.glow.iter_mut().for_each(|lit| lit.left -= dt / GLOWS);
         music.glow.retain(|lit| lit.left > 0.);
-        music.rings.iter_mut().for_each(|ring| ring.age += dt);
-        music.rings.retain(|ring| ring.age < CUBE_RING);
+        music.rings.iter_mut().for_each(|(.., age)| *age += dt);
+        music.rings.retain(|&(.., age)| age < CUBE_RING);
         if !is_on || !self.can_sing() {
             self.music.hush();
         } else if self.music.song.is_some() {
@@ -244,7 +252,8 @@ impl Scene {
         }
     }
 
-    /// Кого поют, тот отзывается: место на горизонте светится, колокольчик качается, от кубика расходится круг.
+    /// Кого поют, тот отзывается: место на горизонте светится, колокольчик качается, а в новом мире круги расходятся от кубика
+    /// на островке и от того из семёрки, кто поёт этим голосом.
     fn answer_song(&mut self, who: Sung, syllable: usize, voice: u8) {
         match who {
             Sung::Far(shape) => self.music.glow.push(Lit {
@@ -255,23 +264,23 @@ impl Scene {
             Sung::Star(bell) => self.sights.street.chimes.strike(bell, voice),
             Sung::Isle(isle) => {
                 let isle = self.world.land.isles.get(isle);
-                let cell = isle.map(|isle| isle.slots()[syllable]);
-                let ring = |cell| CubeRing {
-                    cell,
-                    color: voice,
-                    age: 0.,
-                };
-                self.music.rings.extend(cell.map(ring));
+                let cube = isle.map(|isle| isle.slots()[syllable]);
+                let cube = cube.map(|cell| center((cell.x, cell.y)));
+                let seat = step_of(voice).map(|step| {
+                    let host = self.world.host_place(Host::Seat(step as u8));
+                    host.offset(0., CROWN)
+                });
+                let places = cube.into_iter().chain(seat);
+                self.music.rings.extend(places.map(|at| (at, voice, 0.)));
             }
         }
     }
 
-    /// Круги от кубиков островка, чьё имя поют.
+    /// Круги от тех, кого поют в новом мире.
     pub(super) fn draw_sung(&self, sketch: &mut Canvas, frame: Rect) {
-        for ring in &self.music.rings {
-            let at = center((ring.cell.x, ring.cell.y));
+        for &(at, voice, age) in &self.music.rings {
             if frame.grow(40.).contains(at.x, at.y) {
-                draw_ring(sketch, ring);
+                draw_note(sketch, at, voice, age);
             }
         }
     }

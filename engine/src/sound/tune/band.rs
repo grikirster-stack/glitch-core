@@ -39,7 +39,12 @@ struct Timbre {
 const fn timbre(voice: Voice) -> Timbre {
     match voice {
         Voice::Bell => Timbre {
-            waves: &[(1.0, 1.0, 2.2), (2.0, 0.24, 4.0), (3.01, 0.09, 9.0)],
+            waves: &[
+                (1.0, 1.0, 2.2),
+                (2.0, 0.3, 3.8),
+                (3.01, 0.14, 7.0),
+                (4.1, 0.05, 12.0),
+            ],
             rise: 0.003,
             fall: 0.3,
         },

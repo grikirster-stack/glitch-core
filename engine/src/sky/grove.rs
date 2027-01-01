@@ -22,10 +22,13 @@ const RIGHT: f32 = 0.72;
 const SHINE: Rgba = Rgba::rgb(1., 0.97, 0.83);
 const SPARK: Rgba = Rgba::rgb(1., 0.96, 0.65);
 /// Нотка, контур вокруг неё, на сколько точек она взлетает и насколько каждая вторая — в стороне.
-const NOTE: [&str; 6] = ["..#..", "..##.", "..#.#", "..#..", "###..", "###.."];
+const NOTE: [&str; 9] = [
+    "...##..", "...###.", "...#.##", "...#..#", "...#...", "...#...", "####...", "####...",
+    ".##....",
+];
 const INK: Rgba = Rgba::opaque(0x3e3157);
 const RISE: f32 = 16.;
-const ASIDE: i32 = 5;
+const ASIDE: i32 = 6;
 
 pub struct Grove {
     /// Имена, с которыми она нарисована.
@@ -136,7 +139,7 @@ impl Grove {
                     over(&mut pixels[(y * width + x) as usize], ink, share);
                 }
             };
-            draw_note((x + aside - 2, y), color, (2. * left).min(1.), &mut dot);
+            draw_note((x + aside - 3, y), color, (2. * left).min(1.), &mut dot);
         }
     }
 
@@ -168,7 +171,7 @@ fn draw_note(
     };
     let light = color.lerp(SPARK, 0.45);
     for y in -1..=NOTE.len() as i32 {
-        for x in -1..=5 {
+        for x in -1..=NOTE[0].len() as i32 {
             if is_drawn(x, y) {
                 dot(left + x, top + y, light, share);
             } else if is_drawn(x - 1, y)

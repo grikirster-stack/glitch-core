@@ -188,9 +188,17 @@ fn the_isles_of_the_new_world_answer_with_rings() {
     hear(scene, 3.);
     let rings = &scene.music.rings;
     assert!(!rings.is_empty());
+    // От кубика на островке — и от того из семёрки, чей это голос.
     let isles = &scene.world.land.isles;
-    let is_slot = |ring: &CubeRing| isles.iter().any(|isle| isle.slots().contains(&ring.cell));
-    assert!(rings.iter().all(is_slot));
+    let (cube, voice, _) = rings[rings.len() - 2];
+    let (x, y) = cell_of(cube);
+    assert!(isles
+        .iter()
+        .any(|isle| isle.slots().contains(&Cell { x, y })));
+    let seat = SCALE.iter().position(|&own| own == voice).unwrap();
+    let host = scene.world.host_place(Host::Seat(seat as u8));
+    assert_eq!(rings[rings.len() - 1].0, host.offset(0., CROWN));
+    assert_eq!(scene.music.voice().0, voice);
     let mut sketch = Canvas::default();
     scene.draw_sung(&mut sketch, Rect::new(-1e5, -1e5, 2e5, 2e5));
     assert!(!sketch.list.is_empty());
