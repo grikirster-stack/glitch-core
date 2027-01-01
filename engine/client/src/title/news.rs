@@ -30,6 +30,7 @@ const PINK: u32 = 0xff8fa8;
 const GREEN: u32 = 0x8fd66a;
 const HOUSE: [u8; 7] = [0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x6c, 0x6c];
 const DOOR: [u8; 7] = [0x7c, 0x44, 0x44, 0x4c, 0x44, 0x44, 0xfe];
+const WINDOW: [u8; 7] = [0xfe, 0x92, 0x92, 0xfe, 0x92, 0x92, 0xfe];
 
 /// Новинка: картинка, имя и что с ней делать.
 struct News {
@@ -44,7 +45,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 24] = [
+const NEWS: [News; 25] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -159,6 +160,11 @@ const NEWS: [News; 24] = [
         Sign(NOTES, GOLD),
         "Имена стали музыкой",
         "Имена, которые ты даёшь, теперь поют. Семь имён — целая песня!",
+    ),
+    news(
+        Sign(WINDOW, GOLD),
+        "В новом мире бывает вечер",
+        "Построй дачу и попроси цветок спеть: в окошках загорится свет.",
     ),
     news(
         Sign(SHEET, LEAF),

@@ -10,7 +10,11 @@ use crate::{
 impl Scene {
     pub(super) fn day_label(&self) -> String {
         let clock = &self.world.clock;
-        let hour = words::hour(clock);
+        let hour = if self.world.is_cradle() {
+            words::cradle_hour(clock)
+        } else {
+            words::hour(clock)
+        };
         let lang = self.lang;
         if lang != Default::default() {
             let hour = lang.text(hour);
@@ -19,7 +23,7 @@ impl Scene {
             let day = clock.day.to_string();
             return match clock.pace {
                 Pace::Story => lang.fill("Глава {n} - {hour}", &[("n", &number), ("hour", hour)]),
-                Pace::Game if words::hour(clock) == "день" => {
+                Pace::Game if hour == lang.text("день") => {
                     lang.text("День %d").replace("%d", &day)
                 }
                 Pace::Game => lang.fill("День {day} - {hour}", &[("day", &day), ("hour", hour)]),

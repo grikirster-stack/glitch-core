@@ -26,7 +26,7 @@ pub(super) fn with_friends(player: Player, count: usize) -> GameWorld {
 }
 
 /// Подождать, пока не слетит следующий друг.
-fn await_friend(world: &mut GameWorld) -> Home {
+pub(super) fn await_friend(world: &mut GameWorld) -> Home {
     let known = world.cradle.as_ref().unwrap().homes().len();
     for _ in 0..3600 {
         world.play(Input::default());
@@ -38,7 +38,7 @@ fn await_friend(world: &mut GameWorld) -> Home {
 }
 
 /// Встать на траву у дачи, на столько клеток от двери.
-fn stand_by(world: &mut GameWorld, home: &Home, away: i32) {
+pub(super) fn stand_by(world: &mut GameWorld, home: &Home, away: i32) {
     let Cell { x, y } = home.seat();
     let side = if x < home.cell.x { -1 } else { 1 };
     let at = center((x + side * away, y));

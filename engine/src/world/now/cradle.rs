@@ -1,11 +1,12 @@
 //! Карточка в новом мире котёнка (docs/adr/0039-answer-me.md, глава 5): взять гостинцы, поздороваться с семёркой, дать
-//! имена местам, построить дачу другу со звезды. Дальше котик сам решает, что строить, и карточка молчит.
+//! имена местам, построить дачу другу со звезды и позвать вечер. Дальше котик сам решает, что строить, и карточка молчит.
 
 use super::{middle, Card};
 use crate::{
     catalog::{Item, Tile},
     cradle::{toy, voice, words::namesake},
     echo::song::{step_of, SCALE},
+    math::Vec2,
     world::{GameWorld, Host},
     worldgen::Cell,
 };
@@ -14,6 +15,10 @@ use alloc::{format, vec::Vec};
 pub(super) const TITLE: &str = "Новый мир";
 const DRAWING: &str = "Дай имя рисунку котёнка";
 const HOUSE: &str = "Построй другу дачу";
+const EVENING: &str = "Попроси цветок спеть на ночь";
+const WINDOW: &str = "Загляни к соседу на огонёк";
+/// Столько секунд друг радуется новой даче, и к цветку ещё не зовут.
+const JOY: f64 = 8.0;
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
 const BESIDE: f64 = 240.0;
 
@@ -28,7 +33,7 @@ impl GameWorld {
         self.cradle_todo()
     }
 
-    /// Что тут ещё не сделано. `None` — у всего есть имя, и никто не ждёт домика.
+    /// Что тут ещё не сделано. `None` — у всего есть имя, никто не ждёт домика, и вечер тут уже бывал.
     pub(super) fn cradle_todo(&self) -> Option<Card> {
         // Котёнок ждёт у рисунка, а кубиков на имя уже хватает: остальные подождут.
         let is_ready = SCALE.len() - self.shy_hosts().len() >= 2;
@@ -37,8 +42,32 @@ impl GameWorld {
         let card = card.or_else(|| self.presents_card());
         let card = card.or_else(|| self.hosts_card());
         let card = card.or_else(|| self.isle_card());
-        let card = card.or_else(|| self.house_card())?;
+        let card = card.or_else(|| self.window_card());
+        let card = card.or_else(|| self.house_card());
+        let card = card.or_else(|| self.evening_card())?;
         Some(card.titled(TITLE))
+    }
+
+    /// Первая дача стоит, а вечера в новом мире ещё не было.
+    fn evening_card(&self) -> Option<Card> {
+        let cradle = self.cradle.as_ref()?;
+        let is_settled = cradle.homes().iter().all(|home| home.cheer > JOY);
+        let is_due = is_settled && cradle.longs_for_evening() && cradle.next_hour().is_some();
+        let at = self.host_place(Host::Flower).offset(0.0, -22.0);
+        let card = Card::new(EVENING, toy(0), Some(at));
+        is_due.then(|| card.told("Котёнок ещё не видел, как в окошках загорается свет"))
+    }
+
+    /// Стемнело в первый раз: с поляны окошек не видно, и рамка ведёт к ближнему.
+    fn window_card(&self) -> Option<Card> {
+        let cradle = self.cradle.as_ref()?;
+        let homes = (0..).zip(cradle.homes());
+        let lit = homes.filter(|(_, home)| home.is_built && cradle.is_first_evening());
+        let places = lit.map(|(i, _)| self.host_place(Host::Friend(i)).offset(0.0, -11.0));
+        let away = |at: &Vec2| at.distance_to(self.hero.position);
+        let at = places.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let card = Card::new(WINDOW, toy(0), Some(at));
+        Some(card.told("Темно, а в окошке дачи горит свет: друг ещё не спит"))
     }
 
     /// Друг со звезды ждёт дачу. Рамка ведёт по пунктиру снизу вверх, к ближней клетке, где блока ещё нет.
