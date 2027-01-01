@@ -6,7 +6,7 @@ use mur_glitch_core::{
     cradle::{bedtime, twin as words},
     echo::song::title,
     night::Shadow,
-    world::TwinShow,
+    world::{Guest, TwinShow},
 };
 
 impl Trip {
@@ -51,8 +51,8 @@ impl Trip {
     }
 
     /// Двойник осмелел и просит имя.
-    fn befriended() -> Self {
-        let mut trip = Self::dreaming(3);
+    fn befriended(friends: usize) -> Self {
+        let mut trip = Self::dreaming(friends);
         trip.live(6.);
         trip.turn_away();
         for _ in 0..120 {
@@ -176,10 +176,46 @@ fn he_comes_closer_only_while_nobody_looks() {
     assert_eq!(trip.card(), Some(("Придумай двойнику имя".into(), 0)));
 }
 
+/// Вдвоём отвернуться довольно одному: к нему двойник и подойдёт, хоть второй и глядит во все глаза.
+#[test]
+fn he_comes_to_the_one_who_looks_away() {
+    let mut trip = Trip::dreaming(3);
+    let world = &mut trip.world;
+    let friend = world.join(Guest {
+        uid: 52,
+        ..world.guest()
+    });
+    let twin = world.twin().unwrap().at;
+    let way = if twin.x > world.hero.position.x {
+        1.
+    } else {
+        -1.
+    };
+    // Пушок отвернулся, а Мура смотрит на двойника у него из-за спины.
+    for (who, aside, facing) in [(friend, 90., -way), (0, 160., way)] {
+        world.pass_turn(who);
+        let at = twin.offset(-way * aside, -11.);
+        world.hero.teleport(at);
+        world.hero.facing = facing as i32;
+    }
+    world.pass_turn(0);
+    let mut nearest = f64::INFINITY;
+    for _ in 0..900 {
+        world.play_turn(&[Input::default(); 2]);
+        let cradle = world.cradle.as_ref().unwrap();
+        if cradle.twin_asks().is_some() {
+            let at = f64::from(world.twin().unwrap().at.x);
+            nearest = (at - f64::from(world.cat(friend).position.x)).abs();
+            break;
+        }
+    }
+    assert!(nearest < 30., "подошёл к тому, кто не смотрел: {nearest}");
+}
+
 /// Два кубика — и у двойника есть имя. Он возвращает карандаш и остаётся жить на поляне.
 #[test]
 fn two_cubes_make_a_name_and_he_stays() {
-    let mut trip = Trip::befriended();
+    let mut trip = Trip::befriended(3);
     trip.world.bag.hold(Item::APPLE);
     let hand = trip.world.bag.slots.iter().position(|slot| slot.is_empty());
     trip.world.bag.selected = hand.expect("есть пустая ячейка");
@@ -199,6 +235,11 @@ fn two_cubes_make_a_name_and_he_stays() {
     trip.hold(toy(pair[0]));
     let first = title(&[SCALE[pair[0]]]);
     assert_eq!(trip.answer_of(Host::Twin), words::first(&first));
+    // Игру закрыли и открыли: он ждёт у грядки и первый слог помнит.
+    let mut trip = trip.reopened();
+    trip.meet(Host::Flower);
+    trip.live(4.);
+    assert!(trip.cradle().is_kitten_asleep());
     assert_eq!(trip.card(), Some(("Придумай двойнику имя".into(), 1)));
     trip.world.take_memos();
     trip.said.clear();
@@ -244,7 +285,7 @@ fn two_cubes_make_a_name_and_he_stays() {
 /// Настало утро, а имени ещё нет: он тает. Следующим вечером ждёт у грядки и больше не прячется.
 #[test]
 fn he_waits_for_the_next_evening() {
-    let mut trip = Trip::befriended();
+    let mut trip = Trip::befriended(1);
     // Хвостиком он встаёт поодаль, и до цветка достать можно.
     trip.meet(Host::Seat(6));
     trip.live(3.);
@@ -253,6 +294,10 @@ fn he_waits_for_the_next_evening() {
     trip.live(9.);
     assert!(!trip.is_dark() && trip.twin().is_none());
     let mut trip = trip.reopened();
+    trip.live(9.);
+    let card = trip.world.now(false).expect("он ждёт темноты");
+    assert_eq!(card.text, "Попроси цветок спеть на ночь");
+    assert!(card.detail.contains("кто-то без имени"), "{card:?}");
     trip.ask_flower();
     trip.live(13.);
     assert!(trip.is_dark());

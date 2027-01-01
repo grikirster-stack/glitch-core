@@ -100,6 +100,8 @@ impl Bedtime {
             told: file.int("tales", 0).try_into().unwrap_or(0),
             heard: file.int("heard", 0).try_into().unwrap_or(0),
             next: file.int("next_tale", 0).try_into().unwrap_or(0),
+            sleeps: file.flag("asleep", false),
+            is_lulled: file.flag("lulled", false),
             ..Self::default()
         }
     }
@@ -109,6 +111,11 @@ impl Bedtime {
             file.set("tales", i64::from(self.told));
             file.set("heard", self.heard as i64);
             file.set("next_tale", self.next as i64);
+        }
+        for (key, is_set) in [("asleep", self.sleeps), ("lulled", self.is_lulled)] {
+            if is_set {
+                file.set(key, true);
+            }
         }
     }
 

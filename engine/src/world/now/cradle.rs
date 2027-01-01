@@ -8,7 +8,7 @@ use crate::{
     cradle::{toy, voice, words::namesake},
     echo::song::{step_of, SCALE},
     math::Vec2,
-    world::{GameWorld, Host},
+    world::{CradleHour, GameWorld, Host},
     worldgen::Cell,
 };
 use alloc::{format, vec::Vec};
@@ -84,11 +84,12 @@ impl GameWorld {
             let held = self.held_voice();
             let held = held.map(|_| self.bag.selected_stack().item);
             let mut toys = (0..SCALE.len()).map(toy);
-            let paw = held.or_else(|| toys.find(|&toy| self.bag.count_of(toy) > 0));
+            // Кубиков ещё нет — сперва за ними, к семёрке.
+            let paw = held.or_else(|| toys.find(|&toy| self.bag.count_of(toy) > 0))?;
             let card = Card {
                 counter: "Кубики",
-                paw,
-                ..Card::new(NAME, paw.unwrap_or(toy(0)), Some(at))
+                paw: Some(paw),
+                ..Card::new(NAME, paw, Some(at))
             };
             let card = card.told("Возьми в лапу поющий кубик и нажми E рядом с ним");
             return Some(card.counted(given as u32, 2));
@@ -105,14 +106,22 @@ impl GameWorld {
         Some(Card::new(text, Item::NONE, Some(at)).told(how))
     }
 
-    /// Первая дача стоит, а вечера в новом мире ещё не было.
+    /// Первая дача стоит, а вечера в новом мире ещё не было. Или был, но двойник, который выходит только в темноте, всё ещё без
+    /// имени.
     fn evening_card(&self) -> Option<Card> {
         let cradle = self.cradle.as_ref()?;
         let is_settled = cradle.homes().iter().all(|home| home.cheer > JOY);
-        let is_due = is_settled && cradle.longs_for_evening() && cradle.next_hour().is_some();
+        let is_day = cradle.next_hour() == Some(CradleHour::Evening);
         let at = self.host_place(Host::Flower).offset(0.0, -22.0);
         let card = Card::new(EVENING, toy(0), Some(at));
-        is_due.then(|| card.told("Котёнок ещё не видел, как в окошках загорается свет"))
+        let card = if cradle.longs_for_evening() {
+            card.told("Котёнок ещё не видел, как в окошках загорается свет")
+        } else if self.echo.song.twin.is_empty() {
+            card.told("Котёнку снится кто-то без имени. Стемнеет — и он придёт")
+        } else {
+            return None;
+        };
+        (is_settled && is_day).then_some(card)
     }
 
     /// Стемнело в первый раз: с поляны окошек не видно, и рамка ведёт к ближнему.

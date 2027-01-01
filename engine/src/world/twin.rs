@@ -122,16 +122,14 @@ impl GameWorld {
         !self.echo.song.twin.is_empty() && self.has_saga() && !self.bell_only
     }
 
-    /// Смотрит ли хоть один котик на того, кто стоит в этой точке.
-    pub(super) fn is_watched(&self, at: Vec2) -> bool {
-        (0..self.players()).any(|who| {
-            let hero = self.cat(who);
-            let aside = at.x() - hero.position.x();
-            let is_near = at.distance_to(hero.position) < DOPPEL_GAZE_PX;
-            let is_turned = aside.abs() > 4.0 && side(aside) != hero.facing;
-            let is_away = hero.is_dead() || hero.indoors || self.is_engrossed(who);
-            is_near && !is_turned && !is_away && self.in_sight(cell_of(at), cell_of(hero.position))
-        })
+    /// Смотрит ли этот котик на того, кто стоит в этой точке.
+    pub(super) fn looks_at(&self, who: usize, at: Vec2) -> bool {
+        let hero = self.cat(who);
+        let aside = at.x() - hero.position.x();
+        let is_near = at.distance_to(hero.position) < DOPPEL_GAZE_PX;
+        let is_turned = aside.abs() > 4.0 && side(aside) != hero.facing;
+        let is_away = hero.is_dead() || hero.indoors || self.is_engrossed(who);
+        is_near && !is_turned && !is_away && self.in_sight(cell_of(at), cell_of(hero.position))
     }
 
     /// Двойник, которого сейчас видно: на поляне нового мира или дома.
@@ -241,7 +239,7 @@ impl GameWorld {
             guest.say(words::visits(&name, night));
             self.hear_from(middle, Sound::CatMeow, -12.0, 0.85..=0.95);
         }
-        guest.is_frozen = self.is_watched(middle);
+        guest.is_frozen = (0..self.players()).any(|who| self.looks_at(who, middle));
         let goes = gap.abs() > if guest.walks { TAIL.1 } else { TAIL.0 };
         guest.walks = goes && !guest.is_frozen && !guest.leaves;
         let is_lost = gap.abs() > LOST || above.abs() > LEVEL;

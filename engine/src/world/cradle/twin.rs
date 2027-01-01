@@ -36,8 +36,9 @@ const FADES: f64 = 0.6;
 const BESIDE: f64 = 1.75;
 /// Кто выше или ниже поляны дальше этого, до того ему не дойти.
 const LEVEL: f64 = 6.0 * TILE;
-/// Рот он открывает, пока облачко новое.
+/// Рот он открывает, пока облачко новое. Середина тела выше лапок.
 const SPEAKS: f64 = 1.6;
+const MIDDLE: f64 = 11.0;
 
 /// Чем он занят.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
@@ -81,15 +82,25 @@ pub(super) struct Twin {
 
 impl Twin {
     pub fn read(file: &Variant) -> Self {
+        let given = file.list("twin_given").iter().filter_map(Variant::as_int);
+        let given = given.filter_map(|note| u8::try_from(note).ok());
         Self {
             is_met: file.flag("twin_met", false),
+            scared: file.flag("twin_shy", false).into(),
+            given: given.filter(|note| SCALE.contains(note)).take(1).collect(),
             ..Self::default()
         }
     }
 
     pub fn save(&self, file: &mut Variant) {
-        if self.is_met {
-            file.set("twin_met", true);
+        for (key, is_set) in [("twin_met", self.is_met), ("twin_shy", self.scared > 0)] {
+            if is_set {
+                file.set(key, true);
+            }
+        }
+        if !self.given.is_empty() {
+            let given = self.given.iter().map(|&note| Variant::Int(note.into()));
+            file.set("twin_given", given.collect::<Variant>());
         }
     }
 
@@ -138,6 +149,21 @@ pub struct TwinShow {
     /// Насколько его видно.
     pub share: f64,
     pub speaks: bool,
+}
+
+/// Котик на поляне: где он стоит, куда бежит и смотрит ли на двойника.
+struct Guest {
+    x: f64,
+    speed: f64,
+    looks: bool,
+}
+
+impl Guest {
+    /// Бежит ли он к двойнику, который стоит в `x`, глядя в упор.
+    fn chases(&self, x: f64) -> bool {
+        let gap = x - self.x;
+        self.looks && gap.abs() < SHY && self.speed * gap.signum() > RUNS
+    }
 }
 
 fn side(gap: f64) -> i32 {
@@ -240,17 +266,26 @@ impl GameWorld {
         self.glade_x() + (SEATS[seat] + BESIDE) * TILE
     }
 
-    /// Где ближайший к нему котик и куда тот бежит.
-    fn twin_guest(&self, x: f64) -> Option<(f64, f64)> {
-        let ground = self.host_place(Host::Flower).y();
-        let can_reach = |hero: &&crate::hero::Hero| {
-            let is_level = (ground - hero.position.y()).abs() < LEVEL;
-            !hero.is_dead() && !hero.indoors && is_level
+    /// Кто из котиков сейчас на поляне, от ближних к двойнику до дальних. `x` — где он сам.
+    fn twin_guests(&self, x: f64) -> Vec<Guest> {
+        let body = Vec2::new(x, self.host_place(Host::Flower).y() - MIDDLE);
+        let guest = |who: usize| {
+            let hero = self.cat(who);
+            let is_level = (body.y() - hero.position.y()).abs() < LEVEL;
+            let is_here = !hero.is_dead() && !hero.indoors && is_level;
+            is_here.then(|| Guest {
+                x: hero.position.x(),
+                speed: hero.velocity.x(),
+                looks: self.looks_at(who, body),
+            })
         };
-        let cats = self.cats().filter(can_reach);
-        let gap = |hero: &crate::hero::Hero| (hero.position.x() - x).abs();
-        let hero = cats.min_by(|a, b| gap(a).total_cmp(&gap(b)))?;
-        Some((hero.position.x(), hero.velocity.x()))
+        let mut guests: Vec<Guest> = (0..self.players()).filter_map(guest).collect();
+        guests.sort_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()));
+        guests
+    }
+
+    fn twin_guest(&self, x: f64) -> Option<f64> {
+        self.twin_guests(x).first().map(|guest| guest.x)
     }
 
     /// Шаг двойника.
@@ -268,8 +303,11 @@ impl GameWorld {
             Mood::Sneaks | Mood::Hides | Mood::Asks if !is_dark => {
                 if let Some(cradle) = &mut self.cradle {
                     if cradle.twin.melt() {
+                        // Чему котик научился, то и осталось: следующим вечером подсказывать уже не надо.
                         cradle.twin = Twin {
                             is_met: cradle.twin.is_met,
+                            scared: cradle.twin.scared,
+                            given: take(&mut cradle.twin.given),
                             ..Twin::default()
                         };
                     }
@@ -299,7 +337,7 @@ impl GameWorld {
     /// Котёнок уснул — и сон выходит на поляну, если там есть кому его увидеть.
     fn dream_of_twin(&mut self, dreams: bool) {
         let middle = self.glade_x();
-        let guest = self.twin_guest(middle).map(|(x, _)| x);
+        let guest = self.twin_guest(middle);
         let guest = guest.filter(|x| dreams && (x - middle).abs() < (EDGE + 4.0) * TILE);
         let Some(cradle) = &mut self.cradle else {
             return;
@@ -327,7 +365,7 @@ impl GameWorld {
     }
 
     fn whisper_twin(&mut self) {
-        let at = self.host_place(Host::Twin).offset(0.0, -11.0);
+        let at = self.host_place(Host::Twin).offset(0.0, -MIDDLE);
         self.hear_from(at, Sound::DoppelWhisper, -14.0, 1.0..=1.1);
     }
 
@@ -341,7 +379,7 @@ impl GameWorld {
             return;
         };
         let twin = &mut cradle.twin;
-        if let (true, Some((guest, _))) = (twin.melt(), guest) {
+        if let (true, Some(guest)) = (twin.melt(), guest) {
             let at = middle + lair(guest - middle, Some(side(guest - x)));
             (twin.mood, twin.x, twin.facing) = (Mood::Sneaks, at, side(guest - at));
         }
@@ -351,17 +389,19 @@ impl GameWorld {
         self.cradle.as_ref()?.twin_x()
     }
 
-    /// Крадётся, пока не смотрят. Смотрят — замер, бегут к нему — спрятался.
+    /// Крадётся к ближнему из тех, кто не смотрит. Смотрят все — замер, бегут к нему — спрятался.
     fn sneak_twin(&mut self) {
         let Some(x) = self.twin_x() else {
             return;
         };
-        let Some((guest, speed)) = self.twin_guest(x) else {
+        let guests = self.twin_guests(x);
+        let Some(near) = guests.first() else {
             return;
         };
-        let body = self.host_place(Host::Twin).offset(0.0, -11.0);
-        let (gap, is_watched) = (guest - x, self.is_watched(body));
-        let is_chased = is_watched && gap.abs() < SHY && speed * gap.signum() < -RUNS;
+        let is_chased = guests.iter().any(|guest| guest.chases(x));
+        let blind = guests.iter().find(|guest| !guest.looks);
+        let gap = blind.unwrap_or(near).x - x;
+        let is_watched = blind.is_none();
         let Some(cradle) = &mut self.cradle else {
             return;
         };
@@ -386,7 +426,7 @@ impl GameWorld {
             }
         } else if gap.abs() > MEETS {
             if !is_still {
-                twin.walk_to(guest, SNEAKS);
+                twin.walk_to(x + gap, SNEAKS);
             }
         } else {
             self.meet_twin(side(gap));
@@ -417,7 +457,7 @@ impl GameWorld {
         };
         let twin = &mut cradle.twin;
         twin.share = (twin.share + STEP / FADES).min(1.0);
-        let Some((guest, _)) = guest else {
+        let Some(guest) = guest else {
             twin.walks = false;
             return;
         };

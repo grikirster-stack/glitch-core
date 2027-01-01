@@ -4,7 +4,6 @@
 use super::*;
 use mur_glitch_core::{
     afar::{Name, ROUND},
-    hero::Keys,
     world::StarPhase,
 };
 
@@ -43,7 +42,11 @@ impl Walk {
     fn course_ahead(&self) -> Option<Port> {
         let is_ahead = |port: &Port| match port {
             Port::Star(_) => self.world.afar.phase == StarPhase::Named,
-            Port::Cradle => !self.world.echo.song.visited || self.world.awaited_friend().is_some(),
+            Port::Cradle => {
+                let song = &self.world.echo.song;
+                let awaits_name = song.promise == Promise::Kept && song.twin.is_empty();
+                !song.visited || self.world.awaited_friend().is_some() || awaits_name
+            }
             Port::Land(_) | Port::World(_) => false,
         };
         self.world.course().filter(is_ahead)
