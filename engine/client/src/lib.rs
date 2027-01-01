@@ -21,7 +21,7 @@ mod reload;
 mod render;
 mod scene;
 mod screen;
-mod song;
+mod scribe;
 mod text;
 mod title;
 mod tr;
@@ -205,8 +205,8 @@ pub struct App {
     voice: Voice,
     /// Стук снизу, который чувствуют ладони.
     buzz: buzz::Buzz,
-    /// Писарь, который складывает песню в файл.
-    scribe: Option<song::Scribe>,
+    /// Писарь, который складывает в файл песню или открытку.
+    scribe: Option<scribe::Scribe>,
     /// Кто читает историю вслух, если просили, и отошли ли под его голос звуки игры.
     narrator: narrator::Narrator,
     is_ducked: bool,
@@ -3165,7 +3165,7 @@ impl App {
             }
         }
         scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
-        scene.step_score(f64::from(frame_ms) / 1000.);
+        scene.step_sending(f64::from(frame_ms) / 1000.);
         self.narrator.cover(scene.has_window());
         let lines = scene.take_aloud().into_iter();
         lines.for_each(|line| self.narrator.tell(line));
