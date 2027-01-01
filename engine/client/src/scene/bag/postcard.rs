@@ -10,14 +10,14 @@ mod tests;
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
     press,
-    score::{INK, LEAF, PALE, RIM},
-    sending::{Parcel, Photo, Sending, SEND, WRITES},
+    sending::{Sending, SEND, WRITES},
     steer::nearest,
     Area, Scene,
 };
 use crate::{
-    album::Snap,
-    render::{blend, Canvas},
+    album::{self, Snap},
+    leaflet::{note, Leaflet, Sitter, CARD, COPIED, LEAF, SNAPSHOT},
+    render::Canvas,
     screen::{Device, STAGE},
     text, title,
 };
@@ -25,10 +25,6 @@ use mur_glitch_core::terrain::Biome;
 use std::sync::Arc;
 
 const NAME: &str = "Открытка";
-pub(super) const ALBUM: &str = "Альбом";
-/// Страница альбома, файл которой испорчен.
-const TORN: &str = "Этот снимок не открылся";
-const COPIED: &str = "Открытка скопирована. Вставь её в чат другу или в папку: Ctrl+V";
 /// Подписи, которые годятся где угодно. Первой стоит привет из этого края, а в Новый год — поздравление.
 const WORDS: [&str; 3] = [
     "Я здесь, отзовись!",
@@ -37,26 +33,8 @@ const WORDS: [&str; 3] = [
 ];
 const HOLIDAY: &str = "С Новым годом!";
 
-/// Размер открытки, снимок на ней и марка. Друг получит её втрое крупнее: пиксели останутся ровными.
-const CARD: (i32, i32) = (430, 262);
-const VIEW: Area = Area(8, 8, 414, 196);
-pub(in crate::scene) const SNAPSHOT: (i32, i32) = (VIEW.2, VIEW.3);
-const STAMP: Area = Area(364, 180, 54, 68);
-const ZOOM: usize = 3;
 /// Котик на снимке стоит ниже середины: над ним видно небо.
 const HORIZON: i32 = 128;
-/// Где подпись, сколько ей места и где под ней мелкие слова.
-const LINE: (i32, i32) = (14, 210);
-const ROOM: (i32, i32) = (344, 32);
-const NOTE: i32 = 249;
-/// Марка: бумага, небо на ней, зубчики и просвет между ними.
-const SNOWY: u32 = 0xfffdf6;
-const SKY: u32 = 0x9fd6ee;
-const TOOTH: (i32, i32) = (4, 7);
-/// Штемпель: середина, радиус, краска и насколько она густая из 256.
-const MARK: (i32, i32) = (352, 196);
-const ROUND: i32 = 16;
-const STAIN: (u32, i32) = (0x2b3f78, 200);
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине.
 struct Plan {
@@ -126,16 +104,6 @@ impl Postcard {
     }
 }
 
-/// Что на открытке напечатано.
-struct Leaflet<'a> {
-    view: &'a [u32],
-    words: String,
-    /// Мелким шрифтом под подписью.
-    note: String,
-    /// День на штемпеле.
-    day: Option<i64>,
-}
-
 /// Привет из этого края.
 fn hello(land: Biome) -> &'static str {
     match land {
@@ -172,10 +140,8 @@ impl Scene {
         }
     }
 
-    /// Страница альбома. Снимок другого размера сделала не игра.
     fn album_page(&self, page: usize) -> Pages {
-        let snap = self.album.borrow_mut().snap(page);
-        Pages::Album(snap.filter(|snap| snap.wide == VIEW.2 as usize))
+        Pages::Album(self.album.borrow_mut().snap(page))
     }
 
     fn show_postcard(&mut self, pages: Pages, page: usize) {
@@ -190,7 +156,7 @@ impl Scene {
     }
 
     /// Мир вокруг котика, каким его видно сейчас, но без плашек и кнопок.
-    pub(in crate::scene) fn snapshot(&self) -> Vec<u32> {
+    pub(crate) fn snapshot(&self) -> Vec<u32> {
         let (wide, tall) = self.shape.size;
         let mut dots = vec![0; (wide * tall) as usize];
         let mut canvas = Canvas::new(&mut dots, (wide, tall));
@@ -198,7 +164,7 @@ impl Scene {
         self.draw_land(&mut canvas);
         let hero = self.world.hero.position;
         let (x, y) = self.onto((hero.x.round() as i32, hero.y.round() as i32));
-        let Area(_, _, across, down) = VIEW;
+        let (across, down) = SNAPSHOT;
         let left = (x - across / 2).clamp(0, (wide - across).max(0));
         let top = (y - HORIZON).clamp(0, (tall - down).max(0));
         // Кадр уже открытки — по краям останется бумага.
@@ -229,23 +195,11 @@ impl Scene {
         [hello].into_iter().chain(words).collect()
     }
 
-    /// Номер этого мира, если в такой же может заглянуть и друг: не в гостях, не на звезде и не в новом мире.
+    /// Номер этого мира, если в такой же может заглянуть и друг: не в гостях, не в главе, не на звезде и не в новом мире.
     pub(in crate::scene) fn postcard_seed(&self) -> Option<i64> {
         let world = &self.world;
-        let is_own = self.party.is_none() && !world.is_workshop();
+        let is_own = self.party.is_none() && !world.is_workshop() && !world.is_story();
         (is_own && !world.is_beyond()).then_some(world.land.seed)
-    }
-
-    /// Чем открытка похвастается мелким шрифтом: игра и номер мира.
-    fn postcard_note(&self, seed: Option<i64>) -> String {
-        let brand = self.lang.text("Мур-Глитч");
-        match seed {
-            Some(seed) => {
-                let number = self.lang.fill("мир {n}", &[("n", &seed.to_string())]);
-                format!("{brand} · {number}")
-            }
-            None => brand.into(),
-        }
     }
 
     /// Сколько всего страниц можно листать.
@@ -261,22 +215,15 @@ impl Scene {
             Pages::Here(view) => Leaflet {
                 view,
                 words: self.postcard_words().swap_remove(card.page),
-                note: self.postcard_note(self.postcard_seed()),
+                note: note(self.lang, self.postcard_seed()),
                 day: Some(self.world.clock.day),
             },
-            Pages::Album(Some(snap)) => Leaflet {
-                view: &snap.dots,
-                words: self.lang.shown(&snap.words).into_owned(),
-                note: self.postcard_note(snap.seed),
-                day: Some(snap.day),
-            },
-            Pages::Album(None) => Leaflet {
-                view: &[],
-                words: self.lang.text(TORN).into(),
-                note: self.postcard_note(None),
-                day: None,
-            },
+            Pages::Album(snap) => Leaflet::of(snap.as_deref(), self.lang),
         }
+    }
+
+    fn sitter(&self) -> Sitter<'_> {
+        (self.look, self.own_sewn().embroidery())
     }
 
     /// Какую страницу альбома открыли и что под ней написано: это читают вслух.
@@ -341,19 +288,7 @@ impl Scene {
         let Some(card) = self.postcard.as_ref().filter(is_free) else {
             return;
         };
-        let mut dots = vec![0; (CARD.0 * CARD.1) as usize];
-        let mut canvas = Canvas::new(&mut dots, CARD);
-        canvas.lang = self.lang;
-        self.draw_leaflet(&mut canvas, &self.leaflet(card));
-        let (brand, name) = (self.lang.text("Мур-Глитч"), self.lang.text(NAME));
-        let parcel = Parcel::Card {
-            photo: Photo {
-                dots,
-                wide: CARD.0 as usize,
-                zoom: ZOOM,
-            },
-            name: format!("{brand} - {name}"),
-        };
+        let parcel = self.leaflet(card).parcel(self.lang, self.sitter());
         if let Some(card) = &mut self.postcard {
             card.sending.ask(Some(parcel));
         }
@@ -385,7 +320,7 @@ impl Scene {
                 canvas.rows((plan.head.0, plan.head.1 - 4), size, &rows, title::GOLD);
             }
             None => {
-                let name = if card.is_album() { ALBUM } else { NAME };
+                let name = if card.is_album() { album::NAME } else { NAME };
                 canvas.say(plan.head, plan.big, room, name, TITLE);
             }
         }
@@ -415,7 +350,8 @@ impl Scene {
             if is_free { SEND } else { WRITES },
             is_free,
         );
-        self.draw_leaflet(&mut canvas.part(plan.card, CARD), &self.leaflet(card));
+        self.leaflet(card)
+            .draw(&mut canvas.part(plan.card, CARD), self.sitter());
         if !self.phone {
             let way = self.tell(match self.device {
                 Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть",
@@ -425,90 +361,4 @@ impl Scene {
             canvas.label(plan.head.0, y + tall - 14, 1, &way, DIM);
         }
     }
-
-    /// Сама открытка: она же ляжет в файл.
-    fn draw_leaflet(&self, canvas: &mut Canvas, leaflet: &Leaflet) {
-        let (wide, tall) = CARD;
-        canvas.rect(0, 0, wide, tall, LEAF);
-        frame(canvas, Area(0, 0, wide, tall), RIM);
-        let Area(x, y, across, down) = VIEW;
-        frame(canvas, Area(x - 1, y - 1, across + 2, down + 2), INK);
-        let rows = leaflet.view.chunks_exact(across as usize);
-        for (v, row) in (y..y + down).zip(rows) {
-            canvas.row(v)[x as usize..][..across as usize].copy_from_slice(row);
-        }
-        let (size, rows) = text::settle(&leaflet.words, 3, ROOM);
-        let high = rows.len() as i32 * (7 * size + 4) - 4;
-        let top = LINE.1 + (ROOM.1 - high) / 2;
-        canvas.rows((LINE.0, top), size, &rows, INK);
-        canvas.label(LINE.0, NOTE, 1, &leaflet.note, PALE);
-        self.draw_stamp(canvas, leaflet.day);
-    }
-
-    /// Марка с котиком игрока и штемпель дня.
-    fn draw_stamp(&self, canvas: &mut Canvas, day: Option<i64>) {
-        let Area(x, y, wide, tall) = STAMP;
-        let (tooth, step) = TOOTH;
-        canvas.rect(x + 2, y + 2, wide - 4, tall - 4, SNOWY);
-        for at in (0..wide - tooth).step_by(step as usize) {
-            canvas.rect(x + 1 + at, y, tooth, 2, SNOWY);
-            canvas.rect(x + 1 + at, y + tall - 2, tooth, 2, SNOWY);
-        }
-        for at in (0..tall - tooth).step_by(step as usize) {
-            canvas.rect(x, y + 2 + at, 2, tooth, SNOWY);
-            canvas.rect(x + wide - 2, y + 2 + at, 2, tooth, SNOWY);
-        }
-        canvas.rect(x + 6, y + 6, wide - 12, tall - 22, SKY);
-        let middle = x + wide / 2;
-        let sewn = Some(self.own_sewn().embroidery());
-        title::kitty(canvas, (middle, y + tall - 33), self.look, sewn);
-        // Выпускает марки сама планета.
-        let planet = self.lang.text("Мурра");
-        canvas.label(
-            middle - (text::width(planet, 1) - 1) / 2,
-            y + tall - 12,
-            1,
-            planet,
-            INK,
-        );
-        let Some(day) = day else {
-            return;
-        };
-        let (u, v) = MARK;
-        let (stain, thick) = STAIN;
-        let mut blot = |x: i32, y: i32| {
-            let dot = &mut canvas.row(y)[x as usize];
-            *dot = 0xff00_0000 | blend(*dot, stain, thick);
-        };
-        for y in -ROUND..=ROUND {
-            for x in -ROUND..=ROUND {
-                let away = x * x + y * y;
-                if (ROUND * ROUND - ROUND..ROUND * ROUND + ROUND).contains(&away) {
-                    blot(u + x, v + y);
-                }
-            }
-        }
-        for wave in 0..3 {
-            for x in 0..26 {
-                let y = [0, 1, 1, 0, -1, -1][(x / 2 % 6) as usize];
-                blot(u - ROUND - 30 + x, v - 7 + 7 * wave + y);
-            }
-        }
-        let day = day.to_string();
-        for (row, words) in [self.lang.text("День"), day.as_str()]
-            .into_iter()
-            .enumerate()
-        {
-            let (words, half) = (words, (text::width(words, 1) - 1) / 2);
-            canvas.label(u - half, v - 8 + 10 * row as i32, 1, words, stain);
-        }
-    }
-}
-
-/// Рамка в точку толщиной.
-fn frame(canvas: &mut Canvas, Area(x, y, wide, tall): Area, color: u32) {
-    canvas.rect(x, y, wide, 1, color);
-    canvas.rect(x, y + tall - 1, wide, 1, color);
-    canvas.rect(x, y, 1, tall, color);
-    canvas.rect(x + wide - 1, y, 1, tall, color);
 }

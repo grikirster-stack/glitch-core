@@ -1,7 +1,9 @@
 //! Открытка глазами игрока: кнопка в журнале, подписи по кругу, снимок без плашек и файл для друга.
 use super::*;
 use crate::{
-    scene::{knock::tests::starry_yard, tests::language::is_russian, Trip},
+    album::NAME as ALBUM,
+    leaflet::TORN,
+    scene::{knock::tests::starry_yard, tests::language::is_russian, Parcel, Trip},
     text::{clashes, labels},
     tr::Lang,
     Action,
@@ -214,7 +216,7 @@ fn the_story_page_opens_the_album() {
                     words: words.into(),
                     day,
                     seed: Some(31337),
-                    wide: VIEW.2 as usize,
+                    wide: SNAPSHOT.0 as usize,
                     dots,
                 });
             }
@@ -262,7 +264,7 @@ fn the_album_is_read_aloud_and_survives_a_torn_page() {
         (1, "Мне постучали в ответ!"),
         (2, "Мой первый цветок света"),
     ] {
-        let wide = if day == 1 { 7 } else { VIEW.2 as usize };
+        let wide = if day == 1 { 7 } else { SNAPSHOT.0 as usize };
         trip.scene().album.borrow_mut().add(Snap {
             words: words.into(),
             day,

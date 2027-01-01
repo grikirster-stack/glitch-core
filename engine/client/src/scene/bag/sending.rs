@@ -1,10 +1,11 @@
-//! Отправка другу из мира: песня звуком, открытка и своя сказка картинкой. Файл складывает писарь ([`crate::scribe`]), кнопка пока ждёт.
-//! Потом телефон сам спросит, кому отправить, а на компьютере окно скажет, что файл лежит в буфере обмена.
+//! Отправка другу: песня звуком, открытка и своя сказка картинкой. Файл складывает писарь ([`crate::scribe`]), кнопка пока ждёт.
+//! Потом телефон сам спросит, кому отправить, а на компьютере окно скажет, что файл лежит в буфере обмена. Так же отправляет
+//! снимки альбом в главном меню.
 use super::{Scene, TOLD};
 use mur_glitch_core::sound::tune::Tune;
 
-pub(super) const SEND: &str = "Отправить другу";
-pub(super) const WRITES: &str = "Записываю…";
+pub(crate) const SEND: &str = "Отправить другу";
+pub(crate) const WRITES: &str = "Записываю…";
 const FAILED: &str = "Не получилось. Попробуй ещё раз";
 
 /// Снимок: точки ряд за рядом, сколько их в ряду и во сколько раз каждая станет крупнее.
@@ -21,7 +22,7 @@ pub(crate) enum Parcel {
 }
 
 /// Отправка из одного окна.
-pub(super) struct Sending {
+pub(crate) struct Sending {
     /// Это попросили записать. Забирает его [`App`](crate::App), и пока он пишет, кнопка ждёт.
     parcel: Option<Parcel>,
     pub is_writing: bool,
@@ -49,6 +50,23 @@ impl Sending {
         self.told = Some((words, TOLD));
     }
 
+    /// Что пора записать. Пока пишут, кнопка ждёт.
+    pub fn take(&mut self) -> Option<Parcel> {
+        let parcel = self.parcel.take()?;
+        self.is_writing = true;
+        Some(parcel)
+    }
+
+    /// Файл записали и отправили, или не вышло. На телефоне дальше спрашивает он сам.
+    pub fn sent(&mut self, done: bool, is_phone: bool) {
+        self.is_writing = false;
+        self.told = match done {
+            true if is_phone => None,
+            true => Some((self.copied, 2. * TOLD)),
+            false => Some((FAILED, TOLD)),
+        };
+    }
+
     /// Ответ гаснет.
     pub fn step(&mut self, seconds: f64) {
         if let Some((_, left)) = &mut self.told {
@@ -67,24 +85,14 @@ impl Scene {
         song.or(card).or(tale)
     }
 
-    /// Что пора записать.
     pub(crate) fn take_parcel(&mut self) -> Option<Parcel> {
-        let sending = self.sending()?;
-        let parcel = sending.parcel.take()?;
-        sending.is_writing = true;
-        Some(parcel)
+        self.sending()?.take()
     }
 
-    /// Файл записали и отправили, или не вышло. На телефоне дальше спрашивает он сам.
     pub(crate) fn parcel_sent(&mut self, done: bool) {
         let is_phone = self.phone;
         if let Some(sending) = self.sending() {
-            sending.is_writing = false;
-            sending.told = match done {
-                true if is_phone => None,
-                true => Some((sending.copied, 2. * TOLD)),
-                false => Some((FAILED, TOLD)),
-            };
+            sending.sent(done, is_phone);
         }
     }
 

@@ -76,7 +76,7 @@ pub(super) fn cat(
 }
 
 /// Нашивка и шапка из ателье.
-fn embroidery(profile: &Profile) -> Embroidery<'_> {
+pub(super) fn embroidery(profile: &Profile) -> Embroidery<'_> {
     Embroidery {
         chest: profile.chest.as_ref(),
         hat: profile.hat.as_ref(),

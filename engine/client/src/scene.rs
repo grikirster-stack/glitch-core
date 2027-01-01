@@ -102,7 +102,7 @@ use bag::{
     NeuronPanel, Pause, Postcard, Pressed, Sample, SchemeBook, SchemePage, Score, ScreenPanel,
     Shelf, Station, Storybook, Surprise, Whom, Window,
 };
-pub(crate) use bag::{Parcel, Wish};
+pub(crate) use bag::{Parcel, Photo, Sending, Wish, SEND, WRITES};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;

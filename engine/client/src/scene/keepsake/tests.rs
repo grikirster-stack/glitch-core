@@ -292,3 +292,35 @@ fn frames_of_the_album() {
         keep(&mut trip, &format!("{label}_letter"));
     }
 }
+
+/// Прошёл главу — её последняя минута уже в альбоме, по снимку на главу. Прошёл ещё раз не лучше — второй такой же ни к
+/// чему. А про журнал лента скажет, когда начнётся сама история: в главе он другой.
+#[test]
+fn a_chapter_leaves_one_picture() {
+    use mur_glitch_core::campaign::Chapter;
+    let mut trip = Trip::new("album-chapter", Device::Keys);
+    for _ in 0..2 {
+        trip.app.begin_flight(Chapter::Postcard);
+        trip.live(0.5);
+        assert!(trip.scene().world.moments().is_empty());
+        trip.finish();
+        trip.live(0.5);
+        assert!(trip.scene().has_finale());
+        assert_eq!(told(&mut trip), 0);
+    }
+    let first = "Глава 1. Огонёк на скатерти";
+    let words: Vec<_> = pages(&mut trip)
+        .into_iter()
+        .map(|(words, _)| words)
+        .collect();
+    assert_eq!(words, [first]);
+    assert_eq!(trip.app.album.borrow_mut().snap(0).unwrap().seed, None);
+
+    let album = trip.app.album.clone();
+    let mut trip = fresh_yard("album-after", Device::Keys);
+    trip.app.album = album.clone();
+    trip.scene().album = album;
+    name_the_grove(&mut trip);
+    trip.live(5.);
+    assert_eq!((pages(&mut trip).len(), told(&mut trip)), (2, 1));
+}

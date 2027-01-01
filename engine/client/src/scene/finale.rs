@@ -152,6 +152,9 @@ impl Scene {
             rung: 0,
             stars: canvas::Canvas::default(),
         };
+        if passed.fresh > 0 {
+            self.keep_chapter(passed.chapter);
+        }
         // Последний сигнал ушёл с маяка, и на него отвечают снизу. А в шестой главе звенит колокольчик фонарщика.
         match passed.chapter {
             Chapter::Snow => self.await_answer(false),

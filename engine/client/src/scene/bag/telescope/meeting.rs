@@ -3,8 +3,8 @@
 mod tests;
 
 use super::{press, Area, Light, Material, Scene, STEP};
-use crate::scene::bag::SNAPSHOT;
 use crate::{
+    leaflet::SNAPSHOT,
     render::Canvas,
     screen::{Device, Frame},
     text, title,

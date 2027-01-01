@@ -1,5 +1,5 @@
-//! Писарь: складывает в файл то, что игрок отправляет другу из мира, — песню звуком (`scene/bag/score.rs`) и открытку
-//! картинкой (`scene/bag/postcard.rs`). Игра для этого другу не нужна. Пишет он в своём потоке: на телефоне это секунда-другая,
+//! Писарь: складывает в файл то, что игрок отправляет другу, — песню звуком (`scene/bag/score.rs`), открытку и снимок из альбома
+//! картинкой (`scene/bag/postcard.rs`, `title/album.rs`). Игра для этого другу не нужна. Пишет он в своём потоке: на телефоне это секунда-другая,
 //! и кадр его не ждёт.
 use crate::{scene::Parcel, worlds::parcel, App};
 use mur_glitch_core::{png, sound::tune::band::record};
@@ -52,10 +52,17 @@ fn write(own: &Path, what: &Parcel) -> io::Result<PathBuf> {
 }
 
 impl App {
+    /// Что попросили записать: в мире — открытое окно, а в главном меню — альбом.
+    fn take_parcel(&mut self) -> Option<Parcel> {
+        match &mut self.scene {
+            Some(scene) => scene.take_parcel(),
+            None => self.menu.as_mut()?.album.as_mut()?.sending.take(),
+        }
+    }
+
     /// Файл, который пора отправить: его попросили, и писарь закончил.
     pub(crate) fn asks_scribe(&mut self) -> Option<PathBuf> {
-        let scene = self.scene.as_mut()?;
-        if let Some(what) = scene.take_parcel() {
+        if let Some(what) = self.take_parcel() {
             let (sender, receiver) = channel();
             let own = self.worlds.clone();
             thread::spawn(move || {
@@ -72,7 +79,7 @@ impl App {
             }
             Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
                 self.scribe = None;
-                scene.parcel_sent(false);
+                self.parcel_sent(false);
                 None
             }
         }

@@ -12,12 +12,12 @@ mod world;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT},
-    postcard::ALBUM,
     press,
     steer::nearest,
     Area, Grid, Scene, SWIPE, TOLD,
 };
 use crate::{
+    album::NAME as ALBUM,
     keys::Labels,
     render::Canvas,
     scene::aloud,

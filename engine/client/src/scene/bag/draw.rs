@@ -930,7 +930,7 @@ impl Canvas<'_> {
     }
 
     /// Строки одна под другой.
-    pub(super) fn rows(&mut self, (x, y): (i32, i32), big: i32, rows: &[String], color: u32) {
+    pub(crate) fn rows(&mut self, (x, y): (i32, i32), big: i32, rows: &[String], color: u32) {
         for (i, row) in rows.iter().enumerate() {
             self.label(x, y + i as i32 * (7 * big + 4), big, row, color);
         }

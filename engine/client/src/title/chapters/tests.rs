@@ -239,8 +239,10 @@ fn every_chapter_fits_the_page() {
 fn a_frame_reaches_every_button_of_the_menu() {
     use crate::title::{Pick, ITEMS};
     let index = |pick: Pick| ITEMS.iter().position(|item| item.0 == pick).unwrap();
-    // «Обновить» появляется, только когда вышла новая версия, и рамка на неё не наступает, пока её нет.
-    for update in [false, true] {
+    // «Обновить» появляется, только когда вышла новая версия, а альбом — с первым снимком. Пока их нет, рамка на них не
+    // наступает.
+    let (corner, album) = (Pick::Update, Pick::Album);
+    for hidden in [&[corner, album][..], &[corner], &[album], &[]] {
         let mut seen = BTreeSet::from([index(Pick::Play)]);
         let mut queue = vec![Pick::Play];
         while let Some(pick) = queue.pop() {
@@ -249,20 +251,21 @@ fn a_frame_reaches_every_button_of_the_menu() {
                 let next = if pick.turns() && way.0 != 0 {
                     continue;
                 } else {
-                    beside(pick, way, update)
+                    beside(pick, way, hidden)
                 };
                 if seen.insert(index(next)) {
                     queue.push(next);
                 }
             }
         }
-        assert_eq!(seen.contains(&index(Pick::Update)), update);
-        assert_eq!(seen.len(), ITEMS.len() - usize::from(!update));
+        assert!(hidden.iter().all(|&pick| !seen.contains(&index(pick))));
+        assert_eq!(seen.len(), ITEMS.len() - hidden.len());
     }
-    let down = |pick| beside(pick, (0, 1), false);
+    let hidden = [corner, album];
+    let down = |pick| beside(pick, (0, 1), &hidden);
     assert!(down(Pick::Play) == Pick::Daily && down(Pick::Daily) == Pick::Free);
     assert!(down(Pick::Free) == Pick::Resume);
-    assert!(beside(Pick::Resume, (1, 0), false) == Pick::Chapters);
+    assert!(beside(Pick::Resume, (1, 0), &hidden) == Pick::Chapters);
 }
 
 #[test]
