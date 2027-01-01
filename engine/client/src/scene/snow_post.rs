@@ -55,6 +55,20 @@ impl Scene {
         }
     }
 
+    /// Его окна: ночью дом темнеет, а они светятся. `dark` — как темно вокруг, 0..=1.
+    pub(super) fn draw_post_windows(&self, panes: &mut Canvas, frame: Rect, dark: f64) {
+        if let Some(site) = self.post_in(frame) {
+            self.post_show(site).draw_windows(panes, dark);
+        }
+    }
+
+    /// Огонь в печке: его темнота тоже не гасит.
+    pub(super) fn draw_post_fire(&self, sketch: &mut Canvas, frame: Rect) {
+        if let Some(site) = self.post_in(frame) {
+            self.post_show(site).draw_fire(sketch);
+        }
+    }
+
     /// Печка, труба и оба котика.
     pub(super) fn draw_post(&self, sketch: &mut Canvas, frame: Rect) {
         let Some(site) = self.post_in(frame) else {

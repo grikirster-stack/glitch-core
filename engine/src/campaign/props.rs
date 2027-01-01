@@ -164,6 +164,11 @@ pub(crate) fn draw_stove(canvas: &mut Canvas, age: f64) {
     stove(&mut Pen(canvas), true, age);
 }
 
+/// Один её огонь: его темнота не гасит.
+pub(crate) fn draw_fire(canvas: &mut Canvas, age: f64) {
+    fire(&mut Pen(canvas), age);
+}
+
 /// Труба под её крыльцом. `rings` — по ней стучат.
 pub(crate) fn draw_pipe(canvas: &mut Canvas, rings: bool) {
     things::pipe(&mut Pen(canvas), rings);
@@ -407,20 +412,24 @@ fn shelf(pen: &mut Pen) {
     }
 }
 
+/// Огонь за дверцей печки.
+const FIREBOX: (f64, f64, f64, f64) = (-5.0, -2.0, 10.0, 7.0);
+
+fn fire(pen: &mut Pen, age: f64) {
+    pen.rect(FIREBOX, AMBER);
+    let glow = 6.0 * (1.0 + 0.25 * sin(age * 9.0));
+    pen.disk((0.0, 1.0), glow, Rgba::rgb(1.0, 0.7, 0.3).alpha(0.3));
+}
+
 /// Печка почты Снега; разожгли — за дверцей огонь.
 fn stove(pen: &mut Pen, is_lit: bool, age: f64) {
     pen.rect((-9.0, -6.0, 18.0, 14.0), INK);
     pen.rect((-10.0, -8.0, 20.0, 3.0), IRON);
     pen.rect((-4.0, -22.0, 5.0, 15.0), IRON);
-    let door = if is_lit {
-        AMBER
-    } else {
-        Rgba::opaque(0x2A262E)
-    };
-    pen.rect((-5.0, -2.0, 10.0, 7.0), door);
     if is_lit {
-        let glow = 6.0 * (1.0 + 0.25 * sin(age * 9.0));
-        pen.disk((0.0, 1.0), glow, Rgba::rgb(1.0, 0.7, 0.3).alpha(0.3));
+        fire(pen, age);
+    } else {
+        pen.rect(FIREBOX, Rgba::opaque(0x2A262E));
     }
     pen.rect((-8.0, 8.0, 3.0, 2.0), INK);
     pen.rect((5.0, 8.0, 3.0, 2.0), INK);

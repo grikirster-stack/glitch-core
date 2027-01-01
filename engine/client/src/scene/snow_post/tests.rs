@@ -7,8 +7,10 @@ use crate::{
     worlds, Action,
 };
 use mur_glitch_core::{
+    body::cell_of,
     campaign::Chapter,
     canvas::Draw,
+    catalog::{Rgba, Tile},
     snow_post::{skit, Line, Skit},
     terrain::Biome,
     world::GameWorld,
@@ -90,6 +92,44 @@ fn the_house_is_behind_and_the_cats_are_in_front() {
     assert_eq!(count(|sketch| scene.draw_post_house(sketch, EVERYWHERE)), 0);
     assert_eq!(count(|sketch| scene.draw_post(sketch, EVERYWHERE)), 0);
     assert!(scene.post_bubble(EVERYWHERE).is_none());
+}
+
+/// Ночью дом темнеет, а его окна греют, как днём. Заслонили окно досками — света за ними нет.
+#[test]
+fn the_windows_are_warm_at_night() {
+    let mut trip = visit("post-night", Device::Keys, "ru", Voice::Tisha, 0);
+    let scene = trip.scene();
+    let mut panes = Canvas::default();
+    scene.draw_post_windows(&mut panes, EVERYWHERE, 0.);
+    let glass = Rgba::opaque(0xffcf6e);
+    let window = panes.list.iter().find_map(|draw| match draw {
+        Draw::Rect(rect, color) if *color == glass => Some(*rect),
+        _ => None,
+    });
+    let window = window.expect("стекло есть");
+    // Насколько ярок кусочек кадра на стольких точках вправо от края окна.
+    let bright = |scene: &mut Scene, time: f64, aside: f32| {
+        scene.world.clock.time = time;
+        let dots = scene.shot();
+        let (left, top) = scene.corner();
+        let (x, y) = ((window.x + aside) as i32 - left, window.y as i32 + 3 - top);
+        let spots = (0..25).map(|i| (y + i / 5) * scene.shape.size.0 + x + i % 5);
+        let lights = spots.map(|spot| {
+            let [_, red, green, _] = dots[spot as usize].to_be_bytes();
+            u32::from(red) + u32::from(green)
+        });
+        lights.sum::<u32>() / 50
+    };
+    let (noon, night) = (0.5, 0.9);
+    for time in [noon, night] {
+        assert!(bright(scene, time, 3.) > 180, "{time}");
+    }
+    assert!(bright(scene, night, -14.) < 70, "стена ночью темнеет");
+    let (x, y) = cell_of(Vec2::new(window.x.into(), window.y.into()));
+    for (x, y) in (0..4).map(|i| (x + i % 2, y + i / 2)) {
+        scene.world.set_tile(x, y, Tile::PLANKS.0);
+    }
+    assert!(bright(scene, night, 3.) < 100, "за досками окна не видно");
 }
 
 /// Каждая реплика переведена, и ни в одном переводе не осталось русских букв.

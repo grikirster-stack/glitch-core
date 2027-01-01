@@ -18,7 +18,7 @@ const C: f64 = 16.0;
 const PILE: Rgba = Rgba::opaque(0x4A3A35);
 const SPOON: Rgba = Rgba::opaque(0xC8CED8);
 /// Что занимает почта вокруг своего левого нижнего угла, вместе со свесом крыши, трубами и дымом.
-pub const AROUND: Rect = Rect::new(-12.0, -180.0, WIDE as f32 * 16.0 + 24.0, 190.0);
+pub const AROUND: Rect = Rect::new(-14.0, -180.0, WIDE as f32 * 16.0 + 28.0, 190.0);
 /// Котик повернётся к гостю, который подошёл так близко.
 const NOTICE: f64 = 72.0;
 /// Тиша бьёт ложкой по трубе: на столько точек вправо тянется лапка и столько секунд идёт удар.
@@ -53,6 +53,20 @@ impl Show {
                 canvas.rect(pile, PILE);
             }
             scenery::draw_post(canvas, f64::from(WIDE) * C, self.drift());
+        });
+    }
+
+    /// Окна дома для слоя, который темнота не гасит. `dark` — как темно вокруг, 0..=1.
+    pub fn draw_windows(&self, canvas: &mut Canvas, dark: f64) {
+        canvas.aside(self.site.root(), |canvas| {
+            scenery::draw_post_windows(canvas, f64::from(WIDE) * C, dark);
+        });
+    }
+
+    /// Огонь в печке, тоже для него.
+    pub fn draw_fire(&self, canvas: &mut Canvas) {
+        canvas.aside(self.site.stove(), |canvas| {
+            props::draw_fire(canvas, self.drift());
         });
     }
 
@@ -207,7 +221,9 @@ mod tests {
         let show = show(Some((Voice::Iva, Act::Cheers, 0.5)));
         let mut canvas = Canvas::default();
         show.draw_house(&mut canvas, &[0; WIDE as usize]);
+        show.draw_windows(&mut canvas, 1.0);
         show.draw(&mut canvas);
+        show.draw_fire(&mut canvas);
         let frame = AROUND.moved(show.site.root());
         for draw in &canvas.list {
             let place = draw.bounds();

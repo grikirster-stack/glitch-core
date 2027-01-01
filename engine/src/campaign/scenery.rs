@@ -26,6 +26,8 @@ const SNOW: Rgba = Rgba::opaque(0xEEF3F7);
 const FRAME: Rgba = Rgba::opaque(0x2E2A33);
 const COLD: Rgba = Rgba::opaque(0x3D4F66);
 const WARM: Rgba = Rgba::opaque(0xFFCF6E);
+/// Свет окон на стене вокруг них.
+const HALO: Rgba = Rgba::rgb(1.0, 0.8, 0.4);
 const BEAM: Rgba = Rgba::opaque(0x5A4F56);
 const TOWER_RED: Rgba = Rgba::opaque(0xC4453C);
 const TOWER_WHITE: Rgba = Rgba::opaque(0xE8E4DC);
@@ -470,20 +472,33 @@ fn post(pen: &mut Pen, (left, high, wide, tall): Area, is_lit: bool, age: f64) {
         }
     }
     mail_door(pen, (left + 8.0, low - 30.0));
-    let span = wide - 44.0;
-    for i in 0..3 {
-        let middle = left + 40.0 + span * (f64::from(i) + 0.5) / 3.0;
-        let window = (middle - 10.0, high + 14.0, 20.0, 18.0);
+    for window in windows((left, high, wide, tall)) {
         if is_lit {
-            pen.rect(grow(window, 4.0), Rgba::rgb(1.0, 0.8, 0.4).alpha(0.22));
+            pen.rect(grow(window, 4.0), HALO.alpha(0.22));
         }
-        pen.rect(window, if is_lit { WARM } else { COLD });
-        pen.frame(window, 2.0, FRAME);
+        pane(pen, window, if is_lit { WARM } else { COLD });
         let (x, y, wide, tall) = window;
-        pen.line((middle, y), (middle, y + tall), 1.0, FRAME);
-        pen.line((x, y + tall * 0.5), (x + wide, y + tall * 0.5), 1.0, FRAME);
         pen.rect((x - 2.0, y + tall, wide + 4.0, 3.0), SNOW);
     }
+}
+
+/// Три окна почты.
+fn windows((left, high, wide, _): Area) -> [Area; 3] {
+    let span = wide - 44.0;
+    [0.0, 1.0, 2.0].map(|i| {
+        let middle = left + 40.0 + span * (i + 0.5) / 3.0;
+        (middle - 10.0, high + 14.0, 20.0, 18.0)
+    })
+}
+
+/// Стекло и переплёт.
+fn pane(pen: &mut Pen, window: Area, glass: Rgba) {
+    pen.rect(window, glass);
+    pen.frame(window, 2.0, FRAME);
+    let (x, y, wide, tall) = window;
+    let (middle, half) = (x + wide * 0.5, y + tall * 0.5);
+    pen.line((middle, y), (middle, y + tall), 1.0, FRAME);
+    pen.line((x, half), (x + wide, half), 1.0, FRAME);
 }
 
 /// Дым из трубы: клубы поднимаются, растут и тают.
@@ -501,6 +516,16 @@ fn smoke(pen: &mut Pen, (x, y): (f64, f64), phase: f64, age: f64) {
 pub(crate) fn draw_post(canvas: &mut Canvas, wide: f64, age: f64) {
     let place = (0.0, -POST_TALL, wide, POST_TALL);
     post(&mut Pen(canvas), place, true, age);
+}
+
+/// Её окна ещё раз, для слоя, который темнота не гасит. Чем темнее вокруг (`dark`, 0..=1), тем заметнее свет от них на стене.
+pub(crate) fn draw_post_windows(canvas: &mut Canvas, wide: f64, dark: f64) {
+    let pen = &mut Pen(canvas);
+    for window in windows((0.0, -POST_TALL, wide, POST_TALL)) {
+        pen.rect(grow(window, 8.0), HALO.alpha(0.1 * dark));
+        pen.rect(grow(window, 4.0), HALO.alpha(0.22 * dark));
+        pane(pen, window, WARM);
+    }
 }
 
 /// Кирпичная стена мастерской: окно, под ним полка с молотком и ключом.
