@@ -468,3 +468,76 @@ fn it_sleeps_by_day_and_keeps_quiet_in_godot() {
     let saved = visit.world.save();
     assert_eq!(saved.get("named"), None::<&Variant>);
 }
+
+/// Старому знакомому сосед раз в день вспоминает, что тут было: строчка о котиках и строчка обо всём остальном. Назавтра —
+/// другое, а рассказать нечего — молчит.
+#[test]
+fn an_old_friend_hears_what_happened_here() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    visit.live(45.);
+    visit.forget();
+    visit.live(20.);
+    let is_memory = |line: &String| line.contains("Садись");
+    assert!(
+        !visit.tale.iter().any(is_memory),
+        "сегодня он уже рассказывал"
+    );
+
+    let note = |visit: &mut Visit, day: i64, event: [&str; 3], count: i64| {
+        visit.world.chronicle.note(day, event, count);
+    };
+    visit.world.clock.day = 21;
+    visit.world.chronicle.meet(18, "Кира");
+    visit.world.chronicle.meet(18, "Мура");
+    note(&mut visit, 20, ["gift", "Тим", ""], 12);
+    note(&mut visit, 20, ["lib", "Ёлка с огнями", ""], 1);
+    visit.forget();
+    visit.live(30.);
+    let begun = visit.tale.iter().position(is_memory).expect("вспоминает");
+    let told = &visit.tale[begun..begun + 3];
+    assert_eq!(told[0], "Садись рядом, расскажу, что тут было!");
+    let about = [
+        "На днях к нам приходили гости. Вот кто: Кира!",
+        "Вчера мне принесли блоков. Спасибо, Тим!",
+    ];
+    assert!(about.contains(&told[1].as_str()), "{told:?}");
+    assert_eq!(
+        told[2],
+        "Вчера у нас появилась постройка «Ёлка с огнями». Загляни!"
+    );
+    visit.forget();
+    visit.live(30.);
+    assert!(
+        !visit.tale.iter().any(is_memory),
+        "второй раз за день — нет"
+    );
+
+    // Завтра о котиках он вспомнит другое. О самом госте говорит ему самому.
+    visit.world.clock.day = 22;
+    note(&mut visit, 21, ["jump", "Мура", ""], 32);
+    note(&mut visit, 21, ["gift", "Мура", ""], 5);
+    note(&mut visit, 21, ["out", "Тим", "Заводной двор"], 1);
+    let mut heard = Vec::new();
+    for day in 22..30 {
+        (visit.world.clock.day, visit.world.clock.time) = (day, 0.3);
+        visit.forget();
+        visit.live(30.);
+        let begun = visit.tale.iter().position(is_memory).expect("вспоминает");
+        heard.push(visit.tale[begun + 1].clone());
+        assert!(visit.tale.iter().all(|line| !line.contains('{')));
+    }
+    let has = |words: &str| heard.iter().any(|line| line.contains(words));
+    assert!(has("32 м, и он твой!"), "{heard:?}");
+    assert!(has("твои блоки мне очень пригодились"), "{heard:?}");
+    assert!(has("в мир «Заводной двор». Внутри: Тим!"), "{heard:?}");
+
+    // Гость, который сегодня первый раз, слышит рассказ о стуке, а не хронику.
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.chronicle.note(1, ["gift", "Тим", ""], 12);
+    visit.world.clock.day = 3;
+    visit.go(-2);
+    visit.live(45.);
+    assert_eq!(visit.told().len(), 4);
+    assert!(!visit.tale.iter().any(is_memory));
+}

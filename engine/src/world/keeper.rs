@@ -5,13 +5,14 @@
 //!
 //! Считает его каждый мир сам, как и остальных жителей, поэтому по сети о нём ничего не говорят. Что он держит — в
 //! [`rules`], куда ходит — в [`trip`], шахта зарастает в [`gel`], библиотека — в [`shelf`], что он придумал сам — в
-//! [`head`], [`yard`] и [`lot`], чужое в его сундуке — в [`chest`], слова — в [`words`], а как он отозвался на стук — в
-//! [`recall`].
+//! [`head`], [`yard`] и [`lot`], чужое в его сундуке — в [`chest`], слова — в [`words`], как он отозвался на стук — в
+//! [`recall`], а кого и что помнит — в [`memory`].
 
 mod chest;
 mod gel;
 mod head;
 mod lot;
+mod memory;
 mod recall;
 pub(super) mod report;
 mod rules;
@@ -24,6 +25,7 @@ mod yard;
 
 pub use head::{Idea, Plan};
 pub(super) use lot::is_template;
+pub use memory::{Memory, When};
 pub use recall::Part;
 pub(super) use rules::Print;
 pub use words::{Line, Voice};

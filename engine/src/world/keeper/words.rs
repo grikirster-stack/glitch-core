@@ -1,7 +1,10 @@
 //! Что говорит сосед: облачком над собой, а изредка и строкой в чат, как любой игрок. С котиком, которого увидел, он
 //! здоровается по имени, на готовые фразы отвечает готовыми же. Своего текста игроков он не читает.
 
-use super::{recall::Part, Case, Charter, Duty, Job, Keeper, Post, Stance};
+use super::{
+    recall::{Part, Saying},
+    Case, Charter, Duty, Job, Keeper, Post, Stance,
+};
 use crate::{
     body::center,
     chat::{Mode, PHRASES},
@@ -28,6 +31,9 @@ const KNOWN: usize = 64;
 const HEARS: f64 = 480.0;
 const THINKS: f64 = 1.4;
 const REPLIES: f64 = 8.0;
+/// На место этих слов в его воспоминании встают «вчера» и рекорд.
+const WHEN: &str = "{when}";
+const COUNT: &str = "{count}";
 /// Счёт фраз по кругу.
 const ROUND: usize = 250;
 
@@ -172,7 +178,16 @@ impl Voice {
                 fill(&phrase, &self.nick, &say(&self.thing), &say("новую штуку"))
             }
             Line::Ready(number) => say(PHRASES[number]),
-            Line::Recalls(part) => say(part.words(charter)),
+            Line::Recalls(part) => {
+                let mut phrase = say(part.words(charter));
+                if let Part::Memory(memory, when) = part {
+                    phrase = phrase.replace(WHEN, &say(when.word()));
+                    if let Some(count) = memory.count() {
+                        phrase = phrase.replace(COUNT, &format!("{count}"));
+                    }
+                }
+                fill(&phrase, &self.nick, &say(&self.thing), &say("новую штуку"))
+            }
         }
     }
 
@@ -269,11 +284,12 @@ impl GameWorld {
     }
 
     /// Строчка рассказа: она для всех, кто рядом, и в чат не идёт. Счёта обычных фраз она не сбивает.
-    pub(super) fn keeper_recalls(&self, keeper: &mut Keeper, post: &Post, part: Part) {
-        let letters = part.words(post.charter).chars().count() as f64;
+    pub(super) fn keeper_recalls(&self, keeper: &mut Keeper, post: &Post, saying: Saying) {
+        let Saying { part, nick, thing } = saying;
         let voice = &mut keeper.voice;
         (voice.line, voice.to) = (Line::Recalls(part), None);
-        voice.nick.clear();
+        (voice.nick, voice.thing) = (nick, thing);
+        let letters = voice.words(post.charter).chars().count() as f64;
         voice.lasts = (2.0 + 0.06 * letters).clamp(2.8, 8.0);
         voice.left = voice.lasts;
     }

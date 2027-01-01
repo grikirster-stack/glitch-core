@@ -46,23 +46,23 @@ const WORK: [(&str, &str); 6] = [
 
 /// Что случилось: вид, как его называет файл, кто, что и сколько.
 #[derive(Clone, Debug, PartialEq, State)]
-struct Event {
-    kind: String,
-    who: String,
-    what: String,
-    count: i64,
+pub(super) struct Event {
+    pub kind: String,
+    pub who: String,
+    pub what: String,
+    pub count: i64,
 }
 
 /// Смены подряд, в которые в мире играли одни и те же котики.
 #[derive(Clone, Debug, PartialEq, State)]
-struct Span {
+pub(super) struct Span {
     first: i64,
-    last: i64,
+    pub last: i64,
     /// Котики сетевой игры. Играли без друзей — пусто.
-    cats: Vec<String>,
+    pub cats: Vec<String>,
     /// Работа соседа, как в файле.
     work: Variant,
-    events: Vec<Event>,
+    pub events: Vec<Event>,
 }
 
 /// Хроника мира, старые смены первыми.
@@ -626,6 +626,11 @@ impl Chronicle {
             })
         });
         rows.collect()
+    }
+
+    /// Все записи, свежие первыми: из них берёт истории сосед.
+    pub(super) fn past(&self) -> impl Iterator<Item = &Span> {
+        self.spans.iter().rev()
     }
 
     /// Кто заходил со смены `day`, кроме самого котика (`NetAway.visitors`).
