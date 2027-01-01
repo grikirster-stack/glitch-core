@@ -13,7 +13,7 @@ use mur_glitch_core::{
     terrain::{Biome, WIDTH},
     world::{
         save::{decode, encode},
-        Deed, GameWorld, Input, Player, Purse, Reply, NPCS, STEP,
+        Deed, GameWorld, Input, Memo, Player, Purse, Reply, StoryStep, NPCS, STEP,
     },
     worldgen::Cell,
 };
@@ -374,6 +374,7 @@ fn take_letter(visit: &mut Visit) -> usize {
 #[test]
 fn six_letters_make_a_postman() {
     let mut visit = Visit::to(31337);
+    visit.world.take_memos();
     visit.world.take_purse(Purse::default(), 1);
     visit.world.purse.fish = Some(0);
     for (number, mail) in MAIL.iter().enumerate() {
@@ -425,6 +426,21 @@ fn six_letters_make_a_postman() {
     assert!(visit.press(), "а поболтать можно");
     visit.listen();
     assert!(!visit.told.is_empty());
+    // Запись прогона помнит всю дорогу: по ней видно, дошёл ли ребёнок до почты.
+    let memos = visit.world.take_memos();
+    let count = |step| {
+        memos
+            .iter()
+            .filter(|&&memo| memo == Memo::Story(step))
+            .count()
+    };
+    let steps = [
+        StoryStep::PostMet,
+        StoryStep::LetterTaken,
+        StoryStep::LetterGiven,
+        StoryStep::Postman,
+    ];
+    assert_eq!(steps.map(count), [1, 6, 6, 1]);
 }
 
 /// Разведчик живёт в норе под улицей. Карточка ведёт к крышке колодца, у неё — вниз по лиане, а отдали письмо — вверх. И
