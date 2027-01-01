@@ -57,7 +57,8 @@ class ConfigTests(unittest.TestCase):
     def test_channel_goes_to_the_updater(self):
         """Канал версий (ADR-015): из настроек созвездия — в настройки автообновления."""
         self.assertEqual(constellation.CHANNELS, autoupdate.CHANNELS)
-        self.assertEqual(constellation.load(OURS).channel, "latest")
+        # Последний релиз — уже игра на Rust: вернись наш мир на Godot, ставить её ему нельзя.
+        self.assertEqual(constellation.load(OURS).channel, "stable")
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             (folder / "opt").mkdir()
@@ -87,7 +88,12 @@ class ConfigTests(unittest.TestCase):
         """Файл канала называет сборке из магазина те же адреса, что стоят в настройках набора."""
         channel_file = KIT.parent.parent / "channels" / "stable.json"
         in_channel = json.loads(channel_file.read_text(encoding="utf-8"))["worlds"]
-        config = constellation.load(OURS)
+        # Та сборка — на Godot, а наши миры уже на Rust. Адреса у них прежние: вернётся мир — она его и найдёт.
+        self.assertEqual(constellation.channel_worlds(constellation.load(OURS)), [])
+        with tempfile.TemporaryDirectory() as directory:
+            back = Path(directory) / "constellation.toml"
+            back.write_text(OURS.read_text(encoding="utf-8").replace('engine = "rust"\n', ""), encoding="utf-8")
+            config = constellation.load(back)
         self.assertEqual(in_channel, constellation.channel_worlds(config))
         # Блок, который печатает «constellation.py worlds», — тот самый, что стоит в файле.
         self.assertIn(constellation.channel_block(config), channel_file.read_text(encoding="utf-8").replace("\r\n", "\n"))
