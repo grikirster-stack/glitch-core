@@ -679,6 +679,10 @@ impl GameWorld {
                     world.cheer_wish(&mut villagers[npc]);
                 });
                 self.mind_kitten(npc, &mut villagers[npc], is_near);
+                if npc == 0 {
+                    self.gather_news();
+                }
+                self.share_news(npc, &mut villagers);
             }
             self.villagers = villagers;
             self.tend_spell(Cat::Villager(npc));
