@@ -99,6 +99,7 @@ mod terminal;
 mod theater;
 mod threat;
 mod touch;
+pub mod tune;
 mod turn;
 mod voice;
 mod volcano;

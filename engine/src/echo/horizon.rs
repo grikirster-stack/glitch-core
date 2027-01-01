@@ -28,6 +28,14 @@ const GLINT: Rgba = Rgba::opaque(0xfff7d6);
 const GOLD: Rgba = Rgba::opaque(0xffca72);
 const INK: Rgba = Rgba::opaque(0x3e3157);
 
+/// Слог имени, который только что спела музыка: чьё оно, который это слог и насколько он ещё звучит, от единицы до нуля.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lit {
+    pub shape: Shape,
+    pub syllable: usize,
+    pub left: f64,
+}
+
 /// Рисунок гряды. У каждой точки есть хозяин: поёт он — светится она.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panorama {
@@ -90,6 +98,16 @@ impl Panorama {
         let color = self.image.get(x, y);
         let (owner, is_eye) = self.owners[(y * width + x) as usize];
         (color.a > 0.0).then_some((color, owner, is_eye))
+    }
+
+    /// Макушка места: откуда взлетает нотка, когда поют его имя.
+    pub fn top_of(&self, shape: Shape) -> Option<(i32, i32)> {
+        let Image { width, height, .. } = self.image;
+        let own = |x: &i32, y: i32| matches!(self.dot(*x, y), Some((_, owner, _)) if owner == shape as u8);
+        let top = (0..height).find(|&y| (0..width).any(|x| own(&x, y)))?;
+        let left = (0..width).find(|x| own(x, top))?;
+        let right = (0..width).rev().find(|x| own(x, top))?;
+        Some(((left + right) / 2, top))
     }
 
     fn fill(&mut self, (x, y): (i32, i32), (w, h): (i32, i32), color: Rgba, owner: (u8, bool)) {

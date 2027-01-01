@@ -70,13 +70,15 @@ impl Scene {
     fn host_figure(&self, cradle: &Cradle, who: Host, at: Vec2) -> (Figure, Option<f64>) {
         let speech = cradle.speech().filter(|(other, _)| *other == who);
         let age = speech.map(|(_, speech)| speech.age);
+        // Котёнок подпевает музыке.
+        let sings = who == Host::Kitten && !self.less_glitch && self.music.voice().1 > 0.5;
         let show = Figure {
             facing: if self.world.hero.position.x >= at.x {
                 1
             } else {
                 -1
             },
-            speaks: age.is_some_and(|age| age < 1.6),
+            speaks: sings || age.is_some_and(|age| age < 1.6),
             time: cradle.time,
             is_calm: self.less_glitch,
         };
@@ -106,7 +108,7 @@ impl Scene {
         let bed = self.world.host_place(Host::Flower);
         if AROUND.moved(bed).intersects(frame) {
             sketch.move_to(bed);
-            art::draw_flower(sketch, self.world.echo.song.gift, cradle.sings());
+            art::draw_flower(sketch, self.world.echo.song.gift, self.cradle_sings(cradle));
         }
     }
 
@@ -137,6 +139,16 @@ impl Scene {
         self.draw_settlers(sketch, cradle, frame);
         self.draw_flower(sketch, cradle, frame);
         sketch.move_to(Vec2::default());
+    }
+
+    /// Каким голосом поёт поляна, а молчит она — каким поёт музыка.
+    fn cradle_sings(&self, cradle: &Cradle) -> (u8, f64) {
+        let own = cradle.sings();
+        if own.1 > 0. {
+            own
+        } else {
+            self.music.voice()
+        }
     }
 
     /// Позывной того из семёрки, кто тут стоит.

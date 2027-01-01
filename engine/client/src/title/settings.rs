@@ -50,14 +50,15 @@ const BACK: Rect = (450, 312, 160, 34);
 /// Нижний ряд, рядом с «Назад»: пятой паре настроек во всю ширину места нет. Слева «Читать вслух», а справа на телефоне
 /// «Звать на телефон», как и в игре на Godot, с клавиатурой — «Ступеньки».
 const LOW: [Rect; 2] = [(30, 312, 202, TALL), (238, 312, 202, TALL)];
-/// На телефоне «Звук» делит место с «Вибрацией»: ему остаётся столько.
-const SOUND: i32 = 168;
+/// Короткой настройке хватает края чужого места: хозяину места остаётся столько.
+const MOST: i32 = 168;
 
 /// Что настраивают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     Sound,
     Buzz,
+    Music,
     Aloud,
     Calm,
     Fatigue,
@@ -75,8 +76,8 @@ use Spot::*;
 impl Spot {
     /// Все настройки, без «Назад».
     #[cfg(test)]
-    pub const ALL: [Self; 12] = [
-        Sound, Buzz, Aloud, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
+    pub const ALL: [Self; 13] = [
+        Sound, Buzz, Music, Aloud, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
     ];
 }
 
@@ -170,6 +171,7 @@ impl Page {
         match spot {
             Sound => format!("Звук: {}", LOUDNESS[usize::from(profile.sound.min(3))]),
             Buzz => format!("Вибрация: {}", yes(profile.vibration)),
+            Music => format!("Музыка: {}", yes(profile.music)),
             Aloud => format!("Читать вслух: {}", yes(profile.aloud)),
             Calm => format!("Меньше глитча и мерцания: {}", yes(profile.less_glitch)),
             Fatigue => format!("Усталость и сон: {}", yes(profile.fatigue)),
@@ -187,11 +189,12 @@ impl Page {
 
     fn note(&self, spot: Spot) -> &'static str {
         match spot {
-            Sound if self.device == Device::Touch => "Громкость всей игры",
-            Sound => "Громко, средне, тихо или без звука — для всей игры.",
+            Sound => "Громкость всей игры",
             Buzz => "Стук чувствуется в ладонях",
+            Music => "Её сложат имена, которые ты дашь",
             Aloud => "Письма, облачка и карточку читает голос устройства.",
             Calm => "Без экранных глитч-эффектов; тени не мерцают",
+            Fatigue if self.device == Device::Touch => "Котик устаёт и хочет спать",
             Fatigue => "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.",
             Hotbar => "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.",
             Chat => "Для взрослого: что ребёнок видит и пишет в игре по сети. Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».",
@@ -223,6 +226,15 @@ impl Page {
         self.device != Device::Touch && self.calls.is_none()
     }
 
+    /// Какая короткая настройка делит место с этой. Рядом со «Звуком» на телефоне — «Вибрация», и «Музыка» стоит под ней.
+    fn lodger(&self, host: Spot) -> Option<Spot> {
+        match (host, self.device == Device::Touch) {
+            (Sound, true) => Some(Buzz),
+            (Sound, false) | (Fatigue, true) => Some(Music),
+            _ => None,
+        }
+    }
+
     fn cells(&self, profile: &Profile) -> Vec<Cell> {
         let cell = |spot, rect: Rect| {
             let note = self.lang.text(self.note(spot));
@@ -238,10 +250,10 @@ impl Page {
         for pair in self.pairs() {
             let row = pair.into_iter().zip(LEFT);
             let mut row: Vec<_> = row.map(|(spot, x)| (spot, (x, y, WIDE, TALL))).collect();
-            if row[0].0 == Sound && self.device == Device::Touch {
-                let left = LEFT[0] + SOUND + GAP;
-                row[0].1 .2 = SOUND;
-                row.insert(1, (Buzz, (left, y, WIDE - SOUND - GAP, TALL)));
+            if let Some(guest) = self.lodger(row[0].0) {
+                row[0].1 .2 = MOST;
+                let rest = (LEFT[0] + MOST + GAP, y, WIDE - MOST - GAP, TALL);
+                row.insert(1, (guest, rest));
             }
             let row: Vec<_> = row
                 .into_iter()
@@ -282,6 +294,7 @@ impl Page {
                 set("sound", Variant::Int(next.into()))
             }
             Buzz => set("vibration", Variant::Bool(!profile.vibration)),
+            Music => set("music", Variant::Bool(!profile.music)),
             Aloud => set("aloud", Variant::Bool(!profile.aloud)),
             Calm => set("less_glitch", Variant::Bool(!profile.less_glitch)),
             Fatigue => set("fatigue", Variant::Bool(!profile.fatigue)),
@@ -415,7 +428,7 @@ mod tests {
                     let calls = (device == Device::Touch).then_some(on);
                     let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    let count = 11 + usize::from(device == Device::Touch);
+                    let count = 12 + usize::from(device == Device::Touch);
                     assert_eq!(cells.len(), count, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
@@ -467,12 +480,10 @@ mod tests {
         ] {
             let mut page = Page::new(Lang::default(), device, calls);
             let mut seen = vec![page.focus];
-            // На телефоне по дороге к правому столбцу стоит ещё и «Вибрация».
-            let more = (device == Device::Touch).then_some(Action::Right);
+            // «Музыка» на телефоне стоит рядом ниже: по дороге от «Знаков цвета» обратно.
+            let more = (device == Device::Touch).then_some(Action::Left);
+            let first = [Action::Right, Action::Right, Action::Down, Action::Left];
             let way = [
-                Action::Right,
-                Action::Down,
-                Action::Left,
                 Action::Down,
                 Action::Right,
                 Action::Down,
@@ -481,7 +492,7 @@ mod tests {
                 Action::Right,
                 Action::Right,
             ];
-            for action in more.into_iter().chain(way) {
+            for action in first.into_iter().chain(more).chain(way) {
                 assert_eq!(page.key(action, &profile), None);
                 seen.push(page.focus);
             }

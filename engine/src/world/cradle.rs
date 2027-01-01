@@ -232,6 +232,11 @@ impl Cradle {
         Some((*who, speech))
     }
 
+    /// Поёт поляна, растёт место или сам поёт кубик: музыка подождёт.
+    pub(super) fn is_busy(&self) -> bool {
+        self.chant.left > 0 || self.growth.is_some() || !self.rings.is_empty()
+    }
+
     /// Каким местом сейчас поёт поляна и насколько громко: от единицы до нуля.
     pub fn sings(&self) -> (u8, f64) {
         (self.chant.voice, self.chant.pulse)

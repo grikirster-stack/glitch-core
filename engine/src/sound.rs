@@ -2,6 +2,7 @@
 
 pub mod mixer;
 mod synth;
+pub mod tune;
 
 use crate::math::Vec2;
 use crate::state::State;

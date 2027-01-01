@@ -15,6 +15,7 @@ use crate::{
         balance::{NIGHT_END, NIGHT_START},
         Rgba,
     },
+    echo::{horizon::Lit, song::Song},
     globe,
     godot::Variant,
     math::{floor, sin},
@@ -184,15 +185,16 @@ impl Sky {
 
     /// Что выросло за озером, чей голос сейчас отзывается и какие звёзды мигают над двором. Роща и звёзды летят с
     /// котиком из края в край. Зовём раз на кадр, после [`Sky::turn`].
-    /// `own` — своя роща гостя: её видно из мира на сервере, у которого своей рощи нет.
-    pub fn grow(&mut self, world: &GameWorld, own: Option<&crate::echo::song::Song>) {
+    /// `own` — своя роща гостя: её видно из мира на сервере, у которого своей рощи нет. `sung` — кого поёт музыка:
+    /// последние слоги, и насколько каждый ещё звучит.
+    pub fn grow(&mut self, world: &GameWorld, own: Option<&Song>, sung: &[Lit]) {
         if world.is_beyond() != self.murra.is_some() {
             self.murra = world.is_beyond().then(|| globe::paint_murra(MURRA));
         }
         let evening = world.cradle.as_ref().filter(|cradle| cradle.is_dark());
         // Дышит он так же неторопливо, как спит Мурра.
         self.yard = evening.map_or(0., |cradle| (0.8 + 0.2 * sin(cradle.time * 1.1)) as f32);
-        self.grove = Grove::of(world, own, self.grove.take());
+        self.grove = Grove::of(world, own, sung, self.grove.take());
         self.round = round::dots(world, self.size, self.hour.phase);
     }
 
