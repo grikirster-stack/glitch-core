@@ -118,6 +118,9 @@ impl Scene {
         if self.clues.is_some() {
             return self.steer_clues(way);
         }
+        if self.score.is_some() {
+            return self.steer_score(way);
+        }
         if self.chant.is_some() {
             return self.steer_chant(way);
         }
