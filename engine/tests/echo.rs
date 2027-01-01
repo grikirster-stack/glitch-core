@@ -7,7 +7,11 @@ use mur_glitch_core::{
         balance::{BOMB_WIDE_RADIUS, DUSK_START},
         Machine, Tile,
     },
-    echo::{horizon::Lit, song::Shape, Art},
+    echo::{
+        horizon::Lit,
+        song::{Shape, SCALE},
+        Art,
+    },
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -626,6 +630,35 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
         highest(&lit(Shape::Lake, 0.4)) < highest(&isle),
         "нотка взлетает"
     );
+}
+
+/// Двум последним местам имена дают уже в новом мире. Вернулся домой — за озером видно и их, а остальные не сдвинулись.
+#[test]
+fn names_given_in_the_new_world_are_seen_from_home() {
+    let size = (640, 360);
+    let mut lake = Lake::singing(&[Shape::Lake]);
+    let song = &mut lake.world.echo.song;
+    (song.color, song.beats) = (SCALE[0], 2);
+    for (i, shape) in Shape::ALL.into_iter().enumerate().take(7).skip(1) {
+        song.remember(shape);
+        assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
+    }
+    assert!(song.plant(SCALE[2]));
+    let mut sky = Sky::new(Biome::Meadow, None, size, &lake.world.clock);
+    let mut look = |world: &GameWorld| {
+        sky.grow(world, None, SILENT);
+        let mut pixels = vec![0; (size.0 * size.1) as usize];
+        sky.draw(&mut pixels, size.1, (4000, 600), 77.5);
+        pixels
+    };
+    let mut seen = look(&lake.world);
+    for (shape, name) in [(Shape::Beacon, [1, 3]), (Shape::Mill, [2, 3])] {
+        assert!(lake.world.echo.song.finish(shape, &name));
+        let next = look(&lake.world);
+        let dots = seen.iter().zip(&next).filter(|(a, b)| a != b).count();
+        assert!((60..400).contains(&dots), "{shape:?}: {dots}");
+        seen = next;
+    }
 }
 
 #[test]
