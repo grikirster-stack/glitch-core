@@ -1,6 +1,7 @@
 //! Сказка на ночь (docs/adr/0039-answer-me.md, глава 5). Вечером в новом мире у котёнка можно попросить сказку, и над поляной
 //! собираются огоньки друзей со звёзд. Каждый говорит свою строчку, а красная нитка рисует ту же картинку, что дома на небе.
-//! Хоровод полон — в седьмой строчке ответ, и котёнок засыпает. Не полон — «дальше знает следующая звезда».
+//! Хоровод полон — в седьмой строчке ответ, и котёнок засыпает. Не полон — «дальше знает следующая звезда», а засыпает он, когда
+//! его оставят в покое.
 //!
 //! Листают сказку клавишей E у котёнка. Ушли с поляны все — она ждёт. Слова котёнка — в [`crate::cradle::bedtime`].
 
@@ -30,6 +31,8 @@ const FADES: f64 = 1.2;
 const NEAR: f64 = 260.0;
 /// Рот у огонька открыт, пока его облачко новое.
 const SPEAKS: f64 = 1.6;
+/// Сказка была, а сейчас с котёнком не говорят: через столько секунд он уснёт и сам.
+const DOZES: f64 = 7.0;
 
 /// Сказки нового мира.
 #[derive(Clone, Debug, Default, PartialEq, State)]
@@ -45,6 +48,9 @@ pub(super) struct Bedtime {
     is_chatty: bool,
     /// Дослушал до конца и спит до утра, пока его не тронут.
     sleeps: bool,
+    /// В этот вечер сказка уже была, и сколько секунд с ним не говорят.
+    is_lulled: bool,
+    dozes: f64,
 }
 
 /// Сказка, пока её рассказывают.
@@ -113,6 +119,16 @@ impl Bedtime {
     /// Настало утро: сказка обрывается, а котёнок просыпается.
     pub fn wake(&mut self) {
         (self.tale, self.is_chatty, self.sleeps) = (None, false, false);
+        (self.is_lulled, self.dozes) = (false, 0.0);
+    }
+
+    /// Сказка была, и котёнка оставили в покое. `true` — глаза закрылись сами.
+    fn doze(&mut self, is_quiet: bool) {
+        let is_sleepy = self.is_lulled && !self.sleeps && is_quiet;
+        self.dozes = if is_sleepy { self.dozes + STEP } else { 0.0 };
+        if self.dozes >= DOZES {
+            (self.sleeps, self.is_chatty, self.dozes) = (true, false, 0.0);
+        }
     }
 }
 
@@ -137,6 +153,11 @@ impl Cradle {
     /// Котёнок дослушал сказку и спит.
     pub fn is_kitten_asleep(&self) -> bool {
         self.bedtime.sleeps
+    }
+
+    /// Сказки в этот вечер ещё не было, а двойник, который придёт в его сон, имени ещё не просил.
+    pub fn awaits_dream(&self) -> bool {
+        self.offers_tale() && !self.bedtime.is_lulled && !self.twin.has_asked()
     }
 }
 
@@ -265,7 +286,7 @@ impl GameWorld {
         };
         let is_quiet = cradle.speech.is_none();
         let Some(telling) = &mut cradle.bedtime.tale else {
-            return;
+            return cradle.bedtime.doze(is_quiet);
         };
         telling.time += STEP;
         if let Some(fades) = &mut telling.fades {
@@ -297,7 +318,7 @@ impl GameWorld {
         }
         telling.fades = Some(0.0);
         let bedtime = &mut cradle.bedtime;
-        (bedtime.is_chatty, bedtime.sleeps) = (true, is_whole);
+        (bedtime.is_chatty, bedtime.sleeps, bedtime.is_lulled) = (true, is_whole, true);
         if is_whole {
             let turn = bedtime.told as usize;
             cradle.say(Host::Kitten, SLEEPS[turn % SLEEPS.len()].into());

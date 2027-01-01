@@ -7,7 +7,7 @@ use mur_glitch_core::{
 
 impl Trip {
     /// Вечер, когда первые слова уже сказаны, а у соседа уже были. Котик знает столько друзей со звёзд, а дача построена одна.
-    fn evening_with(friends: usize) -> Self {
+    pub(super) fn evening_with(friends: usize) -> Self {
         let mut trip = landed_with(friends);
         trip.name_all();
         let home = trip.await_friend();
@@ -28,7 +28,7 @@ impl Trip {
         self.answer_of(Host::Kitten)
     }
 
-    fn cradle(&self) -> &mur_glitch_core::world::Cradle {
+    pub(super) fn cradle(&self) -> &mur_glitch_core::world::Cradle {
         self.world.cradle.as_ref().unwrap()
     }
 

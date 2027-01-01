@@ -2,7 +2,9 @@
 //! позади и что делать сейчас. Карточка «Сейчас» зовёт к истории ненадолго: днём, пока внизу спят, она ведёт двор
 //! и котолёт. А здесь ответ есть в любой час: и куда идти, и чего ждать. О главах, до которых не дошли, — ни слова.
 
-use super::{middle, star, step, Heading, Stage, Step, LULLABY, MEETING, PAW, TITLE, VOICES};
+use super::{
+    middle, star, step, Heading, Stage, Step, DREAM, LULLABY, MEETING, PAW, TITLE, VOICES,
+};
 use crate::{
     afar::ROUND,
     catalog::Item,
@@ -359,19 +361,19 @@ impl GameWorld {
     }
 
     /// В новый мир уже можно прилететь. Ни счёта, ни срока у этого дела нет, а пока там есть место, котёнок повторяет то, что
-    /// котик построил дома. Собрался туда друг со звезды — сперва к нему, потом первый вечер, а пообещал котёнок отозваться —
-    /// сперва постучать ему.
+    /// котик построил дома. Собрался туда друг со звезды — сперва к нему, потом первый вечер и имя двойнику, а пообещал котёнок
+    /// отозваться — сперва постучать ему.
     fn cradle_todo_at_home(&self) -> Option<Todo> {
         let song = &self.echo.song;
         let friend = self.awaited_friend().filter(|_| song.visited);
-        let has_evening = self.awaits_evening();
+        let (has_evening, has_dream) = (self.awaits_evening(), self.awaits_name());
         if song.promise == Promise::Given && self.has_prologue() {
             let how =
                 "Как стемнеет, позвони в колокольчик под Большим деревом: он обещал отозваться";
             return Some(todo("Постучи котёнку", how));
         } else if !self.can_fly(Port::Cradle) {
             return None;
-        } else if song.visited && friend.is_none() && !has_evening {
+        } else if song.visited && friend.is_none() && !has_evening && !has_dream {
             let how = "И слетай в новый мир: котёнок повторит это на своём островке";
             let has_room = song.drawn.len() < DRAWINGS;
             return has_room.then(|| todo("Построй дома что-нибудь новое", how));
@@ -383,6 +385,7 @@ impl GameWorld {
         let why = match friend {
             Some(name) => format!("Туда собирается «{}»: построй другу дачу", name.title()),
             None if has_evening => LULLABY.into(),
+            None if has_dream => DREAM.into(),
             None => "Он на карте полётов: выбери его в котолёте".into(),
         };
         let step = self.cradle_step().map(told);

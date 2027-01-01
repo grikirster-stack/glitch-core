@@ -717,7 +717,12 @@ impl Scene {
         if whole {
             leaf.gap();
             leaf.say(&tales.letter_sign(land), GOLD);
-            if let Some(twin) = tales.letter_twin(land) {
+            // Дали ему имя — и приписка уже другая.
+            let twin = match self.twin_name() {
+                Some(name) => tales.letter_thanks(land, &name),
+                None => tales.letter_twin(land),
+            };
+            if let Some(twin) = twin {
                 leaf.say(&twin, TWIN);
             }
         }

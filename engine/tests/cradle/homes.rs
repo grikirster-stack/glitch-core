@@ -259,13 +259,14 @@ fn at_home_they_say_who_is_waiting() {
         "{}",
         evening.detail
     );
-    for (promise, text) in [
-        (Promise::Given, "Постучи котёнку"),
-        (Promise::Kept, "Построй дома что-нибудь новое"),
-    ] {
-        trip.world.echo.song.promise = promise;
-        assert_eq!(page(&trip).expect("есть что делать").text, text);
-    }
+    trip.world.echo.song.promise = Promise::Given;
+    assert_eq!(page(&trip).unwrap().text, "Постучи котёнку");
+    // Постучали — а там ждёт имени двойник. Дали и ему — дальше котёнок повторяет то, что построят дома.
+    trip.world.echo.song.promise = Promise::Kept;
+    let dream = page(&trip).unwrap();
+    assert!(dream.detail.contains("кто-то без имени"), "{dream:?}");
+    assert!(trip.world.echo.song.name_twin(&[SCALE[6], SCALE[6]]));
+    assert_eq!(page(&trip).unwrap().text, "Построй дома что-нибудь новое");
 }
 
 /// Места под дачи хватает в любом новом мире: где лужа, друг её засыпает.

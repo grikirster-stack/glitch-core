@@ -265,9 +265,13 @@ impl Scene {
             let tone = match host {
                 Host::Seat(seat) => seat_tone(seat.into()),
                 Host::Kitten | Host::Friend(_) => KITTEN,
+                Host::Twin => TWIN,
                 Host::Flower => 0,
             };
             hear(Who::Host(host), tone, &speech.text, speech.age);
+        }
+        if let Some((_, speech)) = world.twin_speech().filter(|(at, _)| is_near(*at)) {
+            hear(Who::Host(Host::Twin), TWIN, &speech.text, speech.age);
         }
         if let Some((star, _, speech)) = world.tale_speech() {
             let tone = KITTEN - star as i8 % 4;

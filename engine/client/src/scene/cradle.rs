@@ -5,7 +5,7 @@ mod homes;
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{folk, pages::Said, Scene};
+use super::{folk, pages::Said, twin::LOW as TWIN_LOW, Scene};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
@@ -14,6 +14,7 @@ use mur_glitch_core::{
         art::{self, Figure},
         toy, voice,
     },
+    echo::song::{step_of, SYLLABLES},
     math::Vec2,
     world::{Cradle, CradleHour, Deed, Host},
 };
@@ -83,7 +84,10 @@ impl Scene {
                 -1
             },
             speaks: sings || age.is_some_and(|age| age < 1.6),
-            sleeps: who == Host::Kitten && cradle.is_kitten_asleep() && age.is_none(),
+            // Во сне он бормочет, не открывая глаз.
+            sleeps: who == Host::Kitten
+                && cradle.is_kitten_asleep()
+                && (age.is_none() || self.world.twin().is_some()),
             time: cradle.time,
             is_calm: self.less_glitch,
         };
@@ -167,8 +171,9 @@ impl Scene {
                     art::draw_member(sketch, world.home, seat.into(), holds, show);
                     let is_near = hero.distance_to(at) < NAMED;
                     if let Some(name) = self.host_name(seat).filter(|_| is_near && age.is_none()) {
-                        // Огонёк над головой остаётся виден: имя — ниже лапок.
-                        sketch.move_to(at.offset(0., 38.));
+                        // Огонёк над головой остаётся виден: имя — ниже лапок, а встала там буква E — ещё ниже.
+                        let is_aimed = self.world.host_at_hand().is_some_and(|(near, _)| near == who);
+                        sketch.move_to(at.offset(0., if is_aimed { 50. } else { 38. }));
                         folk::draw_name(sketch, &name);
                     }
                 }
@@ -265,6 +270,7 @@ impl Scene {
         let low = match who {
             Host::Kitten => KITTEN_LOW,
             Host::Friend(_) => FRIEND_LOW,
+            Host::Twin => TWIN_LOW,
             _ => LOW,
         };
         let bubble = self.bubble(&speech, COLUMNS, low);
@@ -294,6 +300,14 @@ impl Scene {
             },
             (Host::Kitten, _) if self.cradle()?.tells_tale() => "E - дальше",
             (Host::Kitten, _) if self.cradle()?.offers_tale() => "E - попросить сказку",
+            (Host::Twin, _) if self.cradle()?.twin_asks().is_some() => {
+                // В лапе поющий кубик — его двойнику и отдадут.
+                let Some(voice) = self.world.held_voice() else {
+                    return Some("E - поговорить".into());
+                };
+                let syllable = self.lang.text(SYLLABLES[step_of(voice)?]);
+                return Some(self.lang.fill("E - дать слог «{слог}»", &[("слог", syllable)]));
+            }
             _ if self.world.holds_gift() => "E - познакомиться",
             _ => "E - поговорить",
         };

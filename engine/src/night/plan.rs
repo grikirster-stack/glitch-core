@@ -53,6 +53,8 @@ pub struct Tonight {
     pub signal_sent: bool,
     /// Идёт глава кампании.
     pub mission: bool,
+    /// У двойника есть имя: с тенями он больше не ходит.
+    pub twin_named: bool,
     pub players: i32,
     pub burning: i32,
     /// Маяки под лучом.
@@ -82,6 +84,7 @@ impl Tonight {
         let from = kind.spec().from_night;
         match kind {
             Echo => true,
+            Doppel if self.twin_named => false,
             _ if is_quiet(night, self.relay) => false,
             Doppel => !self.mission && (self.relay || night >= from),
             // Две горелки нужны для жёлтого луча, стая не должна прийти раньше ответа на неё.

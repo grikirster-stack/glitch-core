@@ -117,6 +117,7 @@ macro_rules! own {
             afar: _,
             pal: _,
             cradle: _,
+            visits: _,
             echo: _,
             new_year: _,
             murra: _,

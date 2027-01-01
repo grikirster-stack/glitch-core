@@ -74,6 +74,7 @@ impl Concert {
         let &(_, beat) = self.score[..self.struck].last()?;
         Some(match beat {
             Beat::Call(_) | Beat::Hush => return None,
+            Beat::Twin(_) if self.twin != 0 => tone(self.twin),
             Beat::Seat(k) | Beat::Twin(k) => tone(SCALE[usize::from(k)]),
             Beat::Sing(k) | Beat::Join(k) => tone(self.tune[usize::from(k)]),
             _ => WARM,
@@ -153,6 +154,14 @@ impl Concert {
                     Vec2::default(),
                     12. + 84. * ease_out(age / 0.9),
                     WARM.alpha(0.6 * (1. - age / 0.9)),
+                ),
+                // С именем у двойника свой огонёк: он горит рядом с тем, за кем раньше повторял, и улетает вместе со всеми.
+                Beat::Twin(k) if self.twin != 0 => telescope::star(
+                    canvas,
+                    self.seat(k, calm).offset(11., 9.),
+                    tone(self.twin),
+                    3.6,
+                    (age / 0.3).min(1.) * self.fades(),
                 ),
                 Beat::Twin(k) if age < 1.6 => telescope::star(
                     canvas,

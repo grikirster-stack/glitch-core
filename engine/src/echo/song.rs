@@ -118,6 +118,8 @@ pub struct Song {
     pub homes: u8,
     /// Что котёнок пообещал там в первый вечер.
     pub promise: Promise,
+    /// Как там назвали двойника, голосами кубиков. Пусто — имени у него ещё нет.
+    pub twin: Vec<u8>,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -219,6 +221,10 @@ impl Song {
                 2 => Promise::Kept,
                 _ => Promise::Unsaid,
             };
+            let twin = file.list("twin").iter();
+            let twin = twin.map(|note| u8::try_from(note.as_int()?).ok());
+            let twin: Option<Vec<u8>> = twin.collect();
+            twin.map(|notes| song.name_twin(&notes));
         }
         song
     }
@@ -276,6 +282,10 @@ impl Song {
         }
         if self.promise != Promise::Unsaid {
             file.set("promise", self.promise as i64);
+        }
+        if !self.twin.is_empty() {
+            let notes = self.twin.iter().map(|&note| i64::from(note));
+            file.set("twin", notes.collect::<Variant>());
         }
         Some(file)
     }
@@ -388,6 +398,30 @@ impl Song {
         drawn.for_each(|&sign| self.draw(sign));
         self.homes = mine.homes.max(other.homes);
         self.promise = mine.promise.max(other.promise);
+        // Назвали двойника и тут и там — остаётся здешнее имя.
+        self.twin = if mine.twin.is_empty() {
+            other.twin.clone()
+        } else {
+            mine.twin
+        };
+    }
+
+    /// Дать имя двойнику, тоже в самом новом мире. `false` — имя у него уже есть или его носит кто-то другой.
+    pub fn name_twin(&mut self, notes: &[u8]) -> bool {
+        let is_sung = (2..=3).contains(&notes.len()) && notes.iter().all(|n| SCALE.contains(n));
+        let mut named = self.words.iter().chain(&self.late);
+        let is_taken =
+            self.tune(self.color) == notes || named.any(|word| word.notes == notes);
+        let fits = self.visited && self.twin.is_empty() && is_sung && !is_taken;
+        if fits {
+            self.twin = notes.to_vec();
+        }
+        fits
+    }
+
+    /// Как зовут двойника. `None` — пока никак.
+    pub fn twin_title(&self) -> Option<String> {
+        (!self.twin.is_empty()).then(|| title(&self.twin))
     }
 
     /// Котёнок нарисовал в новом мире что-то сам. Туда уже летали: рисует он к возвращению гостя.

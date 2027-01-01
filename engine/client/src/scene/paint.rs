@@ -842,6 +842,7 @@ impl Scene {
                 }
             }
         }
+        self.draw_twin(&mut sketch, frame, &pose);
         self.draw_ninjas(&mut sketch, frame);
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
@@ -870,6 +871,7 @@ impl Scene {
         }
         done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
+        self.draw_twin_light(&mut sketch, frame, &pose);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);
@@ -929,6 +931,7 @@ impl Scene {
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_wisp_speech(&mut sketch, frame);
+        self.draw_twin_words(&mut sketch, frame);
         self.draw_tale_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);

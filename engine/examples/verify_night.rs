@@ -273,6 +273,7 @@ fn play(what: &str, record: &Variant, stage: &mut Stage, total: &mut Total) {
             lit_pharos,
             accumulators,
             fuel: fuel != 0,
+            twin_named: false,
         };
         let mut log = Log::default();
         for frame in 0..int(part, "steps") {
