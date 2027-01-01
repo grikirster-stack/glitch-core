@@ -60,7 +60,8 @@ impl Grove {
         let sings = sung.last().map(|lit| (lit.shape, lit.left));
         let (voice, pulse) = sings.filter(|sung| sung.1 > live.1).unwrap_or(live);
         let is_right = world.echo.shore.is_some_and(|shore| shore.is_right());
-        let old = old.filter(|old| old.color == song.color && old.words == song.words);
+        let names = || song.words.iter().chain(&song.late);
+        let old = old.filter(|old| old.color == song.color && old.words.iter().eq(names()));
         let mut grove = old.or_else(|| Self::paint(song))?;
         (grove.is_right, grove.echo) = (is_right, (voice, pulse as f32));
         grove.notes.clear();
@@ -70,12 +71,13 @@ impl Grove {
 
     fn paint(song: &Song) -> Option<Self> {
         let picture = Panorama::of(song)?;
-        let words = song.words.iter().map(|word| (word.shape, word.color));
+        let names = song.words.iter().chain(&song.late);
+        let words = names.clone().map(|word| (word.shape, word.color));
         let places = [(Shape::Grove, song.color)].into_iter().chain(words);
         let top = |(shape, color)| Some((shape, picture.top_of(shape)?, tone(color)));
         Some(Self {
             color: song.color,
-            words: song.words.clone(),
+            words: names.cloned().collect(),
             tops: places.filter_map(top).collect(),
             picture,
             is_right: false,

@@ -11,6 +11,7 @@ fn promised(name: &str, home: Device) -> Trip {
     let mut trip = starry_yard(name, home, 1, None);
     let world = &mut trip.scene().world;
     let song = &mut world.echo.song;
+    assert!(song.finish(Shape::Beacon, &[1, 3]) && song.finish(Shape::Mill, &[2, 3]));
     (song.visited, song.homes, song.promise) = (true, 1, Promise::Given);
     world.clock.time = DUSK;
     trip.live(4.);
