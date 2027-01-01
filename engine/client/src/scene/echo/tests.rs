@@ -11,7 +11,7 @@ use mur_glitch_core::{
 };
 
 /// Полдень, лапа проснулась, а котик с пустым рюкзаком стоит у неё на берегу.
-fn by_the_lake(name: &str, home: Device) -> Trip {
+pub(in crate::scene) fn by_the_lake(name: &str, home: Device) -> Trip {
     let mut trip = Trip::new(name, home);
     let player = worlds::player(&trip.app.profile, home);
     let mut world = GameWorld::new(31337, Biome::Meadow, player);
@@ -39,7 +39,7 @@ fn paw(trip: &mut Trip) -> Vec2 {
     trip.scene().world.echo.shore.unwrap().at()
 }
 
-fn hold(trip: &mut Trip, color: u8) {
+pub(in crate::scene) fn hold(trip: &mut Trip, color: u8) {
     trip.scene().world.bag.slots[0] = Stack::new(petal(color), 1);
     trip.live(0.05);
 }

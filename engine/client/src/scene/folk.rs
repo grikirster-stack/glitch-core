@@ -511,6 +511,114 @@ mod tests {
         );
     }
 
+    /// Новости деревни есть на каждом языке, и имя в них — на нём же.
+    #[test]
+    fn the_village_gossips_in_the_players_language() {
+        use mur_glitch_core::{afar::Name, theater::OwnTale, world::Tiding};
+        let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+        let star = Name::numbered(7).unwrap().title();
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let lang = crate::tr::Lang::from_code(code);
+            for tiding in Tiding::ALL {
+                let name = match tiding {
+                    Tiding::OwnTale => OwnTale::numbered(0).title(),
+                    _ => star.as_str(),
+                };
+                for line in tiding.lines() {
+                    let shown = lang.shown(&line.replace("{name}", name)).into_owned();
+                    assert!(!russian(&shown), "{code}: {shown}");
+                    let own = lang.shown(name);
+                    assert_eq!(shown.contains(&*own), line.contains("{name}"), "{shown}");
+                }
+            }
+        }
+    }
+
+    /// Роща за озером уже с именем, и наутро житель, к которому подошёл котик, говорит об этом сам.
+    #[test]
+    fn a_villager_brings_up_the_news_himself() {
+        let mut scene = visit(GARDENER);
+        let song = &mut scene.world.echo.song;
+        (song.color, song.beats, song.awake) = (1, 2, true);
+        live(&mut scene, 1.);
+        let said = |scene: &Scene| {
+            let speech = scene.world.villagers[GARDENER].body.speech.as_ref();
+            speech.map(|speech| speech.text.clone())
+        };
+        assert_eq!(said(&scene), None);
+        scene.world.clock.day += 1;
+        let mut heard = Vec::new();
+        for _ in 0..40 {
+            live(&mut scene, 1.);
+            scene.world.clock.time = 0.3;
+            heard.extend(said(&scene));
+        }
+        heard.dedup();
+        let news = heard
+            .iter()
+            .filter(|line| line.contains("роща — за одно имя"));
+        assert_eq!(news.count(), 1, "{heard:?}");
+    }
+
+    /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_town_news -- --ignored`.
+    #[test]
+    #[ignore = "пишет кадры на диск для глаз человека"]
+    fn frames_of_town_news() {
+        use crate::screen::Screen;
+        use mur_glitch_core::{godot::Variant, legacy_save::LegacySave};
+        let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+        for (name, home) in [("phone", Device::Touch), ("desk", Device::Keys)] {
+            for (code, has_star) in [("ru", false), ("ru", true), ("tr", true)] {
+                let player = worlds::player(&Profile::read(&ConfigFile::default()), home);
+                let mut world = GameWorld::new(31337, Biome::Meadow, player);
+                let song = &mut world.echo.song;
+                (song.color, song.beats, song.awake) = (1, 2, true);
+                if has_star {
+                    let mut afar = Variant::Nil;
+                    afar.set(
+                        "friends",
+                        [Variant::Int(41)].into_iter().collect::<Variant>(),
+                    );
+                    let mut data = world.save();
+                    data.get_mut("game").unwrap().set("afar", afar);
+                    world = GameWorld::open(LegacySave { data }, player).unwrap();
+                }
+                let mut scene = beside(world, ELDER);
+                let screen = match home {
+                    Device::Touch => Screen {
+                        size: (2400, 1080),
+                        dpi: 420,
+                        insets: [96, 0, 0, 0],
+                    },
+                    _ => Screen::default(),
+                };
+                scene.fit(screen.frame(), home);
+                scene.lang = crate::tr::Lang::from_code(code);
+                scene.world.clock.day += 1;
+                for npc in 0..scene.world.villagers.len() {
+                    let at = scene.world.villagers[npc].body.at;
+                    scene.world.hero.teleport(at.offset(-26., 0.));
+                    for _ in 0..40 {
+                        scene.world.clock.time = 0.3;
+                        live(&mut scene, 0.25);
+                        let speech = scene.world.villagers[npc].body.speech.as_ref();
+                        let game = scene.world.rest.get("game").unwrap();
+                        let told = game.int("town_told", 0) >> npc & 1 == 1;
+                        if told && speech.is_some_and(|speech| speech.age > 1.) {
+                            break;
+                        }
+                    }
+                    let dots = scene.shot();
+                    let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                    let (wide, tall) = scene.shape.size;
+                    let kind = if has_star { "star" } else { "grove" };
+                    let file = format!("{name}_{code}_{kind}_{npc}-{wide}x{tall}.bgra");
+                    std::fs::write(folder.join(file), bytes).unwrap();
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_flask_turns_the_villager_under_the_pointer_into_a_beast() {
         let mut scene = visit(ELDER);

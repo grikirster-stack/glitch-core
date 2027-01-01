@@ -1,7 +1,7 @@
 //! Озеро с лапой на экране: сама лапа и всё, что рядом с ней, песенка над пианино, плашка и цвет слов
 //! (scripts/world/star_echo.gd, scripts/ui/hud.gd). Рощу на горизонте рисует небо.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::Scene;
 use mur_glitch_core::{

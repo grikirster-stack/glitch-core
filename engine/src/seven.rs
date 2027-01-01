@@ -147,6 +147,12 @@ impl Concert {
         Some(beat)
     }
 
+    /// Спросили ли уже: «А кто восьмой?»
+    pub(crate) fn has_asked(&self) -> bool {
+        let mut struck = self.score[..self.struck].iter();
+        struck.any(|&(_, beat)| beat == Beat::Ask)
+    }
+
     pub(crate) fn finished(&self) -> bool {
         self.time >= self.leave + RISE + 0.7
     }

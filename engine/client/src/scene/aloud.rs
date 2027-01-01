@@ -1,6 +1,6 @@
 //! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика, заглавие
-//! истории и новое дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик и итог главы. Слова
-//! те же, что на экране: на языке игрока и с подписями его кнопок.
+//! истории и новое дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик или в альбоме и
+//! итог главы. Слова те же, что на экране: на языке игрока и с подписями его кнопок.
 use super::{Scene, STEP};
 use crate::narrator::{Line, Rank};
 use mur_glitch_core::{
@@ -68,6 +68,8 @@ enum Leaf {
     Clue((usize, usize, Option<&'static str>)),
     /// Строчка своей сказки и картинка, которую к ней выбрали.
     Tale((usize, usize)),
+    /// Снимок в альбоме.
+    Photo(usize),
     /// Станция главы и сколько раз её прибор менялся.
     Station((Stop, u32)),
     Finale,
@@ -304,6 +306,7 @@ impl Scene {
             .or_else(|| self.station_place().map(Leaf::Station))
             .or_else(|| self.clue_place().map(Leaf::Clue))
             .or_else(|| self.storybook_place().map(Leaf::Tale))
+            .or_else(|| self.album_place().map(Leaf::Photo))
             .or_else(|| self.journal_place().map(Leaf::Journal));
         let open = &mut self.aloud.open;
         if open.leaf != leaf {
@@ -331,6 +334,7 @@ impl Scene {
             }
             Leaf::Clue(_) => told(self.clue_words()),
             Leaf::Tale(_) => told(vec![self.storybook_words()]),
+            Leaf::Photo(_) => told(Vec::from_iter(self.album_words())),
             Leaf::Logbook => told(self.logbook_words()),
             Leaf::Finale => told(self.finale_words()),
         };

@@ -1,0 +1,167 @@
+//! Альбом истории (docs/adr/0039-answer-me.md, пятьдесят четвёртый проход): какие минуты «Отзовись!» стоит запомнить снимком
+//! и что под ним написать. Здесь — только то, что уже случилось. Снимает экран, и у каждого игрока он свой.
+//!
+//! На снимке — то, что видно вокруг котика. Поэтому подарок и первый цветок запоминают, когда он к ним подошёл, а сказку —
+//! когда она рассказана и гости хлопают. На перекличке снимают вопрос «А кто восьмой?»: в ответе назовут игрока, а снимок он,
+//! может быть, отправит другу.
+
+use super::{Part, Stage};
+use crate::{
+    afar::{tales::tale, Name},
+    body::center,
+    echo::song::{title, Promise, Shape},
+    lore::{letter_title, LETTER_COUNT},
+    math::Vec2,
+    theater::OwnTale,
+    world::{afar::Phase, farm::flower::herbarium, GameWorld, Work},
+};
+use alloc::{format, string::String, vec::Vec};
+
+/// Ближе стольких точек котик стоит рядом, и на снимок попадёт и он, и то, к чему он пришёл.
+const BESIDE: f64 = 88.0;
+
+/// Минута истории, которую запоминают снимком.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Moment {
+    /// Котик ответил на стук, и внизу его услышали.
+    Answer,
+    /// Утром там, где стучали, светится подарок.
+    Gift,
+    /// Раскрылся первый цветок света.
+    Bloom,
+    /// Место за озером получило имя.
+    Named(Shape),
+    /// Письмо из этого края сложено.
+    Letter(u8),
+    /// На сигнал отозвались все семеро и котёнок, а восьмым стал котик.
+    RollCall,
+    /// Семеро ждали у рощи. Это видно только в телескоп.
+    Meeting,
+    /// Котолёт сел в новом мире.
+    Cradle,
+    /// Там построили первую дачу.
+    Home,
+    /// И там впервые стемнело.
+    Evening,
+    /// Котёнок отозвался на стук из дома.
+    Reply,
+    /// Подружились с котёнком этой звезды.
+    Friend(Name),
+    /// Семеро друзей рассказали сказку в театре: какую по счёту, от нуля.
+    Tale(usize),
+    /// Там показали сказку, которую сочинил котик, — с этим номером.
+    OwnTale(i64),
+    /// Мир с соседом поёт и имя котика.
+    Sung,
+}
+
+impl Moment {
+    /// Подпись под снимком, от лица того, кто снимал. Имена в ней — те, что дали котики.
+    pub fn words(self, world: &GameWorld) -> String {
+        let song = &world.echo.song;
+        match self {
+            Self::Answer => "Мне постучали в ответ!".into(),
+            Self::Gift => "Подарок от того, кто стучал".into(),
+            Self::Bloom => "Мой первый цветок света".into(),
+            Self::Named(Shape::Grove) => {
+                format!("У рощи есть имя: «{}»", title(&song.tune(song.color)))
+            }
+            Self::Named(shape) => {
+                let mut words = song.words.iter().chain(&song.late);
+                let word = words.find(|word| word.shape == shape);
+                let name = word.map(|word| title(&word.notes)).unwrap_or_default();
+                format!("Новое имя: {} «{name}»", shape.name())
+            }
+            Self::Letter(land) => letter_title(land).into(),
+            Self::RollCall => "На перекличке нас восемь!".into(),
+            Self::Meeting => "Точка сбора: все на месте!".into(),
+            Self::Cradle => "Привет из нового мира!".into(),
+            Self::Home => "Первая дача в новом мире".into(),
+            Self::Evening => "Первый вечер нового мира".into(),
+            Self::Reply => "Котёнок мне отозвался!".into(),
+            Self::Friend(name) => format!("Мой друг со звезды «{}»", name.title()),
+            Self::Tale(round) => format!("Сказка «{}»", tale(round).title),
+            Self::OwnTale(number) => {
+                format!("Моя сказка: «{}»", OwnTale::numbered(number).title())
+            }
+            Self::Sung => format!("Мир «{}» поёт моё имя!", world.host_title().unwrap_or("")),
+        }
+    }
+}
+
+impl GameWorld {
+    /// Минуты истории, которые уже были, по порядку глав. Пусто — истории здесь нет: в мастерской, в главе кампании, в «Мире
+    /// дня». О том, что котик прожил в другом краю, этот может и не знать.
+    pub fn moments(&self) -> Vec<Moment> {
+        if self.sings_name() {
+            return Vec::from_iter(self.sings_me().then_some(Moment::Sung));
+        }
+        if !self.has_saga() && !self.is_beyond() || self.bell_only {
+            return Vec::new();
+        }
+        let (song, theater) = (&self.echo.song, &self.afar.theater);
+        // На звезде и в новом мире не стучат.
+        let stage = Some(self.knock.stage).filter(|_| self.has_prologue());
+        let concert = self.rainbow.concert.as_ref();
+        let is_eight = self.heard_eighth() && concert.is_none_or(|show| show.has_asked());
+        let found = self.afar.name().filter(|_| self.afar.phase == Phase::Found);
+
+        let begins = [
+            (Moment::Answer, stage >= Some(Stage::Answered)),
+            (
+                Moment::Gift,
+                stage == Some(Stage::Done) || self.is_by_gift(),
+            ),
+            (Moment::Bloom, self.is_by_flower()),
+            (Moment::Named(Shape::Grove), song.color != 0),
+        ];
+        let words = song.words.iter().chain(&song.late);
+        let names = words.map(|word| Moment::Named(word.shape));
+        let letters = (0..LETTER_COUNT).filter(|&land| self.diary.is_whole(land));
+        let grows = [
+            (Moment::RollCall, is_eight),
+            (Moment::Meeting, song.gift != 0),
+            (Moment::Cradle, self.is_cradle() || song.visited),
+            (Moment::Home, song.homes > 0),
+            (Moment::Evening, song.promise != Promise::Unsaid),
+            (Moment::Reply, song.promise == Promise::Kept),
+        ];
+        let friends = self.afar.friends().iter().copied().chain(found);
+        let tales = (0..theater.shown() as usize).map(Moment::Tale);
+        let own = theater
+            .own_told()
+            .map(|tale| Moment::OwnTale(tale.number()));
+        let been = |(moment, is_past): (Moment, bool)| is_past.then_some(moment);
+        let story = begins.into_iter().filter_map(been).chain(names);
+        let story = story.chain(letters.map(Moment::Letter));
+        let story = story.chain(grows.into_iter().filter_map(been));
+        story
+            .chain(friends.map(Moment::Friend))
+            .chain(tales)
+            .chain(own)
+            .collect()
+    }
+
+    fn is_beside(&self, at: Vec2) -> bool {
+        at.distance_to(self.hero.position) < BESIDE
+    }
+
+    /// Стоит ли котик у подарка, который ещё никто не взял.
+    fn is_by_gift(&self) -> bool {
+        let gift = self.gift_step(&mut None);
+        let gift = gift.filter(|(part, _)| *part == Part::Gift && self.knock.stage == Stage::Gift);
+        gift.and_then(|(_, step)| step.card.at)
+            .is_some_and(|at| self.is_beside(at))
+    }
+
+    /// Видел ли котик свой первый цветок света: стоит рядом с ним или уже сорвал лепестки.
+    fn is_by_flower(&self) -> bool {
+        let is_open = |work: &Work| matches!(work, Work::Bud(bud) if bud.bloom != 0);
+        let mut flowers = self.buildings.iter();
+        herbarium(&self.bag) > 0
+            || flowers.any(|building| {
+                let at = center((building.cell.x, building.cell.y));
+                is_open(&building.work) && !building.broken && self.is_beside(at)
+            })
+    }
+}

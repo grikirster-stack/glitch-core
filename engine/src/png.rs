@@ -1,11 +1,16 @@
 //! Картинка файлом PNG. Карта мира — палитрой: точки в ней — номера красок. Открытка — всеми цветами, и каждая её точка
-//! крупная: мессенджер сожмёт картинку, а пиксели останутся ровными.
+//! крупная: мессенджер сожмёт картинку, а пиксели останутся ровными. Снимок для альбома — точка в точку, а внутри файла —
+//! строчка о нём: её читает только игра, и списка альбому не нужно.
 
 use crate::{deflate, pixels::Image};
-use alloc::vec::Vec;
+use alloc::{string::String, vec, vec::Vec};
 
 /// С этого начинается любой PNG.
 const MAGIC: [u8; 8] = *b"\x89PNG\r\n\x1A\n";
+/// Строчка о снимке: её имя в файле, без сжатия, язык и перевод имени не названы (кусок `iTXt`).
+const ABOUT: [u8; 16] = *b"Description\0\0\0\0\0";
+/// Шире и выше снимок не бывает: чужой файл мог бы раздуться на всю память.
+const SIDE: u32 = 2048;
 
 /// Записать картинку без прозрачности. `None` — красок в ней больше, чем помещается в палитру: 256.
 pub(crate) fn png(image: &Image) -> Option<Vec<u8>> {
@@ -49,8 +54,17 @@ fn pack(parts: &[(&[u8; 4], Vec<u8>)], rows: &[u8]) -> Vec<u8> {
 }
 
 /// Снимок экрана всеми цветами: точки `0xRRGGBB` ряд за рядом, `wide` в каждом. Каждая станет квадратом `zoom` на `zoom`.
-/// Строки записаны разницей с соседними, поэтому повторы ничего не весят.
 pub fn photo(dots: &[u32], wide: usize, zoom: usize) -> Vec<u8> {
+    print(dots, wide, zoom, None)
+}
+
+/// Снимок для альбома: точка в точку и со строчкой о нём.
+pub fn keepsake(dots: &[u32], wide: usize, words: &str) -> Vec<u8> {
+    print(dots, wide, 1, Some(words))
+}
+
+/// Строки записаны разницей с соседними, поэтому повторы ничего не весят.
+fn print(dots: &[u32], wide: usize, zoom: usize, words: Option<&str>) -> Vec<u8> {
     const SUB: u8 = 1;
     const UP: u8 = 2;
     let (wide, zoom) = (wide.max(1), zoom.max(1));
@@ -73,7 +87,53 @@ pub fn photo(dots: &[u32], wide: usize, zoom: usize) -> Vec<u8> {
         }
     }
     let size = [wide, tall].map(|side| (side * zoom) as i32);
-    pack(&[(b"IHDR", head(size, 2))], &rows)
+    let mut parts = vec![(b"IHDR", head(size, 2))];
+    parts.extend(words.map(|words| (b"iTXt", [&ABOUT[..], words.as_bytes()].concat())));
+    pack(&parts, &rows)
+}
+
+/// Прочитать снимок из альбома: точки, сколько их в ряду, и строчка о нём. `None` — файл испорчен, или это не такой снимок.
+pub fn read_keepsake(file: &[u8]) -> Option<(Vec<u32>, usize, String)> {
+    let word = |at: usize| Some(u32::from_be_bytes(*file.get(at..)?.first_chunk()?));
+    let (wide, tall) = (word(16)?, word(20)?);
+    let is_ours = file.starts_with(&MAGIC) && file.get(24..29)? == [8, 2, 0, 0, 0];
+    if !is_ours || !(1..=SIDE).contains(&wide) || !(1..=SIDE).contains(&tall) {
+        return None;
+    }
+    let (mut packed, mut about) = (Vec::new(), None);
+    let mut at = MAGIC.len();
+    while let (Some(size), Some(name)) = (word(at), file.get(at + 4..at + 8)) {
+        let body = file.get(at + 8..)?.get(..size as usize)?;
+        match name {
+            b"IDAT" => packed.extend_from_slice(body),
+            b"iTXt" => about = body.strip_prefix(&ABOUT[..]),
+            _ => {}
+        }
+        at += 12 + body.len();
+    }
+    let (wide, tall) = (wide as usize, tall as usize);
+    // Вокруг сжатых данных — два байта заголовка zlib и четыре байта суммы.
+    let packed = packed.get(2..packed.len().checked_sub(4)?)?;
+    let rows = deflate::unpack(packed, (1 + 3 * wide) * tall)?;
+    let mut above = vec![0; 3 * wide];
+    let mut dots = Vec::with_capacity(wide * tall);
+    for row in rows.chunks_exact(1 + 3 * wide) {
+        let mut now = vec![0; 3 * wide];
+        for (i, &byte) in row[1..].iter().enumerate() {
+            let left = if i < 3 { 0 } else { now[i - 3] };
+            now[i] = byte.wrapping_add(match row[0] {
+                0 => 0,
+                1 => left,
+                2 => above[i],
+                _ => return None,
+            });
+        }
+        let dot = |dot: &[u8]| u32::from_be_bytes([0xff, dot[0], dot[1], dot[2]]);
+        dots.extend(now.chunks_exact(3).map(dot));
+        above = now;
+    }
+    let words = String::from_utf8(about?.to_vec()).ok()?;
+    Some((dots, wide, words))
 }
 
 #[cfg(test)]
@@ -118,6 +178,26 @@ mod tests {
             assert_eq!(red, [255, 0, 0].repeat(3));
             assert_eq!(blue, [0x33, 0x66, 0xff].repeat(3));
             above = now;
+        }
+    }
+
+    /// Снимок читается назад точка в точку, со строчкой на любом языке, а испорченный файл никого не роняет.
+    #[test]
+    fn a_keepsake_reads_back_and_a_torn_file_is_not_a_picture() {
+        let dots: Vec<u32> = (0..60 * 40)
+            .map(|i: u32| 0xff000000 | i * 2654 % 0xffffff)
+            .collect();
+        let words = "У рощи есть имя: «Лу-лу»\n7";
+        let file = keepsake(&dots, 60, words);
+        assert_eq!(read_keepsake(&file), Some((dots.clone(), 60, words.into())));
+        // Открытка — тоже картинка, но не из альбома.
+        assert_eq!(read_keepsake(&photo(&dots, 60, 1)), None);
+        assert_eq!(read_keepsake(b""), None);
+        for cut in (0..file.len()).step_by(97) {
+            assert_eq!(read_keepsake(&file[..cut]), None, "{cut}");
+            let mut torn = file.clone();
+            torn[cut] ^= 0x55;
+            let _ = read_keepsake(&torn);
         }
     }
 
