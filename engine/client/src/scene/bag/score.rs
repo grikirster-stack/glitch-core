@@ -7,8 +7,9 @@ mod tests;
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
     press,
+    sending::{Parcel, Sending, SEND, WRITES},
     steer::nearest,
-    Area, Scene, TOLD,
+    Area, Scene,
 };
 use crate::{
     render::Canvas,
@@ -34,18 +35,14 @@ const STARS: &str = "Песня звёзд";
 const CRADLE: &str = "Песня нового мира";
 const LISTEN: &str = "Послушать";
 const STOP: &str = "Остановить";
-const SEND: &str = "Отправить другу";
-const WRITES: &str = "Записываю…";
-/// Чем кончилась отправка.
 const COPIED: &str = "Песня скопирована. Вставь её в чат другу или в папку: Ctrl+V";
-const FAILED: &str = "Не получилось. Попробуй ещё раз";
 const MUTED: &str = "Звук выключен. Включить его можно на паузе";
 
 /// Бумага и чернила.
-const LEAF: u32 = 0xf6e9c8;
-const RIM: u32 = 0xa08c78;
-const INK: u32 = 0x33242e;
-const PALE: u32 = 0x8a7565;
+pub(super) const LEAF: u32 = 0xf6e9c8;
+pub(super) const RIM: u32 = 0xa08c78;
+pub(super) const INK: u32 = 0x33242e;
+pub(super) const PALE: u32 = 0x8a7565;
 /// Поля листа, высота ключа внизу и место под кружок рядом со слогом.
 const MARGIN: (i32, i32) = (10, 6);
 const KEY: i32 = 46;
@@ -101,21 +98,11 @@ enum Spot {
     Close,
 }
 
-/// Песня, которую просят записать: она сама и имя файла.
-pub(crate) struct Record {
-    pub tune: Tune,
-    pub name: String,
-}
-
 /// Окно, пока оно открыто.
 pub(in crate::scene) struct Score {
     /// Которая из песен этого края.
     page: usize,
-    /// Песню попросили записать. Забирает её [`App`](crate::App), и пока он пишет, кнопка ждёт.
-    record: Option<Record>,
-    is_writing: bool,
-    /// Чем кончилась отправка и сколько секунд этому ещё висеть.
-    told: Option<(&'static str, f64)>,
+    pub(super) sending: Sending,
 }
 
 impl Scene {
@@ -137,47 +124,17 @@ impl Scene {
         self.end_touch();
         self.score = Some(Score {
             page: 0,
-            record: None,
-            is_writing: false,
-            told: None,
+            sending: Sending::new(COPIED),
         });
         self.chirp(1.1);
     }
 
-    /// Ответ на отправку гаснет, а петь стало не о ком — закрывается и окно.
-    pub(crate) fn step_score(&mut self, seconds: f64) {
-        let count = self.score.as_ref().map(|_| self.songs().len());
-        let Some(score) = &mut self.score else {
-            return;
-        };
-        match count {
-            Some(count) if count > 0 => score.page = score.page.min(count - 1),
-            _ => return self.score = None,
-        }
-        if let Some((_, left)) = &mut score.told {
-            *left -= seconds;
-        }
-        score.told.take_if(|(_, left)| *left <= 0.);
-    }
-
-    /// Песня, которую пора записать.
-    pub(crate) fn take_record(&mut self) -> Option<Record> {
-        let score = self.score.as_mut()?;
-        let record = score.record.take()?;
-        score.is_writing = true;
-        Some(record)
-    }
-
-    /// Песню записали и отправили, или не вышло. На телефоне дальше спрашивает он сам.
-    pub(crate) fn record_sent(&mut self, done: bool) {
-        let is_phone = self.phone;
+    /// Петь стало не о ком — закрывается и окно.
+    pub(super) fn settle_score(&mut self) {
+        let count = self.score.as_ref().map_or(0, |_| self.songs().len());
+        self.score.take_if(|_| count == 0);
         if let Some(score) = &mut self.score {
-            score.is_writing = false;
-            score.told = match done {
-                true if is_phone => None,
-                true => Some((COPIED, 2. * TOLD)),
-                false => Some((FAILED, TOLD)),
-            };
+            score.page = score.page.min(count - 1);
         }
     }
 
@@ -230,8 +187,7 @@ impl Scene {
     fn listen_score(&mut self) {
         let page = self.score.as_ref().map_or(0, |score| score.page);
         if let Some(score) = self.score.as_mut().filter(|_| self.sound == 0) {
-            score.told = Some((MUTED, TOLD));
-            return;
+            return score.sending.tell(MUTED);
         }
         if self.music.sings_song(page) {
             self.music.stop();
@@ -241,18 +197,19 @@ impl Scene {
     }
 
     fn send_score(&mut self) {
-        let Some(score) = self.score.as_ref().filter(|score| !score.is_writing) else {
+        let is_free = |score: &&Score| !score.sending.is_writing;
+        let Some(score) = self.score.as_ref().filter(is_free) else {
             return;
         };
         let choir = self.score_choir(score);
         let names: Vec<_> = choir.iter().map(|(_, name)| name.clone()).collect();
         let title = self.lang.text(self.score_title(&choir));
-        let record = Tune::of(&names, self.world.tune_mood(), 0).map(|tune| Record {
+        let song = Tune::of(&names, self.world.tune_mood(), 0).map(|tune| Parcel::Song {
             tune,
             name: format!("{} - {title}", self.lang.text("Мур-Глитч")),
         });
         if let Some(score) = &mut self.score {
-            (score.record, score.told) = (record, None);
+            score.sending.ask(song);
         }
         self.chirp(1.2);
     }
@@ -286,7 +243,7 @@ impl Scene {
         title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         let count = self.songs().len();
         let room = if count > 1 { plan.back.0 } else { plan.close.0 } - plan.head.0 - 8;
-        match score.told {
+        match score.sending.told {
             Some((told, _)) => {
                 let (size, rows) = text::settle(&self.tell(told), 1, (room, 20));
                 canvas.rows((plan.head.0, plan.head.1 - 4), size, &rows, title::GOLD);
@@ -313,8 +270,13 @@ impl Scene {
         }
         let sings = self.music.sings_song(score.page);
         push(canvas, plan.listen, if sings { STOP } else { LISTEN }, true);
-        let words = if score.is_writing { WRITES } else { SEND };
-        push(canvas, plan.send, words, !score.is_writing);
+        let is_free = !score.sending.is_writing;
+        push(
+            canvas,
+            plan.send,
+            if is_free { SEND } else { WRITES },
+            is_free,
+        );
         self.draw_song(canvas, plan, &choir);
         if !self.phone {
             let way = self.tell(match self.device {

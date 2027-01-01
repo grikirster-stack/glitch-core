@@ -22,6 +22,7 @@ use paws::Paws;
 use std::{
     env, fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering::Relaxed},
 };
 use yard::{furnish, seeds, setting, Dice, Tale};
 
@@ -110,8 +111,12 @@ fn open(folder: &Path, device: Device) -> App {
 
 impl Monkey {
     fn new(seed: u32, device: Device) -> Self {
+        // Проверки идут разом, и зёрна у них бывают одинаковые, а папка у каждой обезьянки своя: в чужой мир меняла бы
+        // соседка, и игра приняла бы её за другое окно.
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let (number, process) = (COUNT.fetch_add(1, Relaxed), std::process::id());
         let mut dice = Dice(seed.into());
-        let folder = env::temp_dir().join(format!("mur-monkey-{seed}-{}", std::process::id()));
+        let folder = env::temp_dir().join(format!("mur-monkey-{seed}-{number}-{process}"));
         let _ = fs::remove_dir_all(&folder);
         fill(&folder, &mut dice);
         Self {

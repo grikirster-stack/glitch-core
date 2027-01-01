@@ -26,6 +26,7 @@ const PHONE: [u8; 7] = [0x3c, 0xa5, 0xa5, 0xa5, 0xa5, 0xbd, 0x3c];
 const NOTES: [u8; 7] = [0x3e, 0x22, 0x22, 0x22, 0x66, 0xee, 0x44];
 const SHEET: [u8; 7] = [0xfe, 0x82, 0xba, 0x82, 0xba, 0x82, 0xfe];
 const LEAF: u32 = 0xf6e9c8;
+const CARD: [u8; 7] = [0xff, 0x81, 0xbd, 0xa5, 0x81, 0xe3, 0xff];
 const PINK: u32 = 0xff8fa8;
 const GREEN: u32 = 0x8fd66a;
 const HOUSE: [u8; 7] = [0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x6c, 0x6c];
@@ -49,7 +50,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 30] = [
+const NEWS: [News; 31] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -199,6 +200,11 @@ const NEWS: [News; 30] = [
         Sign(ENVELOPE, LEAF),
         "Ива и Тиша помнят тебя",
         "Прилети в Снег: у печки почты ждут друзья из глав. И подарят карту!",
+    ),
+    news(
+        Sign(CARD, PINK),
+        "Открытка другу",
+        "Ищи в журнале, на странице «Мир». На марке — твой котик!",
     ),
 ];
 /// Сколько новинок всего: это число и помнит профиль. Убрали из списка старую — здесь прибавляется единица.
