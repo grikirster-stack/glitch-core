@@ -33,7 +33,7 @@ use mur_glitch_core::{
         work::Deal,
         Card, Command, ConsoleOp, Crossing, FairAct, FairRule, Foresight, GameWorld, Guest, Host,
         Input, KnockStage, Memo, NeuronOp, Outcome, Pending, Player, Port, Purse, Record,
-        RequestOp, ScreenOp, Sight, Slot, Sower, StarPhase, Stop, Turn, STEP,
+        RequestOp, ScreenOp, Sight, Slot, Sower, StarPhase, Stop, Turn, WorldFile, STEP,
     },
     worldgen::Cell,
     yard::bell_center as yard_bell,
@@ -43,6 +43,14 @@ use yard::{furnish, is_replay, seeds, setting, Dice, Tale, RELICS};
 
 /// Номера профилей друзей.
 const FRIENDS: [i64; 4] = [77, 78, 79, 80];
+/// Миры из файла, где живёт сосед.
+const NAMED: [&str; 5] = [
+    include_str!("../../../worlds/murgrad.json"),
+    include_str!("../../../worlds/kosmosklon.json"),
+    include_str!("../../../worlds/rubber_forest.json"),
+    include_str!("../../../worlds/clockwork_yard.json"),
+    include_str!("../../../worlds/keeper_glade.json"),
+];
 
 // ------------------------------------------------------------------ КНОПКИ
 
@@ -711,6 +719,28 @@ impl Monkey {
         Self::begin(host, dice, head)
     }
 
+    /// Мир сервера, где живёт сосед: гости толпятся у таблички, слушают, как он отозвался, и стучат вечером по светлой земле.
+    fn in_named_world(seed: u64) -> Self {
+        let mut dice = Dice(seed);
+        let (land, player) = (i64::from(dice.roll(1 << 30)), player(&mut dice));
+        let file = WorldFile::read(dice.pick(&NAMED)).expect("файл мира читается");
+        let mut host = file.found(land, player);
+        host.give_kit();
+        host.sower.nick = "Барсик".into();
+        host.clock.day = 1 + i64::from(dice.roll(12));
+        host.clock.time = dice.pick(&[0.1, 0.3, 0.5, 0.549, 0.56, 0.62, 0.7]);
+        if !dice.once_in(4) {
+            let mut cells = host.buildings.iter().map(|building| building.cell);
+            let post = cells.find(|&cell| host.is_keeper_post(cell));
+            let Cell { x, y } = post.expect("табличка на месте");
+            let at = center((x + dice.between(-6, 6), y)).offset(0., -4.);
+            host.hero.teleport(at);
+        }
+        let title = host.host_title().unwrap_or_default();
+        let head = format!("MONKEY_SEED={seed}, «{title}», сид мира {land}");
+        Self::begin(host, dice, head)
+    }
+
     fn begin(mut host: GameWorld, dice: Dice, head: String) -> Self {
         let guest = GameWorld::from_snapshot(&host.snapshot()).expect("снимок нового мира");
         Self {
@@ -1185,11 +1215,14 @@ impl Monkey {
             self.host.buildings.len(),
             "постройки"
         );
-        assert_eq!(
-            stock(&mut world),
-            stock(&mut self.host),
-            "вещи до записи и после"
-        );
+        // Что сосед нёс в лапках, при записи ложится в его сундук.
+        if self.host.keeper().is_none() {
+            assert_eq!(
+                stock(&mut world),
+                stock(&mut self.host),
+                "вещи до записи и после"
+            );
+        }
         let story = |world: &GameWorld| {
             let mission = world.mission.as_ref()?;
             let party = mission.party.len();
@@ -1429,6 +1462,15 @@ fn evening_at_home() {
     let often = if is_replay() { 1 } else { 50 };
     for seed in seeds(9, 10) {
         Monkey::after_the_evening(seed.into()).live(setting("MONKEY_STEPS", 300), often);
+    }
+}
+
+/// Мир, у которого уже есть имя и хранитель: такие живут на сервере.
+#[test]
+fn named_world() {
+    let often = if is_replay() { 1 } else { 50 };
+    for seed in seeds(10, 11) {
+        Monkey::in_named_world(seed.into()).live(setting("MONKEY_STEPS", 300), often);
     }
 }
 

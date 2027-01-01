@@ -124,6 +124,9 @@ pub enum StoryStep {
     LetterTaken,
     LetterGiven,
     Postman,
+    /// Сосед рассказал, как отозвался на стук, а его мир спел котику своё имя.
+    KeeperTale,
+    NameSung,
 }
 
 /// Одно дело котика.

@@ -1,7 +1,7 @@
 //! Что говорит сосед: облачком над собой, а изредка и строкой в чат, как любой игрок. С котиком, которого увидел, он
 //! здоровается по имени, на готовые фразы отвечает готовыми же. Своего текста игроков он не читает.
 
-use super::{Case, Charter, Duty, Job, Keeper, Post, Stance};
+use super::{recall::Part, Case, Charter, Duty, Job, Keeper, Post, Stance};
 use crate::{
     body::center,
     chat::{Mode, PHRASES},
@@ -38,6 +38,8 @@ pub enum Line {
     Own(Case, usize),
     /// Готовая фраза чата с этим номером.
     Ready(usize),
+    /// Он вспоминает, как отозвался на стук.
+    Recalls(Part),
 }
 
 /// Кому и чем он собирается ответить. `None` — приветствием.
@@ -57,8 +59,9 @@ pub struct Voice {
     pub nick: String,
     /// О какой постройке речь.
     pub thing: String,
-    /// Сколько ещё висит облачко.
+    /// Сколько ещё висит облачко и сколько ему висеть всего.
     pub left: f64,
+    lasts: f64,
     /// Эту фразу он только что написал и в чат.
     pub writes: bool,
     /// Сколько всего сказал и сколько из этого написал.
@@ -83,6 +86,7 @@ impl Default for Voice {
             nick: String::new(),
             thing: String::new(),
             left: 0.0,
+            lasts: LASTS,
             writes: false,
             said: 0,
             wrote: 0,
@@ -102,6 +106,11 @@ impl Voice {
     pub(super) fn breathe(&mut self) {
         self.writes = false;
         self.left = (self.left - STEP).max(0.0);
+    }
+
+    /// Вспоминает ли он сейчас, как отозвался.
+    pub(super) fn recalls(&self) -> bool {
+        matches!(self.line, Line::Recalls(_))
     }
 
     pub(super) fn tick(&mut self) {
@@ -144,6 +153,7 @@ impl Voice {
         let (case, number) = match self.line {
             Line::Own(case, number) => (case as i64, number),
             Line::Ready(number) => (100, number),
+            Line::Recalls(part) => (101, part.number()),
         };
         (case, number as i64, self.wrote)
     }
@@ -162,13 +172,14 @@ impl Voice {
                 fill(&phrase, &self.nick, &say(&self.thing), &say("новую штуку"))
             }
             Line::Ready(number) => say(PHRASES[number]),
+            Line::Recalls(part) => say(part.words(charter)),
         }
     }
 
     /// Облачко с этими словами. `None` — оно уже погасло.
     pub fn speech(&self, text: String) -> Option<Speech> {
         (self.left > 0.0).then_some(Speech {
-            age: LASTS - self.left,
+            age: self.lasts - self.left,
             left: self.left,
             text,
         })
@@ -257,9 +268,20 @@ impl GameWorld {
         }
     }
 
+    /// Строчка рассказа: она для всех, кто рядом, и в чат не идёт. Счёта обычных фраз она не сбивает.
+    pub(super) fn keeper_recalls(&self, keeper: &mut Keeper, post: &Post, part: Part) {
+        let letters = part.words(post.charter).chars().count() as f64;
+        let voice = &mut keeper.voice;
+        (voice.line, voice.to) = (Line::Recalls(part), None);
+        voice.nick.clear();
+        voice.lasts = (2.0 + 0.06 * letters).clamp(2.8, 8.0);
+        voice.left = voice.lasts;
+    }
+
     fn show_words(&self, keeper: &mut Keeper, line: Line, whom: Option<usize>) {
         let voice = &mut keeper.voice;
         voice.line = line;
+        voice.lasts = LASTS;
         voice.said = (voice.said + 1) % ROUND;
         voice.to = whom.map(|who| self.uid_of(who));
         voice.nick = whom.map_or_else(String::new, |who| self.nick_of(who).into());
@@ -269,6 +291,18 @@ impl GameWorld {
     /// Есть ли здесь чат. В одиночной игре его строки видит сам игрок.
     fn keeper_chats(&self) -> bool {
         !self.is_open_to_friends() || self.chat_mode() != Mode::Off
+    }
+
+    /// Первое «привет» этому котику. `false` — с ним уже здоровались.
+    pub(super) fn first_hello(&mut self, keeper: &mut Keeper, post: &Post, who: usize) -> bool {
+        let clock = keeper.clock;
+        if keeper.voice.knows(self.nick_of(who), clock) {
+            return false;
+        }
+        keeper.voice.remember(self.nick_of(who), clock);
+        keeper.voice.hello = HELLO;
+        self.keeper_tells(keeper, post, Case::Hello, Some(who), (true, false));
+        true
     }
 
     /// Поздороваться с тем, кого увидел (`_greet`).
@@ -287,9 +321,7 @@ impl GameWorld {
                 is_near(self, who, here, SEES) && !keeper.voice.knows(self.nick_of(who), clock)
             });
             if let Some(who) = new {
-                keeper.voice.remember(self.nick_of(who), clock);
-                keeper.voice.hello = HELLO;
-                self.keeper_tells(keeper, post, Case::Hello, Some(who), (true, false));
+                self.first_hello(keeper, post, who);
                 // Ждёт блоков — скажет и об этом, как только погаснет облачко.
                 if keeper.duty == Duty::Waits {
                     keeper.voice.nag = keeper.voice.nag.min(LASTS);
@@ -330,7 +362,9 @@ impl GameWorld {
 
     /// Ответить, когда подумал (`_tick_reply`).
     pub(super) fn answer_phrase(&mut self, keeper: &mut Keeper, post: &Post) {
-        let Some(answer) = &mut keeper.voice.answer else {
+        // Рассказывает — сперва договорит.
+        let is_free = !keeper.recall.is_on();
+        let Some(answer) = keeper.voice.answer.as_mut().filter(|_| is_free) else {
             return;
         };
         answer.wait -= STEP;

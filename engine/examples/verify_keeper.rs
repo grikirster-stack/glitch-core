@@ -71,6 +71,8 @@ fn replay(case: &Variant) -> (usize, usize, GameWorld) {
     let file = case.get("file").and_then(Variant::as_bytes).unwrap();
     let save = LegacySave::read(file).expect("файл читается");
     let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+    // Как сосед отозвался на стук, он рассказывает только у нас.
+    world.bell_only = true;
     world.sower = sower(case);
     world.help_keeper();
     let mut lines = 0;

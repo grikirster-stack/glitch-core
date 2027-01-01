@@ -74,6 +74,11 @@ fn meadow(pack: &str) -> (GameWorld, Cell) {
     machines.extend([machine("KeeperPost", post), machine("Chest", chest)]);
     tree.set("machines", Variant::Array(machines));
     tree.set("world_pack", pack);
+    // Как он отозвался на стук, котик уже слышал: об этом — tests/named.rs.
+    let known: Variant = [Variant::from_iter([0, 3])].into_iter().collect();
+    let mut game = tree.get("game").cloned().unwrap();
+    game.set("named", known);
+    tree.set("game", game);
     let mut world = GameWorld::open(decode(&encode(&tree)).unwrap(), PLAYER).unwrap();
     let stock = [
         (Item::GLASS, 14),

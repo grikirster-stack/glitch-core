@@ -9,7 +9,10 @@ use mur_glitch_core::{
     godot::{ConfigFile, Variant},
     inventory::Stack,
     profile::Profile,
-    world::save::{decode, encode},
+    world::{
+        save::{decode, encode},
+        WorldFile,
+    },
 };
 
 /// Котик с этими страницами и записками в журнале. Чертежей у него столько же, сколько страниц.
@@ -758,6 +761,46 @@ fn it_opens_on_the_story_when_there_is_nothing_new_to_read() {
     assert_eq!(open(&mut scene), (Shelf::Diary, None));
     assert_eq!(lines(&scene)[0], "Страниц пока нет");
     assert_eq!(scene.journal_rows(journal(&scene)).len(), 9);
+}
+
+/// Писем и стука у мира с именем нет, и журнал за ними зовёт в свой мир. А на странице «История» — чем живёт этот.
+#[test]
+fn a_named_world_does_not_promise_letters() {
+    use crate::{
+        scene::tests::language::{is_russian, LANGUAGES},
+        tr::Lang,
+    };
+    let file = include_str!("../../../../../../worlds/murgrad.json");
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
+    let mut scene = reader(&[], 0, Device::Keys);
+    scene.world = WorldFile::read(file).unwrap().found(31337, player);
+    let page = |scene: &mut Scene, shelf: Shelf| -> String {
+        scene.choose(Action::Journal);
+        scene.open_shelf(shelf);
+        check(scene);
+        let words = scene.journal_words().into_iter().map(|(words, _)| words);
+        let words = words.collect::<Vec<_>>().join(" ");
+        scene.choose(Action::Close);
+        words.replace('\u{a0}', " ")
+    };
+    let letters = page(&mut scene, Shelf::Letters);
+    assert!(letters.starts_with("Здесь писем нет"), "{letters}");
+    assert!(letters.contains("«Свободную игру»"), "{letters}");
+    let story = page(&mut scene, Shelf::Diary);
+    for words in [
+        "Мир, который поёт",
+        "Пончик живёт у таблички",
+        "Дождись вечера",
+    ] {
+        assert!(story.contains(words), "{words}: {story}");
+    }
+    for code in LANGUAGES {
+        scene.lang = Lang::from_code(code);
+        for shelf in [Shelf::Letters, Shelf::Diary] {
+            let words = page(&mut scene, shelf);
+            assert!(!is_russian(&words), "{code}: {words}");
+        }
+    }
 }
 
 /// Всё, что умеет сказать страница истории, есть в словаре каждого языка. Слова со вставками проверяет соседний тест.

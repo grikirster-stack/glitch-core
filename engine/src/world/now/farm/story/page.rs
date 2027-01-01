@@ -47,7 +47,7 @@ pub struct Todo {
     pub detail: String,
 }
 
-fn todo(text: impl Into<String>, detail: impl Into<String>) -> Todo {
+pub(in crate::world::now) fn todo(text: impl Into<String>, detail: impl Into<String>) -> Todo {
     Todo {
         text: text.into(),
         detail: detail.into(),
@@ -76,13 +76,15 @@ fn told(step: Step) -> Todo {
 }
 
 impl GameWorld {
-    /// История этой игры по главам: сперва те, что начались раньше. Пусто — здесь она не идёт: в мастерской, в главе
-    /// кампании, в «Мире дня» и в мире из файла.
+    /// История этой игры по главам: сперва те, что начались раньше. В мире с именем и хранителем — как тот отозвался. Пусто —
+    /// здесь она не идёт: в мастерской, в главе кампании и в «Мире дня».
     pub fn story_page(&self) -> Vec<StoryAct> {
         if self.is_star() {
             return self.star_act().into_iter().collect();
         } else if self.is_cradle() {
             return self.cradle_act().into_iter().collect();
+        } else if self.sings_name() {
+            return self.named_page();
         } else if !self.has_saga() {
             return Vec::new();
         }
