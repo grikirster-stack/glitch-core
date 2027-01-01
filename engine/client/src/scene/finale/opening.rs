@@ -1,5 +1,8 @@
 //! Картинки перед главой (docs/adr/0039-answer-me.md, пятьдесят седьмой проход): три рядом, под каждой одна строка. Их видит тот, кто
 //! начинает главу впервые. Мир под ними стоит, и время главы ещё не идёт. Сами картинки рисует ядро: [`comic`].
+//!
+//! Такие же три видит тот, кто открыл свой самый первый мир: там ни глав, ни рассказчика, а история начнётся только вечером
+//! (пятьдесят девятый проход).
 #[cfg(test)]
 mod tests;
 
@@ -12,10 +15,7 @@ use crate::{
     Action,
 };
 use mur_glitch_core::{
-    campaign::{
-        comic::{self, FRAMES, SIZE, STILL},
-        Chapter,
-    },
+    campaign::comic::{self, Comic, FRAMES, SIZE, STILL},
     canvas,
     sound::Cue,
 };
@@ -38,9 +38,25 @@ const ROOM: (i32, i32) = (PANEL.0, 108);
 const EMPTY: u32 = 0x3a3f52;
 
 pub(super) struct Opening {
-    chapter: Chapter,
-    /// Первые слова главы: лента скажет их, когда картинки закроют.
-    said: Vec<String>,
+    comic: Comic,
+    start: Start,
+}
+
+/// С чего игра начнётся, когда картинки закроют.
+enum Start {
+    /// Первые слова главы.
+    Flight(Vec<String>),
+    World(Hello),
+}
+
+/// С чего начинается новый мир.
+pub(crate) struct Hello {
+    /// Что известно о нём самом.
+    pub about: Vec<String>,
+    /// Первый ли он у игрока, назвать ли клавиши и показать ли двор целиком.
+    pub is_first: bool,
+    pub teaches: bool,
+    pub shows_yard: bool,
 }
 
 /// На какой секунде появляется картинка.
@@ -57,7 +73,7 @@ impl Opening {
     /// Что прозвучало между этими секундами.
     pub fn heard(&self, before: f64, now: f64) -> Vec<Cue> {
         let frames = (0..FRAMES).flat_map(|frame| {
-            let notes = comic::notes(self.chapter, frame).iter();
+            let notes = comic::notes(self.comic, frame).iter();
             notes.map(move |&(at, sound, volume, pitch)| (starts(frame) + at, sound, volume, pitch))
         });
         let due = frames.filter(|&(at, ..)| (before..now).contains(&at));
@@ -76,8 +92,32 @@ impl Scene {
     pub(crate) fn open_chapter(&mut self, said: Vec<String>) {
         let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
         match chapter.filter(|_| self.party.is_none()) {
-            Some(chapter) => self.conclude(About::Opening(Opening { chapter, said })),
+            Some(chapter) => self.conclude(About::Opening(Opening {
+                comic: Comic::Flight(chapter),
+                start: Start::Flight(said),
+            })),
             None => self.begin_story(said),
+        }
+    }
+
+    /// Самый первый мир игрока: сперва — что тут происходит. Где истории нет, картинок тоже нет.
+    pub(crate) fn open_world(&mut self, hello: Hello) {
+        if self.world.story_page().is_empty() {
+            return self.begin_world(hello);
+        }
+        self.conclude(About::Opening(Opening {
+            comic: Comic::Knock,
+            start: Start::World(hello),
+        }));
+    }
+
+    pub(crate) fn begin_world(&mut self, hello: Hello) {
+        if hello.teaches {
+            self.teach_keys();
+        }
+        self.introduce(hello.about, hello.is_first);
+        if hello.shows_yard {
+            self.show_yard();
         }
     }
 
@@ -124,32 +164,48 @@ impl Scene {
             return;
         }
         if let Some(Finale {
-            about: About::Opening(Opening { said, .. }),
+            about: About::Opening(Opening { start, .. }),
             ..
         }) = self.story.finale.take()
         {
             self.chirp(1.2);
-            self.begin_story(said);
+            match start {
+                Start::Flight(said) => self.begin_story(said),
+                Start::World(hello) => self.begin_world(hello),
+            }
         }
     }
 
-    /// Имя главы и строки под картинками, на языке игрока.
-    fn opening_words(&self, chapter: Chapter) -> (String, [String; FRAMES]) {
-        let head = format!("Глава {}. {}", chapter.number(), chapter.book().title);
-        let head = self.translated(&head).unwrap_or(head);
-        let words = comic::words(chapter).map(|words| self.lang.text(words).to_owned());
+    /// Что написано на кнопке под картинками.
+    pub(super) fn begin_label(&self) -> &'static str {
+        match self.opening() {
+            Some((opening, _)) if opening.comic == Comic::Knock => "Играть",
+            _ => "Начать главу",
+        }
+    }
+
+    /// Имя главы или истории и строки под картинками, на языке игрока.
+    fn opening_words(&self, comic: Comic) -> (String, [String; FRAMES]) {
+        let head = match comic {
+            Comic::Flight(chapter) => {
+                let head = format!("Глава {}. {}", chapter.number(), chapter.book().title);
+                self.translated(&head).unwrap_or(head)
+            }
+            Comic::Knock => self.lang.text("Кто стучит?").to_owned(),
+        };
+        let words = comic::words(comic).map(|words| self.lang.text(words).to_owned());
         (head, words)
     }
 
     /// Всё это для чтения вслух.
     pub(super) fn opening_told(&self) -> Option<Vec<String>> {
         let (opening, _) = self.opening()?;
-        let (head, words) = self.opening_words(opening.chapter);
+        let (head, words) = self.opening_words(opening.comic);
         Some([head].into_iter().chain(words).collect())
     }
 
     pub(super) fn draw_opening(&self, canvas: &mut Canvas, opening: &Opening, shown: f64) {
-        let (head, words) = self.opening_words(opening.chapter);
+        let (head, words) = self.opening_words(opening.comic);
         let (size, head) = text::squeeze(&head, 3, STAGE.size.0 - 20);
         let middle = STAGE.size.0 / 2;
         center(canvas, middle, 30 - 7 * size / 2, size, &head, MINT);
@@ -170,7 +226,7 @@ impl Scene {
                 canvas.border(0, 0, wide, tall, RIM);
                 let time = if self.less_glitch { STILL } else { age };
                 let mut sketch = canvas::Canvas::default();
-                comic::draw(&mut sketch, opening.chapter, frame, you, time);
+                comic::draw(&mut sketch, opening.comic, frame, you, time);
                 canvas.part((EDGE, EDGE), SIZE).sketch(&sketch.list);
                 let (size, rows) = text::settle(words, 2, ROOM);
                 canvas.rows((0, WORDS - PLACE.1), size, &rows, TEXT);

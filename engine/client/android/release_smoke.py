@@ -85,11 +85,14 @@ class Game:
                  str(round(top + height * (y + (tall - 360) / 2) / tall)))
         return self.wait("RELEASE", len(lines))
 
-    def save(self):
-        """Записать мир из паузы: край, где только погуляли, сам в список миров не просится."""
+    def back(self):
         offset = len(self.events())
         self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        self.wait("BACK", offset)
+        return self.wait("BACK", offset)
+
+    def save(self):
+        """Записать мир из паузы: край, где только погуляли, сам в список миров не просится."""
+        self.back()
         return self.press(476, 256)
 
     def leave(self):
@@ -118,6 +121,8 @@ def main():
         world = game.press(384, 268)
         check(world.get("world") == 31337 and world.get("bag", 0) > 0, f"Мир не открылся: {world}")
         time.sleep(1)
+        if world.get("comic"):
+            game.back()  # Самый первый мир начинается с картинок. До версии 0.94.29 их не было.
         saved = game.save()
         game.leave()
 

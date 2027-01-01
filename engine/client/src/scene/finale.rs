@@ -27,6 +27,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     world::StarMarks,
 };
+pub(crate) use opening::Hello;
 use opening::Opening;
 use std::f64::consts::PI;
 
@@ -54,7 +55,7 @@ enum Choice {
     Again,
     Stay,
     Leave,
-    /// Картинки посмотрели — начать главу.
+    /// Картинки посмотрели — начать.
     Begin,
 }
 
@@ -489,7 +490,7 @@ impl Scene {
                 Choice::Again => lang.text("Ещё раз").into(),
                 Choice::Stay => lang.text("Остаться на планете").into(),
                 Choice::Leave => lang.text("В меню").into(),
-                Choice::Begin => lang.text("Начать главу").into(),
+                Choice::Begin => lang.text(self.begin_label()).into(),
             };
             let is_main = i == 0;
             let is_hot = holds(area, at) && (!self.by_touch() || self.is_steered());

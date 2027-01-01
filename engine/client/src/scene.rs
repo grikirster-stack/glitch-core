@@ -107,6 +107,7 @@ pub(crate) use bag::{Parcel, Photo, Sending, Wish, SEND, WRITES};
 use climb::Climb;
 use crew::Zones;
 use fauna::Fauna;
+pub(crate) use finale::Hello;
 use indoors::Indoors;
 use letters::Paper;
 use links::Bonds;
@@ -1586,6 +1587,11 @@ impl Scene {
             total(cells.water()),
             total(cells.lava())
         );
+        // По этому слову проверки телефона узнают, что мир ещё ждёт под картинками.
+        let state = match self.has_opening() {
+            true => format!("{state} comic=1"),
+            false => state,
+        };
         if let Some(camera) = self.editor_camera() {
             let at = camera.center();
             // Как и у пульта, положение кнопки зависит от вырезов экрана.
