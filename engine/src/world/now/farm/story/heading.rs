@@ -7,6 +7,7 @@ use super::{emblem, page, Stage, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::{tales::tale, ROUND},
     canvas::Canvas,
+    echo::song::Promise,
     lore::LETTER_COUNT,
     math::Vec2,
     world::GameWorld,
@@ -32,6 +33,8 @@ pub enum Heading {
     RollCall,
     /// Отозвались и семеро, и котёнок.
     Meeting,
+    /// Дома стемнело, а котёнок в новом мире обещал отозваться.
+    Reply,
     /// Постучала первая звезда.
     Stars,
     /// Сказка, которую рассказывают семь звёзд: какая она по счёту, от нуля.
@@ -50,6 +53,7 @@ impl Heading {
             Self::Letters | Self::Answer => page::LETTERS,
             Self::RollCall => page::ROLL_CALL,
             Self::Meeting => MEETING,
+            Self::Reply => "Теперь отзовусь я",
             Self::Stars => super::star::TITLE,
             Self::Tale(round) => tale(round).title,
         }
@@ -66,6 +70,7 @@ impl Heading {
             Self::Answer => "Все семь писем сложены. Теперь ясно, кто стучит!",
             Self::RollCall => "Сигнал летит далеко-далеко. Вдруг кто-то услышит?",
             Self::Meeting => "Отозвались все семеро. И кто-то восьмой, снизу!",
+            Self::Reply => "Дома стемнело. А котёнок помнит, что обещал!",
             Self::Stars => "Тук, тук… Только теперь не снизу, а сверху!",
             Self::Tale(_) => "Сказка на семь звёзд. Первая строчка уже есть",
         }
@@ -85,6 +90,7 @@ impl Heading {
             Self::Letters | Self::Answer => &emblem::LETTER,
             Self::RollCall => &emblem::CORE,
             Self::Meeting => &emblem::LENS,
+            Self::Reply => &emblem::WISP,
             Self::Stars | Self::Tale(_) => &emblem::STAR,
         };
         emblem::draw(canvas, picture, at, side);
@@ -117,6 +123,10 @@ impl GameWorld {
                 self.heard_voices() != 0 || self.calls_from_core().is_some(),
             ),
             (Heading::Meeting, self.can_visit_meeting() || song.gift != 0),
+            (
+                Heading::Reply,
+                song.promise == Promise::Kept || self.hopes_for_knock(),
+            ),
             (Heading::Stars, self.afar.is_met()),
         ];
         let begun = marks.into_iter().filter(|&(_, is_begun)| is_begun);
@@ -134,7 +144,7 @@ mod tests {
         use Heading::*;
         let tales = (0..TALES.len()).map(Tale);
         let parts = [
-            Knock, Paw, Voices, Song, Letters, Answer, RollCall, Meeting, Stars,
+            Knock, Paw, Voices, Song, Letters, Answer, RollCall, Meeting, Reply, Stars,
         ];
         parts.into_iter().chain(tales).collect()
     }

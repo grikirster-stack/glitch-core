@@ -81,6 +81,18 @@ pub struct Word {
     pub notes: Vec<u8>,
 }
 
+/// «Если у тебя дома станет темно — постучи. Теперь отзовусь я!»
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, State)]
+pub enum Promise {
+    /// Вечера в новом мире ещё не было.
+    #[default]
+    Unsaid,
+    /// Котёнок пообещал, а из дома ему ещё не стучали.
+    Given,
+    /// Постучали, и он отозвался.
+    Kept,
+}
+
 /// Всё, чему научили того, кто живёт в озере.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Song {
@@ -104,6 +116,8 @@ pub struct Song {
     pub drawn: Vec<Cell>,
     /// Сколько там дач у друзей со звёзд.
     pub homes: u8,
+    /// Что котёнок пообещал там в первый вечер.
+    pub promise: Promise,
 }
 
 /// Радужный лепесток хранит все голоса сразу и начинает с красного.
@@ -200,6 +214,11 @@ impl Song {
         }
         if song.visited {
             song.homes = u8::try_from(file.int("homes", 0)).unwrap_or(0);
+            song.promise = match file.int("promise", 0) {
+                1 => Promise::Given,
+                2 => Promise::Kept,
+                _ => Promise::Unsaid,
+            };
         }
         song
     }
@@ -254,6 +273,9 @@ impl Song {
         }
         if self.homes != 0 {
             file.set("homes", self.homes);
+        }
+        if self.promise != Promise::Unsaid {
+            file.set("promise", self.promise as i64);
         }
         Some(file)
     }
@@ -365,6 +387,7 @@ impl Song {
         let drawn = mine.drawn.iter().chain(&other.drawn);
         drawn.for_each(|&sign| self.draw(sign));
         self.homes = mine.homes.max(other.homes);
+        self.promise = mine.promise.max(other.promise);
     }
 
     /// Котёнок нарисовал в новом мире что-то сам. Туда уже летали: рисует он к возвращению гостя.

@@ -172,6 +172,26 @@ pub const LENS: Emblem = [
     ".....KKKKKK.....",
 ];
 
+/// Огонёк с ушками: им прилетает котёнок.
+pub const WISP: Emblem = [
+    "................",
+    "..KK........KK..",
+    ".KGGK......KGGK.",
+    ".KGPGK....KGPGK.",
+    ".KGGGGKKKKGGGGK.",
+    ".KGGGGGGGGGGGGK.",
+    "KGGGYYYYYYYYGGGK",
+    "KGGYYYYYYYYYYGGK",
+    "KGYYKKYYYYKKYYGK",
+    "KGYYYYYYYYYYYYGK",
+    "KGYPPYYKKYYPPYGK",
+    "KGGYYYYYYYYYYGGK",
+    ".KGGGYYYYYYGGGK.",
+    "..KKgggggggGKK..",
+    "Y...KKKKKKKK...Y",
+    "...Y...Y....Y...",
+];
+
 /// Звезда спит: и она — чья-то кошка.
 pub const STAR: Emblem = [
     "................",
@@ -199,7 +219,7 @@ mod tests {
     /// Лишняя буква сдвинула бы строку, а незнакомая оставила бы дырку.
     #[test]
     fn every_row_is_whole_and_every_ink_is_known() {
-        for emblem in [BELL, PAW, GROVE, LETTER, CORE, LENS, STAR] {
+        for emblem in [BELL, PAW, GROVE, LETTER, CORE, LENS, WISP, STAR] {
             for row in emblem {
                 assert_eq!(row.len(), SIZE, "{row}");
                 let is_known = |mark: &u8| *mark == b'.' || ink(*mark).is_some();

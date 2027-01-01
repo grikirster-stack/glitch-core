@@ -24,6 +24,9 @@ use mur_glitch_core::{
     yard,
 };
 
+#[path = "knock/kitten.rs"]
+mod kitten;
+
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
