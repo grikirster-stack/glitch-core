@@ -116,6 +116,7 @@ pub enum StoryStep {
     CradleHome,
     CradleEvening,
     KittenReply,
+    CradleTale,
 }
 
 /// Одно дело котика.

@@ -67,6 +67,7 @@ mod seven;
 mod show;
 mod sight;
 mod ski;
+mod snow_post;
 mod story;
 mod street;
 mod stretch;
@@ -382,6 +383,8 @@ pub(crate) struct Scene {
     seams: Vec<(usize, Material)>,
     /// То, что стоит за клетками.
     behind: Canvas,
+    /// Окна в нём: ночью они не темнеют.
+    panes: Canvas,
     sights: Sights,
     /// Мурра потягивается: по кадру бежит волна.
     wave: Option<stretch::Wave>,
@@ -603,6 +606,7 @@ impl Scene {
             sketch: Canvas::default(),
             seams: Vec::new(),
             behind: Canvas::default(),
+            panes: Canvas::default(),
             sights,
             wave: None,
             music,

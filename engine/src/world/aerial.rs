@@ -416,7 +416,11 @@ impl GameWorld {
     }
 
     /// Нет ли на этом месте ни табличек с указателем, ни терминалов, ни построек, ни деревьев.
-    fn is_lot_empty(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
+    pub(super) fn is_lot_empty(
+        &self,
+        columns: RangeInclusive<i32>,
+        rows: RangeInclusive<i32>,
+    ) -> bool {
         let is_here = |cell: Cell| columns.contains(&cell.x) && rows.contains(&cell.y);
         let signs = self.land.signs.iter().map(|sign| sign.cell);
         let (x, y) = cell_of(yard_sign::position(self.land.camp).offset(0.0, -8.0));

@@ -1423,7 +1423,7 @@ impl GameWorld {
     }
 
     /// Прошёл ли эту главу кампании котик, чей ход. Сверка с Godot о шестой не знает: там её нет.
-    fn has_passed(&self, chapter: Chapter) -> bool {
+    pub(super) fn has_passed(&self, chapter: Chapter) -> bool {
         self.laurels[chapter as usize] > 0
     }
 

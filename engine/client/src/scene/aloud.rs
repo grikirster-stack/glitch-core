@@ -8,6 +8,7 @@ use mur_glitch_core::{
     campaign::Station,
     canvas::Rect,
     math::Vec2,
+    snow_post,
     world::{name_of, Host, Speaker, Stop, Villager, NPCS},
     yard,
 };
@@ -27,6 +28,8 @@ const KNOWN: usize = 64;
 const TIM: i8 = -3;
 const KIR: i8 = 3;
 const KITTEN: i8 = 8;
+const IVA: i8 = 2;
+const TISHA: i8 = 7;
 const NEIGHBOUR: i8 = 5;
 pub(super) const TWIN: i8 = -8;
 
@@ -88,12 +91,15 @@ enum Who {
     /// Заглавие новой части истории.
     Heading,
     Radist(Voice),
+    Postman(snow_post::Voice),
     Puppet(usize),
     Pal,
     Guest,
     /// Котёнок, который отозвался на стук: говорит его огонёк.
     Wisp,
     Host(Host),
+    /// Звезда, которая рассказывает сказку на ночь.
+    Star(usize),
     Villager(usize),
     Neighbour,
     Resident,
@@ -219,6 +225,15 @@ impl Scene {
                 None => {}
             }
         }
+        if self.post_in(frame).is_some() {
+            if let Some((who, speech)) = self.post_line() {
+                let tone = match who {
+                    snow_post::Voice::Iva => IVA,
+                    snow_post::Voice::Tisha => TISHA,
+                };
+                hear(Who::Postman(who), tone, &speech.text, speech.age);
+            }
+        }
         if let Some(pal) = world.pal.as_ref().filter(|pal| is_near(pal.at)) {
             if let Some(speech) = pal.speech() {
                 hear(Who::Pal, KITTEN, &speech.text, speech.age);
@@ -248,6 +263,10 @@ impl Scene {
                 Host::Flower => 0,
             };
             hear(Who::Host(host), tone, &speech.text, speech.age);
+        }
+        if let Some((star, _, speech)) = world.tale_speech() {
+            let tone = KITTEN - star as i8 % 4;
+            hear(Who::Star(star), tone, &speech.text, speech.age);
         }
         for (npc, Villager { body, .. }) in self.villagers() {
             if let Some(speech) = self.show.speech(npc, body).filter(|_| is_near(body.at)) {

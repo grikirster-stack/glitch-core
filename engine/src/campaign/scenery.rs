@@ -1,6 +1,6 @@
 //! Здания глав за клетками мира: вышка и ива в первой, почта и мастерская во второй, ангар в третьей, почта
 //! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd), а в шестой ещё и шахта. Это фон: котик ходит перед
-//! ними, и они ему не мешают.
+//! ними, и они ему не мешают. Почта стоит и в свободной игре: [`crate::snow_post`].
 
 mod deep;
 
@@ -26,6 +26,8 @@ const SNOW: Rgba = Rgba::opaque(0xEEF3F7);
 const FRAME: Rgba = Rgba::opaque(0x2E2A33);
 const COLD: Rgba = Rgba::opaque(0x3D4F66);
 const WARM: Rgba = Rgba::opaque(0xFFCF6E);
+/// Свет окон на стене вокруг них.
+const HALO: Rgba = Rgba::rgb(1.0, 0.8, 0.4);
 const BEAM: Rgba = Rgba::opaque(0x5A4F56);
 const TOWER_RED: Rgba = Rgba::opaque(0xC4453C);
 const TOWER_WHITE: Rgba = Rgba::opaque(0xE8E4DC);
@@ -309,7 +311,7 @@ impl Site<'_> {
             self.beacon(&mut pen, beacon);
         }
         if let Some(place) = self.post_place() {
-            self.post(&mut pen, place);
+            post(&mut pen, place, self.is_done(Station::Stove), self.age);
         }
     }
 
@@ -328,66 +330,6 @@ impl Site<'_> {
         let right = pipe.max(stove.x + 2) + 1;
         let floor = side(stove.y + 1);
         Some((side(left), floor - POST_TALL, side(right - left), POST_TALL))
-    }
-
-    /// Дом с двумя трубами и тремя окнами, как на открытке. Разожгли печку — окна светятся, из труб дым.
-    fn post(&self, pen: &mut Pen, (left, high, wide, tall): Area) {
-        const SLATE: Rgba = Rgba::opaque(0x5B3A4A);
-        const BRICK: Rgba = Rgba::opaque(0x9C4F3F);
-        let is_lit = self.is_done(Station::Stove);
-        let (right, low) = (left + wide, high + tall);
-        pen.rect((left, high, wide, tall), WALL);
-        let mut plank = high + 9.0;
-        while plank < low {
-            pen.line((left, plank), (right, plank), 1.0, SEAM);
-            plank += 9.0;
-        }
-        let top = high - ROOF;
-        let ridge = (left + wide * 0.18, right - wide * 0.18);
-        let roof = [
-            (left - EAVE, high),
-            (ridge.0, top),
-            (ridge.1, top),
-            (right + EAVE, high),
-        ];
-        pen.shape(&roof, SLATE);
-        pen.rect((ridge.0, top - 4.0, ridge.1 - ridge.0, 5.0), SNOW);
-        pen.line(roof[0], roof[1], 3.0, SNOW);
-        pen.line(roof[2], roof[3], 3.0, SNOW);
-        for (share, phase) in [(0.32, 0.0), (0.68, 0.37)] {
-            let x = left + wide * share;
-            pen.rect((x - 6.0, top - 18.0, 12.0, 20.0), BRICK);
-            pen.rect((x - 8.0, top - 21.0, 16.0, 4.0), SNOW);
-            if is_lit {
-                self.smoke(pen, (x, top - 22.0), phase);
-            }
-        }
-        mail_door(pen, (left + 8.0, low - 30.0));
-        let span = wide - 44.0;
-        for i in 0..3 {
-            let middle = left + 40.0 + span * (f64::from(i) + 0.5) / 3.0;
-            let window = (middle - 10.0, high + 14.0, 20.0, 18.0);
-            if is_lit {
-                pen.rect(grow(window, 4.0), Rgba::rgb(1.0, 0.8, 0.4).alpha(0.22));
-            }
-            pen.rect(window, if is_lit { WARM } else { COLD });
-            pen.frame(window, 2.0, FRAME);
-            let (x, y, wide, tall) = window;
-            pen.line((middle, y), (middle, y + tall), 1.0, FRAME);
-            pen.line((x, y + tall * 0.5), (x + wide, y + tall * 0.5), 1.0, FRAME);
-            pen.rect((x - 2.0, y + tall, wide + 4.0, 3.0), SNOW);
-        }
-    }
-
-    /// Дым из трубы: клубы поднимаются, растут и тают.
-    fn smoke(&self, pen: &mut Pen, (x, y): (f64, f64), phase: f64) {
-        const SMOKE: Rgba = Rgba::rgb(0.86, 0.88, 0.92).alpha(0.6);
-        for i in 0..4 {
-            let share = (self.age * 0.5 + phase + f64::from(i) * 0.25) % 1.0;
-            let drift = sin((share + phase) * 6.0) * 3.0 + share * 12.0;
-            let ink = SMOKE.alpha(f64::from(SMOKE.a) * (1.0 - share));
-            pen.disk((x + drift, y - share * 48.0), 3.0 + share * 6.0, ink);
-        }
     }
 
     /// Маяк: башня полосами, книзу шире, над площадкой фонарь. Починили — лампа горит и метёт лучом.
@@ -496,6 +438,94 @@ fn mail_door(pen: &mut Pen, (x, y): (f64, f64)) {
     pen.rect((x + 5.0, y + 2.0, 12.0, 7.0), Rgba::opaque(0xD9A441));
     pen.line((x + 5.0, y + 2.0), (x + 11.0, y + 6.0), 1.0, FRAME);
     pen.line((x + 17.0, y + 2.0), (x + 11.0, y + 6.0), 1.0, FRAME);
+}
+
+/// Дом с двумя трубами и тремя окнами, как на открытке. Разожгли печку — окна светятся, из труб дым.
+fn post(pen: &mut Pen, (left, high, wide, tall): Area, is_lit: bool, age: f64) {
+    const SLATE: Rgba = Rgba::opaque(0x5B3A4A);
+    const BRICK: Rgba = Rgba::opaque(0x9C4F3F);
+    let (right, low) = (left + wide, high + tall);
+    pen.rect((left, high, wide, tall), WALL);
+    let mut plank = high + 9.0;
+    while plank < low {
+        pen.line((left, plank), (right, plank), 1.0, SEAM);
+        plank += 9.0;
+    }
+    let top = high - ROOF;
+    let ridge = (left + wide * 0.18, right - wide * 0.18);
+    let roof = [
+        (left - EAVE, high),
+        (ridge.0, top),
+        (ridge.1, top),
+        (right + EAVE, high),
+    ];
+    pen.shape(&roof, SLATE);
+    pen.rect((ridge.0, top - 4.0, ridge.1 - ridge.0, 5.0), SNOW);
+    pen.line(roof[0], roof[1], 3.0, SNOW);
+    pen.line(roof[2], roof[3], 3.0, SNOW);
+    for (share, phase) in [(0.32, 0.0), (0.68, 0.37)] {
+        let x = left + wide * share;
+        pen.rect((x - 6.0, top - 18.0, 12.0, 20.0), BRICK);
+        pen.rect((x - 8.0, top - 21.0, 16.0, 4.0), SNOW);
+        if is_lit {
+            smoke(pen, (x, top - 22.0), phase, age);
+        }
+    }
+    mail_door(pen, (left + 8.0, low - 30.0));
+    for window in windows((left, high, wide, tall)) {
+        if is_lit {
+            pen.rect(grow(window, 4.0), HALO.alpha(0.22));
+        }
+        pane(pen, window, if is_lit { WARM } else { COLD });
+        let (x, y, wide, tall) = window;
+        pen.rect((x - 2.0, y + tall, wide + 4.0, 3.0), SNOW);
+    }
+}
+
+/// Три окна почты.
+fn windows((left, high, wide, _): Area) -> [Area; 3] {
+    let span = wide - 44.0;
+    [0.0, 1.0, 2.0].map(|i| {
+        let middle = left + 40.0 + span * (i + 0.5) / 3.0;
+        (middle - 10.0, high + 14.0, 20.0, 18.0)
+    })
+}
+
+/// Стекло и переплёт.
+fn pane(pen: &mut Pen, window: Area, glass: Rgba) {
+    pen.rect(window, glass);
+    pen.frame(window, 2.0, FRAME);
+    let (x, y, wide, tall) = window;
+    let (middle, half) = (x + wide * 0.5, y + tall * 0.5);
+    pen.line((middle, y), (middle, y + tall), 1.0, FRAME);
+    pen.line((x, half), (x + wide, half), 1.0, FRAME);
+}
+
+/// Дым из трубы: клубы поднимаются, растут и тают.
+fn smoke(pen: &mut Pen, (x, y): (f64, f64), phase: f64, age: f64) {
+    const SMOKE: Rgba = Rgba::rgb(0.86, 0.88, 0.92).alpha(0.6);
+    for i in 0..4 {
+        let share = (age * 0.5 + phase + f64::from(i) * 0.25) % 1.0;
+        let drift = sin((share + phase) * 6.0) * 3.0 + share * 12.0;
+        let ink = SMOKE.alpha(f64::from(SMOKE.a) * (1.0 - share));
+        pen.disk((x + drift, y - share * 48.0), 3.0 + share * 6.0, ink);
+    }
+}
+
+/// Та же почта в свободной игре: дом такой ширины, его левый нижний угол в начале координат. Печка в нём топится.
+pub(crate) fn draw_post(canvas: &mut Canvas, wide: f64, age: f64) {
+    let place = (0.0, -POST_TALL, wide, POST_TALL);
+    post(&mut Pen(canvas), place, true, age);
+}
+
+/// Её окна ещё раз, для слоя, который темнота не гасит. Чем темнее вокруг (`dark`, 0..=1), тем заметнее свет от них на стене.
+pub(crate) fn draw_post_windows(canvas: &mut Canvas, wide: f64, dark: f64) {
+    let pen = &mut Pen(canvas);
+    for window in windows((0.0, -POST_TALL, wide, POST_TALL)) {
+        pen.rect(grow(window, 8.0), HALO.alpha(0.1 * dark));
+        pen.rect(grow(window, 4.0), HALO.alpha(0.22 * dark));
+        pane(pen, window, WARM);
+    }
 }
 
 /// Кирпичная стена мастерской: окно, под ним полка с молотком и ключом.

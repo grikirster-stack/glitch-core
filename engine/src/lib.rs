@@ -107,6 +107,7 @@ pub mod shadow;
 pub mod shout;
 pub mod skis;
 pub mod sky;
+pub mod snow_post;
 pub mod space;
 pub mod sparks;
 pub mod splash;

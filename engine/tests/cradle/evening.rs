@@ -9,7 +9,7 @@ use mur_glitch_core::{
 
 impl Trip {
     /// Новый мир, где построено столько дач.
-    fn village(homes: usize) -> Self {
+    pub(super) fn village(homes: usize) -> Self {
         let mut trip = landed_with(homes);
         trip.name_all();
         for _ in 0..homes {
@@ -21,13 +21,13 @@ impl Trip {
     }
 
     /// Попросить цветок спеть.
-    fn ask_flower(&mut self) {
+    pub(super) fn ask_flower(&mut self) {
         self.said.clear();
         self.meet(Host::Flower);
         self.press();
     }
 
-    fn is_dark(&self) -> bool {
+    pub(super) fn is_dark(&self) -> bool {
         self.world.cradle.as_ref().unwrap().is_dark()
     }
 
@@ -36,7 +36,7 @@ impl Trip {
     }
 
     /// Что он скажет, если подойти к нему сейчас.
-    fn answer_of(&mut self, who: Host) -> String {
+    pub(super) fn answer_of(&mut self, who: Host) -> String {
         self.meet(who);
         self.live(0.6);
         self.press();
@@ -103,6 +103,9 @@ fn the_flower_sings_and_the_first_evening_comes() {
     trip.live(0.1);
     let wish = trip.homes()[0].temper.good_night();
     assert_eq!(trip.speech(), Some((friend, wish.into())));
+    assert_eq!(trip.card(), Some(("Попроси у котёнка сказку".into(), 0)));
+    trip.ask_tale();
+    trip.hear_out();
     assert!(trip.card().is_none(), "вечер уже был");
     trip.live(12.);
     assert_eq!(trip.speech(), None);
@@ -187,11 +190,13 @@ fn everyone_says_good_night_in_his_own_way() {
     for (friend, temper) in (0..).zip(tempers) {
         assert_eq!(trip.answer_of(Host::Friend(friend)), temper.good_night());
     }
-    // Через раз котёнок напоминает, что обещал отозваться, пока ему не постучали из дома.
-    let mut hear = |count: usize| {
-        let lines = (0..count).map(|_| trip.answer_of(Host::Kitten));
-        lines.collect::<Vec<String>>()
+    // Котёнок болтает между сказками и через раз напоминает, что обещал отозваться, пока ему не постучали из дома.
+    let chat = |trip: &mut Trip| {
+        trip.ask_tale();
+        trip.hear_out();
+        trip.answer_of(Host::Kitten)
     };
+    let mut hear = |count: usize| (0..count).map(|_| chat(&mut trip)).collect::<Vec<String>>();
     let (reminders, mut kitten): (Vec<_>, Vec<_>) =
         hear(6).into_iter().partition(|line| line == words::REMINDS);
     assert_eq!(reminders.len(), 3);
@@ -200,7 +205,7 @@ fn everyone_says_good_night_in_his_own_way() {
     all.sort();
     assert_eq!(kitten, all);
     trip.world.echo.song.promise = Promise::Kept;
-    let lines: Vec<String> = (0..3).map(|_| trip.answer_of(Host::Kitten)).collect();
+    let lines: Vec<String> = (0..3).map(|_| chat(&mut trip)).collect();
     assert!(lines.iter().all(|line| line != words::REMINDS), "{lines:?}");
 }
 

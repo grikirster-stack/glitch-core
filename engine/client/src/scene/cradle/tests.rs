@@ -23,6 +23,7 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+mod bedtime;
 mod evening;
 mod homes;
 
