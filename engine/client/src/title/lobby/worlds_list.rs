@@ -49,6 +49,8 @@ struct Card {
     print: Option<&'static Print>,
     /// Рисунок из файла списка; если его нет, используем знакомую открытку или пейзаж края.
     drawing: Option<Box<[String; postcards::TALL]>>,
+    /// Адрес этого мира сказал канал игры: проверять его игроку незачем.
+    is_ours: bool,
     route: Route,
 }
 
@@ -61,6 +63,7 @@ impl Card {
             biome: print.biome,
             print: Some(print),
             drawing: None,
+            is_ours: false,
             route: Route::Postcard,
         }
     }
@@ -107,7 +110,10 @@ impl Card {
                 probe: Some(probe), ..
             } => probe,
         };
-        Self::answer(probe.answer(), lang)
+        match probe.answer() {
+            Answer::NoAddress if self.is_ours => Self::answer(&Answer::Silent, lang),
+            answer => Self::answer(answer, lang),
+        }
     }
 
     fn answer(answer: &Answer, lang: Lang) -> (String, u32, Option<SocketAddr>) {
@@ -283,6 +289,7 @@ fn read(rows: &[Variant]) -> Result<Vec<Card>, &'static str> {
             biome,
             print,
             drawing: drawing(row),
+            is_ours: false,
             route: Route::Listed { place, probe: None },
         });
     }
@@ -312,6 +319,7 @@ pub(crate) fn remember(folder: &Path, worlds: &[Variant]) -> io::Result<()> {
 fn ours(folder: Option<&Path>) -> Vec<Card> {
     let known = folder.and_then(|folder| load(&folder.join(OURS)).ok()?);
     let mut known = known.unwrap_or_default();
+    known.iter_mut().for_each(|card| card.is_ours = true);
     let mut cards = Vec::new();
     for print in &PRINTS {
         let is_this = |card: &Card| card.print.is_some_and(|known| known.id == print.id);
@@ -382,6 +390,7 @@ fn hear_neighbours(cards: &mut Vec<Card>, nearby: Vec<&Found>) {
             biome: about.biome,
             print,
             drawing: None,
+            is_ours: false,
             route: Route::Nearby {
                 at: found.at,
                 latest: Some(found.clone()),

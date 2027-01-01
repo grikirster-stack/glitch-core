@@ -99,6 +99,32 @@ fn the_channel_says_which_of_our_worlds_have_moved() {
     assert_eq!(tell(&mut trip.app, None), nobody);
 }
 
+/// Имя не нашлось. Адрес нашего мира игрок не набирал — и проверять его не зовём, а в своём списке взрослому это поможет.
+#[test]
+fn only_an_address_someone_typed_is_worth_checking() {
+    let trip = Trip::new("no-such-name", Device::Keys);
+    let folder = trip.app.worlds.clone();
+    fs::create_dir_all(&folder).unwrap();
+    let list = r#"{"format":"glitch-servers/1","worlds":[{"id":"murgrad","addr":"127.0.0.1:5"}]}"#;
+    let say = |file: &str| {
+        fs::write(folder.join(file), list).unwrap();
+        let mut worlds = Worlds::open(Some(&folder), Vec::new());
+        let card = &mut worlds.cards[0];
+        // Адрес, по которому игра не ходит, даёт тот же ответ, что и имя, которого нет.
+        let place = Place::At("[::1]:5".parse().unwrap());
+        let Route::Listed { probe, .. } = &mut card.route else {
+            panic!("у Мурграда есть адрес");
+        };
+        let mut lost = Probe::new(Ether::new(Air::default()).wire(1), place);
+        lost.step();
+        assert_eq!(lost.answer(), &Answer::NoAddress);
+        *probe = Some(lost);
+        card.status(Lang::default()).0
+    };
+    assert_eq!(say(OURS), "не отвечает");
+    assert_eq!(say(LIST), "Имя не найдено — проверь адрес");
+}
+
 #[test]
 fn a_world_on_the_network_is_not_an_invitation_until_the_reply_matches() {
     let mut found = Found {
