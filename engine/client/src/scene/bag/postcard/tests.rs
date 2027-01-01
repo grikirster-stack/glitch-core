@@ -186,3 +186,106 @@ fn frames_of_postcards() {
         fs::write(folder.join(format!("{land:?}.png")), file).unwrap();
     }
 }
+
+/// Со страницы «История» — к альбому, на последний снимок. Листают его по кругу, а подпись у каждого снимка своя, на языке
+/// игрока. Кнопки на странице друг другу не мешают.
+#[test]
+fn the_story_page_opens_the_album() {
+    let captions = [
+        "Мне постучали в ответ!",
+        "Новое имя: Мельница «Ля-мур-ля»",
+        "Письмо из Города котиков",
+        "Сказка «Куда укатился красный клубок?»",
+        "Мир «Мурград» поёт моё имя!",
+        "Мой друг со звезды «Лу-ля-ви»",
+    ];
+    for home in [Device::Keys, Device::Touch] {
+        for code in LANGUAGES {
+            let mut trip = starry_yard(&format!("album-{code}-{home:?}"), home, 3, None);
+            trip.app.profile.language = code.into();
+            trip.scene().lang = Lang::from_code(code);
+            trip.scene().open_tale();
+            let album = trip.scene().lang.text(ALBUM);
+            assert!(!read(&mut trip).0.iter().any(|words| words == album));
+            trip.scene().close_window();
+            for (day, words) in (1..).zip(captions) {
+                let dots = trip.scene().snapshot();
+                trip.scene().album.borrow_mut().add(Snap {
+                    words: words.into(),
+                    day,
+                    seed: Some(31337),
+                    wide: VIEW.2 as usize,
+                    dots,
+                });
+            }
+            trip.scene().open_tale();
+            let (words, wrong) = read(&mut trip);
+            assert!(
+                words.iter().any(|words| words == album),
+                "{code}: {words:?}"
+            );
+            assert!(wrong.is_empty(), "{code} {home:?}: {wrong:?}");
+            let button = trip.scene().album_key().expect("кнопка на странице");
+            trip.tap(button);
+            let card = trip.scene().postcard.as_ref().unwrap();
+            assert!(card.is_album() && card.page == captions.len() - 1);
+            for number in (0..captions.len()).rev() {
+                let shown = trip.scene().album_words().unwrap();
+                assert_eq!(code == "ru", shown == captions[number], "{shown}");
+                assert!(code == "ru" || !is_russian(&shown), "{code}: {shown}");
+                let (words, wrong) = read(&mut trip);
+                let line = words.iter().any(|words| shown.starts_with(words.as_str()));
+                assert!(line, "{shown}: {words:?}");
+                let wrong: Vec<_> = wrong
+                    .iter()
+                    .filter(|line| home == Device::Touch || line.contains("за краем"))
+                    .collect();
+                assert!(wrong.is_empty(), "{code} {home:?}: {wrong:?}");
+                press(&mut trip, Spot::Turn(-1));
+            }
+            let card = trip.scene().postcard.as_ref().unwrap();
+            assert_eq!(card.page, captions.len() - 1, "по кругу");
+            press(&mut trip, Spot::Close);
+            assert!(!trip.scene().has_window());
+        }
+    }
+}
+
+/// Подпись под снимком читают вслух, когда на нём остановились. А испорченный файл альбома не роняет игру.
+#[test]
+fn the_album_is_read_aloud_and_survives_a_torn_page() {
+    let mut trip = starry_yard("album-aloud", Device::Touch, 1, None);
+    trip.read_aloud();
+    let _ = trip.listen();
+    let dots = trip.scene().snapshot();
+    for (day, words) in [
+        (1, "Мне постучали в ответ!"),
+        (2, "Мой первый цветок света"),
+    ] {
+        let wide = if day == 1 { 7 } else { VIEW.2 as usize };
+        trip.scene().album.borrow_mut().add(Snap {
+            words: words.into(),
+            day,
+            seed: None,
+            wide,
+            dots: dots.clone(),
+        });
+    }
+    trip.scene().open_album();
+    let heard: Vec<_> = trip
+        .listen()
+        .into_iter()
+        .map(|speech| speech.text)
+        .collect();
+    assert!(
+        heard
+            .iter()
+            .any(|words| words.contains("первый цветок света")),
+        "{heard:?}"
+    );
+    press(&mut trip, Spot::Turn(1));
+    let (words, _) = read(&mut trip);
+    assert!(words.contains(&TORN.into()), "{words:?}");
+    press(&mut trip, Spot::Send);
+    assert!(trip.scene().postcard.is_some());
+}

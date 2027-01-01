@@ -12,6 +12,7 @@ mod world;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT},
+    postcard::ALBUM,
     press,
     steer::nearest,
     Area, Grid, Scene, SWIPE, TOLD,
@@ -51,8 +52,9 @@ const DONE: u32 = GOLD;
 const LOCKED: &str = "???";
 /// Звёздочка ответившего автора: на сколько её середина отступает от правого края строки, и луч.
 const STAR: (i32, i32) = (9, 4);
-/// Кнопка нот на странице истории и открытки — на странице мира.
+/// Открытка — на странице мира, а на странице истории — ноты и альбом. Между кнопками столько точек.
 const CARD: &str = "Открытка";
+const GAP: i32 = 6;
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 /// Абзац целиком в одной строке: так страницу читают вслух.
@@ -108,8 +110,9 @@ enum Spot {
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
-    /// Ноты песни, которую складывают имена: кнопка на странице истории.
+    /// Ноты песни, которую складывают имена, и альбом со снимками: кнопки на странице истории.
     Song,
+    Album,
     /// Открытка для друга: кнопка на странице мира.
     Card,
     Close,
@@ -740,27 +743,43 @@ impl Scene {
         let Area(_, _, wide, tall) = area;
         let lines = self.journal_leaf(journal, text::fit(wide / plan.big));
         let room = plan.lines(tall);
-        let has_gift = self.gift_button(journal).is_some();
+        let has_gift = !self.gift_buttons(journal).is_empty();
         if lines.len() <= room && !has_gift {
             return (area, lines, room);
         }
-        // Кнопки «дальше», «Моя песня» и «Открытка» стоят под последней строкой.
+        // Кнопки «дальше», «Моя песня», «Альбом» и «Открытка» стоят под последней строкой.
         (area, lines, plan.lines(tall - plan.turn.1 - 4))
     }
 
-    /// Что со страницы можно отправить другу, слева под ней: песню — с истории, если в этом краю есть кого петь, а открытку —
-    /// со страницы мира.
-    fn gift_button(&self, journal: &Journal) -> Option<(Spot, Area)> {
-        let (spot, words, has_list) = match (journal.shelf, journal.row) {
-            (Shelf::Diary, Some(TALE)) => (Spot::Song, self.score_label()?, true),
-            (Shelf::World, _) => (Spot::Card, CARD, false),
-            _ => return None,
+    /// Что со страницы можно отправить другу, слева под ней. С истории — песню, если в этом краю есть кого петь, и снимки из
+    /// альбома, если они уже есть. А со страницы мира — открытку.
+    fn gift_buttons(&self, journal: &Journal) -> Vec<(Spot, Area)> {
+        let has_album = self.album.borrow().count() > 0;
+        let (offers, has_list) = match (journal.shelf, journal.row) {
+            (Shelf::Diary, Some(TALE)) => {
+                let album = has_album.then_some((Spot::Album, ALBUM));
+                let song = self.score_label().map(|words| (Spot::Song, words));
+                (Vec::from_iter(song.into_iter().chain(album)), true)
+            }
+            (Shelf::World, _) => (vec![(Spot::Card, CARD)], false),
+            _ => return Vec::new(),
         };
         let plan = self.shelves();
-        let Area(x, y, _, tall) = plan.page(has_list);
-        let down = plan.turn.1;
-        let wide = text::width(self.lang.text(words), plan.big) + 8 * plan.big;
-        Some((spot, Area(x, y + tall - down, wide, down)))
+        let Area(x, y, wide, tall) = plan.page(has_list);
+        let (next, down) = plan.turn;
+        let natural = |words| text::width(self.lang.text(words), plan.big) + 8 * plan.big;
+        let sizes: Vec<_> = offers.iter().map(|&(_, words)| natural(words)).collect();
+        // Справа место для «Дальше». Вдвоём не поместились — уступает песня: её название бывает длинным.
+        let taken: i32 = sizes.iter().map(|size| size + GAP).sum();
+        let over = (taken + next - wide).max(0);
+        let mut left = x;
+        let places = offers.into_iter().zip(sizes).map(|((spot, _), size)| {
+            let size = size - if spot == Spot::Song { over } else { 0 };
+            let area = Area(left, y + tall - down, size, down);
+            left += size + GAP;
+            (spot, area)
+        });
+        places.collect()
     }
 
     /// Всё, что можно нажать, и где оно.
@@ -785,9 +804,17 @@ impl Scene {
             let area = Area(x + wide - across, y + tall - down, across, down);
             spots.push((Spot::Turn, area));
         }
-        spots.extend(self.gift_button(journal));
+        spots.extend(self.gift_buttons(journal));
         spots.push((Spot::Close, plan.close));
         spots
+    }
+
+    /// Где на открытой странице кнопка альбома.
+    #[cfg(test)]
+    pub(super) fn album_key(&self) -> Option<(i32, i32)> {
+        let spots = self.journal_spots(self.journal.as_ref()?);
+        let button = spots.into_iter().find(|(spot, _)| *spot == Spot::Album);
+        button.map(|(_, area)| area.middle())
     }
 
     fn journal_spot(&self, journal: &Journal) -> Option<Spot> {
@@ -816,6 +843,7 @@ impl Scene {
             }
             Some(Spot::Schemes) => return self.open_schemes(),
             Some(Spot::Song) => return self.open_score(),
+            Some(Spot::Album) => return self.open_album(),
             Some(Spot::Card) => return self.open_postcard(),
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
@@ -1060,6 +1088,7 @@ impl Scene {
                 }
                 Spot::Schemes => Some(plan.schemes(self.lang)),
                 Spot::Song => self.score_label().map(|words| self.lang.text(words)),
+                Spot::Album => Some(self.lang.text(ALBUM)),
                 Spot::Card => Some(self.lang.text(CARD)),
                 Spot::Close => Some("×"),
             };

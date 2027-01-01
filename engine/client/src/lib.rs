@@ -1,5 +1,6 @@
 //! Общий цикл настольного и мобильного клиентов эпизода ADR-037.
 
+mod album;
 #[cfg(target_os = "android")]
 mod android;
 mod atlas;
@@ -207,6 +208,8 @@ pub struct App {
     buzz: buzz::Buzz,
     /// Писарь, который складывает в файл песню или открытку.
     scribe: Option<scribe::Scribe>,
+    /// Альбом истории: снимки складывает мир, а альбом один на все миры.
+    album: album::Shared,
     /// Кто читает историю вслух, если просили, и отошли ли под его голос звуки игры.
     narrator: narrator::Narrator,
     is_ducked: bool,
@@ -336,6 +339,7 @@ impl App {
             Device::Keys
         };
         let worlds = dir.join("worlds");
+        let album = album::Album::open(worlds.join("album"));
         Ok(Self {
             world,
             menu: None,
@@ -359,6 +363,7 @@ impl App {
             voice: Voice::default(),
             buzz: Default::default(),
             scribe: None,
+            album: Rc::new(RefCell::new(album)),
             narrator: Default::default(),
             is_ducked: false,
             fish: (None, None),
@@ -1514,6 +1519,7 @@ impl App {
         let gallery = Gallery::of(&world.catalog, &mut self.gallery);
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery, world, look, cell);
+        scene.album = self.album.clone();
         if scene.world().is_workshop() {
             scene.sketches = worlds::read_album(&self.worlds, self.saves.as_deref());
         }

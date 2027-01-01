@@ -24,6 +24,7 @@ impl Scene {
             () if self.board.is_some() => Some("склад"),
             () if self.clues.is_some() => Some("доска улик"),
             () if self.score.is_some() => Some("ноты"),
+            () if self.postcard.as_ref().is_some_and(|card| card.is_album()) => Some("альбом"),
             () if self.postcard.is_some() => Some("открытка"),
             () if self.storybook.is_some() => Some("своя сказка"),
             // Круг голосов: у телескопа имя придумывают, а котёнку-певуну его поют.
