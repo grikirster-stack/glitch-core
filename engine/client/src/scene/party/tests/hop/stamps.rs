@@ -88,3 +88,25 @@ fn a_friends_world_gives_no_stamp() {
         assert_eq!(cat.app.profile.passport, Passport::default());
     }
 }
+
+/// Котик постучал вечером у таблички соседа, и мир запомнил его имя: на штампе нотка. Одна, и до стука её нет.
+#[test]
+fn a_world_that_learned_the_name_puts_a_note_on_the_stamp() {
+    let mut home = served(found(MURGRAD, "Мурград"));
+    home.clock.time = 0.57;
+    let spot = home.knock_spot().expect("земля светится");
+    home.spawn = center((spot.x, spot.y)).offset(0., -4.);
+    let mut all = Constellation::at("stamps-note", home);
+    assert!(!kept(&all.cat).has_note("murgrad"));
+    for _ in 0..3 {
+        all.tap(Action::Use);
+    }
+    all.live(8 * 60);
+    assert!(said(
+        &mut all.cat,
+        "Нотка в паспорт: мир «Мурград» теперь поёт и твоё имя!"
+    ));
+    assert!(kept(&all.cat).has_note("murgrad"));
+    assert!(all.cat.scene().world.sings_me());
+    assert_eq!(all.home.host.repairs(), 0);
+}

@@ -33,6 +33,19 @@ const STAR: [&str; 9] = [
 ];
 const GOLD: u32 = 0xf2d03b;
 const EDGE: u32 = 0x3a2a10;
+/// Нотка: этот мир поёт имя котика.
+const NOTE: [&str; 9] = [
+    "..#######",
+    "..#######",
+    "..#.....#",
+    "..#.....#",
+    "..#.....#",
+    ".##....##",
+    "###...###",
+    "###...###",
+    ".#.....#.",
+];
+const PINK: u32 = 0xff8fa8;
 
 /// Паспорт котика и часы этого устройства: день на штемпеле местный.
 #[derive(Default)]
@@ -94,16 +107,19 @@ impl Pass {
             let rise = (f64::from(i * 6) * TILT).round() as i32;
             c.label(x + i * 6 - 2, y + 6 + rise, 1, &letter.to_string(), ink);
         }
+        // На кольце сверху, справа и слева: с лапкой и датой их не спутать.
         if self.passport.has_star(world) {
-            Self::draw_star(c, x + 16, y - 17);
+            Self::draw_mark(c, (x + 16, y - 17), STAR, GOLD);
+        }
+        if self.passport.has_note(world) {
+            Self::draw_mark(c, (x - 16, y - 17), NOTE, PINK);
         }
         true
     }
 
-    /// На кольце справа сверху: её не спутать с лапкой и датой.
-    fn draw_star(c: &mut Canvas<'_>, x: i32, y: i32) {
-        for (grown, color) in [(1, EDGE), (0, GOLD)] {
-            for (row, dots) in (y - 4..).zip(STAR) {
+    fn draw_mark(c: &mut Canvas<'_>, (x, y): (i32, i32), mark: [&str; 9], ink: u32) {
+        for (grown, color) in [(1, EDGE), (0, ink)] {
+            for (row, dots) in (y - 4..).zip(mark) {
                 for (column, _) in dots.match_indices('#') {
                     let left = x - 4 + column as i32;
                     let side = 1 + 2 * grown;

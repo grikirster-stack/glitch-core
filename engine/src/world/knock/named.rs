@@ -135,6 +135,11 @@ impl GameWorld {
         self.knock.named.guest(uid).song
     }
 
+    /// Поёт ли этот мир котика, чей ход: тот постучал, и мир запомнил его имя.
+    pub fn sings_me(&self) -> bool {
+        self.sings_name() && self.heard_name(self.uid)
+    }
+
     /// Кого поёт этот мир: номера и ники тех, кому он спел своё имя, последние — в конце.
     pub fn sung_guests(&self) -> impl Iterator<Item = (i64, &str)> {
         let guests = self.knock.named.guests.iter();

@@ -1,6 +1,7 @@
-//! Паспорт котика (scripts/core/passport.gd, docs/adr/0009-living-universe.md, § 23): штампы миров, куда он прилетал, и
-//! звёздочки за помощь их соседям. Живёт в профиле, как рыбки и ателье, и ездит с котиком из мира в мир. Когда ставить
-//! штамп, решает клиент: сами миры о паспорте не знают.
+//! Паспорт котика (scripts/core/passport.gd, docs/adr/0009-living-universe.md, § 23): штампы миров, куда он прилетал,
+//! звёздочки за помощь их соседям и нотки тех миров, которые поют его имя (docs/adr/0039-answer-me.md, пятьдесят второй
+//! проход). Живёт в профиле, как рыбки и ателье, и ездит с котиком из мира в мир. Когда ставить штамп, решает клиент: сами
+//! миры о паспорте не знают.
 
 use crate::godot::{ConfigFile, Dictionary, Variant};
 use alloc::{collections::BTreeMap, format, string::String};
@@ -11,6 +12,7 @@ const PAGES: usize = 32;
 pub const SECTION: &str = "passport";
 const STAMPS: &str = "stamps";
 const HELPED: &str = "helped";
+const SUNG: &str = "sung";
 
 /// `id` мира из его файла и когда это случилось, в секундах с 1970 года.
 type Marks = BTreeMap<String, i64>;
@@ -21,6 +23,8 @@ pub struct Passport {
     stamps: Marks,
     /// Первая помощь его соседу.
     helped: Marks,
+    /// Мир запомнил имя котика и поёт его в своей песне.
+    sung: Marks,
 }
 
 /// Кривую запись пропускаем, остальные берём.
@@ -61,18 +65,23 @@ impl Passport {
         let mut passport = Self {
             stamps: read(config.get(SECTION, STAMPS)),
             helped: read(config.get(SECTION, HELPED)),
+            sung: read(config.get(SECTION, SUNG)),
         };
-        // Звёздочку ставят на штамп: без него ей негде быть.
+        // Звёздочку и нотку ставят на штамп: без него им негде быть.
         let stamps = &passport.stamps;
-        passport
-            .helped
-            .retain(|world, _| stamps.contains_key(world));
+        for marks in [&mut passport.helped, &mut passport.sung] {
+            marks.retain(|world, _| stamps.contains_key(world));
+        }
         passport
     }
 
     /// Поля раздела [`SECTION`].
-    pub fn fields(&self) -> [(&'static str, Variant); 2] {
-        [(STAMPS, save(&self.stamps)), (HELPED, save(&self.helped))]
+    pub fn fields(&self) -> [(&'static str, Variant); 3] {
+        [
+            (STAMPS, save(&self.stamps)),
+            (HELPED, save(&self.helped)),
+            (SUNG, save(&self.sung)),
+        ]
     }
 
     /// Паспорт этого же котика из другой версии игры. О первом прилёте помнит та запись, что старше.
@@ -80,6 +89,7 @@ impl Passport {
         let pairs = [
             (&mut self.stamps, other.stamps),
             (&mut self.helped, other.helped),
+            (&mut self.sung, other.sung),
         ];
         for (own, other) in pairs {
             for (world, at) in other {
@@ -99,6 +109,11 @@ impl Passport {
         self.stamps.contains_key(world) && note(&mut self.helped, world, at)
     }
 
+    /// Мир запомнил его имя. `false` — нотка уже есть, а штампа под неё нет.
+    pub fn sing(&mut self, world: &str, at: i64) -> bool {
+        self.stamps.contains_key(world) && note(&mut self.sung, world, at)
+    }
+
     /// Когда котик прилетел в этот мир впервые.
     pub fn stamp_of(&self, world: &str) -> Option<i64> {
         self.stamps.get(world).copied()
@@ -106,6 +121,11 @@ impl Passport {
 
     pub fn has_star(&self, world: &str) -> bool {
         self.helped.contains_key(world)
+    }
+
+    /// Поёт ли этот мир имя котика.
+    pub fn has_note(&self, world: &str) -> bool {
+        self.sung.contains_key(world)
     }
 
     /// Сколько из этих миров уже в паспорте.
@@ -130,13 +150,20 @@ pub fn thanks(title: &str) -> String {
     format!("Звёздочка в паспорт: помощь соседу мира «{title}»")
 }
 
-/// Строка над карточками «Наших миров».
-pub fn line(have: usize, all: usize) -> String {
+/// Лента: на штампе мира `title` нотка.
+pub fn remembered(title: &str) -> String {
+    format!("Нотка в паспорт: мир «{title}» теперь поёт и твоё имя!")
+}
+
+/// Строка над карточками «Наших миров»: сколько штампов, а когда собраны все — сколько миров поют имя котика.
+pub fn line(have: usize, sung: usize, all: usize) -> String {
     if have == 0 {
         "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп.".into()
-    } else if have >= all {
-        format!("Паспорт полон: штампы всех миров — {have} из {all}!")
-    } else {
+    } else if have < all {
         format!("Паспорт: штампов {have} из {all}. Облети все миры!")
+    } else if sung < all {
+        format!("Паспорт полон! Твоё имя поют миры: {sung} из {all}. Постучи вечером у соседа!")
+    } else {
+        format!("Паспорт полон, и твоё имя поют все миры: {sung} из {all}!")
     }
 }

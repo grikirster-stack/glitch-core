@@ -1,7 +1,11 @@
-//! Паспорт котика в игре: штамп за прилёт в один из «Наших миров» и звёздочка за помощь его соседу. Правила и слова — в
-//! ядре (`mur_glitch_core::passport`), карточки со штемпелями — на странице «Наши миры».
+//! Паспорт котика в игре: штамп за прилёт в один из «Наших миров», звёздочка за помощь его соседу и нотка, когда мир
+//! запомнил имя котика. Правила и слова — в ядре (`mur_glitch_core::passport`), карточки со штемпелями — на странице «Наши
+//! миры».
 use crate::{scene::Scene, title::our_worlds, worlds, App};
-use mur_glitch_core::passport::{arrival, thanks, SECTION};
+use mur_glitch_core::{
+    passport::{arrival, remembered, thanks, SECTION},
+    sound::tune::Name,
+};
 
 /// Мир, где котик ещё может заработать звёздочку: штамп есть, а соседу он тут не помогал.
 pub(crate) struct Chance {
@@ -9,6 +13,12 @@ pub(crate) struct Chance {
     title: String,
     /// Сколько блоков хроника уже записала за этим ником. Прежние мог принести и другой котик с таким же.
     gifts: i64,
+}
+
+/// Мир, который имени котика ещё не поёт: его имя в файле и название.
+pub(crate) struct Silent {
+    world: String,
+    title: String,
 }
 
 impl App {
@@ -36,9 +46,32 @@ impl App {
                 gifts: scene.world().gifts_to_keeper(),
             });
         }
+        self.silent = (!passport.has_note(world)).then(|| Silent {
+            world: world.clone(),
+            title: title.clone(),
+        });
         if is_new {
             self.keep_passport();
         }
+    }
+
+    /// Мир запомнил имя котика и поёт его — на штампе нотка.
+    pub(super) fn hear_own_name(&mut self, scene: &mut Scene) {
+        let sings = |_: &mut Silent| scene.world().sings_me();
+        let Some(Silent { world, title }) = self.silent.take_if(sings) else {
+            return;
+        };
+        if self.profile.passport.sing(&world, worlds::unix_now()) {
+            scene.celebrate(&remembered(&title));
+            self.keep_passport();
+        }
+    }
+
+    /// Имена миров, которые поют котика. Он напевает их в меню вместе со своими.
+    pub(super) fn singing_worlds(&self) -> Vec<Name> {
+        let worlds = our_worlds(&self.worlds).into_iter();
+        let sung = worlds.filter(|(world, _)| self.profile.passport.has_note(world));
+        sung.flat_map(|(_, title)| Name::called(&title)).collect()
     }
 
     /// Хроника мира записала помощь соседу — на штампе звёздочка.

@@ -35,7 +35,8 @@ use mur_glitch_core::{
     catalog::Catalog,
     godot::Variant,
     profile::DEFAULT_NICK,
-    sound::{Cue, Sound},
+    sound::{tune::Name, Cue, Sound},
+    world::tune::far_choir,
 };
 use mur_glitch_net::{End, Visit};
 pub(crate) use portrait::kitty;
@@ -1140,6 +1141,13 @@ impl App {
         self.menu.as_mut().unwrap().lobby = Some(lobby);
     }
 
+    /// Кого напевает котик: места своей рощи, а за ними — миры, которые поют его самого.
+    fn hum_names(&self) -> Vec<Name> {
+        let grove = far_choir(&self.profile.grove).into_iter();
+        let grove = grove.map(|(_, name)| name);
+        grove.chain(self.singing_worlds()).collect()
+    }
+
     /// В меню прошло столько миллисекунд.
     pub(super) fn advance_menu(&mut self, ms: u32) {
         self.check_midnight();
@@ -1147,9 +1155,11 @@ impl App {
         menu.advance(ms);
         let is_musical = self.profile.music && self.profile.sound > 0;
         let seconds = f64::from(ms.min(250)) / 1000.;
-        if let Some(notes) = menu.hum.step(seconds, &self.profile.grove, is_musical) {
+        let mut hum = std::mem::take(&mut menu.hum);
+        if let Some(notes) = hum.step(seconds, || self.hum_names(), is_musical) {
             self.voice.sing(notes);
         }
+        self.menu.as_mut().unwrap().hum = hum;
         if self.updates.advance(ms) {
             self.launch_update();
         }
