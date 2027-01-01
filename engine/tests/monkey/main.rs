@@ -15,6 +15,7 @@ use mur_glitch_core::{
     catalog::{Catalog, Item, Machine, Place},
     chat,
     clockwork::Cmd,
+    cradle::cube,
     craft::Line,
     daily::Date,
     echo::song::{Promise, Shape, Song, SCALE},
@@ -30,9 +31,9 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         work::Deal,
-        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, KnockStage,
-        Memo, NeuronOp, Outcome, Player, Port, Purse, Record, RequestOp, ScreenOp, Sight, Slot,
-        Sower, StarPhase, Stop, Turn, STEP,
+        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Host, Input,
+        KnockStage, Memo, NeuronOp, Outcome, Player, Port, Purse, Record, RequestOp, ScreenOp,
+        Sight, Slot, Sower, StarPhase, Stop, Turn, STEP,
     },
     worldgen::Cell,
     yard::bell_center as yard_bell,
@@ -659,7 +660,16 @@ impl Monkey {
             host.play(Input::default());
         }
         assert!(host.is_cradle(), "котолёт сел");
-        let head = format!("MONKEY_SEED={seed}, новый мир, сид дома {land}");
+        // Иногда рисунок ждёт имени и дальше.
+        let (is_named, is_evening) = (!dice.once_in(5), dice.once_in(2));
+        if is_named || is_evening {
+            name_drawing(&mut host);
+        }
+        if is_evening {
+            bring_evening(&mut host);
+        }
+        let hour = if is_evening { "вечер" } else { "утро" };
+        let head = format!("MONKEY_SEED={seed}, новый мир, {hour}, сид дома {land}");
         Self::begin(host, dice, head)
     }
 
@@ -952,6 +962,8 @@ impl Monkey {
         let seed = i64::from(self.dice.roll(1 << 20));
         if self.host.is_cradle() && self.dice.once_in(2) {
             return self.build_home(who);
+        } else if self.host.is_cradle() && self.dice.once_in(2) {
+            return self.come_to_glade(who);
         }
         match self.dice.roll(16) {
             0..=3 => {
@@ -1053,6 +1065,18 @@ impl Monkey {
                 );
             }
         }
+    }
+
+    /// К цветку — позвать вечер, или к котёнку — за сказкой. Клавишу E обезьянка нажмёт сама.
+    fn come_to_glade(&mut self, who: usize) {
+        let host = self.dice.pick(&[Host::Flower, Host::Kitten]);
+        let at = self.host.host_place(host).offset(0., -12.);
+        self.both(
+            format!("место {who} — на поляну: {host:?}"),
+            |world| {
+                as_cat(world, who, |world| world.hero.teleport(at));
+            },
+        );
     }
 
     /// Кто-то из котиков пришёл к даче и ставит стены по пунктиру: одну или все сразу.
@@ -1289,6 +1313,59 @@ fn inspect(world: &mut GameWorld) {
     cells.sort_unstable_by_key(|cell| (cell.x, cell.y));
     cells.dedup();
     assert_eq!(cells.len(), count, "две постройки в одной клетке");
+}
+
+/// Дать имя тому, что котёнок нарисовал к прилёту: пока оно без имени, друзья со звёзд на дачу не летят.
+fn name_drawing(world: &mut GameWorld) {
+    let places = world.cradle.as_ref().unwrap().places();
+    let Some(isle) = places.iter().position(|place| place.notes.is_empty()) else {
+        return;
+    };
+    let slots = world.land.isles[isle].slots();
+    for (slot, color) in slots.iter().zip([7, 5]) {
+        world.set_tile(slot.x, slot.y, cube(color).0);
+    }
+    (0..600).for_each(|_| _ = world.play(Input::default()));
+    let places = world.cradle.as_ref().unwrap().places();
+    assert!(
+        places.iter().all(|place| !place.notes.is_empty()),
+        "имя прочитано"
+    );
+}
+
+/// Построить первую дачу, попросить цветок спеть и дослушать котёнка: за короткий прогон вечера не дождаться.
+fn bring_evening(world: &mut GameWorld) {
+    let wait = |world: &mut GameWorld, steps: u32| {
+        (0..steps).for_each(|_| _ = world.play(Input::default()));
+    };
+    let mut home = None;
+    for _ in 0..40 {
+        wait(world, 60);
+        home = world.cradle.as_ref().unwrap().homes().first().cloned();
+        if home.is_some() {
+            break;
+        }
+    }
+    let Some(home) = home else {
+        let cradle = world.cradle.as_ref().unwrap();
+        panic!("друг так и не прилетел: {:?}", cradle.places());
+    };
+    for Cell { x, y } in world.wall_gaps(&home) {
+        world.set_tile(x, y, 1);
+    }
+    wait(world, 900);
+    let stand = |world: &mut GameWorld, host: Host| {
+        let at = world.host_place(host).offset(0., -12.);
+        world.hero.teleport(at);
+    };
+    stand(world, Host::Flower);
+    wait(world, 30);
+    world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    stand(world, Host::Kitten);
+    wait(world, 3000);
 }
 
 /// Прогоны одного края. Упавший повторяют со сверкой на каждом шаге: последние дела тогда и есть причина.

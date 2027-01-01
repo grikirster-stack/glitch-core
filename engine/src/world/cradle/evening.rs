@@ -122,6 +122,12 @@ impl Cradle {
         })
     }
 
+    /// Солнце село и стоит, а слова первого вечера котёнок уже сказал.
+    pub(super) fn is_evening(&self) -> bool {
+        let evening = &self.evening;
+        evening.is_dark && !evening.is_moving() && evening.left == 0
+    }
+
     /// Вечера тут ещё не было, а окошко для него уже есть.
     pub fn longs_for_evening(&self) -> bool {
         self.evening.count == 0 && self.homes.built() > 0
@@ -151,6 +157,7 @@ impl GameWorld {
         }
         // К ночи все собираются на поляне: и котёнок, который радовался своему рисунку.
         cradle.proud = None;
+        cradle.bedtime.wake();
         let is_first = cradle.longs_for_evening();
         let evening = &mut cradle.evening;
         evening.is_dark = !evening.is_dark;

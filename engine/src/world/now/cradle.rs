@@ -1,5 +1,6 @@
 //! Карточка в новом мире котёнка (docs/adr/0039-answer-me.md, глава 5): взять гостинцы, поздороваться с семёркой, дать
-//! имена местам, построить дачу другу со звезды и позвать вечер. Дальше котик сам решает, что строить, и карточка молчит.
+//! имена местам, построить дачу другу со звезды, позвать вечер и послушать сказку. Дальше котик сам решает, что строить, и
+//! карточка молчит.
 
 use super::{middle, Card};
 use crate::{
@@ -17,6 +18,7 @@ const DRAWING: &str = "Дай имя рисунку котёнка";
 const HOUSE: &str = "Построй другу дачу";
 const EVENING: &str = "Попроси цветок спеть на ночь";
 const WINDOW: &str = "Загляни к соседу на огонёк";
+const TALE: &str = "Попроси у котёнка сказку";
 /// Столько секунд друг радуется новой даче, и к цветку ещё не зовут.
 const JOY: f64 = 8.0;
 /// Отошли от сундука с гостинцами дальше — о них не напоминают, пиксели.
@@ -33,7 +35,7 @@ impl GameWorld {
         self.cradle_todo()
     }
 
-    /// Что тут ещё не сделано. `None` — у всего есть имя, никто не ждёт домика, и вечер тут уже бывал.
+    /// Что тут ещё не сделано. `None` — у всего есть имя, никто не ждёт домика, а вечер и сказка тут уже бывали.
     pub(super) fn cradle_todo(&self) -> Option<Card> {
         // Котёнок ждёт у рисунка, а кубиков на имя уже хватает: остальные подождут.
         let is_ready = SCALE.len() - self.shy_hosts().len() >= 2;
@@ -44,8 +46,18 @@ impl GameWorld {
         let card = card.or_else(|| self.isle_card());
         let card = card.or_else(|| self.window_card());
         let card = card.or_else(|| self.house_card());
-        let card = card.or_else(|| self.evening_card())?;
+        let card = card.or_else(|| self.evening_card());
+        let card = card.or_else(|| self.tale_card())?;
         Some(card.titled(TITLE))
+    }
+
+    /// Вечер, у соседа уже были, а сказок здесь ещё не рассказывали.
+    fn tale_card(&self) -> Option<Card> {
+        let cradle = self.cradle.as_ref()?;
+        let is_due = cradle.longs_for_tale() && !cradle.is_first_evening();
+        let at = self.host_place(Host::Kitten).offset(0.0, -11.0);
+        let card = Card::new(TALE, toy(0), Some(at));
+        is_due.then(|| card.told("Вечером звёзды рассказывают: у каждой своя строчка"))
     }
 
     /// Первая дача стоит, а вечера в новом мире ещё не было.

@@ -49,7 +49,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 29] = [
+const NEWS: [News; 30] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -189,6 +189,11 @@ const NEWS: [News; 29] = [
         Sign(NOTES, MINT),
         "Котик напевает твою песню",
         "Дай имена тем, кто за озером, — и он запоёт прямо в меню.",
+    ),
+    news(
+        Sign(MOON, SKY),
+        "Сказка на ночь",
+        "Вечером в новом мире попроси её у котёнка: звёзды расскажут сами.",
     ),
     news(
         Sign(ENVELOPE, LEAF),
