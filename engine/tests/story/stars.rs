@@ -178,13 +178,22 @@ impl Walk {
         }
     }
 
-    /// Досмотреть сказку: E листает реплики. После последней E показала бы её с начала.
+    /// Досмотреть сказку: E листает реплики. После последней E показала бы её с начала. Раскопали полянку вечерние тени —
+    /// театр переезжает во двор, и наутро карточка зовёт туда.
     fn watch(&mut self, seat: Vec2) {
+        let (mut seat, mut site) = (seat, self.world.aerial.site);
         self.come(seat);
         const END: &str = "сказка понравилась и Мурре";
         for _ in 0..200 {
             self.live(0.5);
             if !self.has(END) {
+                if self.world.aerial.site != site {
+                    self.sleep();
+                    let card = self.look().expect("сказка ждёт и на новом месте");
+                    assert_eq!(card.text, "Посмотри сказку в театре", "{card:?}");
+                    (seat, site) = (card.at.unwrap(), self.world.aerial.site);
+                    self.come(seat);
+                }
                 self.press(seat);
             } else if !self.world.afar.theater.is_on() {
                 return self.said.retain(|line| !line.contains(END));
