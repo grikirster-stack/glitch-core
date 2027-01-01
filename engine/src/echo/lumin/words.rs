@@ -10,7 +10,8 @@ pub const WHOM: &str = "Всем или только лапе?";
 pub const CALLED: &str = "Это меня зовут!";
 pub const MINE: &str = "Это же я!";
 
-/// В самый первый раз хор объясняет, что делать, а последним отзывается кто-то, кого не видно.
+/// Стемнело, и хор зовёт. В самый первый раз он объясняет, что делать, а последним отзывается кто-то, кого не видно.
+pub const CALLS: &str = "У озера запели все семь голосов сразу. Кажется, они зовут тебя!";
 pub const OPENS: &str = "Хор зовёт: скажи одно слово, а мы повторим его на все миры! Поймай три голоса — жми, когда поёт тот, что нравится.";
 pub const TAIL: &str = "Кто-то повторил последним, тихо-тихо, из темноты. Кто бы это?";
 
@@ -74,7 +75,7 @@ pub fn secret(word: Name) -> String {
 pub fn ink(words: &str) -> Option<Rgba> {
     let starts = ["Луминара! ", "Тс-с… Слово «"];
     let parts = ["на Луминару!", "услышал своё имя", "это же имя двойника"];
-    let is_ours = [OPENS, TAIL].contains(&words)
+    let is_ours = [CALLS, OPENS, TAIL].contains(&words)
         || starts.iter().any(|start| words.starts_with(start))
         || parts.iter().any(|part| words.contains(part));
     is_ours.then_some(LIGHT)
@@ -90,6 +91,7 @@ mod tests {
         let word = Name::new([4, 4, 4]).unwrap();
         let name = word.title();
         let feed = [
+            CALLS.into(),
             OPENS.into(),
             TAIL.into(),
             invites("Котофей Котофеич"),
@@ -103,7 +105,13 @@ mod tests {
             assert!(line.chars().count() <= 140, "{line}");
             assert_eq!(ink(line), Some(LIGHT), "{line}");
         }
-        for plate in [WAITS.into(), CATCH.into(), catch_more(&name), sing(&name), whisper(&name)] {
+        for plate in [
+            WAITS.into(),
+            CATCH.into(),
+            catch_more(&name),
+            sing(&name),
+            whisper(&name),
+        ] {
             assert!(plate.chars().count() <= 56, "{plate}");
         }
         assert_eq!(ink("Луминара"), None);

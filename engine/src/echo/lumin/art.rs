@@ -1,19 +1,12 @@
 //! Как выглядит Луминара: круг поющих голов вокруг лапы, огоньки с воды и свет, который бежит по двору. Начало координат —
 //! поверхность воды под ладонью.
 
-use super::{
-    Beat, Circle, Lumin, Wheel, CRY, FLASH, LANTERNS, RISE, ROUND, VOICES, WAVE,
-};
+use super::{Beat, Circle, Lumin, Wheel, CRY, FLASH, LANTERNS, RISE, ROUND, VOICES, WAVE};
 use crate::{
     afar::{Quirk, SYLLABLES},
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    echo::{
-        art::LIGHT,
-        choir,
-        song::SCALE,
-        tone, Art,
-    },
+    echo::{art::LIGHT, choir, song::SCALE, tone, Art},
     knock::halo,
     math::{cos, ease_out, sin, smoothstep, Vec2},
     seven::notes,
@@ -214,7 +207,13 @@ impl Lumin {
         // Взлетают они вразброс по всей воде у ладони.
         let from = ((i * 37) % 69) as f64 / 34.0 - 1.0;
         let up = -TALL * t;
-        let wave = |pace: f64, by: f64| if is_calm { 0.0 } else { sin(age * pace + n * by) };
+        let wave = |pace: f64, by: f64| {
+            if is_calm {
+                0.0
+            } else {
+                sin(age * pace + n * by)
+            }
+        };
         let light = (age / 0.4).min((1.0 - t) * 3.5).clamp(0.0, 1.0);
         let (x, y, light) = match self.word.quirk() {
             // Всё лёгкое: плывут, как пёрышки, широко качаясь.
@@ -226,7 +225,11 @@ impl Lumin {
             // Лапки бегут: винтом вокруг лапы, всё шире.
             Quirk::Swift => {
                 let wide = 20.0 + 74.0 * t;
-                let angle = if is_calm { n * 0.9 } else { 4.6 * age + n * 0.9 };
+                let angle = if is_calm {
+                    n * 0.9
+                } else {
+                    4.6 * age + n * 0.9
+                };
                 (wide * sin(angle), up + 9.0 * cos(angle), light)
             }
             // Полно кристаллов: мечутся из стороны в сторону, как блики на гранях.
@@ -246,7 +249,11 @@ impl Lumin {
                 let angle = TAU * (i % VOICES) as f64 / VOICES as f64;
                 let wide = (13.0 + 20.0 * t) * (1.0 + 0.15 * wave(2.4, 0.0));
                 let aside = (puff - 1.5) * 46.0 * t;
-                (aside + wide * sin(angle), up + 0.7 * wide * cos(angle), light)
+                (
+                    aside + wide * sin(angle),
+                    up + 0.7 * wide * cos(angle),
+                    light,
+                )
             }
             // Всё небо в звёздах: разлетаются далеко и мерцают.
             Quirk::Starry => {
@@ -256,7 +263,11 @@ impl Lumin {
             }
             // Прыгаешь выше: скачут вверх, с каждым разом дальше от берега.
             Quirk::Springy => {
-                let hop = if is_calm { 0.0 } else { sin(3.4 * age + 0.5 * n).abs() };
+                let hop = if is_calm {
+                    0.0
+                } else {
+                    sin(3.4 * age + 0.5 * n).abs()
+                };
                 (SHORE * from + 96.0 * from * t, up - 30.0 * hop, light)
             }
         };
@@ -278,13 +289,7 @@ impl Lumin {
     }
 
     /// Огоньки и свет. `lamps` — фонарики и гирлянды, до которых он добегает, в точках мира.
-    pub fn draw(
-        &self,
-        canvas: &mut Canvas,
-        shine: &mut Canvas,
-        is_calm: bool,
-        lamps: &[Vec2],
-    ) {
+    pub fn draw(&self, canvas: &mut Canvas, shine: &mut Canvas, is_calm: bool, lamps: &[Vec2]) {
         let share = if is_calm { 0.5 } else { 1.0 };
         let (tint, fades) = (self.tone(), self.fades());
         for &lamp in lamps {
@@ -319,8 +324,19 @@ impl Lumin {
     }
 
     /// Нотки у тех, кто пришёл послушать: `heads` — середины их голов.
-    pub fn draw_notes(&self, canvas: &mut Canvas, is_calm: bool, heads: impl Iterator<Item = Vec2>) {
-        notes(canvas, self.ink(), (self.time, self.fades()), is_calm, heads);
+    pub fn draw_notes(
+        &self,
+        canvas: &mut Canvas,
+        is_calm: bool,
+        heads: impl Iterator<Item = Vec2>,
+    ) {
+        notes(
+            canvas,
+            self.ink(),
+            (self.time, self.fades()),
+            is_calm,
+            heads,
+        );
     }
 
     /// Насколько громко сейчас поют: лапа приподнимается вместе с голосами.

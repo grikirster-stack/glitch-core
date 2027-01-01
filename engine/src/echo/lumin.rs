@@ -307,7 +307,8 @@ impl Lumin {
             (ANSWER, LEAVE - 0.2, Cry::Reply),
         ];
         let mut lines = lines.into_iter();
-        let (from, till, cry) = lines.find(|(from, till, _)| (*from..*till).contains(&self.time))?;
+        let (from, till, cry) =
+            lines.find(|(from, till, _)| (*from..*till).contains(&self.time))?;
         Some((cry, self.time - from, till - self.time))
     }
 
@@ -342,9 +343,24 @@ pub struct Said {
     pub has_called: bool,
     /// Слово, которое знает только лапа.
     pub secret: Option<Name>,
+    /// Сколько вечеров хор звал котика сам и в какой день — в последний раз.
+    pub calls: i64,
+    pub called: i64,
 }
 
+/// Столько вечеров хор зовёт сам. Дальше он ждёт молча, сколько угодно.
+const CALLS: i64 = 3;
+
 impl Said {
+    /// Пора ли хору звать в этот вечер: на все миры ещё не пели, а звали не так уж часто.
+    pub fn is_due(&self, day: i64) -> bool {
+        self.word.is_none() && self.calls < CALLS && self.called != day
+    }
+
+    pub fn call(&mut self, day: i64) {
+        (self.calls, self.called) = (self.calls + 1, day);
+    }
+
     /// Слово услышали все.
     pub fn spread(&mut self, word: Name, day: i64) {
         (self.word, self.day) = (Some(word), day);
@@ -362,12 +378,15 @@ impl Said {
         };
         let name = |key| Name::numbered(said.int(key, -1));
         let word = name("word");
+        let number = |key| said.int(key, 0).max(0);
         let mut read = Self {
             word,
-            day: said.int("day", 0).max(0),
-            pictures: (said.int("pictures", 0) & 0x7f) as u8,
-            has_called: word.is_some() && said.flag("called", false),
+            day: number("day"),
+            pictures: (number("pictures") & 0x7f) as u8,
+            has_called: word.is_some() && said.flag("friend", false),
             secret: name("secret"),
+            calls: number("calls"),
+            called: number("called"),
         };
         if let Some(word) = word {
             read.spread(word, read.day);
@@ -378,7 +397,7 @@ impl Said {
     }
 
     pub(super) fn save(&self, file: &mut Variant) {
-        if self.word.is_none() && self.secret.is_none() {
+        if *self == Self::default() {
             return;
         }
         let mut said = Variant::Nil;
@@ -388,10 +407,14 @@ impl Said {
             said.set("pictures", i64::from(self.pictures));
         }
         if self.has_called {
-            said.set("called", true);
+            said.set("friend", true);
         }
         if let Some(secret) = self.secret {
             said.set("secret", secret.number());
+        }
+        if self.calls > 0 {
+            said.set("calls", self.calls);
+            said.set("called", self.called);
         }
         file.set("luminara", said);
     }
@@ -405,6 +428,8 @@ impl Said {
         }
         (self.pictures, self.has_called) = (pictures, has_called);
         self.secret = self.secret.or(other.secret);
+        self.calls = self.calls.max(other.calls);
+        self.called = self.called.max(other.called);
     }
 }
 

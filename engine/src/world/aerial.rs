@@ -441,9 +441,7 @@ impl GameWorld {
     fn play_skit(&mut self, site: Site, gap: f64) {
         let Some(play) = &mut self.aerial.play else {
             // Пока звонит колокольчик, поёт семёрка или говорит гость, слушают и они.
-            let is_quiet = !self.knock.is_ringing()
-                && !self.is_choral()
-                && self.is_guest_silent();
+            let is_quiet = !self.knock.is_ringing() && !self.is_choral() && self.is_guest_silent();
             self.aerial.rest = (self.aerial.rest - STEP).max(0.0);
             let is_rested = is_quiet && self.aerial.rest == 0.0;
             // Одна сценка в день, а новое письмо до завтра не ждёт. И Мурра, которая только что потянулась, — тоже.

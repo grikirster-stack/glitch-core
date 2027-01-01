@@ -123,13 +123,7 @@ impl GameWorld {
     }
 
     /// Праздник света: огоньки с воды и свет, который бежит по двору. `frame` — что видно на экране.
-    pub fn draw_lumin(
-        &self,
-        canvas: &mut Canvas,
-        shine: &mut Canvas,
-        frame: Rect,
-        is_calm: bool,
-    ) {
+    pub fn draw_lumin(&self, canvas: &mut Canvas, shine: &mut Canvas, frame: Rect, is_calm: bool) {
         let Some(show) = self.lumin() else {
             return;
         };

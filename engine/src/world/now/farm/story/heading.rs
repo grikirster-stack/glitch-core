@@ -123,7 +123,7 @@ impl GameWorld {
             (Heading::Song, song.is_whole()),
             (
                 Heading::Luminara,
-                song.said.word.is_some() || self.choir_waits(),
+                song.said.word.is_some() || song.said.calls > 0,
             ),
             (Heading::Letters, self.diary.has_letters()),
             (Heading::Answer, letters == usize::from(LETTER_COUNT)),

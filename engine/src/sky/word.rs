@@ -50,12 +50,7 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
     // Нитка тянется вслед за звёздочками.
     for (i, edge) in edges.enumerate() {
         let share = (drawn * (count + 2.) - i as f32 - 1.).clamp(0., 1.);
-        sketch.thread(
-            place(edge[0]),
-            place(edge[1]),
-            color,
-            THREAD * dark * share,
-        );
+        sketch.thread(place(edge[0]), place(edge[1]), color, THREAD * dark * share);
     }
     let count = picture.stars.len() as f32;
     for (i, &star) in picture.stars.iter().enumerate() {

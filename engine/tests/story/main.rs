@@ -48,10 +48,11 @@ const MINUTE: f64 = 61.;
 /// Молчит она столько дней подряд — звать ей больше некуда.
 const SILENCE: usize = 2;
 /// О чём бывают дела истории. Письма карточка отмечает конвертом.
-const TITLES: [&str; 6] = [
+const TITLES: [&str; 7] = [
     "Кто стучит?",
     "Кто там, в озере?",
     "Голоса за озером",
+    "Луминара",
     "Кто отзовётся?",
     "Точка сбора",
     "Новый мир",
@@ -437,6 +438,7 @@ impl Walk {
                 self.press(at);
             }
             "Отнеси лепесток к озеру" => self.sing(card.icon),
+            "Скажи хору одно слово" => self.tell_choir(),
             "Пошли сигнал" => self.signal(at),
             "Покажи письмо Тиму и Киру" => self.show_letters(at),
             "Освободи место в рюкзаке" => self.make_room(card.icon),
@@ -665,13 +667,46 @@ impl Walk {
         assert_eq!(self.world.bag.count_of(item), 1);
     }
 
-    /// Показать лепесток лапе и спеть. Для рощи хватает двух нажатий, место за озером сперва выбирают.
-    fn sing(&mut self, petal: Item) {
+    /// Встать на берегу рядом с лапой. Ответ — поверхность воды под ней.
+    fn come_to_paw(&mut self) -> Vec2 {
         let shore = self.world.echo.shore.unwrap();
         let side = if shore.is_right() { 32. } else { -32. };
         let ground = f64::from(shore.palm.y * 16) - 11.;
         let stand = Vec2::new(shore.at().x() + side, ground);
         self.world.hero.teleport(stand);
+        shore.at()
+    }
+
+    /// Поймать три голоса и спеть слово на все миры. Ночью бывает налёт: лапа спрячется, и начинают сначала.
+    fn tell_choir(&mut self) {
+        let paw = self.come_to_paw();
+        for _ in 0..240 {
+            self.live(0.5);
+            if !self.world.choir_waits() {
+                continue;
+            }
+            self.press(paw.offset(0., -30.));
+            self.live(1.);
+            let is_short = |world: &GameWorld| world.circle().is_some_and(|it| it.word().is_none());
+            while is_short(&self.world) {
+                self.press(paw.offset(0., -30.));
+                self.live(0.5);
+            }
+            self.live(2.5);
+            self.press(paw.offset(0., -88.));
+            while self.world.lumin().is_some() {
+                self.live(1.);
+            }
+            if self.world.echo.song.said.word.is_some() {
+                return;
+            }
+        }
+        panic!("хор так и не запел");
+    }
+
+    /// Показать лепесток лапе и спеть. Для рощи хватает двух нажатий, место за озером сперва выбирают.
+    fn sing(&mut self, petal: Item) {
+        let paw = self.come_to_paw();
         self.take(petal);
         self.live(STEP);
         let names = self.names();
@@ -682,7 +717,7 @@ impl Walk {
             }
         }
         for _ in 0..4 {
-            self.press(shore.at().offset(0., -30.));
+            self.press(paw.offset(0., -30.));
             self.live(1.5);
             if self.names() > names {
                 self.live(4.);
@@ -1186,6 +1221,7 @@ impl Walk {
             Grove,
             StarWord,
             StarDream,
+            Luminara,
             KittenSong,
             Eighth,
             MeetingGift,
@@ -1194,9 +1230,12 @@ impl Walk {
         let told = &told[..told.len() - usize::from(self.world.is_alone())];
         let steps = &self.steps;
         assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");
-        let (first, last) = (&told[..4], &told[7..]);
+        let (first, last) = (&told[..4], &told[8..]);
+        // Хор зовёт вечером, а вечер бывает и между перекличкой и прогулкой к роще.
+        let mut others = steps.clone();
+        others.retain(|&step| step != Luminara);
         assert!(
-            steps.starts_with(first) && steps.ends_with(last),
+            steps.starts_with(first) && others.ends_with(last),
             "{steps:?}"
         );
         self.check_headings();
@@ -1211,6 +1250,7 @@ impl Walk {
             place.unwrap_or_else(|| panic!("нет {heading:?}: {:?}", self.headings))
         };
         assert!([Knock, Paw, Voices, Song, Meeting].map(place).is_sorted());
+        assert!(place(Song) < place(Luminara));
         assert!([Letters, Answer, Meeting].map(place).is_sorted());
         assert!(place(RollCall) < place(Meeting));
         let now = self.world.story_headings().expect("история идёт дома");

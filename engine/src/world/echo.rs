@@ -297,6 +297,7 @@ impl GameWorld {
         if self.is_peaceful() {
             self.judge_song();
         }
+        self.call_to_choir();
         self.each_cat(|world| {
             if is_open || world.singer.awaits_star() {
                 world.attend_paw();
@@ -501,9 +502,7 @@ impl GameWorld {
         let spot = at - shore.at();
         let shift = bend(self.singer.glint.lean, spot.y());
         let is_ring = self.circle().is_some_and(|circle| circle.covers(spot));
-        HIT.contains((spot.x() - shift) as f32, spot.y)
-            || is_ring
-            || self.pick_voice(at).is_some()
+        HIT.contains((spot.x() - shift) as f32, spot.y) || is_ring || self.pick_voice(at).is_some()
     }
 
     /// Докуда прицел геймпада достаёт над лапой, пока примеряют имя или ловят слово: с берега до дальней головы девять
@@ -722,8 +721,7 @@ impl GameWorld {
         let lines = [
             CALLS, EMPTY, CHOOSE, TAKEN, TAKE_PETAL, NEED_FISH, NEED_WORK,
         ];
-        let is_ours = lines.contains(&words)
-            || STARTS.iter().any(|start| words.starts_with(start));
+        let is_ours = lines.contains(&words) || STARTS.iter().any(|start| words.starts_with(start));
         is_ours.then_some(LIGHT)
     }
 

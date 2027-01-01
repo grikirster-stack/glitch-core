@@ -27,8 +27,9 @@ const GLOW: Light = Light {
     radius: 184.0,
     power: 1.15,
 };
-/// Голоса хора: одни поют выше, другие ниже.
+/// Голоса хора: одни поют выше, другие ниже. А зовёт он тремя нотами сразу: «до», «ми», «соль».
 const TIMBRE: [f64; 7] = [1.0, 2.0, 1.0, 0.5, 1.0, 2.0, 1.0];
+const CHORD: [usize; 3] = [0, 2, 4];
 
 /// Показали на саму лапу, а не на хор над ней.
 fn is_palm(spot: Vec2) -> bool {
@@ -59,6 +60,24 @@ impl GameWorld {
             && self.has_paw()
             && self.is_peaceful()
             && self.song_at().is_none()
+    }
+
+    /// Хор зовёт сам только несколько вечеров, пока его слово ещё не слышали. Снизу или с неба стучат — он подождёт.
+    pub(super) fn call_to_choir(&mut self) {
+        let day = self.clock.day;
+        let is_due = self.echo.song.said.is_due(day) && self.choir_waits();
+        if !is_due || self.knock.is_ringing() || self.is_abandoned() {
+            return;
+        }
+        self.echo.song.said.call(day);
+        self.recite_all(words::CALLS);
+        let Some(shore) = self.echo.shore else {
+            return;
+        };
+        for step in CHORD {
+            let voice = pitch(SCALE[step]);
+            self.hear_far(shore.at(), Sound::KnockDing, -9.0, BELL_DO * voice);
+        }
     }
 
     /// Какую картинку огоньки сложили в небе и какая её часть уже горит. Гаснет она на рассвете.

@@ -888,16 +888,28 @@ fn a_friend_hears_his_name_and_calls_out_of_turn() {
     let (first, called) = (star(0), star(2));
     let todo = |yard: &Yard| {
         let page = yard.world.story_page();
-        let act = page.into_iter().find(|act| act.title == "Луминара").unwrap();
+        let act = page
+            .into_iter()
+            .find(|act| act.title == "Луминара")
+            .unwrap();
         (act.count, act.todos.first().map(|todo| todo.text.clone()))
     };
     yard.sing(Name::new([6, 5, 4]).unwrap());
-    assert!(!yard.said.iter().any(|line| line.contains("услышал своё имя")));
-    assert_eq!(todo(&yard), (Some((1, 7)), Some("Позови друга со звезды".into())));
+    assert!(!yard
+        .said
+        .iter()
+        .any(|line| line.contains("услышал своё имя")));
+    assert_eq!(
+        todo(&yard),
+        (Some((1, 7)), Some("Позови друга со звезды".into()))
+    );
 
     yard.world.clock.day += 1;
     yard.sing(called);
-    let words = format!("«{}» услышал своё имя: «Это меня зовут? Утром позвоню!»", called.title());
+    let words = format!(
+        "«{}» услышал своё имя: «Это меня зовут? Утром позвоню!»",
+        called.title()
+    );
     assert!(yard.said.contains(&words), "{:?}", yard.said);
     assert_eq!(todo(&yard).1, None, "дело сделано");
     // Игру закрыли на ночь: он не забыл.

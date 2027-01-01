@@ -271,8 +271,7 @@ impl GameWorld {
         let horn = &self.afar.horn;
         let is_free = horn.guest.is_none() && !horn.is_expected && !self.star_bell_waits();
         let is_due = self.clock.day >= horn.next && is_free;
-        let is_quiet =
-            || !self.knock.is_ringing() && !self.is_choral() && !self.aerial.talks();
+        let is_quiet = || !self.knock.is_ringing() && !self.is_choral() && !self.aerial.talks();
         let is_heard = || {
             let mut cats = self.cats();
             !self.is_abandoned() && cats.any(|hero| !self.is_far_below(hero))

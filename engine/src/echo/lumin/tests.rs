@@ -61,7 +61,10 @@ fn a_finger_finds_the_head_it_sees() {
     let heads: Vec<Vec2> = heads.collect();
     let seen: BTreeSet<_> = heads.iter().map(|&at| circle.pick(at, false)).collect();
     assert_eq!(seen.len(), VOICES, "показать можно на любого");
-    assert!(heads.into_iter().all(|at| circle.covers(at)), "рамка закрывает весь круг");
+    assert!(
+        heads.into_iter().all(|at| circle.covers(at)),
+        "рамка закрывает весь круг"
+    );
     assert!(!circle.covers(Vec2::new(0.0, -10.0)), "а запястье — нет");
 }
 
@@ -103,7 +106,11 @@ fn every_word_sends_its_lanterns_up() {
                     };
                     assert!((0.0..=1.0).contains(&light), "{} {light}", word.title());
                     assert!(at.x().abs() <= 300.0, "{}: {at:?}", word.title());
-                    assert!((-340.0..=40.0).contains(&at.y()), "{}: {at:?}", word.title());
+                    assert!(
+                        (-340.0..=40.0).contains(&at.y()),
+                        "{}: {at:?}",
+                        word.title()
+                    );
                     flown += 1;
                     if i < 2 && tenth % 5 == 0 {
                         walk.push((at.x as i32, at.y as i32));
@@ -116,7 +123,11 @@ fn every_word_sends_its_lanterns_up() {
             }
         }
     }
-    assert_eq!(walks.len(), Quirk::ALL.len(), "походку даёт один второй слог");
+    assert_eq!(
+        walks.len(),
+        Quirk::ALL.len(),
+        "походку даёт один второй слог"
+    );
 }
 
 #[test]
@@ -124,7 +135,10 @@ fn every_keepsake_has_its_own_whole_picture() {
     let mut shapes = BTreeSet::new();
     for keepsake in Keepsake::ALL {
         let picture = picture(keepsake);
-        let dots = picture.stars.iter().chain(picture.threads.iter().copied().flatten());
+        let dots = picture
+            .stars
+            .iter()
+            .chain(picture.threads.iter().copied().flatten());
         for &(x, y) in dots {
             assert!(x.abs() <= 15 && y.abs() <= 15, "{keepsake:?} {x} {y}");
         }
@@ -150,7 +164,10 @@ fn the_show_is_drawn_from_the_first_word_to_the_last() {
             for is_behind in [true, false] {
                 let before = canvas.list.len();
                 show.draw_ring(&mut canvas, &art, &SCALE, (show.time, is_calm, is_behind));
-                assert!(is_behind || canvas.list.len() > before, "впереди всегда кто-то есть");
+                assert!(
+                    is_behind || canvas.list.len() > before,
+                    "впереди всегда кто-то есть"
+                );
             }
             show.draw(&mut canvas, &mut shine, is_calm, &lamps);
             assert!(canvas.list.len() > 50 && !shine.list.is_empty());
@@ -165,7 +182,10 @@ fn what_was_said_is_kept_in_the_file() {
     let mut said = Said::default();
     let mut file = Variant::Nil;
     said.save(&mut file);
-    assert!(file.get("luminara").is_none(), "пока не пели, в файле пусто");
+    assert!(
+        file.get("luminara").is_none(),
+        "пока не пели, в файле пусто"
+    );
     said.secret = Some(name([5, 5, 0]));
     said.save(&mut file);
     assert_eq!(Said::read(&file), said);

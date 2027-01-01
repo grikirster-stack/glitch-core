@@ -6,7 +6,7 @@ use mur_glitch_core::{
     echo::lumin::VOICES,
     knock::CALL,
     night::Shadow,
-    world::{KnockStage, Memo, StoryStep},
+    world::{Heading, KnockStage, Memo, StoryStep},
 };
 
 const DUSK: f64 = DUSK_START + 0.005;
@@ -185,6 +185,51 @@ fn three_voices_make_a_word_and_all_the_worlds_hear_it() {
     assert_eq!(lake.world.echo.song.said.seen(), 2);
 }
 
+/// Зовёт хор сам всего три вечера: лентой, карточкой и заглавием. Спели — или промолчали трижды, — и он просто ждёт.
+#[test]
+fn the_choir_calls_for_three_evenings_and_then_just_waits() {
+    let called = |lake: &Lake| lake.has("У озера запели все семь голосов сразу.");
+    let card = |lake: &mut Lake| {
+        lake.world.now(false);
+        lake.world.clock.seconds += 61.;
+        lake.world.now(false).map(|card| (card.title, card.text))
+    };
+    let invites = |card: &Option<(String, String)>| {
+        let words = card
+            .as_ref()
+            .map(|(title, text)| (title.as_str(), text.as_str()));
+        words == Some(("Луминара", "Скажи хору одно слово"))
+    };
+    let mut lake = Lake::new();
+    name_all(&mut lake.world);
+    lake.world.knock.stage = KnockStage::Done;
+    let headings = |lake: &Lake| lake.world.story_headings().unwrap();
+    assert!(!headings(&lake).contains(&Heading::Luminara));
+    for evening in 1..=4 {
+        lake.said.clear();
+        lake.evening();
+        assert_eq!(called(&lake), evening <= 3, "вечер {evening}");
+        let now = card(&mut lake);
+        assert_eq!(invites(&now), evening <= 3, "вечер {evening}: {now:?}");
+        assert!(headings(&lake).contains(&Heading::Luminara));
+        assert_eq!(lake.hint(), WAITS, "а хор ждёт и молча");
+        // Игру закрыли и открыли: счёт тот же.
+        let data = lake.world.save();
+        lake.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+        lake.live(1.2);
+        assert!(!called(&lake) || evening <= 3);
+    }
+
+    let mut lake = Lake::whole();
+    lake.word([1, 2, 3]);
+    lake.press(RING);
+    lake.listen();
+    lake.said.clear();
+    assert!(!invites(&card(&mut lake)), "дело сделано");
+    lake.evening();
+    assert!(!called(&lake));
+}
+
 /// Показал на голову — поймал её, даже если впереди другая.
 #[test]
 fn a_pointed_head_is_caught_wherever_it_is() {
@@ -210,11 +255,18 @@ fn a_whisper_is_heard_by_the_paw_alone() {
     assert!(lake.world.lumin().is_none() && lake.world.sky_word().is_none());
     lake.live(4.);
     let deep = |cue: &&Cue| matches!(cue.sound, Sound::KnockDeep | Sound::KnockPurr);
-    assert_eq!(lake.heard.iter().filter(deep).count(), CALL.len(), "снизу повторили");
+    assert_eq!(
+        lake.heard.iter().filter(deep).count(),
+        CALL.len(),
+        "снизу повторили"
+    );
     assert_eq!(lake.steps(), [StoryStep::Whisper]);
     let said = &lake.world.echo.song.said;
     assert_eq!((said.secret, said.word), (Some(word([5, 5, 0])), None));
-    assert!(lake.has("Хор зовёт"), "на все миры ещё не пели, и хор зовёт по-прежнему");
+    assert!(
+        lake.has("Хор зовёт"),
+        "на все миры ещё не пели, и хор зовёт по-прежнему"
+    );
 }
 
 /// Отошёл — голоса встают по местам, и слово начинают сначала.
@@ -261,7 +313,10 @@ fn shadows_listen_and_only_the_first_song_sees_them_home() {
         let (first, hp) = (place(&lake), lake.world.hero.hp);
         lake.live(8.);
         let moved = first.distance_to(place(&lake));
-        assert!(moved < 4. && lake.world.hero.hp >= hp, "тень слушает: {moved}");
+        assert!(
+            moved < 4. && lake.world.hero.hp >= hp,
+            "тень слушает: {moved}"
+        );
         lake.listen();
         assert_eq!(lake.world.phantoms.is_empty(), turn == 0, "праздник {turn}");
     }

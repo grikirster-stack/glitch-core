@@ -3,7 +3,7 @@
 
 use super::{
     middle,
-    page::{told, Todo, EVENING, LAKE},
+    page::{Todo, EVENING, LAKE},
     step, todo, Heading, Step, StoryAct,
 };
 use crate::{
@@ -13,22 +13,19 @@ use crate::{
 use alloc::format;
 
 pub(super) const TITLE: &str = "Луминара";
+const SAY_IT: &str = "Скажи хору одно слово";
 const WAITS: &str = "Семь голосов у озера ждут одного слова: повторят — и услышат все миры";
 
 impl GameWorld {
-    /// Имена есть у всех семи голосов, стемнело, а слова они ещё не слышали.
+    /// Хор запел и зовёт: до рассвета карточка ведёт к озеру, раньше звезды и раньше прогулки к роще.
     pub(super) fn choir_step(&self) -> Option<Step> {
-        if self.echo.song.said.word.is_some() || !self.choir_waits() {
+        let said = &self.echo.song.said;
+        let calls = said.word.is_none() && said.called == self.clock.day;
+        if !calls || !self.choir_waits() {
             return None;
         }
         let bank = middle(self.echo.shore?.bank);
-        let step = step(
-            "Скажи хору одно слово",
-            petal(RAINBOW),
-            Some(bank),
-            190,
-            WAITS,
-        );
+        let step = step(SAY_IT, petal(RAINBOW), Some(bank), 190, WAITS);
         Some(step.titled(TITLE))
     }
 
@@ -39,10 +36,10 @@ impl GameWorld {
         }
         let next = if song.said.word.is_some() {
             self.choir_name_todo()
-        } else if let Some(step) = self.choir_step() {
-            Some(told(step))
         } else if self.echo.shore.is_none() {
             Some(todo(LAKE[0], LAKE[1]))
+        } else if self.choir_waits() {
+            Some(todo(SAY_IT, WAITS))
         } else {
             Some(todo(EVENING, WAITS))
         };

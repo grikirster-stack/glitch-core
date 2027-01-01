@@ -70,7 +70,7 @@ fn new_bud() -> Todo {
 }
 
 /// Шаг карточки словами. Счёт карточка рисует сама, а здесь он стоит в строке.
-pub(super) fn told(step: Step) -> Todo {
+fn told(step: Step) -> Todo {
     let card = step.card;
     todo(
         if card.need > 1 {

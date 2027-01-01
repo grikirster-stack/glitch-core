@@ -128,7 +128,11 @@ fn one_button_sings_a_word_to_all_the_worlds() {
         }
         assert!(!plate(&mut trip).1, "пока слово поют, нажимать нечего");
         trip.live(2.4);
-        assert_eq!(plate(&mut trip).0, "E - спеть «Ля-ми-лу» на все миры", "{device:?}");
+        assert_eq!(
+            plate(&mut trip).0,
+            "E - спеть «Ля-ми-лу» на все миры",
+            "{device:?}"
+        );
         act(&mut trip, device);
         assert!(trip.scene().world.lumin().is_some(), "{device:?}");
         assert_eq!(plate(&mut trip), ("Тс-с… слушай!".into(), false));
@@ -156,11 +160,17 @@ fn a_finger_catches_heads_and_whispers_to_the_paw() {
         let step = circle.pick(at, false).unwrap();
         touch(&mut trip, shore + at);
         let notes = trip.scene().world.circle().unwrap().notes();
-        assert_eq!((notes.len(), notes.last()), (count, Some(&SCALE[usize::from(step)])));
+        assert_eq!(
+            (notes.len(), notes.last()),
+            (count, Some(&SCALE[usize::from(step)]))
+        );
         trip.live(0.5);
     }
     trip.live(2.2);
-    assert!(plate(&mut trip).0.starts_with("E - спеть «"), "палец был на хоре");
+    assert!(
+        plate(&mut trip).0.starts_with("E - спеть «"),
+        "палец был на хоре"
+    );
     touch(&mut trip, palm);
     assert!(trip.scene().world.lumin().is_none());
     let secret = trip.scene().world.echo.song.said.secret;
@@ -178,6 +188,7 @@ fn the_choir_speaks_every_language() {
         words::WHOM,
         words::CALLED,
         words::MINE,
+        words::CALLS,
         words::OPENS,
         words::TAIL,
         words::WAITS,
@@ -192,8 +203,16 @@ fn the_choir_speaks_every_language() {
     let mut lines: Vec<String> = plain.map(String::from).into();
     lines.extend(keepsakes);
     lines.extend([words::friend(word, true), words::friend(word, false)]);
-    lines.extend([words::twin(word), words::secret(word), words::invites("Mia")]);
-    lines.extend([words::sing(&name), words::whisper(&name), words::catch_more("Мур-ви")]);
+    lines.extend([
+        words::twin(word),
+        words::secret(word),
+        words::invites("Mia"),
+    ]);
+    lines.extend([
+        words::sing(&name),
+        words::whisper(&name),
+        words::catch_more("Мур-ви"),
+    ]);
     lines.extend([0, 1].map(|turn| password(&name, turn)));
     lines.push(words::hear(&name));
     lines.push(format!(
@@ -209,7 +228,13 @@ fn the_choir_speaks_every_language() {
                 left.push(format!("{code}: {line} → {shown}"));
             }
         }
-        for line in ["Мур…", "Мур-ви…", "Мур-ви-лу!", "…Мур-ви-лу…", "Лу-ми-на-ра!"] {
+        for line in [
+            "Мур…",
+            "Мур-ви…",
+            "Мур-ви-лу!",
+            "…Мур-ви-лу…",
+            "Лу-ми-на-ра!",
+        ] {
             let shown = spoken(lang, line);
             if is_russian(&shown) {
                 left.push(format!("{code}: {line} → {shown}"));
@@ -227,7 +252,11 @@ fn the_choir_is_read_aloud() {
     trip.live(8.);
     trip.press(Action::Use);
     trip.live(1.);
-    let heard: Vec<String> = trip.listen().into_iter().map(|speech| speech.text).collect();
+    let heard: Vec<String> = trip
+        .listen()
+        .into_iter()
+        .map(|speech| speech.text)
+        .collect();
     let says = |words: &str| heard.iter().any(|line| line.contains(words));
     assert!(says("Скажи одно слово"), "{heard:?}");
 }
@@ -285,7 +314,12 @@ fn lumin_frames() {
             panic!("хор не запел: {:?}", trip.scene().plate_words());
         }
         for second in [1, 4, 7, 9, 11, 13, 16, 18, 20, 22] {
-            while trip.scene().world.lumin().is_some_and(|show| show.time < f64::from(second)) {
+            while trip
+                .scene()
+                .world
+                .lumin()
+                .is_some_and(|show| show.time < f64::from(second))
+            {
                 trip.live(1. / 30.);
             }
             save(&format!("5-show-{second:02}"), &mut trip);
