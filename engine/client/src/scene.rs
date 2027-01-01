@@ -66,6 +66,7 @@ mod seven;
 mod show;
 mod sight;
 mod ski;
+mod snow_post;
 mod story;
 mod street;
 mod stretch;

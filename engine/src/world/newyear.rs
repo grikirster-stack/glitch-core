@@ -72,7 +72,7 @@ pub(super) fn ink(words: &str) -> Option<Rgba> {
 #[derive(Clone, Copy, Debug, Default, State)]
 pub struct NewYear {
     /// Год, который ждёт сумерек. Ноль — ждать нечего.
-    due: i64,
+    pub(super) due: i64,
     show: Option<Show>,
 }
 

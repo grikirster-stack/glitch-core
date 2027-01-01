@@ -8,6 +8,7 @@ use mur_glitch_core::{
     campaign::Station,
     canvas::Rect,
     math::Vec2,
+    snow_post,
     world::{name_of, Host, Speaker, Stop, Villager, NPCS},
     yard,
 };
@@ -27,6 +28,8 @@ const KNOWN: usize = 64;
 const TIM: i8 = -3;
 const KIR: i8 = 3;
 const KITTEN: i8 = 8;
+const IVA: i8 = 2;
+const TISHA: i8 = 7;
 const NEIGHBOUR: i8 = 5;
 pub(super) const TWIN: i8 = -8;
 
@@ -86,6 +89,7 @@ enum Who {
     Paper,
     Alarm,
     Radist(Voice),
+    Postman(snow_post::Voice),
     Puppet(usize),
     Pal,
     Guest,
@@ -205,6 +209,15 @@ impl Scene {
                     hear(Who::Puppet(seat), tone, &speech.text, speech.age)
                 }
                 None => {}
+            }
+        }
+        if self.post_in(frame).is_some() {
+            if let Some((who, speech)) = self.post_line() {
+                let tone = match who {
+                    snow_post::Voice::Iva => IVA,
+                    snow_post::Voice::Tisha => TISHA,
+                };
+                hear(Who::Postman(who), tone, &speech.text, speech.age);
             }
         }
         if let Some(pal) = world.pal.as_ref().filter(|pal| is_near(pal.at)) {

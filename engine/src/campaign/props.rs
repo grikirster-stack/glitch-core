@@ -152,11 +152,21 @@ fn draw_warm_post(canvas: &mut Canvas, world: &GameWorld, age: f64) {
     };
     if let Some(at) = mission.place(Station::Pipe) {
         let rings = world.knock.push() > 0.2;
-        canvas.aside(at, |canvas| things::pipe(&mut Pen(canvas), rings));
+        canvas.aside(at, |canvas| draw_pipe(canvas, rings));
     }
     if let Some(at) = mission.place(Station::Stove) {
-        canvas.aside(at, |canvas| stove(&mut Pen(canvas), true, age));
+        canvas.aside(at, |canvas| draw_stove(canvas, age));
     }
+}
+
+/// Печка почты, которая топится. Начало координат — середина клетки, как у всех меток.
+pub(crate) fn draw_stove(canvas: &mut Canvas, age: f64) {
+    stove(&mut Pen(canvas), true, age);
+}
+
+/// Труба под её крыльцом. `rings` — по ней стучат.
+pub(crate) fn draw_pipe(canvas: &mut Canvas, rings: bool) {
+    things::pipe(&mut Pen(canvas), rings);
 }
 
 /// Глава в «Снегу» пройдена. В пятой все трое греются у печки, а в шестой остались там, где были.

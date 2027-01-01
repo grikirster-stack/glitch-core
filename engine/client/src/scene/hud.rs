@@ -208,6 +208,7 @@ impl Scene {
             }
         }
         let talk = self.talk_words().or_else(|| self.aerial_words());
+        let talk = talk.or_else(|| self.post_words());
         let talk = talk.or_else(|| self.pal_words());
         let talk = talk.or_else(|| self.host_words());
         let talk = talk.or_else(|| self.treat_words());
@@ -835,6 +836,7 @@ impl Scene {
             self.key_place((at.x as i32, at.y as i32))
         } else if let Some(at) = self
             .radist_aimed()
+            .or_else(|| self.postman_aimed())
             .or_else(|| self.pal_aimed())
             .or_else(|| self.host_aimed())
             .or_else(|| self.guest_aimed())
@@ -894,6 +896,7 @@ impl Scene {
             Deed::Talk
                 | Deed::Neighbour
                 | Deed::Aerial
+                | Deed::Post
                 | Deed::Clues
                 | Deed::Pal
                 | Deed::Host
