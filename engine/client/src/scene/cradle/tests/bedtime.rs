@@ -4,7 +4,7 @@ use crate::scene::{now::crosses, pages::tests::poke};
 use mur_glitch_core::{afar::tales::TALES, cradle::bedtime as words};
 
 /// Вечер на поляне, котик рядом с котёнком, а дач построено столько.
-fn evening(name: &str, device: Device, homes: usize) -> Trip {
+pub(super) fn evening(name: &str, device: Device, homes: usize) -> Trip {
     let mut trip = Trip::new(name, device);
     let player = worlds::player(&trip.app.profile, device);
     trip.app.start_world(village(player, homes), None);
@@ -17,7 +17,7 @@ fn evening(name: &str, device: Device, homes: usize) -> Trip {
     trip
 }
 
-fn stand_by(trip: &mut Trip, who: Host) {
+pub(super) fn stand_by(trip: &mut Trip, who: Host) {
     let world = &mut trip.scene().world;
     let at = world.host_place(who);
     world.hero.teleport(at.offset(-6., -11.));

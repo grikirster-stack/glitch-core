@@ -452,6 +452,9 @@ impl GameWorld {
 
     fn obey(&mut self, event: Event, pack: &mut Vec<Phantom>, dark: bool) {
         match event {
+            // Состав ночи сложили раньше, чем двойнику дали имя: с тенями он больше не выйдет.
+            Event::Warning { kind, .. } | Event::Arrival { kind, .. }
+                if kind == Shadow::Doppel && self.is_twin_friend() => {}
             Event::Warning { cell, kind } => self.steam(cell, kind),
             Event::Arrival {
                 kind,
@@ -535,6 +538,7 @@ impl GameWorld {
             accumulators: stores.count() as i32,
             fuel: self.has_fuel(),
             mission: self.is_story(),
+            twin_named: self.is_twin_friend(),
         }
     }
 

@@ -26,6 +26,7 @@ use mur_glitch_core::{
 mod bedtime;
 mod evening;
 mod homes;
+mod twin;
 
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const HOME: i64 = 31337;

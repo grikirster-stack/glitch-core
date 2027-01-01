@@ -243,6 +243,37 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
     assert_eq!(loaded.fresh_voices(), 0);
 }
 
+/// Двойник повторял чужое имя, потому что своего не было. Дали — и он отзывается сам, своим голосом.
+#[test]
+fn the_twin_answers_with_his_own_name() {
+    let bubbles = |world: &mut GameWorld| {
+        signal(world);
+        let mut said: Vec<String> = Vec::new();
+        while let Some(show) = &world.rainbow.concert {
+            said.extend(show.speech().map(|(words, ..)| words.to_owned()));
+            said.dedup();
+            world.play(Input::default());
+        }
+        said
+    };
+    let mut world = yard(&Biome::ALL[1..]);
+    kit_song(&mut world);
+    let before = bubbles(&mut world);
+    let echo = before.iter().filter(|line| line.starts_with('…'));
+    assert_eq!(echo.count(), 1, "{before:?}");
+
+    world.echo.song.visited = true;
+    assert!(world.echo.song.name_twin(&[SCALE[5], SCALE[4]]));
+    let after = bubbles(&mut world);
+    assert!(!after.iter().any(|line| line.starts_with('…')), "{after:?}");
+    let own = after.iter().position(|line| line == "А я — Ля-мур!");
+    let own = own.unwrap_or_else(|| panic!("{after:?}"));
+    assert!(
+        after[own - 1].starts_with("Я — "),
+        "сразу за тем, за кем он повторял"
+    );
+}
+
 #[test]
 fn a_guest_who_arrives_mid_song_keeps_the_same_beat_and_light() {
     let mut host = yard(&[Biome::Hell, Biome::Snow]);

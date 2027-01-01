@@ -3,7 +3,8 @@
 //! ещё нет: видно только контур.
 //!
 //! Здесь рисунки мест, поющие кубики и слова тех, кто встречает гостя, а что котёнок рисует сам — в [`drawing`]. Дачи друзей
-//! со звёзд — в [`homes`]. Земля — в `worldgen::cradle`, правила — в `world::cradle`. На Godot этого мира нет.
+//! со звёзд — в [`homes`], а слова двойника — в [`twin`]. Земля — в `worldgen::cradle`, правила — в `world::cradle`. На Godot
+//! этого мира нет.
 
 pub mod art;
 pub mod bedtime;
@@ -11,6 +12,7 @@ pub mod drawing;
 pub mod evening;
 pub mod homes;
 pub mod reply;
+pub mod twin;
 pub mod wisp;
 pub mod words;
 

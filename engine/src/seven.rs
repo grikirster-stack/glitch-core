@@ -96,6 +96,8 @@ pub struct Concert {
     pub at: Vec2,
     pub voices: u8,
     pub tune: Vec<u8>,
+    /// Голос двойника, если имя у него уже есть. Ноль — он только повторяет чужое.
+    pub(crate) twin: u8,
     pub(crate) invite: bool,
     pub(crate) time: f64,
     score: Vec<Strike>,
@@ -122,6 +124,7 @@ impl Concert {
             at,
             voices,
             tune,
+            twin: 0,
             invite,
             time: 0.0,
             score,

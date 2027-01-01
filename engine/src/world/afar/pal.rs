@@ -401,7 +401,7 @@ impl GameWorld {
 
     /// Где лапки окажутся через шаг, если стоять в этой точке: под ними должна быть земля. Раскопали — котёнок
     /// съезжает вниз, заложили блоком — вылезает наверх.
-    pub(super) fn paws_down(&self, at: Vec2) -> Vec2 {
+    pub(in crate::world) fn paws_down(&self, at: Vec2) -> Vec2 {
         let (x, y) = (at.x(), at.y());
         let is_solid = |y: f64| {
             let (column, row) = cell_of(Vec2::new(x, y));
@@ -427,7 +427,7 @@ impl GameWorld {
 
     /// Шаг по земле на столько пикселей в эту сторону: на уступ он вспрыгнет, с уступа спрыгнет. `None` — дальше
     /// стена, обрыв или вода.
-    pub(super) fn pal_step(&self, at: Vec2, side: i32, stride: f64) -> Option<Vec2> {
+    pub(in crate::world) fn pal_step(&self, at: Vec2, side: i32, stride: f64) -> Option<Vec2> {
         let x = at.x() + f64::from(side) * stride;
         let (column, _) = cell_of(Vec2::new(x, 0.0));
         let floor = self.pal_floor(column, cell_of(at).1)?;
@@ -436,7 +436,7 @@ impl GameWorld {
     }
 
     /// Ряд пола в столбце, если шагнуть туда с пола в ряду `row`. `None` — стена, обрыв или вода.
-    pub(super) fn pal_floor(&self, column: i32, row: i32) -> Option<i32> {
+    pub(in crate::world) fn pal_floor(&self, column: i32, row: i32) -> Option<i32> {
         let tile = |y: i32| self.cells.tile(column, y);
         let is_solid = |y: i32| self.cells.solid(tile(y));
         let is_wet = |y: i32| crate::catalog::Tile(tile(y)).is_liquid();

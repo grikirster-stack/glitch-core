@@ -103,6 +103,7 @@ mod threat;
 mod touch;
 pub mod tune;
 mod turn;
+mod twin;
 mod voice;
 mod volcano;
 mod voyage;
@@ -129,7 +130,7 @@ pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
-pub use cradle::{Cradle, Host, Hour as CradleHour, Ring as CubeRing, RING as CUBE_RING};
+pub use cradle::{Cradle, Host, Hour as CradleHour, Ring as CubeRing, TwinShow, RING as CUBE_RING};
 pub use diary::{Diary, Told};
 pub use echo::{Echo, Shore as PawShore, Singer};
 pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
@@ -572,6 +573,8 @@ pub struct GameWorld {
     pub pal: Option<Pal>,
     /// Новый мир котёнка, если мы в нём.
     pub cradle: Option<Cradle>,
+    /// Двойник, которому дали имя, по ночам приходит в гости.
+    visits: twin::Visits,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     new_year: newyear::NewYear,
@@ -1222,6 +1225,7 @@ impl GameWorld {
             afar: Afar::default(),
             pal: None,
             cradle: None,
+            visits: Default::default(),
             echo: Echo::default(),
             new_year: Default::default(),
             murra: Default::default(),
@@ -1689,6 +1693,7 @@ impl GameWorld {
         self.tend_post();
         self.tend_pal();
         self.tend_cradle();
+        self.tend_visits();
         self.tend_guest();
         self.note_guests();
         self.tend_fair();
