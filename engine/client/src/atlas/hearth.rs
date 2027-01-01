@@ -8,6 +8,8 @@ type Area = [i32; 4];
 const MAIN: Area = [52, 206, 536, 44];
 const SHUT: Area = [52, 258, 536, 44];
 const BACK: Area = [52, 310, 134, 40];
+/// Рядом с «Назад»: открывать ли дверь, когда включат компьютер.
+const BOOT: Area = [202, 310, 386, 40];
 /// Главная кнопка, когда закрывать нечего: словам над ней просторнее.
 const ALONE: Area = [52, 240, 536, 44];
 /// Слова стоят отсюда, строка выше букв на столько точек, между абзацами столько, а в ширину они не шире кнопок.
@@ -66,6 +68,10 @@ impl App {
         touches.for_each(|touch| *touch = Touch::Blocked);
     }
 
+    fn opens_at_boot(&self) -> bool {
+        self.server.hearth().is_some_and(|hearth| hearth.is_at_boot)
+    }
+
     fn door_of(&self, card: &Card) -> Door {
         match self.server.hearth() {
             _ if self.server.is_leaving() => Door::Closing,
@@ -108,6 +114,13 @@ impl App {
                     return self.put_out_hearth();
                 }
                 card.armed = true;
+            }
+            (Action::Journal, Door::Open) if !card.armed => {
+                card.notice = Some(match self.turn_at_boot() {
+                    Ok(true) => "Включат компьютер — дверь откроется сама",
+                    Ok(false) => "Теперь дверь подождёт, пока ты войдёшь",
+                    Err(why) => why,
+                });
             }
             _ => card.armed = false,
         }
@@ -160,11 +173,19 @@ impl App {
                 (MAIN, Action::Close, "Оставить открытой"),
                 (SHUT, Action::Take, "Всё равно закрыть"),
             ],
-            Door::Open => vec![
-                (MAIN, Action::Enter, "Войти"),
-                (SHUT, Action::Take, "Закрыть дверь"),
-                back,
-            ],
+            Door::Open => {
+                let boot = if self.opens_at_boot() {
+                    "Вместе с компьютером: да"
+                } else {
+                    "Вместе с компьютером: нет"
+                };
+                vec![
+                    (MAIN, Action::Enter, "Войти"),
+                    (SHUT, Action::Take, "Закрыть дверь"),
+                    back,
+                    (BOOT, Action::Journal, boot),
+                ]
+            }
             Door::Elsewhere => vec![(ALONE, Action::Enter, "Показать тот мир"), back],
         }
     }
@@ -214,7 +235,8 @@ impl App {
                     ),
                     inside,
                 ];
-                if cfg!(windows) {
+                // Сообщение встаёт на место этой подсказки.
+                if cfg!(windows) && card.notice.is_none() {
                     words.push(own("Закрыть её можно и значком у часов."));
                 }
                 words
@@ -264,9 +286,11 @@ impl App {
             let key = match (self.device, action) {
                 (Device::Touch, _) => "",
                 (Device::Keys, Action::Take) => labels.key("X"),
+                (Device::Keys, Action::Journal) => labels.key("J"),
                 (Device::Keys, Action::Enter) => "Enter",
                 (Device::Keys, _) => "Esc",
                 (Device::Gamepad, Action::Take) => "Y",
+                (Device::Gamepad, Action::Journal) => "Back",
                 (Device::Gamepad, Action::Enter) => "A",
                 (Device::Gamepad, _) => "B",
             };
@@ -276,6 +300,11 @@ impl App {
                 key => format!("{key}  {words}"),
             };
             let hot = pointer.over(area);
+            if action == Action::Journal {
+                title::toggle(c, area.into(), self.opens_at_boot(), hot);
+                title::wide_label(c, area.into(), &label);
+                continue;
+            }
             let fill = match (area, action) {
                 (SHUT, _) if card.armed => title::CONFIRM,
                 (_, Action::Enter) => title::primary(hot, false),
@@ -285,8 +314,13 @@ impl App {
         }
         if let Some(notice) = card.notice {
             let words = lang.text(notice);
-            let size = if text::width(words, 2) < 390 { 2 } else { 1 };
-            title::centered(c, 392, 330 - 7 * size / 2, size, words, title::GOLD);
+            // Рядом с «Назад» обычно свободно, а у открытой двери там кнопка: сообщение встаёт над всеми ними.
+            let (middle, y, wide) = match self.door_of(card) {
+                Door::Open if !card.armed => (320, MAIN[1] - 16, WIDE),
+                _ => (392, 330, 390),
+            };
+            let size = if text::width(words, 2) < wide { 2 } else { 1 };
+            title::centered(c, middle, y - 7 * size / 2, size, words, title::GOLD);
         }
         true
     }

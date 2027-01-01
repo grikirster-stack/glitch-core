@@ -38,6 +38,8 @@ pub(crate) struct Hearth {
     pub world: PathBuf,
     /// Как мир зовут в «Играть вместе».
     pub title: String,
+    /// Открывается ли она сама, когда включают компьютер.
+    pub is_at_boot: bool,
 }
 
 impl Hearth {
@@ -49,10 +51,12 @@ impl Hearth {
         // Записку могли и поправить: файл только из папки миров.
         let name = Path::new(line("world")?).file_name()?;
         let world = own.join(name);
+        let is_at_boot = note.get(FOLDER, "boot") == Some(&Variant::Bool(true));
         (is_own(&world) && world.is_file()).then(|| Self {
             folder,
             world,
             title: line("title").unwrap_or_default().into(),
+            is_at_boot,
         })
     }
 
@@ -61,13 +65,31 @@ impl Hearth {
         let folder = own.join(FOLDER);
         put_aside(own)?;
         fs::create_dir_all(&folder)?;
-        let name = world.file_name().unwrap_or_default().to_string_lossy();
-        let mut note = ConfigFile::default();
-        for (key, words) in [("world", &*name), ("title", title)] {
-            note.set(FOLDER, key, Variant::String(words.into()));
-        }
-        fs::write(folder.join(NOTE), note.text())?;
+        let hearth = Self {
+            folder,
+            world: world.into(),
+            title: title.into(),
+            is_at_boot: false,
+        };
+        hearth.keep()?;
         Self::find(own).ok_or_else(|| io::Error::other("записка не читается"))
+    }
+
+    /// Записать, чей это мир и как открывается дверь.
+    fn keep(&self) -> io::Result<()> {
+        let name = self.world.file_name().unwrap_or_default();
+        let name = Variant::String(name.to_string_lossy().into_owned());
+        let mut note = ConfigFile::default();
+        note.set(FOLDER, "world", name);
+        note.set(FOLDER, "title", Variant::String(self.title.clone()));
+        note.set(FOLDER, "boot", self.is_at_boot.into());
+        fs::write(self.folder.join(NOTE), note.text())
+    }
+
+    /// Открывать ли её вместе с компьютером.
+    pub fn set_at_boot(&mut self, on: bool) -> io::Result<()> {
+        self.is_at_boot = on;
+        self.keep().inspect_err(|_| self.is_at_boot = !on)
     }
 
     /// С какими флагами поднять сервер.

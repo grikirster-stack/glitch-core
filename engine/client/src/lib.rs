@@ -2419,7 +2419,11 @@ impl App {
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
                 Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
-                Button::Back if self.offers_rules() || self.offers_favorite() => Action::Journal,
+                Button::Back
+                    if self.offers_rules() || self.offers_favorite() || self.door.is_some() =>
+                {
+                    Action::Journal
+                }
                 Button::Up if self.offers_rules() => Action::Skills,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
