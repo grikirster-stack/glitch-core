@@ -206,6 +206,9 @@ fn awning(pen: &mut Pen) {
     pen.rect((137.0, -68.0, 91.0, 3.0), DARK);
 }
 
+/// Как нарисовать одну пропажу, которая стоит в этой точке полки.
+type Thing = fn(&mut Pen, (f64, f64));
+
 /// Витрина: две полки, и на них всё, что потеряли.
 fn shop_case(pen: &mut Pen, air: &Air) {
     let (x, y, wide, tall) = CASE;
@@ -214,7 +217,7 @@ fn shop_case(pen: &mut Pen, air: &Air) {
     for shelf in [y + 21.0, y + tall - 2.0] {
         pen.rect((x, shelf, wide, 2.0), SHELF);
     }
-    let things: [fn(&mut Pen, (f64, f64)); 5] = [slipper, umbrella, key, clock, kite];
+    let things: [Thing; 5] = [slipper, umbrella, key, clock, kite];
     let places = [
         (x + 14.0, y + 21.0),
         (x + 46.0, y + 21.0),
