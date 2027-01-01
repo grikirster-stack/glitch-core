@@ -231,9 +231,11 @@ class Files(unittest.TestCase):
         self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', channel)
         address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', channel)[1]
         tag, name = address.rsplit("/", 2)[1:]
-        steps = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
-        for line in [f"CHANNEL_TAG: {tag}\n", f"--out out --channel {name}", f"release.py worlds --channel {name}"]:
-            self.assertIn(line, steps)
+        for workflow in ["episode.yml", "our-worlds.yml"]:
+            steps = (ENGINE.parent / ".github" / "workflows" / workflow).read_text("utf-8")
+            for line in [f"CHANNEL_TAG: {tag}\n", f"release.py worlds --channel {name}", "concurrency: rust-channel\n"]:
+                self.assertIn(line, steps, workflow)
+        self.assertIn(f"--out out --channel {name}", (ENGINE.parent / ".github/workflows/episode.yml").read_text("utf-8"))
         update = (ENGINE / "client" / "src" / "update.rs").read_text("utf-8")
         self.assertIn(f'"linux" => "{release.LINUX_PROGRAM}"', update)
         self.assertIn(f'_ => "{release.PROGRAM}"', update)
