@@ -45,6 +45,13 @@ fn without_guests(mut tree: Variant) -> Variant {
 
 /// Собрать посылку. Имя файла увидит друг.
 pub(crate) fn pack(own: &Path, world: &GameWorld, name: &str) -> io::Result<PathBuf> {
+    let path = place(own, name, OWN)?;
+    fs::write(&path, save::encode(&without_guests(world.save())))?;
+    Ok(path)
+}
+
+/// Место для посылки с таким именем и расширением. Старые, которые уже забрали, при этом убирают.
+pub(crate) fn place(own: &Path, name: &str, kind: &str) -> io::Result<PathBuf> {
     let folder = own.join(FOLDER);
     history::checked(own, Metadata::is_dir)?;
     history::checked(&folder, Metadata::is_dir)?;
@@ -61,9 +68,7 @@ pub(crate) fn pack(own: &Path, world: &GameWorld, name: &str) -> io::Result<Path
         .chars()
         .map(|c| if keep(c) { c } else { '_' })
         .collect();
-    let path = folder.join(format!("{}.{OWN}", name.trim()));
-    fs::write(&path, save::encode(&without_guests(world.save())))?;
-    Ok(path)
+    Ok(folder.join(format!("{}.{kind}", name.trim())))
 }
 
 /// Удалить мир насовсем: файл, копии и звёздочку (`SaveFiles.delete_world`). Удаляем только тот мир, который игрок

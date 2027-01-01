@@ -375,13 +375,13 @@ public final class Episode extends Activity {
         startActivity(Intent.createChooser(send, null));
     }
 
-    // Файл мира уходит туда же, куда и код. Читать его сможет только та программа, которую игрок выбрал. Себя в списке не
-    // показываем: мир и так здесь.
+    // Файл мира или песня уходят туда же, куда и код. Читать файл сможет только та программа, которую игрок выбрал. Себя в
+    // списке не показываем: мир и песня и так здесь.
     private boolean send(String name) {
         Log.i(TAG, "SEND " + name);
         Uri file = Courier.address(this, Courier.WORLDS, name);
         Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("application/octet-stream");
+        send.setType(Courier.kind(name));
         send.putExtra(Intent.EXTRA_STREAM, file);
         send.setClipData(ClipData.newRawUri(name, file));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
