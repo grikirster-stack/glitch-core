@@ -686,7 +686,8 @@ impl Monkey {
         (host.clock.day, host.clock.time) = (2, 0.63 + f64::from(dice.roll(20)) / 100.0);
         if !dice.once_in(4) {
             let bell = yard_bell(host.land.camp);
-            host.hero.teleport(bell.offset(f64::from(dice.between(-30, 30)), -4.0));
+            host.hero
+                .teleport(bell.offset(f64::from(dice.between(-30, 30)), -4.0));
         }
         let head = format!("MONKEY_SEED={seed}, вечер дома, сид мира {land}");
         Self::begin(host, dice, head)
@@ -778,9 +779,8 @@ impl Monkey {
         assert_eq!(said, heard, "дела кончились по-разному");
         // Этот же шаг мог унести вещь из рюкзака: под курсор, на землю, в сундук или в стену.
         let is_idle = |input: &Input| !input.hands.place && !input.touch;
-        let is_quiet = turn.crossings.is_empty()
-            && turn.deeds.is_empty()
-            && turn.inputs.iter().all(is_idle);
+        let is_quiet =
+            turn.crossings.is_empty() && turn.deeds.is_empty() && turn.inputs.iter().all(is_idle);
         if self.host.land.biome != land && is_quiet {
             // Стопка из-под курсора ложится в рюкзак, а в полном рюкзаке ей не место.
             let packed = packed.expect("край меняется только в полёте");

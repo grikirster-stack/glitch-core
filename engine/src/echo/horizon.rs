@@ -540,7 +540,11 @@ mod tests {
         let mut song = Song::default();
         (song.color, song.beats) = (1, 2);
         Shape::ALL.map(|shape| song.remember(shape));
-        for (shape, color) in Shape::ALL.into_iter().skip(1).zip(SCALE.into_iter().skip(1)) {
+        for (shape, color) in Shape::ALL
+            .into_iter()
+            .skip(1)
+            .zip(SCALE.into_iter().skip(1))
+        {
             assert!(song.learn(shape, color, &[color, 1]));
         }
         let before = Panorama::of(&song).unwrap();
@@ -558,7 +562,10 @@ mod tests {
             let (eyes, rest) = (count(true), count(false));
             assert!(eyes >= 2 && rest > 80, "{shape:?}: {eyes} {rest}");
             let (x, y) = after.top_of(shape).unwrap();
-            assert!(!(25..168).contains(&x) && (48..70).contains(&y), "{shape:?}: {x} {y}");
+            assert!(
+                !(25..168).contains(&x) && (48..70).contains(&y),
+                "{shape:?}: {x} {y}"
+            );
         }
     }
 
