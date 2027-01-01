@@ -19,8 +19,8 @@ use crate::{
 };
 use alloc::{format, string::String, vec, vec::Vec};
 
-const LETTERS: &str = "Письма Первой семёрки";
-const ROLL_CALL: &str = "Кто отзовётся?";
+pub(super) const LETTERS: &str = "Письма Первой семёрки";
+pub(super) const ROLL_CALL: &str = "Кто отзовётся?";
 /// Голосов за озером, писем семёрки и голосов у ядра — поровну.
 const SEVEN: usize = LETTER_COUNT as usize;
 
@@ -269,7 +269,7 @@ impl GameWorld {
         })
     }
 
-    fn letters_whole(&self) -> usize {
+    pub(super) fn letters_whole(&self) -> usize {
         let letters = 0..LETTER_COUNT;
         letters.filter(|&land| self.diary.is_whole(land)).count()
     }

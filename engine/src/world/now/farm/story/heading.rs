@@ -1,0 +1,170 @@
+//! Заглавия истории (docs/adr/0039-answer-me.md, сорок второй проход). Началась новая часть «Отзовись!» — и её имя встаёт
+//! посреди экрана: картинка, крупные слова и одна строка, от которой хочется узнать, что дальше. Что делать, говорит
+//! карточка, а не заглавие. Здесь — какие части уже начались и какие позади. Когда показать новое, решает экран: у каждого
+//! игрока он свой.
+
+use super::{emblem, page, Stage, MEETING, PAW, TITLE, VOICES};
+use crate::{
+    afar::{tales::tale, ROUND},
+    canvas::Canvas,
+    lore::LETTER_COUNT,
+    math::Vec2,
+    world::GameWorld,
+};
+use alloc::vec::Vec;
+
+/// Часть истории, о которой говорит заглавие.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Heading {
+    /// Снизу постучали.
+    Knock,
+    /// Из озера тянется лапа.
+    Paw,
+    /// Роща запела, а остальные места за озером ждут имён.
+    Voices,
+    /// Имена есть у всех семи.
+    Song,
+    /// Нашлось первое письмо Первой семёрки.
+    Letters,
+    /// Сложены все семь писем.
+    Answer,
+    /// Радужное ядро готово послать сигнал.
+    RollCall,
+    /// Отозвались и семеро, и котёнок.
+    Meeting,
+    /// Постучала первая звезда.
+    Stars,
+    /// Сказка, которую рассказывают семь звёзд: какая она по счёту, от нуля.
+    Tale(usize),
+}
+
+impl Heading {
+    /// Клеток в картинке по каждой стороне.
+    pub const CELLS: i32 = emblem::SIZE as i32;
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Knock => TITLE,
+            Self::Paw => PAW,
+            Self::Voices | Self::Song => VOICES,
+            Self::Letters | Self::Answer => page::LETTERS,
+            Self::RollCall => page::ROLL_CALL,
+            Self::Meeting => MEETING,
+            Self::Stars => super::star::TITLE,
+            Self::Tale(round) => tale(round).title,
+        }
+    }
+
+    /// Строка под именем. Тайны она не выдаёт и дел не поручает.
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Knock => "Тук, тук, ту-у-ук… Там, внизу, кто-то есть",
+            Self::Paw => "Цветок раскрылся, и из воды потянулась лапа",
+            Self::Voices => "Роща запела! А остальные ещё ждут имён",
+            Self::Song => "Семь имён — семь нот. Вышла целая песня!",
+            Self::Letters => "Семеро улетели искать, кто стучит. И до сих пор ищут",
+            Self::Answer => "Все семь писем сложены. Теперь понятно, кто стучит!",
+            Self::RollCall => "Сигнал долетит далеко-далеко. Вдруг кто-то услышит?",
+            Self::Meeting => "Отозвались все семеро. И кто-то восьмой, снизу!",
+            Self::Stars => "Тук, тук… Только теперь не снизу, а сверху!",
+            Self::Tale(_) => "Сказка на семь звёзд. Первая строчка уже есть",
+        }
+    }
+
+    /// Часть уже позади: рядом с именем стоит галочка.
+    pub fn is_over(self) -> bool {
+        matches!(self, Self::Song | Self::Answer)
+    }
+
+    /// Картинка к имени: от этого угла вправо и вниз на [`Self::CELLS`] клеток по `side` точек.
+    pub fn draw(self, canvas: &mut Canvas, at: Vec2, side: f32) {
+        let picture = match self {
+            Self::Knock => &emblem::BELL,
+            Self::Paw => &emblem::PAW,
+            Self::Voices | Self::Song => &emblem::GROVE,
+            Self::Letters | Self::Answer => &emblem::LETTER,
+            Self::RollCall => &emblem::CORE,
+            Self::Meeting => &emblem::LENS,
+            Self::Stars | Self::Tale(_) => &emblem::STAR,
+        };
+        emblem::draw(canvas, picture, at, side);
+    }
+}
+
+impl GameWorld {
+    /// Части истории, которые в этой игре уже начались или позади. `None` — здесь о ней не спрашивают: в главе кампании, в
+    /// мастерской, на звезде и в новом мире.
+    pub fn story_headings(&self) -> Option<Vec<Heading>> {
+        if !self.has_saga() || self.bell_only {
+            return None;
+        }
+        let (knock, song) = (&self.knock, &self.echo.song);
+        // Не ответил в первый вечер — в другой игре снизу постучат опять, и заглавие встанет ещё раз.
+        let calls = knock.stage == Stage::Called && knock.said == self.clock.day;
+        let letters = self.letters_whole();
+        let marks = [
+            (
+                Heading::Knock,
+                knock.stage > Stage::Called || calls && self.is_awake_below(),
+            ),
+            (Heading::Paw, self.has_paw() || song.color != 0),
+            (Heading::Voices, song.color != 0),
+            (Heading::Song, song.is_whole()),
+            (Heading::Letters, self.diary.has_letters()),
+            (Heading::Answer, letters == usize::from(LETTER_COUNT)),
+            (
+                Heading::RollCall,
+                self.heard_voices() != 0 || self.calls_from_core().is_some(),
+            ),
+            (Heading::Meeting, self.can_visit_meeting() || song.gift != 0),
+            (Heading::Stars, self.afar.is_met()),
+        ];
+        let begun = marks.into_iter().filter(|&(_, is_begun)| is_begun);
+        let tales = (0..self.afar.count().div_ceil(ROUND)).map(Heading::Tale);
+        Some(begun.map(|(heading, _)| heading).chain(tales).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::afar::tales::TALES;
+
+    fn all() -> Vec<Heading> {
+        use Heading::*;
+        let tales = (0..TALES.len()).map(Tale);
+        let parts = [
+            Knock, Paw, Voices, Song, Letters, Answer, RollCall, Meeting, Stars,
+        ];
+        parts.into_iter().chain(tales).collect()
+    }
+
+    /// Заглавие прочтут за несколько секунд: имя — до тридцати букв, строка под ним — до пятидесяти пяти.
+    #[test]
+    fn a_heading_is_short_enough_to_be_read_at_a_glance() {
+        for heading in all() {
+            let [title, words] =
+                [heading.title(), heading.words()].map(|line| line.chars().count());
+            assert!((9..=30).contains(&title), "{heading:?}: {title}");
+            assert!((30..=55).contains(&words), "{heading:?}: {words}");
+        }
+    }
+
+    /// У каждой части своя картинка, и нарисована она целиком в своём квадрате.
+    #[test]
+    fn every_heading_has_its_own_picture() {
+        let side = 2.0;
+        let edge = f64::from(side) * emblem::SIZE as f64;
+        for heading in all() {
+            let mut canvas = Canvas::default();
+            heading.draw(&mut canvas, Vec2::new(10.0, 20.0), side);
+            assert!(canvas.list.len() > 20, "{heading:?}");
+            for shape in &canvas.list {
+                let area = shape.bounds();
+                let (x, y) = (f64::from(area.x), f64::from(area.y));
+                let (right, low) = (f64::from(area.right()), f64::from(area.bottom()));
+                assert!(x >= 10.0 && y >= 20.0 && right <= 10.0 + edge && low <= 20.0 + edge);
+            }
+        }
+    }
+}

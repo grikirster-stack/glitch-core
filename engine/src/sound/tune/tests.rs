@@ -181,3 +181,36 @@ fn the_song_gives_way() {
     band.play(tune.notes);
     assert!(hear(&mut band, 6.0) > 0.1 * usual);
 }
+
+/// Три ноты истории: две одинаковые зовут, третья выше и дольше. Слышно их не хуже песни, а потом снова тихо.
+#[test]
+fn the_story_knocks_with_three_notes() {
+    for mood in [
+        DAY,
+        Mood {
+            is_minor: true,
+            ..DAY
+        },
+    ] {
+        let notes = motif(mood);
+        assert!(notes.windows(2).all(|pair| pair[0].at <= pair[1].at));
+        let [first, second, third] = [0, 1, 2].map(|i| (notes[i].at, key(&notes[i]).round()));
+        assert!(first.1 == second.1 && third.1 == first.1 + 5.0);
+        assert_eq!([first.0, second.0, third.0], [0.0, KNOCK, 2.0 * KNOCK]);
+        let knock = Tune {
+            notes,
+            beats: Vec::new(),
+            long: 6.0,
+        };
+        let sound = heard(&knock);
+        let (start, end) = sound.split_at(3 * RATE as usize);
+        let song = Tune::of(&names(7), mood, 0).unwrap();
+        let usual = loudness(&heard(&song));
+        assert!(
+            (0.7 * usual..2.0 * usual).contains(&loudness(start)),
+            "{} рядом с {usual}",
+            loudness(start)
+        );
+        assert!(loudness(&end[end.len() - RATE as usize..]) < 0.05 * usual);
+    }
+}

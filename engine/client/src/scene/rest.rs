@@ -196,6 +196,11 @@ impl Canvas<'_> {
     /// Строка с тёмной каймой посередине кадра.
     pub(super) fn headline(&mut self, y: i32, size: i32, words: &str, color: u32) {
         let x = (self.size.0 - text::width(words, size)) / 2;
+        self.edged((x, y), size, words, color);
+    }
+
+    /// Строка с тёмной каймой: читается и на небе, и на снегу.
+    pub(super) fn edged(&mut self, (x, y): (i32, i32), size: i32, words: &str, color: u32) {
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
             self.label(x + dx, y + dy, size, words, NIGHT);
         }

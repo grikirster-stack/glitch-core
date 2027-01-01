@@ -566,6 +566,7 @@ impl Scene {
         let [plate, raid] = [self.plate(), self.raid_plate()].map(|plate| Some(plate?.0));
         panels.extend(self.card_area().into_iter().chain(gifts));
         panels.extend(plate.into_iter().chain(raid));
+        panels.extend(self.heading_area());
         let (left, low, side) = self.slot(0);
         panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
         for (up, line) in (1..).zip(&self.lines.lines) {
@@ -770,6 +771,7 @@ impl Scene {
         self.draw_paper(canvas);
         self.draw_discovery(canvas);
         self.draw_recap(canvas);
+        self.draw_heading(canvas);
     }
 
     pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
