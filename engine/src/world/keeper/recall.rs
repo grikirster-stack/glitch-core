@@ -8,9 +8,11 @@
 
 use super::{
     memory::{memories, Memory, When},
+    words::Line,
     Charter, Duty, Keeper, Post,
 };
 use crate::{
+    body::TILE,
     catalog::Tile,
     knock::{Caller, Chime, Hit, CALL},
     math::Vec2,
@@ -114,6 +116,11 @@ impl Recall {
 }
 
 impl Keeper {
+    /// Рассказывает ли он что-нибудь сейчас.
+    pub(super) fn is_telling(&self) -> bool {
+        self.voice.left > 0.0 && self.voice.recalls()
+    }
+
     /// Гость у таблички, а сосед ушёл: он бросает дело на полпути и идёт домой. Что было в сумке, ляжет в сундук.
     pub(super) fn hurry_home(&mut self) {
         self.duty = Duty::Returns;
@@ -148,25 +155,37 @@ impl GameWorld {
             is_new && is_calm(who)
         });
         let today = self.clock.day;
-        let friend = guests
-            .into_iter()
-            .find(|&who| self.hears_memories(self.uid_of(who), today) && is_calm(who));
-        let friend = friend.filter(|_| !waits && !keeper.recall.is_on());
+        let is_friend = |who| self.hears_memories(self.uid_of(who), today) && is_calm(who);
+        let has_friend = guests.into_iter().any(is_friend) && !waits && !keeper.recall.is_on();
         let recall = &mut keeper.recall;
         recall.near = if waits { recall.near + STEP } else { 0.0 };
-        recall.sits = friend.map_or(0.0, |_| recall.sits + STEP);
-        if let Some(who) = friend.filter(|_| recall.sits >= SITS) {
+        recall.sits = if has_friend { recall.sits + STEP } else { 0.0 };
+        if recall.sits >= SITS {
             recall.sits = 0.0;
-            recall.script = self.memories_for(who, post);
+            recall.script = self.memories_for(post);
         }
         keeper.recall.near >= LINGERS || keeper.recall.is_on()
     }
 
-    /// Что сосед вспомнит старому знакомому. Кто ещё рядом, тот эти истории тоже услышит: до завтра ему их не повторяют.
-    fn memories_for(&mut self, who: usize, post: &Post) -> Vec<Saying> {
+    /// Что сосед вспомнит старому знакомому и всем, кто рядом: до завтра им этих историй не повторяют.
+    fn memories_for(&mut self, post: &Post) -> Vec<Saying> {
+        let beside = |name: &str| {
+            let builds = post.town.builds.list.iter().zip(&post.town.stood);
+            let mut stood = builds.filter(|(build, _)| build.name == name);
+            let area = stood.find_map(|(_, &stood)| stood)?;
+            let is_left = area.x + area.w / 2 < post.cell.x;
+            Some(if is_left {
+                Memory::BuiltLeft
+            } else {
+                Memory::BuiltRight
+            })
+        };
         let today = self.clock.day;
-        let told = memories(self.chronicle.past(), today, self.nick_of(who));
-        for who in self.guests_of(post, LEAVES) {
+        let listeners = self.guests_of(post, LEAVES);
+        let nicks = listeners.iter().map(|&who| self.nick_of(who));
+        let nicks: Vec<&str> = nicks.collect();
+        let told = memories(self.chronicle.past(), today, &nicks, beside);
+        for who in listeners {
             self.hear_memories(self.uid_of(who), today);
         }
         told
@@ -175,9 +194,13 @@ impl GameWorld {
     /// Шаг рассказа, `waits` — у таблички ждут. `true` — сосед занят гостем: не строит и не здоровается.
     pub(super) fn recall(&mut self, keeper: &mut Keeper, post: &Post, waits: bool) -> bool {
         let speaks = keeper.voice.left > 0.0;
+        let tells = keeper.is_telling();
+        if tells {
+            self.face_listener(keeper, post);
+        }
         if !keeper.recall.is_on() {
             if speaks || !waits {
-                return speaks && keeper.voice.recalls();
+                return tells;
             }
             let is_new = |&who: &usize| !self.knows_tale(self.uid_of(who));
             let Some(who) = self.guests_of(post, BESIDE).into_iter().find(is_new) else {
@@ -205,6 +228,22 @@ impl GameWorld {
             self.show_part(keeper, post, part);
         }
         true
+    }
+
+    /// Пока он рассказывает, он смотрит на ближнего гостя, а вспомнил о постройке — в её сторону.
+    fn face_listener(&self, keeper: &mut Keeper, post: &Post) {
+        let here = self.keeper_place(keeper, post);
+        let right = match keeper.voice.line {
+            Line::Recalls(Part::Memory(Memory::BuiltLeft, _)) => -TILE,
+            Line::Recalls(Part::Memory(Memory::BuiltRight, _)) => TILE,
+            _ => self.seen_by_keeper(here).map_or(0.0, |who| {
+                let cat = self.cat(who);
+                cat.position.x() - here.x()
+            }),
+        };
+        if right.abs() > 0.25 * TILE {
+            keeper.facing = if right > 0.0 { 1 } else { -1 };
+        }
     }
 
     /// Весь рассказ, а в конце — что делать дальше. Кому мир уже отвечал, того стучать не зовут.

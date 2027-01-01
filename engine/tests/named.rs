@@ -105,6 +105,18 @@ impl Visit {
         self.play(Input::default());
     }
 
+    /// Дождаться, пока сосед скажет строчку с этими словами. Ответ — куда он при этом смотрит.
+    fn listen(&mut self, words: &str) -> i32 {
+        for _ in 0..(40.0 / STEP) as usize {
+            self.play(Input::default());
+            if self.tale.last().is_some_and(|line| line.contains(words)) {
+                self.live(0.1);
+                return self.world.keeper_stance().unwrap().facing;
+            }
+        }
+        panic!("не дождались «{words}»: {:?}", self.tale);
+    }
+
     /// Солнце садится, до сумерек ещё далеко.
     fn dusk(&mut self) {
         self.world.clock.time = DUSK_START - 0.05;
@@ -502,10 +514,8 @@ fn an_old_friend_hears_what_happened_here() {
         "Вчера мне принесли блоков. Спасибо, Тим!",
     ];
     assert!(about.contains(&told[1].as_str()), "{told:?}");
-    assert_eq!(
-        told[2],
-        "Вчера у нас появилась постройка «Ёлка с огнями». Загляни!"
-    );
+    let built = "Вчера у нас появилась постройка «Ёлка с огнями». Загляни, она ";
+    assert!(told[2].starts_with(built), "{told:?}");
     visit.forget();
     visit.live(30.);
     assert!(
@@ -532,6 +542,23 @@ fn an_old_friend_hears_what_happened_here() {
     assert!(has("твои блоки мне очень пригодились"), "{heard:?}");
     assert!(has("в мир «Заводной двор». Внутри: Тим!"), "{heard:?}");
 
+    // Двоим он говорит не «твои», а по имени: иначе не понять, чьи.
+    let who = visit.invite();
+    (visit.world.clock.day, visit.world.clock.time) = (30, 0.3);
+    visit.forget();
+    visit.live(45.);
+    (visit.world.clock.day, visit.world.clock.time) = (31, 0.3);
+    visit.world.chronicle.note(30, ["gift", "Мура", ""], 5);
+    for day in 31..36 {
+        (visit.world.clock.day, visit.world.clock.time) = (day, 0.3);
+        visit.forget();
+        visit.live(30.);
+        assert!(visit.tale.iter().any(is_memory), "день {day}");
+        assert!(visit.tale.iter().all(|line| !line.contains("тво")));
+    }
+    visit.world.pass_turn(who);
+    visit.world.pass_turn(0);
+
     // Гость, который сегодня первый раз, слышит рассказ о стуке, а не хронику.
     let mut visit = Visit::to(MURGRAD);
     visit.world.chronicle.note(1, ["gift", "Тим", ""], 12);
@@ -540,4 +567,41 @@ fn an_old_friend_hears_what_happened_here() {
     visit.live(45.);
     assert_eq!(visit.told().len(), 4);
     assert!(!visit.tale.iter().any(is_memory));
+}
+
+/// Рассказывает — смотрит на гостя, с какой бы стороны тот ни сел. А вспомнил о постройке — глядит в её сторону, чтобы было
+/// видно, куда бежать. Замолчал — стоит, как стоял.
+#[test]
+fn he_looks_at_his_guest_and_at_what_he_built() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-3);
+    let tale = visit.world.charter().unwrap().tale()[0].to_owned();
+    assert_eq!(visit.listen(&tale), -1);
+    visit.go(3);
+    visit.live(0.1);
+    assert_eq!(visit.world.keeper_stance().unwrap().facing, 1);
+    visit.live(40.);
+
+    // Места этих построек записаны в файле мира.
+    let shelf = [
+        ("Фонарная аллея", 1),
+        ("Футбольное поле", -1),
+        ("Ёлка с огнями", 1),
+    ];
+    for (day, (name, side)) in (10..).zip(shelf) {
+        (visit.world.clock.day, visit.world.clock.time) = (day, 0.3);
+        visit.world.chronicle = Default::default();
+        visit.world.chronicle.note(day - 1, ["lib", name, ""], 1);
+        visit.forget();
+        let facing = visit.listen(&format!("«{name}». Загляни"));
+        let way = if side < 0 {
+            "она слева!"
+        } else {
+            "она справа!"
+        };
+        assert_eq!(facing, side, "{name}");
+        assert!(visit.tale.last().unwrap().ends_with(way), "{name}");
+        visit.live(20.);
+        assert_eq!(visit.world.keeper_stance().unwrap().facing, 1);
+    }
 }

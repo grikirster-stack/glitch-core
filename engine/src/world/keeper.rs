@@ -311,9 +311,10 @@ impl Keeper {
     pub fn stance(&self) -> Stance {
         let is_home = matches!(self.duty, Duty::Home | Duty::Waits);
         if is_home || self.trip == (0, 0) {
+            // У таблички он глядит вправо, а на того, кому рассказывает, — в упор.
             return Stance {
                 at: HOME,
-                facing: 1,
+                facing: if self.is_telling() { self.facing } else { 1 },
                 walks: false,
                 is_smoke: false,
             };

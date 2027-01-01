@@ -217,13 +217,13 @@ fn reply(phrase: usize) -> Option<Option<usize>> {
 
 impl GameWorld {
     /// Где он сейчас в мире: пока сосед в чужих лапах, спросить об этом больше некого.
-    fn keeper_place(&self, keeper: &Keeper, post: &Post) -> Vec2 {
+    pub(super) fn keeper_place(&self, keeper: &Keeper, post: &Post) -> Vec2 {
         let Stance { at, .. } = keeper.stance();
         post.middle() + at
     }
 
     /// Кого он сейчас видит, ближний из них (`_seen`).
-    fn seen_by_keeper(&self, here: Vec2) -> Option<usize> {
+    pub(super) fn seen_by_keeper(&self, here: Vec2) -> Option<usize> {
         let mut best: Option<(f64, usize)> = None;
         for (who, cat) in self.cats().enumerate() {
             let away = cat.position.distance_to(here);

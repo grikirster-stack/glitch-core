@@ -26,7 +26,9 @@ pub enum Memory {
     KittenBy,
     Arrived,
     Left,
-    Built,
+    /// Постройка стоит слева от его таблички или справа.
+    BuiltLeft,
+    BuiltRight,
     Invented,
     Jump(i64),
     YourJump(i64),
@@ -71,7 +73,7 @@ impl When {
 
 impl Memory {
     /// Все истории. Рекорд тут для примера.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Hello,
         Self::Sit,
         Self::Guests,
@@ -81,7 +83,8 @@ impl Memory {
         Self::KittenBy,
         Self::Arrived,
         Self::Left,
-        Self::Built,
+        Self::BuiltLeft,
+        Self::BuiltRight,
         Self::Invented,
         Self::Jump(30),
         Self::YourJump(30),
@@ -105,7 +108,8 @@ impl Memory {
             Self::KittenBy => "{when} с крыши сняли котёнка по имени {thing}. Молодчина {nick}!",
             Self::Arrived => "{when} к нам прилетели из мира «{thing}». Вот кто: {nick}!",
             Self::Left => "{when} котолёт улетел от нас в мир «{thing}». Внутри: {nick}!",
-            Self::Built => "{when} у нас появилась постройка «{thing}». Загляни!",
+            Self::BuiltLeft => "{when} у нас появилась постройка «{thing}». Загляни, она слева!",
+            Self::BuiltRight => "{when} у нас появилась постройка «{thing}». Загляни, она справа!",
             Self::Invented => "{when} я сам придумал новую постройку. Поищи её!",
             Self::Jump(_) => "Рекорд прыжка тут {count} м, и держит его {nick}. Побьёшь?",
             Self::YourJump(_) => "Рекорд прыжка тут {count} м, и он твой! Никто пока не побил.",
@@ -146,21 +150,23 @@ impl Memory {
     }
 }
 
-/// Одно событие хроники его словами. `me` — ник того, кому он рассказывает.
+/// Одно событие хроники его словами. `me` — ник единственного слушателя, `beside` — с какой стороны от таблички стоит
+/// постройка с этим названием.
 fn recalled(
     [kind, who, what]: [&str; 3],
     count: i64,
-    me: &str,
+    me: Option<&str>,
+    beside: impl Fn(&str) -> Option<Memory>,
 ) -> Option<(Memory, String, String)> {
-    let (is_me, is_known) = (who == me, !who.is_empty());
+    let (is_me, is_known) = (me == Some(who), !who.is_empty());
     let memory = match kind {
         "gift" if is_me => Memory::YourGift,
         "gift" if is_known => Memory::Gift,
-        "kitten" if is_known && !is_me => Memory::KittenBy,
+        "kitten" if is_known => Memory::KittenBy,
         "kitten" => Memory::Kitten,
         "in" if is_known && !is_me => Memory::Arrived,
         "out" if is_known && !is_me => Memory::Left,
-        "lib" => Memory::Built,
+        "lib" => beside(who)?,
         "own" => Memory::Invented,
         "jump" if is_me => Memory::YourJump(count),
         "jump" if is_known => Memory::Jump(count),
@@ -168,24 +174,29 @@ fn recalled(
         "speed" if is_known => Memory::Speed(count),
         "raid" => Memory::Raid,
         "hit" => Memory::Broken,
-        "brew" if is_known && !is_me => Memory::Brew,
-        "muro" if is_known && !is_me => Memory::Bones,
+        "brew" if is_known => Memory::Brew,
+        "muro" if is_known => Memory::Bones,
         _ => return None,
     };
     let (who, what) = match memory {
-        Memory::Built => ("", who),
+        Memory::BuiltLeft | Memory::BuiltRight => ("", who),
         _ => (who, what),
     };
     Some((memory, who.to_owned(), what.to_owned()))
 }
 
-/// Что он помнит к смене `today` и расскажет котику `me`: строчка о котиках и строчка обо всём остальном. Пусто — рассказать
-/// нечего.
+/// Что он помнит к смене `today` и расскажет котикам с этими никами: строчка о котиках и строчка обо всём остальном. Один
+/// слушатель — ему говорят «твои блоки», а нескольких называют по имени: иначе не понять, чьи. Пусто — рассказать нечего.
 pub(super) fn memories<'a>(
     past: impl Iterator<Item = &'a Span>,
     today: i64,
-    me: &str,
+    listeners: &[&str],
+    beside: impl Fn(&str) -> Option<Memory>,
 ) -> Vec<Saying> {
+    let me = match listeners {
+        &[me] => Some(me),
+        _ => None,
+    };
     let (mut cats, mut others): (Vec<Saying>, Vec<Saying>) = Default::default();
     for span in past.filter(|span| span.last < today).take(SPANS) {
         let when = When::ago(today - span.last);
@@ -204,14 +215,15 @@ pub(super) fn memories<'a>(
                 side.push(saying);
             }
         };
-        let guests = span.cats.iter().filter(|cat| *cat != me).take(NAMED);
-        let guests: Vec<&str> = guests.map(String::as_str).collect();
+        let guests = span.cats.iter().map(String::as_str);
+        let guests = guests.filter(|cat| !listeners.contains(cat)).take(NAMED);
+        let guests: Vec<&str> = guests.collect();
         if !guests.is_empty() {
             keep(Memory::Guests, guests.join(", "), String::new());
         }
         for event in &span.events {
             let words = [&event.kind, &event.who, &event.what].map(String::as_str);
-            if let Some((memory, nick, thing)) = recalled(words, event.count, me) {
+            if let Some((memory, nick, thing)) = recalled(words, event.count, me, &beside) {
                 keep(memory, nick, thing);
             }
         }
