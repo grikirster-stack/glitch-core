@@ -86,7 +86,7 @@ fn a_win_is_written_at_once_and_leads_on() {
     // Другой запуск игры узнаёт об этом с диска.
     let profile = crate::worlds::profile(&own, None);
     assert!(profile.has_passed(Chapter::Cargo));
-    assert_eq!(profile.laurels(), [0, 0, 2, 0, 0]);
+    assert_eq!(profile.laurels(), [0, 0, 2, 0, 0, 0]);
     assert_eq!(profile.cargo, Cargo::Light);
     assert_eq!(crate::worlds::purse(&own, &profile).fish, Some(10));
 
@@ -134,13 +134,17 @@ fn the_last_press_in_a_window_opens_the_totals() {
         (Chapter::Radio, Station::Manifest),
         (Chapter::Cargo, Station::Hull),
         (Chapter::Snow, Station::Reply),
+        (Chapter::Mine, Station::Bell),
     ] {
         let mut trip = Trip::new(&format!("last-{}", chapter.id()), Device::Keys);
         trip.app.begin_flight(chapter);
         trip.live(0.1);
         let episodes = chapter.book().episodes;
         let tasks = episodes.last().unwrap().tasks.iter();
-        let done: Vec<_> = tasks.map(|task| task[0]).filter(|&task| task != last).collect();
+        let done: Vec<_> = tasks
+            .map(|task| task[0])
+            .filter(|&task| task != last)
+            .collect();
         trip.skip_to(episodes.len() - 1, &done);
         trip.come(last);
         let stop = Stop::Station(last);
@@ -238,25 +242,35 @@ fn the_rocket_carries_the_fourth_chapter_to_the_snow() {
     );
 }
 
+/// На сигнал маяка отвечают снизу — и следующая глава ведёт туда. А после неё звенит ещё и колокольчик фонарщика, и можно
+/// остаться на планете.
 #[test]
-fn after_the_last_chapter_someone_knocks_and_the_planet_stays() {
+fn after_the_snow_someone_knocks_and_the_planet_stays() {
+    use Sound::{KnockDeep, KnockDing, KnockDong, KnockPurr};
     let mut trip = Trip::new("knock", Device::Keys);
-    trip.app.begin_flight(Chapter::Snow);
-    trip.live(0.1);
-    trip.finish();
-    trip.scene().cues.clear();
-    let mut knocks = Vec::new();
-    for _ in 0..240 {
-        // Клиент забирает звуки в тот же шаг, поэтому шагаем сценой.
-        let scene = trip.scene();
-        scene.step(|_| false, crate::scene::Press::default());
-        let heard = scene.cues.drain(..).map(|cue| cue.sound);
-        knocks.extend(heard.filter(|sound| matches!(sound, Sound::KnockDeep | Sound::KnockPurr)));
-    }
-    assert_eq!(
-        knocks,
-        [Sound::KnockDeep, Sound::KnockDeep, Sound::KnockPurr]
-    );
+    let listen = |trip: &mut Trip, chapter: Chapter| -> Vec<Sound> {
+        trip.app.begin_flight(chapter);
+        trip.live(0.1);
+        trip.finish();
+        trip.scene().cues.clear();
+        let mut heard = Vec::new();
+        for _ in 0..240 {
+            // Клиент забирает звуки в тот же шаг, поэтому шагаем сценой.
+            let scene = trip.scene();
+            scene.step(|_| false, crate::scene::Press::default());
+            heard.extend(scene.cues.drain(..).map(|cue| cue.sound));
+        }
+        heard.retain(|sound| matches!(sound, KnockDing | KnockDong | KnockDeep | KnockPurr));
+        heard
+    };
+    let knocks = listen(&mut trip, Chapter::Snow);
+    assert_eq!(knocks, [KnockDeep, KnockDeep, KnockPurr]);
+    let choices = [Choice::Next(Chapter::Mine), Choice::Again, Choice::Leave];
+    assert_eq!(buttons(trip.scene()), choices);
+
+    let knocks = listen(&mut trip, Chapter::Mine);
+    let [short, long] = [[KnockDing, KnockDeep], [KnockDong, KnockPurr]];
+    assert_eq!(knocks, [short, short, long].concat());
     let choices = [Choice::Stay, Choice::Again, Choice::Leave];
     assert_eq!(buttons(trip.scene()), choices);
     trip.press(Action::Enter);
@@ -264,7 +278,7 @@ fn after_the_last_chapter_someone_knocks_and_the_planet_stays() {
     // Глава пройдена, и её мир больше не пишется.
     trip.app.quick_save();
     let own = trip.app.worlds.clone();
-    assert!(!flights::path(&own, Chapter::Snow).exists());
+    assert!(!flights::path(&own, Chapter::Mine).exists());
     trip.app.leave();
     assert!(trip.app.in_menu() && trip.app.own.is_empty());
 }

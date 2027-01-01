@@ -157,7 +157,7 @@ impl GameWorld {
         })
     }
 
-    fn alight(&mut self) {
+    pub(super) fn alight(&mut self) {
         let cabin = self.hero.ride.and_then(|id| self.cable.cabin(id));
         match cabin.map(|cabin| (cabin.is_moving, cabin.floor())) {
             Some((true, _)) => self.lift = Some(Lift::Moving),
@@ -223,7 +223,11 @@ impl GameWorld {
     /// Ближняя опора, к которой натянется канат от этой.
     pub(crate) fn neighbor(&self, pylon: Cell) -> Result<Cell, Option<Snag>> {
         let pylons = self.buildings.iter().filter(|b| b.kind == Kind::Pylon);
-        let pylons = pylons.map(|b| b.cell);
+        // У подъёмника шестой главы вторая опора своя.
+        let partner = self.shaft_partner(pylon);
+        let pylons = pylons
+            .map(|b| b.cell)
+            .filter(|&cell| partner.is_none_or(|own| own == cell));
         self.cable.neighbor(&self.space(), pylon, pylons)
     }
 

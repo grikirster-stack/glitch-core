@@ -152,9 +152,11 @@ impl Scene {
             rung: 0,
             stars: canvas::Canvas::default(),
         };
-        // Последний сигнал ушёл с маяка, и на него отвечают снизу.
-        if passed.chapter == Chapter::Snow {
-            self.await_answer();
+        // Последний сигнал ушёл с маяка, и на него отвечают снизу. А в шестой главе звенит колокольчик фонарщика.
+        match passed.chapter {
+            Chapter::Snow => self.await_answer(false),
+            Chapter::Mine => self.await_answer(true),
+            _ => {}
         }
         self.conclude(About::Chapter(passed));
     }
@@ -356,9 +358,9 @@ impl Scene {
 
     pub(super) fn draw_finale(&self, canvas: &mut Canvas, light: &mut Light, finale: &Finale) {
         let share = (finale.shown * 1.6).min(1.);
-        // После последней главы видно маяк и почту: это не конец.
-        let is_last = finale.chapter().is_some_and(|last| last.next().is_none());
-        let veil = if is_last { 0.72 } else { 0.94 };
+        // После глав в Снегу видно маяк и почту, и под снегом толкается свет: это не конец.
+        let is_open = matches!(finale.chapter(), Some(Chapter::Snow | Chapter::Mine));
+        let veil = if is_open { 0.72 } else { 0.94 };
         canvas.veil([5, 5, 13, (share * veil * 255.) as u8]);
         if share < 0.3 {
             return;

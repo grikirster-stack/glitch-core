@@ -205,7 +205,7 @@ fn a_friend_without_a_name_is_called_a_player() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),

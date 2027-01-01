@@ -208,11 +208,14 @@ impl Check {
             panic!("в книге четыре части");
         };
         let names = texts(names.as_array().unwrap());
+        // Шестая глава есть только на Rust.
+        let godot = Chapter::ALL.into_iter();
+        let godot = godot.filter(|&chapter| chapter != Chapter::Mine);
         self.same(
             "Книга",
             "главы",
             names,
-            Chapter::ALL.map(Chapter::id).to_vec(),
+            godot.map(Chapter::id).collect::<Vec<_>>(),
         );
         let routes = &routes.as_dictionary().unwrap().0;
         let help = help.as_dictionary().unwrap();

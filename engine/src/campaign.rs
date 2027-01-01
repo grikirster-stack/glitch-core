@@ -1,5 +1,5 @@
-//! Кампания «Первый рейс Мурграда»: пять глав, их станции и приборы на них (scripts/campaign). Как глава идёт в
-//! мире, решает [`crate::world::Mission`].
+//! Кампания «Первый рейс Мурграда»: шесть глав, их станции и приборы на них (scripts/campaign). Как глава идёт в
+//! мире, решает [`crate::world::Mission`]. Шестая, «Стук из-под снега», есть только здесь: в Godot глав пять.
 
 pub mod book;
 pub mod chart;
@@ -31,15 +31,17 @@ pub enum Chapter {
     Cargo,
     Launch,
     Snow,
+    Mine,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Postcard,
         Self::Radio,
         Self::Cargo,
         Self::Launch,
         Self::Snow,
+        Self::Mine,
     ];
 
     /// Имя главы в профиле: по нему игра помнит, что пройдено.
@@ -50,6 +52,7 @@ impl Chapter {
             Self::Cargo => "post_cargo",
             Self::Launch => "post_launch",
             Self::Snow => "post_snow",
+            Self::Mine => "post_mine",
         }
     }
 
@@ -157,9 +160,32 @@ pub enum Station {
     Ridge,
     Beacon,
     Reply,
+    Wake,
+    Hark,
+    Drift,
+    Lid,
+    Rope,
+    Cage,
+    Depth,
+    Torch,
+    Wick,
+    Rubble,
+    Wall,
+    Rise,
+    Bell,
 }
 
 impl Station {
+    /// Кто из троих котиков ждёт у станции шестой главы: она тот же Тиша, та же Ива и тот же Уголёк.
+    pub fn actor(self) -> Self {
+        match self {
+            Self::Wake => Self::Tisha,
+            Self::Lid => Self::Iva,
+            Self::Bell => Self::Ember,
+            own => own,
+        }
+    }
+
     /// Имя, под которым станцию помнит путевой журнал.
     pub fn name(self) -> &'static str {
         match self {
@@ -217,6 +243,19 @@ impl Station {
             Self::Ridge => "ridge",
             Self::Beacon => "beacon",
             Self::Reply => "reply",
+            Self::Wake => "wake",
+            Self::Hark => "hark",
+            Self::Drift => "drift",
+            Self::Lid => "lid",
+            Self::Rope => "rope",
+            Self::Cage => "cage",
+            Self::Depth => "depth",
+            Self::Torch => "torch",
+            Self::Wick => "wick",
+            Self::Rubble => "rubble",
+            Self::Wall => "wall",
+            Self::Rise => "rise",
+            Self::Bell => "bell",
         }
     }
 

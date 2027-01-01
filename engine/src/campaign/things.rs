@@ -9,7 +9,11 @@ use super::{
     sketch::{Pen, GLASS, INK, PAPER, STONE, STONE_DARK, WOOD, WOOD_DARK},
     Station,
 };
-use crate::{catalog::Rgba, math::sin};
+use crate::{
+    catalog::Rgba,
+    knock::halo,
+    math::{sin, Vec2},
+};
 use core::f64::consts::{PI, TAU};
 
 const AMBER: Rgba = Rgba::opaque(0xFFD178);
@@ -81,6 +85,9 @@ pub(super) fn draw(pen: &mut Pen, prop: &Prop) -> bool {
         Pipe => pipe(pen, lit && !is_done),
         Cross1 => ribbon(pen, prop.age, 1),
         Cross2 => ribbon(pen, prop.age, 2),
+        Drift => hatch(pen, is_done, prop.found.contains(&Lid)),
+        Wick => wick(pen, is_done, prop.age),
+        Bell => bell(pen, prop.age),
         _ => return false,
     }
     true
@@ -402,7 +409,7 @@ fn map(pen: &mut Pen) {
 }
 
 /// Труба под крыльцом. От стука по ней бегут дужки.
-fn pipe(pen: &mut Pen, rings: bool) {
+pub(super) fn pipe(pen: &mut Pen, rings: bool) {
     pen.rect((-3.0, -19.0, 6.0, 23.0), TIN);
     pen.rect((-3.0, 3.0, 13.0, 5.0), TIN);
     pen.rect((-3.0, -19.0, 1.0, 26.0), Rgba::opaque(0xB4B8BF));
@@ -435,4 +442,62 @@ fn ribbon(pen: &mut Pen, age: f64, count: u8) {
         pen.path(&[(1.0, y + 1.0), (6.0, y + 4.0 + sway)], 2.0, LACE);
         pen.rect((-2.0, y - 2.0, 4.0, 4.0), LACE);
     }
+}
+
+// ---------------------------------------------------------------------- ГЛАВА 6
+
+/// Крышка люка под сугробом: на досках выцарапано «точка, точка, тире». Подняли её — она стоит рядом, у края шахты.
+fn hatch(pen: &mut Pen, is_clear: bool, is_open: bool) {
+    if !is_clear {
+        return;
+    }
+    if is_open {
+        let lid = [(-27.0, 8.0), (-23.0, 8.0), (-32.0, -18.0), (-36.0, -16.0)];
+        pen.shape(&lid, WOOD);
+        pen.line((-27.0, 8.0), (-36.0, -16.0), 1.0, INK);
+        return;
+    }
+    pen.rect((-24.0, 8.0, 48.0, 14.0), WOOD);
+    for x in [-12.0, 0.0, 12.0] {
+        pen.line((x, 8.0), (x, 22.0), 1.0, WOOD_DARK);
+    }
+    for y in [10.0, 19.0] {
+        pen.rect((-24.0, y, 48.0, 2.0), IRON);
+    }
+    pen.frame((-24.0, 8.0, 48.0, 14.0), 1.0, INK);
+    for (x, long) in [(-10.0, 3.0), (-4.0, 3.0), (2.0, 10.0)] {
+        pen.line((x, 15.5), (x + long, 15.5), 2.0, PAPER);
+    }
+}
+
+/// Лампа фонарщика на столбике. Не горела с тех пор, как он ушёл.
+fn wick(pen: &mut Pen, is_lit: bool, age: f64) {
+    pen.rect((-1.0, -24.0, 3.0, 32.0), WOOD_DARK);
+    pen.rect((-5.0, 6.0, 11.0, 2.0), WOOD_DARK);
+    if is_lit {
+        let glow = 22.0 + 1.5 * sin(age * 7.0);
+        halo(pen.0, Vec2::new(0.5, -30.0), glow, AMBER.alpha(0.7));
+    }
+    pen.rect((-6.0, -37.0, 13.0, 14.0), INK);
+    pen.rect((-4.0, -35.0, 9.0, 10.0), if is_lit { AMBER } else { DARK });
+    pen.rect((-7.0, -39.0, 15.0, 3.0), IRON);
+    pen.line((0.5, -35.0), (0.5, -25.0), 1.0, INK);
+}
+
+/// Колокольчик фонарщика висит на крючке у печки и чуть качается.
+fn bell(pen: &mut Pen, age: f64) {
+    let sway = sin(age * 2.4) * 1.5;
+    pen.rect((-15.0, -22.0, 2.0, 30.0), WOOD_DARK);
+    pen.rect((-15.0, -22.0, 10.0, 2.0), WOOD_DARK);
+    pen.line((-7.0, -20.0), (-7.0 + sway * 0.4, -16.0), 1.0, INK);
+    let (x, y) = (-7.0 + sway, -12.0);
+    let cup = [
+        (x - 2.0, y - 4.0),
+        (x + 2.0, y - 4.0),
+        (x + 5.0, y + 4.0),
+        (x - 5.0, y + 4.0),
+    ];
+    pen.shape(&cup, AMBER);
+    pen.rect((x - 6.0, y + 3.0, 12.0, 2.0), COPPER);
+    pen.disk((x - sway * 0.5, y + 6.0), 1.5, INK);
 }
