@@ -715,7 +715,7 @@ impl Scene {
         let down = self.strip_top().map_or(0., |top| {
             f64::from(tall) / 2. - f64::from(top) / self.scale() * 2. / 3.
         });
-        let at = self.focus().offset(0., down);
+        let at = self.focus().offset(0., down - self.lodge_lift(tall));
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }

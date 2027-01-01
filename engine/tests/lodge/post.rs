@@ -186,12 +186,17 @@ fn six_letters_make_a_postman() {
         .said
         .iter()
         .any(|line| line.contains("почтальон Снега")));
+    // Здешние письма кончились, зато почтальону дают сумку с дальней почтой. А потом с ним просто болтают.
     visit.live(4.);
-    assert!(!visit.world.has_letter_to_send(), "письма кончились");
-    visit.told.clear();
-    assert!(visit.press(), "а поболтать можно");
-    visit.listen();
-    assert!(!visit.told.is_empty());
+    assert!(visit.world.has_letter_to_send());
+    for is_far in [true, false] {
+        visit.told.clear();
+        assert!(visit.press());
+        visit.listen();
+        visit.live(4.);
+        assert_eq!(visit.heard(Skit::FarBag), is_far, "{:?}", visit.told);
+        assert!(!visit.told.is_empty() && !visit.world.has_letter_to_send());
+    }
     // Запись прогона помнит всю дорогу: по ней видно, дошёл ли ребёнок до почты.
     let memos = visit.world.take_memos();
     let count = |step| {

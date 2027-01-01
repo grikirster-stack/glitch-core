@@ -127,6 +127,12 @@ pub enum StoryStep {
     LetterTaken,
     LetterGiven,
     Postman,
+    /// Дальняя почта: сумку взяли, письмо в другом краю отдали, флажок повесили, все шесть на месте, и друзья собрались на крыше.
+    FarTaken,
+    FarGiven,
+    FarFlag,
+    FarPostman,
+    Evening,
     /// Сосед рассказал, как отозвался на стук, а его мир спел котику своё имя.
     KeeperTale,
     NameSung,

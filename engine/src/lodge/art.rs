@@ -1,7 +1,7 @@
 //! Рисунок домика: сам он — фон за клетками мира, а очаг, вещи у стены и котики стоят перед ним. Что нарисовать в своём краю,
 //! знает [`Scene`] каждого края, а котики у всех общие. Домик по другую сторону котолёта рисуют в зеркале.
 
-use super::{Act, Pair, Site, Voice, WIDE};
+use super::{far::guest, Act, FarMail, Pair, Site, Voice, WIDE};
 use crate::{
     body::TILE,
     campaign::sketch::Pen,
@@ -38,7 +38,7 @@ pub(super) struct Scene {
     /// Огонь и фонарики перед домиком: их темнота тоже не гасит.
     pub fire: fn(&mut Pen, &Air),
     pub craft: Craft,
-    /// Как котик выглядит. `true` — дело хозяев уже доделано.
+    /// Как выглядит первый из двоих, а как второй. `true` — дело хозяев уже доделано. Гостей одевает их собственный край.
     pub dress: fn(Voice, bool) -> (Look, Outfit),
     /// Кому из двоих всё время холодно.
     pub is_cold: Option<Voice>,
@@ -57,8 +57,10 @@ pub(super) struct Craft {
 pub(super) struct Air {
     /// Часы дыма и огня. С «Меньше глитча» они почти стоят.
     pub age: f64,
-    /// Сколько марок висит на почте.
+    /// Сколько марок висит на почте и какие флажки — под её крышей. И сидят ли на ней гости.
     pub stamps: usize,
+    pub far: FarMail,
+    pub is_evening: bool,
     /// Сколько дней к хозяевам заглядывали: столько раз прибавилось то, что у них растёт. И всё ли уже готово.
     pub grown: usize,
     pub is_done: bool,
@@ -83,8 +85,11 @@ pub struct Show {
     pub is_out: bool,
     /// Сколько секунд назад Тиша ударил ложкой по трубе.
     pub rings: Option<f64>,
-    /// Сколько марок висит на дощечке почты.
+    /// Сколько марок висит на дощечке почты и какие флажки — под её крышей.
     pub stamps: u8,
+    pub far: FarMail,
+    /// Вечер друзей: на крыше почты сидят гости из всех краёв.
+    pub is_evening: bool,
     /// Сколько дней к хозяевам заглядывали и доделано ли их дело: сварен ли суп, горит ли звезда.
     pub days: u8,
     pub is_done: bool,
@@ -119,6 +124,8 @@ impl Show {
         Air {
             age: self.time * if self.calm { 0.3 } else { 1.0 },
             stamps: self.stamps.into(),
+            far: self.far,
+            is_evening: self.is_evening,
             grown: self.days.into(),
             is_done: self.is_done,
             rings: self.rings.is_some(),
@@ -156,8 +163,11 @@ impl Show {
         self.at_root(canvas, |pen| (self.pair.scene.fire)(pen, &self.air()));
     }
 
-    /// Очаг, вещи вокруг и оба котика.
+    /// Очаг, вещи вокруг и оба котика, а на крыше — гости.
     pub fn draw(&self, canvas: &mut Canvas) {
+        if self.is_evening {
+            Voice::guests().for_each(|who| self.guest(canvas, who));
+        }
         self.at_root(canvas, |pen| (self.pair.scene.porch)(pen, &self.air()));
         if self.is_out {
             for who in Voice::BOTH {
@@ -192,6 +202,68 @@ impl Show {
         let turn = if self.calm { 0.0 } else { self.time * 5.0 };
         let (x, y) = (round(1.6 * cos(turn)), round(1.2 * sin(turn)));
         Vec2::new(REACH - 2.0 + f64::from(x), torso + f64::from(y))
+    }
+
+    /// Гость на крыше сидит и слушает того, кто говорит. Молчат все — смотрит на звёзды в свою сторону.
+    fn guest(&self, canvas: &mut Canvas, who: Voice) {
+        let Voice::Guest(number) = who else { return };
+        let Some((home, voice)) = guest(number) else {
+            return;
+        };
+        let role = self.line.filter(|(speaker, ..)| *speaker == who);
+        let (act, age) = role.map_or((Act::Talks, 0.0), |(_, act, age)| (act, age));
+        let (is_role, phase) = (role.is_some(), f64::from(number) * 1.7);
+        let seat = self.site.seat(who);
+        let speaker = self.line.filter(|_| !is_role);
+        let sees = speaker.map(|(speaker, ..)| self.site.seat(speaker).x);
+        let facing = match sees {
+            Some(x) if x > seat.x => 1,
+            Some(_) => -1,
+            None if number % 2 == 0 => 1,
+            None => -1,
+        };
+        let hop = match act {
+            Act::Cheers if is_role && !self.calm && age < 1.1 => 3.0 * sin(PI * age / 0.36).abs(),
+            _ => 0.0,
+        };
+        let pose = Pose {
+            facing,
+            walk: 0.0,
+            breath: if self.calm { 0.0 } else { self.time + phase },
+            speed: 0.0,
+            air: false,
+            work: false,
+            crouch: false,
+            stance: Stance::Sit,
+        };
+        let gesture = match act {
+            Act::Cheers if is_role && age < 1.6 => {
+                Gesture::Cheer(if hop > 1.5 { 1.0 } else { 0.0 })
+            }
+            Act::Gasps if is_role && age < 1.4 => Gesture::Gasp,
+            _ => Gesture::None,
+        };
+        let face = self.face(role, phase);
+        let (look, outfit) = (home.scene.dress)(voice, false);
+        canvas.aside(seat.offset(0.0, -f64::from(round(hop))), |canvas| {
+            let mood = Mood::default();
+            cat::draw_clothed(canvas, look, &pose, &mood, &outfit, (None, None), gesture);
+            if let Some(face) = face {
+                draw_face(canvas, face, &pose, look.fur(), false);
+            }
+        });
+    }
+
+    /// Мордочка того, чья сейчас реплика, а кто молчит, тот моргает.
+    fn face(&self, role: Option<(Voice, Act, f64)>, phase: f64) -> Option<Face> {
+        let speaks = |age: f64| !self.calm && age < 2.2 && (age * 6.0) as i32 % 2 == 0;
+        let blinks = !self.calm && (self.time + phase) % 4.3 < 0.12;
+        match role {
+            Some((_, Act::Cheers, _)) => Some(Face::Shine),
+            Some((_, Act::Gasps, _)) => Some(Face::Wow),
+            Some((.., age)) if speaks(age) => Some(Face::Sing),
+            _ => blinks.then_some(Face::Blink),
+        }
     }
 
     fn cat(&self, canvas: &mut Canvas, who: Voice) {
@@ -245,14 +317,7 @@ impl Show {
             Act::Gasps | Act::Shivers if is_role && age < 1.4 => Gesture::Gasp,
             _ => Gesture::None,
         };
-        let speaks = !self.calm && is_role && age < 2.2 && (age * 6.0) as i32 % 2 == 0;
-        let blinks = !self.calm && (self.time + phase) % 4.3 < 0.12;
-        let face = match act {
-            Act::Cheers if is_role => Some(Face::Shine),
-            Act::Gasps if is_role => Some(Face::Wow),
-            _ if speaks => Some(Face::Sing),
-            _ => blinks.then_some(Face::Blink),
-        };
+        let face = self.face(role, phase);
         let (look, outfit) = (self.pair.scene.dress)(who, self.is_done);
         canvas.aside(seat.offset(shake, 0.0), |canvas| {
             worker::shadow(canvas);
@@ -294,6 +359,8 @@ mod tests {
             is_out: true,
             rings: None,
             stamps: MAIL.len() as u8,
+            far: FarMail::default(),
+            is_evening: false,
             days: GROWS,
             is_done: false,
             calm: false,
@@ -377,6 +444,35 @@ mod tests {
         assert!((arch[0].0 - 5.0).abs() < 1e-9 && (arch[8].1 + 3.0).abs() < 1e-9);
     }
 
+    /// В вечер друзей над крышей видно всех гостей, а тот, кто говорит, поднимает лапки.
+    #[test]
+    fn the_guests_sit_on_the_roof() {
+        let quiet = show(Biome::Snow, None);
+        let evening = Show {
+            is_evening: true,
+            ..quiet
+        };
+        let cheers = Show {
+            line: Some((Voice::Guest(7), Act::Cheers, 0.1)),
+            ..evening
+        };
+        let drawn = |show: &Show| {
+            let mut canvas = Canvas::default();
+            show.draw(&mut canvas);
+            canvas.list
+        };
+        assert!(drawn(&evening).len() > drawn(&quiet).len() + 12 * 5);
+        assert!(drawn(&cheers) != drawn(&evening));
+        let ridge = evening.site.root().y - 72.0;
+        let above = |show: &Show| {
+            let list = drawn(show);
+            list.iter()
+                .filter(|draw| draw.bounds().y < ridge as f32)
+                .count()
+        };
+        assert_eq!(above(&quiet), 0);
+    }
+
     /// Домик помещается в свою рамку: по ней решают, виден ли он.
     #[test]
     fn the_house_fits_its_frame() {
@@ -393,6 +489,8 @@ mod tests {
                     time,
                     site: Site { corner, flips },
                     is_done: time > 2.0,
+                    far: FarMail::read(-1),
+                    is_evening: land == Biome::Snow,
                     ..show(land, Some((Voice::First, Act::Cheers, 0.5)))
                 };
                 let mut canvas = Canvas::default();

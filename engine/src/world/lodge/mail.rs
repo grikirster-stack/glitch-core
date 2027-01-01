@@ -6,7 +6,7 @@ use crate::{
     catalog::{Item, Tile},
     godot::Variant,
     inventory::Stack,
-    lodge::{Site, Skit, Voice, MAIL},
+    lodge::{FarMail, Site, Skit, Voice, MAIL},
     math::Vec2,
     sound::Sound,
     state::State,
@@ -22,13 +22,21 @@ use core::mem::replace;
 /// До ящика достаёт клавиша E.
 const BOX_REACH: f64 = 30.0;
 /// Письмо взяли или отдали — столько секунд карточка ведёт к адресату, а потом обратно, за маркой. Дальше она о своём.
-const LEADS: f64 = 240.0;
+pub(super) const LEADS: f64 = 240.0;
 /// Почтальону Снега — салют, каждому котику столько ракет.
 const ROCKETS: u32 = 3;
 
 const TAKEN: &str = "Письмо у тебя! Отдай его тому, над кем прыгает голубой конверт.";
 const GIVEN: &str = "Письмо доставлено! На почте тебя ждёт марка.";
 const POSTMAN: &str = "Ты теперь почтальон Снега! Ива дала тебе фейерверки: запусти их в небо.";
+
+/// Куда по почтовым делам ведёт карточка: к тому, кому письмо, или на почту — за маркой, с флажком.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::world) enum Errand<'a> {
+    Letter(&'a str),
+    Stamp,
+    Flag,
+}
 
 /// Почтовая сумка: что уже отнесли.
 #[derive(Clone, Debug, Default, State)]
@@ -41,6 +49,9 @@ pub struct Bag {
     is_reminded: bool,
     /// Сколько секунд карточка ещё ведёт по почтовым делам.
     pub(super) lead: f64,
+    /// Дальняя почта. Её помнит вся игра, а здесь — то, что видно в этом краю. И вела ли уже к ней карточка с посадки.
+    pub far: FarMail,
+    pub(super) has_led: bool,
 }
 
 impl Bag {
@@ -60,6 +71,7 @@ impl Bag {
             } else {
                 0.0
             },
+            ..Self::default()
         }
     }
 
@@ -73,6 +85,11 @@ impl Bag {
     pub(super) fn owes_stamp(&self) -> bool {
         self.brought > self.stamps
     }
+
+    /// Все марки на дощечке: это почтальон Снега.
+    pub(super) fn is_postman(&self) -> bool {
+        usize::from(self.stamps) == MAIL.len()
+    }
 }
 
 impl GameWorld {
@@ -80,6 +97,9 @@ impl GameWorld {
     pub(super) fn mail_skit(&mut self, asked: bool) -> Option<Skit> {
         if self.lodge.bag.owes_stamp() {
             return Some(Skit::Stamp(self.lodge.bag.stamps));
+        }
+        if let Some(far) = self.far_skit(asked) {
+            return Some(far);
         }
         if asked && self.has_letter_to_send() {
             return Some(Skit::Errand(self.lodge.bag.brought));
@@ -90,7 +110,7 @@ impl GameWorld {
     }
 
     /// Есть ли у Ивы письмо, которое некому отнести: тогда над ней прыгает конверт. Ночью почту не носят, а в мире, где
-    /// жителя описал автор, письма к нему нет.
+    /// жителя описал автор, письма к нему нет. Почтальону Снега она после них даёт сумку с дальней почтой.
     pub fn has_letter_to_send(&self) -> bool {
         let Bag {
             brought,
@@ -105,7 +125,7 @@ impl GameWorld {
             && is_free
             && !self.clock.is_night()
             && !self.owes_hint()
-            && mail.is_some_and(|mail| self.lives_here(mail.to))
+            && (self.has_far_bag() || mail.is_some_and(|mail| self.lives_here(mail.to)))
     }
 
     fn lives_here(&self, npc: usize) -> bool {
@@ -121,8 +141,8 @@ impl GameWorld {
         self.lives_here(mail.to).then_some(mail.to)
     }
 
-    /// Куда по почтовым делам ведёт карточка: к жителю или, если его нет, к печке. `None` — никуда.
-    pub(in crate::world) fn mail_lead(&self) -> Option<(Option<usize>, Vec2)> {
+    /// Куда по почтовым делам ведёт карточка. `None` — никуда.
+    pub(in crate::world) fn mail_lead(&self) -> Option<(Errand<'_>, Vec2)> {
         let site = self.lodge.site.filter(|_| self.lodge.bag.lead > 0.0)?;
         if let Some(npc) = self.mail_to() {
             let villager = &self.villagers[npc];
@@ -131,10 +151,12 @@ impl GameWorld {
             } else {
                 villager.body.at
             };
-            return Some((Some(npc), at));
+            return Some((Errand::Letter(self.npc_name(npc)), at));
         }
-        let waits = self.lodge.bag.owes_stamp();
-        waits.then(|| (None, site.seat(Voice::First)))
+        if self.lodge.bag.owes_stamp() {
+            return Some((Errand::Stamp, site.seat(Voice::First)));
+        }
+        self.far_lead(site)
     }
 
     pub(super) fn take_mail(&mut self, site: Site) {
@@ -164,7 +186,7 @@ impl GameWorld {
         let bag = &mut self.lodge.bag;
         bag.stamps += 1;
         bag.lead = 0.0;
-        let is_postman = usize::from(bag.stamps) == MAIL.len();
+        let is_postman = bag.is_postman();
         self.hear_from(site.seat(Voice::Second), Sound::Place, -6.0, 1.3);
         if is_postman {
             self.hear_from(site.hearth(), Sound::Fanfare, -6.0, 1.0);

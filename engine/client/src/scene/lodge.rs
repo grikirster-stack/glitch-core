@@ -15,14 +15,22 @@ use mur_glitch_core::{
 
 /// Ближе стольких точек к котику видно, как его зовут.
 const NAMED: f64 = 64.;
-/// Букв в строке облачка и его низ над головой, где имени нет и где есть.
+/// Букв в строке облачка и его низ над головой, где имени нет и где есть. А гость сидит на крыше, и оно висит под ним: там
+/// пусто, и друзей оно не закроет.
 const COLUMNS: usize = 26;
 const LOW: i32 = -28;
 const LOW_NAMED: i32 = -40;
-/// Низ голубого конверта над Ивой, пока письмо у неё: над самой головой или над именем.
+const HUNG: i32 = 14;
+/// Низ голубого конверта над Ивой, пока письмо у неё, и над тем, кому его привезли: над самой головой или над именем.
 const ENVELOPE: [f64; 2] = [-26., -38.];
 /// Облачко растёт от очага в свою сторону: так видно обоих. За очаг оно заходит на столько точек.
 const OVER: f32 = 22.;
+/// В вечер друзей кадр приподнимают, пока котик не дальше стольких точек от очага: над землёй видно вот столько, с гостями на
+/// крыше и салютом, а ещё выше — место под плашки, точек экрана. Сам котик остаётся хотя бы на столько точек выше низа.
+const PARTY: f64 = 150.;
+const TALL: f64 = 190.;
+const PLATES: f64 = 36.;
+const KEPT: f64 = 40.;
 
 /// Слева ли от очага этот котик.
 fn is_left(site: Site, who: Voice) -> bool {
@@ -31,6 +39,9 @@ fn is_left(site: Site, who: Voice) -> bool {
 
 /// Где пишут имя: над головой, а длинное отступает от очага, чтобы не наехать на соседнее.
 fn name_at(site: Site, who: Voice, name: &str) -> Vec2 {
+    if let Voice::Guest(_) = who {
+        return site.seat(who);
+    }
     let half = text::width(name, 1) as f32 * 0.5 + 2.;
     let (seat, between) = (site.seat(who), site.hearth().x + 5. * site.way() as f32);
     let x = if is_left(site, who) {
@@ -42,6 +53,18 @@ fn name_at(site: Site, who: Voice, name: &str) -> Vec2 {
 }
 
 impl Scene {
+    /// На сколько точек приподнять кадр такой высоты в вечер друзей: на телефоне крыша почты иначе не поместится.
+    pub(super) fn lodge_lift(&self, tall: i32) -> f64 {
+        let (lodge, hero) = (&self.world.lodge, &self.world.hero);
+        let site = lodge.site.filter(|_| lodge.evening.is_on && !hero.indoors);
+        let site = site.filter(|site| hero.position.distance_to(site.hearth()) < PARTY);
+        let half = f64::from(tall) / 2.;
+        site.map_or(0., |site| {
+            let top = site.root().y() - TALL - PLATES / self.scale();
+            (hero.position.y() - half - top).clamp(0., (half - KEPT).max(0.))
+        })
+    }
+
     /// Где стоит домик, если его сейчас видно.
     pub(super) fn lodge_in(&self, frame: Rect) -> Option<Site> {
         let site = self.world.lodge.site.filter(|_| !self.world.hero.indoors)?;
@@ -63,6 +86,8 @@ impl Scene {
             is_out: lodge.is_out,
             rings: lodge.rings(),
             stamps: lodge.bag.stamps,
+            far: lodge.bag.far,
+            is_evening: lodge.evening.is_on,
             days: lodge.days,
             is_done: lodge.is_done(),
             calm: self.less_glitch,
@@ -104,7 +129,10 @@ impl Scene {
         };
         sketch.move_to(Vec2::default());
         show.draw(sketch);
-        for who in Voice::BOTH {
+        // Из гостей на крыше подписан только тот, кто говорит: все двенадцать имён не поместятся.
+        let speaker = self.lodge_line().map(|(who, ..)| who);
+        let guest = speaker.filter(|who| matches!(who, Voice::Guest(_)));
+        for who in Voice::BOTH.into_iter().chain(guest) {
             if self.is_lodger_named(show.site, who) {
                 let name = self.lang.shout(self.lang.text(show.pair.name(who)));
                 sketch.move_to(name_at(show.site, who, &name));
@@ -114,23 +142,29 @@ impl Scene {
         sketch.move_to(Vec2::default());
     }
 
-    /// У Ивы есть письмо, и отнести его некому: над ней прыгает конверт. Заговорили — он не мешает облачку.
+    /// У Ивы есть письмо, и отнести его некому, или кому-то из хозяев привезли своё: над ним прыгает конверт.
     pub(super) fn draw_mail(&self, sketch: &mut Canvas, frame: Rect) {
-        let waits = self.has_letter_waiting();
-        let Some(site) = self.lodge_in(frame).filter(|_| waits) else {
+        let (Some(site), Some((who, _))) = (self.lodge_in(frame), self.lodge_letter()) else {
             return;
         };
-        let low = ENVELOPE[usize::from(self.is_lodger_named(site, Voice::First))];
-        sketch.move_to(site.seat(Voice::First));
+        let low = ENVELOPE[usize::from(self.is_lodger_named(site, who))];
+        sketch.move_to(site.seat(who));
         letters::mail(sketch, low, self.world.lodge.time);
         sketch.move_to(Vec2::default());
     }
 
-    fn has_letter_waiting(&self) -> bool {
-        self.world.has_letter_to_send() && self.world.lodge.line().is_none()
+    /// Над кем конверт и своё ли это письмо. Заговорили — он не мешает облачку.
+    fn lodge_letter(&self) -> Option<(Voice, bool)> {
+        let world = &self.world;
+        let sends = world.has_letter_to_send().then_some((Voice::First, false));
+        let letter = sends.or_else(|| Some((world.far_letter_to()?, true)));
+        letter.filter(|_| world.lodge.line().is_none())
     }
 
     fn is_lodger_named(&self, site: Site, who: Voice) -> bool {
+        if let Voice::Guest(_) = who {
+            return true;
+        }
         let near = self.world.hero.position.distance_to(site.seat(who)) < NAMED;
         near && self.world.lodge.is_out
     }
@@ -144,6 +178,11 @@ impl Scene {
 
     fn lodge_said(&self, frame: Rect, site: Site, who: Voice, speech: &Speech) -> Said {
         let at = site.seat(who);
+        if let Voice::Guest(_) = who {
+            let mut bubble = self.bubble(speech, COLUMNS, HUNG);
+            bubble.hang();
+            return self.unveiled((at, bubble, frame));
+        }
         let low = if self.is_lodger_named(site, who) {
             LOW_NAMED
         } else {
@@ -179,12 +218,11 @@ impl Scene {
         if target.deed == Deed::Postbox {
             return Some("Почтовый ящик. E - послать открытку".into());
         }
-        let words = if self.has_letter_waiting() {
-            words::take_letter
-        } else {
-            words::talk
-        };
         let pair = self.world.lodgers()?;
-        (target.deed == Deed::Lodge).then(|| words(pair.both))
+        (target.deed == Deed::Lodge).then(|| match self.lodge_letter() {
+            Some((to, true)) => words::give_letter(pair.name(to)),
+            Some((_, false)) => words::take_letter(pair.both),
+            None => words::talk(pair.both),
+        })
     }
 }

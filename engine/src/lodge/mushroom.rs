@@ -93,6 +93,12 @@ pub(super) static PAIR: Pair = Pair {
                 honey("Это лапша. Она тоже хочет посмотреть.").with(Cheers),
             ],
         ],
+        far: &[
+            honey("Это мне! «Ты правда гриб? Я вот почти снежинка. Дружим? Тиша».").with(Cheers),
+            fox("И что ты ответишь?"),
+            honey("Уже написал: «ДА!» На весь лист. И суп нарисовал!").with(Cheers),
+            fox("А это флажок Грибного леса. Отвези его на почту!"),
+        ],
         ..Talks::NONE
     },
     scene: Scene {
@@ -315,7 +321,7 @@ fn dress(who: Voice, _: bool) -> (Look, Outfit) {
     // Лисичка рыжая, с белой грудкой и кисточками на ушках. Опёнок — в крапинку и без рюкзака.
     let look = match who {
         Voice::First => Look(0x342e),
-        Voice::Second => Look(0x340b),
+        _ => Look(0x340b),
     };
     (look, Outfit::of(Biome::Mushroom))
 }

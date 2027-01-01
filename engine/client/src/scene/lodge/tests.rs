@@ -13,10 +13,11 @@ use mur_glitch_core::{
     canvas::Draw,
     catalog::{Rgba, Tile},
     legacy_save::LegacySave,
-    lodge::{pair, Line, Pair, Skit, MAIL},
+    lodge::{pair, Line, Pair, Skit, FAR, MAIL},
     terrain::Biome,
     world::GameWorld,
 };
+use std::path::{Path, PathBuf};
 
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
@@ -189,7 +190,7 @@ fn a_blue_envelope_goes_from_iva_to_the_village() {
     let over_cat = |scene: &Scene| count(|sketch| scene.draw_addressee(sketch, EVERYWHERE));
     assert_eq!(over_iva(trip.scene()), 0, "сперва встреча");
     for _ in 0..120 {
-        if trip.scene().has_letter_waiting() {
+        if trip.scene().lodge_letter().is_some() {
             break;
         }
         trip.live(0.5);
@@ -224,6 +225,95 @@ fn a_blue_envelope_goes_from_iva_to_the_village() {
     assert!(scene.world.mail_to().is_none() && over_cat(scene) == 0);
     let speech = scene.world.villagers[to].body.speech.as_ref().unwrap();
     assert_eq!(speech.text, MAIL[0].words);
+}
+
+/// Тот же мир, но с дальней почтой: какие письма взяли, отдали и чьи флажки висят.
+fn with_far_mail(trip: &mut Trip, far: i64) {
+    let player = worlds::player(&trip.app.profile, Device::Keys);
+    let mut file = trip.scene().world.save();
+    let game = file.get_mut("game").unwrap();
+    game.set("far_mail", far);
+    let lodge = game.get_mut("lodge").unwrap();
+    lodge.set("met", true);
+    lodge.set("day", 1);
+    lodge.set("stamps", MAIL.len() as i64);
+    lodge.set("brought", MAIL.len() as i64);
+    let world = GameWorld::open(LegacySave { data: file }, player).unwrap();
+    trip.app.start_world(world, None);
+    trip.live(0.7);
+}
+
+/// С письмом прилетели в другой край: конверт прыгает над тем, кому оно, а плашка зовёт его отдать.
+#[test]
+fn a_far_letter_finds_its_friend() {
+    for (number, &(land, to)) in FAR.iter().enumerate() {
+        let name = format!("far-mail-{number}");
+        let mut trip = visit_land(&name, Device::Keys, "ru", land, to);
+        with_far_mail(&mut trip, 1);
+        for _ in 0..60 {
+            if trip.scene().world.lodge.line().is_none() {
+                break;
+            }
+            trip.live(0.5);
+        }
+        let scene = trip.scene();
+        let mut sketch = Canvas::default();
+        scene.draw_mail(&mut sketch, EVERYWHERE);
+        let site = scene.world.lodge.site.unwrap();
+        let envelope = sketch.list.first().expect("конверт виден").bounds();
+        assert!(
+            (envelope.x + 6. - site.seat(to).x).abs() < 10.,
+            "{land:?}: {envelope:?}"
+        );
+        let plate = scene.plate_words().unwrap().0.join(" ");
+        let friend = pair(land).unwrap().name(to);
+        assert_eq!(plate, format!("{friend}. E - отдать письмо"));
+        trip.press(Action::Use);
+        trip.live(0.1);
+        let far = pair(land).unwrap().lines(Skit::Far);
+        assert_eq!(line(&mut trip).unwrap().words, far[0].words, "{land:?}");
+        let over = count(|sketch| trip.scene().draw_mail(sketch, EVERYWHERE));
+        assert_eq!(over, 0, "облачку конверт не мешает");
+    }
+}
+
+/// Флажки прибавляются под крышей почты, а в вечер друзей на ней сидят гости, и над тем, кто говорит, стоит его имя.
+#[test]
+fn flags_and_friends_come_to_the_post() {
+    let mut trip = visit("far-evening", Device::Keys, "ru", Voice::First, 3);
+    let mut house = Vec::new();
+    for far in [0, 1, (1 << 12) - 1, (1 << 13) - 1] {
+        with_far_mail(&mut trip, far);
+        let scene = trip.scene();
+        house.push(count(|sketch| scene.draw_lodge_house(sketch, EVERYWHERE)));
+    }
+    assert!(house.is_sorted_by(|a, b| a < b), "{house:?}");
+    for _ in 0..40 {
+        trip.live(0.5);
+    }
+    trip.scene().world.clock.time = 0.62;
+    let quiet = count(|sketch| trip.scene().draw_lodge(sketch, EVERYWHERE));
+    trip.live(0.5);
+    assert!(trip.scene().world.lodge.evening.is_on);
+    let evening = count(|sketch| trip.scene().draw_lodge(sketch, EVERYWHERE));
+    assert!(evening > quiet + 100, "{evening} {quiet}");
+    let mut speakers = Vec::new();
+    for _ in 0..400 {
+        trip.live(0.1);
+        let scene = trip.scene();
+        let Some((who @ Voice::Guest(_), ..)) = scene.lodge_line() else {
+            continue;
+        };
+        if speakers.last() != Some(&who) {
+            speakers.push(who);
+            let (at, bubble, room) = scene.lodge_bubble(scene.frame()).expect("облачко есть");
+            let seat = scene.world.lodge.site.unwrap().seat(who);
+            let place = bubble.place(at, room);
+            assert_eq!(at, seat);
+            assert!(place.y > seat.y + 8., "{who:?}: {place:?} {seat:?}");
+        }
+    }
+    assert!(speakers.len() >= 4, "{speakers:?}");
 }
 
 /// Голубой ящик у крыльца: E — и окно открытки, а почта попадает на снимок. Терминал рядом свою E не отдаёт.
@@ -285,9 +375,13 @@ fn every_bubble_fits_the_phone() {
             let name = format!("lodge-fit-{code}-{}", land.id());
             let mut trip = visit_land(&name, Device::Touch, code, land, Voice::First);
             trip.live(0.1);
-            let scene = trip.scene();
-            let (frame, site) = (scene.frame(), scene.world.lodge.site.unwrap());
+            let site = trip.scene().world.lodge.site.unwrap();
             for line in pair.skits().flat_map(|kind| pair.lines(kind)) {
+                // Гости говорят с крыши, и в вечер друзей кадр приподнят.
+                let scene = trip.scene();
+                scene.world.lodge.evening.is_on = matches!(line.who, Voice::Guest(_));
+                scene.camera = scene.aim();
+                let frame = scene.frame();
                 let speech = Speech {
                     text: line.words.into(),
                     age: 1.,
@@ -301,17 +395,42 @@ fn every_bubble_fits_the_phone() {
                     "{code}: {place:?} {words}"
                 );
                 assert!(place.right() <= frame.right(), "{code}: {place:?} {words}");
-                assert!(place.bottom() <= feet.y - 12., "{code}: {place:?} {words}");
+                let is_clear = match line.who {
+                    // Под гостем, на крыше, и до окон с хозяевами не достаёт.
+                    Voice::Guest(_) => {
+                        place.y > feet.y + 8. && place.bottom() < site.root().y - 48.
+                    }
+                    _ => place.bottom() <= feet.y - 12.,
+                };
+                assert!(is_clear, "{code}: {place:?} {words}");
             }
         }
     }
+}
+
+/// Кадр на диск: файлы `.bgra` с размером в имени.
+fn keep_frame(folder: &Path, name: &str, scene: &Scene, dots: &[u32]) {
+    let (wide, tall) = scene.shape.size;
+    let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+    let file = format!("{name}-{wide}x{tall}.bgra");
+    std::fs::write(folder.join(file), bytes).unwrap();
+}
+
+/// Тот же кадр, но без плашек.
+fn bare(scene: &mut Scene) -> Vec<u32> {
+    let (wide, tall) = scene.shape.size;
+    let mut dots = vec![0; (wide * tall) as usize];
+    let mut canvas = render::Canvas::new(&mut dots, (wide, tall));
+    canvas.lang = scene.lang;
+    scene.draw_land(&mut canvas);
+    dots
 }
 
 /// Кадры каждого края для глаз: `MUR_FRAMES=папка cargo test frames_of_lodges -- --ignored`.
 #[test]
 #[ignore = "пишет кадры на диск для глаз человека"]
 fn frames_of_lodges() {
-    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
     std::fs::create_dir_all(&folder).unwrap();
     const READY: i64 = 1 << 5;
     for (land, _) in pairs() {
@@ -337,26 +456,59 @@ fn frames_of_lodges() {
             let world = GameWorld::open(LegacySave { data: file }, player).unwrap();
             trip.app.start_world(world, None);
             trip.live(0.7);
-            let (wide, tall) = trip.scene().shape.size;
-            let save = |dots: Vec<u32>, name: &str| {
-                let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
-                let file = format!("{}-{name}-{wide}x{tall}.bgra", land.id());
-                std::fs::write(folder.join(file), bytes).unwrap();
-            };
-            save(trip.scene().shot(), moment);
+            let name = format!("{}-{moment}", land.id());
+            let dots = trip.scene().shot();
+            keep_frame(&folder, &name, trip.scene(), &dots);
             if told == READY {
-                // Тот же край без плашек: котик отошёл к ящику и никого не заслоняет.
+                // Котик отошёл к ящику и никого не заслоняет.
                 let world = &mut trip.scene().world;
                 let at = world.lodge.site.unwrap().postbox();
                 world.hero.teleport(at.offset(0., -3.));
                 trip.live(0.4);
-                let scene = trip.scene();
-                let mut dots = vec![0; (wide * tall) as usize];
-                let mut canvas = render::Canvas::new(&mut dots, (wide, tall));
-                canvas.lang = scene.lang;
-                scene.draw_land(&mut canvas);
-                save(dots, &format!("{moment}-без-плашек"));
+                let dots = bare(trip.scene());
+                keep_frame(&folder, &format!("{name}-без-плашек"), trip.scene(), &dots);
             }
         }
+    }
+}
+
+/// То же для дальней почты: письмо в каждом краю, флажки под крышей и вечер друзей до самого салюта.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_the_far_mail() {
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let keep = |trip: &mut Trip, name: &str| {
+        let (shot, bare) = (trip.scene().shot(), bare(trip.scene()));
+        keep_frame(&folder, name, trip.scene(), &shot);
+        keep_frame(&folder, &format!("{name}-без-плашек"), trip.scene(), &bare);
+    };
+    for &(land, to) in &FAR {
+        let name = format!("far-frames-{}", land.id());
+        let mut trip = visit_land(&name, Device::Keys, "ru", land, to);
+        with_far_mail(&mut trip, 1);
+        while trip.scene().world.lodge.line().is_some() {
+            trip.live(0.5);
+        }
+        keep(&mut trip, &format!("far-1-{}-конверт", land.id()));
+        trip.press(Action::Use);
+        trip.live(0.9);
+        keep(&mut trip, &format!("far-2-{}-письмо", land.id()));
+    }
+    let mut trip = visit("far-frames-post", Device::Keys, "ru", Voice::First, 3);
+    for (far, name) in [
+        (1, "сумка"),
+        ((1 << 10) - 1, "три-флажка"),
+        ((1 << 13) - 1, "все-флажки"),
+    ] {
+        with_far_mail(&mut trip, far);
+        keep(&mut trip, &format!("far-3-{name}"));
+    }
+    trip.live(20.);
+    trip.scene().world.clock.time = 0.62;
+    for number in 0..18 {
+        // Под конец — салют, и его снимают чаще.
+        trip.live(if number < 11 { 4. } else { 0.9 });
+        keep(&mut trip, &format!("far-4-вечер-{number:02}"));
     }
 }
