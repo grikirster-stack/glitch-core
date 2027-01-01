@@ -3,12 +3,18 @@
 //! нажимать ничего не надо. Листают альбом в журнале, на странице «История».
 //!
 //! Что было раньше, чем мир открыли, уже прошло: сфотографировать это нельзя, и снимков таких нет.
+//!
+//! Главы кампании кончаются сразу итогом, и мир под ним стоит. Поэтому их снимают в тот же миг, а листать можно и в главном меню
+//! ([`crate::title::album`]).
 #[cfg(test)]
 mod tests;
 
 use super::{Scene, STEP};
-use crate::album::Snap;
-use mur_glitch_core::world::{GameWorld, Moment, Port};
+use crate::{album::Snap, leaflet::SNAPSHOT};
+use mur_glitch_core::{
+    campaign::Chapter,
+    world::{GameWorld, Moment, Port},
+};
 use std::collections::VecDeque;
 
 /// Как часто спрашиваем мир, не случилось ли чего.
@@ -22,6 +28,7 @@ const FIRST: &str = "Снимок лёг в альбом! Он в журнале
 /// Через сколько секунд минуту хорошо видно.
 fn ripens(moment: Moment) -> f64 {
     match moment {
+        Moment::Chapter(_) => 0.,
         Moment::Gift | Moment::Bloom | Moment::Meeting => 0.4,
         Moment::Tale(_) | Moment::OwnTale(_) => 0.8,
         Moment::Letter(_) | Moment::RollCall | Moment::Evening => 1.,
@@ -103,7 +110,14 @@ impl Scene {
         own.queue.extend(shots);
     }
 
-    /// Щёлк. О первом снимке говорит лента, об остальных — альбом сам.
+    /// Глава пройдена, и вышло лучше прежнего: на память — то, чем она кончилась.
+    pub(super) fn keep_chapter(&mut self, chapter: Chapter) {
+        // Последнее дело сделано только что, а в прежнем кадре над ним ещё качается стрелка «иди сюда».
+        self.settle();
+        self.take_photo(Moment::Chapter(chapter));
+    }
+
+    /// Щёлк. О первом снимке истории говорит лента, об остальных — альбом сам.
     fn take_photo(&mut self, moment: Moment) {
         let dots = match moment {
             // Семерых видно только в телескоп. Семечко посадил друг — у его телескопа и снимок.
@@ -117,10 +131,13 @@ impl Scene {
             words: moment.words(&self.world),
             day: self.world.clock.day,
             seed: self.postcard_seed(),
-            wide: super::bag::SNAPSHOT.0 as usize,
+            wide: SNAPSHOT.0 as usize,
             dots,
         };
-        let is_first = self.album.borrow().count() == 0;
+        // Итог главы ленту закрывает, а альбом после него ждёт в меню: о журнале скажут, когда начнётся сама история.
+        let chapters = Chapter::ALL.map(|chapter| Moment::Chapter(chapter).words(&self.world));
+        let is_story = !matches!(moment, Moment::Chapter(_));
+        let is_first = is_story && self.album.borrow_mut().has_only(&chapters);
         self.album.borrow_mut().add(snap);
         if is_first {
             self.say(FIRST);

@@ -7,12 +7,12 @@ mod tests;
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT},
     press,
-    score::{INK, LEAF, PALE, RIM},
     sending::{Parcel, Photo, Sending, SEND, WRITES},
     steer::nearest,
     Area, Scene, Wish,
 };
 use crate::{
+    leaflet::{INK, LEAF, PALE, RIM},
     render::Canvas,
     screen::{Device, STAGE},
     text, title,

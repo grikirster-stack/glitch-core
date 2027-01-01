@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     afar::Name,
     body::center,
+    campaign::Chapter,
     catalog::Machine,
     echo::song::{compose, Shape, SCALE},
     godot::Variant,
@@ -155,7 +156,9 @@ fn a_caption_fits_two_short_lines() {
         Moment::Reply,
         Moment::Sung,
     ];
+    let chapters = Chapter::ALL.map(Moment::Chapter);
     let all = names.into_iter().chain(letters).chain(friends).chain(tales);
+    let all = all.chain(chapters);
     for moment in all.chain(own).chain(rest) {
         let words = moment.words(&world);
         let letters = words.chars().count();

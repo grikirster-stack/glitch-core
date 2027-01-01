@@ -9,6 +9,7 @@ use super::{Part, Stage};
 use crate::{
     afar::{tales::tale, Name},
     body::center,
+    campaign::Chapter,
     echo::song::{title, Promise, Shape},
     lore::{letter_title, LETTER_COUNT},
     math::Vec2,
@@ -23,6 +24,8 @@ const BESIDE: f64 = 88.0;
 /// Минута истории, которую запоминают снимком.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Moment {
+    /// Глава кампании пройдена. Её снимают, пока не закрыли итог: в свободной игре о ней не спрашивают.
+    Chapter(Chapter),
     /// Котик ответил на стук, и внизу его услышали.
     Answer,
     /// Утром там, где стучали, светится подарок.
@@ -60,6 +63,9 @@ impl Moment {
     pub fn words(self, world: &GameWorld) -> String {
         let song = &world.echo.song;
         match self {
+            Self::Chapter(chapter) => {
+                format!("Глава {}. {}", chapter.number(), chapter.book().title)
+            }
             Self::Answer => "Мне постучали в ответ!".into(),
             Self::Gift => "Подарок от того, кто стучал".into(),
             Self::Bloom => "Мой первый цветок света".into(),
