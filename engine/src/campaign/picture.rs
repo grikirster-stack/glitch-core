@@ -362,11 +362,35 @@ impl Picture<'_> {
                 Station::Stove => stove(pen),
                 Station::Stair => climb(pen, false),
                 Station::Ridge => climb(pen, true),
+                Station::Wick => old_lamp(pen),
                 _ => guests.is_blank = true,
             },
             _ => guests.is_blank = true,
         }
     }
+}
+
+/// Лампа фонарщика не горит, а стена рядом вся в царапинах: точка, точка, тире — ряд за рядом.
+fn old_lamp(pen: &mut Pen) {
+    const ROCK_WALL: Rgba = Rgba::opaque(0x3B3348);
+    pen.rect((-124.0, -46.0, 248.0, 88.0), ROCK_WALL);
+    pen.line((-124.0, 42.0), (124.0, 42.0), 3.0, SOIL);
+    for row in 0..4 {
+        for group in 0..3 {
+            let (row, group) = (f64::from(row), f64::from(group));
+            let left = -108.0 + group * 46.0 + (row * 7.0) % 9.0;
+            let y = -30.0 + row * 17.0;
+            for (from, long) in [(0.0, 5.0), (9.0, 5.0), (18.0, 17.0)] {
+                pen.line((left + from, y), (left + from + long, y), 4.0, PAPER);
+            }
+        }
+    }
+    pen.rect((75.0, -6.0, 6.0, 48.0), WOOD_DARK);
+    pen.rect((60.0, -36.0, 36.0, 34.0), INK);
+    pen.rect((65.0, -31.0, 26.0, 24.0), SHADE);
+    pen.line((78.0, -31.0), (78.0, -7.0), 2.0, INK);
+    pen.rect((56.0, -42.0, 44.0, 7.0), STONE_DARK);
+    pen.line((68.0, -12.0), (74.0, -26.0), 1.0, GLASS);
 }
 
 /// Что видно в окуляр: лёд на озере, дом с одной трубой, дом с двумя.

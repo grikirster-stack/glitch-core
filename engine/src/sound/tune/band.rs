@@ -2,7 +2,7 @@
 //! получается из двух прошлых, поэтому и дюжина нот разом телефону почти ничего не стоит. Последним идёт зал: его отзвук
 //! склеивает ноты в песню.
 
-use super::{Note, Voice};
+use super::{Note, Tune, Voice};
 use crate::{
     math::{cos, exp, move_toward, sin, sqrt},
     sound::mixer::STEP,
@@ -188,6 +188,11 @@ impl Ring {
         }
     }
 
+    /// Ноту отпустили раньше срока: она гаснет, а не щёлкает.
+    fn let_go(&mut self) {
+        self.end = self.end.min(self.passed as f64 + self.fall);
+    }
+
     fn is_over(&self) -> bool {
         self.passed as f64 >= self.end
     }
@@ -259,6 +264,27 @@ impl Hall {
     }
 }
 
+/// Вся песня одним куском, моно: её отправляют другу. Самое громкое место — почти в полную силу.
+pub fn record(tune: &Tune, rate: u32) -> Vec<i16> {
+    let mut band = Band::new(rate.into());
+    band.play(tune.notes.clone());
+    let steps = (tune.long * f64::from(rate)) as usize / STEP;
+    let mut sound = Vec::with_capacity(steps * STEP);
+    for _ in 0..steps {
+        let mut out = [[0.0; 2]; STEP];
+        band.mix(&mut out);
+        sound.extend(out.map(|[left, right]| (left + right) * 0.5));
+    }
+    let top = sound
+        .iter()
+        .fold(0.0_f32, |top, value| top.max(value.abs()));
+    let loud = 0.8 * f32::from(i16::MAX) / top.max(1e-3);
+    sound
+        .into_iter()
+        .map(|value| (value * loud) as i16)
+        .collect()
+}
+
 pub struct Band {
     rate: f64,
     /// Ноты песни, которые ещё впереди, с конца, и сколько отсчётов она уже идёт.
@@ -290,11 +316,16 @@ impl Band {
         }
     }
 
-    /// Начать песню. Прежняя обрывается, поэтому сначала её просят смолкнуть.
+    /// Начать песню. Ноты прежней догорают под неё, а если она уже смолкала — обрываются.
     pub fn play(&mut self, mut notes: Vec<Note>) {
         notes.reverse();
-        self.rest();
-        (self.ahead, self.is_still) = (notes, false);
+        if self.is_hushed {
+            self.rings.clear();
+        }
+        self.rings.retain(|ring| ring.passed > 0);
+        self.rings.iter_mut().for_each(Ring::let_go);
+        (self.ahead, self.clock, self.loud, self.under) = (notes, 0, 1.0, 0);
+        (self.is_hushed, self.is_still) = (false, false);
     }
 
     /// Песня смолкает, и ждать от неё больше нечего.

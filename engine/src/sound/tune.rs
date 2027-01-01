@@ -9,11 +9,11 @@ pub mod band;
 pub mod harmony;
 
 use crate::{
-    echo::song::{step_of, SCALE, SEMITONES},
+    echo::song::{step_of, title, SCALE, SEMITONES},
     math::{pow, sin},
     rng::Rng,
 };
-use alloc::{vec, vec::Vec};
+use alloc::{string::String, vec, vec::Vec};
 use core::f64::consts::PI;
 
 /// Восьмых в такте на три четверти и тактов в самом длинном круге.
@@ -25,7 +25,7 @@ const BASS: usize = 3;
 const HARP: usize = 4;
 const SECOND: usize = 5;
 const ECHO: usize = 6;
-const WHOLE: usize = 7;
+pub const WHOLE: usize = 7;
 /// «До», с которого поют имена, и «до» баса, по клавишам рояля.
 const SONG: f64 = 72.0;
 const LOW: f64 = 48.0;
@@ -91,6 +91,21 @@ impl Name {
             [true, true, true] => [2, 2, 2],
         };
         Self::with(&notes, &longs)
+    }
+
+    /// Ступени слогов и сколько восьмых тянется каждый.
+    pub fn steps(&self) -> &[(usize, u8)] {
+        &self.0
+    }
+
+    /// Сами слоги: «На», «лу».
+    pub fn syllables(&self) -> Vec<String> {
+        let sung = self.voices().into_iter().enumerate();
+        sung.map(|(i, voice)| match i {
+            0 => title(&[voice]),
+            _ => title(&[voice]).to_lowercase(),
+        })
+        .collect()
     }
 
     /// Голоса его слогов — цвета лепестков.

@@ -187,7 +187,7 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Пушок".into(),
             ..Sower::default()

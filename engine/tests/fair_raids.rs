@@ -41,7 +41,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: nick.into(),
             ..Sower::default()

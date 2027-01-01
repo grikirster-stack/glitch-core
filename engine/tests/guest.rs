@@ -794,7 +794,7 @@ fn a_friend_may_answer_and_lead_the_guest() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),

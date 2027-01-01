@@ -24,11 +24,14 @@ const HEART: [u8; 7] = [0x6c, 0xfe, 0xfe, 0xfe, 0x7c, 0x38, 0x10];
 const TREE: [u8; 7] = [0x38, 0x7c, 0xfe, 0xfe, 0x7c, 0x10, 0x38];
 const PHONE: [u8; 7] = [0x3c, 0xa5, 0xa5, 0xa5, 0xa5, 0xbd, 0x3c];
 const NOTES: [u8; 7] = [0x3e, 0x22, 0x22, 0x22, 0x66, 0xee, 0x44];
+const SHEET: [u8; 7] = [0xfe, 0x82, 0xba, 0x82, 0xba, 0x82, 0xfe];
+const LEAF: u32 = 0xf6e9c8;
 const PINK: u32 = 0xff8fa8;
 const GREEN: u32 = 0x8fd66a;
 const HOUSE: [u8; 7] = [0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x6c, 0x6c];
 const DOOR: [u8; 7] = [0x7c, 0x44, 0x44, 0x4c, 0x44, 0x44, 0xfe];
 const WINDOW: [u8; 7] = [0xfe, 0x92, 0x92, 0xfe, 0x92, 0x92, 0xfe];
+const BELL: [u8; 7] = [0x10, 0x38, 0x38, 0x7c, 0x7c, 0xfe, 0x10];
 
 /// Новинка: картинка, имя и что с ней делать.
 struct News {
@@ -43,7 +46,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 24] = [
+const NEWS: [News; 26] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -163,6 +166,16 @@ const NEWS: [News; 24] = [
         Sign(WINDOW, GOLD),
         "В новом мире бывает вечер",
         "Построй дачу и попроси цветок спеть: в окошках загорится свет.",
+    ),
+    news(
+        Sign(SHEET, LEAF),
+        "Ноты твоей песни",
+        "Ищи в журнале, на странице «История». И отправь песню другу!",
+    ),
+    news(
+        Sign(BELL, GOLD),
+        "Глава 6: стук из-под снега",
+        "Спустись в старую шахту и постучи по тёплой стенке. Тебе ответят!",
     ),
 ];
 /// Сколько новинок всего: это число и помнит профиль. Убрали из списка старую — здесь прибавляется единица.

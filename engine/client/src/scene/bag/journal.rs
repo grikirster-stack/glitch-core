@@ -51,6 +51,8 @@ const DONE: u32 = GOLD;
 const LOCKED: &str = "???";
 /// Звёздочка ответившего автора: на сколько её середина отступает от правого края строки, и луч.
 const STAR: (i32, i32) = (9, 4);
+/// Кнопка нот на странице истории.
+const SONG: &str = "Моя песня";
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 /// Абзац целиком в одной строке: так страницу читают вслух.
@@ -106,6 +108,8 @@ enum Spot {
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
+    /// Ноты песни, которую складывают имена: кнопка на странице истории.
+    Song,
     Close,
 }
 
@@ -703,11 +707,22 @@ impl Scene {
         let Area(_, _, wide, tall) = area;
         let lines = self.journal_leaf(journal, text::fit(wide / plan.big));
         let room = plan.lines(tall);
-        if lines.len() <= room {
+        let has_song = self.song_button(journal).is_some();
+        if lines.len() <= room && !has_song {
             return (area, lines, room);
         }
-        // Кнопка «дальше» стоит под последней строкой.
+        // Кнопки «дальше» и «Моя песня» стоят под последней строкой.
         (area, lines, plan.lines(tall - plan.turn.1 - 4))
+    }
+
+    /// Кнопка нот: слева под страницей истории, если в этом краю есть кого петь.
+    fn song_button(&self, journal: &Journal) -> Option<Area> {
+        let is_tale = (journal.shelf, journal.row) == (Shelf::Diary, Some(TALE));
+        let plan = self.shelves();
+        let Area(x, y, _, tall) = plan.page(true);
+        let down = plan.turn.1;
+        let wide = text::width(self.lang.text(SONG), plan.big) + 8 * plan.big;
+        (is_tale && self.has_score()).then(|| Area(x, y + tall - down, wide, down))
     }
 
     /// Всё, что можно нажать, и где оно.
@@ -732,6 +747,7 @@ impl Scene {
             let area = Area(x + wide - across, y + tall - down, across, down);
             spots.push((Spot::Turn, area));
         }
+        spots.extend(self.song_button(journal).map(|area| (Spot::Song, area)));
         spots.push((Spot::Close, plan.close));
         spots
     }
@@ -761,6 +777,7 @@ impl Scene {
                 return self.chirp(1.2);
             }
             Some(Spot::Schemes) => return self.open_schemes(),
+            Some(Spot::Song) => return self.open_score(),
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
                 let (pane, deal) = match journal.shelf {
@@ -1003,6 +1020,7 @@ impl Scene {
                     }))
                 }
                 Spot::Schemes => Some(plan.schemes(self.lang)),
+                Spot::Song => Some(self.lang.text(SONG)),
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {

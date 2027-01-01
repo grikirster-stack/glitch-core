@@ -174,8 +174,10 @@ fn the_page_chooses_continues_and_starts_over() {
         let mut c = Canvas::new(&mut pixels, (640, 360));
         list(&trip).draw(&mut c, false, pointed, false);
         assert_eq!(pixels[316 * 640 + 284], 0xff000000 | CONFIRM);
-        assert_eq!(pixels[116 * 640 + 68], 0xff000000 | crate::title::MINT);
-        assert_ne!(pixels[84 * 640 + 68], 0xff000000 | crate::title::MINT);
+        // Нижний край строки: у выбранной он мятный.
+        let edge = |row: i32| pixels[((ROW.1 + STEP * row + ROW.3 - 2) * 640 + 68) as usize];
+        assert_eq!(edge(1), 0xff000000 | crate::title::MINT);
+        assert_ne!(edge(0), 0xff000000 | crate::title::MINT);
     }
     assert!(trip.app.back());
     assert_eq!(list(&trip).label(Spot::Anew), "Сначала");
@@ -226,11 +228,11 @@ fn every_chapter_fits_the_page() {
         let title = format!("{}. {}", chapter.number(), book.title);
         assert!(text::width(&title, 2) < ROW.2 - 24 - 64 - 48, "{title}");
         // Под «Играть» в меню.
-        let note = format!("«{}» · глава {} из 5", book.title, chapter.number());
+        let note = format!("«{}» · глава {} из 6", book.title, chapter.number());
         assert!(text::width(&note, 1) <= 292, "{note}");
     }
-    let last = ROW.1 + STEP * 4 + ROW.3;
-    assert!(last <= 216 && 220 + 3 * 18 + 10 < 298 && 298 + 7 < GO.1);
+    let last = ROW.1 + STEP * (Chapter::ALL.len() as i32 - 1) + ROW.3;
+    assert!(last < ABOUT.0 && ABOUT.0 + 3 * 18 + 10 < ABOUT.1 && ABOUT.1 + 7 < GO.1);
 }
 
 #[test]

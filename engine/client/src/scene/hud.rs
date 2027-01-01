@@ -885,6 +885,10 @@ impl Scene {
         let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
+        // За тёплой стенкой стучат, и на ней проступают круги: рамка с буквой заслонила бы самое главное.
+        if deed == Deed::Knock && self.world.is_story() && self.world.knock.is_shown() {
+            return;
+        }
         let walks = matches!(
             deed,
             Deed::Talk

@@ -151,6 +151,11 @@ impl Cabin {
         !self.is_moving && self.stop() == Some(pylon)
     }
 
+    /// Только что привезла седока на конец линии и ждёт, пока он выйдет.
+    pub(super) fn has_arrived(&self) -> bool {
+        !self.is_moving && !self.halts && self.wait < 0.
+    }
+
     /// Поехала. Возвращает звук отправления.
     fn go(&mut self, goal: Cell) -> Cue {
         self.goal = goal;
