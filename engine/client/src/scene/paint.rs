@@ -563,10 +563,12 @@ impl Scene {
         }
         let mut sketch = std::mem::take(&mut self.sketch);
         let mut behind = std::mem::take(&mut self.behind);
+        let mut panes = std::mem::take(&mut self.panes);
         let mut shine = std::mem::take(&mut self.shine);
         let mut stones = std::mem::take(&mut self.stones);
         sketch.clear();
         behind.clear();
+        panes.clear();
         shine.clear();
         let mut seams = std::mem::take(&mut self.seams);
         seams.clear();
@@ -591,6 +593,8 @@ impl Scene {
         self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
         self.draw_scenery(&mut behind);
+        self.draw_post_house(&mut behind, frame);
+        self.draw_post_windows(&mut panes, frame, 1. - f64::from(ambient.g));
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -750,11 +754,13 @@ impl Scene {
         self.draw_stage(&mut sketch, frame);
         done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
+        self.draw_post(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_isles(&mut sketch, frame);
         self.draw_sung(&mut sketch, frame);
         self.draw_cradle(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        self.draw_post_fire(&mut sketch, frame);
         self.draw_cradle_lights(&mut sketch, frame);
         done(&sketch, Material::Lit);
         self.draw_guest(&mut sketch, frame);
@@ -916,6 +922,7 @@ impl Scene {
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
+        self.draw_post_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
@@ -956,7 +963,7 @@ impl Scene {
         }
         self.flashes = flashes;
         (self.sketch, self.seams, self.tags) = (sketch, seams, tags.placed);
-        (self.behind, self.shine) = (behind, shine);
+        (self.behind, self.panes, self.shine) = (behind, panes, shine);
         self.stones = stones;
     }
 
@@ -1183,6 +1190,7 @@ impl Scene {
         }
         self.draw_cells(canvas, light, corner, (true, false));
         canvas.play(behind, corner, light, Material::Plain);
+        canvas.play(&self.panes.list, corner, light, Material::Lit);
         self.draw_cells(canvas, light, corner, (false, true));
     }
 
