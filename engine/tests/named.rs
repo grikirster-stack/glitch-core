@@ -39,6 +39,7 @@ const INVITES: &str = "Постучи там, где светится земля
 const WAITS: &str = "Приходи сюда вечером: земля засветится, и тебе тоже отзовутся!";
 const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе тут рады.";
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
+const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
 
 /// Котик в гостях у такого мира: что ему сказали, что говорил сосед и какие ноты пела земля.
 struct Visit {
@@ -133,7 +134,7 @@ impl Visit {
     fn told(&self) -> Vec<&str> {
         let charter = self.world.charter().unwrap();
         let own = charter.tale();
-        let after = [INVITES, WAITS, GLAD, HOME];
+        let after = [INVITES, WAITS, GLAD, HOME, WATCHES];
         let lines = self.tale.iter().map(String::as_str);
         lines
             .filter(|line| own.contains(line) || after.contains(line))
@@ -604,4 +605,32 @@ fn he_looks_at_his_guest_and_at_what_he_built() {
         visit.live(20.);
         assert_eq!(visit.world.keeper_stance().unwrap().facing, 1);
     }
+}
+
+/// Новенького, которого первые ночи никто не замечает, сосед успокаивает: днём — когда позовёт прийти вечером, в сумерках —
+/// раньше всего. Рядом с тем, кого тени уже видят, он такого не обещает.
+#[test]
+fn he_promises_a_newcomer_quiet_nights() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.hero.quiet = 2;
+    visit.go(-2);
+    visit.live(45.);
+    assert_eq!(visit.told()[3..], [WAITS, WATCHES]);
+
+    let mut visit = Visit::to(MURGRAD);
+    visit.world.hero.quiet = 2;
+    visit.world.clock.time = DUSK_START;
+    visit.go(-2);
+    visit.live(45.);
+    let told = visit.told();
+    assert_eq!((told.len(), told[0]), (5, WATCHES));
+
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    let who = visit.invite();
+    visit.world.pass_turn(who);
+    visit.world.hero.quiet = 2;
+    visit.world.pass_turn(0);
+    visit.live(45.);
+    assert_eq!(visit.told()[3..], [WAITS]);
 }

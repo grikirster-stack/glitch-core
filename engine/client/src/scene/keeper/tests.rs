@@ -464,6 +464,21 @@ fn frames_of_the_named_world() {
                     keep(&mut scene, &format!("{title}_memory"));
                 }
             }
+            // А новенькому в сумерках обещает присмотреть за ним.
+            let world = WorldFile::read(pack).unwrap().found(31337, player());
+            let mut scene = show(world);
+            scene.fit(screen.frame(), home);
+            scene.world.sower.nick = "Мурзик".into();
+            scene.world.hero.quiet = 2;
+            scene.world.clock.time = mur_glitch_core::catalog::balance::DUSK_START;
+            live(&mut scene, 0.1);
+            scene.world.hero.teleport(center((x - 3, y)));
+            for shot in 0..16 {
+                live(&mut scene, 1.25);
+                if shot % 2 == 1 {
+                    keep(&mut scene, &format!("{title}_dusk"));
+                }
+            }
         }
     }
 }

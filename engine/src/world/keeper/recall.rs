@@ -35,6 +35,7 @@ const INVITES: &str = "Постучи там, где светится земля
 const WAITS: &str = "Приходи сюда вечером: земля засветится, и тебе тоже отзовутся!";
 const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе тут рады.";
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
+const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
 
 /// Что он сейчас вспоминает.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -47,12 +48,20 @@ pub enum Part {
     /// Мир ответил гостю.
     Glad,
     Home,
+    /// Новенькому: [первые ночи](super::super::guests) его не замечают.
+    Watches,
     /// Что тут было и как давно.
     Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 4] = [Self::Invites, Self::Waits, Self::Glad, Self::Home];
+    pub const AFTER: [Self; 5] = [
+        Self::Invites,
+        Self::Waits,
+        Self::Glad,
+        Self::Home,
+        Self::Watches,
+    ];
 
     pub fn words(self, charter: &Charter) -> &str {
         match self {
@@ -61,6 +70,7 @@ impl Part {
             Self::Waits => WAITS,
             Self::Glad => GLAD,
             Self::Home => HOME,
+            Self::Watches => WATCHES,
             Self::Memory(memory, _) => memory.words(),
         }
     }
@@ -246,12 +256,15 @@ impl GameWorld {
         }
     }
 
-    /// Весь рассказ, а в конце — что делать дальше. Кому мир уже отвечал, того стучать не зовут.
+    /// Весь рассказ, а в конце — что делать дальше. Кому мир уже отвечал, того стучать не зовут. Новенького сосед ещё и
+    /// успокоит: стемнело — раньше всего остального, а днём — когда позовёт прийти вечером. Рядом кто-то, кого тени замечают, —
+    /// об этом ни слова.
     fn tale_for_guests(&self, post: &Post) -> Vec<Saying> {
-        let guests = self.guests_of(post, LEAVES).into_iter();
-        let is_answered = guests
-            .map(|who| self.uid_of(who))
-            .all(|uid| self.heard_name(uid));
+        let guests = self.guests_of(post, LEAVES);
+        let is_answered = guests.iter().all(|&who| self.heard_name(self.uid_of(who)));
+        let are_new = guests.iter().all(|&who| !self.is_local(who));
+        let is_dark = self.clock.is_dusk() || self.clock.is_night();
+        let calms = |is_time: bool| (are_new && is_time).then_some(Part::Watches);
         let last = if is_answered {
             Part::Home
         } else if self.name_spot_by(post.cell).is_some() {
@@ -259,8 +272,9 @@ impl GameWorld {
         } else {
             Part::Waits
         };
-        let lines = 0..post.charter.tale().len();
-        let parts = lines.map(Part::Tale).chain([last]);
+        let lines = (0..post.charter.tale().len()).map(Part::Tale);
+        let parts = calms(is_dark).into_iter().chain(lines);
+        let parts = parts.chain([last]).chain(calms(!is_dark));
         parts.map(Saying::of).collect()
     }
 
