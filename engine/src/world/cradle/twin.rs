@@ -155,7 +155,10 @@ fn lair(guest: f64, way: Option<i32>) -> f64 {
     let is_there = |at: &f64| way.is_none_or(|way| side(at - guest) == way);
     let near = |a: &f64, b: &f64| {
         let ranks = [a, b].map(|at| (!is_there(at), odds(at)));
-        ranks[0].0.cmp(&ranks[1].0).then(ranks[0].1.total_cmp(&ranks[1].1))
+        ranks[0]
+            .0
+            .cmp(&ranks[1].0)
+            .then(ranks[0].1.total_cmp(&ranks[1].1))
     };
     places.min_by(near).unwrap_or(0.0)
 }

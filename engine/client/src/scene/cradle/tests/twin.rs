@@ -12,7 +12,11 @@ fn twin(trip: &mut Trip) -> Option<TwinShow> {
 }
 
 fn step(trip: &mut Trip, is_right: bool) {
-    let way = if is_right { Action::Right } else { Action::Left };
+    let way = if is_right {
+        Action::Right
+    } else {
+        Action::Left
+    };
     trip.press(way);
 }
 
@@ -200,7 +204,11 @@ fn twin_frames() {
         save("0-eyes", &mut trip);
         // Бежим к нему, и он прячется.
         let is_right = twin(&mut trip).unwrap().at.x > trip.scene().world.hero.position.x;
-        let way = if is_right { Action::Right } else { Action::Left };
+        let way = if is_right {
+            Action::Right
+        } else {
+            Action::Left
+        };
         trip.app.key(way, true);
         for _ in 0..200 {
             trip.live(0.05);

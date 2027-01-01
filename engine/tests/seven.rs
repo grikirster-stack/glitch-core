@@ -268,7 +268,10 @@ fn the_twin_answers_with_his_own_name() {
     assert!(!after.iter().any(|line| line.starts_with('…')), "{after:?}");
     let own = after.iter().position(|line| line == "А я — Ля-мур!");
     let own = own.unwrap_or_else(|| panic!("{after:?}"));
-    assert!(after[own - 1].starts_with("Я — "), "сразу за тем, за кем он повторял");
+    assert!(
+        after[own - 1].starts_with("Я — "),
+        "сразу за тем, за кем он повторял"
+    );
 }
 
 #[test]

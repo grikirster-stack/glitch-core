@@ -106,7 +106,11 @@ impl Guest {
     fn breathe(&mut self) {
         self.time += STEP;
         self.age += STEP;
-        if self.speech.as_ref().is_some_and(|line| self.age >= lasts(line)) {
+        if self
+            .speech
+            .as_ref()
+            .is_some_and(|line| self.age >= lasts(line))
+        {
             self.speech = None;
         }
     }

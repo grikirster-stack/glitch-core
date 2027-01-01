@@ -172,7 +172,10 @@ impl Scene {
                     let is_near = hero.distance_to(at) < NAMED;
                     if let Some(name) = self.host_name(seat).filter(|_| is_near && age.is_none()) {
                         // Огонёк над головой остаётся виден: имя — ниже лапок, а встала там буква E — ещё ниже.
-                        let is_aimed = self.world.host_at_hand().is_some_and(|(near, _)| near == who);
+                        let is_aimed = self
+                            .world
+                            .host_at_hand()
+                            .is_some_and(|(near, _)| near == who);
                         sketch.move_to(at.offset(0., if is_aimed { 50. } else { 38. }));
                         folk::draw_name(sketch, &name);
                     }
@@ -306,7 +309,10 @@ impl Scene {
                     return Some("E - поговорить".into());
                 };
                 let syllable = self.lang.text(SYLLABLES[step_of(voice)?]);
-                return Some(self.lang.fill("E - дать слог «{слог}»", &[("слог", syllable)]));
+                return Some(
+                    self.lang
+                        .fill("E - дать слог «{слог}»", &[("слог", syllable)]),
+                );
             }
             _ if self.world.holds_gift() => "E - познакомиться",
             _ => "E - поговорить",

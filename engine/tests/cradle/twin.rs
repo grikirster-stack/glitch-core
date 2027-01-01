@@ -112,7 +112,10 @@ fn the_oldest_dream_hides_from_those_who_chase_it() {
     let twin = trip.twin().unwrap();
     let middle = trip.world.host_place(Host::Flower).x;
     let away = (twin.at.x - middle).abs();
-    assert!((180. ..300.).contains(&away), "на виду, но не рядом: {away}");
+    assert!(
+        (180. ..300.).contains(&away),
+        "на виду, но не рядом: {away}"
+    );
     assert_eq!(
         trip.speech(),
         Some((Host::Kitten, words::MUMBLES[0].into())),

@@ -80,6 +80,7 @@ mod theater;
 mod thread;
 mod touch;
 mod tune;
+mod twin;
 mod wilds;
 mod wings;
 mod words;

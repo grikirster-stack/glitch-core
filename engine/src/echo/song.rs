@@ -410,8 +410,7 @@ impl Song {
     pub fn name_twin(&mut self, notes: &[u8]) -> bool {
         let is_sung = (2..=3).contains(&notes.len()) && notes.iter().all(|n| SCALE.contains(n));
         let mut named = self.words.iter().chain(&self.late);
-        let is_taken =
-            self.tune(self.color) == notes || named.any(|word| word.notes == notes);
+        let is_taken = self.tune(self.color) == notes || named.any(|word| word.notes == notes);
         let fits = self.visited && self.twin.is_empty() && is_sung && !is_taken;
         if fits {
             self.twin = notes.to_vec();
