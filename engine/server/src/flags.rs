@@ -61,8 +61,9 @@ pub const HELP: &str = "\
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
   --patterns=off       рисунков из Ателье на котиках нет ни у кого (on)
   --diary=off          не вести дневник: чем каждый котик занимался в мире — строкой в diary/sessions.jsonl (on)
-  --mp-bind=АДРЕС      на каком адресе ждать: 127.0.0.1 — только с этого компьютера (на всех). Чужих из интернета
-                       сервер не пускает и так
+  --mp-bind=АДРЕС      на каком адресе ждать: 127.0.0.1 — только с этого компьютера (на всех)
+  --internet           пускать и тех, кто пришёл из интернета, а не только из своей сети. Придут незнакомые, поэтому
+                       говорить будут готовыми фразами. С --chat=text нужен модератор
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
   --moderator-hold=СЕК сколько свой текст ждёт цензора, прежде чем прозвучать, от 0 до 8 (3)
@@ -78,6 +79,8 @@ pub const HELP: &str = "\
 pub struct Flags {
     pub port: u16,
     pub bind: Ipv4Addr,
+    /// Впускать ли из интернета.
+    pub internet: bool,
     pub title: String,
     pub room: usize,
     pub seed: Option<i64>,
@@ -124,6 +127,7 @@ impl Flags {
         let mut flags = Self {
             port: SERVER,
             bind: Ipv4Addr::UNSPECIFIED,
+            internet: false,
             title: TITLE.into(),
             room: ROOM,
             seed: None,
@@ -150,7 +154,7 @@ impl Flags {
             version: RELEASE.into(),
             channel: None,
         };
-        let mut universe = None;
+        let (mut chat, mut universe) = (None, None);
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
             let value = value.trim();
@@ -185,12 +189,12 @@ impl Flags {
                 "--link-id" if is_link(value) => flags.link_id = Some(value.into()),
                 "--link-addr" => flags.link_hosts = links::hosts(value).ok_or_else(wrong)?,
                 "--chat" => {
-                    flags.chat = match value {
+                    chat = Some(match value {
                         "text" => Mode::Text,
                         "phrases" => Mode::Phrases,
                         "off" => Mode::Off,
                         _ => return Err(wrong()),
-                    }
+                    })
                 }
                 "--fair" => flags.fair = Some(FairRule::Fair),
                 "--no-fair" => flags.fair = Some(FairRule::Off),
@@ -228,6 +232,7 @@ impl Flags {
                 "--channel" if RELEASE.is_empty() => flags.channel = Some(value.into()),
                 "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
+                "--internet" if !arg.contains('=') => flags.internet = true,
                 "--world" if !value.is_empty() => flags.world = Some(value.into()),
                 // У сервера на Godot здесь стоит её имя. Мир и там, и тут зовёт --name.
                 "--universe" => universe = Some(value != "off"),
@@ -236,6 +241,11 @@ impl Flags {
                 _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
             }
         }
+        // С незнакомыми хватит готовых фраз (ADR-014). Скажут иначе — будет иначе.
+        if flags.internet {
+            flags.chat = Mode::Phrases;
+        }
+        flags.chat = chat.unwrap_or(flags.chat);
         if flags.world.is_some() && flags.biome.is_some() {
             return Err("край мира называет его файл: уберите --biome или --world".into());
         }
@@ -288,9 +298,14 @@ mod tests {
             (flags.rentals, flags.rent_minutes, flags.report),
             (3, 20, 0)
         );
-        // Открыли двойным щелчком — войдут все, кто дома.
+        // Открыли двойным щелчком — войдут все, кто дома, а незнакомых пускают, только если так сказать.
         let plain = read("").unwrap();
         assert_eq!((plain.bind, plain.room), (Ipv4Addr::UNSPECIFIED, 8));
+        assert_eq!((plain.internet, plain.chat), (false, Mode::Text));
+        let open = read("--internet").unwrap();
+        assert_eq!((open.internet, open.chat), (true, Mode::Phrases));
+        let own = read("--mp-bind=127.0.0.1 --chat=text --internet").unwrap();
+        assert_eq!((own.bind, own.chat), (Ipv4Addr::LOCALHOST, Mode::Text));
         let lapse = ["", "--farm-lapse=30", "--farm-lapse=0"];
         let lapse = lapse.map(|line| read(line).unwrap().farm_lapse);
         assert_eq!(lapse, [100, 30, 0]);
@@ -310,6 +325,7 @@ mod tests {
         assert_eq!(read("").unwrap().hold, HOLD);
         assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
+            "--internet=no",
             "--diary=maybe",
             "--patterns=",
             "--update=завтра",
