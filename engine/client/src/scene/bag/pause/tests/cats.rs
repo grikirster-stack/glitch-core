@@ -253,7 +253,13 @@ fn however_many_kitties_play_the_page_fits_and_turns() {
             let menu = scene.pause_sheet().buttons;
             let page = Button::Turn(Page::Cats(0));
             let button = menu.iter().find(|button| button.0 == page).unwrap();
-            assert_eq!(button.2, format!("Котики в игре: {guests}"));
+            // Одному не говорят, что играют друзья.
+            let (count, lead) = match guests {
+                0 => ("только ты".into(), "Мир общий и на паузе не стоит"),
+                _ => (guests.to_string(), "Друзья играют, и мир не ждёт"),
+            };
+            assert_eq!(button.2, format!("Котики в игре: {count}"));
+            assert_eq!(scene.pause_sheet().lead, lead);
 
             scene.turn_pause(Page::Cats(0));
             let mut seen = Vec::new();

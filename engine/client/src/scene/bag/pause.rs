@@ -982,7 +982,9 @@ impl Scene {
         }
         let friends = self.friend_nicks().count() + self.world.far_friends.len();
         if self.party.is_some() {
-            let (page, words) = if self.world.is_served() {
+            let (page, words) = if self.world.is_served() && friends == 0 {
+                (Page::Cats(0), "Котики в игре: только ты".into())
+            } else if self.world.is_served() {
                 (Page::Cats(0), format!("Котики в игре: {friends}"))
             } else {
                 (Page::Friends, format!("Друзья: {friends}"))
@@ -1024,8 +1026,10 @@ impl Scene {
             "Мир останется в твоих сохранениях"
         } else if self.world.is_workshop() {
             "Обычная игра начнётся на копии карты"
-        } else if self.party.is_some() {
+        } else if self.party.is_some() && friends > 0 {
             "Друзья играют, и мир не ждёт"
+        } else if self.party.is_some() {
+            "Мир общий и на паузе не стоит"
         } else if is_story && !self.is_story_over() {
             "Путевой журнал запомнит это место"
         } else if self.world.is_over() {
