@@ -43,9 +43,24 @@ impl Scene {
             if let Some(chimney) = home.chimney() {
                 draw_smoke(sketch, chimney, cradle.time, is_calm);
             }
-            let title = self.lang.shown(&home.title()).into_owned();
-            let roof = home.roof().offset(0., -ABOVE);
-            draw_title(sketch, roof, &title, folk::CREAM);
+            self.draw_home_title(sketch, home);
+        }
+    }
+
+    fn draw_home_title(&self, sketch: &mut Canvas, home: &Home) {
+        let title = self.lang.shown(&home.title()).into_owned();
+        let roof = home.roof().offset(0., -ABOVE);
+        draw_title(sketch, roof, &title, folk::CREAM);
+    }
+
+    /// Вечером в дачах светло: друга и имя над крышей видно, как днём.
+    pub(super) fn draw_lit_homes(&self, sketch: &mut Canvas, cradle: &Cradle, frame: Rect) {
+        for (who, home) in (0..).map(Host::Friend).zip(cradle.homes()) {
+            let ground = self.world.host_place(who);
+            if home.is_built && YARD.moved(ground).intersects(frame) {
+                self.draw_settler(sketch, cradle, (who, home), ground);
+                self.draw_home_title(sketch, home);
+            }
         }
     }
 
@@ -69,50 +84,58 @@ impl Scene {
 
     /// Сами друзья: стоят у будущей двери, а потом в комнате.
     pub(super) fn draw_settlers(&self, sketch: &mut Canvas, cradle: &Cradle, frame: Rect) {
-        let speaker = cradle.speech();
         for (who, home) in (0..).map(Host::Friend).zip(cradle.homes()) {
             let ground = self.world.host_place(who);
-            if !AROUND.moved(ground).intersects(frame) {
-                continue;
+            if AROUND.moved(ground).intersects(frame) {
+                self.draw_settler(sketch, cradle, (who, home), ground);
             }
-            let left = 1. - home.landed / LANDS;
-            let flight = (left > 0. && !self.less_glitch).then(|| (height(left), true));
-            let speech = speaker.as_ref().filter(|(other, _)| *other == who);
-            let hero = self.world.hero.position;
-            // Коробку и мешок гостинцев он привозит, когда есть куда. Мешок стоит за спиной, поэтому сластёна не вертится.
-            let temper = match home.temper {
-                own @ (Temper::Sweet | Temper::Homebody) if home.is_built => own,
-                _ => Temper::Rascal,
-            };
-            let door = f64::from(home.cell.x + WIDE / 2) * TILE;
-            let looks_at = if temper == Temper::Sweet {
-                2. * door - ground.x()
-            } else {
-                hero.x()
-            };
-            let portrait = Portrait {
-                name: home.name,
-                temper,
-                time: cradle.time,
-                facing: if looks_at >= ground.x() { 1 } else { -1 },
-                runs: false,
-                speaks: speech.is_some_and(|(_, speech)| speech.age < 1.6),
-                is_friend: true,
-                is_lit: true,
-                is_shut: false,
-                struck: home.landed,
-                cheer: home.cheer,
-                calm: self.less_glitch,
-            };
-            sketch.move_to(ground);
-            portrait.draw_home(sketch);
-            sketch.move_to(ground.offset(0., -flight.map_or(0., |(up, _)| up)));
-            if let Some(flight) = flight {
-                draw_tail(sketch, home.name, flight, 0.55);
-            }
-            portrait.draw(sketch);
-            portrait.draw_front(sketch);
         }
         sketch.move_to(Vec2::default());
+    }
+
+    fn draw_settler(
+        &self,
+        sketch: &mut Canvas,
+        cradle: &Cradle,
+        (who, home): (Host, &Home),
+        ground: Vec2,
+    ) {
+        let left = 1. - home.landed / LANDS;
+        let flight = (left > 0. && !self.less_glitch).then(|| (height(left), true));
+        let speech = cradle.speech().filter(|(other, _)| *other == who);
+        let hero = self.world.hero.position;
+        // Коробку и мешок гостинцев он привозит, когда есть куда. Мешок стоит за спиной, поэтому сластёна не вертится.
+        let temper = match home.temper {
+            own @ (Temper::Sweet | Temper::Homebody) if home.is_built => own,
+            _ => Temper::Rascal,
+        };
+        let door = f64::from(home.cell.x + WIDE / 2) * TILE;
+        let looks_at = if temper == Temper::Sweet {
+            2. * door - ground.x()
+        } else {
+            hero.x()
+        };
+        let portrait = Portrait {
+            name: home.name,
+            temper,
+            time: cradle.time,
+            facing: if looks_at >= ground.x() { 1 } else { -1 },
+            runs: false,
+            speaks: speech.is_some_and(|(_, speech)| speech.age < 1.6),
+            is_friend: true,
+            is_lit: true,
+            is_shut: false,
+            struck: home.landed,
+            cheer: home.cheer,
+            calm: self.less_glitch,
+        };
+        sketch.move_to(ground);
+        portrait.draw_home(sketch);
+        sketch.move_to(ground.offset(0., -flight.map_or(0., |(up, _)| up)));
+        if let Some(flight) = flight {
+            draw_tail(sketch, home.name, flight, 0.55);
+        }
+        portrait.draw(sketch);
+        portrait.draw_front(sketch);
     }
 }

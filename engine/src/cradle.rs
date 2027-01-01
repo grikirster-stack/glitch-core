@@ -7,6 +7,7 @@
 
 pub mod art;
 pub mod drawing;
+pub mod evening;
 pub mod homes;
 pub mod words;
 

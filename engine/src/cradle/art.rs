@@ -65,12 +65,7 @@ pub fn draw_member(canvas: &mut Canvas, home: i64, seat: usize, holds_gift: bool
         show.time,
         show.is_calm,
     );
-    let sway = if show.is_calm {
-        0.0
-    } else {
-        sin(show.time * 2.5 + seat as f64)
-    };
-    let light = Vec2::new(0.0, -38.0 + sway).rounded();
+    let light = overhead(seat, show);
     if !holds_gift {
         canvas.disk(light, 6.0, Rgba::opaque(0x0C0D24).alpha(0.4));
         star(canvas, light, color, 4.4, 1.0);
@@ -82,6 +77,25 @@ pub fn draw_member(canvas: &mut Canvas, home: i64, seat: usize, holds_gift: bool
     canvas.rect(side(5.0, 10.0), color);
     canvas.rect(side(3.0, 6.0), color.lightened(0.45));
     canvas.rect(side(2.0, 2.0), Rgba::WHITE);
+}
+
+/// Вечером огонёк над каждым из семёрки светит вокруг.
+pub fn draw_member_light(canvas: &mut Canvas, seat: usize, show: Figure) {
+    let (light, color) = (overhead(seat, show), tone(SCALE[seat]));
+    for (radius, share) in [(17.0, 0.12), (10.0, 0.2)] {
+        canvas.disk(light, radius, color.alpha(share));
+    }
+    star(canvas, light, color, 4.4, 1.0);
+}
+
+/// Где у него над головой огонёк.
+fn overhead(seat: usize, show: Figure) -> Vec2 {
+    let sway = if show.is_calm {
+        0.0
+    } else {
+        sin(show.time * 2.5 + seat as f64)
+    };
+    Vec2::new(0.0, -38.0 + sway).rounded()
 }
 
 pub fn draw_kitten(canvas: &mut Canvas, show: Figure) {
