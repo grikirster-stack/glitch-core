@@ -32,7 +32,7 @@ use mur_glitch_core::{
     math::Vec2,
     telescope,
     terrain::{Biome, Lands},
-    world::{work::Deal, GameWorld},
+    world::{work::Deal, GameWorld, Heading},
 };
 use std::ops::Range;
 
@@ -302,6 +302,8 @@ struct Line {
     birds: Option<Lands>,
     /// Строка доски хозяйства, в ней не только слова.
     part: Option<Part>,
+    /// Перед словами — картинка части истории.
+    emblem: Option<Heading>,
 }
 
 /// Страница, которую складывают по строкам не длиннее стольких букв.
@@ -343,6 +345,18 @@ impl Leaf {
             ink,
             ..Line::default()
         }));
+    }
+
+    /// Имя части истории. Картинка перед ним та же, что на заглавии.
+    fn chapter(&mut self, title: &str, emblem: Option<Heading>) {
+        let rows = wrap(&self.shown(title), self.letters - 4).into_iter();
+        let first = self.lines.len();
+        self.lines.extend(rows.map(|words| Line {
+            words,
+            ink: HEAD,
+            ..Line::default()
+        }));
+        self.lines[first].emblem = emblem;
     }
 
     fn gap(&mut self) {
@@ -637,7 +651,7 @@ impl Scene {
                 Some((done, all)) => format!("{} · {done}/{all}", act.title),
                 None => act.title.into(),
             };
-            leaf.say(&title, HEAD);
+            leaf.chapter(&title, act.heading);
             for todo in act.todos {
                 leaf.inset(&format!("→ {}", todo.text), STEP);
                 leaf.inset(&todo.detail, FACT);
@@ -1103,7 +1117,16 @@ impl Scene {
                 self.draw_part(canvas, Area(x, top, wide, plan.line()), line, part);
                 continue;
             }
-            canvas.label(x, top, plan.big, &line.words, line.ink);
+            let mut left = x;
+            if let Some(heading) = line.emblem {
+                let side = Heading::CELLS;
+                let corner = Vec2::new(x.into(), (top + (7 * plan.big - side) / 2).into());
+                let mut sketch = canvas::Canvas::default();
+                heading.draw(&mut sketch, corner, 1.);
+                canvas.sketch(&sketch.list);
+                left += side + 4;
+            }
+            canvas.label(left, top, plan.big, &line.words, line.ink);
             // Ряд вещей выше строки: он виден, пока видна и пустая под ним.
             if row + 1 < shown as i32 {
                 self.draw_things(canvas, (x, top), &line.things);

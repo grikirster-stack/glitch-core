@@ -76,36 +76,24 @@ impl Scene {
         let Some([x, y, w, h]) = area(self.shape, hero, wide, clear) else {
             return;
         };
-        let mut panel = canvas.part((x, y), (w, h));
-        // Только на время появления и затухания запоминаем фон под всей плашкой.
-        let mut under = Vec::new();
-        if alpha < 256 {
-            under.reserve_exact((w * h) as usize);
+        canvas.faded((x, y), (w, h), alpha, |panel| {
             for v in 0..h {
-                under.extend_from_slice(panel.row(v));
+                for dot in panel.row(v) {
+                    *dot = 0xff000000 | blend(*dot, PLATE, 236);
+                }
             }
-        }
-        for v in 0..h {
-            for dot in panel.row(v) {
-                *dot = 0xff000000 | blend(*dot, PLATE, 236);
+            let ink = u32::from_be_bytes(bytes(BEAM[usize::from(mask)])) >> 8;
+            for d in 0..2 {
+                panel.border(d, d, w - 2 * d, h - 2 * d, blend(PLATE, ink, 230));
             }
-        }
-        let ink = u32::from_be_bytes(bytes(BEAM[usize::from(mask)])) >> 8;
-        for d in 0..2 {
-            panel.border(d, d, w - 2 * d, h - 2 * d, blend(PLATE, ink, 230));
-        }
-        swatch(&mut panel, mask, ink, self.color_marks);
-        panel.label(52, 8, 2, &title, blend(ink, 0xffffff, 90));
-        panel.outlined(52, 30, line, LINE);
-        if h == FULL {
-            let count = format!("Цветов найдено: {} из 7", self.discovery.count());
-            panel.fading_label(52, 45, &self.lang.shown(&count), LINE, 191);
-        }
-        for (v, row) in under.chunks_exact(w as usize).enumerate() {
-            for (dot, &old) in panel.row(v as i32).iter_mut().zip(row) {
-                *dot = 0xff000000 | blend(old, *dot, alpha);
+            swatch(panel, mask, ink, self.color_marks);
+            panel.label(52, 8, 2, &title, blend(ink, 0xffffff, 90));
+            panel.outlined(52, 30, line, LINE);
+            if h == FULL {
+                let count = format!("Цветов найдено: {} из 7", self.discovery.count());
+                panel.fading_label(52, 45, &self.lang.shown(&count), LINE, 191);
             }
-        }
+        });
     }
 }
 

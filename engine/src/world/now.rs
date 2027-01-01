@@ -25,7 +25,7 @@ mod star;
 mod store;
 
 pub use calls::Calls;
-pub use farm::StoryAct;
+pub use farm::{Heading, StoryAct};
 pub use guide::{Help, ScreenNotes, WORKSHOP_DONE};
 
 use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};

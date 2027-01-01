@@ -93,24 +93,33 @@ impl GameWorld {
         }
     }
 
-    /// Можно ли сейчас петь: никто не стучит, не зовёт и не даёт концерт, рядом ни тени, а котик не в беде.
+    /// Можно ли сейчас петь: некого слушать, рядом ни тени, а котик не в беде.
     pub fn welcomes_music(&self) -> bool {
-        let is_listening = self.knock.is_ringing()
+        !self.bell_only
+            && !self.is_listening()
+            && self.is_peaceful()
+            && !self.hero.is_dead()
+            && !self.has_foe_near()
+    }
+
+    /// Кто-то стучит, зовёт, поёт или даёт представление: котик слушает.
+    pub fn is_listening(&self) -> bool {
+        self.knock.is_ringing()
             || self.song_at().is_some()
             || self.afar.horn.is_on()
             || self.afar.theater.is_on()
             || self.singer.is_busy()
-            || self.cradle.as_ref().is_some_and(|cradle| cradle.is_busy());
+            || self.cradle.as_ref().is_some_and(|cradle| cradle.is_busy())
+    }
+
+    /// Рядом тень, ниндзя или дикий червь: котику не до песен и не до чтения.
+    pub fn has_foe_near(&self) -> bool {
         let shades = self.phantoms.iter().map(|shade| shade.position);
         let ninjas = self.ninjas.iter().map(|ninja| ninja.position);
         let worms = self.wilds.iter().map(|worm| worm.position);
-        let hero = &self.hero;
+        let hero = self.hero.position;
         let mut foes = shades.chain(ninjas).chain(worms);
-        !self.bell_only
-            && !is_listening
-            && self.is_peaceful()
-            && !hero.is_dead()
-            && !foes.any(|at| at.distance_to(hero.position) < NEAR)
+        foes.any(|at| at.distance_to(hero) < NEAR)
     }
 }
 

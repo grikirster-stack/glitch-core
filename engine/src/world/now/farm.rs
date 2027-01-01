@@ -11,7 +11,7 @@ mod pond;
 mod scheme;
 mod story;
 
-pub use story::StoryAct;
+pub use story::{Heading, StoryAct};
 
 use super::{apart, middle, Card};
 use crate::{
