@@ -593,8 +593,8 @@ impl Scene {
         self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
         self.draw_scenery(&mut behind);
-        self.draw_post_house(&mut behind, frame);
-        self.draw_post_windows(&mut panes, frame, 1. - f64::from(ambient.g));
+        self.draw_lodge_house(&mut behind, frame);
+        self.draw_lodge_windows(&mut panes, frame, 1. - f64::from(ambient.g));
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -754,12 +754,12 @@ impl Scene {
         self.draw_stage(&mut sketch, frame);
         done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
-        self.draw_post(&mut sketch, frame);
+        self.draw_lodge(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_isles(&mut sketch, frame);
         self.draw_cradle(&mut sketch, frame);
         done(&sketch, Material::Plain);
-        self.draw_post_fire(&mut sketch, frame);
+        self.draw_lodge_fire(&mut sketch, frame);
         self.draw_cradle_lights(&mut sketch, frame);
         // Поют и в темноте: нотки видно и ночью.
         self.draw_sung(&mut sketch, frame);
@@ -927,7 +927,7 @@ impl Scene {
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
-        self.draw_post_speech(&mut sketch, frame);
+        self.draw_lodge_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);

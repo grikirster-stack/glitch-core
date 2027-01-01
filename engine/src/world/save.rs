@@ -241,7 +241,7 @@ impl GameWorld {
         file.set("signal_told", self.cheered);
         self.knock.save(&mut file);
         self.aerial.save(&mut file);
-        self.post.save(&mut file);
+        self.lodge.save(&mut file);
         self.afar.save(&mut file);
         self.save_pal(&mut file);
         self.save_cradle(&mut file);

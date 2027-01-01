@@ -7,8 +7,8 @@ use mur_glitch_core::{
     aerial::Voice,
     campaign::Station,
     canvas::Rect,
+    lodge,
     math::Vec2,
-    snow_post,
     world::{name_of, Host, Speaker, Stop, Villager, NPCS},
     yard,
 };
@@ -28,8 +28,6 @@ const KNOWN: usize = 64;
 const TIM: i8 = -3;
 const KIR: i8 = 3;
 const KITTEN: i8 = 8;
-const IVA: i8 = 2;
-const TISHA: i8 = 7;
 const NEIGHBOUR: i8 = 5;
 pub(super) const TWIN: i8 = -8;
 
@@ -94,7 +92,8 @@ enum Who {
     Heading,
     Radist(Voice),
     Author,
-    Postman(snow_post::Voice),
+    /// Хозяева домика у лагеря: у каждого свой голос.
+    Lodger(lodge::Voice),
     Puppet(usize),
     Pal,
     Guest,
@@ -230,13 +229,9 @@ impl Scene {
                 None => {}
             }
         }
-        if self.post_in(frame).is_some() {
-            if let Some((who, speech)) = self.post_line() {
-                let tone = match who {
-                    snow_post::Voice::Iva => IVA,
-                    snow_post::Voice::Tisha => TISHA,
-                };
-                hear(Who::Postman(who), tone, &speech.text, speech.age);
+        if self.lodge_in(frame).is_some() {
+            if let Some((who, speech, tone)) = self.lodge_line() {
+                hear(Who::Lodger(who), tone, &speech.text, speech.age);
             }
         }
         if let Some(pal) = world.pal.as_ref().filter(|pal| is_near(pal.at)) {

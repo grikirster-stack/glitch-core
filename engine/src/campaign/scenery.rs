@@ -1,6 +1,6 @@
 //! Здания глав за клетками мира: вышка и ива в первой, почта и мастерская во второй, ангар в третьей, почта
 //! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd), а в шестой ещё и шахта. Это фон: котик ходит перед
-//! ними, и они ему не мешают. Почта стоит и в свободной игре: [`crate::snow_post`].
+//! ними, и они ему не мешают. Почта стоит и в свободной игре: [`crate::lodge`].
 
 mod deep;
 
@@ -502,7 +502,7 @@ fn pane(pen: &mut Pen, window: Area, glass: Rgba) {
 }
 
 /// Дым из трубы: клубы поднимаются, растут и тают.
-fn smoke(pen: &mut Pen, (x, y): (f64, f64), phase: f64, age: f64) {
+pub(crate) fn smoke(pen: &mut Pen, (x, y): (f64, f64), phase: f64, age: f64) {
     const SMOKE: Rgba = Rgba::rgb(0.86, 0.88, 0.92).alpha(0.6);
     for i in 0..4 {
         let share = (age * 0.5 + phase + f64::from(i) * 0.25) % 1.0;
@@ -520,12 +520,16 @@ pub(crate) fn draw_post(canvas: &mut Canvas, wide: f64, age: f64) {
 
 /// Её окна ещё раз, для слоя, который темнота не гасит. Чем темнее вокруг (`dark`, 0..=1), тем заметнее свет от них на стене.
 pub(crate) fn draw_post_windows(canvas: &mut Canvas, wide: f64, dark: f64) {
-    let pen = &mut Pen(canvas);
     for window in windows((0.0, -POST_TALL, wide, POST_TALL)) {
-        pen.rect(grow(window, 8.0), HALO.alpha(0.1 * dark));
-        pen.rect(grow(window, 4.0), HALO.alpha(0.22 * dark));
-        pane(pen, window, WARM);
+        lit_window(&mut Pen(canvas), window, dark);
     }
+}
+
+/// Одно такое окно.
+pub(crate) fn lit_window(pen: &mut Pen, window: Area, dark: f64) {
+    pen.rect(grow(window, 8.0), HALO.alpha(0.1 * dark));
+    pen.rect(grow(window, 4.0), HALO.alpha(0.22 * dark));
+    pane(pen, window, WARM);
 }
 
 /// Кирпичная стена мастерской: окно, под ним полка с молотком и ключом.
