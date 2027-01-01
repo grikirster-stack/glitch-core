@@ -10,6 +10,11 @@ impl GameWorld {
     /// Запись мира, который сломался. Ломается обычно то, что мир держит только на ходу: гул вентиляций, дороги теней, новости
     /// шага. В записи этого нет, и мир из неё поднимается целым.
     pub fn salvage(&mut self) -> LegacySave {
+        // Вещи под курсором в записи тоже нет: она ложится в рюкзак, а полон он — на землю.
+        self.each_cat(|world| {
+            world.close_bag();
+            world.leave_room();
+        });
         self.share_turn();
         LegacySave { data: self.save() }
     }
@@ -43,6 +48,7 @@ impl GameWorld {
 
     /// Свой мир из его же записи: хозяин играет в нём сам, а друзья, если он их позвал, остаются на своих местах.
     pub fn mended_at_home(&mut self, host: Player) -> Result<Self, Error> {
+        self.as_cat(0, Self::wake_home);
         let mut home = Self::open(self.salvage(), host)?;
         if self.is_open_to_friends() {
             home.open_to_friends(self.talk.mode);
