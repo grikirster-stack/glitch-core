@@ -162,6 +162,7 @@ impl GameWorld {
                 }
             });
         }
+        self.each_cat(|world| world.hero.quiet = world.hero.quiet.saturating_sub(1));
         // Итог хозяйства считают сразу за ярмаркой: двор входит в неё на том же рассвете. Говорят о нём последним.
         self.close_fair_shift(is_met);
         let mut farms = Vec::new();

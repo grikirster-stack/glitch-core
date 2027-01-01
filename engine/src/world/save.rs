@@ -330,6 +330,10 @@ impl Packed<'_> {
         file.set("fatigue", hero.fatigue);
         file.set("bird", hero.bird);
         file.set("feather_fall", hero.floats);
+        file.set_or_drop(
+            "quiet",
+            Some(hero.quiet).filter(|&nights| nights > 0).map(i64::from),
+        );
         potion::save(&hero.shape, &mut file);
         file.set("life_day", life_day);
         fountain_days.save(&mut file);

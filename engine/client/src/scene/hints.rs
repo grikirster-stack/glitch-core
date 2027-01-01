@@ -33,6 +33,19 @@ pub(super) struct Way {
     felt: Option<Warmth>,
 }
 
+/// Первые ночи новенького в давнем мире сервера: пока тени и ниндзя его не замечают.
+const NEWCOMER: &str = "Ты тут новенький: этой ночью тени и ниндзя тебя не заметят. Гуляй и строй!";
+const SETTLED: &str = "Ты тут уже свой: теперь тени и ниндзя тебя замечают. Ночью держись у света.";
+
+/// Что новенькому уже сказали о его тихих ночах.
+#[derive(Default)]
+pub(super) struct FirstNights {
+    /// Сколько рассветов его не замечали на прошлом шаге.
+    left: u8,
+    /// Об этой ночи уже сказано.
+    told: bool,
+}
+
 /// Где лучи уже обрывались. О новом обрыве говорим, о прежнем молчим: мигалка рвёт луч раз за разом.
 #[derive(Default)]
 pub(super) struct Cuts {
@@ -67,6 +80,19 @@ impl Scene {
         }
         for words in news {
             self.say(&words);
+        }
+    }
+
+    /// Новенькому в сумерках говорят, что бояться нечего, а когда тихие ночи кончились — что теперь пора беречься.
+    pub(super) fn hear_first_nights(&mut self) {
+        let (clock, quiet) = (&self.world.clock, self.world.hero.quiet);
+        let is_dark = clock.is_dusk() || clock.is_night();
+        let was_told = std::mem::replace(&mut self.nights.told, is_dark);
+        let before = std::mem::replace(&mut self.nights.left, quiet);
+        if quiet > 0 && is_dark && !was_told {
+            self.say(NEWCOMER);
+        } else if quiet == 0 && before > 0 {
+            self.say(SETTLED);
         }
     }
 

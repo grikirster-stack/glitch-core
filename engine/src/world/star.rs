@@ -5,7 +5,7 @@ use super::{ninja::touches, GameWorld, Input, Ninja, Omen, STEP};
 use crate::{
     body::{cell_of, Ray},
     catalog::{balance::*, Item},
-    hero::{Hurt, SIZE},
+    hero::{Hero, Hurt, SIZE},
     inventory::Stack,
     math::Vec2,
     paws::REACH,
@@ -213,8 +213,10 @@ impl Star {
     fn hits_hero(&self, world: &mut GameWorld) -> bool {
         let at = self.position;
         let mut cats = world.cats();
-        let hit = cats
-            .position(|hero| hero.is_outside() && touches((hero.position, hero.size()), 2.0, at));
+        // Новенького ниндзя не замечают. Летели в другого — мимо него и пролетят.
+        let fits = |hero: &Hero| hero.is_outside() && hero.quiet == 0;
+        let hit =
+            cats.position(|hero| fits(hero) && touches((hero.position, hero.size()), 2.0, at));
         drop(cats);
         let push = self.velocity.normalized() * SHURIKEN_KNOCK;
         if let Some(who) = hit {

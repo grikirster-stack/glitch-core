@@ -133,9 +133,11 @@ impl Hero {
         self.is_bird() || self.shape.body.is_some()
     }
 
-    /// Мышку не замечают ни тени, ни ниндзя.
+    /// Мышку и новенького не замечают ни тени, ни ниндзя.
     pub fn is_unseen(&self) -> bool {
-        self.is(Form::Mouse) && self.shape.left > 0. || self.shape.head == Some(Form::Mouse)
+        let is_mouse =
+            self.is(Form::Mouse) && self.shape.left > 0. || self.shape.head == Some(Form::Mouse);
+        is_mouse || self.quiet > 0
     }
 
     /// Попадётся ли на глаза тени или ниндзя.
