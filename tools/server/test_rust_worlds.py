@@ -131,6 +131,26 @@ class UpdateTests(unittest.TestCase):
             self.assertIn("Обновление не нужно", said[0])
             self.assertFalse(rolled)
 
+    def test_old_builds_and_copies_do_not_fill_the_disk(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            builds = [f"v0.94.{number}" for number in range(3, 14)]
+            copies = [f"v0.94.{number}-20270101T{number:06}Z-abc" for number in range(3, 48)]
+            # Чужое и недокачанное не трогаем.
+            others = ["backups/constellation-20270101T094405Z", "releases/.download-abc", "releases/vchera"]
+            for name in [f"releases/{build}" for build in builds] + [f"backups/{copy}" for copy in copies] + others:
+                (root / name).mkdir(parents=True)
+                (root / name / "файл").write_text("мир")
+            busy = root / "releases" / "v0.94.3"
+            with patch.object(rust_worlds.Path, "resolve", lambda self, strict=False: busy), patch("builtins.print"):
+                rust_worlds.tidy(root)
+                rust_worlds.tidy(root)
+            left = {path.relative_to(root).as_posix() for path in [*root.glob("releases/*"), *root.glob("backups/*")]}
+            # Работает самая старая: её вернули, и она остаётся.
+            kept = ["v0.94.3", "v0.94.10", "v0.94.11", "v0.94.12", "v0.94.13"]
+            expected = {f"releases/{build}" for build in kept} | {f"backups/{copy}" for copy in copies[-40:]}
+            self.assertEqual(left, expected | set(others))
+
     def test_no_network_is_one_line_and_a_wrong_channel_is_an_error(self):
         said, rolled = self.update(urllib.error.URLError(OSError("нет сети")))
         self.assertEqual((len(said), rolled), (1, False))
