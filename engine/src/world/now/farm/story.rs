@@ -571,7 +571,7 @@ impl GameWorld {
                 && !is_in_yard(cell.x)
                 && !self.is_shaded(cell)
                 && !self.is_by_aerial(cell)
-                && !self.is_by_post(cell)
+                && !self.is_by_lodge(cell)
                 && !self.is_by_door(cell, PORCH)
         };
         let has_row = || {

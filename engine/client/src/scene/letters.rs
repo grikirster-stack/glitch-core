@@ -456,7 +456,7 @@ pub(super) mod tests {
         let mut world = GameWorld::new(31337, Biome::Snow, player);
         world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
         world.step();
-        let stove = world.post.site.expect("почта стоит").stove();
+        let stove = world.lodge.site.expect("почта стоит").hearth();
         world.hero.teleport(stove.offset(-40., -1.));
         trip.app.start_world(world, None);
         trip.live(0.7);
@@ -468,7 +468,7 @@ pub(super) mod tests {
             sketch.list.swap_remove(0)
         };
         let envelope = first(&|sketch| scene.draw_letters(sketch, frame));
-        let bubble = first(&|sketch| scene.draw_post_speech(sketch, frame));
+        let bubble = first(&|sketch| scene.draw_lodge_speech(sketch, frame));
         let place = |draw: Draw| scene.sketch.list.iter().position(|it| *it == draw);
         let [envelope, bubble] = [envelope, bubble].map(|draw| place(draw).unwrap());
         assert!(envelope < bubble, "{envelope} и {bubble}");

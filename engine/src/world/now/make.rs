@@ -267,11 +267,18 @@ impl GameWorld {
         near.min_by_key(|&(_, steps)| steps).map(|(i, _)| i)
     }
 
-    /// Дерево, с которого падают брёвна. Яблоню двора карточка рубить не зовёт: ею угощают
-    /// Пушка. Сам котик может и срубить.
+    /// Дерево, с которого падают брёвна. Яблоню двора карточка рубить не зовёт: ею угощают Пушка. А дерево у самого крыльца
+    /// друзей — только когда других нет. Сам котик может срубить любое.
     pub(super) fn near_tree(&self) -> Option<usize> {
         let own = self.yard_apple;
-        self.near_plant(|i, plant| plant.kind.is_tree() && !plant.anchor && Some(i) != own)
+        let falls =
+            |i: usize, plant: &Plant| plant.kind.is_tree() && !plant.anchor && Some(i) != own;
+        let is_apart = |plant: &Plant| {
+            let (x, y) = plant.stands();
+            !self.is_by_lodge(Cell { x, y })
+        };
+        let apart = self.near_plant(|i, plant| falls(i, plant) && is_apart(plant));
+        apart.or_else(|| self.near_plant(falls))
     }
 
     /// Деревья, которые дадут брёвна, когда подрастут, и те, что уже выросли.

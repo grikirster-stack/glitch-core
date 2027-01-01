@@ -19,6 +19,7 @@ mod words;
 // Каталог и генерация мира.
 pub mod brew;
 pub mod catalog;
+pub mod lodge;
 pub mod lore;
 pub mod terrain;
 pub mod worldgen;
@@ -107,7 +108,6 @@ pub mod shadow;
 pub mod shout;
 pub mod skis;
 pub mod sky;
-pub mod snow_post;
 pub mod space;
 pub mod sparks;
 pub mod splash;

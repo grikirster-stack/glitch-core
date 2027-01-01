@@ -54,6 +54,7 @@ mod kitchen;
 mod kitten;
 mod knock;
 mod lift;
+mod lodge;
 mod mates;
 mod memo;
 mod mission;
@@ -90,7 +91,6 @@ mod screen;
 mod shops;
 mod ski;
 mod snapshot;
-mod snow_post;
 mod spell;
 mod splash;
 mod star;
@@ -173,6 +173,7 @@ pub use kitchen::{
 pub use kitten::{Kitten, Trouble};
 pub use knock::{Knock, Stage as KnockStage, Wisp};
 pub use lift::Lift;
+pub use lodge::Lodge;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{
@@ -205,7 +206,6 @@ pub(crate) use screen::is_decent;
 pub use screen::{Display, ScreenOp, ScreenWall};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
-pub use snow_post::SnowPost;
 pub use spell::Spell;
 pub use star::Star;
 pub use statue::{Statue, StatueReply};
@@ -567,8 +567,8 @@ pub struct GameWorld {
     pub knock: Knock,
     /// Радисты с антенной: они тоже услышали стук.
     pub aerial: Aerial,
-    /// Почта Снега: Ива и Тиша у печки.
-    pub post: SnowPost,
+    /// Домик у лагеря и его хозяева. В Снегу это почта Ивы и Тиши.
+    pub lodge: Lodge,
     /// Звёзды, которые стучат: с кем уже подружились и чьё имя придумывают.
     pub afar: Afar,
     /// Котёнок, который живёт здесь, если этот мир — звезда.
@@ -977,7 +977,7 @@ impl GameWorld {
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
         world.aerial = Aerial::read(&game);
-        world.post = SnowPost::read(&game);
+        world.lodge = Lodge::read(&game);
         world.afar = Afar::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
@@ -1224,7 +1224,7 @@ impl GameWorld {
             cheered: 0,
             knock: Knock::default(),
             aerial: Aerial::default(),
-            post: SnowPost::default(),
+            lodge: Lodge::default(),
             afar: Afar::default(),
             pal: None,
             cradle: None,
@@ -1693,7 +1693,7 @@ impl GameWorld {
         self.salute_hall();
         self.tend_knock();
         self.tend_aerial();
-        self.tend_post();
+        self.tend_lodge();
         self.tend_pal();
         self.tend_cradle();
         self.tend_visits();
