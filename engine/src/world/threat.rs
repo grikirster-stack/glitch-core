@@ -419,13 +419,14 @@ impl GameWorld {
             return vec![quarry(0)];
         }
         let outside = |&who: &usize| self.cat(who).is_outside();
-        let seats = (0..self.players()).filter(outside);
-        let heroes: Vec<_> = seats.map(quarry).collect();
-        if heroes.is_empty() {
-            vec![quarry(0)]
-        } else {
-            heroes
+        let mut seats: Vec<usize> = (0..self.players()).filter(outside).collect();
+        // За новенькими ночь не приходит, пока на улице есть кто-то ещё.
+        if seats.iter().any(|&who| self.is_local(who)) {
+            seats.retain(|&who| self.is_local(who));
+        } else if seats.is_empty() {
+            seats.push(0);
         }
+        seats.into_iter().map(quarry).collect()
     }
 
     /// Спросить директора и показать ему, где тени могут выйти.
@@ -468,8 +469,12 @@ impl GameWorld {
                     phantom.go_easy(EASY);
                 }
                 if let Some(seconds) = seek {
-                    let near = self.cat_near(at, Hero::is_outside);
-                    phantom.call(seconds, self.cat(near.unwrap_or(0)).position, true);
+                    // Новенького ночь не ищет: тень идёт к другому котику, а без других бродит сама по себе.
+                    let near = self.cat_near(at, |hero| hero.is_outside() && hero.quiet == 0);
+                    let any = || (0..self.players()).find(|&who| self.is_local(who));
+                    if let Some(who) = near.or_else(any) {
+                        phantom.call(seconds, self.cat(who).position, true);
+                    }
                 }
                 if dark || self.rainbow.hold.is_some() {
                     phantom.gap = phantom.touch_gap(self);
@@ -523,7 +528,7 @@ impl GameWorld {
             day: self.clock.day as i32,
             signal_sent: self.rainbow.sent,
             relay: self.rainbow.hold.is_some(),
-            players: self.players() as i32,
+            players: self.locals() as i32,
             burning: burning.count() as i32,
             // В игре маяки ночь не утяжеляют: у них нет `lit()`, которого ждёт `Threat`.
             lit_pharos: 0,

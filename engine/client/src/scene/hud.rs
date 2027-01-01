@@ -1023,9 +1023,10 @@ impl Scene {
     fn draw_day(&self, canvas: &mut Canvas) {
         let clock = &self.world.clock;
         let game = !clock.pace.is_workshop();
-        // Где бояться некого, ночь — просто темнота.
+        // Где бояться некого, ночь — просто темнота. Новенького не замечают: час до ночи ему считают, а пугать нечем.
         let is_scary = !self.world.is_night_calm();
-        let (night, dusk) = (clock.is_night() && is_scary, clock.is_dusk() && is_scary);
+        let dusk = clock.is_dusk() && is_scary;
+        let night = clock.is_night() && is_scary && self.world.hero.quiet == 0;
         let words = self.day_label();
         if !game && !self.has_window() {
             self.draw_workshop_clock(canvas);

@@ -374,6 +374,7 @@ fn read_hero(saved: &Variant, spawn: Vec2, traits: &Traits) -> Hero {
     hero.pulse = saved.float("emp_cd", 0.0);
     hero.noise = saved.float("noise", 0.0);
     hero.fatigue = saved.float("fatigue", 0.0).clamp(0.0, FATIGUE_MAX);
+    hero.quiet = saved.int("quiet", 0).clamp(0, 3) as u8;
     // Записался птичкой или на пёрышке — так и загрузился: иначе в небе он начал бы падать.
     let bird = saved.float("bird", 0.0);
     if bird > 0.0 {

@@ -361,9 +361,10 @@ pub(crate) struct Scene {
     /// Сколько секунд ещё ждём, не зашипит ли лава от вылитого ведра, и говорили ли уже, что это было.
     pours: f64,
     has_quenched: bool,
-    /// Что котику уже сказали о дороге в Мурград и об оборванных лучах.
+    /// Что котику уже сказали о дороге в Мурград, об оборванных лучах и о тихих ночах новенького.
     way: hints::Way,
     cuts: hints::Cuts,
+    nights: hints::FirstNights,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -606,6 +607,7 @@ impl Scene {
             has_quenched: false,
             way: Default::default(),
             cuts: Default::default(),
+            nights: Default::default(),
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -1475,6 +1477,7 @@ impl Scene {
             self.say_aloud(&words, None, Some(rank));
         }
         self.hear_way();
+        self.hear_first_nights();
         self.hear_cuts();
         self.hear_lift();
         self.hear_bucket();

@@ -14,6 +14,7 @@ use super::{
 };
 use crate::state::State;
 use crate::{
+    catalog::balance::QUIET_NIGHTS,
     chat::Mode,
     godot::{Dictionary, Variant},
     skills::Perks,
@@ -177,7 +178,10 @@ impl GameWorld {
                 self.entry = entry;
                 self.welcome = self.welcome_back();
             }
-            None => self.give_starter_items(),
+            None => {
+                self.give_starter_items();
+                self.hero.quiet = self.quiet_nights();
+            }
         }
         if self.is_workshop() {
             self.prepare_workshop();
@@ -187,6 +191,35 @@ impl GameWorld {
         }
         self.open_guest_purse();
         self.return_to_yard();
+    }
+
+    /// Сколько рассветов новенького не будут замечать. Первые две ночи тихие в любом мире, но мир сервера живёт давно, и к
+    /// тому, кто пришёл на тысячный день, в первую же ночь вышли бы двойник и отряд ниндзя. В первый день хватит и общих, а
+    /// где бояться некого, беречь не от кого.
+    fn quiet_nights(&self) -> u8 {
+        let is_usual = !self.is_workshop() && !self.is_story() && !self.is_beyond();
+        let is_scary = is_usual && !self.is_night_calm();
+        if !self.is_served() || self.clock.day < 2 || !is_scary {
+            return 0;
+        }
+        // Если ночь уже идёт, целой она не была бы.
+        QUIET_NIGHTS as u8 + u8::from(self.clock.is_night())
+    }
+
+    /// Новенький ли в этом мире котик с таким номером профиля: первые ночи его никто не тронет.
+    pub fn is_newcomer(&self, uid: i64) -> bool {
+        self.seat_of(uid).is_some_and(|who| !self.is_local(who))
+    }
+
+    /// Свой ли тут котик на этом месте: новенького ночь обходит стороной.
+    pub(super) fn is_local(&self, who: usize) -> bool {
+        self.cat(who).quiet == 0
+    }
+
+    /// Для скольких котиков эта ночь: новенькие её не тяжелят. Кроме них никого — она такая же, как для одного.
+    pub(super) fn locals(&self) -> usize {
+        let locals = (0..self.players()).filter(|&who| self.is_local(who));
+        locals.count().max(1)
     }
 
     /// Друг вышел. Его постройки стоят как стояли, а котик ждёт здесь со всеми вещами.

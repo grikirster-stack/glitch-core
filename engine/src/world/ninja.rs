@@ -495,12 +495,15 @@ impl GameWorld {
     /// Отряд встаёт на землю за краем экрана, случай у него свой (`Game.spawn_ninja_squad`).
     pub fn send_squad(&mut self, seed: i64) {
         let mut rng = Rng::new(seed);
-        // Чьё-то место ждёт первого работника — отряд идёт к нему.
+        // Чьё-то место ждёт первого работника — отряд идёт к нему. Иначе — к тому, кто тут уже свой.
         let mut awake = self.awake();
-        let mates = awake.len() as i32 - 1;
         let waits = |&who: &usize| self.waits_first(self.uid_of(who));
+        let local = |&who: &usize| self.is_local(who);
+        let mates = awake.iter().copied().filter(local).count().max(1) as i32 - 1;
         if awake.iter().any(waits) {
             awake.retain(waits);
+        } else if awake.iter().any(local) {
+            awake.retain(local);
         }
         let hero = self.cat(pick(&mut rng, &awake)).position;
         let (roofs, open) = (Clan::of(self.land.biome).roofs, self.is_outside(hero));
