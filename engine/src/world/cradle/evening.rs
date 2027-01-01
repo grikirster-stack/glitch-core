@@ -59,6 +59,7 @@ impl Evening {
             is_dark,
             sun: f64::from(u8::from(is_dark)),
             count: file.int("evenings", 0).try_into().unwrap_or(0),
+            greeted: file.int("greeted", 0).try_into().unwrap_or(0),
             ..Self::default()
         }
     }
@@ -69,6 +70,9 @@ impl Evening {
         }
         if self.is_dark {
             file.set("dark", true);
+        }
+        if self.greeted != 0 {
+            file.set("greeted", i64::from(self.greeted));
         }
     }
 

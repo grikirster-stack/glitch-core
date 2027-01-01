@@ -450,6 +450,15 @@ impl Walk {
                 self.name_isle(cell(at))
             }
             "Построй другу дачу" => self.lay(card.paw.expect("блок"), cell(at)),
+            "Попроси цветок спеть на ночь" => {
+                self.come(at);
+                self.press(at);
+                self.live(14.);
+            }
+            "Загляни к соседу на огонёк" => {
+                self.come(at);
+                self.live(0.5);
+            }
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
                 let chest = self.world.buildings[chest].chest.as_mut().unwrap();
@@ -974,7 +983,7 @@ impl Walk {
     }
 
     /// Слетать туда, где растёт семечко. Карточка просит взять гостинцы, поздороваться с семёркой, дать имена местам, у
-    /// которых их нет, и построить дачи друзьям со звёзд, а потом молчит: котик сам решает, что строить.
+    /// которых их нет, построить дачи друзьям со звёзд и встретить первый вечер, а потом молчит: котик сам решает, что строить.
     fn settle_new_world(&mut self) {
         assert_eq!(
             self.world.course(),
@@ -991,6 +1000,9 @@ impl Walk {
                 self.follow();
             }
         }
+        // Друг нарадуется новой даче — и цветок зовут спеть на ночь.
+        self.live(10.);
+        self.follow();
         let cradle = self.world.cradle.as_ref().unwrap();
         let places = cradle.places();
         assert!(
@@ -1004,6 +1016,12 @@ impl Walk {
         let homes = self.world.cradle.as_ref().unwrap().homes();
         assert_eq!(homes.len(), self.world.afar.count().min(ROUND), "дачи");
         assert!(homes.iter().all(|home| home.is_built), "{homes:?}");
+        let is_evening = self.steps.contains(&StoryStep::CradleEvening);
+        assert_eq!(
+            is_evening,
+            !homes.is_empty(),
+            "вечер приходит с первой дачей"
+        );
         // Во вселенной посадка случается, пока котика ещё несут, и здесь её не видно.
         let steps = [StoryStep::CradleName, StoryStep::CradleVisit];
         let steps = &steps[..2 - usize::from(self.world.is_universe)];
