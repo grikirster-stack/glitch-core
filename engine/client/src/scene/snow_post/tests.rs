@@ -11,7 +11,7 @@ use mur_glitch_core::{
     campaign::Chapter,
     canvas::Draw,
     catalog::{Rgba, Tile},
-    snow_post::{skit, Line, Skit},
+    snow_post::{skit, Line, Skit, MAIL},
     terrain::Biome,
     world::GameWorld,
 };
@@ -132,10 +132,58 @@ fn the_windows_are_warm_at_night() {
     assert!(bright(scene, night, 3.) < 100, "за досками окна не видно");
 }
 
+/// Над Ивой прыгает голубой конверт, и плашка зовёт взять письмо. Взяли — конверт стоит над тем, кому оно, вместо метки о
+/// задании, и E отдаёт письмо.
+#[test]
+fn a_blue_envelope_goes_from_iva_to_the_village() {
+    let mut trip = visit("post-mail", Device::Keys, "ru", Voice::Iva, 3);
+    let over_iva = |scene: &Scene| count(|sketch| scene.draw_mail(sketch, EVERYWHERE));
+    let over_cat = |scene: &Scene| count(|sketch| scene.draw_addressee(sketch, EVERYWHERE));
+    assert_eq!(over_iva(trip.scene()), 0, "сперва встреча");
+    let waits = |scene: &Scene| scene.world.post_has_mail() && scene.world.post.line().is_none();
+    for _ in 0..120 {
+        if waits(trip.scene()) {
+            break;
+        }
+        trip.live(0.5);
+    }
+    let scene = trip.scene();
+    assert!(over_iva(scene) > 0 && over_cat(scene) == 0);
+    assert_eq!(
+        scene.plate_words().unwrap().0,
+        ["Ива и Тиша. E - взять письмо"]
+    );
+    trip.press(Action::Use);
+    trip.live(0.1);
+    assert_eq!(over_iva(trip.scene()), 0, "облачку конверт не мешает");
+    for _ in 0..40 {
+        if trip.scene().world.mail_to().is_some() {
+            break;
+        }
+        trip.live(0.5);
+    }
+    let scene = trip.scene();
+    let to = scene.world.mail_to().expect("письмо взяли");
+    assert!(over_iva(scene) == 0 && over_cat(scene) > 0);
+    let at = scene.world.villagers[to].body.at;
+    scene.world.hero.teleport(at.offset(12., -1.));
+    trip.live(0.1);
+    let scene = trip.scene();
+    let plate = scene.plate_words().unwrap().0.join(" ");
+    assert_eq!(plate, "Бабушка Мурлыка. E - отдать письмо");
+    trip.press(Action::Use);
+    trip.live(0.2);
+    let scene = trip.scene();
+    assert!(scene.world.mail_to().is_none() && over_cat(scene) == 0);
+    let speech = scene.world.villagers[to].body.speech.as_ref().unwrap();
+    assert_eq!(speech.text, MAIL[0].words);
+}
+
 /// Каждая реплика переведена, и ни в одном переводе не осталось русских букв.
 #[test]
 fn every_line_speaks_every_language() {
     let words = Skit::all().flat_map(skit).map(|line| line.words);
+    let words = words.chain(MAIL.iter().map(|mail| mail.words));
     for key in words.chain([NAMES, IVA_NAME, TISHA_NAME]) {
         for code in LANGUAGES {
             let shown = Lang::from_code(code).text(key);

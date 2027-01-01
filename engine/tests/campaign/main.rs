@@ -440,9 +440,9 @@ fn the_card_shows_what_the_deed_is_about() {
                 mission.stage = stage;
                 mission.found = episode.tasks[..i].iter().map(|task| task[0]).collect();
                 let card = flight.world.now(true).expect("глава ведёт");
-                let is_lamp = !card.letter && card.icon == Item::LAMP;
+                let is_lamp = card.letter.is_none() && card.icon == Item::LAMP;
                 assert!(!is_lamp || task[0] == Station::Ryzh, "{task:?}");
-                seen.insert((card.letter, card.icon.0));
+                seen.insert((card.letter.is_some(), card.icon.0));
             }
         }
         assert!(seen.len() >= 4, "{chapter:?}: {seen:?}");

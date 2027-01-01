@@ -1,6 +1,6 @@
 //! Рисунок почты: дом — фон за клетками мира, а печка, труба и котики стоят перед ним.
 
-use super::{look, Act, Site, Voice, WIDE};
+use super::{look, mail::draw_board, Act, Site, Voice, WIDE};
 use crate::{
     campaign::{props, scenery},
     canvas::{Canvas, Rect},
@@ -39,6 +39,8 @@ pub struct Show {
     pub is_out: bool,
     /// Сколько секунд назад Тиша ударил ложкой по трубе.
     pub rings: Option<f64>,
+    /// Сколько марок висит на дощечке.
+    pub stamps: u8,
     /// «Меньше глитча»: ничего не мелькает и не скачет.
     pub calm: bool,
 }
@@ -53,6 +55,7 @@ impl Show {
                 canvas.rect(pile, PILE);
             }
             scenery::draw_post(canvas, f64::from(WIDE) * C, self.drift());
+            draw_board(canvas, self.stamps.into());
         });
     }
 
@@ -189,6 +192,7 @@ mod tests {
             guest: None,
             is_out: true,
             rings: None,
+            stamps: 6,
             calm: false,
         }
     }

@@ -16,7 +16,6 @@ use mur_glitch_core::{
     body::cell_of,
     canvas::{self, Rect},
     catalog::Item,
-    letters,
     math::Vec2,
     world::{Card, Command, Help, Slot, WORKSHOP_DONE},
 };
@@ -583,7 +582,7 @@ impl Scene {
     /// Есть ли у дела своя картинка: вещь или конверт.
     fn has_picture(&self) -> bool {
         let card = self.now.card.as_ref();
-        card.is_some_and(|card| card.letter || card.icon != Item::NONE)
+        card.is_some_and(|card| card.letter.is_some() || card.icon != Item::NONE)
     }
 
     /// Она сама, левым верхним углом сюда. `false` — картинки нет.
@@ -591,10 +590,10 @@ impl Scene {
         let Some(card) = self.now.card.as_ref().filter(|_| self.has_picture()) else {
             return false;
         };
-        if card.letter {
+        if let Some(envelope) = card.letter {
             let mut sketch = canvas::Canvas::default();
             sketch.move_to(Vec2::new(x.into(), y.into()));
-            letters::icon(&mut sketch);
+            envelope.icon(&mut sketch);
             canvas.sketch(&sketch.list);
         } else {
             self.draw_icon(canvas, card.icon, (x, y), SIZE);
@@ -688,7 +687,7 @@ pub(super) mod tests {
             have: 3,
             need: 7,
             icon: Item::STORAGE,
-            letter: false,
+            letter: None,
             at,
             make: None,
             paw: None,
@@ -1382,11 +1381,15 @@ pub(super) mod tests {
             world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
             world.clock.time = 0.3;
             live(&mut scene, 0.3);
-            assert!(!scene.now.card.as_ref().is_some_and(|card| card.letter));
+            assert!(!scene
+                .now
+                .card
+                .as_ref()
+                .is_some_and(|card| card.letter.is_some()));
             scene.world.clock.seconds += 61.;
             live(&mut scene, 0.3);
             let card = scene.now.card.as_ref().unwrap();
-            assert!(card.letter && card.icon == Item::NONE);
+            assert!(card.letter.is_some() && card.icon == Item::NONE);
             assert_eq!(card.text, "Прочитай терминал");
             assert_eq!(scene.card_caption(card), "0/3 · Письмо из Снега");
 

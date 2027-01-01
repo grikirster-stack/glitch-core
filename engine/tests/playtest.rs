@@ -60,7 +60,7 @@ fn goal(text: &str, have: u32, need: u32) -> Card {
         have,
         need,
         icon: Item::NONE,
-        letter: false,
+        letter: None,
         at: None,
         make: None,
         paw: None,

@@ -269,7 +269,7 @@ impl Walk {
             let card = self.world.now(false);
             let is_ours = |card: &&Card| {
                 let title = card.title.as_str();
-                card.letter || TITLES.contains(&title) || self.seeks_stars && title == stars::TITLE
+                card.letter.is_some() || TITLES.contains(&title) || self.seeks_stars && title == stars::TITLE
             };
             let ours = card.as_ref().filter(is_ours);
             self.read_page(ours);

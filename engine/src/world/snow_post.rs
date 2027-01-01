@@ -7,11 +7,13 @@
 use super::{knock::Stage, GameWorld, Speech, STEP};
 use crate::{
     campaign::Chapter,
+    catalog::Item,
     godot::Variant,
+    inventory::Stack,
     knock::CALL,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     math::Vec2,
-    snow_post::{skit, Act, Line, Site, Skit, Voice, WALLS, WIDE},
+    snow_post::{skit, Act, Line, Site, Skit, Voice, MAIL, WALLS, WIDE},
     sound::Sound,
     state::State,
     terrain::{Biome, HEIGHT, WIDTH},
@@ -60,8 +62,16 @@ const MAP: i32 = 80;
 const MAP_STEP: usize = 6;
 const MAP_SIGHT: i32 = 8;
 
+/// Письмо взяли или отдали — столько секунд карточка ведёт к адресату, а потом обратно, за маркой. Дальше она о своём.
+const LEADS: f64 = 240.0;
+/// Почтальону Снега — салют, каждому котику столько ракет.
+const ROCKETS: u32 = 3;
+
 const NEWS: &str = "Да это же почта Снега! У печки греются Ива и Тиша. Подойди к ним!";
 const GIFT: &str = "Ива дала тебе карту: всё вокруг почты теперь видно!";
+const TAKEN: &str = "Письмо у тебя! Отдай его тому, над кем прыгает голубой конверт.";
+const GIVEN: &str = "Письмо доставлено! На почте тебя ждёт марка.";
+const POSTMAN: &str = "Ты теперь почтальон Снега! Ива дала тебе фейерверки: запусти их в небо.";
 
 /// Почта одного мира.
 #[derive(Clone, Debug, Default, State)]
@@ -87,6 +97,14 @@ pub struct SnowPost {
     told: u32,
     /// Сколько раз болтали просто так.
     chats: i64,
+    /// Сколько писем отнесли и сколько марок за них уже висит на дощечке.
+    brought: u8,
+    pub stamps: u8,
+    /// Письмо под номером `brought` взяли и ещё не отдали. И напомнили ли уже о нём.
+    is_carried: bool,
+    is_reminded: bool,
+    /// Сколько секунд карточка ещё ведёт по почтовым делам.
+    lead: f64,
     play: Option<Play>,
     /// Сколько секунд ещё помолчать, прежде чем начать самим.
     rest: f64,
@@ -130,10 +148,23 @@ impl SnowPost {
             x: x as i32,
             y: y as i32,
         };
+        let count = |key, most| number(key).clamp(0, most) as u8;
+        let brought = count("brought", MAIL.len() as i64);
+        let stamps = count("stamps", brought.into());
+        let is_carried = file.flag("carried", false) && usize::from(brought) < MAIL.len();
         Self {
             site: is_inside.then_some(Site { corner }),
             is_known: true,
             has_met: file.flag("met", false),
+            brought,
+            stamps,
+            is_carried,
+            // Вернулись в игру с письмом — карточка напомнит, чьё оно.
+            lead: if is_carried || brought > stamps {
+                LEADS
+            } else {
+                0.0
+            },
             day: number("day"),
             night: number("night"),
             year: number("year"),
@@ -156,6 +187,9 @@ impl SnowPost {
         file.set("year", self.year);
         file.set("told", i64::from(self.told));
         file.set("chats", self.chats);
+        file.set("brought", i64::from(self.brought));
+        file.set("stamps", i64::from(self.stamps));
+        file.set("carried", self.is_carried);
         game.set("snow_post", file);
     }
 
@@ -196,6 +230,7 @@ impl GameWorld {
         }
         let Some(site) = self.post.site else { return };
         self.post.time += STEP;
+        self.post.lead = (self.post.lead - STEP).max(0.0);
         self.answer_with_spoon(site);
         let Some((gap, who)) = self.post_guest(site).filter(|_| self.post.is_out) else {
             self.post.play = None;
@@ -320,9 +355,10 @@ impl GameWorld {
         let Some(play) = &mut self.post.play else {
             let is_quiet = !self.knock.is_ringing() && self.post.taps.is_empty();
             self.post.rest = (self.post.rest - STEP).max(0.0);
-            let is_time = self.post.day != self.clock.day || self.owes_hint();
+            let owes = self.owes_hint() || self.post.brought > self.post.stamps;
+            let is_time = self.post.day != self.clock.day || owes;
             if gap < MEETS && is_quiet && self.post.rest == 0.0 && is_time {
-                self.start_post_skit(site, who);
+                self.start_post_skit(site, who, false);
             }
             return;
         };
@@ -334,9 +370,10 @@ impl GameWorld {
         }
     }
 
-    fn start_post_skit(&mut self, site: Site, who: usize) {
+    /// `asked` — их спросили сами. Письмо дают только тогда: нести его или нет, решает котик.
+    fn start_post_skit(&mut self, site: Site, who: usize, asked: bool) {
         self.post.day = self.clock.day;
-        let skit = self.next_post_skit(who);
+        let skit = self.next_post_skit(who, asked);
         self.say_post_line(
             site,
             Play {
@@ -347,8 +384,8 @@ impl GameWorld {
         );
     }
 
-    /// Что сказать этому гостю: встреча, праздник, новости, ночной стук и болтовня.
-    fn next_post_skit(&mut self, who: usize) -> Skit {
+    /// Что сказать этому гостю: встреча, марка, письмо, праздник, новости, ночной стук и болтовня.
+    fn next_post_skit(&mut self, who: usize, asked: bool) -> Skit {
         let passed = [Chapter::Snow, Chapter::Mine];
         let [has_saved, has_dug] =
             self.as_cat(who, |world| passed.map(|chapter| world.has_passed(chapter)));
@@ -360,6 +397,15 @@ impl GameWorld {
             } else {
                 Skit::Hello
             };
+        }
+        if self.post.brought > self.post.stamps {
+            return Skit::Stamp(self.post.stamps);
+        }
+        if asked && self.post_has_mail() {
+            return Skit::Errand(self.post.brought);
+        }
+        if asked && self.post.is_carried && !replace(&mut self.post.is_reminded, true) {
+            return Skit::Waits;
         }
         if year > self.post.year {
             self.post.year = year;
@@ -426,10 +472,17 @@ impl GameWorld {
         if act == Act::Taps {
             self.take_spoon();
         }
-        let is_meeting = matches!(play.skit, Skit::Reunion | Skit::Hello);
-        if is_meeting && play.is_last() {
-            self.post.has_met = true;
-            self.unroll_map();
+        if !play.is_last() {
+            return;
+        }
+        match play.skit {
+            Skit::Reunion | Skit::Hello => {
+                self.post.has_met = true;
+                self.unroll_map();
+            }
+            Skit::Errand(_) => self.take_mail(site),
+            Skit::Stamp(_) => self.hang_stamp(site),
+            _ => {}
         }
     }
 
@@ -444,6 +497,87 @@ impl GameWorld {
             }
         });
         self.recite_all(GIFT);
+    }
+
+    // ------------------------------------------------------------------ ПИСЬМА
+
+    /// Есть ли у Ивы письмо, которое некому отнести: тогда над ней прыгает конверт. Ночью почту не носят, а в мире, где
+    /// жителя описал автор, письма к нему нет.
+    pub fn post_has_mail(&self) -> bool {
+        let SnowPost {
+            is_out,
+            has_met,
+            is_carried,
+            brought,
+            stamps,
+            ..
+        } = self.post;
+        let mail = MAIL.get(usize::from(brought));
+        let is_free = is_out && has_met && !is_carried && brought == stamps;
+        is_free
+            && !self.clock.is_night()
+            && !self.owes_hint()
+            && mail.is_some_and(|mail| self.lives_here(mail.to))
+    }
+
+    fn lives_here(&self, npc: usize) -> bool {
+        let villager = self.villagers.get(npc).filter(|it| !it.is_gone);
+        villager.is_some() && !self.tale.locals[npc].is_own
+    }
+
+    /// Кому письмо, которое сейчас несут: над этим жителем прыгает конверт.
+    pub fn mail_to(&self) -> Option<usize> {
+        let mail = MAIL.get(usize::from(self.post.brought));
+        let mail = mail.filter(|_| self.post.is_carried)?;
+        self.lives_here(mail.to).then_some(mail.to)
+    }
+
+    /// Куда по почтовым делам ведёт карточка: к жителю или, если его нет, к печке. `None` — никуда.
+    pub(super) fn mail_lead(&self) -> Option<(Option<usize>, Vec2)> {
+        let site = self.post.site.filter(|_| self.post.lead > 0.0)?;
+        if let Some(npc) = self.mail_to() {
+            let villager = &self.villagers[npc];
+            let at = if villager.receives() {
+                villager.home
+            } else {
+                villager.body.at
+            };
+            return Some((Some(npc), at));
+        }
+        let waits = self.post.brought > self.post.stamps;
+        waits.then(|| (None, site.seat(Voice::Iva)))
+    }
+
+    fn take_mail(&mut self, site: Site) {
+        (self.post.is_carried, self.post.is_reminded) = (true, false);
+        self.post.lead = LEADS;
+        self.hear_from(site.seat(Voice::Iva), Sound::Pickup, -6.0, 0.9..=1.0);
+        self.recite_all(TAKEN);
+    }
+
+    /// Житель, с которым заговорили, получает своё письмо и читает его вслух. `None` — письма для него нет.
+    pub(super) fn hand_letter(&mut self, npc: usize) -> Option<&'static str> {
+        self.mail_to().filter(|&to| to == npc)?;
+        let mail = &MAIL[usize::from(self.post.brought)];
+        self.post.brought += 1;
+        (self.post.is_carried, self.post.lead) = (false, LEADS);
+        self.pay_mail(self.post.brought.into());
+        self.hear(Sound::Coin, -6.0, 1.1);
+        self.recite_all(GIVEN);
+        Some(mail.words)
+    }
+
+    fn hang_stamp(&mut self, site: Site) {
+        self.post.stamps += 1;
+        self.post.lead = 0.0;
+        self.hear_from(site.seat(Voice::Tisha), Sound::Place, -6.0, 1.3);
+        if usize::from(self.post.stamps) == MAIL.len() {
+            self.hear_from(site.stove(), Sound::Fanfare, -6.0, 1.0);
+            self.each_cat(|world| {
+                world.hand_over(Stack::new(Item::FIREWORK, ROCKETS));
+            });
+            self.recite_all(POSTMAN);
+        }
     }
 
     // ------------------------------------------------------------------ ЛОЖКА
@@ -517,7 +651,7 @@ impl GameWorld {
             Some(_) => self.next_post_line(site),
             None => {
                 let who = self.seated();
-                self.start_post_skit(site, who);
+                self.start_post_skit(site, who, true);
             }
         }
     }
