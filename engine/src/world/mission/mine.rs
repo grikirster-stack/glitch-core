@@ -62,6 +62,8 @@ const DEEDS: [Station; 8] = [Hark, Drift, Rope, Cage, Depth, Torch, Rubble, Rise
 const SEARCH: f64 = 4.0;
 const NEAR: f64 = 6.5;
 const CALM: f64 = 11.0;
+/// Отстучали — и столько секунд снизу не зовут сами, а слушают.
+const LISTEN: f64 = 2.5;
 /// Издалека стук приходит тихо, но с той стороны, где стенка: звук и свет не дальше стольких точек от котика.
 const FAINT: f64 = 560.0;
 /// По стенке достают с такого расстояния: она большая. И на столько рядов над полом её середина.
@@ -402,7 +404,10 @@ impl GameWorld {
             vigil.hunt += STEP;
         }
         vigil.wait -= STEP;
-        if vigil.wait > 0.0 || is_ringing {
+        if is_ringing {
+            vigil.wait = vigil.wait.max(LISTEN);
+        }
+        if vigil.wait > 0.0 {
             return;
         }
         vigil.wait = match () {

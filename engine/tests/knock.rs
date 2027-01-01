@@ -180,7 +180,7 @@ impl Evening {
             purse: Purse::default(),
             book: Lands::default(),
             album: Lands::default(),
-            laurels: [0; 5],
+            laurels: Default::default(),
             sower: Sower {
                 nick: "Пушок".into(),
                 ..Sower::default()
@@ -778,6 +778,19 @@ fn everyone_in_the_village_has_a_guess_and_tells_it_once() {
     }
     let last = "Шесть котиков — шесть ответов. А кто же прав?";
     assert_eq!(evening.said.last().unwrap(), last);
+}
+
+/// Из шестой главы кампании котик принёс колокольчик фонарщика: первым вечером звенит он, а Уголёк помнит тёплую стенку.
+/// Дальше всё как у всех.
+#[test]
+fn the_bell_of_the_lamplighter_rings_for_the_cat_who_brought_it() {
+    let mut evening = Evening::new();
+    evening.world.laurels[Chapter::Mine as usize] = 1;
+    evening.live(3.);
+    assert!(evening.has("Колокольчик фонарщика зазвонил сам!"));
+    assert!(evening.talk(SCOUT).contains("тёплую стенку в Снегу"));
+    evening.next_evening();
+    assert!(evening.has("Снизу опять стучат"));
 }
 
 #[test]

@@ -224,7 +224,7 @@ fn friends_build_one_scheme_together() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Пушок".into(),
             ..Sower::default()

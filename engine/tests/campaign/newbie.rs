@@ -1,5 +1,5 @@
 //! Новичок проходит все шесть глав и слушается только карточки. За стрелкой он бежит: прыгает, когда упёрся или цель выше,
-//! и лезет по лиане. У станции решает её прибор, а зеркала, стену и горелки ставит и крутит лапами. Где он заблудится,
+//! не допрыгнул — пробует понизу, и лезет по лиане. У станции решает её прибор, а зеркала, стену и горелки ставит и крутит лапами. Где он заблудится,
 //! там заблудится и ребёнок, поэтому дорогу, которую он не нашёл, тест не прощает.
 use super::{solution, Flight, PLAYER};
 use mur_glitch_core::{
@@ -17,6 +17,8 @@ use mur_glitch_core::{
 /// Столько секунд он не подходит к метке ближе — дороги не нашёл. А мечется стрелка — столько на всю дорогу.
 const LOST: f64 = 12.;
 const LONG: f64 = 90.;
+/// Прыгает, а ближе не становится — через столько секунд секунду бежит понизу.
+const LEAPS: f64 = 3.;
 /// Столько дел хватает на главу.
 const DEEDS: usize = 400;
 /// Дела под открытым небом: котик у метки, хотя прибора там нет. А троих котиков доводят до неё самой.
@@ -142,10 +144,12 @@ impl Newbie {
         self.stop_at(at).is_some() || boards || digs || OPEN_AIR.into_iter().any(is_reached)
     }
 
-    /// Четверть секунды бежать к этой точке.
-    fn run(&mut self, at: Vec2, is_stuck: bool) {
+    /// Четверть секунды бежать к этой точке, до которой уже столько секунд не становится ближе.
+    fn run(&mut self, at: Vec2, stale: f64) {
+        let is_low = stale % (LEAPS + 1.) >= LEAPS;
         for tick in 0..15 {
-            let keys = self.keys(at, is_stuck && tick < 12);
+            let mut keys = self.keys(at, stale > 0.3 && tick < 12);
+            keys.jump &= !is_low;
             let input = Input {
                 keys,
                 ..Input::default()
@@ -202,7 +206,7 @@ impl Newbie {
                 (best, stale) = (away, 0.);
             }
             assert!(stale < LOST && whole < LONG, "заблудился: {}", card.text);
-            self.run(at, stale > 0.3);
+            self.run(at, stale);
             stale += 0.25;
             whole += 0.25;
         }
@@ -248,7 +252,7 @@ impl Newbie {
         self.flight.world.fulfil(Command::Grab(item));
         let side = if self.here().x() < at.x() { -34. } else { 34. };
         for _ in 0..2 {
-            self.run(at.offset(side, 0.), false);
+            self.run(at.offset(side, 0.), 0.);
         }
         let hands = Hands {
             at,
@@ -390,7 +394,7 @@ impl Newbie {
                 };
                 self.act(input, 0.25);
             }
-            Some(foe) if away(&foe) < 260. => self.run(foe, false),
+            Some(foe) if away(&foe) < 260. => self.run(foe, 0.),
             _ => self.wait(0.25),
         }
     }
@@ -430,7 +434,7 @@ impl Newbie {
             if self.flight.world.space().def(x, y).solid {
                 self.dig(at);
             } else {
-                self.run(at, false);
+                self.run(at, 0.);
             }
         } else if begins("Натяни трос") || begins("Повесь гондолу") {
             self.flight.world.fulfil(Command::Grab(card.paw.expect("вещь в лапе")));

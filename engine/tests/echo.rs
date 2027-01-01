@@ -503,7 +503,7 @@ fn friends_share_the_grove_and_everyone_tries_a_name_alone() {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
-        laurels: [0; 5],
+        laurels: Default::default(),
         sower: Sower {
             nick: "Том".into(),
             ..Sower::default()
