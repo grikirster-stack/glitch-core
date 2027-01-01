@@ -111,10 +111,11 @@ fn the_flower_sings_and_the_first_evening_comes() {
     assert!(trip.world.phantoms.is_empty() && trip.world.raid.target.is_none());
     assert!(trip.world.hero.hp >= 100.);
 
-    // Мир записали и открыли вечером — вечер и остался. А цветок споёт — и снова утро.
+    // Мир записали и открыли вечером — вечер и остался, а у соседа уже были. А цветок споёт — и снова утро.
     let mut trip = trip.reopened();
     trip.live(0.1);
     assert!(trip.is_dark() && trip.world.clock.is_night());
+    assert!(trip.card().is_none() && trip.speech().is_none());
     trip.ask_flower();
     assert!(trip.has(words::DAWN));
     trip.live(9.);
