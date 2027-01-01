@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import struct
 import subprocess
 import threading
 import time
@@ -497,6 +498,24 @@ def test(adb):
     time.sleep(1)
     castle = press(300, y=120)
     check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
+    # «Открытка» со страницы «Мир» журнала: снимок места уходит картинкой в окно «Поделиться», а после него она всё ещё открыта.
+    pad("journal")
+    press(487, y=21)
+    press(70, y=336)
+    press(320, y=335)
+    card = wait("SEND")
+    check(card.endswith(".png"), f"Открытка для друга названа иначе: {card}")
+    leave_to("окно «Поделиться» для открытки")
+    time.sleep(2)
+    (OUT / "share.png").write_bytes(adb("shell", "screencap", "-p", binary=True))
+    picture = adb("shell", f"run-as {PACKAGE} sh -c 'cat files/worlds/share/*.png'", binary=True)
+    (OUT / "card.png").write_bytes(picture)
+    size = struct.unpack(">II", picture[16:24])
+    check(picture.startswith(b"\x89PNG\r\n\x1a\n") and picture[-8:-4] == b"IEND" and size == (1290, 786),
+          f"Вместо открытки другу ушло не то: {len(picture)} байт, {size}")
+    offset = len(events())
+    start()
+    back()
     back()
     leave()
     check(worlds() == numbers(received), "Из меню не вернулись к принятому миру")
