@@ -15,6 +15,7 @@ use crate::{
     scheme::{Draft, Page, Scheme, PAGES},
     skills::{Perk, Skill},
     state::State,
+    theater::OwnTale,
     world::work::Deal,
     worldgen::Cell,
 };
@@ -141,6 +142,8 @@ pub enum Command {
     NewYear(i64),
     /// Показать ещё раз сказку этого хоровода: о ней просят у доски улик.
     ReplayTale(u16),
+    /// Показать сказку, которую сочинил этот котик.
+    TellTale(OwnTale),
 }
 
 impl Command {
@@ -269,6 +272,7 @@ impl GameWorld {
             Command::SingToPal(name) => Outcome::Is(self.sing_to_pal(name)),
             Command::NewYear(year) => Outcome::Is(self.call_new_year(year)),
             Command::ReplayTale(round) => Outcome::Is(self.replay_tale(round.into())),
+            Command::TellTale(tale) => Outcome::Is(self.tell_own(tale)),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

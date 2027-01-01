@@ -20,6 +20,7 @@ use crate::{
     passport::Passport,
     scheme::{self, Scheme},
     terrain::{Biome, Lands},
+    theater::OwnTale,
     world::FirstRuns,
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
@@ -135,6 +136,8 @@ pub struct Profile {
     pub grove_home: bool,
     /// Штампы миров на серверах и звёздочки за помощь их соседям.
     pub passport: Passport,
+    /// Своя сказка для театра: она одна на все миры, и на сервере её тоже можно рассказать.
+    pub tale: OwnTale,
 }
 
 impl Profile {
@@ -363,6 +366,7 @@ impl Profile {
                 .get("story", "grove")
                 .is_some_and(|grove| grove.flag("home", false)),
             passport: Passport::read(config),
+            tale: OwnTale::numbered(int("story", "tale").unwrap_or(0)),
         }
     }
 }

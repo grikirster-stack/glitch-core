@@ -1,14 +1,16 @@
 //! Окно доски улик: снимки из писем семёрки, красная нитка и версии Кира. Рисунок — в [`mur_glitch_core::aerial`], а
 //! когда вешают снимок, решает мир. Нажал на снимок — видно, что из письма узнали, а само письмо открывает журнал.
 //!
-//! За письмами идут дела по сказкам звёзд, их листают стрелками: у каждого друга — его строчка.
+//! За письмами идут дела по сказкам звёзд, их листают стрелками: у каждого друга — его строчка. А досмотрели первую
+//! сказку в театре — отсюда же сочиняют и свою ([`super::storybook`]).
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
     press,
     steer::nearest,
+    storybook::INVITE,
     Area, Scene,
 };
 use crate::{
@@ -61,6 +63,8 @@ struct Sheet {
     read: Area,
     guesses: Area,
     step: i32,
+    /// «Сочини свою» под делом звёзд.
+    own: Area,
 }
 
 /// Окно на весь экран телефона.
@@ -76,6 +80,7 @@ static THUMBS: Sheet = Sheet {
     read: Area(360, 159, 272, 32),
     guesses: Area(360, 198, 272, 154),
     step: 17,
+    own: Area(360, 316, 272, 36),
 };
 
 /// Окно под мышь.
@@ -91,6 +96,7 @@ static DESK: Sheet = Sheet {
     read: Area(414, 108, 164, 20),
     guesses: Area(414, 142, 164, 150),
     step: 14,
+    own: Area(414, 232, 164, 22),
 };
 
 /// Что нажимают в окне.
@@ -100,6 +106,8 @@ enum Spot {
     Read,
     /// Снимок со сцены: показать сказку ещё раз.
     Replay,
+    /// Сочинить свою.
+    Own,
     /// Прежнее дело и следующее.
     Turn(i32),
     Close,
@@ -207,6 +215,11 @@ impl Scene {
         self.world.diary.is_whole(land as u8)
     }
 
+    /// Зовёт ли эта страница сочинить свою сказку. На странице писем под снимком своя кнопка.
+    fn invites(&self, page: usize) -> bool {
+        page > 0 && self.world.has_storybook()
+    }
+
     fn clue_spots(&self, clues: &Clues) -> Vec<(Spot, Area)> {
         let (sheet, page) = (self.clue_sheet(), clues.page);
         let photos = (0..SHOTS).map(|i| (Spot::Photo(i), sheet.photo(page, i)));
@@ -217,6 +230,9 @@ impl Scene {
         let case = &self.world.aerial.case;
         let closed = page.checked_sub(1).filter(|&round| case.is_closed(round));
         spots.extend(closed.map(|round| (Spot::Replay, sheet.proof(round))));
+        if self.invites(page) {
+            spots.push((Spot::Own, sheet.own));
+        }
         if self.world.aerial.case.cases() > 1 {
             spots.extend([(Spot::Turn(-1), sheet.back), (Spot::Turn(1), sheet.next)]);
         }
@@ -240,6 +256,7 @@ impl Scene {
             Some(Spot::Photo(land)) => self.choose_clue(land),
             Some(Spot::Read) => self.read_clue(),
             Some(Spot::Replay) => self.replay_tale(),
+            Some(Spot::Own) => self.open_storybook(),
             Some(Spot::Turn(step)) => self.turn_case(step),
             Some(Spot::Close) => self.clues = None,
             None if is_outside => self.clues = None,
@@ -365,7 +382,14 @@ impl Scene {
         }
         self.draw_clue_note(canvas, clues);
         match round {
-            Some(round) => self.draw_tale(canvas, round),
+            Some(round) => {
+                self.draw_tale(canvas, round);
+                if self.invites(clues.page) {
+                    let paper = (title::CHOSEN, title::MINT);
+                    let words = self.lang.text(INVITE);
+                    self.draw_push(canvas, (sheet.own, sheet.big), words, paper, true);
+                }
+            }
             None => {
                 self.draw_read(canvas, chosen);
                 self.draw_guesses(canvas, chosen);
@@ -445,11 +469,12 @@ impl Scene {
         let question = self.tell(tale(round).title);
         let (size, rows) = text::settle(&question, big, (wide, 3 * line - 4));
         canvas.rows((x, y), size, &rows, TITLE);
-        let mut row = y + rows.len() as i32 * (7 * size + 4) + big;
+        let mut row = y + rows.len() as i32 * (7 * size + 4) + 2 * big;
+        // Сколько котят уже рассказали — в той же строке справа: под версией место кнопке.
         let count = format!("{}/{ROUND}", told.len());
-        canvas.label(x, row, big, &count, title::GOLD);
-        row += line + 4 * big;
-        canvas.say((x, row), big, wide, GUESS, TITLE);
+        let left = x + wide - text::width(&count, big);
+        canvas.label(left, row, big, &count, title::GOLD);
+        canvas.say((x, row), big, left - x - 4 * big, GUESS, TITLE);
         row += line;
         let StarCase { guess, answer, .. } = star_case(round);
         let is_wrong = self.world.aerial.case.is_closed(round);

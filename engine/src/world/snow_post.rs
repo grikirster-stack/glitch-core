@@ -4,7 +4,11 @@
 //! Клеток почта не занимает, как и антенна радистов: дом — фон, и строить перед ним можно. Застроили место у печки — Ива с
 //! Тишей греются внутри, пока его не освободят. На Godot её нет, и сверки с ним включают [`GameWorld::bell_only`].
 
-use super::{knock::Stage, GameWorld, Speech, STEP};
+use super::{
+    knock::Stage,
+    memo::{Memo, StoryStep},
+    GameWorld, Speech, STEP,
+};
 use crate::{
     body::cell_of,
     campaign::Chapter,
@@ -481,6 +485,7 @@ impl GameWorld {
             Skit::Reunion | Skit::Hello => {
                 self.post.has_met = true;
                 self.unroll_map();
+                self.jot_all(Memo::Story(StoryStep::PostMet));
             }
             Skit::Errand(_) => self.take_mail(site),
             Skit::Stamp(_) => self.hang_stamp(site),
@@ -555,6 +560,7 @@ impl GameWorld {
         self.post.lead = LEADS;
         self.hear_from(site.seat(Voice::Iva), Sound::Pickup, -6.0, 0.9..=1.0);
         self.recite_all(TAKEN);
+        self.jot_all(Memo::Story(StoryStep::LetterTaken));
     }
 
     /// Житель, с которым заговорили, получает своё письмо и читает его вслух. `None` — письма для него нет.
@@ -566,6 +572,7 @@ impl GameWorld {
         self.pay_mail(self.post.brought.into());
         self.hear(Sound::Coin, -6.0, 1.1);
         self.recite_all(GIVEN);
+        self.jot(Memo::Story(StoryStep::LetterGiven));
         Some(mail.words)
     }
 
@@ -579,6 +586,7 @@ impl GameWorld {
                 world.hand_over(Stack::new(Item::FIREWORK, ROCKETS));
             });
             self.recite_all(POSTMAN);
+            self.jot_all(Memo::Story(StoryStep::Postman));
         }
     }
 

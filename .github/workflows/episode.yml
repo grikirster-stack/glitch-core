@@ -426,7 +426,7 @@ jobs:
         if: always()
         with:
           name: mur-episode-screen
-          path: engine/target/android/episode.png
+          path: engine/target/android/*.png
           if-no-files-found: warn
 
   # Каждый сервер проверяем на его машине. Дома его чаще всего ставят на компьютер с Windows или на Raspberry Pi.
@@ -575,6 +575,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Файл канала меняет и our-worlds.yml. По очереди: иначе один затрёт то, что записал другой.
+    concurrency: rust-channel
     permissions:
       contents: write
     env:

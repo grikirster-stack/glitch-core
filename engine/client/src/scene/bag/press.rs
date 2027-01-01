@@ -64,6 +64,7 @@ impl Scene {
             () if self.clues.is_some() => on_stage(self.clues_under()),
             () if self.score.is_some() => on_stage(self.score_under()),
             () if self.postcard.is_some() => on_stage(self.postcard_under()),
+            () if self.storybook.is_some() => on_stage(self.storybook_under()),
             () if self.chant.is_some() => self.chant_under(),
             () if self.at_meeting() => self.meeting_under(),
             () if self.lookout.as_ref().is_some_and(|l| l.is_answering()) => self.answers_under(),

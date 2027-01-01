@@ -1,5 +1,10 @@
 {
 	"format": "glitch-servers/1",
-	"worlds": [],
+	"worlds": [
+		{"id": "murgrad", "addr": "woody-vie.tun.ply.gg:51164"},
+		{"id": "kosmosklon", "addr": "woody-departing.tun.ply.gg:29350"},
+		{"id": "rubber_forest", "addr": "lr-spinning.tun.ply.gg:59807"},
+		{"id": "clockwork_yard", "addr": "lr-embroidered.tun.ply.gg:59819"}
+	],
 	"about": "Наши миры, которые уже на сервере Rust: по этому списку в них зовёт страница «Наши миры». Переехал мир — впиши {\"id\": \"murgrad\", \"addr\": \"имя.tun.ply.gg:порт\"} и влей в main: игры узнают о нём сами, без нового выпуска. Миру, которого игра не знает, нужно ещё title. Порядок — docs/constellation.md, «Мир на сервере Rust»."
 }

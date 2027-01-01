@@ -117,6 +117,13 @@ pub enum StoryStep {
     CradleEvening,
     KittenReply,
     CradleTale,
+    /// Сказку, которую сочинил котик, показали в театре.
+    OwnTale,
+    /// На почте Снега познакомились с Ивой и Тишей, взяли письмо, отдали его, а за шестое стали почтальоном.
+    PostMet,
+    LetterTaken,
+    LetterGiven,
+    Postman,
 }
 
 /// Одно дело котика.

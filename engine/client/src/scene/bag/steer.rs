@@ -124,6 +124,9 @@ impl Scene {
         if self.postcard.is_some() {
             return self.steer_postcard(way);
         }
+        if self.storybook.is_some() {
+            return self.steer_storybook(way);
+        }
         if self.chant.is_some() {
             return self.steer_chant(way);
         }

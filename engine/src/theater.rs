@@ -7,10 +7,12 @@
 //! (docs/video_lenin_shorts.md, «Жил-был кот!»).
 
 mod art;
+mod own;
 mod plays;
 mod puppets;
 
 pub use art::{snapshot, Booth, SNAPSHOT};
+pub use own::OwnTale;
 
 use crate::{afar::ROUND, math::Vec2};
 
@@ -23,6 +25,15 @@ pub const SEATS: [f64; ROUND] = [-55.0, -43.0, -31.0, -19.0, -6.0, 8.0, 22.0];
 /// самого края сцены.
 pub const SEAT: f64 = -72.0;
 pub const INNER: f64 = -50.0;
+
+/// Чью сказку показывают.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Show {
+    /// Сказку звёзд этого хоровода.
+    Stars(usize),
+    /// Ту, что сочинил игрок.
+    Own(OwnTale),
+}
 
 /// Что сейчас на сцене.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -113,6 +124,16 @@ enum Puppet {
     Mouse,
     /// Фонарик с лучом.
     Torch,
+    /// Герой своей сказки и тот, кого он встретил. Начало координат — у них под лапками.
+    Hero,
+    Mate,
+    /// Пропажа, а в облачке мыслей — она же: о ней думают.
+    Lost,
+    Thought,
+    /// Записка с печатью.
+    Letter,
+    /// Большая звезда, которая чихает.
+    Spark,
 }
 
 /// Из чего дорожка.
@@ -282,12 +303,14 @@ impl Moves {
     }
 }
 
-/// Кто сейчас на сцене. Сказки идут по кругу так же, как их строчки: [`crate::afar::tales::tale`].
-fn scene(round: usize, act: Act) -> Scene {
-    let play = &plays::PLAYS[round % plays::PLAYS.len()];
-    match act {
-        Act::Closed | Act::Opens => &[],
-        Act::Line(line) => play.lines[line % ROUND],
-        Act::Picture => play.picture,
+/// Кто сейчас на сцене. Сказки звёзд идут по кругу так же, как их строчки: [`crate::afar::tales::tale`].
+fn scene(show: Show, act: Act) -> Scene {
+    let play = |round: usize| &plays::PLAYS[round % plays::PLAYS.len()];
+    match (show, act) {
+        (_, Act::Closed | Act::Opens) => &[],
+        (Show::Stars(round), Act::Line(line)) => play(round).lines[line % ROUND],
+        (Show::Stars(round), Act::Picture) => play(round).picture,
+        (Show::Own(tale), Act::Line(line)) => tale.scene(line),
+        (Show::Own(_), Act::Picture) => own::BOW,
     }
 }

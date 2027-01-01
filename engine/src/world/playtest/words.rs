@@ -106,6 +106,11 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::CradleEvening => "увидел первый вечер нового мира",
         StoryStep::KittenReply => "постучал котёнку из дома, и тот отозвался",
         StoryStep::CradleTale => "попросил в новом мире сказку на ночь",
+        StoryStep::OwnTale => "рассказал в театре сказку, которую сочинил",
+        StoryStep::PostMet => "познакомился с Ивой и Тишей на почте Снега",
+        StoryStep::LetterTaken => "взял у Ивы письмо",
+        StoryStep::LetterGiven => "отнёс письмо",
+        StoryStep::Postman => "разнёс все письма и стал почтальоном Снега",
     }
 }
 
