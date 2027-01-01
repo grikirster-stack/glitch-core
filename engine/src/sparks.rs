@@ -416,8 +416,8 @@ impl Sparks {
     }
 
     /// Замечает, что случилось в мире на прошедшем шаге, и проживает этот шаг. `view` — кадр в
-    /// точках мира.
-    pub fn step(&mut self, world: &GameWorld, view: Rect) {
+    /// точках мира, `known` — что из сделанного лапами на экране уже было.
+    pub fn step(&mut self, world: &GameWorld, view: Rect, known: &[paws::Event]) {
         for omen in &world.omens {
             self.heed(world, omen);
         }
@@ -438,12 +438,9 @@ impl Sparks {
                 Vec2::new(0., -30.),
             );
         }
-        for event in &world.paws.events {
-            if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event
-            {
-                let (x, y) = cell;
-                self.chip(Cell { x, y }, world.catalog.tile(tile).color);
-            }
+        let events = world.paws.events.iter();
+        for event in events.filter(|event| !known.contains(event)) {
+            self.dig(world, event);
         }
         for event in &world.drops.events {
             if let drops::Event::Crumbled(at) = *event {
@@ -473,6 +470,14 @@ impl Sparks {
         let color = kind.item().map(|item| world.catalog.item(item).color);
         for _ in 0..WRECK {
             self.chip(cell, color.unwrap_or(SCRAP));
+        }
+    }
+
+    /// Крошка от клетки, которую копают или раскопали.
+    pub fn dig(&mut self, world: &GameWorld, event: &paws::Event) {
+        if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event {
+            let (x, y) = cell;
+            self.chip(Cell { x, y }, world.catalog.tile(tile).color);
         }
     }
 

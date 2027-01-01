@@ -1,7 +1,7 @@
 //! Игра вместе, какой её видит клиент: всё равно, хозяин он или гость.
 
 use crate::{Host, Traffic, Visit};
-use mur_glitch_core::world::{Command, GameWorld, Input, Turn};
+use mur_glitch_core::world::{Command, GameWorld, Input, Pending, Turn};
 
 /// Что делать с миром дальше.
 #[derive(Debug)]
@@ -43,7 +43,7 @@ impl Link {
     }
 
     /// Свой ввод, до которого мир ещё не дошёл: по нему своего котика показывают впереди.
-    pub fn ahead(&self) -> impl Iterator<Item = &Input> {
+    pub fn ahead(&self) -> impl Iterator<Item = &Pending> {
         match self {
             Self::Host(_) => None,
             Self::Visit(visit) => Some(visit.ahead()),

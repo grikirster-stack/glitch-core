@@ -275,11 +275,15 @@ impl Scene {
         } else if !phone {
             let area @ Area(x, y, ..) = plan.chest(0);
             let color = blend(PAPER, CHEST, 180);
-            over(canvas, area, self.lang.text("Сундук не открыт"), color);
-            let hint = "Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся \
-                        здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
-            let hint = self.tell(hint);
-            canvas.rows((x, y + 6), plan.big, &wrap(&hint, 36), DIM);
+            if window.waits {
+                over(canvas, area, self.lang.text("Открываем сундук…"), color);
+            } else {
+                over(canvas, area, self.lang.text("Сундук не открыт"), color);
+                let hint = "Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся \
+                            здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
+                let hint = self.tell(hint);
+                canvas.rows((x, y + 6), plan.big, &wrap(&hint, 36), DIM);
+            }
         }
         let boxed = self.opened_box().is_some();
         if boxed {

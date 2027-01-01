@@ -52,7 +52,7 @@ fn steam_goes_until_the_shadow_comes_out() {
     let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
     let mut sparks = Sparks::new(1);
     world.beckon(SPOT, Shadow::Echo);
-    sparks.step(&world, VIEW);
+    sparks.step(&world, VIEW, &[]);
     let puffs = |sparks: &Sparks| drawn(sparks, &world).len();
     assert_eq!(puffs(&sparks), 1);
     wait(&mut sparks, 1.5);
@@ -77,7 +77,7 @@ fn dusk_smokes_only_the_open_vents_in_view() {
     let mut puffs = |time: f64| {
         world.clock.time = time;
         for _ in 0..(1.0 / STEP) as usize {
-            sparks.step(&world, VIEW);
+            sparks.step(&world, VIEW, &[]);
         }
         let smoke = |draw: &&Draw| matches!(draw, Draw::Circle { .. });
         drawn(&sparks, &world).iter().filter(smoke).count()
@@ -112,7 +112,7 @@ fn crumbs_have_the_colour_of_what_was_broken() {
     };
     while world.cells.tile(SPOT.x + 1, SPOT.y + 1) != Tile::AIR.0 {
         world.play(dig);
-        sparks.step(&world, VIEW);
+        sparks.step(&world, VIEW, &[]);
     }
     let sand = world.catalog.tile(Tile::SAND).color;
     let list = crumbs(&drawn(&sparks, &world));
@@ -124,7 +124,7 @@ fn crumbs_have_the_colour_of_what_was_broken() {
     world.build(Machine::Mirror, SPOT).unwrap();
     let mirror = world.building_at(SPOT).unwrap();
     world.damage(mirror, 1000.0, 1.0);
-    sparks.step(&world, VIEW);
+    sparks.step(&world, VIEW, &[]);
     let item = Machine::Mirror.item().unwrap();
     let list = crumbs(&drawn(&sparks, &world));
     assert_eq!(list, [world.catalog.item(item).color; 16]);

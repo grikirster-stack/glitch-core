@@ -171,6 +171,49 @@ impl Cells {
         }
     }
 
+    /// Черновик тех же клеток. Менять его можно как угодно, а сам он не живёт: вода и лава в нём стоят.
+    pub(crate) fn draft(&self) -> Self {
+        Self {
+            tiles: self.tiles.clone(),
+            water: self.water.clone(),
+            lava: self.lava.clone(),
+            solid: self.solid,
+            stats: self.stats,
+            water_queue: Queue::new(),
+            lava_queue: Queue::new(),
+            water_wait: 0,
+            lava_wait: 0,
+            moved: Vec::new(),
+            front: Vec::new(),
+            seen: Marks::default(),
+            revision: self.revision,
+            stirred: Rows(self.stirred.0),
+            changed: Vec::new(),
+            cooled: Vec::new(),
+        }
+    }
+
+    /// Снова сделать черновик таким, как `cells`. Новой памяти это не просит, и делать так можно на каждом кадре.
+    pub(crate) fn redraw(&mut self, cells: &Self) {
+        self.tiles.copy_from_slice(&cells.tiles);
+        self.water.copy_from_slice(&cells.water);
+        self.lava.copy_from_slice(&cells.lava);
+        (self.solid, self.stats) = (cells.solid, cells.stats);
+        (self.revision, self.stirred.0) = (cells.revision, cells.stirred.0);
+        self.water_queue.forget();
+        self.lava_queue.forget();
+        self.changed.clear();
+        self.cooled.clear();
+    }
+
+    /// На экране был этот черновик. Где вода в нём стояла иначе, её пора нарисовать заново.
+    pub(crate) fn wipe(&mut self, draft: &Self) {
+        let rows = self.water.chunks(WIDTH).zip(draft.water.chunks(WIDTH));
+        for (stirred, (now, then)) in self.stirred.0.iter_mut().zip(rows) {
+            *stirred |= now != then;
+        }
+    }
+
     pub fn tiles(&self) -> &[u8] {
         &self.tiles
     }
@@ -326,6 +369,13 @@ impl Queue {
     fn recycle(&mut self, mut batch: Vec<u32>) {
         batch.clear();
         self.spare = batch;
+    }
+
+    /// Никого больше не ждать.
+    fn forget(&mut self) {
+        for i in self.cells.drain(..) {
+            self.waiting[i as usize] = false;
+        }
     }
 }
 

@@ -770,13 +770,30 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КОТИК
 
+    /// Есть ли в этой точке, кого бить: тогда лапа не копает.
+    pub(super) fn has_prey(&self, at: Vec2) -> bool {
+        let is_shade = |shade: &Phantom| shade.position.distance_to(at) < SLASH;
+        let is_ninja = |ninja: &Ninja| {
+            ninja.is_spelled() && touches((ninja.position, SIZE), SLASH_NINJA, at)
+        };
+        let is_ready = self.hero.claws <= 0.0;
+        at.distance_to(self.hero.position) <= REACH
+            && (is_ready && self.star_to_parry(at).is_some()
+                || self.phantoms.iter().any(is_shade)
+                || self.bird_at_hand(at).is_some()
+                || self.ninjas.iter().any(is_ninja)
+                || !self.holds_bait() && self.wild_at(at, SLASH_WORM)
+                || self.is_giant_aimed(at)
+                || self.ball_at_hand(at).is_some())
+    }
+
     /// Взмах когтями: отбить звёздочку, ударить под курсором тень, а нет её — птицу, ниндзя, дикого
     /// червя, Большого Мура или мячик. С лакомством в лапе червя не бьют: его угощают. `true` — нажатие
     /// занято ударом, копать им не выйдет.
     pub(super) fn slash(&mut self, input: Input) -> bool {
         let at = input.hands.at;
         let from = self.hero.position;
-        if !input.hands.dig || at.distance_to(from) > REACH || self.hero.is_dead() {
+        if !input.hands.dig || self.hero.is_dead() || !self.has_prey(at) {
             return false;
         }
         let ready = self.hero.claws <= 0.0;

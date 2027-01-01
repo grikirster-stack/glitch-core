@@ -31,9 +31,9 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         work::Deal,
-        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Host, Input,
-        KnockStage, Memo, NeuronOp, Outcome, Player, Port, Purse, Record, RequestOp, ScreenOp,
-        Sight, Slot, Sower, StarPhase, Stop, Turn, STEP,
+        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, Foresight, GameWorld, Guest, Host,
+        Input, KnockStage, Memo, NeuronOp, Outcome, Pending, Player, Port, Purse, Record,
+        RequestOp, ScreenOp, Sight, Slot, Sower, StarPhase, Stop, Turn, STEP,
     },
     worldgen::Cell,
     yard::bell_center as yard_bell,
@@ -590,6 +590,8 @@ struct Monkey {
     /// «Запись прогона» хозяина и карточка, которую он видел последней.
     record: Record,
     card: Option<Card>,
+    /// Черновик, в котором каждый видит своего котика впереди мира.
+    foresight: Foresight,
     unix: i64,
     tale: Tale,
 }
@@ -709,6 +711,7 @@ impl Monkey {
             dice,
             record: Record::new(&mut host),
             card: None,
+            foresight: Foresight::default(),
             host,
             guest,
             whims: Default::default(),
@@ -918,7 +921,13 @@ impl Monkey {
                         self.card = card;
                     }
                     world.note_calls(STEP * 6.0, touch);
-                    world.foresee([&input; 3]);
+                    let pending = Pending {
+                        input,
+                        ..Pending::default()
+                    };
+                    let steps = 1 + self.whims[who].left as usize % 12;
+                    self.foresight.show(world, std::iter::repeat_n(&pending, steps));
+                    self.foresight.recall(world);
                 });
             }
         }

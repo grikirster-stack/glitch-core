@@ -308,6 +308,8 @@ pub(super) struct Window {
     /// Кнопка «Груз на склад» появилась. Она остаётся до закрытия сундука, чтобы под второй
     /// щелчок не попало другое.
     sends: bool,
+    /// Сундук попросили открыть, а мир друга ещё не ответил.
+    pub waits: bool,
 }
 
 impl Window {
@@ -371,6 +373,7 @@ impl Scene {
             book,
             section,
             first,
+            waits: chest.is_some() && self.is_visiting(),
             ..Window::default()
         };
         self.lead_list(goals);

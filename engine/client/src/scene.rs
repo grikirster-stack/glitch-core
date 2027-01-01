@@ -1433,7 +1433,9 @@ impl Scene {
         self.touched |= self.has_changed() || village(&self.world) != quests;
         self.feel(hp);
         self.notice_glitch();
-        self.sparks.step(&self.world, self.frame());
+        let frame = self.frame();
+        let known = self.party.as_ref().map_or(&[][..], |party| party.known());
+        self.sparks.step(&self.world, frame, known);
         self.step_blasts(sweep);
         self.notice_color();
         self.fog.step(&self.world, STEP);

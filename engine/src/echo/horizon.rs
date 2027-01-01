@@ -539,7 +539,9 @@ mod tests {
     fn the_last_two_names_stand_far_away_and_hide_nobody() {
         let mut song = Song::default();
         (song.color, song.beats) = (1, 2);
-        Shape::ALL.map(|shape| song.remember(shape));
+        for shape in Shape::ALL {
+            song.remember(shape);
+        }
         for (shape, color) in Shape::ALL
             .into_iter()
             .skip(1)
