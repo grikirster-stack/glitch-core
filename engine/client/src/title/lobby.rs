@@ -3,8 +3,8 @@ mod entry;
 mod worlds_list;
 
 use super::{
-    centered, land_name, page, panel, primary, shade, waiting::Awaited, wide_button as button,
-    Rect, BORDER, GOLD, LIGHT, MINT, RULES, TEXT,
+    centered, company::badge, land_name, page, panel, primary, shade, waiting::Awaited,
+    wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT, RULES, TEXT,
 };
 use crate::{render::Canvas, text, tr::Lang, Action};
 use entry::Entry;
@@ -20,7 +20,7 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
-use worlds_list::Worlds;
+pub(super) use worlds_list::Worlds;
 pub(crate) use worlds_list::{our_worlds, remember as remember_worlds};
 
 /// Миров на странице. Дома столько разом и не откроют.
@@ -167,6 +167,8 @@ pub(crate) struct Lobby {
     pub is_misfit: bool,
     /// Умеет ли эта игра держать мир без окна.
     pub has_hearth: bool,
+    /// Сколько котиков сейчас играет в наших мирах.
+    pub crowd: u32,
     /// Идём в свой мир за открытой дверью, и просили ли уже его сервер уступить место новому.
     pub is_home: bool,
     is_replaced: bool,
@@ -840,6 +842,9 @@ impl Lobby {
                     button(c, rect, label, true, primary(on, held));
                 }
                 _ => button(c, rect, label, on, shade(on, held)),
+            }
+            if spot == Spot::OurWorlds {
+                badge(c, rect, self.crowd);
             }
         }
         if self.typed.is_none() {

@@ -395,7 +395,7 @@ fn hear_neighbours(cards: &mut Vec<Card>, nearby: Vec<&Found>) {
     }
 }
 
-pub(super) struct Worlds {
+pub(in crate::title) struct Worlds {
     cards: Vec<Card>,
     listen: bool,
     pub page: usize,
@@ -437,11 +437,52 @@ impl Worlds {
         worlds
     }
 
+    /// Страница с одной открыткой, и та спрашивает мир по этому проводу.
+    #[cfg(test)]
+    pub fn over(wire: Box<dyn mur_glitch_net::Wire>, at: SocketAddr) -> Self {
+        let mut card = Card::from_print(&PRINTS[0]);
+        card.route = Route::Listed {
+            place: Place::At(at),
+            probe: Some(Probe::new(wire, Place::At(at))),
+        };
+        Self {
+            cards: vec![card],
+            listen: false,
+            page: 0,
+            age: 0,
+            hint: "",
+            selected: None,
+        }
+    }
+
     fn refresh(&mut self) {
         for card in &mut self.cards {
             card.refresh();
         }
         self.age = 0;
+    }
+
+    /// Где сейчас играют: название мира и сколько в нём котиков. `None` — ответили ещё не все. Мир другой версии не говорит,
+    /// кто в нём, а к другу домой зовёт только он сам.
+    pub fn busy(&self) -> Option<Vec<(String, u8)>> {
+        let mut busy = Vec::new();
+        for card in &self.cards {
+            let Route::Listed {
+                probe: Some(probe), ..
+            } = &card.route
+            else {
+                continue;
+            };
+            let found = match probe.answer() {
+                Answer::Waiting => return None,
+                Answer::Here(found) if found.is_same => found,
+                _ => continue,
+            };
+            let about = found.about.as_ref();
+            let about = about.filter(|about| about.host.is_empty() && about.players > 0);
+            busy.extend(about.map(|about| (card.name(Lang::default()).into(), about.players)));
+        }
+        Some(busy)
     }
 
     pub fn can_refresh(&self) -> bool {
