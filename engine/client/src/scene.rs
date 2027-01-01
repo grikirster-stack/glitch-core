@@ -1151,17 +1151,19 @@ impl Scene {
 
     /// Котик здесь впервые. О самой игре рассказывают тому, у кого это первый мир, а потом — что известно об этом: свежее
     /// лента держит дольше, и задание дня успевают прочесть. В Godot оно пропадало с экрана первым. О мире с файлом
-    /// рассказывает его автор, а о Мурре тогда ни слова.
+    /// рассказывает его автор, а о Мурре тогда ни слова. Кто в гости вернулся, рассказ уже слышал: ему — только новости.
     pub fn introduce(&mut self, about: Vec<String>, is_first: bool) {
+        let is_known = self.world.has_been_here();
         if self.world.one_life().is_some() {
             self.say("Одна жизнь: выбьешься из сил — и мир закончится. Береги котика!");
         }
         if let Some((title, told)) = self.world.host_intro() {
             let (title, told) = (format!("Мир «{title}»"), told.to_vec());
             self.say_with_ink(&title, Some(0xffe68c));
-            return told.iter().for_each(|line| self.say(line));
+            let news = told.iter().filter(|_| !is_known);
+            return news.for_each(|line| self.say(line));
         }
-        if is_first {
+        if is_first && !is_known {
             self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
             self.say(
                 "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",

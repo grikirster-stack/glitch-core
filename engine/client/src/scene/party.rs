@@ -336,14 +336,15 @@ impl Scene {
         self.steam.land();
         if came {
             self.say(&format!("Посадка! Это мир «{}».", self.world.title));
-            // Всё вступление слышит тот, кто входит сюда сам: на посадке оно вытеснило бы саму «Посадку».
-            let first = self.world.host_intro();
-            if let Some(line) = first.and_then(|(_, told)| told.first().cloned()) {
-                self.say(&line);
+            // Всё вступление слышит тот, кто входит сюда сам: на посадке оно вытеснило бы саму «Посадку». А кто прилетел
+            // не впервые, знает и мир, и то, что рюкзак тут свой.
+            let first = self.world.host_intro().and_then(|(_, told)| told.first().cloned());
+            if !self.world.has_been_here() {
+                first.iter().for_each(|line| self.say(line));
+                self.say(
+                    "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
+                );
             }
-            self.say(
-                "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
-            );
             if let Some(party) = &mut self.party {
                 party.greets_later = true;
             }
