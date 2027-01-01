@@ -1283,7 +1283,7 @@ impl App {
         menu.focus = Play;
         match pick {
             Play => match self.profile.next_chapter() {
-                Some(chapter) => self.begin_flight(chapter),
+                Some(chapter) => self.open_flight(chapter),
                 None => self.menu_pick(Free, 1),
             },
             Free => {

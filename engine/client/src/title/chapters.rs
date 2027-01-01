@@ -310,6 +310,7 @@ impl App {
         let Some(list) = &mut menu.chapters else {
             return;
         };
+        let is_again = matches!(plea, Plea::Restart(_));
         let chapter = match plea {
             Plea::Close => {
                 menu.chapters = None;
@@ -333,6 +334,10 @@ impl App {
             }
         };
         menu.chapters = None;
-        self.begin_flight(chapter);
+        if is_again {
+            self.begin_flight(chapter);
+        } else {
+            self.open_flight(chapter);
+        }
     }
 }
