@@ -309,6 +309,27 @@ fn a_load_is_carried_all_the_way() {
     }
 }
 
+/// Котик в яме за Мурградом, а дело ждёт у лагеря, в одном ряду с ямой. Стрелка ведёт наверх, до самой травы: раньше она
+/// висела у него над ушами, и новичок стоял там полчаса.
+#[test]
+fn out_of_a_hole_the_arrow_leads_up_to_the_grass() {
+    let mut world = GameWorld::new(4, Biome::Meadow, PLAYER);
+    give(&mut world, Item::STORAGE, 1);
+    let x = 583;
+    let grass = i32::from(world.land.surface[x as usize]);
+    let row = cell_of(card(&mut world).at.unwrap()).1;
+    assert!(row > grass, "лагерь ниже этой травы: {row} и {grass}");
+    for y in grass..=row + 1 {
+        world.set_tile(x, y, Tile::AIR.0);
+    }
+    world.hero.position = center((x, row + 1));
+    let up = card(&mut world);
+    assert_eq!(up.text, "Поставь доску склада");
+    assert_eq!(up.at, Some(center((x, grass - 1))));
+    world.bell_only = true;
+    assert_eq!(card(&mut world).at, Some(center((x, row))));
+}
+
 /// Слитков на доску не хватает. Раньше карточка звала за медью в никуда: ни стрелки, ни слова, как глубоко копать.
 #[test]
 fn copper_for_the_store_is_looked_for_underground() {

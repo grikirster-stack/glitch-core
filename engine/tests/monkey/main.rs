@@ -1240,6 +1240,11 @@ impl Monkey {
 
     /// Записать мир, открыть его снова и дать ему прожить время без котиков. Гость входит заново.
     fn reopen(&mut self) {
+        // Пройденную главу и прожитое письмо игра не пишет: котик уже вернулся домой.
+        let mission = self.host.mission.as_ref();
+        if mission.is_some_and(|mission| !mission.is_running()) {
+            return;
+        }
         let away = f64::from(self.dice.pick(&[0, 60, 700, 5000, 200_000]));
         self.tale
             .note(format!("мир записан и открыт, прошло {away} с"));

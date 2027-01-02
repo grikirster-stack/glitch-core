@@ -1,0 +1,33 @@
+name: Лаборатория темпа (временная ветка)
+
+on:
+  push:
+    branches: [finist/pace-monkey]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pace-monkey
+  cancel-in-progress: true
+
+jobs:
+  monkey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+      MONKEY_STEPS: 20000
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --locked --offline --test monkey --no-run
+      - run: MONKEY_SEED=16656055 cargo test --release --locked --offline --test monkey bones -- --nocapture 2>&1 | tail -40
+      - run: MONKEY_SEED=16656048 cargo test --release --locked --offline --test monkey meadow -- --nocapture 2>&1 | tail -40
+      - run: |
+          set -o pipefail
+          MONKEY_RUNS=8 MONKEY_FROM=$(( $(date -u +%s) / 86400 * 100 )) cargo test --release --locked --offline --test monkey -- --nocapture 2>&1 | tail -60
