@@ -149,6 +149,8 @@ pub struct Profile {
     pub tale: OwnTale,
     /// Видел ли игрок картинки о том, кто стучит. У версии на Godot их нет.
     pub knows_knocker: bool,
+    /// До какого снимка альбома игрок досмотрел «В прошлый раз». У версии на Godot альбома нет.
+    pub lately: u32,
 }
 
 impl Profile {
@@ -389,6 +391,9 @@ impl Profile {
             passport: Passport::read(config),
             tale: OwnTale::numbered(int("story", "tale").unwrap_or(0)),
             knows_knocker: flag("story", "knocker", false),
+            lately: int("story", "lately")
+                .unwrap_or(0)
+                .clamp(0, u32::MAX.into()) as u32,
         }
     }
 }

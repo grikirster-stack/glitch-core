@@ -1,7 +1,8 @@
 //! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
 //! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
 //! Таким же экраном кончается и игра с одной жизнью — [`life`], а с картинок на нём глава начинается — [`opening`]. Картинками же
-//! говорят и главное, что узнали из писем, — [`reveal`].
+//! говорят и главное, что узнали из писем, — [`reveal`], и то, на чём остановились, — [`lately`].
+mod lately;
 mod life;
 mod opening;
 mod reveal;
@@ -31,7 +32,7 @@ use mur_glitch_core::{
 };
 pub(crate) use opening::Hello;
 use opening::Opening;
-pub(super) use reveal::Reveal;
+pub(super) use reveal::{Reveal, Seen};
 use std::f64::consts::PI;
 
 /// Первая звезда, просвет между ними и сколько она растёт, секунды. Звук — на пике подскока.
@@ -189,7 +190,10 @@ impl Scene {
 
     /// Звёзды растут и звенят. Мир под этим экраном стоит.
     pub(super) fn step_finale(&mut self) {
-        let Some(finale) = &mut self.story.finale else {
+        // Поверх картинок бывает и карточка «С возвращением!»: они подождут, пока её прочтут.
+        let is_paused = self.is_paused();
+        let finale = self.story.finale.as_mut().filter(|_| !is_paused);
+        let Some(finale) = finale else {
             return;
         };
         let before = finale.shown;

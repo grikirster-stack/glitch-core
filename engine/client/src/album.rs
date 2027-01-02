@@ -69,6 +69,28 @@ pub(crate) struct Album {
     cover: Option<(u32, Arc<Vec<u32>>)>,
 }
 
+impl Snap {
+    /// Середина снимка такого размера: там котик. Лишнее срезаем с боков или сверху и снизу, остальное уменьшаем.
+    pub fn middle(&self, size: (usize, usize)) -> Vec<u32> {
+        let tall = self.dots.len() / self.wide.max(1);
+        let wide = (tall * size.0 / size.1).min(self.wide);
+        let high = (wide * size.1 / size.0).min(tall);
+        let (left, top) = ((self.wide - wide) / 2, (tall - high) / 2);
+        let rows = self.dots.chunks_exact(self.wide.max(1));
+        let rows = rows.skip(top).take(high);
+        let part = Self {
+            words: String::new(),
+            dots: rows
+                .flat_map(|row| &row[left..left + wide])
+                .copied()
+                .collect(),
+            wide,
+            ..*self
+        };
+        shrink(&part, size)
+    }
+}
+
 /// Уменьшить картинку: каждая новая точка — среднее тех, что были на её месте.
 fn shrink(snap: &Snap, (wide, tall): (usize, usize)) -> Vec<u32> {
     let (across, down) = (snap.wide, snap.dots.len() / snap.wide.max(1));
@@ -148,6 +170,33 @@ impl Album {
         let cover = Arc::new(shrink(&snap, size));
         self.cover = Some((last, cover.clone()));
         Some(cover)
+    }
+
+    /// Последние снимки, которые подошли, от старых к новым, и номер каждого. Каждый снимок — файл, поэтому дальше `pages`
+    /// страниц назад не листаем.
+    pub fn latest(
+        &mut self,
+        count: usize,
+        pages: usize,
+        fits: impl Fn(&Snap) -> bool,
+    ) -> Vec<(u32, Arc<Snap>)> {
+        let all = self.count();
+        let mut found = Vec::new();
+        for page in (all.saturating_sub(pages)..all).rev() {
+            if let Some(snap) = self.snap(page).filter(|snap| fits(snap)) {
+                found.push((self.pages[page].number, snap));
+            }
+            if found.len() == count {
+                break;
+            }
+        }
+        found.reverse();
+        found
+    }
+
+    /// Номер последнего снимка. Ноль — альбом пуст.
+    pub fn last_number(&self) -> u32 {
+        self.pages.last().map_or(0, |page| page.number)
     }
 
     /// Положить в конец новый снимок.

@@ -18,7 +18,7 @@ use crate::{
     sound::Sound,
     telescope::curl,
     terrain::Biome,
-    world::look_of,
+    world::{look_of, Heading},
 };
 use alloc::rc::Rc;
 use core::f64::consts::FRAC_PI_2;
@@ -115,7 +115,7 @@ pub fn notes(comic: Comic, frame: usize) -> &'static [Note] {
         (Comic::Answer, 0) => &[(0.0, Sound::KnockPurr, -6.0, 1.0)],
         (Comic::Answer, 1) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
         (Comic::Answer, _) => &KNOCKS,
-        _ => &PAGES[frame.min(FRAMES - 1)],
+        _ => page(frame),
     }
 }
 
@@ -183,6 +183,20 @@ pub fn draw(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'_>, ti
             Comic::Answer => shot.draw_answer(frame),
         }
     });
+}
+
+/// Что в истории дальше: картинка её части на ночном небе, а нет у неё своей — знак вопроса.
+pub fn draw_next(canvas: &mut Canvas, heading: Option<Heading>, time: f64) {
+    canvas.enlarged(ZOOM, |canvas| {
+        let you = (Look(0), None);
+        let pen = Pen(canvas);
+        Shot { pen, you, time }.next(heading);
+    });
+}
+
+/// Звук страницы, у которой нет своего.
+pub fn page(frame: usize) -> &'static [Note] {
+    &PAGES[frame.min(FRAMES - 1)]
 }
 
 /// Мигает ли огонёк: три короткие вспышки и пауза.
@@ -1198,6 +1212,29 @@ impl Shot<'_, '_> {
             &Outfit::default(),
         );
         self.question((48.0, 22.0), AMBER);
+    }
+
+    fn next(&mut self, heading: Option<Heading>) {
+        self.sky(NIGHT);
+        self.stars();
+        self.glow(
+            (48.5, 28.5),
+            27.0,
+            LIGHT,
+            0.34 + 0.06 * sin(self.time * 1.5),
+        );
+        let bob = f64::from(round(sin(self.time * 2.0)));
+        if let Some(heading) = heading {
+            return heading.draw(self.pen.0, Vec2::new(24.0, 4.0 + bob), 3.0);
+        }
+        let time = self.time;
+        self.pen.0.aside(Vec2::new(48.0, 42.0), |canvas| {
+            canvas.enlarged(3.0, |canvas| {
+                let you = (Look(0), None);
+                let pen = Pen(canvas);
+                Shot { pen, you, time }.question((0.0, 0.0), AMBER);
+            });
+        });
     }
 
     // ---------------------------------------------------------------- ВОТ КТО СТУЧИТ
