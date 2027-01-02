@@ -766,6 +766,23 @@ impl GameWorld {
         }
     }
 
+    /// Груз на рейс, пока его не погрузили: сколько такой вещи придержано в каждом сундуке склада. Ни покупателю, ни
+    /// другому краю двор его не отдаёт, продаёт только лишнее. В Godot отдавал: утром почта увозила камень и фонари,
+    /// которые котик собрал для котолёта, и карточка звала собирать их заново.
+    pub(super) fn held_cargo(&self, item: Item) -> Vec<(usize, u32)> {
+        let line = self.voyage.cargo.iter().find(|line| line.item == item);
+        let Some(line) = line.filter(|_| !self.bell_only && !self.is_loaded()) else {
+            return Vec::new();
+        };
+        let mut left = line.need;
+        let held = self.store_chests().into_iter().map(|n| {
+            let held = left.min(self.buildings[n].count_of(item));
+            left -= held;
+            (n, held)
+        });
+        held.collect()
+    }
+
     /// Груз уходит из сундуков склада по списку.
     fn take_cargo(&mut self) {
         let mut left = self.voyage.cargo.clone();

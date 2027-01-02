@@ -9,7 +9,7 @@ mod trade;
 mod words;
 
 use super::{
-    gap,
+    gap, held_in,
     market::{self, Shelf, Ware},
     Cell, Duty, GameWorld, Job, Variant, Workplace, RED,
 };
@@ -360,9 +360,9 @@ impl GameWorld {
         !is_taken
     }
 
-    /// Сколько такой вещи во всех сундуках рядом.
+    /// Сколько такой вещи на продажу во всех сундуках рядом.
     fn goods_near(&self, i: usize, item: Item) -> i64 {
-        self.count_in(&self.shelves(i), item)
+        self.count_for_sale(&self.shelves(i), item)
     }
 
     fn has_ready(&self, i: usize, ware: &Ware) -> bool {
@@ -374,7 +374,7 @@ impl GameWorld {
         if !self.has_ready(i, ware) {
             return false;
         }
-        self.draw_from(&self.shelves(i), ware.item, ware.count);
+        self.take_for_sale(&self.shelves(i), ware.item, ware.count);
         true
     }
 
@@ -387,6 +387,12 @@ impl GameWorld {
                 .flat_map(|chest| &chest.slots);
             for slot in slots.filter(|slot| !slot.is_empty()) {
                 shelf.add(slot.item, slot.count.into());
+            }
+            for line in &self.voyage.cargo {
+                let held = held_in(&self.held_cargo(line.item), n);
+                if held > 0 {
+                    shelf.add(line.item, -i64::from(held));
+                }
             }
         }
         shelf
