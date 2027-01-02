@@ -123,6 +123,7 @@
 | [video_lenin_shorts.md](video_lenin_shorts.md) | Шортсы «Ленин с котиками»: десять вертикальных историй-шуток по Полному собранию сочинений на 10–15 секунд, реплики, источник, сборка и проверка |
 | [video_lets_play.md](video_lets_play.md) | Летсплей «Первый раз в Мур-Глитч — вдвоём по сети», серия 1 · [перемонтаж](video_lets_play_motion.md) |
 | [video_lets_play_2.md](video_lets_play_2.md) | Летсплей, серия 2: «Полёт на котолёте» |
+| [video_rust_story.md](video_rust_story.md) | «Кто стучит из-под земли?» — прохождение всей истории «Отзовись!» в игре на Rust, 11 минут и Shorts: главы, как клиент снимается без окна, что подготовлено заранее, как повторить съёмку |
 | [video_dawn_guard.md](video_dawn_guard.md) | «Страж рассвета» — робот-будильник из лучей · [перемонтаж](video_dawn_guard_motion.md) |
 | [video_dawn_guard_2.md](video_dawn_guard_2.md) | «Страж рассвета 2: Огненное озеро» |
 | [video_perceptron.md](video_perceptron.md) | «Перцептрон Розенблатта» — нейросеть из лучей · [перемонтаж](video_perceptron_motion.md) |

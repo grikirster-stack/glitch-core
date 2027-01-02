@@ -1,0 +1,317 @@
+//! Студия на сцене: что рассказать о мире съёмочной группе и как подготовить его к дублю.
+use super::*;
+use crate::studio::{number, quoted};
+use mur_glitch_core::{
+    catalog::{Item, Machine},
+    godot::Variant,
+    inventory::Stack,
+    legacy_save::LegacySave,
+    world::{KnockStage, Player},
+};
+
+mod walk;
+
+type Answer = Result<String, String>;
+
+impl Scene {
+    /// Коротко о кадре: где котик, что видит камера и что держит карточка.
+    pub(crate) fn trace(&self) -> String {
+        let world = &self.world;
+        let hero = &world.hero;
+        let (left, top) = self.corner();
+        let (time, day) = (world.clock.time, world.clock.day);
+        let card = self.card_words().map_or(String::new(), |rows| rows.join(" | "));
+        let plate = self.plate_words().map_or(String::new(), |(rows, _)| rows.join(" "));
+        format!(
+            "\"hero\":[{:.1},{:.1},{:.2},{:.2},{},{}],\"hp\":{:.0},\"cam\":[{left},{top},{:.3}],\"time\":{time:.5},\"day\":{day},\
+             \"window\":{},\"card\":{},\"plate\":{}",
+            hero.position.x(),
+            hero.position.y(),
+            hero.velocity.x(),
+            hero.velocity.y(),
+            u8::from(hero.on_ground),
+            hero.facing,
+            hero.hp,
+            self.scale(),
+            u8::from(self.has_window()),
+            quoted(&card),
+            quoted(&plate),
+        )
+    }
+
+    /// Команда сцене. `player` — кем открывать мир заново.
+    pub(crate) fn studio(&mut self, verb: &str, args: &[&str], rest: &str, player: Player) -> Answer {
+        let world = &mut self.world;
+        match verb {
+            "state" => return Ok(self.studio_state()),
+            "time" => world.clock.time = number(args, 0)?,
+            "day" => world.clock.day = number(args, 0)?,
+            "pass" => world.clock.seconds += number::<f64>(args, 0)?,
+            "tp" => {
+                let at = Vec2::new(number(args, 0)?, number(args, 1)?);
+                world.hero.teleport(at);
+            }
+            "face" => world.hero.facing = number(args, 0)?,
+            "settle" => {
+                self.camera = self.aim();
+            }
+            "hp" => world.hero.hp = number(args, 0)?,
+            "give" => {
+                let stack = Stack::new(Item(number(args, 0)?), number(args, 1)?);
+                let left = world.bag.add(&world.catalog, stack);
+                return Ok(left.count.to_string());
+            }
+            "slot" => {
+                let (slot, item, count) = (number::<usize>(args, 0)?, number(args, 1)?, number(args, 2)?);
+                world.bag.slots[slot] = if count == 0 {
+                    Stack::EMPTY
+                } else {
+                    Stack::new(Item(item), count)
+                };
+            }
+            "grab" => {
+                world.bag.grab(Item(number(args, 0)?));
+            }
+            "build" => {
+                let machine = machine(args.first().copied().unwrap_or(""))?;
+                let cell = Cell {
+                    x: number(args, 1)?,
+                    y: number(args, 2)?,
+                };
+                let built = world.build(machine, cell);
+                return built.map(|_| String::new()).map_err(|e| format!("{e:?}"));
+            }
+            "tile" => world.set_tile(number(args, 0)?, number(args, 1)?, number(args, 2)?),
+            "fill" => {
+                let [x0, y0, x1, y1] = [0, 1, 2, 3].map(|i| number::<i32>(args, i));
+                let tile = number(args, 4)?;
+                for x in x0?..=x1.clone()? {
+                    for y in y0.clone()?..=y1.clone()? {
+                        world.set_tile(x, y, tile);
+                    }
+                }
+            }
+            // Снять туман с этих клеток: дороги у дома котик давно исходил.
+            "reveal" => {
+                let [x0, y0, x1, y1] = [0, 1, 2, 3].map(|i| number::<usize>(args, i));
+                let (x0, y0) = (x0?, y0?);
+                let (x1, y1) = (x1?.min(terrain::WIDTH - 1), y1?.min(terrain::HEIGHT - 1));
+                for y in y0..=y1 {
+                    let row = y * terrain::WIDTH;
+                    world.explored[row + x0..=row + x1].fill(1);
+                }
+            }
+            "surface" => {
+                let from = number::<usize>(args, 0)?;
+                let to = number::<usize>(args, 1)?;
+                return Ok(format!("{:?}", &world.land.surface[from..to]));
+            }
+            "talk" => {
+                world.talk_to(number(args, 0)?);
+            }
+            "hold" => world.rainbow.hold = Some(number(args, 0)?),
+            "noshadows" => {
+                world.phantoms.clear();
+            }
+            "knock" => {
+                world.knock.stage = [
+                    KnockStage::Quiet,
+                    KnockStage::Called,
+                    KnockStage::Answered,
+                    KnockStage::Gift,
+                    KnockStage::Done,
+                ][number::<usize>(args, 0)?];
+            }
+            "say" => self.say(rest),
+            "hush" => {
+                self.notes = Default::default();
+                self.lines = Default::default();
+            }
+            "gaze" => {
+                let at = Vec2::new(number(args, 0)?, number(args, 1)?);
+                self.now.show(at, number(args, 2)?);
+            }
+            "zoom" => self.zoom_to(number(args, 0)?),
+            "yardview" => self.show_yard(),
+            // Правка файла мира: `file путь.к.полю значение; другой.путь значение`, мир при этом открывают заново.
+            "file" => {
+                let mut data = world.save();
+                for line in rest.split(';').map(str::trim).filter(|line| !line.is_empty()) {
+                    let (path, value) = line.split_once(' ').ok_or("нет значения")?;
+                    put(&mut data, path, variant(value)?)?;
+                }
+                let unix = world.unix;
+                let sower = std::mem::take(&mut world.sower);
+                let opened = GameWorld::open(LegacySave { data }, player);
+                let mut opened = opened.map_err(|e| format!("{e:?}"))?;
+                (opened.unix, opened.sower) = (unix, sower);
+                *world = opened;
+            }
+            "peek" => {
+                let data = world.save();
+                let mut at = &data;
+                for key in rest.split('.').filter(|key| !key.is_empty()) {
+                    at = at.get(key).ok_or_else(|| format!("нет поля {key}"))?;
+                }
+                return Ok(quoted(&format!("{at:?}").chars().take(9000).collect::<String>()));
+            }
+            "walk" => {
+                let told = walk::rewind(world, args);
+                self.reset_glitch();
+                return told.map(|words| quoted(&words));
+            }
+            _ => return Err(format!("нет команды {verb}")),
+        }
+        Ok(String::new())
+    }
+
+    fn studio_state(&self) -> String {
+        let world = &self.world;
+        let at = |place: Option<Vec2>| {
+            place.map_or("null".into(), |at| format!("[{:.1},{:.1}]", at.x(), at.y()))
+        };
+        let notes: Vec<_> = self.notes.notes().iter().map(|note| quoted(&note.text)).collect();
+        let card = self.now.card.as_ref().map_or("null".into(), |card| {
+            format!(
+                "{{\"text\":{},\"title\":{},\"detail\":{},\"at\":{},\"icon\":{},\"have\":{},\"need\":{},\"letter\":{}}}",
+                quoted(&card.text),
+                quoted(&card.title),
+                quoted(&card.detail),
+                at(card.at),
+                card.icon.0,
+                card.have,
+                card.need,
+                card.letter
+            )
+        });
+        let folk: Vec<_> = world
+            .villagers
+            .iter()
+            .enumerate()
+            .map(|(i, cat)| {
+                let words = cat.body.speech.as_ref().map_or("", |speech| &speech.text);
+                format!("[{i},{:.0},{:.0},{}]", cat.body.at.x(), cat.body.at.y(), quoted(words))
+            })
+            .collect();
+        let camp = world.land.camp;
+        let song = &world.echo.song;
+        let words: Vec<_> = song.words.iter().map(|word| format!("{word:?}")).collect();
+        let shore = world.echo.shore.as_ref();
+        let terminals: Vec<_> = world.land.terminals.iter().map(|t| format!("[{},{}]", t.cell.x, t.cell.y)).collect();
+        let buildings: Vec<_> = world
+            .buildings
+            .iter()
+            .map(|b| format!("[{},{},{}]", quoted(&format!("{:?}", b.kind)), b.cell.x, b.cell.y))
+            .collect();
+        let slots: Vec<_> = world.bag.slots.iter().map(|s| format!("[{},{}]", s.item.0, s.count)).collect();
+        // Что сейчас говорят у антенны, в театре и на перекличке.
+        let radio = world.aerial.line().map_or("", |(line, _)| line.words);
+        let stage = world.afar.theater.speech().map_or(String::new(), |(_, said)| said.text.to_string());
+        let concert = world.rainbow.concert.as_ref();
+        let call = concert.and_then(|show| show.speech()).map_or("", |(words, ..)| words);
+        let said = format!("{},\"stage\":{},\"call\":{}", quoted(radio), quoted(&stage), quoted(call));
+        let rocket = world.voyage.rocket.as_ref().map_or("null".into(), |r| {
+            format!("[{},{},{:.3},{:.3}]", r.cell.x, r.cell.y, r.build, r.fuel)
+        });
+        format!(
+            "{{{},\"biome\":{},\"seed\":{},\"camp\":[{},{}],\"seconds\":{:.2},\"card_full\":{card},\"notes\":[{}],\"folk\":[{}],\
+             \"knock\":\"{:?}\",\"song\":{{\"fallen\":{},\"awake\":{},\"color\":{},\"beats\":{},\"gift\":{},\"words\":{}}},\
+             \"shore\":{},\"palm\":{},\"terminals\":[{}],\"buildings\":[{}],\"slots\":[{}],\"selected\":{},\"rocket\":{rocket},\
+             \"radio\":{said},\"star_light\":{:.2},\"arcs\":{},\"hold\":{},\"concert\":{},\"afar\":{},\"pal\":{},\"room\":{},\
+             \"story\":{},\"star\":{}}}",
+            self.trace(),
+            world.land.biome as usize,
+            world.land.seed,
+            camp.x,
+            camp.y,
+            world.clock.seconds,
+            notes.join(","),
+            folk.join(","),
+            world.knock.stage,
+            song.fallen,
+            song.awake,
+            song.color,
+            song.beats,
+            song.gift,
+            quoted(&words.join(";")),
+            at(shore.map(|shore| shore.at())),
+            shore.map_or("null".into(), |shore| format!("[{},{},{}]", shore.palm.x, shore.palm.y, shore.is_right())),
+            terminals.join(","),
+            buildings.join(","),
+            slots.join(","),
+            world.bag.selected,
+            world.star_light(),
+            world.rainbow.arcs,
+            world.rainbow.hold.map_or("null".into(), |left| format!("{left:.2}")),
+            world.rainbow.concert.is_some(),
+            quoted(&format!("{:?}", world.afar.phase)),
+            at(world.pal.as_ref().map(|pal| pal.at)),
+            at(world.room().map(|room| room.corner)),
+            world.is_story(),
+            world.is_star(),
+        )
+    }
+}
+
+fn machine(name: &str) -> Result<Machine, String> {
+    const KNOWN: [Machine; 20] = [
+        Machine::Chest,
+        Machine::Burner,
+        Machine::Mirror,
+        Machine::Mixer,
+        Machine::Prism,
+        Machine::RainbowCore,
+        Machine::Storage,
+        Machine::CatBed,
+        Machine::Ember,
+        Machine::SignalLamp,
+        Machine::Lever,
+        Machine::Button,
+        Machine::Blinker,
+        Machine::LightBud,
+        Machine::FlowerLamp,
+        Machine::Goal,
+        Machine::Hoop,
+        Machine::Cauldron,
+        Machine::Statue,
+        Machine::Piano,
+    ];
+    let found = KNOWN.into_iter().find(|known| format!("{known:?}") == name);
+    found.ok_or_else(|| format!("нет постройки {name}"))
+}
+
+/// Значение для файла мира: число, true/false, [список], а остальное — слова.
+fn variant(text: &str) -> Result<Variant, String> {
+    let text = text.trim();
+    if text == "nil" {
+        return Ok(Variant::Nil);
+    }
+    if text == "true" || text == "false" {
+        return Ok(Variant::Bool(text == "true"));
+    }
+    if let Some(inside) = text.strip_prefix('[').and_then(|text| text.strip_suffix(']')) {
+        let items = inside.split(',').filter(|item| !item.trim().is_empty());
+        return Ok(items.map(variant).collect::<Result<Vec<_>, _>>()?.into_iter().collect());
+    }
+    if let Ok(whole) = text.parse::<i64>() {
+        return Ok(Variant::Int(whole));
+    }
+    if let Ok(real) = text.parse::<f64>() {
+        return Ok(Variant::Float(real));
+    }
+    Ok(Variant::String(text.into()))
+}
+
+fn put(data: &mut Variant, path: &str, value: Variant) -> Result<(), String> {
+    let (first, rest) = path.split_once('.').map_or((path, None), |(a, b)| (a, Some(b)));
+    match rest {
+        None => data.set(first, value),
+        Some(rest) => {
+            if data.get(first).is_none() {
+                data.set(first, Variant::Nil);
+            }
+            put(data.get_mut(first).ok_or("нет поля")?, rest, value)?;
+        }
+    }
+    Ok(())
+}
