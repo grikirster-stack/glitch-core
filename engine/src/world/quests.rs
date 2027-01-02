@@ -449,6 +449,14 @@ impl GameWorld {
         }
     }
 
+    /// О чём житель просит этими словами: вещь и сколько её ещё нести. `None` — говорит он о другом.
+    pub fn asked_for(&self, npc: usize, words: &str) -> Option<(Item, u32)> {
+        let Favor { level, brought } = self.favors[npc];
+        let (item, need) = self.quest(npc, level);
+        let left = u32::try_from(need - brought).unwrap_or(0);
+        words.ends_with(&self.ask(npc)).then_some((item, left))
+    }
+
     /// Грибной сад у дома садовницы: ростки встают по обе стороны, где есть место.
     fn plant_garden(&mut self) {
         let lots = &self.land.houses;

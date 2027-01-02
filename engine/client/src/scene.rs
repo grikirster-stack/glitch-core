@@ -159,7 +159,7 @@ use now::Now;
 pub(crate) use paint::Gallery;
 use paint::Stones;
 use party::{Outing, Party, Wires};
-use rest::Respite;
+use rest::{Respite, Slumber};
 use ski::Skis;
 use story::Story;
 use street::Sights;
@@ -363,6 +363,8 @@ pub(crate) struct Scene {
     /// Места, записки и подсказки писем семёрки на языке игрока: ими заменяют русские в строках ядра.
     lore_words: lore_words::LoreWords,
     respite: Option<Respite>,
+    /// Что котику снится.
+    slumber: Slumber,
     /// До какого дня котик дожил в лучшей из прежних игр с одной жизнью.
     lived_best: i64,
     /// Уже говорили, что ночь не проспать.
@@ -623,6 +625,7 @@ impl Scene {
             comfort,
             lore_words: Default::default(),
             respite: None,
+            slumber: Slumber::default(),
             lived_best: 0,
             told_night: false,
             heard: Heard::default(),

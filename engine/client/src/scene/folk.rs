@@ -6,6 +6,7 @@ use super::{words, Scene};
 use crate::{text, tr::Lang};
 use mur_glitch_core::{
     afar::tales::line_of,
+    art::SIZE,
     beast::Beast,
     body::cell_of,
     campaign::comic::{draw_guess, GUESS, STILL},
@@ -14,11 +15,13 @@ use mur_glitch_core::{
     catalog::Rgba,
     fog, hero, letters,
     math::Vec2,
+    pixels::Image,
     shadow,
     theater::{snapshot, Show, SNAPSHOT},
     worker,
-    world::{guess_of, Citizen, Mark, Speech, Villager, Walker},
+    world::{guess_of, Citizen, Mark, Picto, Speech, Token, Villager, Walker},
 };
+use std::rc::Rc;
 
 /// Котик со всем, что над ним нарисовано, не выходит за эту рамку.
 const REACH: Rect = Rect::new(-150., -170., 300., 190.);
@@ -42,6 +45,8 @@ pub(super) const CREAM: Rgba = Rgba::rgb(1., 0.95, 0.8);
 const EDGE: Rgba = Rgba::rgb(0.16, 0.12, 0.16);
 const PAPER: Rgba = Rgba::rgb(1., 0.97, 0.9);
 const INK: Rgba = Rgba::rgb(0.2, 0.14, 0.18);
+/// Ячейка рюкзака: на ней вещь узнают.
+const SLOT: Rgba = Rgba::opaque(0x1B2740);
 const QUEST: Rgba = Rgba::opaque(0xFFE27A);
 const READY: Rgba = Rgba::opaque(0x8CF08C);
 
@@ -69,7 +74,10 @@ impl Scene {
             let name = is_named.then(|| name_place(&self.villager_name(npc)).moved(body.at));
             let mark = Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at);
             let over = match &body.speech {
-                Some(speech) => Some(self.bubble(speech, COLUMNS, low - 2).place(body.at, frame)),
+                Some(speech) => Some(
+                    self.villager_bubble(npc, speech, low - 2)
+                        .place(body.at, frame),
+                ),
                 None => self.shows_marks().then_some(mark),
             };
             name.into_iter().chain(over)
@@ -183,36 +191,25 @@ impl Scene {
         frame: Rect,
     ) {
         let named = self.world.named_villager();
-        let villagers = self.villagers().map(|(npc, villager)| {
-            let low = above(named == Some(npc)) - 2;
-            (
-                villager.body.at,
-                self.show.speech(npc, &villager.body),
-                COLUMNS,
-                low,
-            )
+        let seen = |at: Vec2| REACH.moved(at).intersects(frame).then_some(at);
+        let villagers = self.villagers().filter_map(|(npc, villager)| {
+            let speech = self.show.speech(npc, &villager.body)?;
+            let (at, low) = (seen(villager.body.at)?, above(named == Some(npc)) - 2);
+            Some((at, self.villager_bubble(npc, speech, low)))
         });
-        let citizens = self.citizens();
-        let citizens = citizens.map(|citizen| {
-            (
-                citizen.body.at,
-                citizen.body.speech.as_ref(),
-                CITY_COLUMNS,
-                PASSERBY,
-            )
+        let citizens = self.citizens().filter_map(|citizen| {
+            let speech = citizen.body.speech.as_ref()?;
+            let at = seen(citizen.body.at)?;
+            Some((at, self.bubble(speech, CITY_COLUMNS, PASSERBY)))
         });
-        for (at, speech, columns, low) in villagers.chain(citizens) {
-            let Some(speech) = speech else { continue };
-            if REACH.moved(at).intersects(frame) {
-                let layer = match &mut shine {
-                    Some(shine) if !self.is_fogged(at) => &mut **shine,
-                    _ => &mut *sketch,
-                };
-                let bubble = self.bubble(speech, columns, low);
-                layer.move_to(at);
-                bubble.draw(layer, at, frame);
-                layer.move_to(Vec2::default());
-            }
+        for (at, bubble) in villagers.chain(citizens) {
+            let layer = match &mut shine {
+                Some(shine) if !self.is_fogged(at) => &mut **shine,
+                _ => &mut *sketch,
+            };
+            layer.move_to(at);
+            bubble.draw(layer, at, frame);
+            layer.move_to(Vec2::default());
         }
     }
 
@@ -235,7 +232,28 @@ impl Scene {
         bubble
     }
 
-    /// Облачко котёнка со звезды: над строчкой сказки — сцена, которую потом сыграют в театре.
+    /// Облачко жителя: о чём он просит, то в нём и нарисовано.
+    fn villager_bubble(&self, npc: usize, speech: &Speech, low: i32) -> Bubble {
+        let mut bubble = self.bubble(speech, COLUMNS, low);
+        if let Some((item, count)) = self.world.asked_for(npc, &speech.text) {
+            bubble.picture = self.longed_for(item.into(), count);
+        }
+        bubble
+    }
+
+    /// Чего ждут — картинкой. К тому, кто играет в догонялки, ничего не несут.
+    pub(super) fn longed_for(&self, token: Token, count: u32) -> Option<Picture> {
+        match token {
+            Token::Item(item) => {
+                let icon = self.gallery.album.icon(item);
+                Some(Picture::Thing(icon.clone(), count))
+            }
+            Token::Picto(Picto::Friend) | Token::Letter(_) => None,
+            Token::Picto(picto) => Some(Picture::Deed(picto)),
+        }
+    }
+
+    /// Облачко котёнка со звезды или самой звезды: у строчки сказки — сцена, которую потом сыграют в театре.
     pub(super) fn line_bubble(&self, speech: &Speech, columns: usize, low: i32) -> Bubble {
         let mut bubble = self.bubble(speech, columns, low);
         bubble.picture = line_of(&speech.text).map(|(round, line)| Picture::Tale {
@@ -342,11 +360,11 @@ pub(super) struct Bubble {
     alpha: f64,
     /// Чьими заглавными буквами писать.
     lang: Lang,
-    picture: Option<Picture>,
+    pub(super) picture: Option<Picture>,
 }
 
 /// Картинка над словами. `time` — сколько секунд на неё уже смотрят.
-enum Picture {
+pub(super) enum Picture {
     /// Догадка жителя, кто стучит: его номер и шёрстка, сид дома.
     Guess {
         npc: usize,
@@ -361,29 +379,62 @@ enum Picture {
         fur: Rgba,
         time: f64,
     },
+    /// Чего ждут: вещь и сколько её. Одну не считают.
+    Thing(Rc<Image>, u32),
+    /// Или не вещь: залезть наверх, спеть имя.
+    Deed(Picto),
 }
 
 impl Picture {
     /// Сцена вдвое крупнее, чем в балаганчике, и с рамкой.
     const SCENE: (i32, i32) = (2 * SNAPSHOT.0 as i32 + 2, 2 * SNAPSHOT.1 as i32 + 2);
+    /// Плашка под вещью, как ячейка рюкзака, а сама вещь вдвое крупнее. Под ней, через столько точек, — счёт.
+    const SLOT: i32 = 2 * SIZE + 4;
+    const COUNT: i32 = 3;
 
     fn size(&self) -> (i32, i32) {
         match self {
             Self::Guess { .. } => GUESS,
             Self::Tale { .. } => Self::SCENE,
+            Self::Thing(_, 2..) => (Self::SLOT, Self::SLOT + Self::COUNT + 14),
+            Self::Thing(..) | Self::Deed(_) => (Self::SLOT, Self::SLOT),
         }
+    }
+
+    /// Стоит ли она слева от слов, а не над ними.
+    fn is_beside(&self) -> bool {
+        matches!(self, Self::Thing(..) | Self::Deed(_))
     }
 
     /// Начало координат — её левый верхний угол.
     fn draw(&self, sketch: &mut Canvas) {
-        match *self {
-            Self::Guess {
+        let slot = Rect::new(0., 0., Self::SLOT as f32, Self::SLOT as f32);
+        let inside = slot.grow(-2.);
+        match self {
+            Self::Thing(icon, count) => {
+                sketch.rect(slot, SLOT);
+                let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+                sketch.region(icon, inside, whole, Rgba::WHITE);
+                if *count > 1 {
+                    let count = format!("×{count}");
+                    let left = (Self::SLOT - text::width(&count, 2)) / 2;
+                    let corner = Vec2::new(left.into(), (Self::SLOT + Self::COUNT).into());
+                    sketch.aside(corner, |sketch| {
+                        sketch.enlarged(2., |sketch| text::write(sketch, (0, 0), &count, INK));
+                    });
+                }
+            }
+            Self::Deed(picto) => {
+                sketch.rect(slot, SLOT);
+                picto.draw(sketch, Vec2::new(2., 2.), 2.);
+            }
+            &Self::Guess {
                 npc,
                 look,
                 home,
                 time,
             } => draw_guess(sketch, npc, look, home, time),
-            Self::Tale {
+            &Self::Tale {
                 round,
                 line,
                 fur,
@@ -399,10 +450,18 @@ impl Picture {
     }
 }
 
+/// Сколько места в плашке и где в ней картинка и слова.
+struct Layout {
+    size: (i32, i32),
+    picture: (i32, i32),
+    words: (i32, i32),
+}
+
 impl Bubble {
     const ROW: i32 = 9;
-    /// От картинки до слов под ней.
+    /// От картинки до слов под ней и до слов справа.
     const UNDER: i32 = 4;
+    const BESIDE: i32 = 5;
 
     #[cfg(test)]
     pub(super) fn new(speech: &Speech, columns: usize, low: i32) -> Self {
@@ -422,10 +481,44 @@ impl Bubble {
         }
     }
 
-    /// Ширина картинки и сколько места она занимает над словами.
-    fn above(&self) -> (i32, i32) {
-        let size = self.picture.as_ref().map(Picture::size);
-        size.map_or((0, 0), |(wide, tall)| (wide + 1, tall + Self::UNDER))
+    /// Картинка стоит над словами. А чего ждут — слева от них, как на карточке: облачко остаётся невысоким и не лезет под
+    /// полоски котика. Слева она и в плашке, что висит под говорящим.
+    fn layout(&self) -> Layout {
+        let longest = self.lines.iter().map(|line| text::width(line, 1)).max();
+        let (long, rows) = (longest.unwrap_or(0), Self::ROW * self.lines.len() as i32);
+        match self.picture.as_ref().map(Picture::size) {
+            None => Layout {
+                size: (long, rows),
+                picture: (0, 0),
+                words: (0, 0),
+            },
+            // Рамка картинки ложится на край самой плашки: поля вокруг неё заняли бы ещё три ряда точек.
+            Some((wide, tall)) if self.hangs => {
+                let high = (tall - 6).max(rows);
+                let across = wide - 4 + Self::BESIDE;
+                Layout {
+                    size: (across + long, high),
+                    picture: (-4, (high + 6 - tall) / 2 - 4),
+                    words: (across, (high + 1 - rows) / 2),
+                }
+            }
+            Some((wide, tall)) if self.picture.as_ref().is_some_and(Picture::is_beside) => {
+                let (across, high) = (wide + Self::BESIDE, rows.max(tall + 2));
+                Layout {
+                    size: (across + long, high),
+                    picture: (0, (high - 2 - tall) / 2),
+                    words: (across, (high + 1 - rows) / 2),
+                }
+            }
+            Some((wide, tall)) => {
+                let across = long.max(wide + 1);
+                Layout {
+                    size: (across, tall + Self::UNDER + rows),
+                    picture: ((across - wide) / 2, 0),
+                    words: (0, tall + Self::UNDER),
+                }
+            }
+        }
     }
 
     /// Бледное облачко: этих слов ещё никто, кроме самого котика, не слышал.
@@ -445,10 +538,8 @@ impl Bubble {
 
     /// Где в мире стоит выросшее облачко котика в `at`. У края кадра оно сдвигается внутрь.
     pub(super) fn place(&self, at: Vec2, frame: Rect) -> Rect {
-        let longest = self.lines.iter().map(|line| text::width(line, 1)).max();
-        let (drawn, over) = self.above();
-        let wide = (longest.unwrap_or(0).max(drawn) + 5) as f32;
-        let tall = (Self::ROW * self.lines.len() as i32 + 4 + over) as f32;
+        let (wide, tall) = self.layout().size;
+        let (wide, tall) = ((wide + 5) as f32, (tall + 4) as f32);
         let most = (wide * 0.5 - 4.).max(0.);
         let (left, right) = (at.x - wide * 0.5, at.x + wide * 0.5);
         let over = (frame.x + MARGIN - left).max(0.) - (right - frame.right() + MARGIN).max(0.);
@@ -481,15 +572,14 @@ impl Bubble {
         }
         let left = (shift - wide * 0.5).round() as i32 + 3;
         let top = (place.y - at.y).round() as i32 + 3;
+        let Layout { picture, words, .. } = self.layout();
         // Гаснет облачко — картинка уходит раньше него: она не просвечивает.
-        if let Some(picture) = self.picture.as_ref().filter(|_| self.alpha > 0.6) {
-            let middle = shift.round() as i32 - picture.size().0 / 2;
-            let corner = Vec2::new(middle.into(), top.into());
-            sketch.aside(corner, |sketch| picture.draw(sketch));
+        if let Some(drawn) = self.picture.as_ref().filter(|_| self.alpha > 0.6) {
+            let corner = Vec2::new((left + picture.0).into(), (top + picture.1).into());
+            sketch.aside(corner, |sketch| drawn.draw(sketch));
         }
-        let top = top + self.above().1;
         for (row, line) in (0..).zip(&self.lines) {
-            let place = (left, top + Self::ROW * row);
+            let place = (left + words.0, top + words.1 + Self::ROW * row);
             text::write_in(sketch, self.lang, place, line, INK.alpha(self.alpha));
         }
     }
@@ -685,6 +775,65 @@ mod tests {
         scene
     }
 
+    /// Сколько всего нарисовано на бумаге облачка. За её край не выходит ничего.
+    fn on_paper(bubble: &Bubble, at: Vec2, frame: Rect) -> usize {
+        let paper = bubble.place(at, frame);
+        let mut sketch = Canvas::default();
+        sketch.move_to(at);
+        bubble.draw(&mut sketch, at, frame);
+        let parts = sketch.list.iter().map(Draw::bounds);
+        // Хвостик показывает вниз, на котика.
+        let parts = parts.filter(|part| part.w > 3. || part.y < paper.bottom() - 2.);
+        // Контур вокруг бумаги и полточки на округление.
+        let edge = paper.grow(1.6);
+        let out: Vec<_> = parts.clone().filter(|part| !edge.encloses(*part)).collect();
+        assert!(out.is_empty(), "{out:?} и {paper:?}");
+        parts.count()
+    }
+
+    /// О чём житель просит, то в облачке и нарисовано: вещь и сколько её ещё нести.
+    #[test]
+    fn a_request_is_drawn_beside_its_words() {
+        for npc in 0..6 {
+            let mut scene = visit(npc);
+            ask(&mut scene);
+            live(&mut scene, 0.5);
+            let asked = |scene: &Scene| {
+                let body = &scene.world.villagers[npc].body;
+                let speech = body.speech.clone().expect("отвечает");
+                let bubble = scene.villager_bubble(npc, &speech, -28);
+                let plain = scene.bubble(&speech, COLUMNS, -28);
+                let frame = Rect::new(body.at.x - 320., body.at.y - 180., 640., 360.);
+                let (paper, without) = (bubble.place(body.at, frame), plain.place(body.at, frame));
+                let wider = (Picture::SLOT + Bubble::BESIDE) as f32;
+                assert_eq!(paper.w - without.w, wider, "{npc}: {}", speech.text);
+                match bubble.picture {
+                    Some(Picture::Thing(_, count)) => count,
+                    _ => panic!("{npc}: {}", speech.text),
+                }
+            };
+            let (item, need) = scene.world.quest(npc, 0);
+            assert_eq!(asked(&scene), need as u32, "{npc}");
+            scene.world.bag.slots[4] = Stack::new(item, 1);
+            scene.world.talk_to(npc);
+            assert_eq!(asked(&scene), need as u32 - 1, "{npc}");
+            let body = &scene.world.villagers[npc].body;
+            let grown = Speech {
+                age: 1.,
+                ..body.speech.clone().unwrap()
+            };
+            let bubble = scene.villager_bubble(npc, &grown, -28);
+            let frame = Rect::new(body.at.x - 320., body.at.y - 180., 640., 360.);
+            assert!(on_paper(&bubble, body.at, frame) > 10);
+            // Говорит о другом — и рисовать нечего.
+            let other = Speech {
+                text: "Мур! С балкона весь город видно.".into(),
+                ..grown
+            };
+            assert!(scene.villager_bubble(npc, &other, -28).picture.is_none());
+        }
+    }
+
     /// Догадка ещё и нарисована: картинка стоит в облачке над словами и за бумагу не выходит. У прочих реплик её нет.
     #[test]
     fn a_guess_is_drawn_above_its_words() {
@@ -699,23 +848,7 @@ mod tests {
             let (paper, without) = (bubble.place(body.at, frame), plain.place(body.at, frame));
             assert_eq!(paper.h - without.h, (GUESS.1 + Bubble::UNDER) as f32);
             assert!(paper.w >= (GUESS.0 + 5) as f32);
-            let mut sketch = Canvas::default();
-            sketch.move_to(body.at);
-            bubble.draw(&mut sketch, body.at, frame);
-            // Контур вокруг бумаги и полточки на округление.
-            let edge = paper.grow(1.6);
-            let inside = |rect: &Rect| {
-                let corners = [(rect.x, rect.y), (rect.right(), rect.bottom())];
-                corners.into_iter().all(|(x, y)| edge.contains(x, y))
-            };
-            let rects = sketch.list.iter().filter_map(|draw| match draw {
-                // Хвостик показывает вниз, на котика.
-                Draw::Rect(rect, _) if rect.w > 3. || rect.y < paper.bottom() - 2. => Some(rect),
-                _ => None,
-            });
-            assert!(rects.clone().count() > 20, "{npc}");
-            let out = rects.filter(|rect| !inside(rect)).collect::<Vec<_>>();
-            assert!(out.is_empty(), "{npc}: {out:?} и {paper:?}");
+            assert!(on_paper(&bubble, body.at, frame) > 20, "{npc}");
         }
         let mut scene = visit(ELDER);
         ask(&mut scene);
@@ -749,6 +882,31 @@ mod tests {
             let (wide, tall) = scene.shape.size;
             let file = format!("guess-{npc}-{wide}x{tall}.bgra");
             std::fs::write(folder.join(file), bytes.collect::<Vec<u8>>()).unwrap();
+        }
+    }
+
+    /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_requests -- --ignored`.
+    #[test]
+    #[ignore = "пишет кадры на диск для глаз человека"]
+    fn frames_of_requests() {
+        use crate::screen::Screen;
+        let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+        let phone = Screen {
+            size: (2400, 1080),
+            dpi: 420,
+            insets: [96, 0, 0, 0],
+        };
+        for (screen, home) in [(Screen::default(), Device::Keys), (phone, Device::Touch)] {
+            for npc in 0..6 {
+                let mut scene = visit(npc);
+                scene.fit(screen.frame(), home);
+                ask(&mut scene);
+                live(&mut scene, 0.8);
+                let bytes = scene.shot().into_iter().flat_map(u32::to_le_bytes);
+                let (wide, tall) = scene.shape.size;
+                let file = format!("request-{home:?}-{npc}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes.collect::<Vec<u8>>()).unwrap();
+            }
         }
     }
 
