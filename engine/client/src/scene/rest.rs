@@ -1,11 +1,15 @@
 //! Усталость, сон и гибель глазами игрока: полоса усталости, мир темнеет над спящим, а погибший
-//! котик слышит добрые слова и просыпается дома (scripts/ui/hud.gd, scripts/ui/end_screen.gd).
+//! котик слышит добрые слова и просыпается дома (scripts/ui/hud.gd, scripts/ui/end_screen.gd). Спящему снятся
+//! [сны](dream).
+mod dream;
+
 use super::{words, Scene};
 use crate::{
     render::{blend, Canvas},
     screen::Device,
     text,
 };
+pub(super) use dream::Slumber;
 use mur_glitch_core::{
     canvas::Rect,
     catalog::balance::{FATIGUE_EXHAUSTED, FATIGUE_MAX, SLEEP_GROUND_WAKE},
@@ -40,6 +44,7 @@ impl Scene {
     /// Что за шаг случилось с самим котиком.
     pub(super) fn live_through(&mut self) {
         self.doze.step(&self.world.hero, STEP);
+        self.step_dream();
         if let Some(respite) = &mut self.respite {
             respite.shown += STEP;
         }
@@ -116,7 +121,7 @@ impl Scene {
         canvas.outlined(left, y + 1, label, super::hud::LINE);
     }
 
-    /// Котик спит: мир темнеет, посередине — сколько он отдохнул и как проснуться.
+    /// Котик спит: мир темнеет, рядом с ним плывёт облако сна, а под ним — сколько он отдохнул и как проснуться.
     pub(super) fn draw_dream(&self, canvas: &mut Canvas) {
         let hero = &self.world.hero;
         let Some(nap) = hero.nap else { return };
@@ -154,10 +159,18 @@ impl Scene {
                 }
             }
         };
-        let y = canvas.size.1 * 36 / 100 - 14;
+        self.draw_cloud(canvas);
         let asleep = self.lang.text("Zzz… котик спит");
-        canvas.headline(y, 2, asleep, COMFORT);
-        canvas.headline(y + 22, 1, &line, super::hud::LINE);
+        let wide = [(asleep, 2), (&line, 1)].map(|(words, size)| text::width(words, size));
+        let room = wide[0].max(wide[1]);
+        let (x, y) = self.beside_dream(canvas.size, (room, 30));
+        canvas.edged((x + (room - wide[0]) / 2, y), 2, asleep, COMFORT);
+        canvas.edged(
+            (x + (room - wide[1]) / 2, y + 22),
+            1,
+            &line,
+            super::hud::LINE,
+        );
     }
 
     /// Экран передышки поверх всего.
