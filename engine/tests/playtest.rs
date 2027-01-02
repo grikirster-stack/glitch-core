@@ -61,6 +61,7 @@ fn goal(text: &str, have: u32, need: u32) -> Card {
         need,
         icon: Item::NONE,
         letter: None,
+        picto: None,
         at: None,
         make: None,
         paw: None,

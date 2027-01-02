@@ -1554,9 +1554,16 @@ impl Canvas<'_> {
         }
     }
 
-    /// Линия, круг, треугольник: точку красим, если внутри её середина.
+    /// Линия, круг, треугольник: точку красим, если внутри её середина. Они выпуклые и одного цвета, поэтому в ряду хватит найти
+    /// края, а между ними красить, не глядя.
     fn shape(&mut self, draw: &Draw, (left, top): (i32, i32), lit: impl Fn(Rgba) -> [u8; 4]) {
         let middle = |place: i32| place as f32 + 0.5;
+        let even = match draw {
+            Draw::Line { color, .. } | Draw::Circle { color, .. } | Draw::Triangle(_, color) => {
+                Some(lit(*color))
+            }
+            _ => None,
+        };
         let area = draw.bounds();
         let (first, last) = (
             edge(area.x, left).max(0),
@@ -1566,10 +1573,28 @@ impl Canvas<'_> {
             let y = middle(v + top);
             let (from, to) = draw.reach(y);
             let line = self.row(v);
-            for u in edge(from, left).max(first)..edge(to, left).min(last) {
-                if let Some(ink) = draw.ink(middle(u + left), y) {
-                    dab(&mut line[u as usize], lit(ink));
+            let mut across = edge(from, left).max(first)..edge(to, left).min(last);
+            let Some([r, g, b, a]) = even else {
+                for u in across {
+                    if let Some(ink) = draw.ink(middle(u + left), y) {
+                        dab(&mut line[u as usize], lit(ink));
+                    }
                 }
+                continue;
+            };
+            let is_in = |u: &i32| draw.ink(middle(u + left), y).is_some();
+            let Some(start) = across.find(is_in) else {
+                continue;
+            };
+            let end = across.rfind(is_in).unwrap_or(start);
+            let dots = &mut line[start as usize..=end as usize];
+            let ink = u32::from_be_bytes([0, r, g, b]);
+            if a == 255 {
+                dots.fill(0xff000000 | ink);
+                continue;
+            }
+            for dot in dots {
+                *dot = 0xff000000 | blend(*dot, ink, share(a));
             }
         }
     }

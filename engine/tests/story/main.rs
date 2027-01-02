@@ -24,7 +24,8 @@ use mur_glitch_core::{
     terrain::{Biome, WIDTH},
     world::{
         petal, save::encode, Bud, Card, Command, Crossing, GameWorld, Guest, Heading, Input,
-        KnockStage, Memo, Moment, Outcome, Park, Player, Port, StoryStep, Tiding, Turn, Work, STEP,
+        KnockStage, Memo, Moment, Outcome, Park, Player, Port, StoryStep, Tiding, Token, Turn,
+        Work, STEP,
     },
     worldgen::{Cell, Village},
     yard,
@@ -298,16 +299,19 @@ impl Walk {
         None
     }
 
-    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же. На сервере с одним
-    /// краем звёзды не стучат, и после семечка просить там не о чем.
+    /// Страница истории в журнале знает, что делать, в любой час, а зовёт карточка — просит о том же, и картинка у дела
+    /// та же. Гирлянды, которой в Godot отмечено всё подряд, нет ни у одного. На сервере с одним краем звёзды не стучат, и
+    /// после семечка просить там не о чем.
     fn read_page(&self, card: Option<&Card>) {
         let page = self.world.story_page();
         let mut todos = page.iter().flat_map(|act| &act.todos);
         match card {
             Some(card) => {
-                let text = card.text.as_str();
-                let is_same = text == LOST || todos.any(|todo| todo.text.starts_with(text));
+                let (text, token) = (card.text.as_str(), card.token().unwrap());
+                let mut same = todos.filter(|todo| todo.text.starts_with(text));
+                let is_same = text == LOST || same.any(|todo| todo.token == token);
                 assert!(is_same, "{card:?}: {page:?}");
+                assert_ne!(token, Token::Item(Item::GARLAND), "{card:?}");
             }
             None => {
                 let is_told = self.world.is_alone() && self.world.echo.song.gift != 0;

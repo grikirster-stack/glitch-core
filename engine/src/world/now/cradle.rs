@@ -2,7 +2,7 @@
 //! имена местам, построить дачу другу со звезды, позвать вечер, послушать сказку и дать имя двойнику. Дальше котик сам решает,
 //! что строить, и карточка молчит.
 
-use super::{middle, Card};
+use super::{middle, Card, Picto};
 use crate::{
     catalog::{Item, Tile},
     cradle::{toy, voice, words::namesake},
@@ -31,7 +31,7 @@ const BESIDE: f64 = 240.0;
 impl GameWorld {
     pub(super) fn cradle_card(&mut self) -> Option<Card> {
         if self.is_in_flight() {
-            let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
+            let card = Card::new("Котолёт в полёте", Item::STORAGE, None).drawn(Picto::Rocket);
             return Some(card.told("Дождись посадки").titled(TITLE));
         } else if self.voyage.countdown.is_some() || self.is_aboard(self.seated()) {
             return Some(self.rocket_card());
@@ -103,7 +103,8 @@ impl GameWorld {
         };
         // Рамка — над головой: в темноте она закрыла бы его самого.
         let at = feet.offset(0.0, -38.0);
-        Some(Card::new(text, Item::NONE, Some(at)).told(how))
+        let card = Card::new(text, Item::NONE, Some(at)).drawn(Picto::Friend);
+        Some(card.told(how))
     }
 
     /// Первая дача стоит, а вечера в новом мире ещё не было. Или был, но двойник, который выходит только в темноте, всё ещё без

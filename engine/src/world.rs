@@ -189,7 +189,9 @@ pub(crate) use mission::{
 };
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card, Desk, Heading, Help, Moment, ScreenNotes, StoryAct, WORKSHOP_DONE};
+pub use now::{
+    Calls, Card, Desk, Heading, Help, Moment, Picto, ScreenNotes, StoryAct, Token, WORKSHOP_DONE,
+};
 pub use owners::{LockNews, Padlock, Sign, Signs, FARM_TERM, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};

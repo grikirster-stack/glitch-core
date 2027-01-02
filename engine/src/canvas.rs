@@ -159,6 +159,12 @@ impl Draw {
             }
             Self::Triangle(corners, _) | Self::Cone(corners, _) => strip(corners, y),
             Self::Turned { corners, .. } => strip(corners, y),
+            // Хорда этого ряда, с запасом в точку.
+            Self::Circle { center, radius, .. } => {
+                let up = y - center.y;
+                let half = sqrt((radius * radius - up * up).max(0.).into()) as f32 + 1.;
+                (center.x - half, center.x + half)
+            }
             _ => {
                 let area = self.bounds();
                 (area.x, area.right())
@@ -594,7 +600,8 @@ mod tests {
         assert_eq!(once.list[2].bounds(), Rect::new(101., 48., 4., 4.));
     }
 
-    /// Фигуры как попало: и крошечные, и во весь кадр, и вырожденные в точку.
+    /// Фигуры как попало: и крошечные, и во весь кадр, и вырожденные в точку. В ряду они сплошные: кто рисует, тот ищет только
+    /// края, а между ними красит, не глядя.
     #[test]
     fn a_row_never_misses_a_dot_of_the_figure() {
         let mut state = 7u32;
@@ -612,7 +619,7 @@ mod tests {
             let color = Rgba::WHITE;
             let [a, b, c] = [point(), point(), point()];
             let width = (i % 7) as f32 * 0.75;
-            let figure = match i % 4 {
+            let figure = match i % 5 {
                 0 | 1 => Draw::Line {
                     from: a,
                     to: b,
@@ -620,19 +627,28 @@ mod tests {
                     color,
                 },
                 2 => Draw::Triangle([a, b, c], color),
+                3 => Draw::Circle {
+                    center: a,
+                    radius: (a.x - b.x).abs() * 0.5,
+                    color,
+                },
                 _ => Draw::Cone([a, b, c], color),
             };
             let area = figure.bounds();
             for v in area.y as i32 - 1..=area.bottom() as i32 + 1 {
                 let y = v as f32 + 0.5;
                 let (from, to) = figure.reach(y);
+                let mut dots = Vec::new();
                 for u in area.x as i32 - 1..=area.right() as i32 + 1 {
                     let x = u as f32 + 0.5;
                     if figure.ink(x, y).is_some() {
                         assert!(from <= x && x < to, "{figure:?} в ({x}, {y}): {from}..{to}");
+                        dots.push(u);
                         lit += 1;
                     }
                 }
+                let is_solid = dots.windows(2).all(|pair| pair[0] + 1 == pair[1]);
+                assert!(is_solid, "{figure:?}: в ряду {y} дыра");
             }
         }
         assert!(lit > 50_000, "проверено точек: {lit}");

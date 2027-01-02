@@ -4,7 +4,7 @@
 use super::{
     middle,
     page::{Todo, EVENING, LAKE},
-    step, todo, Heading, Step, StoryAct,
+    step, todo, Heading, Picto, Step, StoryAct,
 };
 use crate::{
     echo::lumin::VOICES,
@@ -26,7 +26,7 @@ impl GameWorld {
         }
         let bank = middle(self.echo.shore?.bank);
         let step = step(SAY_IT, petal(RAINBOW), Some(bank), 190, WAITS);
-        Some(step.titled(TITLE))
+        Some(step.drawn(Picto::Song).titled(TITLE))
     }
 
     pub(super) fn choir_act(&self) -> Option<StoryAct> {
@@ -37,11 +37,11 @@ impl GameWorld {
         let next = if song.said.word.is_some() {
             self.choir_name_todo()
         } else if self.echo.shore.is_none() {
-            Some(todo(LAKE[0], LAKE[1]))
+            Some(todo(Picto::Paw, LAKE[0], LAKE[1]))
         } else if self.choir_waits() {
-            Some(todo(SAY_IT, WAITS))
+            Some(todo(Picto::Song, SAY_IT, WAITS))
         } else {
-            Some(todo(EVENING, WAITS))
+            Some(todo(Picto::Moon, EVENING, WAITS))
         };
         // Картинки в небе у каждого третьего слога свои. Что от чего зависит, страница не говорит, а счёт ведёт.
         let seen = song.said.seen();
@@ -67,7 +67,7 @@ impl GameWorld {
                 "Вечером спой с хором его имя — «{}». Он услышит и утром позвонит!",
                 friend.title()
             );
-            todo("Позови друга со звезды", how)
+            todo(Picto::Song, "Позови друга со звезды", how)
         })
     }
 }

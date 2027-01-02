@@ -1,4 +1,4 @@
-//! Картинки заглавий истории: шестнадцать клеток в ширину и в высоту, буква — краска, точка — пусто.
+//! Картинки заглавий истории и дел на её странице: шестнадцать клеток в ширину и в высоту, буква — краска, точка — пусто.
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -31,7 +31,12 @@ fn ink(mark: u8) -> Option<Rgba> {
         b'L' => 0x7cc95f,
         b'l' => 0x4a8a44,
         b'R' => 0xe85d5d,
+        b'r' => 0xa83a4a,
         b'O' => 0xff9d4d,
+        b'M' => 0xb9c0cf,
+        b'm' => 0x7c8496,
+        b'S' => 0x23353a,
+        b's' => 0x8cf0c8,
         _ => return None,
     };
     Some(Rgba::opaque(color))
@@ -232,6 +237,226 @@ pub const LANTERN: Emblem = [
     "BBBBBBBBBBBBBBBB",
 ];
 
+/// Стемнело: месяц и звёзды.
+pub const MOON: Emblem = [
+    "................",
+    "......KKKK......",
+    "....KKYYK.......",
+    "...KYYYK....Y...",
+    "..KYYYK....YWY..",
+    "..KYYK......Y...",
+    ".KYYYK..........",
+    ".KYYYK..........",
+    ".KYYYK.......Y..",
+    ".KYYYYK.........",
+    "..KYYYYK....KK..",
+    "..KYYYYYKKKKYK..",
+    "...KYYYYYYYYK...",
+    "....KKYYYYKK....",
+    "......KKKK......",
+    "................",
+];
+
+/// Утро.
+pub const SUN: Emblem = [
+    ".......OO.......",
+    "..O....OO....O..",
+    "...O........O...",
+    "......KKKK......",
+    "....KKYYYYKK....",
+    "....KYWWYYYK....",
+    "...KYWWYYYYGK...",
+    "OO.KYWYYYYYGK.OO",
+    "OO.KYYYYYYYGK.OO",
+    "...KYYYYYYGGK...",
+    "....KYYYYGGK....",
+    "....KKGGGGKK....",
+    "......KKKK......",
+    "...O........O...",
+    "..O....OO....O..",
+    ".......OO.......",
+];
+
+/// Из шахты — наверх.
+pub const UP: Emblem = [
+    ".......KK.......",
+    "......KLLK......",
+    ".....KLLLLK.....",
+    "....KLLLLLLK....",
+    "...KLLLLLLLLK...",
+    "..KLLLLLLLLLLK..",
+    ".KKKKKLLLLKKKKK.",
+    ".....KLLLLK.....",
+    ".....KLLLLK.....",
+    ".....KLLLLK.....",
+    ".....KLLllK.....",
+    ".....KKKKKK.....",
+    "................",
+    "NNNNN......NNNNN",
+    "nnnnN......Nnnnn",
+    "nnnnN......Nnnnn",
+];
+
+/// Котолёт летит.
+pub const ROCKET: Emblem = [
+    ".......KK.......",
+    "......KRRK......",
+    ".....KRRRRK.....",
+    ".....KOOOOK.....",
+    "....KOOOOOOK....",
+    "....KOKCCKOK....",
+    "....KOKCBKOK....",
+    "....KOOOOOOK....",
+    "....KOOOOOOK....",
+    "...KKOOOOOOKK...",
+    "..KRKOOOOOOKRK..",
+    ".KRRKOOOOOOKRRK.",
+    ".KRRKKKKKKKKRRK.",
+    ".KKK..KYYK..KKK.",
+    "......KYYK......",
+    ".......GG.......",
+];
+
+/// Котик, с которым говорят.
+pub const FRIEND: Emblem = [
+    "................",
+    ".KK..........KK.",
+    ".KOK........KOK.",
+    ".KOPK......KPOK.",
+    ".KOOOKKKKKKOOOK.",
+    ".KOOOOOOOOOOOOK.",
+    "KOOOOOOOOOOOOOOK",
+    "KOOKKOOOOOOKKOOK",
+    "KOOKKOOOOOOKKOOK",
+    "KOPOOKOOOOKOOPOK",
+    "KOPPOOKKKKOOPPOK",
+    ".KOOOOOOOOOOOOK.",
+    "..KKOOOOOOOOKK..",
+    "...KRRRRRRRRK...",
+    "....KRRRRRRK....",
+    ".....KKKKKK.....",
+];
+
+/// Имя или слово, которое споют.
+pub const NOTES: Emblem = [
+    "................",
+    "......KKKKKKKKK.",
+    "......KPPPPPPPK.",
+    "......KPPPPPPPK.",
+    "......KPKKKKKPK.",
+    "......KPK...KPK.",
+    "......KPK...KPK.",
+    "......KPK...KPK.",
+    "......KPK...KPK.",
+    "...KKKKPK.KKKPK.",
+    "..KWPPPPKKWPPPK.",
+    ".KPPPPPPKPPPPPK.",
+    ".KPPPPpKKPPPpK..",
+    "..KpppKKKpppK...",
+    "...KKK...KKK....",
+    "................",
+];
+
+/// Домик, который построит сам котик.
+pub const HOUSE: Emblem = [
+    ".......KK.......",
+    "......KRRK......",
+    ".....KRRRRK.....",
+    "....KRRRRRRK....",
+    "...KRRRRRRRRK...",
+    "..KRRRRRRRRRRK..",
+    ".KRRRRRRRRRRRRK.",
+    "KKKKKKKKKKKKKKKK",
+    "..KWWWWWWWWWWK..",
+    "..KWKKKWWKKKWK..",
+    "..KWKCKWWKNKWK..",
+    "..KWKKKWWKNKWK..",
+    "..KWWWWWWKNKWK..",
+    "..KwwwwwwKNKwK..",
+    "..KKKKKKKKKKKK..",
+    "................",
+];
+
+/// Своя лапа над местом, где светится земля.
+pub const KNOCK: Emblem = [
+    "....KKK..KKK....",
+    "...KWWWKKWWWK...",
+    ".KKKWPPWWPPWKKK.",
+    "KWWKWPPWWPPWKWWK",
+    "KWPPwWWWWWWwPPWK",
+    "KWPPWWWPPWWWPPWK",
+    "KWWWWPPPPPPWWWWK",
+    ".KWWPPPPPPPPWWK.",
+    ".KWWPPPPPPPPWWK.",
+    "..KWWPPWWPPWWK..",
+    "...KKKKKKKKKK...",
+    "..Y..........Y..",
+    "....Y..YY..Y....",
+    "nnnnYYWWWWYYnnnn",
+    "nnnnnGYYYYGnnnnn",
+    "nnnnnnGGGGnnnnnn",
+];
+
+/// Телескоп Звёздочки смотрит на звезду.
+pub const TELESCOPE: Emblem = [
+    "...........KK...",
+    "..Y.......KGCK..",
+    ".YWY.....KGGCCK.",
+    "..Y.....KBGGCCK.",
+    ".......KCBBGGK..",
+    "......KCBBBGK...",
+    ".....KCBBBBK....",
+    "...KKCBBBBK.....",
+    "..KGGKBBBK......",
+    "..KgGGKKK.......",
+    "...KgK.KNK......",
+    "....K.KNKNK.....",
+    ".....KNK.KNK....",
+    "....KNK...KNK...",
+    "...KNK.....KNK..",
+    "...KK.......KK..",
+];
+
+/// Кукольный театр: занавес открыт, на сцене кот.
+pub const THEATER: Emblem = [
+    ".KKKKKKKKKKKKKK.",
+    "KRRRRRRRRRRRRRRK",
+    "KRrRRrRRrRRrRRrK",
+    "KGGGGGGGGGGGGGGK",
+    "KRRRRrvvvvrRRRRK",
+    "KRRRrvvvvvvrRRRK",
+    "KRRrvKvvvvKvrRRK",
+    "KRrvKOKKKKOKvrRK",
+    "KGGvKOOOOOOKvGGK",
+    "KRrvKOKOOKOKvrRK",
+    "KRrvKOOPPOOKvrRK",
+    "KRRrvKOOOOKvrRRK",
+    "KRRrvvKOOKvvrRRK",
+    "KNNNNNNNNNNNNNNK",
+    "KnnnnnnnnnnnnnnK",
+    ".KKKKKKKKKKKKKK.",
+];
+
+/// Терминал с кошачьими ушами, как он и стоит в мире.
+pub const TERMINAL: Emblem = [
+    "..K..........K..",
+    ".KMK........KMK.",
+    ".KMPK......KPMK.",
+    "KMPPMKKKKKKMPPMK",
+    "KMMMMMMMMMMMMMMK",
+    "KMKKKKKKKKKKKKMK",
+    "KMKSSSSSSSSSSKMK",
+    "KMKSssssssSSSKMK",
+    "KMKSSSSSSSSSSKMK",
+    "KMKSssssSSSSSKMK",
+    "KMKKKKKKKKKKKKMK",
+    "KMMGMGMGMMMMMMMK",
+    "KMMMGGGMMMCMMCMK",
+    "KMMMGGGMMMMMMMMK",
+    "KmmmmmmmmmmmmmmK",
+    ".KKKKKKKKKKKKKK.",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,7 +464,10 @@ mod tests {
     /// Лишняя буква сдвинула бы строку, а незнакомая оставила бы дырку.
     #[test]
     fn every_row_is_whole_and_every_ink_is_known() {
-        for emblem in [BELL, PAW, GROVE, LETTER, CORE, LENS, WISP, STAR, LANTERN] {
+        let parts = [BELL, PAW, GROVE, LETTER, CORE, LENS, WISP, STAR, LANTERN];
+        let deeds = [MOON, SUN, UP, ROCKET, FRIEND, NOTES, HOUSE, KNOCK];
+        let things = [TELESCOPE, THEATER, TERMINAL];
+        for emblem in parts.into_iter().chain(deeds).chain(things) {
             for row in emblem {
                 assert_eq!(row.len(), SIZE, "{row}");
                 let is_known = |mark: &u8| *mark == b'.' || ink(*mark).is_some();
