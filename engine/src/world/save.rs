@@ -291,6 +291,7 @@ impl GameWorld {
         entry.set("state", state);
         entry.set("stats", stats);
         entry.set("dead", self.cat(who).is_dead());
+        self.brought(who).save(&mut entry);
         self.mark_leaving(self.uid_of(who), &mut entry);
         entry
     }

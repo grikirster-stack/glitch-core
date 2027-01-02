@@ -1477,6 +1477,7 @@ impl App {
             sower: worlds::sower(&self.profile),
             look: Some(self.profile.look),
             sewn: self.profile.sewn(),
+            word: self.profile.word(),
         }
     }
 

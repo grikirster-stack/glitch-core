@@ -20,11 +20,13 @@ use super::{
     roof::Roof,
     voyage::{Covered, Departure},
     wings::Fuse,
+    word::Brought,
     work::{owner_of, Taught},
     Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Memo, Player, Plight,
     Potion, Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Welcome, Work, NPCS,
 };
 use crate::{
+    afar::Name,
     campaign::Chapter,
     cat::patch::Sewn,
     clockwork::tasks::Solved,
@@ -215,6 +217,7 @@ own! {
     sower: Sower,
     statue_look: Option<u16>,
     sewn: Sewn,
+    brought: Brought,
     chopping: Option<(usize, f64)>,
     chopped: i64,
     tended: Option<Tended>,
@@ -279,6 +282,8 @@ pub struct Guest {
     pub look: Option<u16>,
     /// Что он вышил в Ателье.
     pub sewn: Sewn,
+    /// Слово, которое хор у его озера в последний раз повторил на все миры.
+    pub word: Option<Name>,
 }
 
 impl Guest {
@@ -294,6 +299,7 @@ impl Guest {
             sower: Sower::default(),
             look: None,
             sewn: Sewn::default(),
+            word: None,
         }
     }
 }
@@ -310,6 +316,7 @@ impl Mate {
             sower,
             look,
             sewn,
+            word,
         } = guest;
         let traits = Traits {
             auto_step: player.auto_step,
@@ -353,6 +360,7 @@ impl Mate {
             sower,
             statue_look: look,
             sewn,
+            brought: Brought::new(word),
             chopping: None,
             chopped: 0,
             tended: None,

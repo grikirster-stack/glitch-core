@@ -254,6 +254,7 @@ fn a_kitten_rides_the_one_who_came_and_stays_when_he_leaves() {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     };
     world.join(guest);
     let (door, name) = home(&world);

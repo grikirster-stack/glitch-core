@@ -1761,3 +1761,8 @@ E - поговорить, пробел - слезть	E - talk, Space - get down
 В прошлый раз	Last time	La última vez	Da última vez	Terakhir kali	Geçen sefer
 Я — почтальон всей планеты!	I'm the mail cat of the whole planet!	¡Soy el cartero de todo el planeta!	Sou o carteiro do planeta inteiro!	Aku tukang pos seluruh planet!	Ben bütün gezegenin postacısıyım!
 Двенадцать друзей на крыше почты	Twelve friends on the post office roof	Doce amigos en el tejado del correo	Doze amigos no telhado do correio	Dua belas teman di atap kantor pos	Postanenin çatısında on iki arkadaş
+# Слово котика долетело в чужой мир.
+Твоё слово «{name}» долетело и сюда!	Your word “{name}” made it here too!	¡Tu palabra «{name}» llegó hasta aquí!	Sua palavra “{name}” chegou até aqui!	Katamu “{name}” sampai juga ke sini!	Senin “{name}” sözün buraya da ulaştı!
+В небе слово котика {nick}: «{name}»!	In the sky, a word from {nick}: “{name}”!	En el cielo, la palabra de {nick}: ¡«{name}»!	No céu, a palavra de {nick}: “{name}”!	Di langit, kata dari {nick}: “{name}”!	Gökte {nick} adlı kedinin sözü: “{name}”!
+«{thing}»! Так это твоё слово? Здесь все слышали!	“{thing}”! So that was your word? Everyone here heard it!	¡«{thing}»! ¿Así que era tu palabra? ¡Aquí la oyeron todos!	“{thing}”! Então essa palavra é sua? Aqui todo mundo ouviu!	“{thing}”! Jadi itu katamu? Semua di sini mendengarnya!	“{thing}”! Demek bu senin sözündü? Burada herkes duydu!
+Моё слово долетело и сюда: «{name}»	My word made it here too: “{name}”	Mi palabra también llegó aquí: «{name}»	Minha palavra chegou até aqui: “{name}”	Kataku sampai juga ke sini: “{name}”	Sözüm buraya da ulaştı: “{name}”

@@ -53,6 +53,7 @@ impl Trial {
             },
             look: None,
             sewn: Default::default(),
+            word: None,
         };
         Self {
             visit: Visit::new(wire, server, me),

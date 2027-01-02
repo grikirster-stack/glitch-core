@@ -51,6 +51,7 @@ fn with_friend(right: f64, other: f64) -> GameWorld {
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),
+        word: None,
     };
     world.join(guest);
     let home = mur(&world).body.position;

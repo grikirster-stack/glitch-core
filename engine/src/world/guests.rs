@@ -161,6 +161,7 @@ impl GameWorld {
             sower: self.sower.clone(),
             look: self.statue_look,
             sewn: self.sewn,
+            word: self.brought.word,
         }
     }
 
@@ -196,6 +197,7 @@ impl GameWorld {
                 self.hero.quiet = self.quiet_nights();
             }
         }
+        self.brought.recall(&self.entry);
         if self.is_workshop() {
             self.prepare_workshop();
         }

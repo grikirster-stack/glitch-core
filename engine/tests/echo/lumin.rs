@@ -350,6 +350,7 @@ fn a_friend_hears_the_same_word() {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     });
     let mut heard = Vec::new();
     let hands = Hands {

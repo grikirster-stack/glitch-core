@@ -159,6 +159,7 @@ fn a_caption_fits_two_short_lines() {
         Moment::Luminara(Keepsake::Feather),
         Moment::Planet,
         Moment::Party,
+        Moment::Word,
     ];
     let chapters = Chapter::ALL.map(Moment::Chapter);
     let lands = Biome::ALL.into_iter().filter(|&land| land != Biome::Meadow);
