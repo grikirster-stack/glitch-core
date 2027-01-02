@@ -3,7 +3,7 @@
 //! страница, которую в нём выбрали.
 //! Сами слова — engine/src/lore, а что уже прочитано — engine/src/world/diary.rs.
 //!
-//! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). А у каждого письма над словами —
+//! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). А у каждой главы и письма над словами —
 //! [картинки](pictures). Ни того ни другого в Godot нет.
 pub(in crate::scene) mod farm;
 mod finds;
@@ -37,6 +37,7 @@ use mur_glitch_core::{
     terrain::{Biome, Lands},
     world::{work::Deal, GameWorld, Heading},
 };
+use pictures::Drawn;
 use std::ops::Range;
 
 pub(super) const GOLD: u32 = crate::title::GOLD;
@@ -320,7 +321,7 @@ struct Line {
     part: Option<Part>,
     /// Перед словами — картинка части истории.
     emblem: Option<Heading>,
-    /// Отсюда вниз лежат картинки письма, им отданы и пустые строки под этой.
+    /// Отсюда вниз стоят картинки, им отданы и пустые строки под этой.
     is_drawn: bool,
 }
 
@@ -589,6 +590,7 @@ impl Scene {
                 let chapter = &tales.chapters[row];
                 let who = self.signature(tales, chapter.author);
                 leaf.head(lang.text(&chapter.title), &who, &chapter.place);
+                self.lay_pictures(&mut leaf, Drawn::Chapter(row as u8));
                 leaf.say(&chapter.text, TEXT);
             }
             (Shelf::Diary, None) => leaf.blank(
@@ -707,12 +709,7 @@ impl Scene {
         let diary = &self.world.diary;
         let who = self.signature(tales, tales.letter_author(land));
         leaf.head(self.lang.text(letter_title(land)), &who, "");
-        let rows = self.shelves().picture_rows();
-        leaf.lines.extend((0..rows).map(|row| Line {
-            is_sheet: true,
-            is_drawn: row == 0,
-            ..Line::default()
-        }));
+        self.lay_pictures(leaf, Drawn::Letter(land));
         let whole = diary.is_whole(land);
         let mut is_told = false;
         for part in 0..PARTS {
