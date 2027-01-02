@@ -131,7 +131,7 @@ impl Wisp {
         })
     }
 
-    fn say(&mut self, lines: Vec<String>) {
+    pub(super) fn say(&mut self, lines: Vec<String>) {
         (self.lines, self.age) = (lines, 0.0);
     }
 
@@ -269,7 +269,8 @@ impl GameWorld {
         }
     }
 
-    fn call_wisp(&mut self) {
+    /// Слететь к тому, кто позвал ([`super::Knock::host`]).
+    pub(super) fn call_wisp(&mut self) {
         let uid = self.knock.host;
         let Some(at) = self.seat_of(uid).map(|who| beside(self.cat(who))) else {
             return;

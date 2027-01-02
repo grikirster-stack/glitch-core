@@ -179,6 +179,35 @@ fn the_word_of_the_choir_is_news_and_a_whisper_is_not() {
     }
 }
 
+/// Снизу вернули мешок — назавтра вся деревня гадает, кто там такой добрый. Говорят об этом один раз, и роща важнее.
+#[test]
+fn a_sack_from_below_is_the_talk_of_the_village() {
+    let with_sack = |has_grove: bool| {
+        let mut data = village(has_grove).save();
+        let game = data.get_mut("game").unwrap();
+        game.set("sack_returned", 1_i64);
+        GameWorld::open(decode(&encode(&data)).unwrap(), PLAYER).unwrap()
+    };
+    let mut world = with_sack(false);
+    let said = walk_around(&mut world);
+    assert_eq!(about(&said, Tiding::Sack, ""), [], "сегодня ещё не знают");
+    for news in [lines(Tiding::Sack, ""), Vec::new()] {
+        world.clock.day += 1;
+        world = reopen(&world);
+        let said = walk_around(&mut world);
+        assert_eq!(about(&said, Tiding::Sack, ""), news, "{said:?}");
+    }
+
+    let mut world = with_sack(true);
+    let told = (0..4).map(|_| {
+        let said = walk_around(&mut world);
+        world.clock.day += 1;
+        about(&said, Tiding::Sack, "").len()
+    });
+    let told: Vec<usize> = told.collect();
+    assert_eq!(told, [0, 0, 0, NPCS.len()], "сперва о роще");
+}
+
 /// Ночью при тенях, в Godot и в мире, где истории нет, о новостях молчат.
 #[test]
 fn nobody_gossips_when_it_is_not_the_time() {

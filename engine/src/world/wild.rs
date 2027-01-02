@@ -632,6 +632,11 @@ impl GameWorld {
         !self.bell_only && self.clock.day <= QUIET_NIGHTS.into()
     }
 
+    /// Спит ли червь: до рассвета он не вернётся.
+    pub(super) fn worm_rests(&self) -> bool {
+        self.clock.day <= self.den.rest_day
+    }
+
     /// Первый котик, который спустился глубже, чем живут черви.
     fn deep_cat(&self) -> Option<usize> {
         let is_deep = |hero: &Hero| {
