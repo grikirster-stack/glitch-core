@@ -244,8 +244,10 @@ pub struct App {
     /// Докуда дошла открытая глава, когда её записали последний раз.
     flight: Option<flights::Mark>,
     pending_pass: bool,
-    /// Свой мир, который ждёт, пока котик побудет в письме: туда он и вернётся.
+    /// Свой мир, который ждёт, пока котик побудет в письме или погостит у соседей: туда он и вернётся.
     awaits: Option<PathBuf>,
+    /// Кто сейчас в «Наших мирах»: это спрашивает доска котолёта дома.
+    visits: title::visits::Visits,
     /// Какие письма в этом мире сложили ещё до котика: гостю их никто не показывал.
     old_letters: Lands,
     /// Игрок просит выбрать файл мира.
@@ -391,6 +393,7 @@ impl App {
             flight: None,
             pending_pass: false,
             awaits: None,
+            visits: Default::default(),
             old_letters: Lands::default(),
             asking: false,
             quitting: false,
@@ -1517,6 +1520,7 @@ impl App {
         (world.book, world.album) = (self.profile.book, self.profile.album);
         world.laurels = self.profile.laurels();
         world.fair.first.clone_from(&self.profile.shifts);
+        world.sisters = title::visits::known(&self.worlds);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(purse, run);
@@ -1579,12 +1583,14 @@ impl App {
         self.stamp_passport();
     }
 
-    /// Котик улетел к соседям, и игра летит за ним. Рыбки и навыки она везёт из профиля, поэтому сначала их запись.
+    /// Котик улетел к соседям, и игра летит за ним. Рыбки и навыки она везёт из профиля, поэтому сначала их запись. А из дома
+    /// с ним едет и гостинец.
     fn depart(&mut self, to: &Sister) {
         self.record_purse(self.purse_pending);
         let is_ready = !self.purse_pending && !self.pending_pass;
-        let (me, secret) = (self.me(), self.profile.secret as u64);
+        let (mut me, secret) = (self.me(), self.profile.secret as u64);
         let Some(scene) = &mut self.scene else { return };
+        me.greets.has_treat = !scene.is_shared();
         if is_ready {
             scene.depart(to, me, secret);
         } else {
@@ -1592,11 +1598,55 @@ impl App {
         }
     }
 
-    /// Котолёт долетел до соседнего мира, а не ответил тот — вернулся.
+    /// Котик долетел из дома к соседям. Дом пишем таким, каким он их дождётся: котолёт на площадке, а котик у дверцы.
+    fn go_visiting(&mut self, world: GameWorld, visit: Visit) {
+        if !self.save_before_exit() {
+            if let Some(scene) = &mut self.scene {
+                scene.stay_home();
+            }
+            return;
+        }
+        let home = self.file.clone();
+        self.exit_scene();
+        self.land(world, visit, true);
+        self.awaits = Some(home);
+    }
+
+    /// Котолёт везёт котика домой: туда, откуда он улетел, а пришёл он из меню — в последний из своих миров. Своего мира ещё нет —
+    /// в меню.
+    fn fly_home(&mut self) {
+        self.record_purse(self.purse_pending);
+        if self.purse_pending || self.pending_pass || !self.save_before_exit() {
+            if let Some(scene) = &mut self.scene {
+                scene.stay("Кошелёк не записался — котолёт улетел без тебя");
+            }
+            return;
+        }
+        let from = self.scene.as_ref().map(|scene| scene.visited());
+        let home = self.awaits.take();
+        self.exit_scene();
+        if let Some(menu) = &mut self.menu {
+            menu.close_lobby();
+        }
+        self.find_worlds();
+        let known = home.and_then(|home| self.own.iter().position(|own| *own == home));
+        let Some(number) = known.or_else(|| self.first_playable()) else {
+            return;
+        };
+        if self.reopen(number) {
+            if let Some((scene, from)) = self.scene.as_mut().zip(from) {
+                scene.come_home(&from);
+            }
+        }
+    }
+
+    /// Котолёт долетел до соседнего мира, а не ответил тот — вернулся. Дом, из которого котик улетел, ждёт его и дальше.
     fn land(&mut self, mut world: GameWorld, visit: Visit, came: bool) {
         let seat = world.seat_of(visit.uid()).unwrap_or(0);
         world.pass_turn(seat);
+        let home = self.awaits.take();
         self.show_world(world, None, true);
+        self.awaits = home;
         if let Some(scene) = &mut self.scene {
             scene.join(visit);
             scene.touch_down(came);
@@ -1968,6 +2018,12 @@ impl App {
                 }
             }
             Some(Wish::Invite) => self.invite(),
+            Some(Wish::Learn) => {
+                self.learn_rules();
+                if let Some(scene) = &mut self.scene {
+                    scene.obey_rules();
+                }
+            }
             Some(Wish::Door) => {
                 if let Some(scene) = &mut self.scene {
                     scene.open_door(Door::open);
@@ -3256,6 +3312,16 @@ impl App {
             } else if let Some(landing) = scene.take_landing() {
                 let (world, visit, came) = *landing;
                 return self.land(world, visit, came);
+            } else if let Some(there) = scene.take_arrival() {
+                let (world, visit) = *there;
+                return self.go_visiting(world, visit);
+            } else if scene.flies_home() {
+                return self.fly_home();
+            } else if scene.looks_for_worlds() && self.profile.knows_rules {
+                let worlds = self.visits.advance(elapsed_ms, &self.worlds);
+                worlds
+                    .into_iter()
+                    .for_each(|worlds| scene.meet_worlds(worlds));
             }
             self.keep_world();
             self.keep_jots();

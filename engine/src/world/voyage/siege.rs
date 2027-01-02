@@ -183,6 +183,12 @@ impl GameWorld {
             (siege.fuels, siege.paused, siege.foes) = (false, false, 0);
             return;
         }
+        if self.needs_no_fuel() {
+            // В гости и домой летят без заправки. Бак ждёт рейса в край таким, какой он есть.
+            let siege = &mut self.voyage.siege;
+            (siege.fuels, siege.paused) = (false, false);
+            return;
+        }
         let to = self.course();
         // К звезде и в новый мир провожают без ночи и без врагов.
         let is_calm = matches!(to, Some(Port::Star(_) | Port::Cradle));

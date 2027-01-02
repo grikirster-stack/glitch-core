@@ -10,6 +10,7 @@ mod shop;
 pub(super) mod siege;
 pub(super) mod sights;
 mod universe;
+mod visit;
 pub(super) mod words;
 mod worlds;
 
@@ -62,6 +63,8 @@ pub enum Port {
     Cradle,
     Star(Name),
     World(WorldId),
+    /// Из мира на сервере — каждый к себе домой. Где этот дом, знает только его игра.
+    Home,
 }
 
 impl From<Biome> for Port {
@@ -77,11 +80,11 @@ impl From<WorldId> for Port {
 }
 
 impl Port {
-    /// Край Мурры. `None` — это новый мир, звезда или мир соседей.
+    /// Край Мурры. `None` — это новый мир, звезда, мир соседей или свой дом.
     pub fn land(self) -> Option<Biome> {
         match self {
             Self::Land(land) => Some(land),
-            Self::Cradle | Self::Star(_) | Self::World(_) => None,
+            Self::Cradle | Self::Star(_) | Self::World(_) | Self::Home => None,
         }
     }
 
@@ -92,6 +95,7 @@ impl Port {
             Self::Cradle => CRADLE.into(),
             Self::Star(name) => format!("{STAR}{}", name.number()),
             Self::World(id) => format!("{WORLD}{}", id.as_str()),
+            Self::Home => HOME.into(),
         }
     }
 
@@ -114,14 +118,17 @@ impl Port {
             WorldId::named(id).map(Self::World)
         } else if id == CRADLE {
             Some(Self::Cradle)
+        } else if id == HOME {
+            Some(Self::Home)
         } else {
             land(id).map(Self::Land)
         }
     }
 }
 
-/// Так в файле зовётся новый мир.
+/// Так в файле зовутся новый мир и рейс домой.
 const CRADLE: &str = "cradle";
+const HOME: &str = "home";
 /// С этого в файле начинается звезда, а с этого — соседний мир.
 const STAR: &str = "star/";
 const WORLD: &str = "@";
@@ -292,6 +299,9 @@ pub struct Voyage {
     swapped: bool,
     /// В трюме обратный билет: рейс к соседям оплатили туда и обратно. Нового «обратно» он не даёт.
     is_return: bool,
+    /// В кабине гостинец соседу одного из «Наших миров», и у кого котик [гостит](visit) с прошлого рейса.
+    has_treat: bool,
+    guest_of: Option<WorldId>,
     /// На какой секунде отсчёт пищал в последний раз.
     beeped: i32,
     /// Сколько заданий выполнила деревня, когда склад считали в последний раз.
@@ -340,6 +350,8 @@ impl Voyage {
             flight: None,
             swapped: false,
             is_return: false,
+            has_treat: false,
+            guest_of: None,
             beeped: 0,
             helped: 0,
             count: 0.0,
@@ -374,6 +386,8 @@ impl Voyage {
             bought: Some(file.int("bought_day", -1)).filter(|&day| day >= 0),
             target: Port::read(file.text("target", "")),
             is_return: file.flag("free_leg", false),
+            has_treat: file.flag("treat", false),
+            guest_of: WorldId::named(file.text("guest_of", "")),
             holds: hold::Holds::read(file.list("holds")),
             rocket,
             ..Self::new(here)
@@ -401,6 +415,9 @@ impl Voyage {
             file.set("bought_day", day);
         }
         file.set_or_drop("free_leg", self.is_return.then_some(true));
+        file.set_or_drop("treat", self.has_treat.then_some(true));
+        let guest_of = self.guest_of.as_ref().map(WorldId::as_str);
+        file.set_or_drop("guest_of", guest_of);
         file.set_or_drop("holds", self.holds.save());
     }
 
@@ -804,16 +821,22 @@ impl GameWorld {
         match to {
             Port::Land(to) => cargo::list(to, self.voyage.visited.contains(&to), here),
             Port::Cradle | Port::Star(_) => cargo::treats(to, here),
+            Port::World(_) if self.visits_worlds() => visit::treat(here),
             Port::World(to) => self.ticket(to),
+            Port::Home => Vec::new(),
         }
     }
 
     /// Открыт ли маршрут туда. В край, где уже были, — всегда, а дальше по цепочке пускают задания
     /// деревни. Первый перелёт открыт сразу. К звёздам и в новый мир летают из Мурграда, а оттуда — только домой. А где
-    /// есть соседние миры, летают только туда.
+    /// есть соседние миры, летают туда и каждый к себе домой. Из дома в [эти миры](visit) тоже летают, в гости.
     pub fn can_fly(&self, to: impl Into<Port>) -> bool {
         let to = match to.into() {
-            Port::World(id) => return self.flies_out() && self.sister(id).is_some(),
+            Port::World(id) => {
+                let has_way = self.flies_out() || self.visits_worlds();
+                return has_way && self.sister(id).is_some();
+            }
+            Port::Home => return self.flies_out(),
             _ if self.flies_out() => return false,
             to if self.is_beyond() => return to == Port::Land(Biome::Meadow),
             Port::Cradle => return self.knows_cradle(),
@@ -882,13 +905,14 @@ impl GameWorld {
         self.course()?.land()
     }
 
-    /// Соседнее открытое место по кругу: `step` 1 — следующее, −1 — предыдущее. За краями идут новый мир и звёзды, а у
-    /// сервера с соседями — только их миры.
+    /// Соседнее открытое место по кругу: `step` 1 — следующее, −1 — предыдущее. За краями идут новый мир, звёзды и «Наши миры»,
+    /// а у сервера с соседями — только миры и дорога домой.
     pub fn turn_course(&self, step: i32) -> Option<Port> {
         let lands = Biome::ALL.into_iter().map(Port::Land);
         let worlds = self.sisters.iter().map(|sister| sister.id.into());
         let stars = self.star_names().map(Port::Star);
         let ports = lands.chain([Port::Cradle]).chain(stars).chain(worlds);
+        let ports = ports.chain([Port::Home]);
         let open: Vec<Port> = ports.filter(|&port| self.can_fly(port)).collect();
         let now = open.iter().position(|&port| Some(port) == self.course());
         let now = now.map_or(-1, |i| i as i32);
@@ -919,10 +943,15 @@ impl GameWorld {
         });
     }
 
-    /// Котолёт стоит, и в трюме груз для выбранного края. Где рейсы даром, грузить нечего.
+    /// Котолёт стоит, и в трюме груз для выбранного края. Где рейсы даром, грузить нечего, и домой — тоже. А гостинец едет в
+    /// кабине: груз для края ждёт в трюме дальше.
     pub fn is_loaded(&self) -> bool {
-        let hold = self.voyage.rocket.as_ref().and_then(|rocket| rocket.hold);
-        hold.is_some() && hold == self.course() || self.is_ticket_free()
+        let rocket = self.voyage.rocket.as_ref();
+        if self.is_calling() {
+            return rocket.is_some() && self.voyage.has_treat;
+        }
+        let (hold, to) = (rocket.and_then(|rocket| rocket.hold), self.course());
+        hold.is_some() && hold == to || to == Some(Port::Home) || self.is_ticket_free()
     }
 
     /// «Построить котолёт», а если он уже стоит — загрузить. `None` — вышло.
@@ -952,7 +981,9 @@ impl GameWorld {
             self.hear(Sound::Power, -6.0, 1.1);
         }
         self.take_cargo();
-        if let Some(rocket) = &mut self.voyage.rocket {
+        if self.is_calling() {
+            self.voyage.has_treat = true;
+        } else if let Some(rocket) = &mut self.voyage.rocket {
             rocket.hold = Some(to);
         }
         (self.voyage.ready, self.voyage.is_return) = (false, false);

@@ -46,6 +46,8 @@ const THANKS: [&str; 3] = [
     "«{thing}»! Там живёт {nick}. Он передал мне привет? Вот здорово!",
     "{nick} машет мне из мира «{thing}»? И я ему машу!",
 ];
+/// Гость [прилетел из дома](GameWorld::visits_worlds) не с пустыми лапами.
+const TREAT: &str = "Гостинец из дома? Спасибо! Полетишь назад — и я кое-что положу в кабину!";
 const CARRY: &str = "Полетишь к другим соседям — передай им от меня привет!";
 const ROUND: &str = "Твой привет облетел все наши миры! Слышишь? Они поют вместе!";
 
@@ -72,12 +74,14 @@ pub enum Part {
     Carry,
     /// Привет обошёл все миры.
     Round,
+    /// Гость привёз гостинец из дома.
+    Treat,
     /// Что тут было и как давно.
     Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 12] = [
+    pub const AFTER: [Self; 13] = [
         Self::Invites,
         Self::Waits,
         Self::Glad,
@@ -90,6 +94,7 @@ impl Part {
         Self::Thanks(2),
         Self::Carry,
         Self::Round,
+        Self::Treat,
     ];
 
     pub fn words(self, charter: &Charter) -> &str {
@@ -105,6 +110,7 @@ impl Part {
             Self::Thanks(number) => THANKS[usize::from(number) % THANKS.len()],
             Self::Carry => CARRY,
             Self::Round => ROUND,
+            Self::Treat => TREAT,
             Self::Memory(memory, _) => memory.words(),
         }
     }
@@ -197,7 +203,7 @@ impl GameWorld {
         let waits = guests.iter().any(|&who| {
             let uid = self.uid_of(who);
             let is_new = !self.knows_tale(uid) || is_lit && !self.heard_name(uid);
-            (is_new || self.greeting_of(who).is_some()) && is_calm(who)
+            (is_new || self.brings_any(who)) && is_calm(who)
         });
         let today = self.clock.day;
         let has_news = |who| {
@@ -234,6 +240,11 @@ impl GameWorld {
         } else {
             None
         }
+    }
+
+    /// Не с пустыми ли лапами этот гость: у него привет от другого соседа или гостинец из дома.
+    fn brings_any(&self, who: usize) -> bool {
+        self.greeting_of(who).is_some() || self.has_treat(who)
     }
 
     /// Гость привёз привет: сосед узнаёт, от кого он.
@@ -299,9 +310,7 @@ impl GameWorld {
             let guests = self.guests_of(post, BESIDE);
             let is_new = |who: &usize| !self.knows_tale(self.uid_of(*who));
             let new = guests.iter().copied().find(is_new);
-            let courier = guests
-                .into_iter()
-                .find(|&who| self.greeting_of(who).is_some());
+            let courier = guests.into_iter().find(|&who| self.brings_any(who));
             let Some(who) = new.or(courier) else {
                 return false;
             };
@@ -333,8 +342,11 @@ impl GameWorld {
     }
 
     /// Кто привёз привет, того встречают им, и новенького тоже: рассказ о стуке — следом. Дальше привет летит уже от двоих, а
-    /// обошёл он все миры — это в конце.
+    /// обошёл он все миры — это в конце. Гостинец из дома — раньше всего.
     fn script_for(&self, post: &Post, is_new: bool, courier: Option<usize>) -> Vec<Saying> {
+        let treat = courier.filter(|&who| self.has_treat(who));
+        let treat = treat.map(|_| Saying::of(Part::Treat));
+        let courier = courier.filter(|&who| self.greeting_of(who).is_some());
         let thanks = courier.and_then(|who| self.thanks_to(who));
         let tale = if is_new {
             self.tale_for_guests(post)
@@ -349,7 +361,8 @@ impl GameWorld {
             }
         });
         let last = last.map(Saying::of);
-        thanks.into_iter().chain(tale).chain(last).collect()
+        let gifts = treat.into_iter().chain(thanks);
+        gifts.chain(tale).chain(last).collect()
     }
 
     /// Пока он рассказывает, он смотрит на ближнего гостя, а вспомнил о постройке — в её сторону.
@@ -427,6 +440,7 @@ impl GameWorld {
             Part::Thanks(_) => {
                 return guests.for_each(|who| self.give_greeting(who, &keeper.voice.thing));
             }
+            Part::Treat => return guests.for_each(|who| self.give_treat(who)),
             Part::Carry => return guests.for_each(|who| self.take_greeting(who)),
             Part::Round => return self.start_parade(post.middle()),
             _ => return,

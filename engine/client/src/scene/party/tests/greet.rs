@@ -116,6 +116,7 @@ fn greet_frames() {
                 from: Some(ids[0]),
                 given: ids.into(),
                 is_sung: false,
+                has_treat: false,
             },
             ..world.guest()
         });

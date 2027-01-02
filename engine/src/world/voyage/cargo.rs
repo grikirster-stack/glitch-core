@@ -88,7 +88,7 @@ pub(super) fn treats(to: Port, here: Fruits) -> Vec<(Item, u32)> {
     let list = match to {
         Port::Star(_) => &TREATS[..],
         Port::Cradle => &GIFTS,
-        Port::Land(_) | Port::World(_) => &[],
+        Port::Land(_) | Port::World(_) | Port::Home => &[],
     };
     let list = list.iter();
     list.map(|&(item, count)| (here.local(item), count))

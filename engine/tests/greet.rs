@@ -329,7 +329,7 @@ fn the_song_waits_for_the_one_who_ran_away() {
     tour.greets = Greets {
         from: Some(id(0)),
         given: all.collect(),
-        is_sung: false,
+        ..Greets::default()
     };
     tour.world().part(MURA);
     tour.land(MURGRAD);
@@ -426,7 +426,7 @@ fn friends_hear_the_song_together() {
     tour.greets = Greets {
         from: Some(id(0)),
         given: [0, 1, 3].map(id).into(),
-        is_sung: false,
+        ..Greets::default()
     };
     tour.world().part(MURA);
     tour.land(MURGRAD);
@@ -468,4 +468,38 @@ fn nobody_talks_too_long() {
         assert_eq!(words.contains("{nick}"), thanks, "{words}");
         let _ = KeeperLine::Recalls(part);
     }
+}
+
+/// Прилетела из дома не с пустыми лапами: сосед радуется гостинцу раньше всего остального, и один раз.
+#[test]
+fn a_neighbour_thanks_for_a_treat_from_home() {
+    const TREAT: &str = "Гостинец из дома? Спасибо! Полетишь назад — и я кое-что положу в кабину!";
+    let mut tour = Tour::new(MURGRAD);
+    tour.world().part(MURA);
+    tour.greets.has_treat = true;
+    let pad = tour.world().voyage.rocket.as_ref().unwrap().cell;
+    let greets = tour.greets.clone();
+    let who = tour.world().join(guest(MURA, "Мура", greets));
+    let at = tour.world().cat(who).position;
+    let door = center((pad.x, pad.y)).offset(0., -4.);
+    assert!(at.distance_to(door) < 8., "она выходит из котолёта");
+    tour.world().part(MURA);
+    tour.land(MURGRAD);
+    let thanks = tour.listen(|line| line == TREAT);
+    assert!(
+        !tour.own(|world| world.greets().has_treat),
+        "гостинец у него"
+    );
+    // Новенькой рассказ о стуке — следом.
+    tour.live(50.);
+    assert!(tour.tale.len() > thanks + 2, "{:?}", tour.tale);
+    assert_eq!(tour.tale.iter().filter(|line| *line == TREAT).count(), 1);
+
+    // В следующий раз тоже: сосед её уже знает, но такому гостю рад.
+    tour.world().part(MURA);
+    tour.greets.has_treat = true;
+    tour.land(MURGRAD);
+    assert!(tour.listen(|line| line == TREAT) <= 1, "{:?}", tour.tale);
+    tour.live(20.);
+    assert_eq!(tour.tale.iter().filter(|line| *line == TREAT).count(), 1);
 }

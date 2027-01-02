@@ -67,7 +67,7 @@ impl Company {
 }
 
 /// Столько котиков там сейчас — числом на углу кнопки: его поймёт и тот, кто не читает.
-pub(super) fn badge(c: &mut Canvas<'_>, button: Rect, players: u32) {
+pub(crate) fn badge(c: &mut Canvas<'_>, button: Rect, players: u32) {
     if players == 0 {
         return;
     }
