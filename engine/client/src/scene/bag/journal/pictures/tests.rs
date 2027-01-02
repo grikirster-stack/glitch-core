@@ -132,7 +132,8 @@ fn a_chapter_has_one_large_picture() {
             (book.shelf, book.row, book.first) = (Shelf::Diary, Some(chapter.into()), 0);
             check(&scene);
             assert!(place(&scene, Spot::Pictures).is_none());
-            let (_, (x, y), (from, to)) = scene.picture_place(journal(&scene)).unwrap();
+            let spread = scene.picture_place(journal(&scene)).unwrap();
+            let ((x, y), (from, to)) = (spread.corner, spread.rows);
             assert!(y >= from && y + LARGE.1 <= to, "{device:?} {chapter}");
             let picture = dots(&scene, Area(x, y, LARGE.0, LARGE.1));
             assert!(seen.insert(picture), "{chapter}: такая уже была");

@@ -665,7 +665,9 @@ fn journal_frames_for_proofreading() {
             ] {
                 scene.open_shelf(shelf);
                 if shelf != Shelf::Notes {
-                    scene.journal.as_mut().unwrap().row = Some(row);
+                    let journal = scene.journal.as_mut().unwrap();
+                    // Одного из семёрки только что тронули.
+                    (journal.row, journal.age, journal.called) = (Some(row), 0.4, Some((3, 0.)));
                 }
                 let (wide, tall) = STAGE.size;
                 let mut pixels = vec![0u32; (wide * tall) as usize];
