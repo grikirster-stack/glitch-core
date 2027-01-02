@@ -14,6 +14,7 @@ use mur_glitch_core::{
     hero::Plume,
     terrain::Biome,
     world::{Best, Haven, Lift, RainbowEvent, Shut, Snag},
+    worm::Breed,
 };
 
 const FORMS: [Form; 8] = [
@@ -317,6 +318,14 @@ fn words_under_the_paw_speak_every_language() {
         "Открой рюкзак (Y)",
     ];
     check(lines.map(Into::into));
+}
+
+/// Прогнал котика от мешка — и спит до рассвета. В каждом краю червь свой.
+#[test]
+fn a_worm_goes_to_bed_in_every_language() {
+    let names = Biome::ALL.map(|land| Breed::of(land).name);
+    let goes = |name| format!("{name} уполз спать до рассвета: за мешком можно идти спокойно.");
+    check(names.map(goes));
 }
 
 /// Двор говорит своими словами: удочка, копилка, прилавок, ярмарка. Имена друзей не переводят, поэтому здесь они

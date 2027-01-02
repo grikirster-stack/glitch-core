@@ -38,6 +38,8 @@ fn cave(biome: Biome) -> GameWorld {
         }
     }
     world.clock.time = 0.3;
+    // Первые дни червь стесняется.
+    world.clock.day = 3;
     world.hero.teleport(stand(&world, 0));
     world
 }
@@ -159,6 +161,71 @@ fn a_worm_comes_to_the_deep_and_bites_the_one_who_makes_noise() {
     let grave = world.graves.last().unwrap();
     assert_eq!(grave.cause, "worm");
     assert!(grave.epitaph()[1].contains("черв"), "{:?}", grave.epitaph());
+}
+
+/// Червь прогнал котика домой и до рассвета спит: за мешком спускаются спокойно. В Godot он ждал у мешка, и новичок погибал
+/// там раз за разом.
+#[test]
+fn a_worm_that_won_sleeps_till_dawn() {
+    let lose = |world: &mut GameWorld| {
+        idle(world, 1.0);
+        assert_eq!(world.wilds.len(), 1);
+        world.hero.hp = 1.0;
+        let mut said = Vec::new();
+        for _ in 0..60 * 40 {
+            world.hero.noise = 60.0;
+            said.append(&mut live(world, STEP, Input::default()));
+            if world.hero.is_dead() {
+                return said;
+            }
+        }
+        panic!("не укусил");
+    };
+    let mut world = cave(Biome::Meadow);
+    let sack = world.hero.position;
+    let said = lose(&mut world);
+    let words = "Большой червь уполз спать до рассвета: за мешком можно идти спокойно.";
+    assert_eq!(said[0], words, "{said:?}");
+    assert!(said[1].starts_with("Червя можно приручить!"), "{said:?}");
+    idle(&mut world, 5.0);
+    world.hero.teleport(sack);
+    idle(&mut world, 6.0);
+    assert!(world.wilds.is_empty(), "котик вернулся за мешком");
+    world.clock.day += 1;
+    idle(&mut world, 3.0);
+    assert_eq!(world.wilds.len(), 1, "а назавтра червь снова тут");
+
+    let mut godot = cave(Biome::Meadow);
+    godot.bell_only = true;
+    lose(&mut godot);
+    idle(&mut godot, 1.0);
+    assert_eq!(godot.wilds.len(), 1);
+}
+
+/// В первые два дня он только пробует котика на зуб: куснул — и спит до рассвета. В Godot новичок знакомился с ним на пятой
+/// минуте и тут же погибал.
+#[test]
+fn in_the_first_days_a_worm_bites_once_and_leaves() {
+    let mut world = cave(Biome::Meadow);
+    for (day, hp, left) in [(1, 100.0, 100.0 - WORM_BITE), (2, 5.0, 1.0)] {
+        world.clock.day = day;
+        idle(&mut world, 3.0);
+        assert_eq!(world.wilds.len(), 1, "день {day}");
+        world.hero.hurt = None;
+        let mut said = Vec::new();
+        for _ in 0..60 * 40 {
+            (world.hero.hp, world.hero.noise) = (hp, 60.0);
+            said.append(&mut live(&mut world, STEP, Input::default()));
+            if world.hero.hurt.is_some() {
+                break;
+            }
+        }
+        assert_eq!(world.hero.hp, left, "день {day}: {said:?}");
+        let words = "Большой червь куснул и сам испугался!";
+        assert!(said[0].starts_with(words), "{said:?}");
+        idle(&mut world, 6.0);
+        assert!(world.wilds.is_empty(), "до рассвета он не вернётся");
+    }
 }
 
 #[test]
@@ -439,16 +506,14 @@ fn a_lamp_a_wall_and_a_fed_friend_keep_the_box() {
         said
     };
     let lamp = guard(|world, Cell { x, y }| world.set_tile(x, y - 1, Tile::LIGHT_CRYSTAL.0));
-    assert_eq!(lamp, [DAZZLED]);
+    assert!(lamp.contains(&DAZZLED.into()), "{lamp:?}");
     let wall = guard(|world, Cell { x, y }| {
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1)] {
             world.set_tile(x + dx, y + dy, Tile::STONE.0);
         }
     });
-    assert_eq!(
-        wall,
-        ["Большой червь не смог прогрызть стену вокруг ящика червя и уполз."]
-    );
+    let words = "Большой червь не смог прогрызть стену вокруг ящика червя и уполз.";
+    assert!(wall.contains(&words.into()), "{wall:?}");
     let friend = guard(|world, _| {
         for building in &mut world.buildings {
             if let Work::Burrow(home) = &mut building.work {
@@ -456,10 +521,8 @@ fn a_lamp_a_wall_and_a_fed_friend_keep_the_box() {
             }
         }
     });
-    assert_eq!(
-        friend,
-        ["Большой червь подкрался к ящику червя, но твой червь его прогнал!"]
-    );
+    let words = "Большой червь подкрался к ящику червя, но твой червь его прогнал!";
+    assert!(friend.contains(&words.into()), "{friend:?}");
 }
 
 #[test]

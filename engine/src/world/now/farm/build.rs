@@ -21,6 +21,8 @@ use crate::{
 };
 use alloc::{format, string::String};
 
+/// Зачем камень тому, у кого во дворе помято, а в рюкзаке ни камня, ни хлама.
+const MENDS: &str = "Чинят камнем или хламом";
 /// Вещь уже в рюкзаке или под лапами, а раньше — лежит в своём сундуке. Сырья на неё всегда меньше.
 pub(super) const READY: i32 = 1000;
 const LOST: i32 = 900;
@@ -217,8 +219,17 @@ impl GameWorld {
             .min_by_key(|&&i| away(self.buildings[i].cell, home))?;
         let Building { kind, cell, .. } = self.buildings[*near];
         let item = kind.item()?;
-        let detail = format!("{} · {MEND_WITH}", self.catalog.item_name(item));
+        let name = self.catalog.item_name(item);
+        let detail = format!("{name} · {MEND_WITH}");
         let card = Card::new("Почини после налёта", item, Some(middle(cell))).told(detail);
+        let mut patches = [Item::STONE, Item::SCRAP].into_iter();
+        let patch = patches.find(|&patch| self.bag.count_of(patch) > 0);
+        // Чинить нечем — сперва за камнем: в Godot карточка звала взять в лапу то, чего в рюкзаке нет.
+        let card = match patch {
+            _ if self.bell_only => card,
+            Some(_) => Card { paw: patch, ..card },
+            None => self.part_card(Item::STONE, 0, 1, &format!("{name} · {MENDS}"))?,
+        };
         Some(Step::new(card.titled("Налёт теней"), -(ruins.len() as i32)))
     }
 

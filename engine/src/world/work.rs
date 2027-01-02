@@ -565,6 +565,12 @@ impl Workplace {
     }
 }
 
+/// Сколько груза котолёта придержано в этом сундуке.
+fn held_in(held: &[(usize, u32)], chest: usize) -> u32 {
+    let mut held = held.iter().filter(|(n, _)| *n == chest);
+    held.next().map_or(0, |&(_, count)| count)
+}
+
 /// Сколько клеток между постройками по дальней оси.
 fn gap(a: Cell, b: Cell) -> i32 {
     (a.x - b.x).abs().max((a.y - b.y).abs())
@@ -1212,6 +1218,23 @@ impl GameWorld {
     fn draw_from(&mut self, chests: &[usize], item: Item, count: u32) {
         chests.iter().fold(count, |left, &n| {
             left - self.buildings[n].take_out(Stack::new(item, left)).count
+        });
+    }
+
+    /// Сколько такой вещи из этих сундуков двор может продать или отослать: [груз котолёта](Self::held_cargo) не его.
+    fn count_for_sale(&self, chests: &[usize], item: Item) -> i64 {
+        let held = self.held_cargo(item);
+        let free = |&n: &usize| i64::from(self.buildings[n].count_of(item) - held_in(&held, n));
+        chests.iter().map(free).sum()
+    }
+
+    /// Забрать это по порядку. Хватает ли, уже проверили.
+    fn take_for_sale(&mut self, chests: &[usize], item: Item, count: u32) {
+        let held = self.held_cargo(item);
+        chests.iter().fold(count, |left, &n| {
+            let free = self.buildings[n].count_of(item) - held_in(&held, n);
+            let wanted = Stack::new(item, left.min(free));
+            left - self.buildings[n].take_out(wanted).count
         });
     }
 

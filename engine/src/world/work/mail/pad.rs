@@ -259,21 +259,19 @@ impl GameWorld {
     /// Сколько заказанного лежит в сундуках хозяйства вокруг, и в дальних тоже.
     fn farm_stock(&self, i: usize, owner: i64, parcels: &[Parcel]) -> Shelf {
         let cell = self.buildings[i].cell;
-        let near = self.buildings.iter().filter(|building| {
+        let near = self.buildings.iter().enumerate().filter(|(_, building)| {
             let chest = building.chest.as_ref();
             let is_ours = |chest: &Chest| chest.owner.is_none_or(|whose| whose == owner);
             !building.permanent
                 && chest.is_some_and(is_ours)
                 && gap(building.cell, cell) <= MAIL_STOCK_CELLS
         });
-        let near: Vec<_> = near.collect();
+        let near: Vec<usize> = near.map(|(n, _)| n).collect();
         let mut stock = Shelf::default();
         for parcel in parcels.iter().filter(|_| !near.is_empty()) {
             if stock.count(parcel.item) == 0 {
-                let lies = near
-                    .iter()
-                    .map(|chest| i64::from(chest.count_of(parcel.item)));
-                stock.add(parcel.item, lies.sum());
+                let lies = self.count_for_sale(&near, parcel.item);
+                stock.add(parcel.item, lies);
             }
         }
         stock
