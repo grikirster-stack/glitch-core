@@ -6,8 +6,8 @@
 use super::{
     c,
     letter::{reach, seat, Who},
-    stands, Note, Shot, AMBER, EARTH, EVENING, FRAME, GROUND, KNOCKS, LIGHT, NIGHT, OUTLINE, PAWS,
-    TALL, WARM, WHITE, WIDE, WOOD, WOOD_DARK,
+    stands, Note, Shot, AMBER, EARTH, EVENING, FRAME, GROUND, HEART, KNOCKS, LIGHT, NIGHT, OUTLINE,
+    PAWS, TALL, WARM, WHITE, WIDE, WOOD, WOOD_DARK,
 };
 use crate::{
     cat::{self, Gesture, Mood, Outfit, Pose},
@@ -322,34 +322,13 @@ impl Shot<'_, '_> {
         if makes_up {
             for (i, x) in [20.0, 76.0].into_iter().enumerate() {
                 let rise = f64::from(round(sin(self.time * 2.5 + i as f64 * 1.5) * 1.5));
-                self.heart((x, 11.0 - rise));
+                self.heart((x, 11.0 - rise), 1, OUTLINE);
+                self.heart((x, 11.0 - rise), 0, HEART);
             }
             return;
         }
         for (x, way) in [(20.0, 1.0), (76.0, -1.0)] {
             self.scribble((x, 9.0), way);
-        }
-    }
-
-    fn heart(&mut self, (x, y): (f64, f64)) {
-        for (grow, ink) in [(1.0, OUTLINE), (0.0, c(0xFF7A95))] {
-            for (left, down, wide, tall) in [
-                (-5.0, 0.0, 4.0, 4.0),
-                (1.0, 0.0, 4.0, 4.0),
-                (-5.0, 2.0, 10.0, 3.0),
-                (-3.0, 5.0, 6.0, 2.0),
-                (-1.0, 7.0, 2.0, 1.0),
-            ] {
-                self.pen.rect(
-                    (
-                        x + left - grow,
-                        y + down - grow,
-                        wide + 2.0 * grow,
-                        tall + 2.0 * grow,
-                    ),
-                    ink,
-                );
-            }
         }
     }
 
