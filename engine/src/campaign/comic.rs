@@ -5,6 +5,8 @@
 //!
 //! Рисуют их теми же котиками и тем же реквизитом, что и главы, только вдвое крупнее.
 
+mod letter;
+
 use super::{
     sketch::{Pen, AMBER, GLASS, INK, WOOD, WOOD_DARK},
     Chapter, Station, TRIO,
@@ -26,6 +28,8 @@ use core::f64::consts::FRAC_PI_2;
 /// Сколько картинок перед главой и какого они размера.
 pub const FRAMES: usize = 3;
 pub const SIZE: (i32, i32) = (194, 114);
+/// Тот же рисунок точка в точку: на листке письма и на странице журнала.
+pub const SMALL: (i32, i32) = (97, 57);
 /// Во сколько раз рисунок крупнее мира и сколько в нём точек до увеличения.
 const ZOOM: f32 = 2.0;
 const WIDE: f64 = 97.0;
@@ -101,11 +105,15 @@ pub enum Comic {
     Knock,
     /// Письма сложены и говорят, кто стучит.
     Answer,
+    /// Письмо Первой семёрки: по картинке на кусочек. `land` — чьё оно, считая от Снега, `home` — сид дома: по нему у
+    /// семёрки её шёрстка.
+    Letter { land: u8, home: i64 },
 }
 
 /// Что слышно, когда появляется эта картинка.
 pub fn notes(comic: Comic, frame: usize) -> &'static [Note] {
     match (comic, frame) {
+        (Comic::Letter { land, .. }, _) => letter::notes(land, frame),
         (Comic::Flight(Chapter::Cargo), 0) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
         (Comic::Flight(Chapter::Launch), 1) => &[(0.0, Sound::DoppelWhisper, -12.0, 1.0)],
         (Comic::Flight(Chapter::Launch), 2) => &[(0.0, Sound::Power, -14.0, 1.0)],
@@ -136,6 +144,9 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
                 "Она такая большая, что мы живём у неё на спине",
                 "А в серединке спит её котёнок. Это он стучит!",
             ]
+        }
+        Comic::Letter { land, .. } => {
+            return letter::WORDS[usize::from(land) % letter::WORDS.len()]
         }
     };
     match chapter {
@@ -174,15 +185,19 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
 
 /// Нарисовать картинку `frame`: её левый верхний угол — в начале координат. `time` — сколько секунд на неё смотрят.
 pub fn draw(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'_>, time: f64) {
-    canvas.enlarged(ZOOM, |canvas| {
-        let pen = Pen(canvas);
-        let mut shot = Shot { pen, you, time };
-        match comic {
-            Comic::Flight(chapter) => shot.draw(chapter, frame),
-            Comic::Knock => shot.draw_home(frame),
-            Comic::Answer => shot.draw_answer(frame),
-        }
-    });
+    canvas.enlarged(ZOOM, |canvas| draw_small(canvas, comic, frame, you, time));
+}
+
+/// То же вдвое мельче: размером [`SMALL`].
+pub fn draw_small(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'_>, time: f64) {
+    let pen = Pen(canvas);
+    let mut shot = Shot { pen, you, time };
+    match comic {
+        Comic::Flight(chapter) => shot.draw(chapter, frame),
+        Comic::Knock => shot.draw_home(frame),
+        Comic::Answer => shot.draw_answer(frame),
+        Comic::Letter { land, home } => shot.draw_letter(land, home, frame),
+    }
 }
 
 /// Что в истории дальше: картинка её части на ночном небе, а нет у неё своей — знак вопроса.
@@ -1368,6 +1383,8 @@ mod tests {
     fn frames() -> impl Iterator<Item = (Comic, usize)> {
         let all = Chapter::ALL.into_iter().map(Comic::Flight);
         let all = all.chain([Comic::Knock, Comic::Answer]);
+        let letters = (0..7).map(|land| Comic::Letter { land, home: 31337 });
+        let all = all.chain(letters);
         all.flat_map(|comic| (0..FRAMES).map(move |frame| (comic, frame)))
     }
 
