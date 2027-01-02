@@ -53,6 +53,9 @@ pub(crate) enum Wish {
     /// Открыть главу кампании. Со вторым — с самого начала, даже если её уже ведёт путевой журнал.
     Fly(Chapter),
     Restart(Chapter),
+    /// Войти в письмо Первой семёрки, а свой мир пока подождёт. И вернуться из него.
+    Relive(Chapter),
+    Home,
     /// Прожить ещё одну жизнь в таком же мире.
     Again,
     /// Открыть мир друзьям и закрыть его.
@@ -990,12 +993,18 @@ impl Scene {
                 (Page::Friends, format!("Друзья: {friends}"))
             };
             list.push((Button::Turn(page), words));
-        } else if !self.world.is_workshop() && self.map_start.is_none() && !is_last {
+        } else if !self.world.is_workshop()
+            && self.map_start.is_none()
+            && !is_last
+            && !self.world.is_letter()
+        {
             list.push((Button::Invite, "Позвать друзей".into()));
         }
         if is_story && self.party.is_none() {
             let label = if self.pause.as_ref().is_some_and(|p| p.sure) {
                 "Точно?"
+            } else if self.world.is_letter() {
+                "Начать письмо заново"
             } else {
                 "Начать главу заново"
             };

@@ -24,7 +24,9 @@ const ANEW: Rect = (280, 312, 160, 34);
 const BACK: Rect = (450, 312, 130, 34);
 /// Букв в строке о главе, крупной и мелкой.
 const LETTERS: (usize, usize) = (43, 86);
-const STAR: [u8; 7] = [8, 28, 127, 62, 28, 54, 34];
+pub(super) const STAR: [u8; 7] = [8, 28, 127, 62, 28, 54, 34];
+/// К письмам Первой семёрки: кнопка в правом верхнем углу.
+const LETTERS_KEY: Rect = (484, 12, 96, 26);
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,6 +37,8 @@ pub(crate) enum Spot {
     /// Забыть журнал и начать её сначала.
     Anew,
     Back,
+    /// Письма, в которые можно войти: [`super::letters`].
+    Letters,
 }
 
 /// О чём страница просит игру.
@@ -44,6 +48,7 @@ pub(super) enum Plea {
     Fly(Chapter),
     Confirm(Chapter),
     Restart(Chapter),
+    Letters,
 }
 
 /// Что известно о главе.
@@ -86,7 +91,7 @@ fn about(brief: &str, teaches: &str) -> (i32, Vec<String>, Vec<String>) {
 
 impl List {
     fn row(&self, chapter: Chapter) -> Row {
-        self.rows[chapter as usize]
+        self.rows[chapter.place().unwrap_or(0)]
     }
 
     /// Номер выбранной главы.
@@ -104,7 +109,8 @@ impl List {
         let is_kept = self.row(self.chosen).is_kept;
         let anew = is_kept.then_some((Spot::Anew, ANEW));
         let spots = rows.into_iter().chain([(Spot::Go, GO)]).chain(anew);
-        spots.chain([(Spot::Back, BACK)]).collect()
+        let rest = [(Spot::Back, BACK), (Spot::Letters, LETTERS_KEY)];
+        spots.chain(rest).collect()
     }
 
     pub fn hit(&self, x: i32, y: i32) -> Option<Spot> {
@@ -139,6 +145,7 @@ impl List {
                 return Some(Plea::Confirm(self.chosen));
             }
             Spot::Back => return Some(Plea::Close),
+            Spot::Letters => return Some(Plea::Letters),
         }
         self.focus = spot;
         None
@@ -149,13 +156,18 @@ impl List {
         let spots = self.spots();
         let now = spots.iter().position(|&(spot, _)| spot == self.focus);
         let now = now.unwrap_or(0);
+        // Последней стоит кнопка «Письма», перед ней — «Назад».
+        let letters = spots.len() - 1;
         let next = match (action, self.focus) {
             (Action::Close, _) => return self.press(Spot::Back),
             (Action::Enter | Action::Jump | Action::Use, Spot::Chapter(_)) => {
                 return self.press(Spot::Go);
             }
             (Action::Enter | Action::Jump | Action::Use, focus) => return self.press(focus),
-            (Action::Up, Spot::Chapter(_)) => now.saturating_sub(1),
+            (Action::Up, Spot::Chapter(_)) if now == 0 => letters,
+            (Action::Down | Action::Save, Spot::Letters) => 0,
+            (_, Spot::Letters) => letters,
+            (Action::Up, Spot::Chapter(_)) => now - 1,
             (Action::Up, _) => self.chosen as usize,
             (Action::Down | Action::Save, Spot::Chapter(chapter)) => {
                 // Закрытые главы рамка пропускает.
@@ -163,7 +175,7 @@ impl List {
                 next.map_or(Chapter::ALL.len(), |next| next as usize)
             }
             (Action::Right, Spot::Chapter(_)) => Chapter::ALL.len(),
-            (Action::Right, _) => (now + 1).min(spots.len() - 1),
+            (Action::Right, _) => (now + 1).min(letters - 1),
             (Action::Left, Spot::Anew | Spot::Back) => now - 1,
             _ => now,
         };
@@ -182,6 +194,7 @@ impl List {
             Spot::Anew if self.restart.is_some() => "Точно?",
             Spot::Anew => "Сначала",
             Spot::Back => "Назад",
+            Spot::Letters => "Письма",
             _ if row.is_kept => "Продолжить",
             _ if row.stars.is_some() => "Ещё раз",
             _ => "Начать главу",
@@ -323,6 +336,7 @@ impl App {
                 }
                 return;
             }
+            Plea::Letters => return self.open_letters(),
             Plea::Fly(chapter) => chapter,
             Plea::Restart(chapter) => {
                 let version = list.restart.take();

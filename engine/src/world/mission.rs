@@ -6,11 +6,17 @@
 mod base;
 mod guide;
 mod journal;
+mod letters;
 mod mine;
 
 pub(super) use guide::Picture;
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
+pub use letters::{author, Author, Cub, House, Role, Visitor};
+pub(crate) use letters::{
+    BREATH, CAMPFIRE, CORE, DRIFT_ROWS, FIRE, HERBS, HIDES, HITS, KETTLE, PARTS, RISES, SHADE,
+    SHAPES, TABLE, WIND, YAWN,
+};
 pub(crate) use mine::{DEPTH as SHAFT_DEPTH, WIDE as HALL_WIDE};
 
 use super::{
@@ -32,7 +38,7 @@ use crate::{
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, World},
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{string::String, vec::Vec};
 
 /// До станции E достаёт с такого расстояния, а нажимать прибор можно, отойдя ещё немного.
 pub const REACH: f64 = 48.0;
@@ -65,6 +71,8 @@ const RAIDS: [f64; 2] = [0.35, 0.72];
 /// Доля суток, на которой в главах стоит солнце. Ночная начинается перед самыми сумерками.
 const NOON: f64 = 0.32;
 const EVENING: f64 = DUSK_START - 0.015;
+/// Глубокая ночь: маяк видно лучше всего.
+const NIGHT: f64 = 0.8;
 /// Сколько угля кладут в каждую горелку световой почты. Догорает последний — за столько секунд подложат ещё.
 const EMBERS: u32 = 8;
 const LAST_EMBER: f64 = 1.0;
@@ -148,6 +156,8 @@ pub struct Mission {
     places: Vec<(Station, Cell)>,
     /// Столбец, от которого считают станции.
     start: i32,
+    /// Середина сцены, когда это письмо: клетка над землёй.
+    middle: Cell,
     /// Приборы, которые трогали, но ещё не довели до дела.
     dials: Vec<(Stop, Dial)>,
     /// Сколько было нажатий и на каком из них прибор изменился в последний раз.
@@ -171,6 +181,8 @@ pub struct Mission {
     /// Шестая глава: как скоро снизу снова постучат, сколько секунд ищут, где это, и сколько раз стенка уже
     /// повторила за котиком.
     mine: mine::Vigil,
+    /// Письмо Первой семёрки, в которое вошли: что сейчас на сцене.
+    pub act: letters::Act,
     /// На какой секунде мира глава началась и за сколько её прошли.
     pub(super) began: f64,
     pub took: Option<f64>,
@@ -190,6 +202,7 @@ impl Mission {
             found: Vec::new(),
             places,
             start,
+            middle: land.camp,
             dials: Vec::new(),
             presses: 0,
             versions: Vec::new(),
@@ -203,6 +216,7 @@ impl Mission {
             kindled: false,
             check: 0.0,
             mine: mine::Vigil::default(),
+            act: letters::Act::default(),
             began: 0.0,
             took: None,
             warning: None,
@@ -361,17 +375,19 @@ impl Mission {
             Chapter::Launch if self.stage < 3 => Some(EVENING),
             // С заправкой приходит ночь. А с полным баком пассажира ждут днём: вторая ночь с тенями ни к чему.
             Chapter::Launch => self.is_fueled().then_some(NOON),
+            // Мигают в темноте, а чай пьют под вечер: дальше темнеет на глазах.
+            Chapter::Blink => Some(NIGHT),
+            Chapter::Tea => (self.stage == 0).then_some(EVENING),
+            // Домики строят с утра и до первых огней, а котят ищут до вечера.
+            Chapter::Street => Some(self.street_hour()),
+            Chapter::Brood => Some(self.brood_hour()),
             _ => Some(NOON),
         }
     }
 
     /// Что сказать тому, кто пришёл посреди главы: которая она и что сейчас делают.
     pub fn greeting(&self) -> Vec<String> {
-        let head = format!(
-            "Глава {}. {}",
-            self.chapter.number(),
-            self.chapter.book().title
-        );
+        let head = self.chapter.head();
         let line = self.episode().map(|episode| episode.line.into());
         [head].into_iter().chain(line).collect()
     }
@@ -416,7 +432,19 @@ impl GameWorld {
             Chapter::Snow | Chapter::Mine => World::story(Biome::Snow.seed(SEED), Biome::Snow),
             _ => World::story(SEED, Biome::Meadow),
         };
-        let mut world = Self::start(land, player);
+        Self::start(land, player).raise_chapter(chapter, cargo, again)
+    }
+
+    /// Войти в письмо Первой семёрки. `home` — сид дома: от него вся семёрка, и письмо пишет тот же котик, что и в игре.
+    pub fn begin_letter(letter: Chapter, home: i64, player: Player) -> Self {
+        let land = letter.letter().unwrap_or(Biome::Snow);
+        let mut world = Self::start(World::letter(home, land), player);
+        world.home = home;
+        world.raise_chapter(letter, Cargo::default(), false)
+    }
+
+    fn raise_chapter(self, chapter: Chapter, cargo: Cargo, again: bool) -> Self {
+        let mut world = self;
         world.clock.pace = Pace::Story;
         let mut mission = Mission::new(chapter, &world.land, cargo, again);
         mission.began = world.clock.seconds;
@@ -426,11 +454,7 @@ impl GameWorld {
         world.cast_villagers();
         world.give_chapter_kit();
         world.settle_beams();
-        world.tell_all(&format!(
-            "Глава {}. {}",
-            chapter.number(),
-            chapter.book().title
-        ));
+        world.tell_all(&chapter.head());
         world.enter_stage(0);
         world
     }
@@ -490,7 +514,8 @@ impl GameWorld {
 
     /// С чем котик выходит в путь.
     pub(super) fn give_chapter_kit(&mut self) {
-        let Some(chapter) = self.mission.as_ref().map(|mission| mission.chapter) else {
+        let chapter = self.mission.as_ref().map(|mission| mission.chapter);
+        let Some(chapter) = chapter.filter(|chapter| chapter.letter().is_none()) else {
             return;
         };
         let kit: &[(Item, u32)] = match chapter {
@@ -536,6 +561,7 @@ impl GameWorld {
             Chapter::Snow => self.grow_stairs(),
             Chapter::Mine => self.tend_mine(),
             Chapter::Postcard | Chapter::Cargo => {}
+            _ => self.tend_letter(),
         }
         self.lead_party();
         self.watch_trial();
@@ -792,9 +818,16 @@ impl GameWorld {
         };
         if !mission.has(station) {
             mission.found.push(station);
+            mission.act.next_deed();
         }
-        let words = station.after();
-        if !words.is_empty() {
+        let (words, is_letter) = (station.after(), mission.chapter.letter().is_some());
+        if words.is_empty() {
+            return;
+        }
+        // Письмо — это история: её слышит и тот, кто не читает.
+        if is_letter {
+            self.recite_all(words);
+        } else {
             self.tell_all(words);
         }
     }
@@ -833,6 +866,7 @@ impl GameWorld {
                 return;
             }
             (mission.stage, mission.latched, mission.check) = (stage, 0, 0.0);
+            mission.act.next_stage();
             let Some(episode) = mission.episode() else {
                 return self.finish_chapter();
             };
@@ -870,7 +904,11 @@ impl GameWorld {
             return;
         };
         let stars = marks.into_iter().filter(|&mark| mark).count() as u8;
-        let best = &mut self.laurels[mission.chapter as usize];
+        // За письмо звёзд не дают: в него входят не ради них.
+        let Some(place) = mission.chapter.place() else {
+            return;
+        };
+        let best = &mut self.laurels[place];
         let fresh = stars.saturating_sub(*best);
         *best = stars.max(*best);
         self.purse.earn(i32::from(fresh) * FISH, Cause::Chapter);

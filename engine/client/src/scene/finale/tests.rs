@@ -19,7 +19,7 @@ use std::collections::{BTreeSet, VecDeque};
 fn fresh(scene: &Scene) -> u8 {
     match &scene.story.finale.as_ref().expect("итог").about {
         About::Chapter(passed) => passed.fresh,
-        About::Life(_) | About::Opening(_) => panic!("это не итог главы"),
+        _ => panic!("это не итог главы"),
     }
 }
 

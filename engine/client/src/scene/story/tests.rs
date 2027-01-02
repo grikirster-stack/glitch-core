@@ -352,7 +352,7 @@ fn a_chapter_tells_no_tales_about_every_thing() {
 #[test]
 fn every_letter_of_the_campaign_is_in_the_font() {
     let mut words: Vec<String> = Vec::new();
-    for chapter in Chapter::ALL {
+    for chapter in Chapter::every() {
         let book = chapter.book();
         words.extend([book.title, book.brief, book.teaches, book.outro].map(Into::into));
         for spot in book.spots {

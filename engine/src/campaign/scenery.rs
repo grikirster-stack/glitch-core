@@ -2,7 +2,14 @@
 //! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd), а в шестой ещё и шахта. Это фон: котик ходит перед
 //! ними, и они ему не мешают. Почта стоит и в свободной игре: [`crate::lodge`].
 
+mod blink;
+mod brood;
 mod deep;
+mod flank;
+mod heart;
+mod peak;
+mod street;
+mod tea;
 
 use super::{
     sketch::{Pen, ROOF as RED_ROOF, WOOD_DARK as TIMBER},
@@ -100,6 +107,13 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
             site.snowy_post(canvas);
             site.mine(canvas);
         }
+        Chapter::Blink => site.blink(canvas),
+        Chapter::Tea => site.tea(canvas),
+        Chapter::Street => site.street(canvas),
+        Chapter::Peak => site.peak(canvas),
+        Chapter::Heart => site.heart(canvas),
+        Chapter::Brood => site.brood(canvas),
+        Chapter::Flank => site.flank(canvas),
     }
 }
 
@@ -129,9 +143,64 @@ fn balcony(pen: &mut Pen, (middle, floor): (f64, f64)) {
     pen.rect((middle - wide * 0.5, floor, wide, thick), FRAME);
 }
 
+/// Слой сцены письма. В главах кампании этим заняты метки станций, а здания письма рисует [`draw`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Layer {
+    /// Перед клетками мира: стол, чайник, гостья.
+    Front,
+    /// Поверх самого котика: то, что у него в лапе.
+    Hand,
+    /// Огни, которые темнота не гасит: фонарь маяка, очаг, травы и свет из-под снега.
+    Lights,
+    /// За клетками мира, и темнота это тоже не гасит: весь маяк, пока он мигает.
+    Panes,
+}
+
+/// Нарисовать этот слой письма, в которое вошли. В главе кампании ничего не рисует.
+pub fn draw_letter(canvas: &mut Canvas, world: &GameWorld, age: f64, layer: Layer) {
+    let Some(mission) = &world.mission else {
+        return;
+    };
+    let site = Site {
+        world,
+        mission,
+        age,
+    };
+    match (mission.chapter, layer) {
+        (Chapter::Blink, Layer::Lights) => site.blink_lights(canvas),
+        (Chapter::Blink, Layer::Panes) => site.blink_panes(canvas),
+        (Chapter::Tea, Layer::Front) => site.tea_table(canvas),
+        (Chapter::Tea, Layer::Hand) => site.tea_cup(canvas),
+        (Chapter::Tea, Layer::Lights) => site.tea_lights(canvas),
+        (Chapter::Street, Layer::Panes) => site.street_panes(canvas),
+        (Chapter::Street, Layer::Hand) => site.street_hammer(canvas),
+        (Chapter::Peak, Layer::Front) => site.peak_wind(canvas),
+        (Chapter::Heart, Layer::Lights) => site.heart_core(canvas),
+        (Chapter::Heart, Layer::Hand) => site.heart_mallet(canvas),
+        (Chapter::Brood, Layer::Front) => site.brood_front(canvas),
+        (Chapter::Brood, Layer::Hand) => site.brood_paw(canvas),
+        (Chapter::Brood, Layer::Lights) => site.brood_lights(canvas),
+        (Chapter::Flank, Layer::Lights) => site.flank_fur(canvas),
+        (Chapter::Flank, Layer::Hand) => site.flank_paw(canvas),
+        _ => {}
+    }
+}
+
 impl Site<'_> {
     fn cell(&self, station: Station) -> Option<Cell> {
         self.mission.cell_of(station)
+    }
+
+    /// Земля под серединой станции.
+    fn foot(&self, station: Station) -> Option<Vec2> {
+        let Cell { x, y } = self.cell(station)?;
+        Some(Vec2::new(side(x) + TILE * 0.5, side(y + 1)))
+    }
+
+    /// Земля в стольких столбцах от середины сцены письма.
+    fn ground(&self, aside: i32) -> Vec2 {
+        let Cell { x, y } = self.world.land.camp;
+        Vec2::new(side(x + aside) + TILE * 0.5, side(y + 1))
     }
 
     /// Сделано ли это дело. Печку и маяк, которые стоят здесь с прошлой главы, — давно.
@@ -361,6 +430,14 @@ impl Site<'_> {
 
 /// Башня маяка полосами, книзу шире: её верх и земля.
 fn tower(pen: &mut Pen, middle: f64, (high, low): (f64, f64), is_lit: bool) {
+    rings(pen, middle, (high, low), (high, low));
+    if high + BAND * 1.5 + 12.0 < low - 4.0 {
+        slot(pen, (middle, high), is_lit);
+    }
+}
+
+/// Те её полосы, что начинаются между этими высотами: в письме фонарщика маяк ещё строят.
+fn rings(pen: &mut Pen, middle: f64, (high, low): (f64, f64), (from, to): (f64, f64)) {
     let half = |at: f64| {
         let share = ((at - high) / (low - high).max(1.0)).clamp(0.0, 1.0);
         lerp(TOWER.0, TOWER.1, share) * 0.5
@@ -376,11 +453,10 @@ fn tower(pen: &mut Pen, middle: f64, (high, low): (f64, f64), is_lit: bool) {
             (middle - below, next),
         ];
         let paint = [TOWER_WHITE, TOWER_RED][band % 2];
-        pen.shape(&ring, paint);
+        if (from..to).contains(&at) {
+            pen.shape(&ring, paint);
+        }
         (at, band) = (next, band + 1);
-    }
-    if high + BAND * 1.5 + 12.0 < low - 4.0 {
-        slot(pen, (middle, high), is_lit);
     }
 }
 

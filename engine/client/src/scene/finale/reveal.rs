@@ -31,6 +31,8 @@ pub(crate) struct Seen {
     pub knocker: bool,
     /// До какого снимка альбома досмотрел «В прошлый раз». Ноль — не смотрел.
     pub lately: u32,
+    /// Все семь писем прожиты, и где ждёт Первая семёрка, он видел.
+    pub seven: bool,
 }
 
 impl Reveal {

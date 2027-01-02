@@ -650,10 +650,17 @@ impl Monkey {
                 (world, "мастерская".to_string())
             }
             1 | 2 => {
-                let chapter = dice.pick(&Chapter::ALL);
+                let chapters: Vec<Chapter> = Chapter::every().collect();
+                let chapter = dice.pick(&chapters);
                 let cargo = dice.pick(&[Cargo::Bridge, Cargo::Light]);
-                let world = GameWorld::begin_chapter(chapter, player, cargo, dice.once_in(3));
-                (world, format!("глава {chapter:?}"))
+                let again = dice.once_in(3);
+                if chapter.letter().is_some() {
+                    let world = GameWorld::begin_letter(chapter, land, player);
+                    (world, format!("письмо {chapter:?}"))
+                } else {
+                    let world = GameWorld::begin_chapter(chapter, player, cargo, again);
+                    (world, format!("глава {chapter:?}"))
+                }
             }
             // Мир дня: у каждого своё задание, и оно зовёт котёнка на крышу, а теней — к котику.
             3 | 4 => {

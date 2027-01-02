@@ -117,12 +117,21 @@ pub enum Comic {
     /// Письмо Первой семёрки: по картинке на кусочек. `land` — чьё оно, считая от Снега, `home` — сид дома: по нему у
     /// семёрки её шёрстка.
     Letter { land: u8, home: i64 },
+    /// Прожиты все семь писем: семеро улетели, нашли и ждут. Картинки — из самих писем.
+    Seven { home: i64 },
 }
+
+/// Какими картинками писем рассказано про всех семерых: чьё письмо и который кусочек.
+const SEVEN: [(u8, usize); FRAMES] = [(0, 0), (6, 1), (6, 2)];
 
 /// Что слышно, когда появляется эта картинка.
 pub fn notes(comic: Comic, frame: usize) -> &'static [Note] {
     match (comic, frame) {
         (Comic::Letter { land, .. }, _) => letter::notes(land, frame),
+        (Comic::Seven { .. }, _) => {
+            let (land, part) = SEVEN[frame.min(FRAMES - 1)];
+            letter::notes(land, part)
+        }
         (Comic::Flight(Chapter::Cargo), 0) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
         (Comic::Flight(Chapter::Launch), 1) => &[(0.0, Sound::DoppelWhisper, -12.0, 1.0)],
         (Comic::Flight(Chapter::Launch), 2) => &[(0.0, Sound::Power, -14.0, 1.0)],
@@ -157,6 +166,13 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
         Comic::Letter { land, .. } => {
             return letter::WORDS[usize::from(land) % letter::WORDS.len()]
         }
+        Comic::Seven { .. } => {
+            return [
+                "Семеро улетели искать, кто стучит из-под земли",
+                "И нашли! В серединке Мурры спит её котёнок",
+                "А это место — твоё. Ждём тебя на краю карты!",
+            ]
+        }
     };
     match chapter {
         Chapter::Postcard => [
@@ -189,6 +205,8 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
             "А под полом опять: тук, тук, ту-у-ук",
             "Там старая шахта. Кто в ней не спит?",
         ],
+        // У писем картинки свои: [`Comic::Letter`].
+        _ => [""; FRAMES],
     }
 }
 
@@ -206,6 +224,10 @@ pub fn draw_small(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'
         Comic::Knock => shot.draw_home(frame),
         Comic::Answer => shot.draw_answer(frame),
         Comic::Letter { land, home } => shot.draw_letter(land, home, frame),
+        Comic::Seven { home } => {
+            let (land, part) = SEVEN[frame.min(FRAMES - 1)];
+            shot.draw_letter(land, home, part);
+        }
     }
 }
 
@@ -294,6 +316,7 @@ impl Shot<'_, '_> {
             (Chapter::Mine, 0) => self.warm_post(),
             (Chapter::Mine, 1) => self.under_the_floor(),
             (Chapter::Mine, _) => self.shaft(),
+            _ => {}
         }
     }
 
@@ -1519,7 +1542,8 @@ mod tests {
     /// Строки короткие, а тайны не выдают: кто мигает и кто стучит, узнают в самой игре.
     #[test]
     fn the_words_are_short_and_keep_the_secret() {
-        for (comic, frame) in frames() {
+        let seven = (0..FRAMES).map(|frame| (Comic::Seven { home: 31337 }, frame));
+        for (comic, frame) in frames().chain(seven) {
             let words = words(comic)[frame];
             assert!(words.chars().count() <= 50, "{words}");
             for secret in ["фонарщик", "сердц", "спит планета", "Мурра стучит"]
