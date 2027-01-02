@@ -43,6 +43,9 @@ const NOTE: u32 = 0xffd98c;
 const SURE: u32 = 0x33804a;
 pub(super) const GOLD: u32 = 0xffb859;
 pub(super) const FISH: [u8; 5] = [0b0111001, 0b1111111, 0b1111110, 0b1111111, 0b0111001];
+/// Конверт: там, куда летим, ждут письма из почтовой сумки.
+const LETTER: [u8; 5] = [0b1111111, 0b1100011, 0b1010101, 0b1001001, 0b1111111];
+const MAIL: u32 = 0x7fb9ee;
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
 struct Sheet {
@@ -474,6 +477,11 @@ impl Scene {
             None => {}
         }
         canvas.label(start + 14, first, 1, &to, TEXT);
+        let edge = start + 14 + text::width(&to, 1) + 4;
+        let waits = matches!(world.course(), Some(Port::Land(land)) if world.waits_for_letter(land).is_some());
+        if waits && edge + 7 * big < left + side + room {
+            canvas.symbol(edge, first + 3 - 5 * big / 2, big, &LETTER, 7, MAIL);
+        }
         if let Some(name) = name {
             let name = self.lang.shown(name);
             let (size, name) = text::squeeze(&name, big, room - 2);
@@ -525,6 +533,7 @@ mod tests {
         cat,
         catalog::{Item, Machine},
         inventory::Stack,
+        legacy_save::LegacySave,
         paws::Hands,
         skills::Skills,
         terrain::Biome,
@@ -873,6 +882,41 @@ mod tests {
             click(scene, button);
             scene.open_board();
             look(scene, "built");
+        });
+    }
+
+    /// У котика сумка с дальней почтой: доска говорит, в каком краю ждут письма, на любом языке.
+    #[test]
+    fn the_board_knows_where_letters_wait() {
+        use crate::scene::tests::proof::{proofread, Proof};
+        let begin = || {
+            let mut scene = yard(HOME);
+            let mut file = scene.world.save();
+            // Опёнок своё письмо уже получил.
+            file.get_mut("game").unwrap().set("far_mail", 0b11);
+            scene.world = GameWorld::open(LegacySave { data: file }, PLAYER).unwrap();
+            scene.world.voyage.visited = Biome::ALL.to_vec();
+            live(&mut scene, 0.7);
+            scene
+        };
+        proofread(Proof::new("board-mail"), begin, |scene, look| {
+            scene.open_board();
+            let mut waits = Vec::new();
+            for _ in 0..Biome::ALL.len() - 1 {
+                let next = scene.desk().next;
+                click(scene, next);
+                scene.board.as_mut().unwrap().told.1 = 0.;
+                let Some(Port::Land(land)) = scene.world.course() else {
+                    panic!("край выбран");
+                };
+                if scene.world.course_words()[1].contains("Письма ждёт") {
+                    waits.push(land);
+                }
+                look(scene, land.id());
+            }
+            use Biome::{Bones, City, Forest, Hell, Mountains};
+            let lands = [City, Mountains, Hell, Forest, Bones];
+            assert!(waits.len() == lands.len() && lands.iter().all(|land| waits.contains(land)));
         });
     }
 

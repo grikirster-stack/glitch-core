@@ -142,6 +142,12 @@ impl Scene {
         if let Some(words) = self.dive_words() {
             return hint(&words);
         }
+        if let Some(words) = self.roof_words() {
+            // С ракетой в лапе на крыше ещё и салютуют. На телефоне об этом говорит кнопка «ракета».
+            let rocket = self.wing_words().filter(|_| !self.by_touch());
+            let lines = rocket.into_iter().chain([words]);
+            return Some((lines.map(str::to_owned).collect(), true));
+        }
         if let Some(words) = self.wing_words() {
             return hint(words);
         }

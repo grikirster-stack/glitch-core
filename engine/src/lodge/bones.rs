@@ -94,6 +94,12 @@ pub(super) static PAIR: Pair = Pair {
                 scoop("Тогда я только что выпил вершину!").with(Cheers),
             ],
         ],
+        far: &[
+            scoop("Козы пишут: «Мы нашли рог! Это мурозавр?»").with(Gasps),
+            professor("По науке — рогозавр! Великое открытие!").with(Cheers),
+            scoop("Профессор, тут приписка: «Ой, это рог дедушки. Верните»."),
+            professor("Хм. Тогда держи флажок Костяного края. Он точно наш."),
+        ],
         ..Talks::NONE
     },
     scene: Scene {
@@ -356,7 +362,7 @@ fn dress(who: Voice, _: bool) -> (Look, Outfit) {
     // Профессор пятнистый, в очках и с сумкой, а Совочек — с рюкзаком. Респираторы сняли: в них не поговоришь.
     let look = match who {
         Voice::First => Look(0x1300),
-        Voice::Second => Look(0x002b),
+        _ => Look(0x002b),
     };
     let outfit = Outfit {
         respirator: false,

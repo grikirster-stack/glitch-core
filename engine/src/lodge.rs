@@ -7,6 +7,7 @@
 mod art;
 mod bones;
 mod city;
+mod far;
 mod forest;
 mod hell;
 mod mail;
@@ -15,6 +16,8 @@ mod mushroom;
 mod snow;
 
 pub use art::Show;
+pub use far::{FarMail, FAR};
+pub(crate) use far::{GATHERS, TALES};
 pub use mail::{Mail, MAIL};
 
 use crate::{
@@ -48,10 +51,17 @@ pub const GROWS: u8 = 5;
 pub enum Voice {
     First,
     Second,
+    /// Гость под этим номером: на вечер друзей к почте Снега прилетают по двое из каждого края ([`FAR`]).
+    Guest(u8),
 }
 
 impl Voice {
     pub const BOTH: [Self; 2] = [Self::First, Self::Second];
+
+    /// Все, кто сидит на крыше почты в вечер друзей.
+    pub fn guests() -> impl Iterator<Item = Self> {
+        (0..2 * FAR.len() as u8).map(Self::Guest)
+    }
 }
 
 /// Что при этом видно, кроме облачка.
@@ -87,6 +97,13 @@ const fn first(words: &'static str) -> Line {
 const fn second(words: &'static str) -> Line {
     Line {
         who: Voice::Second,
+        ..first(words)
+    }
+}
+
+const fn guest(number: u8, words: &'static str) -> Line {
+    Line {
+        who: Voice::Guest(number),
         ..first(words)
     }
 }
@@ -130,6 +147,14 @@ pub enum Skit {
     Waits,
     /// Его отдали, и на дощечку вешают марку.
     Stamp(u8),
+    /// Почтальону Снега дают сумку с дальней почтой, а в каждом краю он отдаёт своё письмо.
+    FarBag,
+    Far,
+    /// За письмо под этим номером привезли флажок.
+    Flag(u8),
+    /// Все флажки на месте: зовут на вечер друзей. А это он сам.
+    Invite,
+    Gather(u8),
     /// Болтовня под этим номером.
     Chat(u8),
 }
@@ -162,6 +187,11 @@ struct Talks {
     errands: &'static [&'static [Line]],
     waits: &'static [Line],
     stamps: &'static [&'static [Line]],
+    far_bag: &'static [Line],
+    far: &'static [Line],
+    flags: &'static [&'static [Line]],
+    invite: &'static [Line],
+    gathers: &'static [&'static [Line]],
     chats: &'static [&'static [Line]],
 }
 
@@ -180,6 +210,11 @@ impl Talks {
         errands: &[],
         waits: &[],
         stamps: &[],
+        far_bag: &[],
+        far: &[],
+        flags: &[],
+        invite: &[],
+        gathers: &[],
         chats: &[],
     };
 }
@@ -216,12 +251,26 @@ pub fn pair(land: Biome) -> Option<&'static Pair> {
 }
 
 impl Pair {
+    /// Из какой он пары и который в ней: гость живёт в другом краю.
+    fn place_of(&self, who: Voice) -> (&Self, usize) {
+        match who {
+            Voice::First => (self, 0),
+            Voice::Second => (self, 1),
+            Voice::Guest(number) => match far::guest(number) {
+                Some((home, who)) => (home, usize::from(who == Voice::Second)),
+                None => (self, 0),
+            },
+        }
+    }
+
     pub fn name(&self, who: Voice) -> &'static str {
-        self.names[who as usize]
+        let (home, number) = self.place_of(who);
+        home.names[number]
     }
 
     pub fn tone(&self, who: Voice) -> i8 {
-        self.tones[who as usize]
+        let (home, number) = self.place_of(who);
+        home.tones[number]
     }
 
     /// Во сколько раз он выше мяуканья из записи.
@@ -250,6 +299,11 @@ impl Pair {
             Skit::Waits => talks.waits,
             Skit::Errand(number) => numbered(talks.errands, number),
             Skit::Stamp(number) => numbered(talks.stamps, number),
+            Skit::FarBag => talks.far_bag,
+            Skit::Far => talks.far,
+            Skit::Flag(number) => numbered(talks.flags, number),
+            Skit::Invite => talks.invite,
+            Skit::Gather(number) => numbered(talks.gathers, number),
             Skit::Chat(number) => numbered(talks.chats, number),
         }
     }
@@ -268,8 +322,19 @@ impl Pair {
             Skit::NewYear,
             Skit::Night,
             Skit::Waits,
+            Skit::FarBag,
+            Skit::Far,
+            Skit::Invite,
         ];
-        let many = (0..u8::MAX).flat_map(|i| [Skit::Chat(i), Skit::Errand(i), Skit::Stamp(i)]);
+        let many = (0..u8::MAX).flat_map(|i| {
+            [
+                Skit::Chat(i),
+                Skit::Errand(i),
+                Skit::Stamp(i),
+                Skit::Flag(i),
+                Skit::Gather(i),
+            ]
+        });
         let all = own.into_iter().chain(Skit::NEWS).chain(many);
         all.filter(|&kind| !self.lines(kind).is_empty())
     }
@@ -356,11 +421,21 @@ impl Site {
         self.column(BOX)
     }
 
+    /// Место на крыше для того, кто играет: середина его тела. Мест столько, сколько котиков бывает в мире у друзей.
+    pub fn perch(self, number: usize) -> Option<Vec2> {
+        let &(x, y) = far::FREE.get(number)?;
+        Some(self.root().offset(x * f64::from(self.way()), y - BODY))
+    }
+
     /// Середина тела котика.
     pub fn seat(self, who: Voice) -> Vec2 {
         let aside = match who {
             Voice::First => FIRST,
             Voice::Second => SECOND,
+            Voice::Guest(number) => {
+                let (x, y) = far::ROOF[usize::from(number) % far::ROOF.len()];
+                return self.root().offset(x * f64::from(self.way()), y - BODY);
+            }
         };
         let aside = aside * f64::from(self.way());
         self.hearth().offset(aside, 8.0 - BODY)
@@ -388,12 +463,31 @@ mod tests {
                     let long = line.words.chars().count();
                     assert!((3..=72).contains(&long), "{long}: {}", line.words);
                 }
-                for who in Voice::BOTH {
-                    let speaks = lines.iter().any(|line| line.who == who);
-                    assert!(speaks, "{land:?} {kind:?}");
+                let speaks = |who| lines.iter().any(|line| line.who == who);
+                if let Skit::Gather(_) = kind {
+                    assert!(lines.len() > 2 && Voice::guests().any(speaks), "{kind:?}");
+                    continue;
                 }
+                assert!(Voice::BOTH.into_iter().all(speaks), "{land:?} {kind:?}");
             }
         }
+    }
+
+    /// На вечере друзей слово есть у каждого, и зовут каждого так же, как дома.
+    #[test]
+    fn every_guest_has_a_word() {
+        let post = pair(Biome::Snow).unwrap();
+        let skits = post.skits().filter(|kind| matches!(kind, Skit::Gather(_)));
+        let lines: Vec<&Line> = skits.flat_map(|kind| post.lines(kind)).collect();
+        for who in Voice::guests() {
+            assert!(lines.iter().any(|line| line.who == who), "{who:?}");
+        }
+        let hosts = far::FAR.iter().flat_map(|(land, _)| {
+            let pair = pair(*land).unwrap();
+            Voice::BOTH.map(|who| (pair.name(who), pair.tone(who)))
+        });
+        let guests = Voice::guests().map(|who| (post.name(who), post.tone(who)));
+        assert!(guests.eq(hosts));
     }
 
     /// В каждом краю знакомятся, помогают с письмом, гадают о стуке, празднуют Новый год, сидят ночью у очага и болтают. И

@@ -129,7 +129,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
         let frame = self.frame();
         self.draw_folk(&mut sketch, frame);
-        self.draw_friends(&mut sketch, frame);
+        self.draw_friends(&mut sketch, frame, false);
         let mut seams = Vec::new();
         self.draw_hero(&mut sketch, |s, layer| seams.push((s.list.len(), layer)));
         let plain = sketch.list.len();

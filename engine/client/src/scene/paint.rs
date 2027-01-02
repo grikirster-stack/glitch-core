@@ -804,8 +804,15 @@ impl Scene {
             done(&sketch, Material::Lit);
         }
         self.draw_kitten(&mut sketch, frame, true);
-        self.draw_friends(&mut sketch, frame);
+        self.draw_friends(&mut sketch, frame, false);
+        done(&sketch, Material::Plain);
+        // На крыше почты светло, как на сцене, — и тому, кто забрался к друзьям, тоже.
+        self.draw_friends(&mut sketch, frame, true);
+        done(&sketch, Material::Lit);
         let pose = self.draw_hero(&mut sketch, &mut done);
+        if world.hero.is_perched() {
+            done(&sketch, Material::Lit);
+        }
         self.draw_kitten(&mut sketch, frame, false);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {

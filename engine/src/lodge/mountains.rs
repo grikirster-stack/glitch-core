@@ -95,6 +95,12 @@ pub(super) static PAIR: Pair = Pair {
                 knot("Пришлось спасать обратно."),
             ],
         ],
+        far: &[
+            yoohoo("Тут одно слово: «Ау!» Ау! Ау!").with(Cheers),
+            knot("Это Тиша тебя зовёт. Напиши ему ответ."),
+            yoohoo("Ответ! Ответ! Уже готов: «Ау!»").with(Cheers),
+            knot("А от меня — флажок Гор. Привяжи покрепче!"),
+        ],
         ..Talks::NONE
     },
     scene: Scene {
@@ -327,7 +333,7 @@ fn dress(who: Voice, _: bool) -> (Look, Outfit) {
     // Узелок полосатый, вислоухий, с рюкзаком. У Ау кисточки на ушках: он всё слышит.
     let look = match who {
         Voice::First => Look(0x0038),
-        Voice::Second => Look(0x3027),
+        _ => Look(0x3027),
     };
     (look, Outfit::of(Biome::Mountains))
 }

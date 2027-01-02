@@ -1,14 +1,17 @@
 //! Домик у лагеря в свободной игре: где он встаёт и когда его хозяева начинают сценку. Сами сценки и рисунок — в
-//! [`crate::lodge`]. В Снегу это почта, и к ней ещё прилагаются письма ([`mail`]) и ложка, которой Тиша отвечает на стук
-//! снизу ([`spoon`]).
+//! [`crate::lodge`]. В Снегу это почта, и к ней ещё прилагаются письма жителям ([`mail`]) и друзьям в другие края ([`far`]) и
+//! ложка, которой Тиша отвечает на стук снизу ([`spoon`]).
 //!
 //! Клеток домик не занимает, как и антенна радистов: он — фон, и строить перед ним можно. Застроили место у очага — хозяева
 //! греются внутри, пока его не освободят. На Godot домиков нет, и сверки с ним включают [`GameWorld::bell_only`].
 
+mod far;
 mod mail;
 mod spoon;
 
+pub use far::Evening;
 pub use mail::Bag;
+pub(super) use mail::Errand;
 use spoon::Spoon;
 
 use super::{
@@ -17,9 +20,11 @@ use super::{
     GameWorld, Speech, STEP,
 };
 use crate::{
+    body::center,
     brew::potion,
-    campaign::Chapter,
+    campaign::{scenery::BEACON_LAMP, Chapter},
     godot::Variant,
+    hero::Hero,
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     lodge::{pair, Act, Line, Pair, Site, Skit, Voice, GROWS, WALLS, WIDE},
@@ -31,7 +36,7 @@ use crate::{
 };
 use alloc::vec::Vec;
 use core::{
-    mem::replace,
+    mem::{replace, take},
     ops::{Range, RangeInclusive},
 };
 
@@ -60,8 +65,10 @@ const SKIP: f64 = 0.4;
 const REST: f64 = 3.0;
 /// О том, что бывает ночью, говорят не чаще раза в столько дней.
 const NIGHT_EVERY: i64 = 3;
-/// Очаг светит и ночью.
+/// Очаг светит и ночью. А маяк Снега стоит правее почты на столько клеток, и его лампа светит вот так.
 const HEARTH: f64 = 0.6;
+const BEACON: i32 = 2;
+const LAMP: f64 = 0.7;
 /// Карта хозяев: на столько клеток в каждую сторону от лагеря и на столько вокруг земли.
 const MAP: i32 = 80;
 const MAP_STEP: usize = 6;
@@ -78,11 +85,12 @@ pub struct Lodge {
     pub is_out: bool,
     /// Сколько дней к ним заглядывали: столько раз прибавилось то, что у них растёт.
     pub days: u8,
-    /// Письма и марки почты Снега.
+    /// Письма и марки почты Снега и вечер друзей на её крыше.
     pub bag: Bag,
+    pub evening: Evening,
     spoon: Spoon,
     wait: f64,
-    lamp: Option<LightId>,
+    lamps: Vec<LightId>,
     /// О домике уже сказали.
     is_known: bool,
     /// Познакомились ли.
@@ -148,6 +156,7 @@ impl Lodge {
             has_met: file.flag("met", false),
             days: number("days").clamp(0, GROWS.into()) as u8,
             bag: Bag::read(file),
+            evening: Evening::read(file),
             day: number("day"),
             night: number("night"),
             year: number("year"),
@@ -174,6 +183,7 @@ impl Lodge {
         file.set("told", i64::from(self.told));
         file.set("chats", self.chats);
         self.bag.save(&mut file);
+        self.evening.save(&mut file);
         game.set("lodge", file);
     }
 
@@ -225,6 +235,7 @@ impl GameWorld {
         if self.lodge.wait <= 0.0 {
             self.lodge.wait = TICK;
             self.settle_lodge();
+            self.follow_far_mail();
         }
         let (Some(site), Some(pair)) = (self.lodge.site, self.lodgers()) else {
             return;
@@ -233,6 +244,7 @@ impl GameWorld {
         self.lodge.bag.lead = (self.lodge.bag.lead - STEP).max(0.0);
         if self.land.biome == Biome::Snow {
             self.answer_with_spoon(site);
+            self.gather_friends(site);
         }
         let Some((gap, who)) = self.lodge_guest(site).filter(|_| self.lodge.is_out) else {
             self.lodge.play = None;
@@ -256,7 +268,12 @@ impl GameWorld {
             let hero = self.cat(who);
             !hero.is_dead() && !hero.indoors
         });
-        let guests = guests.map(|who| (self.cat(who).position.distance_to(at), who));
+        // Кто сидит на крыше, тот слышит всё.
+        let gap = |hero: &Hero| match hero.is_perched() {
+            true => 0.0,
+            false => hero.position.distance_to(at),
+        };
+        let guests = guests.map(|who| (gap(self.cat(who)), who));
         guests.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
@@ -271,22 +288,33 @@ impl GameWorld {
             self.lodge.wait = SEARCH;
         }
         self.lodge.is_out = site.is_some_and(|site| self.is_porch_free(site));
-        if site == self.lodge.site && self.lodge.lamp.is_some() == site.is_some() {
+        if site == self.lodge.site && self.lodge.lamps.is_empty() == site.is_none() {
             return;
         }
         self.lodge.site = site;
-        if let Some(lamp) = self.lodge.lamp.take() {
+        for lamp in take(&mut self.lodge.lamps) {
             self.lights.remove(lamp);
         }
-        self.lodge.lamp = site.map(|site| {
-            let Vec2 { x, y } = site.hearth();
-            self.lights.add(Light {
+        let hearth = site.map(|site| (site.hearth(), HEARTH));
+        let beacon = self.beacon().map(|at| (at.offset(0.0, BEACON_LAMP), LAMP));
+        for (Vec2 { x, y }, power) in hearth.into_iter().chain(beacon) {
+            let lamp = self.lights.add(Light {
                 x,
                 y,
-                radius: RADIUS + RADIUS_PER_POWER * HEARTH,
-                power: HEARTH,
-            })
-        });
+                radius: RADIUS + RADIUS_PER_POWER * power,
+                power,
+            });
+            self.lodge.lamps.push(lamp);
+        }
+    }
+
+    /// Где стоит маяк Снега, который котик починил в пятой главе: середина его подножия. Он — фон, как и почта, и место под
+    /// ним неровным не бывает: низ башни прячется в склон.
+    pub fn beacon(&self) -> Option<Vec2> {
+        let site = self.lodge.site.filter(|_| self.land.biome == Biome::Snow)?;
+        let x = (site.columns().end + BEACON).min(WIDTH as i32 - 3);
+        let ground = (x - 1..=x + 1).map(|x| self.land.grass(x)).max()?;
+        Some(center((x, ground)).offset(0.0, -8.0))
     }
 
     fn find_lodge_lot(&self) -> Option<Site> {
@@ -375,7 +403,7 @@ impl GameWorld {
         let Some(play) = &mut self.lodge.play else {
             let is_quiet = !self.knock.is_ringing() && self.lodge.spoon.is_quiet();
             self.lodge.rest = (self.lodge.rest - STEP).max(0.0);
-            let owes = self.owes_hint() || self.lodge.bag.owes_stamp();
+            let owes = self.owes_hint() || self.lodge.bag.owes_stamp() || self.owes_far();
             let is_time = self.lodge.day != self.clock.day || owes;
             if gap < MEETS && is_quiet && self.lodge.rest == 0.0 && is_time {
                 self.start_lodge_skit(site, who, false);
@@ -505,7 +533,7 @@ impl GameWorld {
             Skit::Ready => self.treat_guests(site, pair),
             Skit::Errand(_) => self.take_mail(site),
             Skit::Stamp(_) => self.hang_stamp(site),
-            _ => {}
+            skit => self.end_far_skit(site, skit),
         }
     }
 
@@ -549,6 +577,8 @@ impl GameWorld {
     pub(super) fn ask_lodgers(&mut self) {
         let Some(site) = self.lodge.site else { return };
         match &self.lodge.play {
+            // В вечер друзей сперва поднимаются к ним на крышу, а сценка идёт своим чередом.
+            _ if self.can_climb() => self.climb_to_friends(),
             Some(play) if play.age < SKIP => {}
             Some(_) => self.next_lodge_line(site),
             None => {

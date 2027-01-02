@@ -19,6 +19,7 @@ use crate::{
     godot::{Dictionary, Variant},
     inventory::Stack,
     legacy_save::{Error, LegacySave},
+    lodge::FarMail,
     state::State,
     terrain::Biome,
     world::{
@@ -96,8 +97,8 @@ pub struct FarFriend {
 }
 
 /// Что у всех краёв вселенной одно: куда уже летали, что прочли, кому дали имя, кого слышали на перекличке
-/// (`Universe._share_story`), какие чертежи нашли и с какими звёздами дружат. Здесь всё только прибавляется, а кто с кем
-/// делит хозяйство, решает последнее слово хозяина.
+/// (`Universe._share_story`), какие чертежи нашли, какую почту развезли и с какими звёздами дружат. Здесь всё только
+/// прибавляется, а кто с кем делит хозяйство, решает последнее слово хозяина.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Common {
     visited: Vec<Biome>,
@@ -106,6 +107,7 @@ pub struct Common {
     signals: i64,
     heard: u8,
     plans: ItemSet,
+    mail: FarMail,
     stars: Stars,
     /// Чья это игра, если она переехала на сервер из дома.
     host: Option<Settler>,
@@ -128,6 +130,7 @@ impl Common {
         for plan in other.plans.iter() {
             self.plans.insert(plan);
         }
+        self.mail = self.mail.with(other.mail);
         self.stars.absorb(&other.stars);
         Settler::settle(&mut self.host, &other.host);
         Farm::absorb(&mut self.farms, &other.farms);
@@ -261,6 +264,7 @@ impl GameWorld {
             signals: self.rainbow.sends,
             heard: self.rainbow.heard,
             plans: self.team.blueprints,
+            mail: self.far_mail(),
             stars: self.known_stars(),
             host: self.settler(),
             farms,
@@ -279,6 +283,7 @@ impl GameWorld {
             signals,
             heard,
             plans,
+            mail,
             host,
             nicks,
             ..
@@ -289,6 +294,7 @@ impl GameWorld {
         self.rainbow.sent |= signals > 0;
         let plans: Vec<Item> = plans.iter().collect();
         plans.into_iter().for_each(|plan| self.learn_plan(plan));
+        self.learn_far_mail(mail);
         self.follow_stars(&all.stars);
         self.follow_settler(&host);
         self.follow_farms(&all.farms, nicks);

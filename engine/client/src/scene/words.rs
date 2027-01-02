@@ -212,6 +212,20 @@ pub(super) fn give_letter(name: &str) -> String {
     format!("{name}. E - отдать письмо")
 }
 
+/// В вечер друзей клавиша E у печки поднимает котика к ним на крышу.
+pub(super) fn climb(name: &str) -> String {
+    format!("{name}. E - залезть на крышу")
+}
+
+/// Он уже там.
+pub(super) fn on_the_roof(touch: bool) -> &'static str {
+    if touch {
+        "E - поговорить, прыжок - слезть"
+    } else {
+        "E - поговорить, пробел - слезть"
+    }
+}
+
 /// Что вышло, когда растение срубили или посадили. `tip` — про ателье ещё не говорили, и нашивка здесь
 /// поможет: если её нет, скажем, где её вышить. Второе — сказали ли.
 pub(super) fn tended(world: &GameWorld, tended: Tended, tip: bool) -> (String, bool) {

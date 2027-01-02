@@ -3,7 +3,8 @@
 
 use super::{
     art::{Air, Craft, Scene},
-    first as iva,
+    far::{draw_flags, draw_garland, GATHERS},
+    first as iva, guest,
     mail::{draw_board, draw_postbox, LETTERS},
     second as tisha,
     Act::{Cheers, Gasps, Works},
@@ -82,6 +83,19 @@ pub(super) static PAIR: Pair = Pair {
             tisha("Можно не спешить. Письмо не каша, не остынет!"),
         ],
         stamps: &STAMPS,
+        far_bag: &[
+            iva("Почтальон, есть и дальняя почта: шесть писем в шесть краёв!"),
+            tisha("Я хотел сам отнести. Дошёл до вон того сугроба.").with(Gasps),
+            iva("Лети на котолёте, а там ищи голубой конверт."),
+            tisha("И проси у них флажок! Повесим под крышу, все шесть!").with(Cheers),
+        ],
+        flags: &FLAGS,
+        invite: &[
+            iva("Все шесть флажков! Ты почтальон всей планеты!").with(Cheers),
+            tisha("А давай позовём всех сюда! Печка большая!").with(Cheers),
+            iva("Как стемнеет, приходи. Будет вечер друзей!"),
+        ],
+        gathers: &EVENINGS,
         chats: &[
             &[
                 iva("Видишь голубой ящик? Брось открытку — её получит твой друг."),
@@ -205,6 +219,72 @@ const STAMPS: [&[Line]; LETTERS] = [
     ],
 ];
 
+/// Флажки из других краёв, по порядку [`FAR`](super::FAR): кто ответил и что из этого вышло.
+const FLAGS: [&[Line]; LETTERS] = [
+    &[
+        tisha("Опёнок ответил: «ДА!» И весь лист пахнет супом!").with(Cheers),
+        iva("Первый друг по переписке. Вешаю его флажок под крышу!"),
+    ],
+    &[
+        iva("Валенки встретились! Стоят вместе у печки."),
+        tisha("Это же мой левый! Я его всю зиму искал!").with(Gasps),
+    ],
+    &[
+        tisha("Мне ответили «Ау!» Напишу ещё раз: «Ау!»").with(Cheers),
+        iva("Чувствую, эта переписка никогда не кончится."),
+    ],
+    &[
+        iva("Бабуля уже вяжет шестой шарф."),
+        tisha("А флажок ещё тёплый! Можно, я об него погреюсь?").with(Cheers),
+    ],
+    &[
+        tisha("Маяк надел гирлянду! Мигает красным, жёлтым и зелёным!").with(Cheers),
+        iva("Котолёты думают, что у нас ёлка."),
+    ],
+    &[
+        iva("Козы вернули рог дедушке. И получили диплом учёных."),
+        tisha("Диплом они уже съели. А флажок я спас!").with(Gasps),
+    ],
+];
+
+/// Вечер друзей: на крыше сидят по двое из каждого края, по порядку [`FAR`](super::FAR). За вечер играют по три сценки, и после
+/// третьей — салют.
+const EVENINGS: [&[Line]; GATHERS as usize] = [
+    &[
+        tisha("Все прилетели! Даже крыша удивилась!").with(Cheers),
+        guest(7, "Дома! И мне ни капельки не холодно!").with(Cheers),
+        iva("Садитесь ближе к трубе. Там теплее всего!"),
+    ],
+    &[
+        guest(5, "Ау-у-у!").with(Cheers),
+        tisha("Ау-у-у! Это мы так переписываемся!").with(Cheers),
+        guest(8, "Отсюда звёзды как игрушки. Сто? Сто одна?"),
+        guest(9, "Сто две! Одну я повесила сама.").with(Cheers),
+    ],
+    &[
+        guest(10, "По науке, мы сидим на почтозавре!"),
+        guest(1, "Какой вкусный вечер. Как суп!").with(Cheers),
+        guest(3, "Записываю: «Потерялось ничего. Нашлись все»."),
+        iva("А теперь — смотрите на небо!").with(Cheers),
+    ],
+    &[
+        guest(0, "А у нас в лесу сейчас светятся грибы, как фонарики."),
+        iva("И у нас светится. Видите? Это маяк вам мигает!").with(Cheers),
+        guest(6, "Ему бы в баню. Сто лет на морозе стоит!"),
+    ],
+    &[
+        guest(4, "Кто боится высоты? Держитесь за мою верёвку."),
+        guest(11, "Я не боюсь! Я просто смотрю только вверх.").with(Gasps),
+        guest(10, "По науке, крыша — это пол, который зазнался."),
+    ],
+    &[
+        guest(2, "У кого носок с дыркой? Давайте сюда, зашью!"),
+        tisha("У меня! Только он так улыбается…").with(Gasps),
+        guest(9, "Пришьём ему пуговицу. Будет нос!").with(Cheers),
+        iva("Смотрите-ка, снова салют!").with(Cheers),
+    ],
+];
+
 // ---------------------------------------------------------------------- РИСУНОК
 
 const SPOON: Rgba = Rgba::opaque(0xC8CED8);
@@ -222,6 +302,10 @@ fn aside(pen: &mut Pen, right: i32, draw: impl FnOnce(&mut Canvas)) {
 fn house(pen: &mut Pen, air: &Air) {
     scenery::draw_post(pen.0, LONG, air.age);
     draw_board(pen.0, air.stamps);
+    draw_flags(pen, air.far);
+    if air.is_evening {
+        draw_garland(pen, air.age, false);
+    }
 }
 
 fn windows(pen: &mut Pen, _: &Air, dark: f64) {
@@ -236,6 +320,9 @@ fn porch(pen: &mut Pen, air: &Air) {
 
 fn fire(pen: &mut Pen, air: &Air) {
     aside(pen, HEARTH, |canvas| props::draw_fire(canvas, air.age));
+    if air.is_evening {
+        draw_garland(pen, air.age, true);
+    }
 }
 
 /// Ложка в вытянутой лапке.
@@ -248,7 +335,7 @@ fn spoon(pen: &mut Pen, (x, y): (f64, f64)) {
 fn dress(who: Voice, _: bool) -> (Look, Outfit) {
     let station = match who {
         Voice::First => Station::Iva,
-        Voice::Second => Station::Tisha,
+        _ => Station::Tisha,
     };
     let look = look_of(station).unwrap_or(Look(0));
     (look, Outfit::of(Biome::Snow))

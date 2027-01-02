@@ -91,6 +91,11 @@ pub(super) static PAIR: Pair = Pair {
                 shishkin("Тогда копай ямку побольше."),
             ],
         ],
+        far: &[
+            shishkin("От маяка: «Сто лет мигаю одной лампочкой. Хочу разноцветную»."),
+            tinsel("Пошлём ему гирлянду! И блёсток, целый мешок!").with(Cheers),
+            shishkin("Вот флажок Ёлочного леса. Или ёлочка? Нет, флажок."),
+        ],
         ..Talks::NONE
     },
     scene: Scene {
@@ -345,7 +350,7 @@ fn dress(who: Voice, _: bool) -> (Look, Outfit) {
     // Дед седой, вислоухий и с сумкой, а очки его на ёлке. Мишура розовая, с бантиком.
     let look = match who {
         Voice::First => Look(0x1034),
-        Voice::Second => Look(0x312d),
+        _ => Look(0x312d),
     };
     (look, Outfit::of(Biome::Forest))
 }

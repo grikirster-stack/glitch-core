@@ -94,6 +94,12 @@ pub(super) static PAIR: Pair = Pair {
                 steam("А ты — котик, который не допил чай."),
             ],
         ],
+        far: &[
+            icicle("Это от бабули из Снега: «Ледышка, ты шарф надела?»").with(Gasps),
+            steam("Пиши: «Надела пять»."),
+            icicle("И попрошу шестой. Для красоты!").with(Cheers),
+            steam("Вот флажок Адского края. Не бойся, он не горячий."),
+        ],
         ..Talks::NONE
     },
     scene: Scene {
@@ -325,8 +331,8 @@ fn dress(who: Voice, is_done: bool) -> (Look, Outfit) {
             };
             (Look(0x3232), outfit)
         }
-        Voice::Second if is_done => (Look(0x3225), Outfit::default()),
-        Voice::Second => (Look(0x3025), Outfit::of(Biome::Snow)),
+        _ if is_done => (Look(0x3225), Outfit::default()),
+        _ => (Look(0x3025), Outfit::of(Biome::Snow)),
     }
 }
 

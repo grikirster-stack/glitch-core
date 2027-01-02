@@ -111,6 +111,9 @@ impl GameWorld {
 
     /// E в гондоле — выйти, рядом с ней — сесть. `true` — котик едет, и лапы у него заняты.
     pub(super) fn ride(&mut self, aim: Cell, held: bool) -> bool {
+        if self.sit_with_friends(held) {
+            return true;
+        }
         if self.key.is_fresh(held) {
             if self.hero.ride.is_some() {
                 self.key.spend();
