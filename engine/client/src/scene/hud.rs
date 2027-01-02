@@ -17,7 +17,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Item, Machine, Place,
+        Item, Machine,
     },
     hero::MAX_AIR,
     inventory::Stack,
@@ -698,22 +698,7 @@ impl Scene {
                     let near = world.target(target.cell) == Some(target);
                     Some(words::blast::placed(near))
                 }
-                paws::Event::Foreign { item, .. } => {
-                    let place = world.catalog.item(item).place;
-                    let works = matches!(
-                        place,
-                        Place::Bucket(_)
-                            | Place::Gondola
-                            | Place::Machine(_)
-                            | Place::Throw(_)
-                            | Place::Wave(_)
-                    );
-                    let works = works || item == Item::CURE_CANDY;
-                    let works = works
-                        || self.party.is_none()
-                            && mur_glitch_core::world::LightThread::from_petal(item).is_some();
-                    (!works).then_some("Это пока не работает")
-                }
+                // Остальное скажет тот, чьё это дело. А уголь и кирку никуда не поставить, и говорить тут не о чем.
                 _ => None,
             };
             if let Some(words) = words {
