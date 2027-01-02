@@ -456,6 +456,12 @@ impl Newbie {
                 self.stand(Cell { x: x + 1, y });
             }
             self.hold(at, 3.);
+        } else if begins(&["Освободи место"]) && card.detail.contains("«Сложить всё»")
+        {
+            self.come(cell, 0);
+            self.world.fulfil(Command::OpenBag(Some(cell)));
+            self.world.fulfil(Command::FillChest);
+            self.world.fulfil(Command::CloseBag);
         } else if begins(&["Освободи место"]) {
             // Лишнее называет карточка, а не названо — то, чего больше всего. Но не сырьё, из которого делают нужное.
             let spare = self.world.spare().filter(|_| card.spare.is_some());
@@ -562,6 +568,16 @@ impl Newbie {
         if card.detail.contains("копать нельзя") {
             // Стрелка показывает не вещь, а место, откуда копают.
             return self.stand(cell);
+        } else if card.detail.contains("Лежит в твоём сундуке") {
+            let chest = self.world.building_at(cell);
+            let chest = chest.and_then(|chest| self.world.buildings[chest].chest.as_ref());
+            let is_here = |slot: &Stack| slot.item == card.icon;
+            // Пока до сундука далеко, стрелка ведёт к началу дороги.
+            if chest.is_some_and(|chest| chest.slots.iter().any(is_here)) {
+                return self.take(card, cell);
+            }
+            self.is_walking = true;
+            return self.stand(cell);
         }
         if self.world.building_at(cell).is_some() {
             // Волокно растёт на грядке само: взять готовое и подождать ещё.
@@ -646,8 +662,9 @@ impl Newbie {
         self.come(cell, 0);
         self.world.fulfil(Command::OpenBag(Some(cell)));
         let slot = Slot::Chest(slot.expect("вещь лежит в этом сундуке"));
-        self.world.fulfil(Command::Quick(slot));
+        let answer = self.world.fulfil(Command::Quick(slot));
         self.world.fulfil(Command::CloseBag);
+        self.note(format!("    взял: {answer:?}"));
     }
 
     /// Отнести жителю. Стрелка ведёт к его дому, а издалека — к началу дороги.

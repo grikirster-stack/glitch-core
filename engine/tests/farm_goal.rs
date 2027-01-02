@@ -251,6 +251,7 @@ fn a_fueled_rocket_lets_the_cat_stay_at_home() {
     world.hire(floor(HOME + 20)).0.unwrap();
     let press = build(&mut world, Machine::Press, HOME - 6);
     world.halt(press);
+    give(&mut world, Item::SCRAP, 1);
 
     let ready = "Котолёт → «Снег»: Садись в котолёт 0/1";
     for _ in 0..4 {
@@ -347,6 +348,11 @@ fn ruins_call_to_be_mended_once_a_day() {
     world.halt(near);
     assert_eq!(told(&mut world), CARGO);
     idle(&mut world, 61.0);
+    // Чинить нечем — сперва камень.
+    let stone = card(&mut world);
+    assert_eq!(told(&mut world), "Налёт теней: Накопай камня 0/1");
+    assert!(stone.detail.ends_with("Пресс · Чинят камнем или хламом"));
+    give(&mut world, Item::SCRAP, 2);
     let mend = card(&mut world);
     assert_eq!(
         told(&mut world),
@@ -355,10 +361,14 @@ fn ruins_call_to_be_mended_once_a_day() {
     );
     assert_eq!(mend.detail, "Пресс · Возьми в лапу камень или хлам");
     assert_eq!((mend.icon, mend.at), (Item::PRESS, Some(floor(HOME - 6))));
+    assert_eq!(
+        mend.paw,
+        Some(Item::SCRAP),
+        "нажатие на карточку достаёт хлам"
+    );
 
     // Починил — карточка ведёт к следующему, и минута идёт заново.
     idle(&mut world, 50.0);
-    give(&mut world, Item::STONE, 1);
     assert!(world.repair_held(near));
     assert_eq!(card(&mut world).at, Some(floor(HOME + 14)));
     idle(&mut world, 50.0);
@@ -392,6 +402,7 @@ fn a_call_lasts_while_the_cat_is_on_its_way() {
     let mut world = yard();
     let ruin = build(&mut world, Machine::Burner, HOME + 80);
     world.halt(ruin);
+    give(&mut world, Item::SCRAP, 1);
     card(&mut world);
     idle(&mut world, 61.0);
     assert_eq!(card(&mut world).title, "Налёт теней");
@@ -573,7 +584,15 @@ fn the_first_worker_is_met_at_a_free_place() {
     });
     world.pick_up(far.unwrap()).unwrap();
     build(&mut world, Machine::Basket, HOME + 85);
-    assert_eq!(card(&mut world).text, "Веди ниндзя к рабочему месту");
+    let (lead, free) = ("Веди ниндзя к рабочему месту", "Расколдуй котика-ниндзя");
+    assert_eq!(card(&mut world).text, lead);
+    // Ниндзя прыгает на самом краю, а карточка слов не меняет.
+    for (away, asks) in [(78, lead), (70, free), (78, free), (82, lead)] {
+        for ninja in &mut world.ninjas {
+            ninja.position = floor(HOME + 85 - away);
+        }
+        assert_eq!(card(&mut world).text, asks, "{away} клеток");
+    }
 
     world.hire(floor(HOME + 85)).0.unwrap();
     assert_ne!(card(&mut world).title, "Место ждёт работника");

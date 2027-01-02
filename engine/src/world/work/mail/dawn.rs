@@ -46,7 +46,7 @@ impl GameWorld {
     pub(super) fn ready_parcels(&self, parcels: &[Parcel], chests: &[usize]) -> Vec<bool> {
         let mut spent = launch_fuel();
         let ready = parcels.iter().map(|&Parcel { item, count, .. }| {
-            let is_ready = self.count_in(chests, item) - spent.count(item) >= count.into();
+            let is_ready = self.count_for_sale(chests, item) - spent.count(item) >= count.into();
             if is_ready {
                 spent.add(item, count.into());
             }
@@ -56,7 +56,7 @@ impl GameWorld {
     }
 
     fn has_launch_fuel(&self, chests: &[usize]) -> bool {
-        self.count_in(chests, Item::COAL) >= MAIL_FUEL.into()
+        self.count_for_sale(chests, Item::COAL) >= MAIL_FUEL.into()
     }
 
     /// Ракета возвращается, забирает вчерашние заказы и улетает, а на доске появляются новые
@@ -168,7 +168,7 @@ impl GameWorld {
             ..
         } in &dawn.sent
         {
-            self.draw_from(chests, item, count);
+            self.take_for_sale(chests, item, count);
             let mail = self.mail_mut(owner);
             mail.due += payout(price, mail.demand(item));
             // Отметки в книге товаров — только за края.
@@ -180,7 +180,7 @@ impl GameWorld {
             }
             mail.from.push(to);
         }
-        self.draw_from(chests, Item::COAL, MAIL_FUEL as u32);
+        self.take_for_sale(chests, Item::COAL, MAIL_FUEL as u32);
         let mail = self.mail_mut(owner);
         mail.away = true;
         mail.flights += 1;
@@ -244,7 +244,7 @@ impl GameWorld {
         ) in short
         {
             let need = i64::from(count);
-            let have = (self.count_in(&chests, item) - spent.count(item)).clamp(0, need);
+            let have = (self.count_for_sale(&chests, item) - spent.count(item)).clamp(0, need);
             spent.add(item, have);
             let fish = i64::from(payout(price, mail.demand(item)));
             match out.iter_mut().find(|row| row.item == item) {

@@ -438,15 +438,41 @@ impl Wild {
         }
         if let Some(who) = world.cat_within(self.position, BITTEN) {
             let push = (world.cat(who).position - self.position).normalized() * WORM_BITE_KNOCK;
+            let is_shy = world.has_shy_worm();
+            let harm = if is_shy {
+                WORM_BITE.min(world.cat(who).hp - 1.0).max(0.0)
+            } else {
+                WORM_BITE
+            };
             world.as_cat(who, |world| {
-                if world.hero.strike(WORM_BITE, push, Hurt::Worm) {
+                if world.hero.strike(harm, push, Hurt::Worm) {
                     world.check_life();
                 }
             });
             world.hear_from(self.position, Sound::Hit, -4.0, 0.5);
+            if (world.cat(who).is_dead() || is_shy) && !world.bell_only {
+                return self.settle(world, who);
+            }
         }
         self.bite_rest = WORM_BITE_GAP;
         self.doing = Doing::Hunts;
+    }
+
+    /// Прогнал котика домой и уполз спать. До рассвета он не вернётся: за мешком спускаются спокойно. В Godot он ждал у
+    /// мешка, и новичок погибал там раз за разом. А в первые дни кусает раз — и уползает сам.
+    fn settle(&mut self, world: &mut GameWorld, who: usize) {
+        // Ночью котик проснётся уже завтра.
+        world.den.rest_day = world.clock.day + i64::from(world.clock.is_night());
+        let name = Breed::of(world.land.biome).name;
+        let words = if world.cat(who).is_dead() {
+            "уполз спать до рассвета: за мешком можно идти спокойно."
+        } else {
+            "куснул и сам испугался! Он слепой и боится света: держи фонарь под лапой."
+        };
+        let words = format!("{name} {words}");
+        world.tell_cat(who, words);
+        world.introduce_worm(who);
+        self.sink();
     }
 
     /// Уползает в глубину.
@@ -598,6 +624,17 @@ impl GameWorld {
         if let Some(who) = deep.filter(|_| self.clock.day > self.den.rest_day) {
             self.send_wild(who, None);
         }
+    }
+
+    /// Первые дни мира: ночи ещё тихие, и червь только пробует котика на зуб. В Godot новичок знакомился с ним на пятой
+    /// минуте — и тут же погибал.
+    fn has_shy_worm(&self) -> bool {
+        !self.bell_only && self.clock.day <= QUIET_NIGHTS.into()
+    }
+
+    /// Спит ли червь: до рассвета он не вернётся.
+    pub(super) fn worm_rests(&self) -> bool {
+        self.clock.day <= self.den.rest_day
     }
 
     /// Первый котик, который спустился глубже, чем живут черви.

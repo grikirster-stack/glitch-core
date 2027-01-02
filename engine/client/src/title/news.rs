@@ -45,6 +45,8 @@ const FLAG: [u8; 7] = [0x40, 0x7c, 0x7f, 0x7c, 0x40, 0x40, 0x40];
 const COMIC: [u8; 7] = [0xff, 0x81, 0xa1, 0x89, 0x9d, 0xbf, 0xff];
 const LAMP: [u8; 7] = [0x10, 0x38, 0x7c, 0x6c, 0x7c, 0x38, 0x10];
 const SPARK: [u8; 7] = [0x10, 0x92, 0x54, 0xee, 0x54, 0x92, 0x10];
+const PAW: [u8; 7] = [0x66, 0x66, 0xc3, 0xdb, 0x3c, 0x7e, 0x66];
+const SACK: [u8; 7] = [0x24, 0x18, 0x3c, 0x7e, 0xff, 0xff, 0x7e];
 const RED: u32 = 0xff6a6a;
 
 /// Новинка: картинка, имя и что с ней делать.
@@ -60,7 +62,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 57] = [
+const NEWS: [News; 59] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -340,6 +342,16 @@ const NEWS: [News; 57] = [
         Sign(MOON, MINT),
         "Котику снятся сны",
         "Уложи его на лежанку: приснится то, что он узнал, и то, что дальше!",
+    ),
+    news(
+        Sign(PAW, GOLD),
+        "Первый час стал мягче",
+        "В узкой шахте котик тормозит лапками, а стук снизу слышно и под землёй.",
+    ),
+    news(
+        Sign(SACK, GOLD),
+        "Мешок вернут снизу",
+        "Дважды не повезло в одном месте? Мешок вылетит из-под земли! Кто его нёс?",
     ),
     news(
         Sign(STAMP, SKY),

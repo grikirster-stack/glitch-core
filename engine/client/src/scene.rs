@@ -1069,7 +1069,8 @@ impl Scene {
                     | Omen::Blast { .. }
             )
         };
-        matches!(world.plight, Some(Plight::Fell | Plight::Home))
+        let fell = [Plight::Fell, Plight::Home, Plight::HomeSafe];
+        world.plight.is_some_and(|plight| fell.contains(&plight))
             || matches!(
                 world.lift,
                 Some(Lift::Called | Lift::Hung(_) | Lift::Roped(..))

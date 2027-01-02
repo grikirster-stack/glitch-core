@@ -187,6 +187,66 @@ fn the_pail_takes_the_mail_and_an_old_save_does_not_pay_twice() {
     assert_eq!(pad(&again).till, 0);
 }
 
+/// Рядом доска склада. Что собрано на рейс, почта не увозит и покупатели не уносят, а лишнее — пожалуйста. В Godot увозила,
+/// и на рассвете карточка звала собирать груз заново.
+#[test]
+fn the_cargo_of_the_catcopter_is_not_for_sale() {
+    let mut world = yard();
+    world.build(Machine::Storage, at(6)).unwrap();
+    live(&mut world, 1.);
+    let fill = |world: &mut GameWorld, item: Item, count: u32| {
+        let chest = world.building_at(at(4)).unwrap();
+        let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+        slots.fill(Stack::EMPTY);
+        (slots[0], slots[1]) = (Stack::new(item, count), Stack::new(Item::COAL, 90));
+        live(world, 1.);
+    };
+    let lies = |world: &GameWorld, item: Item| -> u32 {
+        let chest = world.building_at(at(4)).unwrap();
+        let slots = world.buildings[chest].chest.as_ref().unwrap().slots;
+        let same = slots.iter().filter(|slot| slot.item == item);
+        same.map(|slot| slot.count).sum()
+    };
+    // Ждём дня, когда край просит то же, что и котолёт.
+    let wanted = |world: &GameWorld| {
+        pad(world).board.iter().enumerate().find_map(|(k, offer)| {
+            let Parcel { item, count, .. } = offer.parcel;
+            let mut lines = world.voyage.cargo.iter();
+            let line = lines.find(|line| line.item == item && item != Item::COAL)?;
+            Some((k, item, count, line.need))
+        })
+    };
+    let meet = |world: &mut GameWorld| {
+        for _ in 0..30 {
+            if let Some(found) = wanted(world) {
+                return found;
+            }
+            dawn(world);
+        }
+        panic!("за месяц таких заказов не было");
+    };
+    let (k, item, _, need) = meet(&mut world);
+    fill(&mut world, item, need);
+    assert!(!pad(&world).board[k].is_ready, "ровно груз");
+    world.bell_only = true;
+    live(&mut world, 1.);
+    assert!(pad(&world).board[k].is_ready, "в Godot почта берёт и его");
+    world.bell_only = false;
+    world.build(Machine::Stall, at(0)).unwrap();
+    let rest = world.clock.until_night();
+    live(&mut world, rest);
+    dawn(&mut world);
+    assert_eq!(lies(&world, item), need, "груз дождался рейса");
+
+    // Лишнее — продают и отсылают. Покупатель берёт понемногу, поэтому его с запасом.
+    let (k, item, count, need) = meet(&mut world);
+    fill(&mut world, item, need + 2 * count);
+    assert!(pad(&world).board[k].is_ready, "{:?}", pad(&world).board);
+    dawn(&mut world);
+    let left = lies(&world, item);
+    assert!((need..=need + count).contains(&left), "{left} при {need}");
+}
+
 /// Работает одна площадка. Снял её — рыбки из ящика в кошельке, а запасная открылась.
 #[test]
 fn the_spare_pad_opens_when_the_first_is_gone() {

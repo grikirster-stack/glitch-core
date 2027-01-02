@@ -76,6 +76,7 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
         Plight::Cradled => "Котёнок подхватил тебя у самой земли! В новом мире не пропадают",
         Plight::Caught => "Звезда подхватила котика! На звёздах не пропадают",
         Plight::Home => "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг",
+        Plight::HomeSafe => "Котик проснулся дома. За мешком идти не нужно!",
         Plight::Fell => return None,
     })
 }

@@ -1,7 +1,7 @@
 //! Рюкзак полон, а нужное лежит на земле: какую стопку не жаль бросить. В Godot карточка говорила «лишнее», а что лишнее —
 //! молчала, и новичок выбрасывал то вишни для пирога, то руду для слитков.
 
-use super::Card;
+use super::{apart, middle, Card};
 use crate::{
     catalog::Item,
     inventory::Stack,
@@ -19,6 +19,8 @@ const PLAIN: [(Item, u32); 6] = [
     (Item::MUSH_CAP, 0),
 ];
 pub(super) const CRAMMED: &str = "Освободи место в рюкзаке";
+/// Свой сундук не дальше стольких клеток — лишнее несут туда, а не бросают.
+const UNLOAD: i32 = 32;
 
 impl GameWorld {
     /// Стопка, которую не жаль: её порода останется в рюкзаке, и хватит её на груз и поручения. Из таких — самая маленькая.
@@ -50,9 +52,34 @@ impl GameWorld {
         cargo + asks.sum::<u32>()
     }
 
-    /// Нажатие на карточку «Освободи место» бросит лишнее само.
+    /// Такой вещи в рюкзаке места нет, а свой сундук недалеко: «Сложить всё» разом освобождает всё, кроме быстрого ряда.
+    /// В записи первого часа новичок бросал по стопке, через минуту рюкзак был снова полон, и так до вечера.
+    pub(super) fn unload_card(&self, item: Item) -> Option<Card> {
+        if self.bell_only || !self.lacks_room(item) {
+            return None;
+        }
+        let mut packed = self.bag.slots[self.bag.hotbar()..].iter();
+        if !packed.any(|stack| !stack.is_empty() && !stack.item.is_rented()) {
+            return None;
+        }
+        let here = self.here();
+        let chests = self.buildings.iter().enumerate().filter(|&(i, building)| {
+            let chest = self
+                .calls_to(i)
+                .filter(|_| apart(building.cell, here) <= UNLOAD);
+            chest.is_some_and(|chest| chest.slots.iter().any(Stack::is_empty))
+        });
+        let (_, chest) = chests.min_by_key(|(_, building)| apart(building.cell, here))?;
+        let card = Card::new(CRAMMED, item, Some(middle(chest.cell)));
+        Some(card.told("Рюкзак полон: сложи лишнее в сундук · кнопка «Сложить всё»"))
+    }
+
+    /// Нажатие на карточку «Освободи место» бросит лишнее само. А рядом сундук — зовёт к нему.
     pub(super) fn offer_spare(&self, card: Card) -> Card {
         let is_crammed = card.text == CRAMMED && !card.detail.starts_with("Рюкзак полон");
+        if let Some(unload) = self.unload_card(card.icon).filter(|_| is_crammed) {
+            return card.after(unload);
+        }
         let spare = self.spare().filter(|_| is_crammed && !self.bell_only);
         let Some((_, stack)) = spare.filter(|(_, stack)| stack.item != card.icon) else {
             return card;

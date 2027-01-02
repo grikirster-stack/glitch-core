@@ -54,6 +54,8 @@ pub(super) const HUNTED: f64 = 160.;
 const KEY: i32 = 17;
 /// На столько точек кадра буква выше того, над чем стоит.
 const KEY_UP: i32 = 15;
+/// На столько точек ушки котика выше его середины.
+const EARS: i32 = 18;
 
 impl Scene {
     /// Точка на часах вверху.
@@ -869,7 +871,7 @@ impl Scene {
             // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек она не
             // закрывает: они в мире и растут вместе с ним, а сама буква — нет.
             let up = i32::from(target.deed == Deed::Pick);
-            let (x, y) = (x * SIZE + half, (y - up) * SIZE);
+            let (x, y) = self.over_ears((x * SIZE + half, (y - up) * SIZE));
             let grown = self.scale() as f32;
             let (side, low) = (11. / grown, y as f32 - (KEY_UP - 3) as f32 / grown);
             let key = Rect::new(x as f32 - 5. / grown, low, side, side);
@@ -877,6 +879,19 @@ impl Scene {
             self.key_above((x, y - lift))
         };
         Some((target, place))
+    }
+
+    /// Котик стоит на самой цели: буква встаёт над ушками, а не на мордочке. `at` — над чем она стояла бы без него. Пока над
+    /// ним висит заглавие, там место занято.
+    fn over_ears(&self, at: (i32, i32)) -> (i32, i32) {
+        let cat = self.world.hero.position.rounded();
+        let (x, y) = (cat.x as i32, cat.y as i32);
+        let is_here = (x - at.0).abs() < SIZE && (y - at.1).abs() <= SIZE;
+        if is_here && self.heading.is_away() {
+            (at.0, at.1.min(y - EARS))
+        } else {
+            at
+        }
     }
 
     /// Место клавиши под этой точкой мира.
@@ -915,7 +930,9 @@ impl Scene {
                 | Deed::Giant
                 | Deed::Treat
         );
-        if !walks {
+        // Земля светится под самим котиком: рамка обвела бы его, а не свет.
+        let is_under = deed == Deed::Knock && cell_of(self.world.hero.position) == (cell.x, cell.y);
+        if !walks && !is_under {
             let y = cell.y - i32::from(deed == Deed::Pick);
             let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
             if deed == Deed::Open && !self.has_window() {

@@ -54,6 +54,8 @@ const STORY_TIMES: u8 = 5;
 /// стольких точек.
 const EVENINGS: u32 = 3;
 const NEAR: f64 = 60.0 * TILE;
+/// Повели его к месту — ведут, пока он не зайдёт за край ещё на столько клеток.
+const WORKER_HIRE_SLACK: i32 = 8;
 
 /// Дело, рядом с которым карточка ведёт хозяйство. Рейс делится на ступени: на каждой следующей она снова сперва
 /// ведёт к котолёту.
@@ -176,6 +178,8 @@ pub(super) struct Memory {
     /// В какой день ниндзя ждали в прошлый раз и сколько вечеров.
     evening: Option<i64>,
     evenings: u32,
+    /// Ниндзя ещё далеко от места, и его ведут туда.
+    leads: bool,
 }
 
 impl Step {
@@ -602,7 +606,15 @@ impl Memory {
             .filter(|at| away(at) < NEAR);
         let ninja = near.min_by(|a, b| away(a).total_cmp(&away(b)))?;
         let place = world.vacancy(ninja)?;
-        if place.distance_to(ninja) > f64::from(WORKER_HIRE_CELLS) * TILE {
+        // На самом краю он прыгает туда-сюда, и слова менялись бы с каждым прыжком: ведут, пока он не зайдёт за край.
+        let slack = if self.leads && !world.bell_only {
+            WORKER_HIRE_SLACK
+        } else {
+            0
+        };
+        let reach = f64::from(WORKER_HIRE_CELLS - slack) * TILE;
+        self.leads = place.distance_to(ninja) > reach;
+        if self.leads {
             let detail = format!(
                 "Он идёт за тобой. Расколдуй его не дальше {WORKER_HIRE_CELLS} клеток от места"
             );

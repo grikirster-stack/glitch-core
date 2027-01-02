@@ -20,8 +20,9 @@ pub(super) struct Hurts {
     lava_said: Option<f64>,
     /// О воздухе сказано. Снова скажем, когда он наберётся.
     air_warned: bool,
-    /// Про батут сказано: он стоит у дома весь день, повторять незачем.
+    /// Про батут сказано: он стоит у дома весь день, повторять незачем. И про узкий колодец — тоже.
     tip_told: bool,
+    shaft_told: bool,
     /// Лучший прыжок на батуте из профиля и новый рекорд, который профиль ещё не записал.
     pub best: u16,
     pub record: Option<u16>,
@@ -36,6 +37,9 @@ fn landed(landing: Landing) -> String {
             format!("Резина смягчила: с {tiles} клеток −{hurt} здоровья вместо −{without}")
         }
         Landing::Cap => "Шляпка гриба мягкая — и ни царапинки!".into(),
+        Landing::Shaft(tiles) => {
+            format!("Лапками по стенкам: с {tiles} клеток — и ни царапинки!")
+        }
         Landing::Soft(Soft::Moss) => "Мох Мурграда мягкий — и ни царапинки!".into(),
         Landing::Soft(Soft::Leaves) => "Под Большим деревом мягко: листва — и ни царапинки!".into(),
         Landing::Soft(Soft::Drift) => "Под люком целый сугроб: плюх — и ни царапинки!".into(),
@@ -74,7 +78,10 @@ impl Scene {
         let hero = &world.hero;
         let mut news = Vec::new();
         if let Some(landing) = hero.feats.landed {
-            news.push(landed(landing));
+            let slid = matches!(landing, Landing::Shaft(_));
+            if !(slid && std::mem::replace(&mut self.hurts.shaft_told, true)) {
+                news.push(landed(landing));
+            }
         }
         // В мастерской лава не жжёт, а в лаве котик чувствует её жар раз в двадцать секунд.
         let now = world.clock.seconds;
@@ -146,6 +153,7 @@ mod tests {
             Landing::Rubber(24),
             Landing::Softened(20, 12, 84),
             Landing::Cap,
+            Landing::Shaft(34),
             Landing::Soft(Soft::Moss),
             Landing::Soft(Soft::Leaves),
             Landing::Soft(Soft::Drift),
