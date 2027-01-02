@@ -328,12 +328,20 @@ impl GameWorld {
         self.burner_card().told(how(arc, why))
     }
 
+    /// Котик в шахте под ядром. Спустился — и копает, пока не поднимется выше половины этой глубины: на самом краю карточка звала то
+    /// копать ещё, то нести единственную руду к горелке, и так с каждым прыжком.
+    pub(super) fn is_below(&self, core: Cell) -> bool {
+        let is_in_mine = self.focus.mines && !self.bell_only;
+        let deep = if is_in_mine { MINE / 2 } else { MINE };
+        self.here().y - core.y > deep
+    }
+
     /// Топлива в рюкзаке мало: взять из сундука или накопать. `None` — хватает.
     fn need_fuel(&self, core: Cell, arc: usize, fuel: &Fuel) -> Option<Card> {
         let have = self.bag.count_of(fuel.item);
         let once = fuel.need(arc);
         let dark = (0..ARCS.len()).filter(|&arc| !self.rainbow.is_lit(arc));
-        let need = if self.here().y - core.y > MINE {
+        let need = if self.is_below(core) {
             dark.map(|arc| fuel.need(arc)).sum()
         } else {
             once

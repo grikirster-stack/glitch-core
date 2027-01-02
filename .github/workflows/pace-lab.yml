@@ -1,0 +1,43 @@
+name: Лаборатория темпа (временная ветка)
+
+on:
+  push:
+    branches: [finist/pace-lab]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pace-lab
+  cancel-in-progress: true
+
+jobs:
+  pace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: engine/target
+          key: pace-${{ github.run_id }}
+          restore-keys: pace-
+      - run: cargo test --release --locked --offline -p mur-glitch-core --test now --test first_hour --no-run
+      - name: Проверки
+        if: ${{ !cancelled() }}
+        run: cargo test --release --locked --offline -p mur-glitch-core --test now --test first_hour --no-fail-fast 2>&1 | tee ../tests.txt
+      - name: Темп
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p ../diaries
+          SEEDS=1..13 MINUTES=240 DIARY=$PWD/../diaries cargo test --release --locked --offline -p mur-glitch-core --test first_hour -- --ignored --nocapture 2>&1 | tee ../diaries/table.md
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: diaries
+          path: |
+            diaries
+            tests.txt
