@@ -7,7 +7,8 @@ use crate::{knock::CALL, lore::letter_author, math::Vec2, state::State, terrain:
 use alloc::{string::String, vec::Vec};
 
 pub(crate) use art::notes;
-pub use portrait::{bell_of, draw_friend, CALLED};
+pub(crate) use portrait::head;
+pub use portrait::{Act, Friend, CALLED};
 
 /// Высота нижнего «до» у колокольчика.
 pub const BELL_DO: f64 = 0.66742;

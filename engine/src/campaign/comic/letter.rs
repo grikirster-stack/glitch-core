@@ -16,7 +16,7 @@ use crate::{
     globe,
     math::{ease_out, round, sin, sqrt, Vec2},
     reactions::{draw_face, Face},
-    seven::{seat_at, LANDS},
+    seven::{head, seat_at, LANDS},
     sound::Sound,
     telescope::clearing::{badge, member},
     terrain::Biome,
@@ -230,20 +230,11 @@ impl Shot<'_, '_> {
 
     /// Мордочка издалека: ушки, глазки и шарфик своего цвета.
     pub(super) fn tiny(&mut self, (x, y): (f64, f64), fur: Rgba, eyes: Rgba, scarf: Rgba) {
-        let (x, y): (f64, f64) = (round(x).into(), round(y).into());
-        for (left, down, wide, tall) in [
-            (-4.0, -4.0, 9.0, 9.0),
-            (-4.0, -6.0, 3.0, 2.0),
-            (2.0, -6.0, 3.0, 2.0),
-        ] {
-            self.pen.rect((x + left, y + down, wide, tall), OUTLINE);
-        }
-        self.pen.rect((x - 3.0, y - 3.0, 7.0, 5.0), fur);
-        self.pen.rect((x - 3.0, y - 5.0, 1.0, 2.0), fur);
-        self.pen.rect((x + 3.0, y - 5.0, 1.0, 2.0), fur);
-        self.pen.rect((x - 2.0, y - 1.0, 1.0, 2.0), eyes);
-        self.pen.rect((x + 2.0, y - 1.0, 1.0, 2.0), eyes);
-        self.pen.rect((x - 3.0, y + 2.0, 7.0, 2.0), scarf);
+        let at = Vec2::new(x, y).rounded();
+        let inks = [fur, eyes, scarf];
+        self.pen
+            .0
+            .aside(at, |canvas| head(canvas, inks, false, 1.0));
     }
 
     // ---------------------------------------------------------------- КРАЯ

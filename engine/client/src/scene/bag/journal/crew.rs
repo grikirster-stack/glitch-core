@@ -9,7 +9,7 @@ use mur_glitch_core::{
     canvas,
     lore::{Tales, ROLES},
     math::Vec2,
-    seven::{bell_of, draw_friend, CALLED},
+    seven::{Act, Friend, CALLED},
     sound::{Cue, Sound},
 };
 use std::f64::consts::TAU;
@@ -37,7 +37,7 @@ impl Scene {
                 continue;
             }
             let letters = leaf.letters - (INSET as usize).div_ceil(6 * plan.big as usize);
-            let hue = atlas::ink(bell_of(role).0);
+            let hue = atlas::ink(Friend::with_role(self.world.home, role).hue());
             let rows = wrap(&name, letters).into_iter().map(|row| (row, hue));
             let rows = rows.chain(wrap(&who, letters).into_iter().map(|row| (row, TEXT)));
             let first = leaf.lines.len();
@@ -93,7 +93,9 @@ impl Scene {
             // Навели мышь — он уже машет, но молчит.
             let is_hot = self.is_hot() && area.holds(self.cursor());
             let called = rung.or_else(|| is_hot.then_some(CALLED / 2.));
-            let (hue, _) = bell_of(role);
+            let act = called.map_or(Act::Stands, Act::Called);
+            let friend = Friend::with_role(self.world.home, role);
+            let hue = friend.hue();
             sketch.aside(feet, |sketch| {
                 // Огонёк его цвета: на тёмной странице котика видно лучше.
                 sketch.disk(Vec2::new(0., -12.), 15., hue.alpha(0.16));
@@ -103,14 +105,7 @@ impl Scene {
                     let center = Vec2::new(0., -12.);
                     sketch.arc(center, radius, (0., TAU), 24, 1.5, hue.alpha(light));
                 }
-                draw_friend(
-                    sketch,
-                    self.world.home,
-                    role,
-                    journal.age,
-                    called,
-                    self.less_glitch,
-                );
+                friend.draw(sketch, journal.age, act, self.less_glitch);
             });
         }
         canvas.sketch(&sketch.list);
@@ -121,11 +116,12 @@ impl Scene {
         if let Some(journal) = &mut self.journal {
             journal.called = Some((role, journal.age));
         }
+        let friend = Friend::with_role(self.world.home, role);
         self.cues.push(Cue {
             sound: Sound::KnockDing,
             at: None,
             volume: -8.,
-            pitch: bell_of(role).1.into(),
+            pitch: friend.bell().into(),
         });
     }
 }

@@ -1,4 +1,4 @@
-//! Та же перекличка на каждом экране: огоньки, облачко над ядром и подсказка для устройства.
+//! Та же перекличка на каждом экране: огоньки с лицами тех, кто отозвался, облачко над ядром и подсказка для устройства.
 #[cfg(test)]
 pub(super) mod tests;
 
@@ -35,6 +35,7 @@ impl Scene {
             hero.position.offset(0., -hero::SIZE.y() * 0.5 - over)
         });
         show.draw(sketch, shine, self.less_glitch, heads);
+        show.draw_faces(sketch, world.home, self.less_glitch);
         if world.song_at().is_some() {
             show.draw_notes(sketch, self.less_glitch, self.listeners());
         }
