@@ -3,11 +3,12 @@ use super::*;
 use crate::{
     scene::{cradle::tests::landed, knock::tests::starry_yard, Trip},
     screen::Device,
-    worlds, App,
+    worlds, Action, App,
 };
 use mur_glitch_core::{
     echo::song::{compose, Shape, SCALE},
     hero::Hurt,
+    lodge::MAIL,
     math::Vec2,
     terrain::Biome,
     world::KnockStage,
@@ -142,23 +143,66 @@ fn a_moment_waits_until_the_cat_is_on_his_paws() {
     assert_eq!(lake, "Новое имя: Озеро «На-лу»");
 }
 
+/// Снег, домик почты и котик у печки: познакомились и договорили.
+fn by_the_post(name: &str) -> Trip {
+    let mut trip = Trip::new(name, Device::Touch);
+    let player = worlds::player(&trip.app.profile, Device::Touch);
+    let mut world = GameWorld::new(31337, Biome::Snow, player);
+    world.clock.time = 0.4;
+    let camp = world.hero.position;
+    world.hero.teleport(camp.offset(-500., -40.));
+    world.step();
+    let site = world.lodge.site.expect("домик стоит");
+    world.hero.teleport(site.hearth().offset(0., -1.));
+    trip.app.start_world(world, None);
+    trip.live(0.7);
+    for _ in 0..8 {
+        trip.press(Action::Use);
+        trip.live(0.6);
+    }
+    trip.live(2.);
+    trip
+}
+
+/// С хозяевами домика снимаются, пока они договаривают. А последнюю марку повесил друг, когда котик был далеко, — снимка нет, и
+/// вернуться за ним нельзя.
+#[test]
+fn the_cats_of_a_lodge_are_photographed_from_beside() {
+    let hosts = "Мои друзья: Ива и Тиша";
+    let postman = "Я — почтальон Снега!";
+    for is_near in [true, false] {
+        let mut trip = by_the_post(&format!("album-lodge-{is_near}"));
+        assert!(trip.scene().world.lodge.has_met());
+        assert_eq!(pages(&mut trip), [(hosts.to_owned(), 1)]);
+        let world = &mut trip.scene().world;
+        let hearth = world.lodge.site.unwrap().hearth();
+        if !is_near {
+            world.hero.teleport(hearth.offset(-500., -40.));
+        }
+        world.lodge.bag.stamps = MAIL.len() as u8;
+        trip.live(3.);
+        trip.scene().world.hero.teleport(hearth.offset(0., -1.));
+        trip.live(3.);
+        let words = pages(&mut trip).into_iter().map(|(words, _)| words);
+        let kept = words.filter(|words| words == postman).count();
+        assert_eq!(kept, usize::from(is_near));
+    }
+}
+
 /// Снимки настоящих минут для глаз человека: `MUR_FRAMES=папка cargo test frames_of_the_album -- --ignored`. Каждую минуту
 /// проживают в мире и ждут, пока игра снимет её сама.
 #[test]
 #[ignore = "пишет кадры на диск для глаз человека"]
 fn frames_of_the_album() {
-    use crate::{
-        scene::{
-            cradle::tests::{
-                evening::{stand_on_glade, village},
-                homes::{await_friend, stand_by, with_friends},
-            },
-            echo::tests::{by_the_lake, hold},
-            pal::tests::visit,
-            seven::tests::at_the_core,
-            theater::tests::premiere,
+    use crate::scene::{
+        cradle::tests::{
+            evening::{stand_on_glade, village},
+            homes::{await_friend, stand_by, with_friends},
         },
-        Action,
+        echo::tests::{by_the_lake, hold},
+        pal::tests::visit,
+        seven::tests::at_the_core,
+        theater::tests::premiere,
     };
     use mur_glitch_core::{afar::Temper, body::center, catalog::Tile};
     let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));

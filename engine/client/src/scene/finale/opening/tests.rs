@@ -3,9 +3,11 @@ use super::*;
 use crate::{
     scene::{bag::Wish, Trip},
     text::{clashes, labels},
-    Button, Device,
+    worlds, Button, Device,
 };
-use mur_glitch_core::sound::Sound;
+use mur_glitch_core::{
+    campaign::Chapter, daily::Date, sound::Sound, terrain::Biome, world::GameWorld,
+};
 use std::collections::BTreeSet;
 
 const LANGUAGES: [&str; 6] = ["ru", "en", "es", "pt", "id", "tr"];
@@ -13,11 +15,34 @@ const LANGUAGES: [&str; 6] = ["ru", "en", "es", "pt", "id", "tr"];
 const PLAY: (i32, i32) = (471, 146);
 const BEGIN: (i32, i32) = (320, 330);
 
-/// Главу открыли из меню впервые.
-fn opened(name: &str, home: Device, chapter: Chapter) -> Trip {
+fn comics() -> impl Iterator<Item = Comic> {
+    let flights = Chapter::ALL.into_iter().map(Comic::Flight);
+    flights.chain([Comic::Knock, Comic::Answer])
+}
+
+/// Открыть впервые то, перед чем стоят эти картинки.
+fn open(trip: &mut Trip, comic: Comic) {
+    match comic {
+        Comic::Flight(chapter) => trip.app.open_flight(chapter),
+        Comic::Knock => {
+            trip.app.has_overture = true;
+            let player = worlds::player(&trip.app.profile, trip.app.home);
+            let world = GameWorld::new(31337, Biome::Meadow, player);
+            trip.app.begin(world, None);
+        }
+        Comic::Answer => {
+            let player = worlds::player(&trip.app.profile, trip.app.home);
+            let world = GameWorld::new(31337, Biome::Bones, player);
+            trip.app.start_world(world, None);
+            trip.scene().open_answer();
+        }
+    }
+    assert!(trip.scene().has_opening(), "{comic:?}");
+}
+
+fn opened(name: &str, home: Device, comic: Comic) -> Trip {
     let mut trip = Trip::new(name, home);
-    trip.app.open_flight(chapter);
-    assert!(trip.scene().has_opening(), "{chapter:?}");
+    open(&mut trip, comic);
     trip
 }
 
@@ -53,7 +78,7 @@ fn a_chapter_waits_under_the_pictures() {
 /// Картинки видит тот, кто начинает главу впервые: продолжают и проходят ещё раз без них.
 #[test]
 fn only_the_first_time_has_pictures() {
-    let mut trip = opened("comic-once", Device::Keys, Chapter::Cargo);
+    let mut trip = opened("comic-once", Device::Keys, Comic::Flight(Chapter::Cargo));
     trip.scene().close_opening();
     trip.live(0.1);
     trip.scene().touched = true;
@@ -70,6 +95,35 @@ fn only_the_first_time_has_pictures() {
     trip.app.grant(Some(Wish::Fly(Chapter::Cargo)));
     assert_eq!(chapter(&mut trip), Chapter::Cargo);
     assert!(!trip.scene().has_opening(), "её уже прошли");
+}
+
+/// Самый первый мир тоже начинается с картинок, а закрыли их — лента здоровается. У следующего их нет, как и у «Мира дня»: там
+/// никто не стучит.
+#[test]
+fn the_very_first_world_opens_with_pictures_too() {
+    let mut trip = opened("comic-home", Device::Keys, Comic::Knock);
+    assert!(trip.app.summary().contains(" comic=1"));
+    let began = trip.scene().world.clock.seconds;
+    trip.live(3.);
+    assert_eq!(trip.scene().world.clock.seconds, began);
+    assert!(!trip.said("Мурра, планета котиков"));
+    trip.press(Action::Enter);
+    assert!(!trip.app.summary().contains("comic"));
+    trip.live(0.1);
+    assert!(trip.said("Мурра, планета котиков") && trip.said("пробел — прыжок"));
+    trip.scene().touched = true;
+    trip.app.leave();
+    let player = worlds::player(&trip.app.profile, Device::Keys);
+    let next = GameWorld::new(7, Biome::Meadow, player);
+    trip.app.begin(next, None);
+    assert!(!trip.scene().has_opening(), "мир уже не первый");
+
+    let mut trip = Trip::new("comic-day", Device::Keys);
+    trip.app.has_overture = true;
+    let player = worlds::player(&trip.app.profile, Device::Keys);
+    let today = Date::of_clock(20_802 * 86_400);
+    trip.app.begin(GameWorld::of_day(today, player), None);
+    assert!(!trip.scene().has_opening());
 }
 
 /// Палец ещё лежит на «Играть», а картинки уже открыты: главу он не начнёт, как и торопливый второй тап. Потом касание
@@ -100,7 +154,7 @@ fn a_tap_shows_the_rest_and_the_next_one_begins() {
 #[test]
 fn the_button_begins_at_once() {
     for home in [Device::Touch, Device::Keys] {
-        let mut trip = opened("comic-button", home, Chapter::Postcard);
+        let mut trip = opened("comic-button", home, Comic::Flight(Chapter::Postcard));
         trip.live(GUARD + 0.1);
         trip.tap(BEGIN);
         assert!(!trip.scene().has_opening(), "{home:?}");
@@ -109,7 +163,7 @@ fn the_button_begins_at_once() {
 
 #[test]
 fn familiar_keys_begin_and_the_others_wait() {
-    let mut trip = opened("comic-keys", Device::Keys, Chapter::Postcard);
+    let mut trip = opened("comic-keys", Device::Keys, Comic::Flight(Chapter::Postcard));
     trip.live(1.);
     for action in [Action::Journal, Action::Skills, Action::Left, Action::Dig] {
         trip.press(action);
@@ -142,14 +196,12 @@ fn the_pictures_speak_every_language() {
     let is_russian = |line: &str| line.chars().any(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'));
     for home in [Device::Touch, Device::Keys] {
         let mut trip = Trip::new("comic-words", home);
-        for (code, chapter) in LANGUAGES
-            .into_iter()
-            .flat_map(|code| Chapter::ALL.map(|chapter| (code, chapter)))
-        {
+        let codes = LANGUAGES.into_iter();
+        for (code, comic) in codes.flat_map(|code| comics().map(move |comic| (code, comic))) {
             trip.app.profile.language = code.into();
-            trip.app.open_flight(chapter);
+            open(&mut trip, comic);
             trip.live(5.);
-            let (head, words) = trip.scene().opening_words(chapter);
+            let (head, words) = trip.scene().opening_words(comic);
             assert!(text::width(&head, 2) < STAGE.size.0 - 20, "{code}: {head}");
             for words in &words {
                 let (size, rows) = text::settle(words, 2, ROOM);
@@ -160,7 +212,7 @@ fn the_pictures_speak_every_language() {
             let start = dots.as_ptr() as usize;
             let labels = labels(|| trip.app.render(&mut dots));
             let wrong = clashes(&labels, start, size);
-            assert!(wrong.is_empty(), "{code} {chapter:?}: {wrong:?}");
+            assert!(wrong.is_empty(), "{code} {comic:?}: {wrong:?}");
             let mut lines = labels.iter().map(|label| &label.words);
             let russian = lines.find(|line| is_russian(line));
             assert!(code == "ru" || russian.is_none(), "{code}: {russian:?}");
@@ -170,12 +222,12 @@ fn the_pictures_speak_every_language() {
 
 #[test]
 fn the_pictures_are_read_aloud() {
-    for chapter in Chapter::ALL {
-        let mut trip = opened("comic-aloud", Device::Touch, chapter);
+    for comic in comics() {
+        let mut trip = opened("comic-aloud", Device::Touch, comic);
         trip.read_aloud();
         let heard = trip.listen().into_iter().map(|speech| speech.text);
         let heard = heard.collect::<Vec<_>>().join("\n");
-        let (head, words) = trip.scene().opening_words(chapter);
+        let (head, words) = trip.scene().opening_words(comic);
         for words in [head].iter().chain(&words) {
             // Кавычек голос не слышит.
             let words = words.trim_matches(['«', '»']);
@@ -187,21 +239,22 @@ fn the_pictures_are_read_aloud() {
 /// У каждой картинки свой звук, а стук — тот самый: два коротких и длинный.
 #[test]
 fn every_picture_has_a_sound() {
-    for chapter in Chapter::ALL {
+    for comic in comics() {
         let opening = Opening {
-            chapter,
-            said: Vec::new(),
+            comic,
+            start: Start::Flight(Vec::new()),
         };
         let between = |from: f64, to: f64| opening.heard(from, to).len();
         for frame in 0..FRAMES {
             let at = starts(frame);
-            assert!(between(at, at + NEXT) > 0, "{chapter:?} {frame}");
+            assert!(between(at, at + NEXT) > 0, "{comic:?} {frame}");
         }
         assert_eq!(between(0., FIRST), 0);
         let knocks = opening.heard(0., 20.).into_iter();
         let knocks = knocks.filter(|cue| cue.sound == Sound::KnockDeep).count();
-        let knocking = [Chapter::Snow, Chapter::Mine].contains(&chapter);
-        assert_eq!(knocks, if knocking { 3 } else { 0 }, "{chapter:?}");
+        let knocking = [Chapter::Snow, Chapter::Mine].map(Comic::Flight);
+        let is_knocking = !matches!(comic, Comic::Flight(_)) || knocking.contains(&comic);
+        assert_eq!(knocks, if is_knocking { 3 } else { 0 }, "{comic:?}");
     }
 }
 
@@ -209,7 +262,7 @@ fn every_picture_has_a_sound() {
 #[test]
 fn the_pictures_rest_for_those_who_ask() {
     for calm in [false, true] {
-        let mut trip = opened("comic-calm", Device::Keys, Chapter::Radio);
+        let mut trip = opened("comic-calm", Device::Keys, Comic::Flight(Chapter::Radio));
         trip.scene().less_glitch = calm;
         trip.live(4.);
         let mut seen = BTreeSet::new();
@@ -229,13 +282,12 @@ fn frames_of_chapter_comics() {
     for (home, code) in [(Device::Touch, "tr"), (Device::Keys, "ru")] {
         let mut trip = Trip::new("comic-frames", home);
         trip.app.profile.language = code.into();
-        for chapter in Chapter::ALL {
-            trip.app.open_flight(chapter);
+        for (number, comic) in (1..).zip(comics()) {
+            open(&mut trip, comic);
             for (name, seconds) in [("first", 1.), ("all", 3.5)] {
                 trip.live(seconds);
                 let bytes = dots(&mut trip).into_iter().flat_map(u32::to_le_bytes);
                 let (wide, tall) = trip.app.frame.size;
-                let number = chapter.number();
                 let file = format!("{home:?}_{code}_{number}_{name}-{wide}x{tall}.bgra");
                 std::fs::write(folder.join(file), bytes.collect::<Vec<u8>>()).unwrap();
             }

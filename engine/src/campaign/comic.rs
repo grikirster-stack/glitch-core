@@ -1,6 +1,8 @@
 //! Картинки перед главой: что случилось и куда идём (docs/adr/0039-answer-me.md, пятьдесят седьмой проход). Их поймёт и тот, кто не
 //! читает, а слов под каждой — одна строка. Тайну главы они не выдают: кто мигает и кто стучит, узнают в самой главе.
 //!
+//! Такие же три стоят перед самым первым миром игрока: днём тут строят, а вечером стучат из-под земли.
+//!
 //! Рисуют их теми же котиками и тем же реквизитом, что и главы, только вдвое крупнее.
 
 use super::{
@@ -11,11 +13,14 @@ use crate::{
     canvas::Canvas,
     cat::{self, patch::Embroidery, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
+    globe::{self, FUR},
     math::{round, sin, sqrt, Vec2},
     sound::Sound,
+    telescope::curl,
     terrain::Biome,
     world::look_of,
 };
+use alloc::rc::Rc;
 use core::f64::consts::FRAC_PI_2;
 
 /// Сколько картинок перед главой и какого они размера.
@@ -87,19 +92,52 @@ const PAGES: [[Note; 1]; FRAMES] = [
     [(0.0, Sound::Pickup, -14.0, 1.26)],
 ];
 
+/// Перед чем стоят картинки.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Comic {
+    /// Глава «Первого рейса».
+    Flight(Chapter),
+    /// Свободная игра: её история начинается вечером.
+    Knock,
+    /// Письма сложены и говорят, кто стучит.
+    Answer,
+}
+
 /// Что слышно, когда появляется эта картинка.
-pub fn notes(chapter: Chapter, frame: usize) -> &'static [Note] {
-    match (chapter, frame) {
-        (Chapter::Cargo, 0) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
-        (Chapter::Launch, 1) => &[(0.0, Sound::DoppelWhisper, -12.0, 1.0)],
-        (Chapter::Launch, 2) => &[(0.0, Sound::Power, -14.0, 1.0)],
-        (Chapter::Snow | Chapter::Mine, 1) => &KNOCKS,
+pub fn notes(comic: Comic, frame: usize) -> &'static [Note] {
+    match (comic, frame) {
+        (Comic::Flight(Chapter::Cargo), 0) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
+        (Comic::Flight(Chapter::Launch), 1) => &[(0.0, Sound::DoppelWhisper, -12.0, 1.0)],
+        (Comic::Flight(Chapter::Launch), 2) => &[(0.0, Sound::Power, -14.0, 1.0)],
+        (Comic::Flight(Chapter::Snow | Chapter::Mine) | Comic::Knock, 1) => &KNOCKS,
+        (Comic::Knock, 0) => &[(0.0, Sound::Place, -14.0, 1.0)],
+        (Comic::Knock, _) => &[(0.1, Sound::CatMeow, -14.0, 1.5)],
+        (Comic::Answer, 0) => &[(0.0, Sound::KnockPurr, -6.0, 1.0)],
+        (Comic::Answer, 1) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
+        (Comic::Answer, _) => &KNOCKS,
         _ => &PAGES[frame.min(FRAMES - 1)],
     }
 }
 
 /// Что написано под картинками.
-pub fn words(chapter: Chapter) -> [&'static str; FRAMES] {
+pub fn words(comic: Comic) -> [&'static str; FRAMES] {
+    let chapter = match comic {
+        Comic::Flight(chapter) => chapter,
+        Comic::Knock => {
+            return [
+                "Мурра — планета котиков. Копай, строй, дружи!",
+                "А вечером, когда всё стихнет: тук, тук, ту-у-ук",
+                "Кто-то стучит из-под земли. Ответишь ему?",
+            ]
+        }
+        Comic::Answer => {
+            return [
+                "Мурра — кошка! Спит клубком среди звёзд",
+                "Она такая большая, что мы живём у неё на спине",
+                "А в серединке спит её котёнок. Это он стучит!",
+            ]
+        }
+    };
     match chapter {
         Chapter::Postcard => [
             "Ночью на скатерти у Бабушки заплясал огонёк",
@@ -135,10 +173,15 @@ pub fn words(chapter: Chapter) -> [&'static str; FRAMES] {
 }
 
 /// Нарисовать картинку `frame`: её левый верхний угол — в начале координат. `time` — сколько секунд на неё смотрят.
-pub fn draw(canvas: &mut Canvas, chapter: Chapter, frame: usize, you: Viewer<'_>, time: f64) {
+pub fn draw(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'_>, time: f64) {
     canvas.enlarged(ZOOM, |canvas| {
         let pen = Pen(canvas);
-        Shot { pen, you, time }.draw(chapter, frame);
+        let mut shot = Shot { pen, you, time };
+        match comic {
+            Comic::Flight(chapter) => shot.draw(chapter, frame),
+            Comic::Knock => shot.draw_home(frame),
+            Comic::Answer => shot.draw_answer(frame),
+        }
     });
 }
 
@@ -175,6 +218,22 @@ impl Shot<'_, '_> {
             (Chapter::Mine, 0) => self.warm_post(),
             (Chapter::Mine, 1) => self.under_the_floor(),
             (Chapter::Mine, _) => self.shaft(),
+        }
+    }
+
+    fn draw_home(&mut self, frame: usize) {
+        match frame {
+            0 => self.yard(false),
+            1 => self.yard(true),
+            _ => self.deep(),
+        }
+    }
+
+    fn draw_answer(&mut self, frame: usize) {
+        match frame {
+            0 => self.curled(),
+            1 => self.on_her_back(),
+            _ => self.kitten(),
         }
     }
 
@@ -1007,6 +1066,234 @@ impl Shot<'_, '_> {
         self.question((84.0, 20.0), AMBER);
         self.snowfall(28.0);
     }
+
+    // ---------------------------------------------------------------- СВОБОДНАЯ ИГРА
+
+    /// Большое дерево, под ним колокольчик, а рядом котик строит дом. Вечером то же место тихое, и снизу стучат.
+    fn yard(&mut self, is_evening: bool) {
+        const CROWN: [((f64, f64), f64); 4] = [
+            ((66.0, 17.0), 12.0),
+            ((88.0, 17.0), 12.0),
+            ((77.0, 9.0), 14.0),
+            ((77.0, 20.0), 13.0),
+        ];
+        let (leaf, shade, bark) = if is_evening {
+            (c(0x3C5A4E), c(0x2E4741), c(0x55403C))
+        } else {
+            (c(0x6FA854), c(0x538A48), WOOD_DARK)
+        };
+        if is_evening {
+            self.sky([c(0x2B2748), c(0x4A3F6B), c(0x7A5480), c(0xB9737C)]);
+            self.stars();
+        } else {
+            self.sky(DAY);
+            self.ball((13.0, 11.0), 6.0, c(0xFFF0C0));
+            for (x, radius) in [(8.0, 15.0), (36.0, 12.0), (58.0, 16.0)] {
+                self.ball((x, 50.0), radius, c(0xBE8F96));
+            }
+        }
+        if is_evening {
+            self.ground(GROUND, c(0x4B3640), c(0x5E6B4E));
+        } else {
+            self.ground(GROUND, c(0x8A6050), c(0x86A955));
+        }
+        // Большое дерево и его колокольчик.
+        self.pen.rect((73.0, 20.0, 8.0, 31.0), bark);
+        self.pen.rect((70.0, 47.0, 14.0, 4.0), bark);
+        for (at, radius) in CROWN {
+            self.ball((at.0, at.1 + 2.0), radius, shade);
+        }
+        for (at, radius) in CROWN {
+            self.ball((at.0 - 1.0, at.1 - 1.0), radius - 2.0, leaf);
+        }
+        let swing = if is_evening {
+            f64::from(round(1.6 * sin(self.time * 6.0)))
+        } else {
+            0.0
+        };
+        self.pen.rect((60.0, 28.0, 1.0, 4.0), OUTLINE);
+        self.bell((60.0 + swing, 32.0));
+        // Дом: стены уже стоят, крышу котик докладывает.
+        self.boards((9.0, 31.0, 24.0, 19.0), WALL, SEAM);
+        for (left, high, wide) in [(7.0, 28.0, 28.0), (11.0, 24.0, 20.0)] {
+            self.pen.rect((left, high, wide, 4.0), c(0x9E5A52));
+            self.pen.rect((left, high, wide, 1.0), c(0xC07A6A));
+        }
+        let glass = if is_evening { WARM } else { GLASS };
+        if is_evening {
+            self.glow((20.0, 38.0), 15.0, WARM, 0.6);
+        }
+        self.pane((16.0, 34.0, 8.0, 8.0), glass);
+        let pose = Pose {
+            work: !is_evening,
+            ..stands(if is_evening { 1 } else { -1 }, self.time)
+        };
+        if is_evening {
+            // Стучат из-под корней.
+            self.glow((58.0, 60.0), 13.0, c(0xFFB06A), 0.55);
+            self.knocks((58.0, 58.0), 5.0, AMBER);
+            self.own((40.0, GROUND + 1.0), &pose, &Outfit::default());
+            return;
+        }
+        // Блок в лапах то ложится на крышу, то нет.
+        let high = 19.0 + f64::from(round(sin(self.time * 3.0)));
+        self.pen.rect((25.0, high, 7.0, 6.0), OUTLINE);
+        self.pen.rect((26.0, high + 1.0, 5.0, 4.0), c(0x9E5A52));
+        self.pen.rect((26.0, high + 1.0, 5.0, 1.0), c(0xC07A6A));
+        self.own((43.0, GROUND + 1.0), &pose, &Outfit::default());
+        self.actor(Station::Table, (89.0, GROUND + 1.0), -1, &Outfit::default());
+    }
+
+    /// Золотой колокольчик: `at` — за что он подвешен.
+    fn bell(&mut self, (x, high): (f64, f64)) {
+        const GOLD: Rgba = c(0xFFC94D);
+        for (left, down, wide, tall) in [(-2.0, 0.0, 5.0, 3.0), (-3.0, 3.0, 7.0, 3.0)] {
+            self.pen.rect(
+                (x + left - 1.0, high + down - 1.0, wide + 2.0, tall + 2.0),
+                OUTLINE,
+            );
+        }
+        self.pen.rect((x - 2.0, high, 5.0, 3.0), GOLD);
+        self.pen.rect((x - 3.0, high + 3.0, 7.0, 3.0), GOLD);
+        self.pen.rect((x - 1.0, high + 1.0, 1.0, 3.0), LIGHT);
+        self.pen.rect((x, high + 6.0, 1.0, 2.0), OUTLINE);
+    }
+
+    /// Ночь. Котик слушает, а глубоко под корнями кто-то стучит: там тепло.
+    fn deep(&mut self) {
+        const GRASS: f64 = 31.0;
+        self.pen.rect((0.0, 0.0, WIDE, GRASS), NIGHT[0]);
+        self.pen.rect((0.0, 15.0, WIDE, GRASS - 15.0), NIGHT[1]);
+        self.stars();
+        self.pen.rect((0.0, GRASS, WIDE, TALL), EARTH);
+        self.pen.rect((0.0, GRASS, WIDE, 2.0), c(0x4C6B4A));
+        for (x, y, wide) in [
+            (6.0, 36.0, 8.0),
+            (19.0, 46.0, 9.0),
+            (37.0, 37.0, 6.0),
+            (88.0, 39.0, 7.0),
+            (8.0, 53.0, 6.0),
+            (82.0, 52.0, 8.0),
+        ] {
+            self.pen.rect((x, y, wide, 3.0), c(0x453A46));
+            self.pen.rect((x, y, wide, 1.0), c(0x5A4D5B));
+        }
+        let breath = 0.5 + 0.14 * sin(self.time * 1.6);
+        self.glow((55.0, 62.0), 20.0, c(0xFFB06A), breath);
+        // Ствол Большого дерева и его корни: они ведут к свету.
+        const BARK: Rgba = c(0x55403C);
+        self.pen.rect((72.0, 0.0, 10.0, GRASS + 2.0), BARK);
+        self.pen.rect((69.0, GRASS - 3.0, 16.0, 5.0), BARK);
+        for root in [
+            [(75.0, 30.0), (70.0, 37.0), (65.0, 41.0), (62.0, 48.0)],
+            [(79.0, 30.0), (81.0, 38.0), (77.0, 45.0), (78.0, 52.0)],
+            [(72.0, 30.0), (62.0, 34.0), (54.0, 37.0), (51.0, 43.0)],
+        ] {
+            self.pen.path(&root, 2.0, c(0x6B4A3A));
+        }
+        self.knocks((55.0, 61.0), 9.0, AMBER);
+        self.own(
+            (31.0, GRASS + 1.0),
+            &stands(1, self.time),
+            &Outfit::default(),
+        );
+        self.question((48.0, 22.0), AMBER);
+    }
+
+    // ---------------------------------------------------------------- ВОТ КТО СТУЧИТ
+
+    /// На сколько спящая кошка приподнялась на вдохе.
+    fn breath(&self) -> f64 {
+        round(0.5 - 0.5 * sin(self.time * 1.5 + FRAC_PI_2)).into()
+    }
+
+    /// Мурра среди звёзд — такая же, какой её видно в телескоп.
+    fn curled(&mut self) {
+        self.pen.rect((0.0, 0.0, WIDE, TALL), c(0x0B0D1E));
+        self.stars();
+        for (x, y) in [(6.0, 41.0), (17.0, 50.0), (80.0, 44.0), (90.0, 53.0)] {
+            self.pen.rect((x, y, 1.0, 1.0), WHITE.alpha(0.6));
+        }
+        self.glow((46.0, 32.0), 25.0, FUR[2], 0.4);
+        let murra = Rc::new(globe::paint_murra(18));
+        let breath = self.breath();
+        curl(self.pen.0, &murra, Vec2::new(46.0, 32.0), 1.0, breath);
+        // Сопит во сне.
+        for i in 0..3 {
+            let share = (self.time * 0.3 + f64::from(i) / 3.0) % 1.0;
+            let (x, y) = (70.0 + 13.0 * share, 19.0 - 15.0 * share);
+            let (x, y) = (f64::from(round(x)), f64::from(round(y)));
+            let ink = LIGHT.alpha(1.0 - share);
+            self.pen.rect((x, y, 4.0, 1.0), ink);
+            self.pen.rect((x + 2.0, y + 1.0, 1.0, 1.0), ink);
+            self.pen.rect((x + 1.0, y + 2.0, 1.0, 1.0), ink);
+            self.pen.rect((x, y + 3.0, 4.0, 1.0), ink);
+        }
+    }
+
+    /// Её спина — целые холмы: на них дерево, домик и мы. А по краям видно ушко и хвост.
+    fn on_her_back(&mut self) {
+        self.sky(DAY);
+        let rise = self.breath();
+        // Ушко изредка вздрагивает: приснилось что-то.
+        let twitch = if self.time % 2.6 > 2.3 { 3.0 } else { 0.0 };
+        let (ear, inside) = ((10.0 - twitch, 12.0), (12.0 - twitch, 23.0));
+        self.pen.shape(&[(0.0, 62.0), ear, (31.0, 60.0)], FUR[0]);
+        self.pen.shape(&[(2.0, 62.0), ear, (28.0, 60.0)], FUR[1]);
+        self.pen
+            .shape(&[(8.0, 62.0), inside, (23.0, 60.0)], c(0xE79AA8));
+        // Хвост в полоску, кончик у него светлый.
+        for i in 0..22 {
+            let share = f64::from(i) / 21.0;
+            let (x, y) = (96.0 - 15.0 * share * share, 54.0 - 40.0 * share);
+            let ink = match i {
+                18.. => c(0xDDEFE2),
+                _ if i / 3 % 2 == 0 => FUR[1],
+                _ => c(0x1F4F4E),
+            };
+            self.ball((f64::from(round(x)), f64::from(round(y)) - rise), 5.0, ink);
+        }
+        self.ball((48.0, 127.0 - rise), 90.0, FUR[1]);
+        self.ball((48.0, 129.0 - rise), 90.0, FUR[2]);
+        for i in 0..34 {
+            let i = f64::from(i);
+            let (x, y) = (8.0 + (i * 29.0) % 80.0, 44.0 + (i * 5.0) % 13.0);
+            let ink = FUR[[0, 3][i as usize % 2]];
+            self.pen.rect((x, y - rise, 2.0, 1.0), ink);
+            self.pen.rect((x + 2.0, y - rise + 1.0, 1.0, 1.0), ink);
+        }
+        // Домик и дерево.
+        self.boards((29.0, 28.0 - rise, 15.0, 13.0), WALL, SEAM);
+        self.pen.rect((27.0, 24.0 - rise, 19.0, 4.0), c(0x9E5A52));
+        self.pen.rect((30.0, 21.0 - rise, 13.0, 3.0), c(0x9E5A52));
+        self.pane((33.0, 31.0 - rise, 6.0, 6.0), WARM);
+        self.pen.rect((74.0, 30.0 - rise, 3.0, 13.0), WOOD_DARK);
+        self.ball((75.0, 26.0 - rise), 8.0, c(0x538A48));
+        self.ball((74.0, 25.0 - rise), 6.0, c(0x6FA854));
+        self.own(
+            (57.0, 39.0 - rise),
+            &stands(1, self.time),
+            &Outfit::default(),
+        );
+    }
+
+    /// В самой серединке, в тепле, спит клубком котёнок. И стучит во сне.
+    fn kitten(&mut self) {
+        self.pen.rect((0.0, 0.0, WIDE, TALL), FUR[0].darkened(0.5));
+        for (radius, dark) in [(47.0, 0.42), (40.0, 0.32), (33.0, 0.22), (26.0, 0.1)] {
+            self.ball((48.0, 31.0), radius, FUR[0].darkened(dark));
+        }
+        let rings = [(21.0, 0x8A5A2E), (19.0, 0xC4843A), (17.0, 0xEDB45A)];
+        for (radius, ink) in rings {
+            self.ball((48.0, 32.0), radius, c(ink));
+        }
+        let warm = 0.5 + 0.5 * sin(self.time * 1.5);
+        self.ball((48.0, 32.0), 14.0, c(0xFFE29A).alpha(0.4 + 0.3 * warm));
+        self.knocks((48.0, 32.0), 21.0, LIGHT);
+        let kitten = Rc::new(globe::paint_star(10, c(0xFFF0B8)));
+        let breath = self.breath();
+        curl(self.pen.0, &kitten, Vec2::new(48.0, 33.0), 1.0, breath);
+    }
 }
 
 /// Контур всего реквизита, как у котиков.
@@ -1041,14 +1328,15 @@ mod tests {
     use crate::pixels::Image;
     use alloc::{collections::BTreeSet, vec::Vec};
 
-    fn frames() -> impl Iterator<Item = (Chapter, usize)> {
-        let all = Chapter::ALL.into_iter();
-        all.flat_map(|chapter| (0..FRAMES).map(move |frame| (chapter, frame)))
+    fn frames() -> impl Iterator<Item = (Comic, usize)> {
+        let all = Chapter::ALL.into_iter().map(Comic::Flight);
+        let all = all.chain([Comic::Knock, Comic::Answer]);
+        all.flat_map(|comic| (0..FRAMES).map(move |frame| (comic, frame)))
     }
 
-    fn image(chapter: Chapter, frame: usize, time: f64) -> Vec<[u8; 4]> {
+    fn image(comic: Comic, frame: usize, time: f64) -> Vec<[u8; 4]> {
         let mut canvas = Canvas::default();
-        draw(&mut canvas, chapter, frame, (Look(4214), None), time);
+        draw(&mut canvas, comic, frame, (Look(4214), None), time);
         let mut image = Image::new(SIZE.0, SIZE.1);
         image.play(&canvas.list, 0);
         image.pixels
@@ -1058,23 +1346,23 @@ mod tests {
     #[test]
     fn every_picture_fills_its_frame_and_moves() {
         let mut seen = BTreeSet::new();
-        for (chapter, frame) in frames() {
-            let early = image(chapter, frame, 0.4);
+        for (comic, frame) in frames() {
+            let early = image(comic, frame, 0.4);
             let is_solid = early.iter().all(|[.., light]| *light == 255);
-            assert!(is_solid, "{chapter:?} {frame}: дыра");
-            let later = image(chapter, frame, 2.2);
-            assert!(early != later, "{chapter:?} {frame}: стоит");
-            assert!(seen.insert(early), "{chapter:?} {frame}: уже была");
+            assert!(is_solid, "{comic:?} {frame}: дыра");
+            let later = image(comic, frame, 2.2);
+            assert!(early != later, "{comic:?} {frame}: стоит");
+            assert!(seen.insert(early), "{comic:?} {frame}: уже была");
         }
     }
 
-    /// Строки короткие, а тайны не выдают: кто мигает, кто стучит и где он, узнают в самой главе.
+    /// Строки короткие, а тайны не выдают: кто мигает и кто стучит, узнают в самой игре.
     #[test]
     fn the_words_are_short_and_keep_the_secret() {
-        for (chapter, frame) in frames() {
-            let words = words(chapter)[frame];
+        for (comic, frame) in frames() {
+            let words = words(comic)[frame];
             assert!(words.chars().count() <= 50, "{words}");
-            for secret in ["Мурр", "фонарщик", "под землёй", "под снегом"]
+            for secret in ["фонарщик", "сердц", "спит планета", "Мурра стучит"]
             {
                 assert!(!words.contains(secret), "{words}");
             }

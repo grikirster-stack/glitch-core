@@ -297,6 +297,13 @@ def test(adb):
         menu = press(476, y=303)
         check(menu.get("menu") == 1, f"Из паузы не вернулись в главное меню. {menu}")
 
+    def begin(opened, name):
+        """Перед главой и перед самым первым миром — три картинки. Первые полсекунды они касаний не слушают."""
+        check(opened.get("comic") == 1, f"Не открылись картинки. {opened}")
+        time.sleep(1)
+        check("comic" not in press(320, y=330), f"Под картинками не нажалась кнопка «{name}»")
+        check(ticked(), f"«{name}» не отозвалась толчком")
+
     def worlds():
         return press(568, y=300)
 
@@ -328,10 +335,7 @@ def test(adb):
     check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в первую главу. {game}")
     check(ticked(), "«Играть» не отозвалась толчком")
-    # Сперва три картинки о том, что случилось. Первые полсекунды они касаний не слушают.
-    time.sleep(1)
-    press(320, y=330)
-    check(ticked(), "«Начать главу» не отозвалась толчком")
+    begin(game, "Начать главу")
     pad("menu")
     check(ticked(), "Пауза на пульте не отозвалась толчком")
     question = press(476, y=292)
@@ -345,6 +349,7 @@ def test(adb):
     game = press(384, y=268)
     check(game.get("world") == 31337 and game.get("biome") == 0 and game.get("bag", 0) > 0
           and "chapter" not in game, f"«Свободная игра» не привела в лагерь. {game}")
+    begin(game, "Играть")
     # Номер мира дня — дата на телефоне. По субботам он начинается в другом краю, и сид там свой.
     pad("menu")
     leave()
@@ -421,6 +426,8 @@ def test(adb):
             check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
         world = press(300, y=120)
         check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
+        # Ни один мир ещё не записан, и этот тоже самый первый.
+        begin(world, "Играть")
         return world
 
     world = mountains()

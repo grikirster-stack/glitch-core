@@ -465,7 +465,7 @@ impl Telescope {
 
 /// Спящая кошка-клубок. Точка картинки — `dot` точек экрана. На вдохе верхняя половина приподнимается, и щель
 /// закрывает её же нижняя строка.
-fn curl(canvas: &mut Canvas, picture: &Rc<Image>, center: Vec2, dot: f64, breath: f64) {
+pub(crate) fn curl(canvas: &mut Canvas, picture: &Rc<Image>, center: Vec2, dot: f64, breath: f64) {
     let side = f64::from(picture.width);
     let half = side * 0.5;
     let (left, wide, tall) = (center.x() - half * dot, side * dot, half * dot);
