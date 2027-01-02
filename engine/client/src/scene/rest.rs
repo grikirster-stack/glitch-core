@@ -60,7 +60,7 @@ impl Scene {
                 let words = text::wrap(&words, text::LETTERS);
                 self.respite = Some(Respite { words, shown: 0. });
             }
-            Plight::Home => self.respite = None,
+            Plight::Home | Plight::HomeSafe => self.respite = None,
             _ => {}
         }
         let is_by_core = plight == Plight::Home && self.world.rainbow.cell.is_some();
