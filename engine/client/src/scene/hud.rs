@@ -733,7 +733,10 @@ impl Scene {
             self.draw_target(canvas);
             self.draw_liana_key(canvas);
         }
-        self.draw_way(canvas);
+        // Спящему идти некуда, а рамка цели легла бы поверх сна.
+        if self.world.hero.nap.is_none() {
+            self.draw_way(canvas);
+        }
         // Раньше плашек: тень под словами их не гасит.
         self.draw_heading(canvas);
         // Письмо — это сцена. Ни сил, ни карты, ни вещей в ней не нужно: только карточка и слова.

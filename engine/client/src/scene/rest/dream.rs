@@ -49,21 +49,20 @@ const PUFFS: [(f64, f64, f64); 18] = [
 /// От середины котика до облака и сколько облака выше него: сверху под ним карточка «Сейчас».
 const ASIDE: i32 = 30;
 const ABOVE: i32 = 92;
-/// Между облаком и словами под ним.
-const UNDER: i32 = 6;
-/// Котик лёжа с такой рамкой: слова его не закрывают.
-const CAT: (i32, i32) = (17, 13);
+/// От середины лежащего котика до клубов и слов над ним.
+const CAT: i32 = 14;
 const FLUFF: Rgba = Rgba::opaque(0xE9E6FF);
 const SHADE: Rgba = Rgba::opaque(0xB9B3E6);
 /// Строчка сказки — сцена балаганчика. Она вчетверо крупнее и стоит посередине картинки.
 const LARGER: f32 = 4.;
 
-/// Который по счёту сон, что снится и сколько секунд. Пока не снится ничего — сколько котик уже спит.
+/// Который по счёту сон, что снится и сколько секунд. Меньше нуля — котик только уснул, и облака ещё нет.
 #[derive(Default)]
 pub(in crate::scene) struct Slumber {
     count: usize,
     dream: Option<Dream>,
     age: f64,
+    sleeps: bool,
 }
 
 /// Что во сне слышно.
@@ -106,27 +105,30 @@ fn soften(sketch: &mut canvas::Canvas) {
 }
 
 impl Scene {
-    /// Уснул — и скоро что-то приснится. Сны сменяют друг друга, а проснулся — в следующий раз приснится новое.
+    /// Уснул — и скоро что-то приснится. Сны сменяют друг друга, а увидел один и проснулся — в следующий раз приснится
+    /// другой.
     pub(super) fn step_dream(&mut self) {
         let hero = &self.world.hero;
-        if hero.nap.is_none() || hero.is_dead() {
-            self.slumber.count += usize::from(self.slumber.dream.take().is_some());
-            self.slumber.age = 0.;
+        let sleeps = hero.nap.is_some() && !hero.is_dead();
+        let fell_asleep = sleeps && !self.slumber.sleeps;
+        self.slumber.sleeps = sleeps;
+        let Slumber {
+            count, dream, age, ..
+        } = &mut self.slumber;
+        if !sleeps {
+            *count += usize::from(dream.take().is_some() && *age > 0.);
             return;
+        } else if fell_asleep {
+            (*dream, *age) = (self.world.dream(*count), -SETTLES);
         }
-        let before = self.slumber.age;
-        self.slumber.age += STEP;
-        let lasts = match self.slumber.dream {
-            Some(_) => LASTS,
-            None => SETTLES,
-        };
-        if self.slumber.age >= lasts {
-            self.slumber.count += usize::from(self.slumber.dream.is_some());
-            self.slumber.dream = self.world.dream(self.slumber.count);
-            self.slumber.age = 0.;
-        } else if let Some(dream) = self.slumber.dream {
+        let before = *age;
+        *age += STEP;
+        if *age >= LASTS {
+            *count += 1;
+            (*dream, *age) = (self.world.dream(*count), 0.);
+        } else if let Some(dream) = *dream {
             let due = notes(dream).iter();
-            let due = due.filter(|(at, ..)| (before..self.slumber.age).contains(at));
+            let due = due.filter(|(at, ..)| (before..*age).contains(at));
             let cues = due.map(|&(_, sound, volume, pitch)| Cue {
                 sound,
                 at: None,
@@ -158,39 +160,45 @@ impl Scene {
         ]
     }
 
-    /// Верх строк посередине кадра, высотой и шириной `words`: они не лежат ни на облаке, ни на котике.
-    pub(super) fn beside_dream(&self, size: (i32, i32), words: (i32, i32)) -> i32 {
+    /// Угол строк размером `words`. Рядом с облаком они стоят по другую сторону от него, над котиком: внизу лента. А без
+    /// снов — посередине, как и раньше.
+    pub(super) fn beside_dream(&self, size: (i32, i32), words: (i32, i32)) -> (i32, i32) {
+        let usual = ((size.0 - words.0) / 2, size.1 * 36 / 100 - 14);
+        if self.slumber.dream.is_none() {
+            return usual;
+        }
         let (x, y) = self.sleeper();
-        let cloud = self.cloud_area(size);
-        let taken = [cloud, [x - CAT.0, y - CAT.1, 2 * CAT.0, 2 * CAT.1]];
-        let usual = size.1 * 36 / 100 - 14;
-        let under = cloud[1] + cloud[3] + UNDER;
-        let places = [size.1 * 62 / 100, under, usual, size.1 * 10 / 100];
-        let is_free = |&top: &i32| {
-            let lines = [(size.0 - words.0) / 2, top, words.0, words.1];
-            !taken.iter().any(|&area| crosses(lines, area))
+        let [left, top, wide, tall] = self.cloud_area(size);
+        let [west, _, east, _] = self.shape.insets;
+        let aside = if left < x {
+            left + wide + ASIDE / 4
+        } else {
+            left - ASIDE / 4 - words.0
         };
-        places.into_iter().find(is_free).unwrap_or(usual)
+        let high = (y - words.1 - CAT - 2).min(top + ABOVE / 3).max(2);
+        if aside >= west && aside + words.0 <= size.0 - east {
+            (aside, high)
+        } else {
+            (usual.0, (top + tall + 6).min(size.1 - words.1))
+        }
     }
 
     pub(super) fn draw_cloud(&self, canvas: &mut Canvas) {
         let Slumber { dream, age, .. } = self.slumber;
-        let Some(dream) = dream else {
+        let Some(dream) = dream.filter(|_| age > 0.) else {
             return;
         };
         let share = (age / GROWS).min((LASTS - age) / GROWS).clamp(0., 1.);
         let share = (share * 256.) as i32;
         let time = if self.less_glitch { STILL } else { age };
-        let area = self.cloud_area(canvas.size);
-        let [left, top, ..] = area;
-        // Два маленьких клуба — от котика к облаку.
+        let [left, top, ..] = self.cloud_area(canvas.size);
+        // Клубы поднимаются от головы котика и тянутся к облаку.
         let (x, y) = self.sleeper();
-        let side = if left < x { -1 } else { 1 };
-        for (away, up, round) in [(12, 9, 2), (21, 12, 4)] {
-            let (wide, corner) = (
-                2 * round + 2,
-                (x + side * away - round - 1, y - up - round - 1),
-            );
+        let head = x + 9 * self.world.hero.facing.signum();
+        let edge = if left < x { x - 20 } else { x + 20 };
+        for (way, round) in [(0, 2), (1, 3), (2, 4)] {
+            let middle = (head + (edge - head) * way / 2, y - CAT - 2 * way);
+            let (wide, corner) = (2 * round + 2, (middle.0 - round - 1, middle.1 - round - 1));
             let fits = |at: i32, size: i32| (0..=size - wide).contains(&at);
             if !fits(corner.0, canvas.size.0) || !fits(corner.1, canvas.size.1) {
                 continue;
@@ -260,10 +268,13 @@ mod tests {
         worlds, Device,
     };
     use mur_glitch_core::{
-        hero::Nap,
+        body::center,
+        catalog::Machine,
+        hero::{Nap, SIZE as CAT_SIZE},
         lore::Page,
         terrain::Biome,
         world::{GameWorld, Picto, Token},
+        worldgen::Cell,
     };
 
     /// Котик, которому ещё долго спать.
@@ -278,7 +289,7 @@ mod tests {
         for mut scene in screens() {
             asleep(&mut scene);
             live(&mut scene, 0.4);
-            assert!(scene.slumber.dream.is_none(), "ещё только уснул");
+            assert!(scene.slumber.age < 0., "ещё только уснул");
             live(&mut scene, 1.);
             let dream = scene.slumber.dream.expect("что-то снится");
             assert_eq!(Some(dream), scene.world.dream(0));
@@ -291,10 +302,14 @@ mod tests {
             for code in ["ru", "en", "es", "pt", "id", "tr"] {
                 scene.lang = Lang::from_code(code);
                 let asleep = scene.lang.text("Zzz… котик спит");
-                let words = (text::width(asleep, 2).max(190), 32);
-                let top = scene.beside_dream(size, words);
-                let lines = [(size.0 - words.0) / 2, top, words.0, words.1];
-                assert!(!crosses(lines, area), "{code} {:?}", scene.shape);
+                let words = (text::width(asleep, 2).max(190), 30);
+                let (left, top) = scene.beside_dream(size, words);
+                let lines = [left, top, words.0, words.1];
+                assert!(left >= 0 && left + words.0 <= size.0, "{code}: {lines:?}");
+                let cat = [u - 16, v - 12, 32, 24];
+                let taken = [area, cat].into_iter().chain(scene.panels());
+                let over = taken.filter(|&other| crosses(lines, other)).count();
+                assert_eq!(over, 0, "{code} {lines:?} {:?}", scene.shape);
             }
             // Облако и правда видно.
             let with = scene.shot();
@@ -363,8 +378,18 @@ mod tests {
             let mut trip = Trip::new(&format!("dream-frames-{home:?}"), home);
             let player = worlds::player(&trip.app.profile, home);
             let mut world = GameWorld::new(31337, Biome::Meadow, player);
-            world.clock.time = 0.88;
+            world.clock.time = 0.35;
             world.explored.fill(1);
+            let camp = world.land.camp;
+            let bed = (camp.x + 2..camp.x + 60).find_map(|x| {
+                let is_firm = |&y: &i32| world.cells.solid(world.cells.tile(x, y));
+                let y = (1..200).find(is_firm)? - 1;
+                let bed = Cell { x, y };
+                world.build(Machine::CatBed, bed).is_ok().then_some(bed)
+            });
+            let bed = bed.expect("есть где поставить лежанку");
+            let pillow = center((bed.x, bed.y)).offset(0., 7. - CAT_SIZE.y() * 0.5);
+            world.hero.teleport(pillow);
             trip.app.start_world(world, None);
             trip.live(0.5);
             asleep(trip.scene());

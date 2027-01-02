@@ -161,10 +161,16 @@ impl Scene {
         };
         self.draw_cloud(canvas);
         let asleep = self.lang.text("Zzz… котик спит");
-        let wide = text::width(asleep, 2).max(text::width(&line, 1));
-        let y = self.beside_dream(canvas.size, (wide, 32));
-        canvas.headline(y, 2, asleep, COMFORT);
-        canvas.headline(y + 22, 1, &line, super::hud::LINE);
+        let wide = [(asleep, 2), (&line, 1)].map(|(words, size)| text::width(words, size));
+        let room = wide[0].max(wide[1]);
+        let (x, y) = self.beside_dream(canvas.size, (room, 30));
+        canvas.edged((x + (room - wide[0]) / 2, y), 2, asleep, COMFORT);
+        canvas.edged(
+            (x + (room - wide[1]) / 2, y + 22),
+            1,
+            &line,
+            super::hud::LINE,
+        );
     }
 
     /// Экран передышки поверх всего.
