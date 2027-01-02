@@ -46,6 +46,9 @@ pub(super) const FISH: [u8; 5] = [0b0111001, 0b1111111, 0b1111110, 0b1111111, 0b
 /// Конверт: там, куда летим, ждут письма из почтовой сумки.
 const LETTER: [u8; 5] = [0b1111111, 0b1100011, 0b1010101, 0b1001001, 0b1111111];
 const MAIL: u32 = 0x7fb9ee;
+/// Сердечко: там ждут привета, который везёт котик.
+const HEART: [u8; 5] = [0b0110110, 0b1111111, 0b0111110, 0b0011100, 0b0001000];
+const LOVE: u32 = 0xff6a6a;
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
 struct Sheet {
@@ -478,9 +481,15 @@ impl Scene {
         }
         canvas.label(start + 14, first, 1, &to, TEXT);
         let edge = start + 14 + text::width(&to, 1) + 4;
-        let waits = matches!(world.course(), Some(Port::Land(land)) if world.waits_for_letter(land).is_some());
-        if waits && edge + 7 * big < left + side + room {
-            canvas.symbol(edge, first + 3 - 5 * big / 2, big, &LETTER, 7, MAIL);
+        let waits = match world.course() {
+            Some(Port::Land(land)) if world.waits_for_letter(land).is_some() => {
+                Some((LETTER, MAIL))
+            }
+            Some(Port::World(id)) if world.waits_for_greeting(id) => Some((HEART, LOVE)),
+            _ => None,
+        };
+        if let Some((mark, color)) = waits.filter(|_| edge + 7 * big < left + side + room) {
+            canvas.symbol(edge, first + 3 - 5 * big / 2, big, &mark, 7, color);
         }
         if let Some(name) = name {
             let name = self.lang.shown(name);

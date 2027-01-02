@@ -2,11 +2,11 @@
 use mur_glitch_core::{
     chat::Mode,
     godot::ConfigFile,
-    passport::{arrival, line, remembered, thanks, Passport, SECTION},
+    passport::{arrival, delivered, line, remembered, thanks, Passport, SECTION},
     profile::Profile,
     skills::Skills,
     terrain::Biome,
-    world::{GameWorld, Player, WorldFile},
+    world::{GameWorld, Greets, Player, WorldFile, WorldId},
 };
 
 const PLAYER: Player = Player {
@@ -97,10 +97,67 @@ fn the_ribbon_counts_the_stamps() {
         remembered("Мурград"),
         "Нотка в паспорт: мир «Мурград» теперь поёт и твоё имя!"
     );
-    assert!(line(0, 0, 4).starts_with("Паспорт пуст"));
-    assert_eq!(line(3, 2, 4), "Паспорт: штампов 3 из 4. Облети все миры!");
-    assert!(line(4, 1, 4).contains("Твоё имя поют миры: 1 из 4"));
-    assert!(line(4, 4, 4).contains("твоё имя поют все миры"));
+    assert_eq!(
+        delivered("Мурград", 2, 4),
+        "Сердечко в паспорт: сосед мира «Мурград» получил привет! Приветов: 2 из 4."
+    );
+    assert!(delivered("Мурград", 4, 4).ends_with("Он облетел все миры: 4 из 4."));
+    assert!(line(0, 0, 0, 4).starts_with("Паспорт пуст"));
+    assert_eq!(
+        line(3, 2, 1, 4),
+        "Паспорт: штампов 3 из 4. Облети все миры!"
+    );
+    assert!(line(4, 1, 1, 4).contains("Твоё имя поют миры: 1 из 4"));
+    assert!(line(4, 4, 3, 4).contains("Приветы соседям: 3 из 4"));
+    assert!(line(4, 4, 4, 4).contains("твой привет облетел все миры"));
+}
+
+/// Сосед получил привет — на штампе сердечко, а котик везёт уже его собственный. Мир без штампа паспорт не помнит, а второй раз о
+/// том же не пишет.
+#[test]
+fn the_passport_follows_the_greetings() {
+    let world = |id: &str| WorldId::named(id).unwrap();
+    let mut own = Passport::default();
+    assert!(own.stamp("murgrad", 100) && own.stamp("kosmosklon", 200));
+    assert_eq!(own.greets(), Greets::default());
+    let mut greets = Greets {
+        from: Some(world("murgrad")),
+        ..Greets::default()
+    };
+    assert_eq!(own.follow(&greets, 300), (Vec::new(), true));
+    assert_eq!(own.follow(&greets, 301), (Vec::new(), false));
+    greets.from = Some(world("kosmosklon"));
+    greets.given = vec![world("kosmosklon"), world("nova")];
+    let fresh = vec!["kosmosklon".to_owned()];
+    assert_eq!(own.follow(&greets, 400), (fresh, true));
+    assert!(own.has_heart("kosmosklon") && !own.has_heart("nova") && !own.has_heart("murgrad"));
+    greets.is_sung = true;
+    assert_eq!(own.follow(&greets, 500), (Vec::new(), true));
+    assert_eq!(own.follow(&greets, 600), (Vec::new(), false));
+
+    // В файле всё это лежит рядом со штампами.
+    let mut config = ConfigFile::default();
+    for (key, value) in own.fields() {
+        config.set(SECTION, key, value);
+    }
+    let back = Passport::read(&config);
+    assert_eq!(back, own);
+    let brought = back.greets();
+    assert_eq!((brought.from, brought.is_sung), (greets.from, true));
+    assert_eq!(brought.given, [world("kosmosklon")]);
+
+    // Котик играл в двух версиях: сердечки складываются, а везёт он то, что взял здесь.
+    let mut other = Passport::default();
+    assert!(other.stamp("murgrad", 50));
+    let given = Greets {
+        given: vec![world("murgrad")],
+        ..Greets::default()
+    };
+    assert!(other.follow(&given, 60).1);
+    other.join(own);
+    assert!(other.has_heart("murgrad") && other.has_heart("kosmosklon"));
+    assert_eq!(other.greets().from, Some(world("kosmosklon")));
+    assert!(other.greets().is_sung);
 }
 
 /// Имя для штампа есть только у мира на сервере: свой и мир друга штампа не дают.

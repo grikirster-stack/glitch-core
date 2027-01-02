@@ -210,6 +210,7 @@ fn a_friend_without_a_name_is_called_a_player() {
         look: None,
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     });
     let mut said = Vec::new();
     for act in [FairAct::Join, FairAct::Invite(own)] {

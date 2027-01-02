@@ -44,6 +44,7 @@ mod ghost;
 mod giant;
 mod gift;
 mod grave;
+mod greet;
 mod ground;
 mod guests;
 mod harvest;
@@ -156,6 +157,7 @@ pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
+pub use greet::{Greets, WorldStar};
 pub use guests::{
     home::Welcome,
     moving::PROBE,
@@ -580,6 +582,8 @@ pub struct GameWorld {
     pub afar: Afar,
     /// Чьи слова горели над этим миром.
     skybook: word::Skybook,
+    /// Привет обошёл «Наши миры», и они поют друг за другом.
+    parade: Option<greet::Parade>,
     /// Котёнок, который живёт здесь, если этот мир — звезда.
     pub pal: Option<Pal>,
     /// Новый мир котёнка, если мы в нём.
@@ -667,6 +671,8 @@ pub struct GameWorld {
     pub sewn: Sewn,
     /// Слово, с которым котик пришёл в гости.
     brought: word::Brought,
+    /// Чей привет он везёт и кто его уже получил.
+    greets: Greets,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -1091,6 +1097,7 @@ impl GameWorld {
             statue_look: None,
             sewn: Sewn::default(),
             brought: word::Brought::default(),
+            greets: Greets::default(),
             tended: None,
             ores: Ores::default(),
             regrowth: None,
@@ -1241,6 +1248,7 @@ impl GameWorld {
             lodge: Lodge::default(),
             afar: Afar::default(),
             skybook: word::Skybook::default(),
+            parade: None,
             pal: None,
             cradle: None,
             visits: Default::default(),
@@ -1721,6 +1729,7 @@ impl GameWorld {
         self.step_seven();
         self.step_lumin();
         self.tend_words();
+        self.tend_parade();
         self.step_new_year();
         self.step_murra();
         self.tend_voyage();

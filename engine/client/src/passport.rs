@@ -1,9 +1,9 @@
-//! Паспорт котика в игре: штамп за прилёт в один из «Наших миров», звёздочка за помощь его соседу и нотка, когда мир
-//! запомнил имя котика. Правила и слова — в ядре (`mur_glitch_core::passport`), карточки со штемпелями — на странице «Наши
-//! миры».
+//! Паспорт котика в игре: штамп за прилёт в один из «Наших миров», звёздочка за помощь его соседу, нотка, когда мир запомнил
+//! имя котика, и сердечко, когда сосед получил привет. Правила и слова — в ядре (`mur_glitch_core::passport`), карточки со
+//! штемпелями — на странице «Наши миры».
 use crate::{scene::Scene, title::our_worlds, worlds, App};
 use mur_glitch_core::{
-    passport::{arrival, remembered, thanks, SECTION},
+    passport::{arrival, delivered, remembered, thanks, SECTION},
     sound::tune::Name,
 };
 
@@ -29,8 +29,7 @@ impl App {
         };
         let worlds = our_worlds(&self.worlds);
         let id = scene.world().pack_id();
-        let Some((world, title)) = worlds.iter().find(|(world, _)| Some(world) == id.as_ref())
-        else {
+        let Some((world, title)) = worlds.iter().find(|(world, _)| Some(&**world) == id) else {
             return;
         };
         let passport = &mut self.profile.passport;
@@ -90,6 +89,24 @@ impl App {
             scene.celebrate(&thanks(&title));
             self.keep_passport();
         }
+    }
+
+    /// Чей привет котик везёт и кто его получил, решает мир, а помнит паспорт: в следующий мир он приедет с котиком.
+    pub(super) fn follow_greetings(&mut self, scene: &mut Scene) {
+        if !scene.is_visiting() {
+            return;
+        }
+        let passport = &mut self.profile.passport;
+        let (fresh, is_changed) = passport.follow(scene.world().greets(), worlds::unix_now());
+        if !is_changed {
+            return;
+        }
+        let worlds = our_worlds(&self.worlds);
+        for (_, title) in worlds.iter().filter(|(world, _)| fresh.contains(world)) {
+            let have = worlds.iter().filter(|(world, _)| passport.has_heart(world));
+            scene.celebrate(&delivered(title, have.count(), worlds.len()));
+        }
+        self.keep_passport();
     }
 
     /// Не записался — штамп останется до конца игры, а в следующий прилёт его поставят снова.

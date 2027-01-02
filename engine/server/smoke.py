@@ -122,9 +122,12 @@ def talk(program, visitors):
         heard = re.findall(r"^(слышно|поправка) (\d+): (.*?)\r?$", guests.stdout.decode("utf-8"), re.M)
         server.finish((folder / "server_stop").touch)
         print(server.text(), *heard, sep="\n")
-        assert [(kind, n) for kind, n, _ in heard] == [("слышно", "1"), ("слышно", "2"), ("слышно", "3")], heard
-        assert heard[0][2] == said[0] and heard[2][2] == "не трогай мою ферму, мяу", heard
-        assert re.fullmatch(r"((мяу|мур|мрр|фыр|мяф) ?){6}", heard[1][2]), heard
+        # На медленной машине ответ службы приходит позже срока: реплику уже услышали, и следом сервер шлёт поправку.
+        # Это законный исход, поэтому судим по последнему, что осталось в окне разговора.
+        assert [n for kind, n, _ in heard if kind == "слышно"] == ["1", "2", "3"], heard
+        last = {n: words for _, n, words in heard}
+        assert last["1"] == said[0] and last["3"] == "не трогай мою ферму, мяу", heard
+        assert re.fullmatch(r"((мяу|мур|мрр|фыр|мяф) ?){6}", last["2"]), heard
         assert "травля. Реплика замурлыкана" in server.text(), server.text()
         assert "грубость. Реплика пересказана" in server.text(), server.text()
         # В журнал сервера слова детей не попадают.

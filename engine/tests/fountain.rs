@@ -174,6 +174,7 @@ fn friends_drink_and_wish_each_for_himself() {
             look: None,
             sewn: Default::default(),
             word: None,
+            greets: Default::default(),
         });
         as_cat(world, who, ready);
     };

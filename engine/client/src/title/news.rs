@@ -45,6 +45,7 @@ const FLAG: [u8; 7] = [0x40, 0x7c, 0x7f, 0x7c, 0x40, 0x40, 0x40];
 const COMIC: [u8; 7] = [0xff, 0x81, 0xa1, 0x89, 0x9d, 0xbf, 0xff];
 const LAMP: [u8; 7] = [0x10, 0x38, 0x7c, 0x6c, 0x7c, 0x38, 0x10];
 const SPARK: [u8; 7] = [0x10, 0x92, 0x54, 0xee, 0x54, 0x92, 0x10];
+const RED: u32 = 0xff6a6a;
 
 /// Новинка: картинка, имя и что с ней делать.
 struct News {
@@ -59,7 +60,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 49] = [
+const NEWS: [News; 50] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -299,6 +300,11 @@ const NEWS: [News; 49] = [
         Sign(KITTEN, MINT),
         "Знакомься: Первая семёрка",
         "Открой журнал, «Кто есть кто». Тронь котика — он помашет и звякнет!",
+    ),
+    news(
+        Sign(HEART, RED),
+        "Привет от соседа",
+        "Постучи в «Наших мирах» — и сосед передаст с тобой привет в другой мир!",
     ),
     news(
         Sign(ENVELOPE, GOLD),

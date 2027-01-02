@@ -17,6 +17,8 @@ pub(super) const WISHES: usize = 6;
 
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub(in crate::world) struct Tale {
+    /// Как мир зовётся в своём файле. Пусто — он себя не назвал.
+    pub id: String,
     title: String,
     /// Край, который автор построил. `None` — мир без файла.
     land: Option<Biome>,
@@ -75,6 +77,7 @@ impl Tale {
             (part("title", 40), part("text", 700))
         });
         let mut tale = Self {
+            id: file.text("id", "").into(),
             title: cut(file.text("title", ""), 80),
             land: Some(ground(file)),
             intro: intro.collect(),

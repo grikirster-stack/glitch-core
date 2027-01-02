@@ -1549,6 +1549,7 @@ impl App {
             look: Some(self.profile.look),
             sewn: self.profile.sewn(),
             word: self.profile.word(),
+            greets: self.profile.passport.greets(),
         }
     }
 
@@ -3283,6 +3284,7 @@ impl App {
         self.finish_show(scene);
         self.thank_helper(scene);
         self.hear_own_name(scene);
+        self.follow_greetings(scene);
         if busy || scene.has_window() {
             self.reload.cancel();
         }

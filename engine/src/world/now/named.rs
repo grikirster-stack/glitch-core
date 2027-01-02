@@ -12,6 +12,9 @@ const MEETS: &str = "Познакомься с соседом";
 const KNOWS: &str = "Он помнит, как тут стучали";
 const KNOCKS: &str = "Постучи лапой";
 const SHINES: &str = "Там, где светится земля";
+/// Котик везёт [привет](crate::world::greet) от соседа из другого мира.
+const GREETS: &str = "Передай привет соседу";
+const WAITS: &str = "Передай привет другим соседям";
 
 impl GameWorld {
     /// Сосед ещё не рассказал, как отозвался, или мир ещё не пел котику в ответ. В налёт и в полёт об этом молчим.
@@ -24,8 +27,12 @@ impl GameWorld {
         if apart(self.here(), post) > FAR {
             return None;
         }
+        let from = self.greeting_of(self.seated()).map(|from| &from.name);
         let card = if !self.knows_tale(self.uid) {
             Card::new(MEETS, Item::GARLAND, Some(middle(post))).told(KNOWS)
+        } else if let Some(from) = from {
+            let from = format!("Он из мира «{from}»");
+            Card::new(GREETS, Item::GARLAND, Some(middle(post))).told(from)
         } else if self.heard_name(self.uid) {
             return None;
         } else {
@@ -53,6 +60,10 @@ impl GameWorld {
                 let evening = "Как стемнеет, у таблички соседа засветится земля. Постучи там лапой";
                 todo("Дождись вечера", evening)
             });
+        }
+        let waits = self.greeting_ways(self.seated());
+        if self.greets().from.is_some() && !waits.is_empty() {
+            todos.push(todo(WAITS, format!("Туда летает котолёт: {waits}")));
         }
         vec![StoryAct {
             title: TITLE,
