@@ -3,15 +3,27 @@
 //! [`crate::worldgen`], а здесь — что происходит на сцене. Ничего, чего в письме нет, она не рассказывает.
 
 mod blink;
+mod brood;
+mod flank;
+mod heart;
+mod peak;
+mod street;
 mod tea;
 
 pub(crate) use blink::{DRIFT_ROWS, FIRE, PARTS};
-pub(crate) use tea::{HERBS, KETTLE, TABLE};
+pub use brood::Cub;
+pub(crate) use brood::{CAMPFIRE, HIDES, SHADE, YAWN};
+pub(crate) use flank::RISES;
+pub(crate) use heart::CORE;
+pub(crate) use peak::{BREATH, WIND};
+pub use street::House;
+pub(crate) use street::{HITS, SHAPES};
 pub use tea::Visitor;
+pub(crate) use tea::{HERBS, KETTLE, TABLE};
 
 use super::{Mission, Stop, REACH, SLACK};
 use crate::{
-    body::center,
+    body::{cell_of, center},
     campaign::{
         Chapter, Device,
         Station::{self, *},
@@ -19,6 +31,7 @@ use crate::{
     canvas::Canvas,
     cat::{Look, Outfit},
     echo::{song::SCALE, tone},
+    knock::{Caller, Chime},
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     lore::{self, letter_author},
     math::Vec2,
@@ -42,6 +55,8 @@ pub enum Role {
     Author,
     /// Тень, которая зашла на чай.
     Shade,
+    /// Эхо из Ядра.
+    Core,
 }
 
 /// Реплика, которую скажут через `wait` секунд.
@@ -61,6 +76,8 @@ pub struct Act {
     /// Сколько секунд держат E у метки: пока держат, маяк светит. И сколько её уже не трогают.
     pub held: f64,
     quiet: f64,
+    /// Сколько секунд E держали за всё это дело: отпустил — прежние не пропали.
+    warm: f64,
     /// Какие вспышки уже были: длинные — `true`. Сколько раз вышло не то.
     pub tape: Vec<bool>,
     misses: u8,
@@ -70,6 +87,10 @@ pub struct Act {
     wait: f64,
     lines: Vec<Line>,
     pub tea: tea::Party,
+    pub street: street::Street,
+    pub peak: peak::Peak,
+    pub ember: heart::Ember,
+    pub brood: brood::Brood,
     /// Какой свет горит на сцене: ночью он настоящий.
     lit: Vec<Light>,
     lamps: Vec<LightId>,
@@ -79,14 +100,14 @@ impl Act {
     /// Дело сделано, началось следующее.
     pub(super) fn next_deed(&mut self) {
         (self.time, self.count, self.held, self.quiet) = (0.0, 0, 0.0, 0.0);
+        (self.warm, self.misses) = (0.0, 0);
         self.tape.clear();
-        self.misses = 0;
     }
 
     /// Начался следующий этап.
     pub(super) fn next_stage(&mut self) {
         self.next_deed();
-        (self.since, self.wait) = (0.0, 0.0);
+        self.since = 0.0;
     }
 
     fn say(&mut self, who: Role, text: &str, wait: f64) {
@@ -143,8 +164,8 @@ impl Author {
         let hue = Some(tone(SCALE[self.seat]));
         let (facing, phase, waves) = (1, 0.0, time % 5.0 < 1.6);
         actor(
-            canvas, feet, zoom, self.look, outfit, hue, None, facing, false, waves, None, phase, time,
-            calm,
+            canvas, feet, zoom, self.look, outfit, hue, None, facing, false, waves, None, phase,
+            time, calm,
         );
     }
 }
@@ -162,11 +183,16 @@ pub fn author(home: i64, crew: &[lore::Cat; 7], land: Biome) -> Option<Author> {
 }
 
 impl Mission {
-    /// Место станции сменилось: травы собирают по одной.
+    /// Место станции сменилось: травы собирают по одной, а зевнуть можно там, где нашёлся последний котёнок.
     fn lead_to(&mut self, station: Station, cell: Cell) {
         if let Some(place) = self.places.iter_mut().find(|(own, _)| *own == station) {
             place.1 = cell;
         }
+    }
+
+    fn lead_to_point(&mut self, station: Station, at: Vec2) {
+        let (x, y) = cell_of(at);
+        self.lead_to(station, Cell { x, y });
     }
 
     /// Середина клетки в стольких столбцах от середины сцены: она вся ровная.
@@ -196,6 +222,7 @@ impl GameWorld {
         let at = match who {
             Role::Author => self.hero.position,
             Role::Shade => act.tea.shade.as_ref()?.at,
+            Role::Core => self.mission.as_ref()?.core()?,
         };
         Some((who, speech, at))
     }
@@ -204,6 +231,8 @@ impl GameWorld {
 
     pub(super) fn tend_letter(&mut self) {
         let is_held = self.key.is_held() && !self.hero.is_dead();
+        // Это история, а не испытание: упасть с горы или обжечься в ней нельзя.
+        self.hero.safe = true;
         let Some(mission) = &mut self.mission else {
             return;
         };
@@ -226,10 +255,75 @@ impl GameWorld {
             mission.act.quiet + STEP
         };
         match mission.chapter {
-            Chapter::Blink => self.tend_blink(released),
+            Chapter::Blink => return self.tend_blink(released),
             Chapter::Tea => self.tend_tea(),
+            Chapter::Street => self.tend_street(),
+            Chapter::Peak => self.tend_peak(),
+            Chapter::Heart => self.tend_heart(),
+            Chapter::Brood => self.tend_brood(),
+            Chapter::Flank => self.tend_flank(),
             _ => {}
         }
+        self.await_knock();
+    }
+
+    /// Через столько секунд снизу постучат.
+    fn wait_for_knock(&mut self, seconds: f64) {
+        if let Some(mission) = &mut self.mission {
+            mission.act.wait = seconds;
+        }
+    }
+
+    fn await_knock(&mut self) {
+        let Some(mission) = &mut self.mission else {
+            return;
+        };
+        let wait = &mut mission.act.wait;
+        let is_time = *wait > 0.0 && *wait <= STEP;
+        *wait = (*wait - STEP).max(0.0);
+        if is_time {
+            self.knock_from_below();
+        }
+    }
+
+    /// Снизу стучат: тук, тук, ту-у-ук.
+    fn knock_from_below(&mut self) {
+        let mut chime = Chime::call(false);
+        chime.caller = Caller::Deep;
+        self.start_chime(chime);
+    }
+
+    fn is_waiting(&self, station: Station) -> bool {
+        let mission = self.running();
+        mission.is_some_and(|mission| mission.is_open(station))
+    }
+
+    /// Ещё раз вышло. Столько, сколько нужно, — и дело сделано.
+    fn count_deed(&mut self, station: Station, need: u8) {
+        let Some(mission) = self.mission.as_mut().filter(|own| own.is_open(station)) else {
+            return;
+        };
+        mission.act.count += 1;
+        if mission.act.count >= need {
+            self.complete(station);
+        }
+    }
+
+    /// E у этой станции держат: каждую секунду — ещё один шаг из `need`. Который он, столько и вернёт.
+    fn hold_deed(&mut self, station: Station, need: u8) -> Option<u8> {
+        let is_near = self.stands_at(station, 3);
+        let mission = self.mission.as_mut().filter(|own| own.is_open(station))?;
+        let act = &mut mission.act;
+        if act.held <= 0.0 || !is_near {
+            return None;
+        }
+        act.warm += STEP;
+        let beat = act.count + 1;
+        if act.warm < f64::from(beat) {
+            return None;
+        }
+        self.count_deed(station, need);
+        Some(beat)
     }
 
     /// E у метки: у письма окон нет, дело делают сразу. `false` — у этой остановки свой прибор.
@@ -251,6 +345,13 @@ impl GameWorld {
             Kettle => self.brew_tea(),
             Sip => self.sip_tea(),
             Riddle => self.ask_name(),
+            HouseOne | HouseTwo | HouseThree => self.hammer(station),
+            Plate => self.hang_plate(),
+            Vista => self.part_clouds(),
+            Shell => self.tap_core(),
+            Shout => self.shout(),
+            Yawn => self.yawn(),
+            // Эти дела делают, пока держат E: считает их `hold_deed`.
             _ => {}
         }
         true
@@ -297,7 +398,13 @@ impl GameWorld {
         station: Station,
     ) -> Option<(i32, i32)> {
         mission.chapter.letter()?;
-        let count = i32::from(mission.act.count);
+        // Счёт один, и он у того дела, которое делают сейчас.
+        let is_going = mission.is_open(station);
+        let count = if is_going {
+            mission.act.count.into()
+        } else {
+            0
+        };
         let (have, need) = match station {
             Tower => (count, PARTS.into()),
             Crust => self.drift_dug(mission)?,
@@ -305,6 +412,14 @@ impl GameWorld {
             Sip => (count, tea::SIPS.into()),
             Mirror => (count, tea::JUMPS.into()),
             Riddle => (count, tea::ASKS.len() as i32),
+            HouseOne | HouseTwo | HouseThree => (count, HITS.into()),
+            Breath => (count, peak::BREATHS.into()),
+            Shell => (count, heart::TAPS.into()),
+            Ear => (count, heart::HEARS.into()),
+            Litter => (mission.act.brood.found(), HIDES.len() as i32),
+            Lull => (count, brood::PURRS.into()),
+            Pit => self.pit_dug(mission),
+            Fur => (count, flank::STROKES.into()),
             _ => return None,
         };
         Some((if mission.has(station) { need } else { have }, need))
@@ -320,10 +435,14 @@ impl GameWorld {
         Some(words.into())
     }
 
-    /// Откуда стучат в ответ маяку.
+    /// Откуда сейчас стучат: из-под сугроба, из-под домика или из Ядра.
     pub(in crate::world) fn letter_source(&self) -> Option<Vec2> {
         let mission = self.mission.as_ref()?;
-        mission.chapter.letter()?;
-        mission.glint()
+        match mission.chapter {
+            Chapter::Blink => mission.glint(),
+            Chapter::Street => mission.street_source(),
+            Chapter::Heart => mission.core(),
+            _ => None,
+        }
     }
 }

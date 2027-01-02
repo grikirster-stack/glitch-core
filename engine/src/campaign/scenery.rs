@@ -3,7 +3,12 @@
 //! ними, и они ему не мешают. Почта стоит и в свободной игре: [`crate::lodge`].
 
 mod blink;
+mod brood;
 mod deep;
+mod flank;
+mod heart;
+mod peak;
+mod street;
 mod tea;
 
 use super::{
@@ -104,6 +109,11 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
         }
         Chapter::Blink => site.blink(canvas),
         Chapter::Tea => site.tea(canvas),
+        Chapter::Street => site.street(canvas),
+        Chapter::Peak => site.peak(canvas),
+        Chapter::Heart => site.heart(canvas),
+        Chapter::Brood => site.brood(canvas),
+        Chapter::Flank => site.flank(canvas),
     }
 }
 
@@ -162,6 +172,16 @@ pub fn draw_letter(canvas: &mut Canvas, world: &GameWorld, age: f64, layer: Laye
         (Chapter::Tea, Layer::Front) => site.tea_table(canvas),
         (Chapter::Tea, Layer::Hand) => site.tea_cup(canvas),
         (Chapter::Tea, Layer::Lights) => site.tea_lights(canvas),
+        (Chapter::Street, Layer::Panes) => site.street_panes(canvas),
+        (Chapter::Street, Layer::Hand) => site.street_hammer(canvas),
+        (Chapter::Peak, Layer::Front) => site.peak_wind(canvas),
+        (Chapter::Heart, Layer::Lights) => site.heart_core(canvas),
+        (Chapter::Heart, Layer::Hand) => site.heart_mallet(canvas),
+        (Chapter::Brood, Layer::Front) => site.brood_front(canvas),
+        (Chapter::Brood, Layer::Hand) => site.brood_paw(canvas),
+        (Chapter::Brood, Layer::Lights) => site.brood_lights(canvas),
+        (Chapter::Flank, Layer::Lights) => site.flank_fur(canvas),
+        (Chapter::Flank, Layer::Hand) => site.flank_paw(canvas),
         _ => {}
     }
 }

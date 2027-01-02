@@ -84,6 +84,11 @@ impl Moment {
         match self {
             Self::Chapter(Chapter::Blink) => "Мне ответили из-под снега!".into(),
             Self::Chapter(Chapter::Tea) => "Ко мне на чай зашла тень".into(),
+            Self::Chapter(Chapter::Street) => "Целая улица домиков — для гостя".into(),
+            Self::Chapter(Chapter::Peak) => "Мурра с самой высокой горы".into(),
+            Self::Chapter(Chapter::Heart) => "Внутри Ядра кто-то живой!".into(),
+            Self::Chapter(Chapter::Brood) => "Шесть котят и тень: все спят".into(),
+            Self::Chapter(Chapter::Flank) => "Уши Мурры выше холмов!".into(),
             Self::Chapter(chapter) => chapter.head(),
             Self::Answer => "Мне постучали в ответ!".into(),
             Self::Gift => "Подарок от того, кто стучал".into(),

@@ -5,7 +5,7 @@ use super::super::{Mission, CHECK};
 use crate::{
     body::center,
     campaign::Station::{self, *},
-    knock::{Caller, Chime, UNDER},
+    knock::UNDER,
     math::Vec2,
     sound::Sound,
     world::{GameWorld, STEP},
@@ -126,12 +126,8 @@ impl GameWorld {
         mission.act.wait -= STEP;
         let is_time = mission.act.wait <= 0.0 && !self.knock.is_shown();
         if is_time {
-            let mut chime = Chime::call(false);
-            chime.caller = Caller::Deep;
-            self.start_chime(chime);
-            if let Some(mission) = &mut self.mission {
-                mission.act.wait = AGAIN;
-            }
+            self.knock_from_below();
+            self.wait_for_knock(AGAIN);
         }
         if self.is_waiting(Glint) && self.stands_at(Glint, NEAR) {
             self.complete(Glint);
@@ -140,11 +136,6 @@ impl GameWorld {
         } else if has_listened {
             self.complete(Hush);
         }
-    }
-
-    fn is_waiting(&self, station: Station) -> bool {
-        let mission = self.running();
-        mission.is_some_and(|mission| mission.is_open(station))
     }
 
     /// Кончилась вспышка. Три подряд — уже сигнал.

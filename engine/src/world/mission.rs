@@ -12,8 +12,11 @@ mod mine;
 pub(super) use guide::Picture;
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
-pub use letters::{author, Author, Role, Visitor};
-pub(crate) use letters::{DRIFT_ROWS, FIRE, HERBS, KETTLE, PARTS, TABLE};
+pub use letters::{author, Author, Cub, House, Role, Visitor};
+pub(crate) use letters::{
+    BREATH, CAMPFIRE, CORE, DRIFT_ROWS, FIRE, HERBS, HIDES, HITS, KETTLE, PARTS, RISES, SHADE,
+    SHAPES, TABLE, WIND, YAWN,
+};
 pub(crate) use mine::{DEPTH as SHAFT_DEPTH, WIDE as HALL_WIDE};
 
 use super::{
@@ -375,6 +378,9 @@ impl Mission {
             // Мигают в темноте, а чай пьют под вечер: дальше темнеет на глазах.
             Chapter::Blink => Some(NIGHT),
             Chapter::Tea => (self.stage == 0).then_some(EVENING),
+            // Домики строят с утра и до первых огней, а котят ищут до вечера.
+            Chapter::Street => Some(self.street_hour()),
+            Chapter::Brood => Some(self.brood_hour()),
             _ => Some(NOON),
         }
     }

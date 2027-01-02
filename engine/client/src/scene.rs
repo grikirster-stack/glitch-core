@@ -765,7 +765,7 @@ impl Scene {
         let ripple = [(131. * t).sin(), (157. * t).sin()];
         // Под дрожью — взгляд на атомный взрыв.
         let glance = self.atoms.shift(self.world.hero.position, self.half());
-        let glance = [glance.x(), glance.y()];
+        let glance = [glance.x(), glance.y() + self.letter_sway()];
         let axis = |i: usize, place: f64, (low, high): (i32, i32)| {
             let shift = (wave[i] + 0.5 * ripple[i]) * SHAKE_FAR * left * left / 1.5;
             ((place + glance[i] + shift).round() as i32).clamp(low, high)

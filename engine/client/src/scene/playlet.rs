@@ -23,6 +23,9 @@ const TOWER: f64 = 130.;
 const TALL: f64 = 196.;
 /// Сам котик остаётся хотя бы на столько точек выше низа кадра.
 const KEPT: f64 = 64.;
+/// С вершины в Горах смотрят вниз: кадр опущен на такую долю своей высоты, как только до неё осталось вот столько точек.
+const DOWN: f64 = 0.27;
+const CLOSE: f64 = 96.;
 
 impl Scene {
     pub(super) fn draw_letter_layer(&self, sketch: &mut Canvas, layer: Layer) {
@@ -33,17 +36,39 @@ impl Scene {
         }
     }
 
-    /// На сколько точек приподнять кадр такой высоты, чтобы фонарь маяка поместился и на телефоне.
+    /// На сколько точек приподнять кадр такой высоты, чтобы фонарь маяка поместился и на телефоне. А с вершины видно то, что
+    /// внизу, и кадр, наоборот, опущен.
     pub(super) fn letter_lift(&self, tall: i32) -> f64 {
+        let Some(mission) = self.world.mission.as_ref() else {
+            return 0.;
+        };
+        let (here, tall) = (self.world.hero.position, f64::from(tall));
+        match mission.chapter {
+            Chapter::Blink => {
+                let tower = mission.place(Station::Tower);
+                let near = tower.filter(|at| (at.x() - here.x()).abs() < TOWER);
+                near.map_or(0., |at| {
+                    let high = here.y() - tall / 2. - (at.y() - TALL);
+                    high.clamp(0., (tall / 2. - KEPT).max(0.))
+                })
+            }
+            Chapter::Peak => {
+                let crest = mission.place(Station::Crest);
+                let is_near = crest.is_some_and(|at| here.y() < at.y() + CLOSE);
+                if is_near {
+                    -DOWN * tall
+                } else {
+                    0.
+                }
+            }
+            _ => 0.,
+        }
+    }
+
+    /// Гора дышит — и кадр ходит вместе с ней.
+    pub(super) fn letter_sway(&self) -> f64 {
         let mission = self.world.mission.as_ref();
-        let tower = mission.filter(|mission| mission.chapter == Chapter::Blink);
-        let tower = tower.and_then(|mission| mission.place(Station::Tower));
-        let here = self.world.hero.position;
-        let near = tower.filter(|at| (at.x() - here.x()).abs() < TOWER);
-        let half = f64::from(tall) / 2.;
-        near.map_or(0., |at| {
-            (here.y() - half - (at.y() - TALL)).clamp(0., (half - KEPT).max(0.))
-        })
+        mission.map_or(0., |mission| mission.sway())
     }
 
     /// Облачко над тем, кто говорит на сцене.
@@ -64,5 +89,4 @@ impl Scene {
     pub(super) fn letter_tales(&self) -> Tales {
         Tales::new_in(self.world.home, self.lang.tongue())
     }
-
 }

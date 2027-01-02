@@ -3,13 +3,11 @@
 
 use super::{super::Mission, Role};
 use crate::{
-    body::cell_of,
-    campaign::Station::{self, *},
+    campaign::Station::*,
     math::{move_toward, Vec2},
     sound::Sound,
     state::State,
     world::{GameWorld, STEP},
-    worldgen::Cell,
 };
 use alloc::vec::Vec;
 use core::mem::replace;
@@ -148,8 +146,7 @@ impl GameWorld {
         let near = left.first().copied().filter(is_near);
         // Стрелка ведёт к ближней из тех, что ещё растут.
         if let Some(&(_, at)) = left.get(usize::from(near.is_some())) {
-            let (x, y) = cell_of(at);
-            mission.lead_to(Herbs, Cell { x, y });
+            mission.lead_to_point(Herbs, at);
         }
         let Some((herb, at)) = near else {
             return;
@@ -253,17 +250,6 @@ impl GameWorld {
             self.count_deed(Sip, SIPS);
         } else if has_landed {
             self.count_deed(Mirror, JUMPS);
-        }
-    }
-
-    /// Гостья сделала то же, что и котик: ещё раз из стольких.
-    fn count_deed(&mut self, station: Station, need: u8) {
-        let Some(mission) = self.mission.as_mut().filter(|own| own.is_open(station)) else {
-            return;
-        };
-        mission.act.count += 1;
-        if mission.act.count >= need {
-            self.complete(station);
         }
     }
 }

@@ -184,7 +184,9 @@ impl Mission {
 
     /// Чем кончились прежние главы и что сделано в этой.
     fn past(&self) -> impl Iterator<Item = String> + '_ {
-        let before = Chapter::ALL.into_iter().take(self.chapter.place().unwrap_or(0));
+        let before = Chapter::ALL
+            .into_iter()
+            .take(self.chapter.place().unwrap_or(0));
         let before = before.map(|chapter| {
             let book = chapter.book();
             format!("{}\n{}", book.title, book.outro)
@@ -290,8 +292,13 @@ impl GameWorld {
         if mission.chapter == Chapter::Mine {
             return self.mine_arrow(mission, task[0]);
         }
-        if task == [Crust] {
-            return self.crust_ahead(mission);
+        match *task {
+            [Crust] => return self.crust_ahead(mission),
+            [Pit] => return self.pit_ahead(mission),
+            [station] if mission.chapter == Chapter::Peak => {
+                return mission.peak_arrow(station, here)
+            }
+            _ => {}
         }
         if task == [Home] {
             let home = mission.place(Home)?;
@@ -576,6 +583,15 @@ impl GameWorld {
             Kettle | Sip => Item::CAULDRON,
             Mirror => Item::BALL,
             Riddle => Item::MUSHROOM,
+            HouseOne | HouseTwo | HouseThree => Item::ROOF,
+            Plate => Item::PLANKS,
+            Gust | Cloud | Crest => Item::FEATHER,
+            Vista | Ears => Item::LENS,
+            Descend => Item::EMBER,
+            Shell | Ear | Shout => Item::RAINBOW_CORE,
+            Litter => Item::BALL,
+            Breath | Yawn | Nest | Lull | Fur => Item::CAT_BED,
+            Pit => Item::CLAW_PICK,
             Hush => Item::SIREN,
             Ryzh => return None,
         };

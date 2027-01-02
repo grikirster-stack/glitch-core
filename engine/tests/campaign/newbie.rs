@@ -42,8 +42,17 @@ const MINE: [(&str, f64); 7] = [
     ("Постучи", 80.),
     ("Поднимись к почте", 30.),
 ];
-/// То же в письмах Первой семёрки.
-const LETTERS: [(&str, f64); 3] = [("Раскопай", 40.), ("Попрыгай", 60.), ("Слушай", 60.)];
+/// То же в письмах Первой семёрки. Дела, для которых хватит дойти, сюда не входят: за стрелкой бегут, пока она ведёт.
+const LETTERS: [(&str, f64); 8] = [
+    ("Раскопай", 40.),
+    ("Попрыгай", 60.),
+    ("Слушай", 60.),
+    ("Постой", 40.),
+    ("Подожди", 60.),
+    ("Отведи", 24.),
+    ("Копай", 60.),
+    ("Смотри", 60.),
+];
 /// Как карточка зовёт горелки у ядра и какого цвета их пламя.
 const FLAMES: [(&str, u8); 3] = [("красную", 1), ("зелёную", 2), ("синюю", 4)];
 
@@ -75,10 +84,14 @@ impl Newbie {
 
     /// Тот же новичок входит в письмо.
     pub fn open(letter: Chapter) -> Self {
-        Self::of(GameWorld::begin_letter(letter, super::letters::HOME, PLAYER))
+        Self::of(GameWorld::begin_letter(
+            letter,
+            super::letters::HOME,
+            PLAYER,
+        ))
     }
 
-    fn of(world: GameWorld) -> Self {
+    pub fn of(world: GameWorld) -> Self {
         Self {
             flight: Flight::of(world),
             log: Vec::new(),
@@ -247,11 +260,14 @@ impl Newbie {
     fn operate(&mut self, stop: Stop) {
         let mission = self.flight.mission();
         if mission.device(stop) == Device::Act {
-            // «Тук, тук, ту-у-ук» написано на самой карточке, остальное — одно нажатие.
-            if stop == Stop::Station(Station::Flash) {
-                [0.1, 0.1, 0.8].into_iter().for_each(|held| self.hold(held));
-            } else {
-                self.hold(0.1);
+            // «Тук, тук, ту-у-ук» и «держи E» написано на самой карточке, остальное — одно нажатие.
+            let says_hold = self.said.contains("ержи E");
+            match stop {
+                Stop::Station(Station::Flash) => {
+                    [0.1, 0.1, 0.8].into_iter().for_each(|held| self.hold(held));
+                }
+                _ if says_hold => self.hold(1.3),
+                _ => self.hold(0.1),
             }
             return self.wait(0.4);
         }
@@ -460,7 +476,7 @@ impl Newbie {
             self.tend_fire(&card);
         } else if begins("Садись в котолёт") {
             self.press(at);
-        } else if begins("Раскопай") || begins("Разбери") {
+        } else if begins("Раскопай") || begins("Разбери") || begins("Копай") {
             let (x, y) = cell_of(at);
             if self.flight.world.space().def(x, y).solid {
                 self.dig(at);
@@ -476,7 +492,8 @@ impl Newbie {
             } else {
                 self.put_here(at);
             }
-        } else if begins("Спустись") || begins("Поднимись к почте") {
+        } else if begins("Спустись на дно") || begins("Поднимись к почте")
+        {
             self.ride(at);
         } else if begins("Постучи") {
             self.knock(at);
@@ -496,9 +513,15 @@ impl Newbie {
     }
 
     pub fn pass(&mut self) {
+        self.reach(usize::MAX);
+    }
+
+    /// Дойти до этого этапа или до самого конца.
+    pub fn reach(&mut self, stage: usize) {
         let chapter = self.flight.mission().chapter;
         for _ in 0..DEEDS {
-            if !self.flight.mission().is_running() {
+            let mission = self.flight.mission();
+            if !mission.is_running() || mission.stage >= stage {
                 return;
             }
             self.obey();

@@ -37,6 +37,11 @@ pub enum Chapter {
     /// Письма Первой семёрки: сложил письмо — и можно стать тем, кто его написал (ADR-039, шестьдесят четвёртый проход).
     Blink,
     Tea,
+    Street,
+    Peak,
+    Heart,
+    Brood,
+    Flank,
 }
 
 impl Chapter {
@@ -50,7 +55,15 @@ impl Chapter {
         Self::Mine,
     ];
     /// Письма, в которые можно войти, в том порядке, в каком их пишет семёрка.
-    pub const LETTERS: [Self; 2] = [Self::Blink, Self::Tea];
+    pub const LETTERS: [Self; 7] = [
+        Self::Blink,
+        Self::Tea,
+        Self::Street,
+        Self::Peak,
+        Self::Heart,
+        Self::Brood,
+        Self::Flank,
+    ];
 
     /// Всё, у чего есть путевой журнал: и главы, и письма.
     pub fn every() -> impl Iterator<Item = Self> {
@@ -62,11 +75,16 @@ impl Chapter {
         Some(match self {
             Self::Blink => Biome::Snow,
             Self::Tea => Biome::Mushroom,
+            Self::Street => Biome::City,
+            Self::Peak => Biome::Mountains,
+            Self::Heart => Biome::Hell,
+            Self::Brood => Biome::Forest,
+            Self::Flank => Biome::Bones,
             _ => return None,
         })
     }
 
-    /// Письмо этого края, если в него уже можно войти.
+    /// Письмо из этого края. `None` — дома писем нет.
     pub fn of_letter(land: Biome) -> Option<Self> {
         let mut letters = Self::LETTERS.into_iter();
         letters.find(|letter| letter.letter() == Some(land))
@@ -83,6 +101,11 @@ impl Chapter {
             Self::Mine => "post_mine",
             Self::Blink => "letter_snow",
             Self::Tea => "letter_mushroom",
+            Self::Street => "letter_city",
+            Self::Peak => "letter_mountains",
+            Self::Heart => "letter_hell",
+            Self::Brood => "letter_forest",
+            Self::Flank => "letter_bones",
         }
     }
 
@@ -231,6 +254,26 @@ pub enum Station {
     Sip,
     Mirror,
     Riddle,
+    HouseOne,
+    HouseTwo,
+    HouseThree,
+    Plate,
+    Gust,
+    Cloud,
+    Crest,
+    Vista,
+    Breath,
+    Descend,
+    Shell,
+    Ear,
+    Shout,
+    Litter,
+    Yawn,
+    Nest,
+    Lull,
+    Pit,
+    Fur,
+    Ears,
     /// Дело сделано: посмотреть, что из этого вышло, — и письмо кончается.
     Hush,
 }
@@ -326,6 +369,26 @@ impl Station {
             Self::Sip => "sip",
             Self::Mirror => "mirror",
             Self::Riddle => "riddle",
+            Self::HouseOne => "house_one",
+            Self::HouseTwo => "house_two",
+            Self::HouseThree => "house_three",
+            Self::Plate => "plate",
+            Self::Gust => "gust",
+            Self::Cloud => "cloud",
+            Self::Crest => "crest",
+            Self::Vista => "vista",
+            Self::Breath => "breath",
+            Self::Descend => "descend",
+            Self::Shell => "shell",
+            Self::Ear => "ear",
+            Self::Shout => "shout",
+            Self::Litter => "litter",
+            Self::Yawn => "yawn",
+            Self::Nest => "nest",
+            Self::Lull => "lull",
+            Self::Pit => "pit",
+            Self::Fur => "fur",
+            Self::Ears => "ears",
             Self::Hush => "hush",
         }
     }

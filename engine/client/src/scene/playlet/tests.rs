@@ -1,6 +1,6 @@
 //! Письма, в которые вошли, на экране: маяк и ответ из-под снега, чай с тенью — и листок в конце.
 use super::*;
-use crate::{render, scene::Trip, screen::Device, worlds::flights, Action};
+use crate::{scene::Trip, screen::Device, worlds::flights, Action};
 use std::path::{Path, PathBuf};
 
 const EVERYWHERE: Rect = Rect::new(-1e6, -1e6, 2e6, 2e6);
@@ -50,7 +50,12 @@ fn raise(trip: &mut Trip) {
 #[test]
 fn the_lighthouse_shines_while_the_key_is_held() {
     for device in [Device::Keys, Device::Touch] {
-        let mut trip = open(&format!("letter-blink-{device:?}"), device, "ru", Chapter::Blink);
+        let mut trip = open(
+            &format!("letter-blink-{device:?}"),
+            device,
+            "ru",
+            Chapter::Blink,
+        );
         let dark = layers(&mut trip)[2];
         raise(&mut trip);
         let lit = layers(&mut trip)[2];
@@ -145,7 +150,12 @@ fn frames_of_letters() {
         let keep = |trip: &mut Trip, name: &str| {
             keep_frame(&folder, &format!("{name}-{tag}"), trip);
         };
-        let mut trip = open(&format!("letter-frames-1-{tag}"), device, &lang, Chapter::Blink);
+        let mut trip = open(
+            &format!("letter-frames-1-{tag}"),
+            device,
+            &lang,
+            Chapter::Blink,
+        );
         trip.live(2.5);
         keep(&mut trip, "blink-1-заглавие");
         trip.live(7.);
@@ -192,7 +202,12 @@ fn frames_of_letters() {
         trip.live(6.);
         keep(&mut trip, "blink-8-листок");
 
-        let mut trip = open(&format!("letter-frames-2-{tag}"), device, &lang, Chapter::Tea);
+        let mut trip = open(
+            &format!("letter-frames-2-{tag}"),
+            device,
+            &lang,
+            Chapter::Tea,
+        );
         trip.live(2.5);
         keep(&mut trip, "tea-1-заглавие");
         trip.live(7.);
@@ -237,5 +252,223 @@ fn frames_of_letters() {
         }
         trip.live(12.);
         keep(&mut trip, "tea-91-листок");
+    }
+}
+
+/// Сделать вид, что эти дела уже сделаны: кадру важно, что на сцене, а не как до этого дошли.
+fn skip(trip: &mut Trip, done: &[Station]) {
+    let mission = trip.scene().world.mission.as_mut().unwrap();
+    mission.found.extend(done);
+    trip.live(0.6);
+}
+
+/// Кадры остальных пяти писем.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_other_letters() {
+    use Station::*;
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    let lang = std::env::var("MUR_LANG").unwrap_or("ru".into());
+    let only = std::env::var("MUR_ONLY").unwrap_or_default();
+    std::fs::create_dir_all(&folder).unwrap();
+    for device in [Device::Keys, Device::Touch] {
+        let tag = format!("{device:?}").to_lowercase();
+        let keep = |trip: &mut Trip, name: &str| {
+            keep_frame(&folder, &format!("{name}-{tag}"), trip);
+        };
+        let start = |letter: Chapter| {
+            let name = format!("letter-frames-{letter:?}-{tag}");
+            let mut trip = open(&name, device, &lang, letter);
+            trip.live(9.);
+            trip
+        };
+        if only.is_empty() || only == "street" {
+            let mut trip = start(Chapter::Street);
+            trip.come(HouseOne);
+            for shape in 0..4 {
+                trip.live(1.2);
+                keep(&mut trip, &format!("street-1-выбор-{shape}"));
+            }
+            for hit in 0..3 {
+                hold(&mut trip, 0.1);
+                trip.live(0.2);
+                keep(&mut trip, &format!("street-2-удар-{hit}"));
+            }
+            trip.live(2.5);
+            for (place, station) in [HouseTwo, HouseThree].into_iter().enumerate() {
+                trip.come(station);
+                trip.live(1.3);
+                for _ in 0..3 {
+                    hold(&mut trip, 0.1);
+                    trip.live(0.3);
+                }
+                trip.live(1.5);
+                keep(&mut trip, &format!("street-3-дом-{place}"));
+            }
+            trip.live(4.);
+            trip.come(Plate);
+            hold(&mut trip, 0.1);
+            trip.live(2.);
+            keep(&mut trip, "street-4-табличка");
+            trip.live(9.);
+            keep(&mut trip, "street-5-листок");
+        }
+        if only.is_empty() || only == "peak" {
+            let mut trip = start(Chapter::Peak);
+            keep(&mut trip, "peak-1-снизу");
+            let at = trip
+                .scene()
+                .world
+                .mission
+                .as_ref()
+                .unwrap()
+                .place(Gust)
+                .unwrap();
+            trip.scene().world.hero.teleport(at.offset(-80., 90.));
+            trip.live(0.7);
+            keep(&mut trip, "peak-2-ветер");
+            for (place, station) in [Gust, Cloud].into_iter().enumerate() {
+                let at = trip
+                    .scene()
+                    .world
+                    .mission
+                    .as_ref()
+                    .unwrap()
+                    .place(station)
+                    .unwrap();
+                trip.scene().world.hero.teleport(at);
+                trip.live(1.5);
+                keep(&mut trip, &format!("peak-3-пещерка-{place}"));
+            }
+            let at = trip
+                .scene()
+                .world
+                .mission
+                .as_ref()
+                .unwrap()
+                .place(Crest)
+                .unwrap();
+            trip.scene().world.hero.teleport(at);
+            trip.live(3.);
+            keep(&mut trip, "peak-4-вершина");
+            hold(&mut trip, 0.1);
+            trip.live(0.3);
+            keep(&mut trip, "peak-5-расходятся");
+            trip.live(2.);
+            keep(&mut trip, "peak-6-мурра");
+            trip.live(3.);
+            keep(&mut trip, "peak-7-дышит");
+            trip.live(10.);
+            keep(&mut trip, "peak-8-тихо");
+        }
+        if only.is_empty() || only == "heart" {
+            let mut trip = start(Chapter::Heart);
+            keep(&mut trip, "heart-1-сверху");
+            trip.come(Descend);
+            trip.live(1.);
+            trip.come(Shell);
+            let at = trip.scene().world.hero.position;
+            trip.scene().world.hero.teleport(at.offset(-44., 0.));
+            trip.live(1.);
+            hold(&mut trip, 0.1);
+            keep(&mut trip, "heart-2-звенит");
+            for _ in 0..2 {
+                trip.live(0.4);
+                hold(&mut trip, 0.1);
+            }
+            trip.live(1.);
+            trip.app.key(Action::Use, true);
+            trip.live(1.6);
+            keep(&mut trip, "heart-3-ухо");
+            trip.live(2.);
+            trip.app.key(Action::Use, false);
+            trip.live(1.);
+            hold(&mut trip, 0.1);
+            trip.live(0.6);
+            keep(&mut trip, "heart-4-ты-кто");
+            trip.live(1.6);
+            keep(&mut trip, "heart-5-эхо");
+            trip.live(4.);
+            keep(&mut trip, "heart-6-подплыл");
+        }
+        if only.is_empty() || only == "brood" {
+            let mut trip = start(Chapter::Brood);
+            keep(&mut trip, "brood-1-прятки");
+            for (place, aside) in [-7_i32, -14, -21, 8, 15, 22].into_iter().enumerate() {
+                let camp = trip.scene().world.land.camp;
+                let at = mur_glitch_core::body::center((camp.x + aside, camp.y));
+                let here = trip.scene().world.hero.position;
+                // Бежит сам: хвостику нужен след.
+                let way = if at.x() > here.x() {
+                    Action::Right
+                } else {
+                    Action::Left
+                };
+                trip.app.key(way, true);
+                let mut left = 400;
+                while (trip.scene().world.hero.position.x() - at.x()).abs() > 8. && left > 0 {
+                    trip.live(1. / 30.);
+                    left -= 1;
+                }
+                trip.app.key(way, false);
+                if place == 3 {
+                    keep(&mut trip, "brood-2-хвостик");
+                }
+            }
+            trip.live(1.5);
+            keep(&mut trip, "brood-3-семеро");
+            hold(&mut trip, 0.1);
+            for moment in 0..3 {
+                trip.live(0.9);
+                keep(&mut trip, &format!("brood-4-зевают-{moment}"));
+            }
+            trip.live(4.);
+            trip.come(Nest);
+            trip.live(5.);
+            keep(&mut trip, "brood-5-лежанка");
+            trip.app.key(Action::Use, true);
+            trip.live(1.7);
+            keep(&mut trip, "brood-6-мурлычет");
+            trip.live(2.);
+            trip.app.key(Action::Use, false);
+            trip.live(1.);
+            keep(&mut trip, "brood-7-тает");
+            trip.live(2.5);
+            keep(&mut trip, "brood-8-спят");
+        }
+        if only.is_empty() || only == "flank" {
+            let mut trip = start(Chapter::Flank);
+            keep(&mut trip, "flank-1-кости");
+            trip.come(Pit);
+            let camp = trip.scene().world.land.camp;
+            for row in 0..9 {
+                for x in 8..=10 {
+                    trip.scene().world.set_tile(camp.x + x, camp.y + 1 + row, 0);
+                }
+                if row == 5 {
+                    trip.live(0.5);
+                    keep(&mut trip, "flank-2-копает");
+                }
+            }
+            trip.live(2.5);
+            keep(&mut trip, "flank-3-мех");
+            trip.app.key(Action::Use, true);
+            trip.live(1.5);
+            keep(&mut trip, "flank-4-гладит");
+            trip.live(2.);
+            trip.app.key(Action::Use, false);
+            trip.live(1.2);
+            keep(&mut trip, "flank-5-несёт");
+            trip.app.key(Action::Right, true);
+            trip.live(0.8);
+            trip.app.key(Action::Right, false);
+            for moment in 0..3 {
+                trip.live(1.3);
+                keep(&mut trip, &format!("flank-6-уши-{moment}"));
+            }
+            trip.live(1.5);
+            keep(&mut trip, "flank-7-смотрит");
+        }
+        skip(&mut start(Chapter::Blink), &[Tower]);
     }
 }

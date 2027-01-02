@@ -178,11 +178,12 @@ pub use lodge::Lodge;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{
-    author, look_of, name_of, Alarm, Author, Logbook, Marks as StarMarks, Mission, Role, Stop, Task,
-    Visitor, Warning,
+    author, look_of, name_of, Alarm, Author, Cub, House, Logbook, Marks as StarMarks, Mission,
+    Role, Stop, Task, Visitor, Warning,
 };
 pub(crate) use mission::{
-    DRIFT_ROWS, FIRE, HALL_WIDE, HERBS, KETTLE, PARTS, SHAFT_DEPTH, TABLE,
+    BREATH, CAMPFIRE, CORE, DRIFT_ROWS, FIRE, HALL_WIDE, HERBS, HIDES, HITS, KETTLE, PARTS, RISES,
+    SHADE, SHAFT_DEPTH, SHAPES, TABLE, WIND, YAWN,
 };
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
