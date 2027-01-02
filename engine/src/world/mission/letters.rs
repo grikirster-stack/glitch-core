@@ -16,13 +16,15 @@ use crate::{
         Chapter, Device,
         Station::{self, *},
     },
-    cat::Look,
+    canvas::Canvas,
+    cat::{Look, Outfit},
+    echo::{song::SCALE, tone},
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     lore::{self, letter_author},
     math::Vec2,
     seven::LANDS,
     state::State,
-    telescope::clearing::member,
+    telescope::clearing::{actor, member},
     terrain::Biome,
     world::{GameWorld, Speech, STEP},
     worldgen::Cell,
@@ -131,6 +133,20 @@ pub struct Author {
     pub look: Look,
     /// Его место в гамме: цвет и нота.
     pub seat: usize,
+}
+
+impl Author {
+    /// Он сам, в одёжке своего края, с огоньком своего цвета на груди. `feet` — где он стоит, `zoom` — во сколько раз крупнее
+    /// обычного.
+    pub fn draw(&self, canvas: &mut Canvas, feet: Vec2, zoom: f64, time: f64, calm: bool) {
+        let outfit = Outfit::of(LANDS[self.seat]);
+        let hue = Some(tone(SCALE[self.seat]));
+        let (facing, phase, waves) = (1, 0.0, time % 5.0 < 1.6);
+        actor(
+            canvas, feet, zoom, self.look, outfit, hue, None, facing, false, waves, None, phase, time,
+            calm,
+        );
+    }
 }
 
 /// Кто из семёрки этого дома написал письмо из этого края.

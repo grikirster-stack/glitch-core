@@ -133,23 +133,21 @@ fn balcony(pen: &mut Pen, (middle, floor): (f64, f64)) {
     pen.rect((middle - wide * 0.5, floor, wide, thick), FRAME);
 }
 
-/// То, что стоит на сцене письма перед клетками мира: стол, чайник, гостья. В главах кампании этим занимаются метки станций.
-pub fn draw_front(canvas: &mut Canvas, world: &GameWorld, age: f64) {
-    let Some(mission) = &world.mission else {
-        return;
-    };
-    let site = Site {
-        world,
-        mission,
-        age,
-    };
-    if mission.chapter == Chapter::Tea {
-        site.tea_table(canvas);
-    }
+/// Слой сцены письма. В главах кампании этим заняты метки станций, а здания письма рисует [`draw`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Layer {
+    /// Перед клетками мира: стол, чайник, гостья.
+    Front,
+    /// Поверх самого котика: то, что у него в лапе.
+    Hand,
+    /// Огни, которые темнота не гасит: фонарь маяка, очаг, травы и свет из-под снега.
+    Lights,
+    /// За клетками мира, и темнота это тоже не гасит: весь маяк, пока он мигает.
+    Panes,
 }
 
-/// Огни письма для слоя, который темнота не гасит: фонарь маяка, очаг, травы и свет из-под снега.
-pub fn draw_lights(canvas: &mut Canvas, world: &GameWorld, age: f64) {
+/// Нарисовать этот слой письма, в которое вошли. В главе кампании ничего не рисует.
+pub fn draw_letter(canvas: &mut Canvas, world: &GameWorld, age: f64, layer: Layer) {
     let Some(mission) = &world.mission else {
         return;
     };
@@ -158,9 +156,12 @@ pub fn draw_lights(canvas: &mut Canvas, world: &GameWorld, age: f64) {
         mission,
         age,
     };
-    match mission.chapter {
-        Chapter::Blink => site.blink_lights(canvas),
-        Chapter::Tea => site.tea_lights(canvas),
+    match (mission.chapter, layer) {
+        (Chapter::Blink, Layer::Lights) => site.blink_lights(canvas),
+        (Chapter::Blink, Layer::Panes) => site.blink_panes(canvas),
+        (Chapter::Tea, Layer::Front) => site.tea_table(canvas),
+        (Chapter::Tea, Layer::Hand) => site.tea_cup(canvas),
+        (Chapter::Tea, Layer::Lights) => site.tea_lights(canvas),
         _ => {}
     }
 }

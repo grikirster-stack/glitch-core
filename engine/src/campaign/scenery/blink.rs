@@ -28,9 +28,14 @@ const TENT: i32 = -5;
 /// Часть маяка опускается на место столько секунд с такой высоты.
 const LANDS: f64 = 0.4;
 const DROP: f64 = 46.0;
-/// Где над головой котика видно, какие вспышки уже были: от земли у маяка.
-const TAPE: (f64, f64) = (-46.0, -58.0);
+/// Где слева от маяка видно, какие вспышки уже были, и во сколько раз точка крупнее.
+const TAPE: (f64, f64) = (-96.0, -52.0);
 const SIGNS: [bool; 3] = [false, false, true];
+/// Ширина точки, тире и просвета. Тире закрашено целиком, когда E продержали столько секунд.
+const DOT: f64 = 10.0;
+const LONG: f64 = 26.0;
+const GAP: f64 = 8.0;
+const HELD: f64 = 0.4;
 
 /// Часть маяка: сколько точек от земли до её низа и до верха.
 const LEVELS: [(f64, f64); 2] = [(-62.0, TILE), (-BEACON_TALL + TILE, -62.0)];
@@ -85,6 +90,23 @@ impl Site<'_> {
         });
     }
 
+    /// Мигает ли маяк прямо сейчас.
+    fn is_bright(&self) -> bool {
+        self.mission.act.held > 0.0 && self.mission.is_open(Station::Flash)
+    }
+
+    /// Пока он светит, его самого видно целиком: и полосы, и балкон.
+    pub(super) fn blink_panes(&self, canvas: &mut Canvas) {
+        let Some(foot) = self.foot(Station::Tower).filter(|_| self.is_bright()) else {
+            return;
+        };
+        canvas.aside(foot, |canvas| {
+            for part in 0..PARTS {
+                section(&mut Pen(canvas), part, true);
+            }
+        });
+    }
+
     /// Фонарь светит, пока держат E. А снизу отвечают тем же: два коротких и длинный.
     pub(super) fn blink_lights(&self, canvas: &mut Canvas) {
         let act = &self.mission.act;
@@ -96,8 +118,7 @@ impl Site<'_> {
             canvas.aside(foot, |canvas| {
                 let mut pen = Pen(canvas);
                 if self.is_done(Station::Lantern) {
-                    let is_bright = act.held > 0.0 && self.mission.is_open(Station::Flash);
-                    shine(&mut pen, is_bright);
+                    shine(&mut pen, self.is_bright());
                 }
                 if self.mission.is_open(Station::Flash) {
                     tape(&mut pen, &act.tape, act.held);
@@ -201,19 +222,20 @@ fn shine(pen: &mut Pen, is_bright: bool) {
 /// Какие вспышки уже были и каких ждут: точка, точка, тире. Ту, что сейчас горит, видно, как она растёт.
 fn tape(pen: &mut Pen, tape: &[bool], held: f64) {
     let (x, y) = TAPE;
-    pen.rect((x - 6.0, y - 9.0, 58.0, 18.0), FRAME.alpha(0.75));
+    pen.rect((x - 8.0, y - 11.0, 78.0, 22.0), FRAME.alpha(0.8));
+    pen.frame((x - 8.0, y - 11.0, 78.0, 22.0), 1.0, WARM.alpha(0.35));
     let mut left = x;
     for (i, is_long) in SIGNS.into_iter().enumerate() {
-        let wide = if is_long { 22.0 } else { 6.0 };
-        pen.rect((left, y - 3.0, wide, 6.0), Rgba::WHITE.alpha(0.18));
+        let wide = if is_long { LONG } else { DOT };
+        pen.rect((left, y - 5.0, wide, 10.0), Rgba::WHITE.alpha(0.2));
         let lit = match tape.get(i) {
-            // Длинная вместо короткой — пятно во всю ширину, короткая вместо длинной — точка.
-            Some(&was_long) => lerp(6.0, 22.0, f64::from(u8::from(was_long))).min(wide),
-            None if i == tape.len() && held > 0.0 => (held / 0.4).min(1.0) * wide,
+            // Короткая вместо длинной — только точка в её начале.
+            Some(&was_long) => lerp(DOT, LONG, f64::from(u8::from(was_long))).min(wide),
+            None if i == tape.len() && held > 0.0 => (held / HELD).min(1.0) * wide,
             None => 0.0,
         };
-        pen.rect((left, y - 3.0, lit, 6.0), WARM);
-        left += wide + 8.0;
+        pen.rect((left, y - 5.0, lit, 10.0), WARM);
+        left += wide + GAP;
     }
 }
 

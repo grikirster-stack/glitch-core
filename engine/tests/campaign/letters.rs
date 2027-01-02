@@ -154,7 +154,7 @@ fn the_shade_repeats_everything() {
     assert!(flight.mission().has(Station::Sip));
 
     let table = flight.world.mission.as_ref().unwrap().place(Station::Sip);
-    let table = table.unwrap().x() + 32.;
+    let table = table.unwrap().x();
     let run = |flight: &mut Flight, keys: Keys, seconds: f64| {
         let input = Input {
             keys,

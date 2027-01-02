@@ -11,7 +11,7 @@ use crate::{
     inventory::Stack,
     lore::{letter_title, note_words, Page, Tales, Tongue, LETTER_COUNT, PARTS, RUSSIAN},
     state::State,
-    terrain::Biome,
+    terrain::{Biome, Lands},
 };
 use alloc::{format, string::String, vec::Vec};
 
@@ -95,6 +95,17 @@ impl Diary {
         self.parts(land) == PARTS
     }
 
+    /// Из каких краёв письма сложены целиком.
+    fn whole(&self) -> Lands {
+        let mut lands = Lands::default();
+        for (number, &land) in Biome::ALL.iter().enumerate().skip(1) {
+            if self.is_whole(number as u8 - 1) {
+                lands.note(land);
+            }
+        }
+        lands
+    }
+
     /// Нашёл ли котик хоть кусочек какого-нибудь письма.
     pub fn has_letters(&self) -> bool {
         self.pages().any(|page| matches!(page, Page::Letter { .. }))
@@ -150,6 +161,11 @@ impl GameWorld {
     pub fn has_mail(&self) -> bool {
         let own = !self.has_pack() && !self.is_workshop() && !self.is_story() && !self.is_beyond();
         own && (self.voyage.visited.contains(&Biome::Meadow) || self.is_alone())
+    }
+
+    /// Из каких краёв письма Первой семёрки здесь уже сложены: в них можно войти.
+    pub fn letters_found(&self) -> Lands {
+        self.diary.whole()
     }
 
     /// Письмо этого края, считая от Снега. `None` — писем тут нет, и дома тоже.

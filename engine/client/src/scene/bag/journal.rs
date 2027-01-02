@@ -12,6 +12,7 @@ mod world;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT},
+    pause::Wish,
     press,
     steer::nearest,
     Area, Grid, Scene, SWIPE, TOLD,
@@ -27,6 +28,7 @@ use crate::{
 };
 use farm::Part;
 use mur_glitch_core::{
+    campaign::Chapter,
     canvas,
     catalog::Item,
     lore::{letter_title, note_words, Page, Tales, CHAPTERS, LETTER_COUNT, PARTS, ROLES},
@@ -54,6 +56,9 @@ const LOCKED: &str = "???";
 const STAR: (i32, i32) = (9, 4);
 /// Открытка — на странице мира, а на странице истории — ноты и альбом. Между кнопками столько точек.
 const CARD: &str = "Открытка";
+/// А сложенное письмо можно прожить. В общем мире остальных ждать не заставишь: туда входят из меню.
+const RELIVE: &str = "Войти в письмо";
+const FROM_MENU: &str = "В это письмо можно войти из главного меню: «Главы», а там «Письма».";
 const GAP: i32 = 6;
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
@@ -115,6 +120,8 @@ enum Spot {
     Album,
     /// Открытка для друга: кнопка на странице мира.
     Card,
+    /// Войти в сложенное письмо: кнопка на его странице.
+    Relive(Chapter),
     Close,
 }
 
@@ -727,6 +734,10 @@ impl Scene {
             if let Some(twin) = twin {
                 leaf.say(&twin, TWIN);
             }
+            if self.is_shared() && self.letter_to_live(land.into()).is_some() {
+                leaf.gap();
+                leaf.say(self.lang.text(FROM_MENU), DIM);
+            }
         }
     }
 
@@ -762,6 +773,11 @@ impl Scene {
                 (Vec::from_iter(song.into_iter().chain(album)), true)
             }
             (Shelf::World, _) => (vec![(Spot::Card, CARD)], false),
+            (Shelf::Letters, Some(row)) => {
+                let letter = self.letter_to_live(row).filter(|_| !self.is_shared());
+                let button = letter.map(|letter| (Spot::Relive(letter), RELIVE));
+                (Vec::from_iter(button), true)
+            }
             _ => return Vec::new(),
         };
         let plan = self.shelves();
@@ -827,7 +843,26 @@ impl Scene {
         press::button_at(self.cursor(), self.journal_spots(self.journal.as_ref()?))
     }
 
-    pub(super) fn press_journal(&mut self) {
+    /// Письмо в этой строке списка, если оно сложено и в него уже можно войти.
+    fn letter_to_live(&self, row: usize) -> Option<Chapter> {
+        let is_whole = row < CREW && self.world.diary.is_whole(row as u8);
+        let land = Biome::ALL.get(row + 1).filter(|_| is_whole)?;
+        Chapter::of_letter(*land)
+    }
+
+    /// Нажали в журнале. Ответ — просьба войти в письмо.
+    pub(super) fn press_journal(&mut self) -> Option<Wish> {
+        let journal = self.journal.as_ref()?;
+        if let Some(Spot::Relive(letter)) = self.journal_spot(journal) {
+            self.journal = None;
+            self.chirp(1.2);
+            return Some(Wish::Relive(letter));
+        }
+        self.leaf_journal();
+        None
+    }
+
+    fn leaf_journal(&mut self) {
         let at = self.cursor();
         let Some(mut journal) = self.journal.take() else {
             return;
@@ -845,6 +880,8 @@ impl Scene {
             Some(Spot::Song) => return self.open_score(),
             Some(Spot::Album) => return self.open_album(),
             Some(Spot::Card) => return self.open_postcard(),
+            // О нём просят игру: [`Self::press_journal`].
+            Some(Spot::Relive(_)) => (),
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
                 let (pane, deal) = match journal.shelf {
@@ -1090,6 +1127,7 @@ impl Scene {
                 Spot::Song => self.score_label().map(|words| self.lang.text(words)),
                 Spot::Album => Some(self.lang.text(ALBUM)),
                 Spot::Card => Some(self.lang.text(CARD)),
+                Spot::Relive(_) => Some(self.lang.text(RELIVE)),
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {

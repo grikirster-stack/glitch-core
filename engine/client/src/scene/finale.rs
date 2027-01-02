@@ -1,12 +1,13 @@
 //! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
 //! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
 //! Таким же экраном кончается и игра с одной жизнью — [`life`], а с картинок на нём глава начинается — [`opening`]. Картинками же
-//! говорят и главное, что узнали из писем, — [`reveal`].
+//! говорят и главное, что узнали из писем, — [`reveal`]. А письмо, в которое вошли, кончается его же последними словами: [`told`].
 mod life;
 mod opening;
 mod reveal;
 #[cfg(test)]
 mod tests;
+mod told;
 
 use super::{
     bag::Wish,
@@ -33,6 +34,7 @@ pub(crate) use opening::Hello;
 use opening::Opening;
 pub(super) use reveal::Reveal;
 use std::f64::consts::PI;
+use told::Told;
 
 /// Первая звезда, просвет между ними и сколько она растёт, секунды. Звук — на пике подскока.
 const FIRST: f64 = 0.4;
@@ -58,6 +60,8 @@ enum Choice {
     Again,
     Stay,
     Leave,
+    /// Из письма — в свой мир, а если в него вошли из меню, то к остальным письмам.
+    Home,
     /// Картинки посмотрели — начать.
     Begin,
 }
@@ -74,6 +78,8 @@ enum About {
     /// Единственная жизнь котика, а с ней и мир.
     Life(Life),
     Opening(Opening),
+    /// Письмо Первой семёрки, в которое вошли.
+    Letter(Told),
 }
 
 /// Пройденная глава.
@@ -107,6 +113,7 @@ impl Finale {
     fn chapter(&self) -> Option<Chapter> {
         match &self.about {
             About::Chapter(passed) => Some(passed.chapter),
+            About::Letter(told) => Some(told.letter),
             About::Life(_) | About::Opening(_) => None,
         }
     }
@@ -137,7 +144,8 @@ impl Scene {
     /// Лучший прежний результат главы, пока она идёт.
     pub(super) fn running_best(&self) -> Option<u8> {
         let mission = self.world.mission.as_ref()?;
-        let best = self.world.laurels[mission.chapter as usize];
+        let place = mission.chapter.place();
+        let best = place.map_or(0, |place| self.world.laurels[place]);
         mission.is_running().then_some(best)
     }
 
@@ -156,6 +164,11 @@ impl Scene {
             return;
         };
         let Some(took) = mission.took else { return };
+        if let Some(told) = self.told_letter(mission.chapter) {
+            let letter = told.letter;
+            self.keep_letter(letter);
+            return self.conclude(About::Letter(told));
+        }
         let marks = self.world.star_marks();
         let earned = marks.into_iter().filter(|&mark| mark).count() as u8;
         let passed = Passed {
@@ -197,6 +210,7 @@ impl Scene {
         let passed = match &mut finale.about {
             About::Chapter(passed) => passed,
             About::Life(life) => return life.breathe(self.less_glitch),
+            About::Letter(_) => return,
             About::Opening(opening) => {
                 let heard = opening.heard(before, finale.shown);
                 return self.cues.extend(heard);
@@ -224,6 +238,7 @@ impl Scene {
         let next = finale.chapter().map(Chapter::next);
         let choices = match next {
             _ if matches!(finale.about, About::Opening(_)) => vec![Choice::Begin],
+            _ if matches!(finale.about, About::Letter(_)) => vec![Choice::Home, Choice::Again],
             None => vec![Choice::Again, Choice::Leave],
             // С друзьями главу меняет хозяин мира, а здесь её уже прошли.
             Some(_) if self.is_shared() => vec![Choice::Stay, Choice::Leave],
@@ -285,6 +300,7 @@ impl Scene {
             Choice::Next(next) => Some(Wish::Fly(next)),
             Choice::Again => Some(chapter.map_or(Wish::Again, Wish::Fly)),
             Choice::Leave => Some(Wish::Leave),
+            Choice::Home => Some(Wish::Home),
             Choice::Begin => {
                 self.close_opening();
                 None
@@ -341,8 +357,10 @@ impl Scene {
             return words;
         }
         let finale = self.story.finale.as_ref();
-        let Some(About::Chapter(passed)) = finale.map(|finale| &finale.about) else {
-            return Vec::new();
+        let passed = match finale.map(|finale| &finale.about) {
+            Some(About::Chapter(passed)) => passed,
+            Some(About::Letter(told)) => return self.letter_told(told),
+            _ => return Vec::new(),
         };
         let outro = self.outro_words(passed);
         [self.passed_head(passed)]
@@ -411,6 +429,7 @@ impl Scene {
             About::Chapter(passed) => self.draw_passed(canvas, light, passed, finale.shown),
             About::Life(life) => self.draw_lived(canvas, life),
             About::Opening(opening) => self.draw_opening(canvas, opening, finale.shown),
+            About::Letter(told) => self.draw_last_words(canvas, told, finale.shown),
         }
         self.draw_choices(canvas, finale);
     }
@@ -493,6 +512,7 @@ impl Scene {
                 Choice::Again => lang.text("Ещё раз").into(),
                 Choice::Stay => lang.text("Остаться на планете").into(),
                 Choice::Leave => lang.text("В меню").into(),
+                Choice::Home => lang.text("Вернуться").into(),
                 Choice::Begin => lang.text(self.begin_label()).into(),
             };
             let is_main = i == 0;

@@ -93,6 +93,8 @@ impl Scene {
     /// Глава начинается впервые: сперва — что случилось. `said` — её первые слова.
     pub(crate) fn open_chapter(&mut self, said: Vec<String>) {
         let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
+        // В письмо входят сразу: его только что прочли.
+        let chapter = chapter.filter(|chapter| chapter.letter().is_none());
         match chapter.filter(|_| self.party.is_none()) {
             Some(chapter) => self.conclude(About::Opening(Opening {
                 comic: Comic::Flight(chapter),
@@ -200,7 +202,7 @@ impl Scene {
     fn opening_words(&self, comic: Comic) -> (String, [String; FRAMES]) {
         let head = match comic {
             Comic::Flight(chapter) => {
-                let head = format!("Глава {}. {}", chapter.number(), chapter.book().title);
+                let head = chapter.head();
                 self.translated(&head).unwrap_or(head)
             }
             Comic::Knock => self.lang.text("Кто стучит?").to_owned(),

@@ -140,7 +140,7 @@ static TEA: Book = Book {
         },
         Spot {
             station: Sip,
-            x: 3,
+            x: 5,
             height: 0,
             device: Device::Act,
             label: "Покажи, как пьют чай",
@@ -149,7 +149,7 @@ static TEA: Book = Book {
         },
         Spot {
             station: Mirror,
-            x: 3,
+            x: 5,
             height: 0,
             device: Device::Bare,
             label: "Попрыгай вместе с тенью",
@@ -158,7 +158,7 @@ static TEA: Book = Book {
         },
         Spot {
             station: Riddle,
-            x: 3,
+            x: 5,
             height: 0,
             device: Device::Act,
             label: "Спроси, как её зовут",
@@ -167,7 +167,7 @@ static TEA: Book = Book {
         },
         Spot {
             station: Hush,
-            x: 3,
+            x: 5,
             height: 0,
             device: Device::Bare,
             label: "Слушай",

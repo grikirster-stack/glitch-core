@@ -58,6 +58,7 @@ mod paint;
 mod pal;
 mod party;
 mod peek;
+mod playlet;
 mod preview;
 mod probe;
 mod raid;
@@ -720,7 +721,8 @@ impl Scene {
         let down = self.strip_top().map_or(0., |top| {
             f64::from(tall) / 2. - f64::from(top) / self.scale() * 2. / 3.
         });
-        let at = self.focus().offset(0., down - self.lodge_lift(tall));
+        let lift = self.lodge_lift(tall) + self.letter_lift(tall);
+        let at = self.focus().offset(0., down - lift);
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }
@@ -1308,7 +1310,10 @@ impl Scene {
 
     fn notice_color(&mut self) {
         let mode = match (self.world.clock.pace, &self.world.mission) {
-            (_, Some(mission)) => Mode::Flight(mission.chapter.number() as i32),
+            (_, Some(mission)) => {
+                let place = mission.chapter.place();
+                Mode::Flight(place.map_or(0, |place| place as i32 + 1))
+            }
             (Pace::Game | Pace::Story, None) => Mode::Game,
             (Pace::Workshop | Pace::Stopped(_), None) => Mode::Workshop,
         };

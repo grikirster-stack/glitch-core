@@ -121,15 +121,19 @@ impl Site<'_> {
             }
             pen.line((0.0, -34.0), (0.0, -24.0), 1.0, FRAME);
         });
-        if party.cup > 0.0 {
-            let hero = &self.world.hero;
-            sip(canvas, hero.position, hero.facing, CUP_MARK[0]);
-        }
         if let Some(shade) = &party.shade {
             self.draw_visitor(canvas, shade);
             if shade.cup > 0.0 {
                 sip(canvas, shade.at, shade.facing, CUP_MARK[1]);
             }
+        }
+    }
+
+    /// Чашка в лапе самого котика: она поверх него.
+    pub(super) fn tea_cup(&self, canvas: &mut Canvas) {
+        let hero = &self.world.hero;
+        if self.mission.act.tea.cup > 0.0 {
+            sip(canvas, hero.position, hero.facing, CUP_MARK[0]);
         }
     }
 

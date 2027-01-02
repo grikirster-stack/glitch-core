@@ -121,6 +121,14 @@ impl Scene {
         self.take_photo(Moment::Chapter(chapter));
     }
 
+    /// Письмо прожито. В него входят сколько угодно раз, а снимок на память нужен один.
+    pub(super) fn keep_letter(&mut self, letter: Chapter) {
+        let caption = Moment::Chapter(letter).words(&self.world);
+        if !self.album.borrow_mut().has(&caption) {
+            self.keep_chapter(letter);
+        }
+    }
+
     /// Щёлк. О первом снимке истории говорит лента, об остальных — альбом сам.
     fn take_photo(&mut self, moment: Moment) {
         let dots = match moment {
@@ -139,7 +147,8 @@ impl Scene {
             dots,
         };
         // Итог главы ленту закрывает, а альбом после него ждёт в меню: о журнале скажут, когда начнётся сама история.
-        let chapters = Chapter::ALL.map(|chapter| Moment::Chapter(chapter).words(&self.world));
+        let chapters = Chapter::every().map(|chapter| Moment::Chapter(chapter).words(&self.world));
+        let chapters: Vec<String> = chapters.collect();
         let is_story = !matches!(moment, Moment::Chapter(_));
         let is_first = is_story && self.album.borrow_mut().has_only(&chapters);
         self.album.borrow_mut().add(snap);

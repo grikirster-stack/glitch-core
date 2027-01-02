@@ -306,7 +306,12 @@ impl Scene {
         let hint = self.hint_rows();
         let hinted = hint.iter().map(|row| text::width(row, 1)).max();
         let [left, top, ..] = self.shape.insets;
-        let low = if self.world.fatigue_on() { 62 } else { 48 };
+        let low = match () {
+            // Полосок в письме нет: карточка встаёт на их место.
+            () if self.world.is_letter() => 6,
+            () if self.world.fatigue_on() => 62,
+            () => 48,
+        };
         let bars = if self.world.voyage.siege.fuels {
             BARS
         } else {

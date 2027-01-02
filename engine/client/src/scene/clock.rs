@@ -22,6 +22,9 @@ impl Scene {
             let number = chapter.map_or(1, |chapter| chapter.number()).to_string();
             let day = clock.day.to_string();
             return match clock.pace {
+                Pace::Story if self.world.is_letter() => {
+                    lang.fill("Письмо - {hour}", &[("hour", hour)])
+                }
                 Pace::Story => lang.fill("Глава {n} - {hour}", &[("n", &number), ("hour", hour)]),
                 Pace::Game if hour == lang.text("день") => {
                     lang.text("День %d").replace("%d", &day)
@@ -33,6 +36,7 @@ impl Scene {
         }
         match clock.pace {
             // В главе день один, и считать дни незачем.
+            Pace::Story if self.world.is_letter() => format!("Письмо - {hour}"),
             Pace::Story => {
                 let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
                 let number = chapter.map_or(1, |chapter| chapter.number());
