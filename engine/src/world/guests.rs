@@ -103,6 +103,10 @@ impl GameWorld {
                 world.greet_settler();
             }
         });
+        // С гостинцем прилетают из дома: такой гость выходит из котолёта, как и тот, кто прилетел от соседей.
+        if self.has_treat(who) {
+            self.step_out(who);
+        }
         // Пока мир спал, проверить сроки было некому.
         self.sweep_farms();
         who
@@ -255,7 +259,7 @@ impl GameWorld {
             world.drop_grave();
             world.leave_yard();
             let flown = world.flown.as_ref().map(|flown| flown.to);
-            let flown = flown.filter(|to| !matches!(to, Port::World(_)));
+            let flown = flown.filter(|to| !matches!(to, Port::World(_) | Port::Home));
             if let Some(to) = flown {
                 return Some(world.stub(to));
             }

@@ -71,6 +71,8 @@ pub enum Shut {
     /// Там другая версия игры.
     Updating,
     Full,
+    /// Спросили [из дома](super::visit), а ответа нет: спит он или нет сети, отсюда не видно.
+    Silent,
 }
 
 impl Shut {
@@ -80,6 +82,7 @@ impl Shut {
             Self::Asleep => "спит",
             Self::Updating => "обновляется",
             Self::Full => "полон",
+            Self::Silent => "не отвечает",
         }
     }
 }
@@ -182,29 +185,35 @@ impl GameWorld {
     }
 
     /// Середина полёта: кто в кабине, тот уже в пути (`Voyage._hop_links`). Место котика — у дверцы, там он и ждёт своего
-    /// игрока обратно. Котолёт порта остаётся, а построенный игроками улетает вместе с ними.
-    pub(super) fn send_off(&mut self, to: WorldId) {
+    /// игрока обратно. Котолёт порта остаётся, а построенный игроками улетает вместе с ними. [Из дома](super::visit) так же
+    /// улетают в гости, а из мира на сервере — домой: тогда и котолёт, и билет в трюме, и груз остаются тут.
+    pub(super) fn send_off(&mut self, to: Port) {
         let riders = (0..self.players()).filter(|&who| self.is_aboard(who));
         let riders: Vec<usize> = riders.collect();
-        let sister = self.sister(to);
+        let Port::World(id) = to else {
+            for who in riders {
+                self.launch_cat(who, to, false);
+            }
+            return;
+        };
+        let sister = self.sister(id);
         let shut = sister.map_or(Some(Shut::Asleep), |sister| sister.shut(riders.len()));
         if let Some(why) = shut {
             // Пока шёл отсчёт, мир уснул или заполнился. Билет цел.
-            let event = VoyageEvent::Turned(to.into(), why);
-            self.voyage.events.push(event);
+            self.voyage.events.push(VoyageEvent::Turned(to, why));
             return;
         }
         let name = sister.map_or_else(String::new, |sister| sister.name.clone());
         let is_paid = !self.voyage.is_return;
+        // Из дома в гости: о том, где котик, помнит его кабина, а соседской хроники здесь нет.
+        if self.visits_worlds() {
+            for who in riders {
+                self.launch_cat(who, to, false);
+            }
+            return;
+        }
         for who in riders {
-            let nick = self.as_cat(who, |world| {
-                world.close_bag();
-                world.leave_room();
-                let cargo = world.voyage.holds.ship(world.uid);
-                let to = to.into();
-                world.flown = Some(Departure { to, is_paid, cargo });
-                world.shown_nick()
-            });
+            let nick = self.launch_cat(who, to, is_paid);
             self.note_thing(["out", &nick, &name], 1);
         }
         self.voyage.is_return = false;
@@ -219,6 +228,20 @@ impl GameWorld {
         }
     }
 
+    /// Котик уже в пути. Возвращает, как его зовут.
+    fn launch_cat(&mut self, who: usize, to: Port, is_paid: bool) -> String {
+        self.as_cat(who, |world| {
+            world.close_bag();
+            world.leave_room();
+            let cargo = match to {
+                Port::World(_) if !world.visits_worlds() => world.voyage.holds.ship(world.uid),
+                _ => Vec::new(),
+            };
+            world.flown = Some(Departure { to, is_paid, cargo });
+            world.shown_nick()
+        })
+    }
+
     /// Рейс к соседям закончен, и котолёт порта снова на площадке. Кто после этого ещё здесь, тот никуда не улетел. А из
     /// вселенной котолёт обратно не прилетает, и на звезде и в новом мире о нём молчат.
     pub(super) fn finish_flight(&mut self) {
@@ -226,7 +249,9 @@ impl GameWorld {
         self.each_cat(|world| world.flown = None);
         self.count_cargo();
         if self.voyage.rocket.is_some() && !self.is_beyond() {
-            self.voyage.events.push(VoyageEvent::Landed);
+            if !self.visits_worlds() {
+                self.voyage.events.push(VoyageEvent::Landed);
+            }
             self.hear(crate::sound::Sound::Place, -2.0, 0.6);
         }
     }
@@ -241,15 +266,20 @@ impl GameWorld {
             self.count_cargo();
             self.land_from(arrival);
         }
+        let nick = self.step_out(who);
+        self.note_thing(["in", &nick, &arrival.name], 1);
+    }
+
+    /// Котик на этом месте выходит из котолёта, который здесь стоит. Возвращает, как его зовут.
+    pub(in crate::world) fn step_out(&mut self, who: usize) -> String {
         let porch = self.voyage.rocket.as_ref().map(Rocket::porch);
-        let nick = self.as_cat(who, |world| {
+        self.as_cat(who, |world| {
             if let Some(porch) = porch {
                 world.hero.cross(porch, false);
             }
             world.hero.invuln = world.hero.invuln.max(LANDS);
             world.shown_nick()
-        });
-        self.note_thing(["in", &nick, &arrival.name], 1);
+        })
     }
 
     /// Рассказать всем, кто прилетел и откуда.

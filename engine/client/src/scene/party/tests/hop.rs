@@ -46,7 +46,7 @@ pub(super) fn found(text: &str, title: &str) -> GameWorld {
 }
 
 /// Открыть мир гостям. Новички появляются у дверцы котолёта.
-fn served(mut world: GameWorld) -> GameWorld {
+pub(super) fn served(mut world: GameWorld) -> GameWorld {
     world.open_to_guests(Mode::Text);
     let pad = world.voyage.rocket.as_ref().unwrap().cell;
     world.spawn = mur_glitch_core::body::center((pad.x, pad.y)).offset(0., -4.);
@@ -133,7 +133,7 @@ struct Constellation {
     flights: Vec<(i64, Arrival)>,
 }
 
-fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
+pub(super) fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
     let keeper = match name {
         "murgrad" => "Пончик",
         "kosmosklon" => "Иней",

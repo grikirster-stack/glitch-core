@@ -5,6 +5,7 @@ mod monkey;
 mod moving;
 mod stumble;
 mod universe;
+mod visit;
 mod welcome;
 mod word;
 

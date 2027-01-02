@@ -166,6 +166,7 @@ impl Passport {
                 .filter_map(|id| WorldId::named(id))
                 .collect(),
             is_sung: self.round > 0,
+            has_treat: false,
         }
     }
 

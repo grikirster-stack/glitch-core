@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 pub(super) use worlds_list::Worlds;
-pub(crate) use worlds_list::{our_worlds, remember as remember_worlds};
+pub(crate) use worlds_list::{our_worlds, postcard, remember as remember_worlds, POSTCARD};
 
 /// Миров на странице. Дома столько разом и не откроют.
 const ROWS: usize = 4;
@@ -199,6 +199,15 @@ fn why(end: End) -> &'static str {
         End::Refused(Refusal::Stranger) => {
             "Этот котик уже приходил сюда с другого устройства. Играй с него или перенеси профиль"
         }
+    }
+}
+
+/// Почему туда не пустили котика, который [прилетел из дома](super::visits). `None` — сказать нечего: мир молчит или полон.
+pub(crate) fn refusal(end: End) -> Option<&'static str> {
+    match end {
+        End::Refused(Refusal::Build) => Some(OTHER_BUILD),
+        End::Refused(Refusal::Same | Refusal::Barred | Refusal::Stranger) => Some(why(end)),
+        _ => None,
     }
 }
 

@@ -66,6 +66,8 @@ pub enum Hitch {
     Vacant(bool),
     /// До соседнего мира нужен билет.
     Ticket(Port),
+    /// В гости летят с гостинцем, а его в кабине ещё нет.
+    Treatless(Port),
     /// Туда сейчас рейса нет.
     Shut(Port, Shut),
 }
@@ -138,9 +140,11 @@ impl GameWorld {
             Some(Hitch::Unladen)
         } else if !self.is_loaded() && self.flies_out() {
             Some(Hitch::Ticket(to))
+        } else if !self.is_loaded() && self.is_calling() {
+            Some(Hitch::Treatless(to))
         } else if !self.is_loaded() {
             Some(Hitch::Empty(to))
-        } else if rocket.fuel >= 1.0 || self.is_port() {
+        } else if rocket.fuel >= 1.0 || self.is_port() || self.needs_no_fuel() {
             None
         } else if voyage.siege.fuels {
             Some(Hitch::Fueling((rocket.fuel * 100.0) as i32))
@@ -207,13 +211,13 @@ impl GameWorld {
         if time >= SWAP && !self.voyage.swapped {
             self.voyage.swapped = true;
             match self.course().filter(|_| !self.laps()) {
-                Some(Port::World(to)) => self.send_off(to),
+                Some(to @ (Port::World(_) | Port::Home)) => self.send_off(to),
                 Some(to) if self.takes_riders() => self.send_aboard(to),
                 Some(to) => self.travel(to),
                 None => {}
             }
         }
-        if time >= FLIGHT && self.takes_riders() {
+        if time >= FLIGHT && (self.takes_riders() || self.is_calling()) {
             self.keep_safe(LANDS);
             if self.laps() {
                 self.finish_lap();
@@ -332,8 +336,8 @@ impl GameWorld {
             Port::Land(to) => self.discover(to, player),
             Port::Cradle => self.discover_cradle(player),
             Port::Star(name) => self.discover_star(name, player),
-            // К соседям улетает не мир, а котики.
-            Port::World(_) => unreachable!("соседний мир у другого сервера"),
+            // К соседям и домой улетает не мир, а котики.
+            Port::World(_) | Port::Home => unreachable!("соседний мир у другого сервера"),
         });
         if is_known {
             next.night.keep_pace(&self.night);
@@ -464,8 +468,12 @@ impl GameWorld {
             count: self.voyage.count,
             look: voyage.look,
             events: take(&mut voyage.events),
+            // Кабина та же, и гостинец в ней тоже.
+            has_treat: voyage.has_treat,
+            guest_of: voyage.guest_of,
             ..Voyage::new(self.land.biome)
         };
+        self.sisters = take(&mut old.sisters);
         self.voyage.siege.wait = voyage.siege.wait;
         // Звезда и новый мир — не края Мурры, и новых краёв за них не открывают.
         if !self.is_beyond() && !self.voyage.visited.contains(&self.land.biome) {

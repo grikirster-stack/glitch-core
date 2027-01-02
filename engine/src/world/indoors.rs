@@ -20,7 +20,7 @@ use crate::{
     terrain::Biome,
     worldgen::{house::House, Cell},
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{string::String, vec::Vec};
 
 /// До двери домика и до дверцы котолёта E достаёт с такого расстояния, а сам проём — вот такой.
 const DOOR_REACH: f64 = 20.0;
@@ -447,10 +447,6 @@ impl GameWorld {
         let Some(next) = self.turn_course(1) else {
             return String::new();
         };
-        if self.sisters.len() < 2 {
-            let name = self.port_name(next);
-            return format!("Курс — мир «{name}». Других рейсов отсюда нет.");
-        }
         let answer = self.set_course(next);
         answer.words(self)
     }
