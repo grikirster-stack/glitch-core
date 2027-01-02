@@ -202,6 +202,16 @@ impl Sky {
         self.round.sort_by_key(|dot| dot.1);
     }
 
+    /// Чьи это слова горят в небе: подписи у картинок гостей. `letters` — точки букв и ширина надписи. Зовём раз на кадр, после
+    /// [`Sky::grow`].
+    pub fn sign(&mut self, world: &GameWorld, letters: impl Fn(&str) -> (Vec<(i32, i32)>, i32)) {
+        let names = word::names(world, self.size, self.hour.phase, letters);
+        if !names.is_empty() {
+            self.round.extend(names);
+            self.round.sort_by_key(|dot| dot.1);
+        }
+    }
+
     pub fn hour(&self) -> &Hour {
         &self.hour
     }

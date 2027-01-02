@@ -5,7 +5,10 @@
 //! Один раз в день каждому и только тому, кто уже знает, [как сосед отозвался](super::recall).
 
 use super::recall::{Part, Saying};
-use crate::{state::State, world::chronicle::Span};
+use crate::{
+    state::State,
+    world::chronicle::{star, Span},
+};
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
 
 /// Столько имён он называет разом.
@@ -41,6 +44,9 @@ pub enum Memory {
     /// Новый гость постучал, и мир запомнил его имя.
     Knocked,
     YourKnock,
+    /// Над миром горело слово, с которым пришёл гость.
+    Word,
+    YourWord,
 }
 
 /// Давно ли это было.
@@ -76,7 +82,7 @@ impl When {
 
 impl Memory {
     /// Все истории. Рекорд тут для примера.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 24] = [
         Self::Hello,
         Self::Sit,
         Self::Guests,
@@ -99,6 +105,8 @@ impl Memory {
         Self::Bones,
         Self::Knocked,
         Self::YourKnock,
+        Self::Word,
+        Self::YourWord,
     ];
 
     /// Слова с местом для вставок. Рода гостя они не называют: какой он, сосед не знает.
@@ -128,6 +136,8 @@ impl Memory {
             Self::Bones => "{when} под землёй нашли скелет мурозавра. Острый глаз — {nick}!",
             Self::Knocked => "{when} мир запел для нового друга. Теперь в его песне есть {nick}!",
             Self::YourKnock => "{when} мир запомнил твоё имя. Послушай: оно в его песне!",
+            Self::Word => "{when} над нами горело слово «{thing}». Его принёс котик {nick}!",
+            Self::YourWord => "{when} над нами горело твоё слово «{thing}». Красота!",
         }
     }
 
@@ -155,6 +165,8 @@ impl Memory {
                 | Self::YourSpeed(_)
                 | Self::Knocked
                 | Self::YourKnock
+                | Self::Word
+                | Self::YourWord
         )
     }
 }
@@ -187,21 +199,26 @@ fn recalled(
         "muro" if is_known => Memory::Bones,
         "knock" if is_me => Memory::YourKnock,
         "knock" if is_known => Memory::Knocked,
+        "word" if is_me => Memory::YourWord,
+        "word" if is_known => Memory::Word,
         _ => return None,
     };
     let (who, what) = match memory {
-        Memory::BuiltLeft | Memory::BuiltRight => ("", who),
-        _ => (who, what),
+        Memory::BuiltLeft | Memory::BuiltRight => ("", who.to_owned()),
+        Memory::Word | Memory::YourWord => (who, star(what)?),
+        _ => (who, what.to_owned()),
     };
-    Some((memory, who.to_owned(), what.to_owned()))
+    Some((memory, who.to_owned(), what))
 }
 
 /// Что он помнит к смене `today` и расскажет котикам с этими никами: строчка о котиках и строчка обо всём остальном. Один
-/// слушатель — ему говорят «твои блоки», а нескольких называют по имени: иначе не понять, чьи. Пусто — рассказать нечего.
+/// слушатель — ему говорят «твои блоки», а нескольких называют по имени: иначе не понять, чьи. О словах `praised` он сегодня
+/// уже говорил. Пусто — рассказать нечего.
 pub(super) fn memories<'a>(
     past: impl Iterator<Item = &'a Span>,
     today: i64,
     listeners: &[&str],
+    praised: &[&str],
     beside: impl Fn(&str) -> Option<Memory>,
 ) -> Vec<Saying> {
     let me = match listeners {
@@ -233,7 +250,10 @@ pub(super) fn memories<'a>(
             keep(Memory::Guests, guests.join(", "), String::new());
         }
         for event in &span.events {
-            let words = [&event.kind, &event.who, &event.what].map(String::as_str);
+            let words @ [kind, who, _] = [&event.kind, &event.who, &event.what].map(String::as_str);
+            if kind == "word" && praised.contains(&who) {
+                continue;
+            }
             if let Some((memory, nick, thing)) = recalled(words, event.count, me, &beside) {
                 keep(memory, nick, thing);
             }

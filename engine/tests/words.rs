@@ -10,7 +10,7 @@ use mur_glitch_core::{
     terrain::{Biome, Lands},
     world::{
         save::{decode, encode},
-        GameWorld, Guest, Moment, Player, Purse, Sower, STEP,
+        GameWorld, Guest, Moment, Player, Purse, SkyWord, Sower, STEP,
     },
 };
 
@@ -21,6 +21,7 @@ const PLAYER: Player = Player {
 };
 const MURA: i64 = 77;
 const PUSHOK: i64 = 78;
+const KLYOPA: i64 = 79;
 const NOON: f64 = 0.3;
 const DUSK: f64 = mur_glitch_core::catalog::balance::DUSK_START + 0.005;
 /// За столько секунд одно слово успевает сложиться.
@@ -102,18 +103,45 @@ impl Town {
         }
     }
 
-    fn sky(&mut self, uid: i64) -> Vec<(Name, f64)> {
+    fn lit(&mut self, uid: i64) -> Vec<SkyWord> {
         self.world.pass_turn(self.world.seat_of(uid).unwrap());
         let words = self.world.sky_words();
         self.world.share_turn();
         words
     }
 
+    fn sky(&mut self, uid: i64) -> Vec<(Name, f64)> {
+        let words = self.lit(uid).into_iter();
+        words.map(|lit| (lit.word, lit.drawn)).collect()
+    }
+
+    /// Те же картинки с подписями.
+    fn signed(&mut self, uid: i64) -> Vec<(Name, String)> {
+        let words = self.lit(uid).into_iter();
+        words.map(|lit| (lit.word, lit.nick)).collect()
+    }
+
+    /// Мир сохранили и открыли снова, как после обновления сервера.
+    fn restart(&mut self) {
+        let file = encode(&self.world.save());
+        self.world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+        self.world.open_to_guests(Mode::Text);
+    }
+
+    /// Следующая смена: рассвело, и настал вечер.
+    fn next_evening(&mut self) {
+        (self.world.clock.day, self.world.clock.time) = (self.world.clock.day + 1, NOON);
+        self.live(0.2);
+        self.evening();
+    }
+
     /// Что услышал этот котик из того, что сказано о словах в небе.
     fn told(&self, uid: i64) -> Vec<&str> {
-        let about = self.said.iter().filter(|(whom, line)| {
-            *whom == uid && (line.contains("Твоё слово") || line.contains("В небе слово котика"))
-        });
+        let parts = ["Твоё слово", "В небе слово котика", "Слова в небе"];
+        let about = self
+            .said
+            .iter()
+            .filter(|(whom, line)| *whom == uid && parts.iter().any(|part| line.starts_with(part)));
         about.map(|(_, line)| line.as_str()).collect()
     }
 }
@@ -185,9 +213,7 @@ fn the_world_remembers_which_word_has_already_arrived() {
     town.world.share_turn();
 
     town.world.part(MURA);
-    let file = encode(&town.world.save());
-    town.world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
-    town.world.open_to_guests(Mode::Text);
+    town.restart();
     for (word, lines) in [(old, 0), (new, 1)] {
         town.world.join(guest(MURA, "Мура", Some(word)));
         assert_eq!(arrived(&mut town), word == old);
@@ -209,14 +235,14 @@ fn a_late_guest_sees_the_same_sky() {
     town.live(2.);
     // У Пушка такое же слово: в небе оно одно. А у кого слова нет, тот видит чужие.
     town.world.join(guest(PUSHOK, "Пушок", Some(same)));
-    town.world.join(guest(79, "Клёпа", None));
+    town.world.join(guest(KLYOPA, "Клёпа", None));
     let mut twin = GameWorld::from_snapshot(&town.world.snapshot()).expect("снимок читается");
     for _ in 0..(20. / STEP) as usize {
         town.world.play_turn(&[]);
         twin.play_turn(&[]);
     }
     assert_eq!(town.world.digest(), twin.digest());
-    for uid in [MURA, PUSHOK, 79] {
+    for uid in [MURA, PUSHOK, KLYOPA] {
         assert_eq!(town.sky(uid), [(same, 1.)], "{uid}");
     }
 }
@@ -269,4 +295,122 @@ fn a_friend_brings_his_word_home_and_the_host_does_not() {
     );
     assert!(town.told(PUSHOK)[0].starts_with("Твоё слово «Ля-ля-ля»"));
     assert_eq!(town.told(0).len(), 1);
+}
+
+/// Гости ушли, а слова остались: следующим вечером они горят с подписями, и тот, кто пришёл один, видит, кто тут бывал.
+#[test]
+fn the_sky_remembers_the_guests_who_have_left() {
+    let (lantern, snow) = (word([0, 1, 3]), word([6, 6, 6]));
+    let mut town = Town::new();
+    town.world.join(guest(MURA, "Мура", Some(lantern)));
+    town.world.join(guest(PUSHOK, "Пушок", Some(snow)));
+    town.evening();
+    town.live(2. * DRAWN);
+    let signed = |word: Name, nick: &str| (word, nick.to_owned());
+    assert_eq!(
+        town.signed(MURA),
+        [signed(lantern, ""), signed(snow, "Пушок")],
+        "своё слово котик узнаёт и без подписи"
+    );
+    let pages = town.world.chronicle.pages("", false);
+    let lines: Vec<String> = pages.flat_map(|(_, lines)| lines).collect();
+    let noted = "В небе загорелось слово «Лу-на-ра» — Мура";
+    assert!(lines.iter().any(|line| line == noted), "{lines:?}");
+    town.world.part(MURA);
+    town.world.part(PUSHOK);
+    town.restart();
+
+    town.world.join(guest(KLYOPA, "Клёпа", None));
+    town.next_evening();
+    let first = town.sky(KLYOPA);
+    assert!(first.len() == 1 && first[0].0 == snow && first[0].1 < 0.1);
+    town.notes.clear();
+    town.live(DRAWN);
+    let told = ["Слова в небе оставили гости: Пушок, Мура!"];
+    assert_eq!(town.told(KLYOPA), told);
+    town.live(DRAWN);
+    let both = [signed(snow, "Пушок"), signed(lantern, "Мура")];
+    assert_eq!(town.signed(KLYOPA), both);
+    assert!(town.sky(KLYOPA).iter().all(|&(_, drawn)| drawn == 1.));
+    assert!(
+        town.notes.is_empty(),
+        "они загораются тихо: {:?}",
+        town.notes
+    );
+
+    // Завтра горят опять, а слов уже не нужно.
+    town.next_evening();
+    town.live(2. * DRAWN);
+    assert_eq!(town.signed(KLYOPA), both);
+    assert!(town.told(KLYOPA).is_empty());
+
+    // Мура вернулась: её слово снова первое, а слово Пушка осталось на месте.
+    town.world.join(guest(MURA, "Мура", Some(lantern)));
+    town.live(DRAWN);
+    let own = [signed(lantern, ""), signed(snow, "Пушок")];
+    assert_eq!(town.signed(MURA), own);
+    assert_eq!(
+        town.signed(KLYOPA),
+        [signed(lantern, "Мура"), signed(snow, "Пушок")]
+    );
+}
+
+/// Мир помнит восьмерых последних, а в небе помещаются пятеро. Кто вернулся с новым словом, тот с ним и остаётся.
+#[test]
+fn the_sky_keeps_the_last_guests_and_their_last_words() {
+    let mut town = Town::new();
+    let of = |i: u8| word([i % 7, i / 7, 5]);
+    for i in 0..10 {
+        let long = format!("Очень-длинный-ник-{i}");
+        let nick = if i == 9 { long } else { format!("Кот{i}") };
+        town.world
+            .join(guest(100 + i64::from(i), &nick, Some(of(i))));
+        if i == 0 {
+            town.evening();
+        }
+        town.live(DRAWN);
+        town.world.part(100 + i64::from(i));
+    }
+    let newer = word([6, 6, 6]);
+    town.world.join(guest(105, "Кот5", Some(newer)));
+    town.live(DRAWN);
+    town.world.part(105);
+    let saved = town.world.save();
+    let kept = saved.get("game").unwrap().list("sky_words").len();
+    assert_eq!(kept, 8);
+    town.restart();
+
+    town.world.join(guest(KLYOPA, "Клёпа", None));
+    town.next_evening();
+    town.live(20.);
+    let signed = town.signed(KLYOPA);
+    let nicks: Vec<&str> = signed.iter().map(|(_, nick)| nick.as_str()).collect();
+    assert_eq!(nicks, ["Кот5", "Очень-длинный-ни", "Кот8", "Кот7", "Кот6"]);
+    assert_eq!((signed[0].0, signed[1].0), (newer, of(9)));
+}
+
+/// Друг побывал в гостях — и его слово горит над домом, даже когда хозяин играет один. Говорить об этом незачем: он и сам помнит.
+#[test]
+fn a_friends_word_stays_over_the_house() {
+    let friend = word([5, 5, 5]);
+    let mut town = Town::new();
+    town.world = GameWorld::new(4242, Biome::Meadow, PLAYER);
+    town.world.open_to_friends(Mode::Text);
+    town.world.join(guest(PUSHOK, "Пушок", Some(friend)));
+    town.evening();
+    town.live(DRAWN + 8.);
+    town.world.part(PUSHOK);
+    town.world.close_to_friends();
+
+    town.next_evening();
+    town.live(DRAWN);
+    assert_eq!(town.signed(0), [(friend, "Пушок".to_owned())]);
+    assert!(town.told(0).is_empty());
+    // И в файле мира, и после того, как он снова открылся.
+    let file = encode(&town.world.save());
+    town.world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    town.world.clock.time = NOON;
+    town.evening();
+    town.live(DRAWN);
+    assert_eq!(town.sky(0), [(friend, 1.)]);
 }

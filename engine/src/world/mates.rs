@@ -117,6 +117,7 @@ macro_rules! own {
             aerial: _,
             lodge: _,
             afar: _,
+            skybook: _,
             pal: _,
             cradle: _,
             visits: _,

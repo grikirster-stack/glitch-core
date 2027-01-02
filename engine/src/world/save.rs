@@ -243,6 +243,7 @@ impl GameWorld {
         self.aerial.save(&mut file);
         self.lodge.save(&mut file);
         self.afar.save(&mut file);
+        self.skybook.save(&mut file);
         self.save_pal(&mut file);
         self.save_cradle(&mut file);
         let song = &self.echo.song;

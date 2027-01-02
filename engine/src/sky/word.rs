@@ -1,6 +1,6 @@
 //! Картинки Луминары в небе (docs/adr/0039-answer-me.md, глава 3): огоньки складываются в них по одному, и до рассвета они горят
 //! над всем краем. Картинка здешнего хора — левее сказки, которую рисуют [звёзды](super::round), а рядом — слова, которые
-//! принесли с собой гости.
+//! принесли с собой гости, и у каждого подписано, чьё оно. Буквы для подписи даёт клиент: своих у ядра нет.
 
 use super::{
     round::{Dot, Sketch},
@@ -13,7 +13,7 @@ use crate::{
         tone,
     },
     math::{floor, sin},
-    world::{GameWorld, WORD_PLACES},
+    world::{GameWorld, SkyWord, WORD_PLACES},
 };
 use alloc::vec::Vec;
 
@@ -36,24 +36,73 @@ const BREATH: f32 = 0.12;
 /// Звёздочка вспыхивает, пока картинка складывается дальше ещё на такую долю, а потом горит ровно, вот так.
 const FLARE: f32 = 0.22;
 const STEADY: f32 = 0.2;
+/// Подпись на столько точек дальше картинки, столько точек ростом, проступает под самый конец и видна вот так.
+const ASIDE: i32 = 6;
+const TALL: i32 = 7;
+const SIGNED: f32 = 0.7;
+const NAME: f32 = 0.8;
+
+/// Насколько картинки видны в этот час. Сложили её в сумерках — видно и на светлом ещё небе.
+fn darkness([_, dusk, night]: Phase) -> f32 {
+    (night + 0.9 * dusk).max(0.6)
+}
+
+/// Где висит картинка под этим номером и сколько точек в её шаге.
+fn place(i: usize, size: (i32, i32)) -> ((f32, f32), f32) {
+    let pitch = if i == 0 { PITCH } else { SMALL };
+    let (across, down) = PLACES[i];
+    let middle = (across * size.0 as f32, down * size.1 as f32);
+    (middle, pitch * size.1 as f32)
+}
 
 /// Точки картинок в кадре такого размера. Днём и пока ни о чём не пели, их нет.
 pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot> {
-    let [_, dusk, night] = phase;
-    // Сложили её в сумерках — видно и на светлом ещё небе.
-    let dark = (night + 0.9 * dusk).max(0.6);
+    let dark = darkness(phase);
     let mut sketch = Sketch::new(size);
-    for (i, ((word, drawn), middle)) in world.sky_words().into_iter().zip(PLACES).enumerate() {
-        let pitch = if i == 0 { PITCH } else { SMALL };
+    for (i, SkyWord { word, drawn, .. }) in world.sky_words().into_iter().enumerate() {
         let time = world.clock.seconds + 2.7 * i as f64;
         draw(
             &mut sketch,
             word,
             drawn as f32,
-            (middle, pitch),
+            place(i, size),
             (dark, time),
-            size,
         );
+    }
+    sketch.dots
+}
+
+/// Подписи у чужих картинок. `letters` — точки букв от левого верхнего угла и ширина надписи.
+pub(super) fn names(
+    world: &GameWorld,
+    size: (i32, i32),
+    phase: Phase,
+    letters: impl Fn(&str) -> (Vec<(i32, i32)>, i32),
+) -> Vec<Dot> {
+    let dark = darkness(phase);
+    let mut sketch = Sketch::new(size);
+    for (i, SkyWord { word, drawn, nick }) in world.sky_words().into_iter().enumerate() {
+        let share = (drawn as f32 - SIGNED) / (1. - SIGNED);
+        if nick.is_empty() || share <= 0. {
+            continue;
+        }
+        let ((middle, down), pitch) = place(i, size);
+        let stars = picture(word.keepsake()).stars.iter();
+        let rows = stars.map(|star| floor((down + pitch * f32::from(star.1)).into()));
+        // Снизу подпись закрыли бы холмы и деревья. А над первой картинкой — карточка «Сейчас»: её подпись всё-таки под ней.
+        let top = if i == 0 {
+            rows.max().map(|low| low + ASIDE)
+        } else {
+            rows.min().map(|high| high - ASIDE - TALL)
+        };
+        let top = top.unwrap_or(down as i32);
+        let (dots, wide) = letters(&nick);
+        // Длинное имя у самого края кадра сдвигается, чтобы прочесть его целиком.
+        let left = (middle as i32 - wide / 2).min(size.0 - wide - 2).max(2);
+        let color = tone(word.notes()[SYLLABLES - 1]).lightened(0.35);
+        for (x, y) in dots {
+            sketch.dot(left + x, top + y, color, NAME * dark * share);
+        }
     }
     sketch.dots
 }
@@ -65,16 +114,12 @@ fn draw(
     drawn: f32,
     (middle, pitch): ((f32, f32), f32),
     (dark, time): (f32, f64),
-    size: (i32, i32),
 ) {
     let color = tone(word.notes()[SYLLABLES - 1]);
     let picture = picture(word.keepsake());
     let place = |(right, down): Point| {
-        let step = pitch * size.1 as f32;
-        let at = |share: f32, side: i32, away: i8| {
-            floor((share * side as f32 + step * f32::from(away)).into())
-        };
-        (at(middle.0, size.0, right), at(middle.1, size.1, down))
+        let at = |middle: f32, away: i8| floor((middle + pitch * f32::from(away)).into());
+        (at(middle.0, right), at(middle.1, down))
     };
     let edges = picture.threads.iter().flat_map(|thread| thread.windows(2));
     let count = edges.clone().count() as f32;

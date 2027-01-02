@@ -35,14 +35,22 @@ pub(crate) fn write_in(
 ) {
     #[cfg(test)]
     Label::note(text, None);
-    for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
-        for (row, bits) in glyph(ch).into_iter().enumerate() {
-            for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
-                let (x, y) = (left + i as i32 * PITCH + column, y + row as i32);
-                sketch.rect(Rect::new(x as f32, y as f32, 1., 1.), color);
-            }
-        }
+    for (right, down) in dots(lang, text) {
+        let (x, y) = (left + right, y + down);
+        sketch.rect(Rect::new(x as f32, y as f32, 1., 1.), color);
     }
+}
+
+/// Точки надписи для того, кто рисует её сам: от угла первой буквы, размером 1.
+pub(crate) fn dots(lang: Lang, text: &str) -> impl Iterator<Item = (i32, i32)> + '_ {
+    let letters = text.chars().flat_map(move |ch| lang.upper(ch));
+    letters.enumerate().flat_map(|(i, ch)| {
+        let rows = glyph(ch).into_iter().enumerate();
+        rows.flat_map(move |(row, bits)| {
+            let columns = (0..5).filter(move |column| bits >> (4 - column) & 1 == 1);
+            columns.map(move |column| (i as i32 * PITCH + column, row as i32))
+        })
+    })
 }
 
 /// Столько букв влезает в строку кадра между кнопками.
