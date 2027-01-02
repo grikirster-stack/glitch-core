@@ -5,7 +5,7 @@
 use super::{
     round::{Dot, Sketch, THREAD},
     word::{put_label, Letters},
-    Label, Phase,
+    Label, Phase, View,
 };
 use crate::{
     catalog::Rgba,
@@ -17,7 +17,7 @@ use alloc::vec::Vec;
 
 /// Созвездие — уголками вверх и вниз: края его и две высоты в долях кадра. Так имена соседних звёзд не сталкиваются ни между
 /// собой, ни с карточкой «Сейчас», ни с [картинками слов](super::word) под ними.
-const SIDES: (f32, f32) = (0.37, 0.62);
+const SIDES: (f32, f32) = (0.385, 0.615);
 const ROWS: [f32; 2] = [0.25, 0.18];
 /// Насколько видно звезду, которая ещё ждёт привета, горящую и нитку между ними.
 const DIM: f32 = 0.35;
@@ -56,7 +56,7 @@ fn ink(star: &WorldStar, [day, ..]: Phase, light: f64) -> Rgba {
     }
 }
 
-pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot> {
+pub(super) fn dots(world: &GameWorld, View { size, phase, .. }: View) -> Vec<Dot> {
     let stars = world.world_stars();
     let mut sketch = Sketch::new(size);
     let at = |star: &WorldStar| place(star.seat, stars.len(), size);
@@ -87,8 +87,7 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
 /// Имена звёзд: над верхними — сверху, под нижними — снизу.
 pub(super) fn names(
     world: &GameWorld,
-    size: (i32, i32),
-    phase: Phase,
+    View { size, phase, .. }: View,
     letters: &Letters,
 ) -> Vec<Dot> {
     let stars = world.world_stars();
@@ -112,4 +111,11 @@ pub(super) fn names(
         }
     }
     sketch.dots
+}
+
+/// Какой кусок кадра занимает созвездие с именами длиной до тринадцати букв: «Резиновый лес».
+#[cfg(test)]
+pub(super) fn area(size: (i32, i32)) -> [i32; 4] {
+    let ((left, low), (right, high)) = (place(0, 4, size), place(3, 4, size));
+    [left - 39, high - 13, right + 39, low + 13]
 }

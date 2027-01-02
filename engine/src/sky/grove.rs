@@ -15,9 +15,12 @@ use crate::{
 };
 use alloc::vec::Vec;
 
-/// Половина неба: доли его ширины.
+/// Середина левой половины неба, доля его ширины. Справа — то же в зеркале.
 const LEFT: f32 = 0.28;
-const RIGHT: f32 = 0.72;
+/// Своя роща видна и в гостях, но оттуда до неё далеко: она вот во сколько раз меньше и стоит у самого края, чтобы над чужим
+/// миром хватило места его созвездиям.
+const FAR: f32 = 0.62;
+const EDGE: f32 = 0.115;
 /// Свет, который заливает поющий островок, и огонёк в его глазках.
 const SHINE: Rgba = Rgba::rgb(1., 0.97, 0.83);
 const SPARK: Rgba = Rgba::rgb(1., 0.96, 0.65);
@@ -25,12 +28,20 @@ const SPARK: Rgba = Rgba::rgb(1., 0.96, 0.65);
 const RISE: f32 = 16.;
 const ASIDE: i32 = 6;
 
+/// Где на небе роща: [картинки слов](super::word) встают туда, где её нет.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Stand {
+    pub is_right: bool,
+    /// Это своя роща гостя: она стоит у самого края.
+    pub is_far: bool,
+}
+
 pub struct Grove {
     /// Имена, с которыми она нарисована.
     color: u8,
     words: Vec<Word>,
     picture: Panorama,
-    is_right: bool,
+    pub(super) stand: Stand,
     /// Чей островок отзывается и насколько громко.
     echo: (Shape, f32),
     /// Макушки мест и их голоса: оттуда взлетают нотки.
@@ -48,7 +59,9 @@ impl Grove {
         sung: &[Lit],
         old: Option<Self>,
     ) -> Option<Self> {
-        let song = world.far_grove().or(own.filter(|own| own.color != 0));
+        let here = world.far_grove();
+        let is_far = here.is_none();
+        let song = here.or(own.filter(|own| own.color != 0));
         let song = song.filter(|_| !world.is_cradle())?;
         // Живой голос у озера громче музыки.
         let live = world.singer.echo();
@@ -58,7 +71,8 @@ impl Grove {
         let names = || song.words.iter().chain(&song.late);
         let old = old.filter(|old| old.color == song.color && old.words.iter().eq(names()));
         let mut grove = old.or_else(|| Self::paint(song))?;
-        (grove.is_right, grove.echo) = (is_right, (voice, pulse as f32));
+        grove.stand = Stand { is_right, is_far };
+        grove.echo = (voice, pulse as f32);
         grove.notes.clear();
         grove.notes.extend(sung);
         Some(grove)
@@ -75,20 +89,17 @@ impl Grove {
             words: names.cloned().collect(),
             tops: places.filter_map(top).collect(),
             picture,
-            is_right: false,
+            stand: Stand {
+                is_right: false,
+                is_far: false,
+            },
             echo: (Shape::Grove, 0.),
             notes: Vec::new(),
         })
     }
 
-    /// Рисует рощу в верхних `rows` рядах кадра такого размера. `horizon` — его ряд, где кончается небо.
-    pub(super) fn draw(
-        &self,
-        pixels: &mut [u32],
-        rows: i32,
-        (width, height): (i32, i32),
-        horizon: i32,
-    ) {
+    /// Во сколько раз рисунок крупнее обычного и где его середина. `horizon` — ряд кадра, где кончается небо.
+    fn place(&self, (width, height): (i32, i32), horizon: i32) -> (f32, [i32; 2]) {
         let (wide, tall) = (self.picture.image.width, self.picture.image.height);
         let (view, anchor) = (width as f32, height as f32 * 0.5);
         // При крупном зуме остаётся место между карточкой «Сейчас» и котиком.
@@ -101,8 +112,24 @@ impl Grove {
         } else {
             (1., 0.)
         };
-        let half = if self.is_right { RIGHT } else { LEFT };
+        let Stand { is_right, is_far } = self.stand;
+        let scale = if is_far { scale * FAR } else { scale };
+        let left = if is_far { EDGE } else { LEFT };
+        let half = if is_right { 1. - left } else { left };
         let center = [view * half, middle - lift * scale].map(|at| floor(at.into()));
+        (scale, center)
+    }
+
+    /// Рисует рощу в верхних `rows` рядах кадра такого размера. `horizon` — его ряд, где кончается небо.
+    pub(super) fn draw(
+        &self,
+        pixels: &mut [u32],
+        rows: i32,
+        (width, height): (i32, i32),
+        horizon: i32,
+    ) {
+        let (wide, tall) = (self.picture.image.width, self.picture.image.height);
+        let (scale, center) = self.place((width, height), horizon);
         let reach = |size: i32| (size as f32 * 0.5 * scale) as i32 + 1;
         let span = |at: i32, size: i32, end: i32| {
             (at - reach(size)).max(0)..(at + reach(size) + 1).min(end)
@@ -151,5 +178,42 @@ impl Grove {
         }
         let lit = ink.lerp(SHINE, (0.48 * pulse).into());
         Some((lit, alpha * (0.86 + 0.14 * pulse)))
+    }
+}
+
+#[cfg(test)]
+impl Grove {
+    /// Большая роща: имена есть у всех мест, что стоят у озера.
+    pub(super) fn whole(stand: Stand) -> Self {
+        use crate::echo::song::SCALE;
+        let mut song = Song::default();
+        (song.color, song.beats) = (SCALE[0], 2);
+        let word = |(i, &shape): (usize, &Shape)| Word {
+            shape,
+            color: SCALE[i],
+            notes: [SCALE[i]; 3].into(),
+        };
+        song.words = Shape::ALL
+            .iter()
+            .enumerate()
+            .take(7)
+            .skip(1)
+            .map(word)
+            .collect();
+        Self {
+            stand,
+            ..Self::paint(&song).unwrap()
+        }
+    }
+
+    /// Какой кусок кадра она занимает: левый верхний и правый нижний углы.
+    pub(super) fn area(&self, size: (i32, i32), horizon: i32) -> [i32; 4] {
+        let (scale, [x, y]) = self.place(size, horizon);
+        let half = |side: i32| (side as f32 * 0.5 * scale) as i32;
+        let (wide, tall) = (
+            half(self.picture.image.width),
+            half(self.picture.image.height),
+        );
+        [x - wide, y - tall, x + wide, y + tall]
     }
 }

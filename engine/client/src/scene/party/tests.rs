@@ -202,6 +202,11 @@ impl Served {
         let mut world = GameWorld::new(31337, Biome::Meadow, warden);
         world.take_purse(Purse::default(), 7);
         world.open_to_guests(Mode::Text);
+        Self::in_world(name, world, &["Мура", "Пушок"], |_| ())
+    }
+
+    /// То же, а мир такой, и котиков перед дорогой собрали: `pack` кладёт им в профиль, что с собой.
+    fn in_world(name: &str, world: GameWorld, nicks: &[&str], pack: impl Fn(&mut Player)) -> Self {
         let ether = Ether::new(Air {
             delay: 1,
             jitter: 1,
@@ -215,8 +220,9 @@ impl Served {
             host,
             cats: Vec::new(),
         };
-        for (wire, nick) in [(2, "Мура"), (3, "Пушок")] {
+        for (wire, nick) in (2..).zip(nicks) {
             let mut cat = Player::new(&format!("{name}-{wire}"), nick);
+            pack(&mut cat);
             cat.app
                 .knock_over(served.ether.wire(wire), Ether::address(1));
             served.cats.push(cat);

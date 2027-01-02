@@ -1,6 +1,6 @@
 //! Слово, которое дома повторил хор, котик приносит с собой в гости (engine/src/world/word.rs).
 use super::{hop::found, *};
-use crate::{scene::Trip, screen::Device, tr::Lang, worlds};
+use crate::{screen::Screen, tr::Lang, worlds};
 use mur_glitch_core::{
     afar::Name,
     catalog::balance::DUSK_START,
@@ -9,7 +9,7 @@ use mur_glitch_core::{
         lumin::words,
         song::{Shape, Song, SCALE},
     },
-    world::{Guest, KeeperPart, Moment, SkyWord, STEP},
+    world::{Guest, KeeperPart, SkyWord, STEP},
 };
 
 const FOREST: &str = include_str!("../../../../../../worlds/rubber_forest.json");
@@ -118,49 +118,65 @@ fn a_word_from_afar_speaks_every_language() {
 fn word_frames() {
     let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
     std::fs::create_dir_all(&folder).unwrap();
-    let words = [[0, 1, 3], [5, 2, 6], [3, 3, 0], [4, 6, 2], [1, 1, 1]];
-    let nicks = ["Мура", "Пушок", "Рыжик", "Дымка", "Клёпа"];
-    for (title, text, device) in [
-        ("forest", FOREST, Device::Keys),
-        ("murgrad", MURGRAD, Device::Touch),
-        ("space", SPACE, Device::Keys),
+    let own = word([0, 1, 3]);
+    let guests = [
+        ("Пушок", [5, 2, 6]),
+        ("Рыжик", [3, 3, 0]),
+        ("Дымка", [4, 6, 2]),
+        ("Клёпа", [1, 1, 1]),
+    ];
+    for (title, text, size) in [
+        ("forest", FOREST, (1280, 720)),
+        ("murgrad", MURGRAD, (1600, 720)),
+        ("space", SPACE, (1280, 720)),
     ] {
-        let mut trip = Trip::new(&format!("word-frames-{title}"), device);
+        // Вчера здесь пели четверо и ушли: сегодня их слова загорятся сами.
         let mut world = found(text, title);
         world.open_to_guests(Mode::Text);
-        for (i, (steps, nick)) in words.into_iter().zip(nicks).enumerate() {
-            let mut sower = worlds::sower(&trip.app.profile);
+        let sower = Player::new("word-frames-sower", "Пушок");
+        for (uid, (nick, steps)) in (71..).zip(guests) {
+            let mut sower = worlds::sower(&sower.app.profile);
             sower.nick = nick.into();
             world.join(Guest {
-                uid: 70 + i as i64,
+                uid,
                 sower,
                 word: Name::new(steps),
                 ..world.guest()
             });
         }
-        // Вечер прошёл, и двое ушли: назавтра их слова загорятся сами, последними.
         world.clock.time = DUSK_START + 0.004;
         for _ in 0..(40. / STEP) as usize {
             world.play_turn(&[]);
         }
-        for left in [73, 74] {
-            world.part(left);
+        for uid in 71..75 {
+            world.part(uid);
         }
         (world.clock.day, world.clock.time) = (world.clock.day + 1, 0.3);
         world.play_turn(&[]);
-        world.pass_turn(0);
         world.explored.fill(1);
         world.clock.time = DUSK_START + 0.004;
-        trip.app.start_world(world, None);
-        for second in [6, 9, 15, 30, 60] {
-            trip.live(f64::from(second) / 2.);
-            let (wide, tall) = trip.app.frame.size;
+        // У кого есть слово, у того и роща большая: в гостях она видна у края неба.
+        let name = format!("word-frames-{title}");
+        let mut served = Served::in_world(&name, world, &["Мура"], |cat| {
+            cat.app.fit(Screen {
+                size,
+                ..Screen::default()
+            });
+            cat.app.profile.grove = grove(own);
+            cat.app.profile.grove_home = true;
+        });
+        let mut lived = 0;
+        for second in [6, 12, 20, 40] {
+            served.live((second - lived) * 60);
+            lived = second;
+            let app = &mut served.cats[0].app;
+            let (wide, tall) = app.frame.size;
             let mut pixels = vec![0u32; (wide * tall) as usize];
-            trip.app.render(&mut pixels);
+            app.render(&mut pixels);
             let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
-            let file = format!("{title}-{second:02}-{device:?}-{wide}x{tall}.bgra");
+            let file = format!("{title}-{second:02}-{wide}x{tall}.bgra");
             std::fs::write(folder.join(file), bytes).unwrap();
         }
-        assert!(trip.scene().world.moments().contains(&Moment::Word));
+        assert_eq!(served.cats[0].scene().world.sky_words().len(), 5);
     }
 }

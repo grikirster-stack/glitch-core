@@ -4,7 +4,7 @@
 
 use super::{
     round::{Dot, Sketch},
-    Label, Phase,
+    Label, Phase, View,
 };
 use crate::{
     afar::{Name, SYLLABLES},
@@ -18,16 +18,26 @@ use crate::{
 };
 use alloc::vec::Vec;
 
-/// Где картинкам гореть: середина в долях кадра. Первая крупнее остальных и висит сразу под карточкой «Сейчас». Между ними
-/// остаётся место хороводу звёзд.
+/// Где картинкам гореть: середина в долях кадра. Первая крупнее остальных и висит сразу под карточкой «Сейчас», а между ними
+/// помещается подпись. Посередине остаётся место хороводу звёзд.
 const PLACES: [(f32, f32); WORD_PLACES] = [
-    (0.27, 0.345),
-    (0.72, 0.33),
+    (0.268, 0.365),
+    (0.735, 0.33),
     (0.11, 0.4),
     (0.87, 0.4),
     (0.58, 0.42),
 ];
-/// Сколько точек в шаге картинки, если кадр высотой в одну точку.
+/// Слово есть у того, кто дал имена всем местам за озером. Значит, и роща у него на небе большая: в гостях она заслоняет место у
+/// края, и картинка оттуда встаёт сюда, а дома занимает половину неба, и все они — на другой. Справа роща — то же в зеркале.
+const SPARE: (f32, f32) = (0.44, 0.42);
+const BESIDE: [(f32, f32); WORD_PLACES] = [
+    (0.718, 0.365),
+    (0.49, 0.4),
+    (0.9445, 0.38),
+    (0.604, 0.41),
+    (0.832, 0.41),
+];
+/// Сколько точек в шаге картинки, если кадр высотой в одну точку. Кадр планшета выше обычного, но не шире, и меряют по ширине.
 const PITCH: f32 = 2.8 / 360.;
 const SMALL: f32 = 2.1 / 360.;
 /// Насколько видно нитку света и звёздочку, и насколько она дышит.
@@ -37,8 +47,10 @@ const BREATH: f32 = 0.12;
 /// Звёздочка вспыхивает, пока картинка складывается дальше ещё на такую долю, а потом горит ровно, вот так.
 const FLARE: f32 = 0.22;
 const STEADY: f32 = 0.2;
+/// Самая высокая картинка поднимается над своей серединой на столько шагов: по ней и место подписей, чтобы стояли ровно.
+const HIGH: f32 = 14.;
 /// Подпись на столько точек дальше картинки, столько точек ростом, проступает под самый конец и видна вот так.
-const ASIDE: i32 = 6;
+const ASIDE: i32 = 4;
 const TALL: i32 = 7;
 const SIGNED: f32 = 0.7;
 const NAME: f32 = 0.8;
@@ -49,24 +61,31 @@ fn darkness([_, dusk, night]: Phase) -> f32 {
 }
 
 /// Где висит картинка под этим номером и сколько точек в её шаге.
-fn place(i: usize, size: (i32, i32)) -> ((f32, f32), f32) {
+fn place(i: usize, View { size, grove, .. }: View) -> ((f32, f32), f32) {
     let pitch = if i == 0 { PITCH } else { SMALL };
-    let (across, down) = PLACES[i];
+    let (across, down) = match grove {
+        Some(grove) if !grove.is_far => {
+            let (across, down) = BESIDE[i];
+            (if grove.is_right { 1. - across } else { across }, down)
+        }
+        Some(grove) if i == if grove.is_right { 3 } else { 2 } => SPARE,
+        _ => PLACES[i],
+    };
     let middle = (across * size.0 as f32, down * size.1 as f32);
-    (middle, pitch * size.1 as f32)
+    (middle, pitch * size.1.min(size.0 * 9 / 16) as f32)
 }
 
 /// Точки картинок в кадре такого размера. Днём и пока ни о чём не пели, их нет.
-pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot> {
-    let dark = darkness(phase);
-    let mut sketch = Sketch::new(size);
+pub(super) fn dots(world: &GameWorld, view: View) -> Vec<Dot> {
+    let dark = darkness(view.phase);
+    let mut sketch = Sketch::new(view.size);
     for (i, SkyWord { word, drawn, .. }) in world.sky_words().into_iter().enumerate() {
         let time = world.clock.seconds + 2.7 * i as f64;
         draw(
             &mut sketch,
             word,
             drawn as f32,
-            place(i, size),
+            place(i, view),
             (dark, time),
         );
     }
@@ -74,25 +93,18 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
 }
 
 /// Подписи у чужих картинок.
-pub(super) fn names(
-    world: &GameWorld,
-    size: (i32, i32),
-    phase: Phase,
-    letters: &Letters,
-) -> Vec<Dot> {
-    let dark = darkness(phase);
-    let mut sketch = Sketch::new(size);
+pub(super) fn names(world: &GameWorld, view: View, letters: &Letters) -> Vec<Dot> {
+    let dark = darkness(view.phase);
+    let mut sketch = Sketch::new(view.size);
     for (i, SkyWord { word, drawn, nick }) in world.sky_words().into_iter().enumerate() {
         let share = (drawn as f32 - SIGNED) / (1. - SIGNED);
         if nick.is_empty() || share <= 0. {
             continue;
         }
-        let ((middle, down), pitch) = place(i, size);
-        let stars = picture(word.keepsake()).stars.iter();
-        let rows = stars.map(|star| floor((down + pitch * f32::from(star.1)).into()));
-        // Снизу подпись закрыли бы холмы и деревья. А над первой картинкой — карточка «Сейчас»: её подпись всё-таки под ней.
-        let edge = if i == 0 { rows.max() } else { rows.min() };
-        let at = (middle as i32, edge.unwrap_or(down as i32), i != 0);
+        let ((middle, down), pitch) = place(i, view);
+        // Снизу подпись закрыли бы холмы, деревья и то, что стоит во дворе.
+        let high = HIGH * pitch;
+        let at = (middle as i32, floor((down - high).into()), true);
         let color = tone(word.notes()[SYLLABLES - 1]).lightened(0.35);
         put_label(
             &mut sketch,
@@ -158,6 +170,98 @@ fn draw(
             };
             let share = (STAR - BREATH * (1. + breath) * 0.5) * dark;
             sketch.star(place(star), color, share, flare);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::{
+            grove::{Grove, Stand},
+            round, worlds,
+        },
+        *,
+    };
+    use crate::afar::Keepsake;
+    use alloc::{format, string::String, vec};
+
+    /// Левый верхний и правый нижний углы на экране.
+    type Area = [i32; 4];
+
+    fn clash([a, b, c, d]: Area, [left, top, right, bottom]: Area) -> bool {
+        a < right && left < c && b < bottom && top < d
+    }
+
+    /// Где может оказаться картинка под этим номером, какой бы она ни была, и подпись из двенадцати букв.
+    fn area(i: usize, view: View) -> Area {
+        let ((middle, down), pitch) = place(i, view);
+        let dots = Keepsake::ALL
+            .into_iter()
+            .flat_map(|what| picture(what).stars.iter());
+        let (mut wide, mut high, mut low) = (36, 0, 0);
+        for &(x, y) in dots {
+            let away = |step: i8| (pitch * f32::from(step)) as i32;
+            wide = wide.max(away(x).abs());
+            (high, low) = (high.min(away(y)), low.max(away(y)));
+        }
+        let (x, y) = (middle as i32, down as i32);
+        [x - wide, y + high - ASIDE - TALL, x + wide, y + low]
+    }
+
+    /// Что ещё есть на небе: карточки «Сейчас» и карты, роща, хоровод звёзд — дома и созвездие миров — в гостях.
+    fn neighbours(size: (i32, i32), stand: Option<Stand>) -> Vec<(String, Area)> {
+        let mut taken: Vec<(String, Area)> = vec![
+            ("карточка «Сейчас»".into(), [6, 48, 180, 73]),
+            ("карта".into(), [size.0 - 194, 6, size.0 - 8, 57]),
+        ];
+        if let Some(stand) = stand {
+            let grove = Grove::whole(stand);
+            let areas = [0, size.1].map(|horizon| grove.area(size, horizon));
+            taken.extend(areas.map(|area| ("роща".into(), area)));
+        }
+        if stand.is_none_or(|stand| stand.is_far) {
+            taken.push(("созвездие миров".into(), worlds::area(size)));
+        }
+        if stand.is_none_or(|stand| !stand.is_far) {
+            taken.push(("хоровод звёзд".into(), round::area(size)));
+        }
+        taken
+    }
+
+    /// Слово есть только у того, у кого и роща большая. Ни она, ни карточки, ни другие звёзды картинок не заслоняют, и друг друга
+    /// они не заслоняют тоже — дома и в гостях, на мониторе, на телефоне и на планшете.
+    #[test]
+    fn nothing_in_the_sky_hides_a_word() {
+        let at = |is_right, is_far| Some(Stand { is_right, is_far });
+        let stands = [
+            None,
+            at(false, false),
+            at(true, false),
+            at(false, true),
+            at(true, true),
+        ];
+        let sizes = [(640, 360), (800, 360), (640, 400), (640, 480), (1280, 720)];
+        for (size, grove) in sizes
+            .into_iter()
+            .flat_map(|size| stands.map(|stand| (size, stand)))
+        {
+            let view = View {
+                size,
+                phase: [0., 0., 1.],
+                grove,
+            };
+            let mut taken = neighbours(size, grove);
+            for i in 0..WORD_PLACES {
+                let own = area(i, view);
+                for (name, other) in &taken {
+                    assert!(
+                        !clash(own, *other),
+                        "{size:?} {grove:?}: картинка {i} {own:?} и {name} {other:?}"
+                    );
+                }
+                taken.push((format!("картинка {i}"), own));
+            }
         }
     }
 }

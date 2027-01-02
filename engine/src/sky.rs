@@ -35,6 +35,14 @@ pub const FARTHEST: (i32, i32) = (2240, 1280);
 /// Доли дня, сумерек и ночи.
 pub type Phase = [f32; 3];
 
+/// Каким небо видно в этом кадре: что надо знать созвездиям и их подписям.
+#[derive(Clone, Copy)]
+struct View {
+    size: (i32, i32),
+    phase: Phase,
+    grove: Option<grove::Stand>,
+}
+
 /// Что подписано на небе.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Label<'a> {
@@ -207,8 +215,9 @@ impl Sky {
         self.yard = evening.map_or(0., |cradle| (0.8 + 0.2 * sin(cradle.time * 1.1)) as f32);
         self.grove = Grove::of(world, own, sung, self.grove.take());
         self.round = round::dots(world, self.size, self.hour.phase);
+        let view = self.view();
         for more in [word::dots, worlds::dots] {
-            self.round.extend(more(world, self.size, self.hour.phase));
+            self.round.extend(more(world, view));
         }
         self.round.sort_by_key(|dot| dot.1);
     }
@@ -216,13 +225,20 @@ impl Sky {
     /// Чьи это слова горят в небе и как зовут звёзды «Наших миров». `letters` — точки букв и ширина надписи. Зовём раз на кадр,
     /// после [`Sky::grow`].
     pub fn sign(&mut self, world: &GameWorld, letters: impl Fn(Label) -> (Vec<(i32, i32)>, i32)) {
-        let was = self.round.len();
+        let (was, view) = (self.round.len(), self.view());
         for names in [word::names, worlds::names] {
-            self.round
-                .extend(names(world, self.size, self.hour.phase, &letters));
+            self.round.extend(names(world, view, &letters));
         }
         if self.round.len() > was {
             self.round.sort_by_key(|dot| dot.1);
+        }
+    }
+
+    fn view(&self) -> View {
+        View {
+            size: self.size,
+            phase: self.hour.phase,
+            grove: self.grove.as_ref().map(|grove| grove.stand),
         }
     }
 
