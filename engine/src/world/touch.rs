@@ -273,6 +273,11 @@ impl Key {
         held && !self.held && !self.used
     }
 
+    /// Держат ли её сейчас.
+    pub(super) fn is_held(&self) -> bool {
+        self.held
+    }
+
     /// Нажатие уже сработало мимо построек.
     pub(super) fn spend(&mut self) {
         self.used = true;
@@ -985,7 +990,9 @@ impl GameWorld {
             _ if key.used => return None,
             (Deed::Operate(stop), _) => {
                 key.used = true;
-                return fresh.then_some(Reply::Station(stop));
+                // В письме окон у приборов нет: дело делают сразу.
+                let is_open = fresh && !self.do_deed(stop);
+                return is_open.then_some(Reply::Station(stop));
             }
             (Deed::Bell, _) => {
                 key.used = true;

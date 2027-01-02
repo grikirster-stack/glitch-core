@@ -177,9 +177,12 @@ pub use lodge::Lodge;
 pub use mates::Guest;
 pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{
-    look_of, name_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
+    author, look_of, name_of, Alarm, Author, Logbook, Marks as StarMarks, Mission, Role, Stop, Task,
+    Visitor, Warning,
 };
-pub(crate) use mission::{HALL_WIDE, SHAFT_DEPTH};
+pub(crate) use mission::{
+    DRIFT_ROWS, FIRE, HALL_WIDE, HERBS, KETTLE, PARTS, SHAFT_DEPTH, TABLE,
+};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk, Heading, Help, Moment, ScreenNotes, StoryAct, WORKSHOP_DONE};
@@ -839,7 +842,7 @@ impl GameWorld {
         let mut host = None;
         let mut catalog = Catalog::new(biome);
         let plan = match (&story, pack, &pal) {
-            (Some(_), ..) => Plan::Story,
+            (Some(story), ..) => story.plan(),
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
             (None, Some(Pack::Town(town)), _) => {
                 catalog = Catalog::with_pack(biome, &town.shape.blocks, &[]);
@@ -863,7 +866,8 @@ impl GameWorld {
         let mut cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
-            Plan::Flat | Plan::Town(_) | Plan::Star(..) | Plan::Cradle(..) => Place::Surface,
+            Plan::Flat | Plan::Letter => Place::Surface,
+            Plan::Town(_) | Plan::Star(..) | Plan::Cradle(..) => Place::Surface,
         };
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
             World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)

@@ -184,12 +184,13 @@ impl Mission {
 
     /// Чем кончились прежние главы и что сделано в этой.
     fn past(&self) -> impl Iterator<Item = String> + '_ {
-        let before = Chapter::ALL.into_iter().take(self.chapter as usize);
+        let before = Chapter::ALL.into_iter().take(self.chapter.place().unwrap_or(0));
         let before = before.map(|chapter| {
             let book = chapter.book();
             format!("{}\n{}", book.title, book.outro)
         });
-        let load = (self.chapter >= Chapter::Launch).then(|| match self.cargo {
+        let has_load = self.chapter >= Chapter::Launch && self.chapter.letter().is_none();
+        let load = has_load.then(|| match self.cargo {
             Cargo::Bridge => "Третий ящик — складной мост.".into(),
             Cargo::Light => "Третий ящик — фонари.".into(),
         });
@@ -209,7 +210,7 @@ impl Mission {
     pub fn outro(&self) -> String {
         let outro = self.chapter.book().outro;
         let load = match self.cargo {
-            _ if self.chapter < Chapter::Cargo || self.chapter == Chapter::Mine => "",
+            _ if self.chapter < Chapter::Cargo || self.chapter >= Chapter::Mine => "",
             Cargo::Bridge => " Твой третий ящик — складной мост.",
             Cargo::Light => " Твой третий ящик — фонари.",
         };
@@ -241,6 +242,7 @@ impl GameWorld {
             [Defend] => flag(mission.has(Defend) || self.is_fortified()),
             &[station] => {
                 let counted = self.mine_progress(mission, station);
+                let counted = counted.or_else(|| self.letter_progress(mission, station));
                 counted.unwrap_or_else(|| flag(mission.is_done(task)))
             }
             _ => flag(mission.is_done(task)),
@@ -287,6 +289,9 @@ impl GameWorld {
         let here = self.hero.position;
         if mission.chapter == Chapter::Mine {
             return self.mine_arrow(mission, task[0]);
+        }
+        if task == [Crust] {
+            return self.crust_ahead(mission);
         }
         if task == [Home] {
             let home = mission.place(Home)?;
@@ -428,6 +433,7 @@ impl GameWorld {
             }
             (Chapter::Radio, 1) => return self.mirror_hint(mission).map(Into::into),
             (Chapter::Mine, _) => self.mine_hint(mission)?,
+            (letter, _) if letter.letter().is_some() => return self.letter_hint(mission),
             _ => return None,
         };
         Some(words.into())
@@ -561,6 +567,16 @@ impl GameWorld {
             Rubble => Item::STONE,
             Wall => Item::LIGHT_BUD,
             Bell => Item::GARLAND,
+            Tower => Item::PHAROS,
+            Lantern => Item::EMBER,
+            Flash => Item::SIGNAL_LAMP,
+            Glint => Item::LIGHT_BUD,
+            Crust => Item::SNOW,
+            Herbs => Item::FLOWER,
+            Kettle | Sip => Item::CAULDRON,
+            Mirror => Item::BALL,
+            Riddle => Item::MUSHROOM,
+            Hush => Item::SIREN,
             Ryzh => return None,
         };
         Some(Picture::Thing(item))

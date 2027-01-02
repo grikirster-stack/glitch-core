@@ -148,6 +148,22 @@ pub struct Profile {
     pub tale: OwnTale,
     /// Видел ли игрок картинки о том, кто стучит. У версии на Godot их нет.
     pub knows_knocker: bool,
+    /// Какие письма Первой семёрки он сложил: в них можно войти из меню.
+    pub letters: Letters,
+}
+
+/// Сложенные письма Первой семёрки, по всем мирам игрока.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Letters {
+    /// Из каких краёв.
+    pub lands: Lands,
+    /// Сид дома, где сложили последнее: от него вся семёрка, и её имена в каждом доме свои.
+    pub home: i64,
+}
+
+impl Letters {
+    /// Их числа для профиля: по биту на край и сид дома.
+    pub const KEYS: [&'static str; 2] = ["letters", "letters_home"];
 }
 
 impl Profile {
@@ -382,6 +398,10 @@ impl Profile {
             passport: Passport::read(config),
             tale: OwnTale::numbered(int("story", "tale").unwrap_or(0)),
             knows_knocker: flag("story", "knocker", false),
+            letters: Letters {
+                lands: Lands(int("story", Letters::KEYS[0]).unwrap_or(0) as u8),
+                home: int("story", Letters::KEYS[1]).unwrap_or(0),
+            },
         }
     }
 }

@@ -169,6 +169,8 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
             "А под полом опять: тук, тук, ту-у-ук",
             "Там старая шахта. Кто в ней не спит?",
         ],
+        // В письмо входят без картинок: его уже прочли.
+        _ => [""; FRAMES],
     }
 }
 
@@ -218,6 +220,7 @@ impl Shot<'_, '_> {
             (Chapter::Mine, 0) => self.warm_post(),
             (Chapter::Mine, 1) => self.under_the_floor(),
             (Chapter::Mine, _) => self.shaft(),
+            _ => {}
         }
     }
 

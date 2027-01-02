@@ -7,6 +7,7 @@ pub(crate) mod cradle;
 mod hidden;
 pub mod house;
 mod lakes;
+pub(crate) mod letters;
 mod lianas;
 mod nature;
 mod plants;
@@ -181,6 +182,8 @@ pub(crate) enum Plan {
     Cradle(Vec<Site>, Vec<Cell>),
     /// Мир сервера со своим файлом: без двора у лагеря, курорта, вулкана и мурозавра.
     Town(Box<Shape>),
+    /// Письмо Первой семёрки, в которое вошли: ровная сцена и пологий край вокруг.
+    Letter,
 }
 
 /// Табличка: название видно издалека, подсказка приходит при первом подходе.
@@ -340,6 +343,7 @@ impl World {
         let shape = match &plan {
             Plan::Town(shape) => Shape::clone(shape),
             Plan::Cradle(..) => cradle::land(),
+            Plan::Letter => letters::land(biome),
             _ => Shape::of(biome),
         };
         let is_flat = plan == Plan::Flat;
@@ -417,6 +421,10 @@ impl World {
             }
             Plan::Cradle(places, own) => {
                 world.place_cradle(places, own);
+                return world;
+            }
+            Plan::Letter => {
+                world.place_letter();
                 return world;
             }
             _ => {}

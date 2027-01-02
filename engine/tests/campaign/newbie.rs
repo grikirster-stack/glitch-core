@@ -4,7 +4,7 @@
 use super::{solution, Flight, PLAYER};
 use mur_glitch_core::{
     body::{cell_of, center},
-    campaign::{Cargo, Chapter, Station},
+    campaign::{Cargo, Chapter, Device, Station},
     catalog::{Item, Machine},
     craft::Line,
     hero::Keys,
@@ -42,13 +42,15 @@ const MINE: [(&str, f64); 7] = [
     ("Постучи", 80.),
     ("Поднимись к почте", 30.),
 ];
+/// То же в письмах Первой семёрки.
+const LETTERS: [(&str, f64); 3] = [("Раскопай", 40.), ("Попрыгай", 60.), ("Слушай", 60.)];
 /// Как карточка зовёт горелки у ядра и какого цвета их пламя.
 const FLAMES: [(&str, u8); 3] = [("красную", 1), ("зелёную", 2), ("синюю", 4)];
 
-struct Newbie {
-    flight: Flight,
+pub struct Newbie {
+    pub flight: Flight,
     /// Что говорила карточка и что из этого вышло.
-    log: Vec<String>,
+    pub log: Vec<String>,
     /// Последние её слова.
     said: String,
 }
@@ -68,7 +70,15 @@ impl Newbie {
             auto_step,
             ..PLAYER
         };
-        let world = GameWorld::begin_chapter(chapter, player, cargo, false);
+        Self::of(GameWorld::begin_chapter(chapter, player, cargo, false))
+    }
+
+    /// Тот же новичок входит в письмо.
+    pub fn open(letter: Chapter) -> Self {
+        Self::of(GameWorld::begin_letter(letter, super::letters::HOME, PLAYER))
+    }
+
+    fn of(world: GameWorld) -> Self {
         Self {
             flight: Flight::of(world),
             log: Vec::new(),
@@ -141,7 +151,9 @@ impl Newbie {
         let boards = card.text.starts_with("Садись в котолёт") && away < 40.;
         let is_deed = |(words, near): (&str, f64)| card.text.starts_with(words) && away < near;
         let digs = mission.chapter == Chapter::Mine && MINE.into_iter().any(is_deed);
-        self.stop_at(at).is_some() || boards || digs || OPEN_AIR.into_iter().any(is_reached)
+        let plays = mission.chapter.letter().is_some() && LETTERS.into_iter().any(is_deed);
+        let is_deed = boards || digs || plays;
+        self.stop_at(at).is_some() || is_deed || OPEN_AIR.into_iter().any(is_reached)
     }
 
     /// Четверть секунды бежать к этой точке, до которой уже столько секунд не становится ближе.
@@ -222,8 +234,27 @@ impl Newbie {
         self.wait(0.5);
     }
 
+    /// Подержать E столько секунд и отпустить.
+    fn hold(&mut self, seconds: f64) {
+        let input = Input {
+            touch: true,
+            ..Input::default()
+        };
+        self.act(input, seconds);
+        self.wait(0.25);
+    }
+
     fn operate(&mut self, stop: Stop) {
         let mission = self.flight.mission();
+        if mission.device(stop) == Device::Act {
+            // «Тук, тук, ту-у-ук» написано на самой карточке, остальное — одно нажатие.
+            if stop == Stop::Station(Station::Flash) {
+                [0.1, 0.1, 0.8].into_iter().for_each(|held| self.hold(held));
+            } else {
+                self.hold(0.1);
+            }
+            return self.wait(0.4);
+        }
         let dial = mission.dial(stop).cloned().unwrap_or_default();
         for button in solution(mission.device(stop), dial) {
             self.flight.push(stop, button);
@@ -449,12 +480,22 @@ impl Newbie {
             self.ride(at);
         } else if begins("Постучи") {
             self.knock(at);
+        } else if begins("Попрыгай") {
+            let jump = Input {
+                keys: Keys {
+                    jump: true,
+                    ..Keys::default()
+                },
+                ..Input::default()
+            };
+            self.act(jump, 0.2);
+            self.wait(0.8);
         } else {
             self.wait(0.5);
         }
     }
 
-    fn pass(&mut self) {
+    pub fn pass(&mut self) {
         let chapter = self.flight.mission().chapter;
         for _ in 0..DEEDS {
             if !self.flight.mission().is_running() {

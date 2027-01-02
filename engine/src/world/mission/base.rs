@@ -81,6 +81,7 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
     let start = match chapter {
         Chapter::Launch => hangar,
         Chapter::Snow | Chapter::Mine => within(land.camp.x - 4),
+        letter if letter.letter().is_some() => land.camp.x,
         _ => middle,
     };
     let on_ground = |x: i32| Cell {
@@ -141,6 +142,8 @@ pub(super) fn survey(land: &World, chapter: Chapter) -> (i32, Vec<(Station, Cell
             let mouth = places.iter().find(|(station, _)| *station == Drift);
             mouth.map_or(Vec::new(), |&(_, mouth)| mine::places(mouth))
         }
+        // Сцена письма ровная, и все стоят там, где сказано в книге.
+        _ => Vec::new(),
     };
     for (station, cell) in moved {
         if let Some(place) = places.iter_mut().find(|(other, _)| *other == station) {
@@ -177,6 +180,12 @@ impl GameWorld {
         let Some(mission) = self.mission.clone() else {
             return;
         };
+        if mission.chapter.letter().is_some() {
+            // Землю и всё, что на ней, поставил генератор.
+            self.spawn = center((self.land.camp.x, self.land.camp.y)).offset(0.0, -3.0);
+            self.hero.position = self.spawn;
+            return;
+        }
         let has_village = self.land.village.is_some();
         // Сначала лестницы, потом площадки на земле: площадка под чужой лестницей остаётся проходимой, а
         // лестница не замурует станцию.
@@ -225,6 +234,7 @@ impl GameWorld {
                 self.clear_fins();
                 self.dig_mine(&mission);
             }
+            _ => {}
         }
         let first = mission.chapter.book().spots[0].station;
         if let Some(at) = mission.place(first) {

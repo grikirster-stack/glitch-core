@@ -2,7 +2,9 @@
 //! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd), а в шестой ещё и шахта. Это фон: котик ходит перед
 //! ними, и они ему не мешают. Почта стоит и в свободной игре: [`crate::lodge`].
 
+mod blink;
 mod deep;
+mod tea;
 
 use super::{
     sketch::{Pen, ROOF as RED_ROOF, WOOD_DARK as TIMBER},
@@ -100,6 +102,8 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
             site.snowy_post(canvas);
             site.mine(canvas);
         }
+        Chapter::Blink => site.blink(canvas),
+        Chapter::Tea => site.tea(canvas),
     }
 }
 
@@ -129,9 +133,53 @@ fn balcony(pen: &mut Pen, (middle, floor): (f64, f64)) {
     pen.rect((middle - wide * 0.5, floor, wide, thick), FRAME);
 }
 
+/// То, что стоит на сцене письма перед клетками мира: стол, чайник, гостья. В главах кампании этим занимаются метки станций.
+pub fn draw_front(canvas: &mut Canvas, world: &GameWorld, age: f64) {
+    let Some(mission) = &world.mission else {
+        return;
+    };
+    let site = Site {
+        world,
+        mission,
+        age,
+    };
+    if mission.chapter == Chapter::Tea {
+        site.tea_table(canvas);
+    }
+}
+
+/// Огни письма для слоя, который темнота не гасит: фонарь маяка, очаг, травы и свет из-под снега.
+pub fn draw_lights(canvas: &mut Canvas, world: &GameWorld, age: f64) {
+    let Some(mission) = &world.mission else {
+        return;
+    };
+    let site = Site {
+        world,
+        mission,
+        age,
+    };
+    match mission.chapter {
+        Chapter::Blink => site.blink_lights(canvas),
+        Chapter::Tea => site.tea_lights(canvas),
+        _ => {}
+    }
+}
+
 impl Site<'_> {
     fn cell(&self, station: Station) -> Option<Cell> {
         self.mission.cell_of(station)
+    }
+
+    /// Земля под серединой станции.
+    fn foot(&self, station: Station) -> Option<Vec2> {
+        let Cell { x, y } = self.cell(station)?;
+        Some(Vec2::new(side(x) + TILE * 0.5, side(y + 1)))
+    }
+
+    /// Земля в стольких столбцах от середины сцены письма.
+    fn ground(&self, aside: i32) -> Vec2 {
+        let Cell { x, y } = self.world.land.camp;
+        Vec2::new(side(x + aside) + TILE * 0.5, side(y + 1))
     }
 
     /// Сделано ли это дело. Печку и маяк, которые стоят здесь с прошлой главы, — давно.
@@ -361,6 +409,14 @@ impl Site<'_> {
 
 /// Башня маяка полосами, книзу шире: её верх и земля.
 fn tower(pen: &mut Pen, middle: f64, (high, low): (f64, f64), is_lit: bool) {
+    rings(pen, middle, (high, low), (high, low));
+    if high + BAND * 1.5 + 12.0 < low - 4.0 {
+        slot(pen, (middle, high), is_lit);
+    }
+}
+
+/// Те её полосы, что начинаются между этими высотами: в письме фонарщика маяк ещё строят.
+fn rings(pen: &mut Pen, middle: f64, (high, low): (f64, f64), (from, to): (f64, f64)) {
     let half = |at: f64| {
         let share = ((at - high) / (low - high).max(1.0)).clamp(0.0, 1.0);
         lerp(TOWER.0, TOWER.1, share) * 0.5
@@ -376,11 +432,10 @@ fn tower(pen: &mut Pen, middle: f64, (high, low): (f64, f64), is_lit: bool) {
             (middle - below, next),
         ];
         let paint = [TOWER_WHITE, TOWER_RED][band % 2];
-        pen.shape(&ring, paint);
+        if (from..to).contains(&at) {
+            pen.shape(&ring, paint);
+        }
         (at, band) = (next, band + 1);
-    }
-    if high + BAND * 1.5 + 12.0 < low - 4.0 {
-        slot(pen, (middle, high), is_lit);
     }
 }
 
