@@ -18,8 +18,8 @@ const NAMED: f64 = 72.;
 /// Букв в строке облачка и его низ над лапками.
 const COLUMNS: usize = 26;
 const LOW: i32 = -30;
-/// Облачко со словами за эту рамку не выходит.
-const REACH: Rect = Rect::new(-190., -150., 380., 260.);
+/// Облачко со словами и со сценой над ними за эту рамку не выходит.
+const REACH: Rect = Rect::new(-190., -190., 380., 300.);
 
 /// Где дорога от одной точки к другой пересекает край кадра.
 fn edge(frame: Rect, from: Vec2, to: Vec2) -> Vec2 {
@@ -124,7 +124,7 @@ impl Scene {
 
     pub(super) fn pal_bubble(&self, frame: Rect) -> Option<Said> {
         let pal = self.pal_in(frame, REACH)?;
-        let bubble = self.bubble(&pal.speech()?, COLUMNS, LOW);
+        let bubble = self.line_bubble(&pal.speech()?, COLUMNS, LOW);
         Some(self.unveiled((pal.at, bubble, frame)))
     }
 

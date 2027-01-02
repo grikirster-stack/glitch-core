@@ -754,7 +754,7 @@ impl Scene {
         self.lang = crate::tr::Lang::from_code(&profile.language);
         self.keys = profile.keys;
         self.sound = profile.sound;
-        self.aloud.is_on = profile.aloud && profile.sound > 0;
+        self.aloud.obey(profile.aloud && profile.sound > 0);
         self.reads_aloud = profile.aloud;
         self.vibrates = profile.vibration;
         if profile.music && !self.is_musical {

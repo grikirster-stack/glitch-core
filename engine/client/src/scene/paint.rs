@@ -949,12 +949,14 @@ impl Scene {
         self.draw_letters(&mut sketch, frame);
         self.draw_splash(&mut sketch, frame);
         self.draw_nicks(&mut sketch, frame);
-        self.draw_speech(&mut sketch, frame);
+        self.draw_speech(&mut sketch, Some(&mut shine), frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
         self.draw_lodge_speech(&mut sketch, frame);
         self.draw_letter_speech(&mut sketch, frame);
-        self.draw_pal_speech(&mut sketch, frame);
+        let pal = self.world.pal.as_ref();
+        let is_seen = pal.is_some_and(|pal| !self.is_fogged(pal.body()));
+        self.draw_pal_speech(if is_seen { &mut shine } else { &mut sketch }, frame);
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_wisp_speech(&mut sketch, frame);
@@ -1193,7 +1195,7 @@ impl Scene {
     }
 
     /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет. А письмо — это сцена: искать на ней нечего.
-    fn is_foggy(&self) -> bool {
+    pub(super) fn is_foggy(&self) -> bool {
         let is_open = self.world.is_cradle() || self.world.is_letter();
         !self.world.clock.pace.is_workshop() && !is_open
     }

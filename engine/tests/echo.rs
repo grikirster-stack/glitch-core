@@ -686,7 +686,12 @@ fn a_guest_sees_his_own_grove_where_the_world_has_none() {
     assert!(paint(&sky) == empty);
     sky.grow(&bare, Some(&own), SILENT);
     let seen = paint(&sky);
-    assert!(seen.iter().zip(&empty).filter(|(a, b)| a != b).count() > 1000);
+    // Отсюда до неё далеко: она меньше, чем дома, и стоит у самого края, чтобы в небе хватило места словам.
+    let changed = (0..seen.len()).filter(|&dot| seen[dot] != empty[dot]);
+    let columns: Vec<i32> = changed.map(|dot| dot as i32 % size.0).collect();
+    assert!((300..1000).contains(&columns.len()), "{}", columns.len());
+    let middle = size.0 * 22 / 100..size.0 * 78 / 100;
+    assert!(!columns.iter().any(|column| middle.contains(column)));
     // Своя роща мира главнее: гость видит её, а не свою.
     let mut other = own.clone();
     other.color = if own.color == 1 { 2 } else { 1 };

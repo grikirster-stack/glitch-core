@@ -1,18 +1,22 @@
 //! Жители Мурграда и горожане в кадре: сами котики, а над головой — имя, метка о задании и
 //! облачко реплики (`_draw` из scripts/entities/village_cat.gd и city_cat.gd,
 //! scripts/ui/speech_bubble.gd). Догадка, кто стучит снизу, в облачке ещё и нарисована (docs/adr/0039-answer-me.md, семьдесят первый
-//! проход).
+//! проход), а над строчкой сказки стоит её сцена из театра (семьдесят третий).
 use super::{words, Scene};
 use crate::{text, tr::Lang};
 use mur_glitch_core::{
+    afar::tales::line_of,
     beast::Beast,
+    body::cell_of,
     campaign::comic::{draw_guess, GUESS, STILL},
     canvas::{Canvas, Rect},
     cat::{self, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
-    hero, letters,
+    fog, hero, letters,
     math::Vec2,
-    shadow, worker,
+    shadow,
+    theater::{snapshot, Show, SNAPSHOT},
+    worker,
     world::{guess_of, Citizen, Mark, Speech, Villager, Walker},
 };
 
@@ -170,8 +174,14 @@ impl Scene {
     }
 
     /// Облачка с репликами. В игре те же слова повторяет лента, а здесь прочесть их больше негде,
-    /// поэтому облачко светлое и ночью.
-    pub(super) fn draw_speech(&self, sketch: &mut Canvas, frame: Rect) {
+    /// поэтому облачко светлое и ночью. В `shine` они ложатся поверх тумана: в пещере он закрывал бы им края. А кто сам ещё в
+    /// тумане, у того и слова под ним.
+    pub(super) fn draw_speech(
+        &self,
+        sketch: &mut Canvas,
+        mut shine: Option<&mut Canvas>,
+        frame: Rect,
+    ) {
         let named = self.world.named_villager();
         let villagers = self.villagers().map(|(npc, villager)| {
             let low = above(named == Some(npc)) - 2;
@@ -194,22 +204,45 @@ impl Scene {
         for (at, speech, columns, low) in villagers.chain(citizens) {
             let Some(speech) = speech else { continue };
             if REACH.moved(at).intersects(frame) {
-                sketch.move_to(at);
-                self.bubble(speech, columns, low).draw(sketch, at, frame);
+                let layer = match &mut shine {
+                    Some(shine) if !self.is_fogged(at) => &mut **shine,
+                    _ => &mut *sketch,
+                };
+                let bubble = self.bubble(speech, columns, low);
+                layer.move_to(at);
+                bubble.draw(layer, at, frame);
+                layer.move_to(Vec2::default());
             }
         }
-        sketch.move_to(Vec2::default());
+    }
+
+    /// Закрыто ли это место туманом.
+    pub(super) fn is_fogged(&self, at: Vec2) -> bool {
+        let (x, y) = cell_of(at);
+        self.is_foggy() && fog::hides(&self.world.explored, x, y)
     }
 
     /// Облачко жителя или горожанина. Ядро пишет реплику по-русски, а здесь она на языке игрока и с его
     /// кнопками, как в ленте (`say` из village_cat.gd).
     pub(super) fn bubble(&self, speech: &Speech, columns: usize, low: i32) -> Bubble {
         let mut bubble = Bubble::told(speech, &self.tell(&speech.text), columns, low, self.lang);
-        bubble.guess = guess_of(&speech.text).map(|npc| Guess {
+        bubble.picture = guess_of(&speech.text).map(|npc| Picture::Guess {
             npc,
             look: self.world.villagers[npc].body.look,
             home: self.world.home,
             time: if self.less_glitch { STILL } else { speech.age },
+        });
+        bubble
+    }
+
+    /// Облачко котёнка со звезды: над строчкой сказки — сцена, которую потом сыграют в театре.
+    pub(super) fn line_bubble(&self, speech: &Speech, columns: usize, low: i32) -> Bubble {
+        let mut bubble = self.bubble(speech, columns, low);
+        bubble.picture = line_of(&speech.text).map(|(round, line)| Picture::Tale {
+            round,
+            line,
+            fur: self.look.fur(),
+            time: if self.less_glitch { 1. } else { speech.age },
         });
         bubble
     }
@@ -309,16 +342,61 @@ pub(super) struct Bubble {
     alpha: f64,
     /// Чьими заглавными буквами писать.
     lang: Lang,
-    /// Картинка над словами.
-    guess: Option<Guess>,
+    picture: Option<Picture>,
 }
 
-/// Догадка жителя, кто стучит: его номер и шёрстка, сид дома и сколько секунд на картинку уже смотрят.
-struct Guess {
-    npc: usize,
-    look: Look,
-    home: i64,
-    time: f64,
+/// Картинка над словами. `time` — сколько секунд на неё уже смотрят.
+enum Picture {
+    /// Догадка жителя, кто стучит: его номер и шёрстка, сид дома.
+    Guess {
+        npc: usize,
+        look: Look,
+        home: i64,
+        time: f64,
+    },
+    /// Сцена к строчке сказки звёзд. В одной из них играет и кукла с мехом самого котика.
+    Tale {
+        round: usize,
+        line: usize,
+        fur: Rgba,
+        time: f64,
+    },
+}
+
+impl Picture {
+    /// Сцена вдвое крупнее, чем в балаганчике, и с рамкой.
+    const SCENE: (i32, i32) = (2 * SNAPSHOT.0 as i32 + 2, 2 * SNAPSHOT.1 as i32 + 2);
+
+    fn size(&self) -> (i32, i32) {
+        match self {
+            Self::Guess { .. } => GUESS,
+            Self::Tale { .. } => Self::SCENE,
+        }
+    }
+
+    /// Начало координат — её левый верхний угол.
+    fn draw(&self, sketch: &mut Canvas) {
+        match *self {
+            Self::Guess {
+                npc,
+                look,
+                home,
+                time,
+            } => draw_guess(sketch, npc, look, home, time),
+            Self::Tale {
+                round,
+                line,
+                fur,
+                time,
+            } => {
+                let (wide, tall) = Self::SCENE;
+                sketch.rect(Rect::new(0., 0., wide as f32, tall as f32), INK);
+                sketch.aside(Vec2::new(1., 1.), |sketch| {
+                    snapshot(sketch, (Show::Stars(round), line), 2., time, fur);
+                });
+            }
+        }
+    }
 }
 
 impl Bubble {
@@ -340,13 +418,14 @@ impl Bubble {
             grown: speech.age / GROW,
             alpha: (speech.left / FADE).clamp(0., 1.),
             lang,
-            guess: None,
+            picture: None,
         }
     }
 
-    /// Сколько места картинка занимает над словами.
-    fn over(&self) -> i32 {
-        self.guess.as_ref().map_or(0, |_| GUESS.1 + Self::UNDER)
+    /// Ширина картинки и сколько места она занимает над словами.
+    fn above(&self) -> (i32, i32) {
+        let size = self.picture.as_ref().map(Picture::size);
+        size.map_or((0, 0), |(wide, tall)| (wide + 1, tall + Self::UNDER))
     }
 
     /// Бледное облачко: этих слов ещё никто, кроме самого котика, не слышал.
@@ -367,9 +446,9 @@ impl Bubble {
     /// Где в мире стоит выросшее облачко котика в `at`. У края кадра оно сдвигается внутрь.
     pub(super) fn place(&self, at: Vec2, frame: Rect) -> Rect {
         let longest = self.lines.iter().map(|line| text::width(line, 1)).max();
-        let drawn = self.guess.as_ref().map_or(0, |_| GUESS.0 + 1);
+        let (drawn, over) = self.above();
         let wide = (longest.unwrap_or(0).max(drawn) + 5) as f32;
-        let tall = (Self::ROW * self.lines.len() as i32 + 4 + self.over()) as f32;
+        let tall = (Self::ROW * self.lines.len() as i32 + 4 + over) as f32;
         let most = (wide * 0.5 - 4.).max(0.);
         let (left, right) = (at.x - wide * 0.5, at.x + wide * 0.5);
         let over = (frame.x + MARGIN - left).max(0.) - (right - frame.right() + MARGIN).max(0.);
@@ -403,13 +482,12 @@ impl Bubble {
         let left = (shift - wide * 0.5).round() as i32 + 3;
         let top = (place.y - at.y).round() as i32 + 3;
         // Гаснет облачко — картинка уходит раньше него: она не просвечивает.
-        if let Some(guess) = self.guess.as_ref().filter(|_| self.alpha > 0.6) {
-            let middle = shift.round() as i32 - GUESS.0 / 2;
-            sketch.aside(Vec2::new(middle.into(), top.into()), |sketch| {
-                draw_guess(sketch, guess.npc, guess.look, guess.home, guess.time);
-            });
+        if let Some(picture) = self.picture.as_ref().filter(|_| self.alpha > 0.6) {
+            let middle = shift.round() as i32 - picture.size().0 / 2;
+            let corner = Vec2::new(middle.into(), top.into());
+            sketch.aside(corner, |sketch| picture.draw(sketch));
         }
-        let top = top + self.over();
+        let top = top + self.above().1;
         for (row, line) in (0..).zip(&self.lines) {
             let place = (left, top + Self::ROW * row);
             text::write_in(sketch, self.lang, place, line, INK.alpha(self.alpha));
@@ -487,7 +565,7 @@ mod tests {
         let place = scene.world.villagers[ELDER].body.at;
         let bubble = |scene: &mut Scene| {
             scene.settle();
-            paper(&scene.sketch.list)
+            paper(&scene.shine.list)
         };
         assert_eq!(bubble(&mut scene), None);
         ask(&mut scene);
@@ -642,7 +720,21 @@ mod tests {
         let mut scene = visit(ELDER);
         ask(&mut scene);
         let speech = scene.world.villagers[ELDER].body.speech.clone().unwrap();
-        assert!(scene.bubble(&speech, COLUMNS, -28).guess.is_none());
+        assert!(scene.bubble(&speech, COLUMNS, -28).picture.is_none());
+    }
+
+    /// Слова того, кого видно, лежат поверх тумана, а кто сам в тумане, у того и они под ним.
+    #[test]
+    fn words_lie_above_the_fog_only_when_the_speaker_is_seen() {
+        let scene = guessing(2, Device::Keys);
+        let (mut sketch, mut shine) = (Canvas::default(), Canvas::default());
+        scene.draw_speech(&mut sketch, Some(&mut shine), scene.frame());
+        assert!(sketch.list.is_empty() && !shine.list.is_empty());
+        let mut scene = scene;
+        scene.world.explored.fill(0);
+        let (mut sketch, mut shine) = (Canvas::default(), Canvas::default());
+        scene.draw_speech(&mut sketch, Some(&mut shine), scene.frame());
+        assert!(!sketch.list.is_empty() && shine.list.is_empty());
     }
 
     /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_guesses -- --ignored`.

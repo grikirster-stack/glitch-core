@@ -126,3 +126,15 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
     }
     sketch.dots
 }
+
+/// Какой кусок кадра занимает самая большая из картинок вместе с ореолом звёзд.
+#[cfg(test)]
+pub(super) fn area((width, height): (i32, i32)) -> [i32; 4] {
+    let (x, y) = (PLACE.0 * width as f32, PLACE.1 * height as f32);
+    let steps = || (0..7).flat_map(|round| tale(round).picture);
+    let wide = steps().map(|(right, _)| right.abs()).max().unwrap();
+    let tall = steps().map(|(_, down)| down.abs()).max().unwrap();
+    let away = |steps: i8| PITCH * height as f32 * f32::from(steps) + HALO.0;
+    let (wide, tall) = (away(wide), away(tall));
+    [x - wide, y - tall, x + wide, y + tall].map(|at| at as i32)
+}

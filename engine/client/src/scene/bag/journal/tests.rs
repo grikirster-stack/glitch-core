@@ -2,7 +2,11 @@
 mod yard;
 
 use super::*;
-use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
+use crate::{
+    scene::{bag::Wish, tests::terrace},
+    screen::Screen,
+    worlds, Action,
+};
 use mur_glitch_core::{
     catalog::balance::BLUEPRINT_ORDER,
     chat::Mode,
@@ -88,7 +92,7 @@ pub(super) fn check(scene: &Scene) {
     }
     let (Area(_, y, wide, tall), lines, shown) = scene.journal_page(journal);
     for line in &lines {
-        let ink = text::width(&line.words, plan.big) - plan.big;
+        let ink = line.inset + text::width(&line.words, plan.big) - plan.big;
         let wide = match line.part {
             Some(Part::Row { .. }) => wide - text::width(" ", plan.big) * farm::INDENT as i32,
             _ => wide,
@@ -643,6 +647,44 @@ fn an_open_page_is_read_aloud_and_the_next_one_starts_anew() {
     assert_eq!(told(&mut scene), []);
 }
 
+/// Динамик стоит под каждой страницей, которую читают. Нажал — её читают вслух, ещё раз — молчат. У вещей, хозяйства и мира слушать нечего, а
+/// «Кто есть кто» занимают котики.
+#[test]
+fn the_speaker_stands_under_every_page_with_words() {
+    let pages = [Page::Chapter(0), Page::Letter { land: 0, part: 0 }];
+    for device in [Device::Keys, Device::Touch] {
+        for (shelf, row, is_told) in [
+            (Shelf::Diary, Some(TALE), true),
+            (Shelf::Diary, Some(0), true),
+            (Shelf::Letters, Some(0), true),
+            (Shelf::Letters, Some(CREW), false),
+            (Shelf::Notes, None, true),
+            (Shelf::Finds, Some(0), false),
+            (Shelf::Farm, None, false),
+            (Shelf::World, None, false),
+        ] {
+            let mut scene = reader(&pages, 3, device);
+            scene.open_journal();
+            scene.open_shelf(shelf);
+            scene.journal.as_mut().unwrap().row = row;
+            check(&scene);
+            let voice = place(&scene, Spot::Voice);
+            assert_eq!(voice.is_some(), is_told, "{device:?} {shelf:?} {row:?}");
+            let Some(voice) = voice else { continue };
+            for was_on in [false, true] {
+                scene.reads_aloud = was_on;
+                click(&mut scene, voice);
+                let asked = scene.learnt.take();
+                let Some(Wish::Set("access", "aloud", Variant::Bool(on))) = asked else {
+                    panic!("{shelf:?}: динамик молчит");
+                };
+                assert_eq!(on, !was_on);
+                assert_eq!(journal(&scene).row, row, "страница та же");
+            }
+        }
+    }
+}
+
 /// Журнал на каждом языке для вычитки: `MUR_FRAMES=папка cargo test journal_frames -- --ignored`.
 #[test]
 #[ignore = "пишет кадры на диск для глаз человека"]
@@ -654,21 +696,27 @@ fn journal_frames_for_proofreading() {
     pages.extend((0..PARTS).map(|part| Page::Letter { land: 0, part }));
     for code in ["ru", "en", "es", "pt", "id", "tr"] {
         for device in [Device::Keys, Device::Touch] {
-            let mut scene = reader(&pages, 3, device);
-            scene.lang = Lang::from_code(code);
-            scene.open_journal();
             for (shelf, row, name) in [
-                (Shelf::Diary, 0, "diary"),
-                (Shelf::Letters, 0, "letter"),
-                (Shelf::Letters, CREW, "crew"),
-                (Shelf::Notes, 0, "notes"),
+                (Shelf::Diary, Some(0), "diary"),
+                (Shelf::Letters, Some(0), "letter"),
+                (Shelf::Letters, Some(CREW), "crew"),
+                (Shelf::Notes, None, "notes"),
+                (Shelf::Letters, None, "no-letters"),
+                (Shelf::Notes, None, "no-notes"),
             ] {
+                let mut scene = match name.strip_prefix("no-") {
+                    Some(_) => reader(&[], 0, device),
+                    None => reader(&pages, 9, device),
+                };
+                scene.lang = Lang::from_code(code);
+                scene.open_journal();
                 scene.open_shelf(shelf);
-                if shelf != Shelf::Notes {
-                    let journal = scene.journal.as_mut().unwrap();
+                let journal_now = scene.journal.as_mut().unwrap();
+                if row.is_some() {
                     // Одного из семёрки только что тронули.
-                    (journal.row, journal.age, journal.called) = (Some(row), 0.4, Some((3, 0.)));
+                    (journal_now.row, journal_now.called) = (row, Some((3, 0.)));
                 }
+                journal_now.age = 0.4;
                 let (wide, tall) = STAGE.size;
                 let mut pixels = vec![0u32; (wide * tall) as usize];
                 let mut canvas = Canvas::new(&mut pixels, STAGE.size);
