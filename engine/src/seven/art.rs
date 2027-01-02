@@ -1,5 +1,5 @@
 //! Огоньки у ядра: летят на позывной, встают в круг и уносят песню обратно к звёздам.
-use super::{Beat, Concert, JOIN_BEAT, RISE, SING_BEAT};
+use super::{Beat, Concert, Friend, JOIN_BEAT, RISE, SING_BEAT};
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
@@ -198,6 +198,36 @@ impl Concert {
         canvas.move_to(Vec2::default());
         shine.move_to(Vec2::default());
     }
+
+    /// Лица в огоньках: кто долетел, того и видно. Слой свой, поверх [`draw`](Self::draw): в игре на Godot лиц не было. `home` —
+    /// сид дома.
+    pub fn draw_faces(&self, canvas: &mut Canvas, home: i64, calm: bool) {
+        /// За столько секунд лицо проявляется, и столько звучит нота.
+        const SHOWS: f64 = 0.3;
+        const NOTE: f64 = 0.45;
+        for k in 0..7 {
+            let seat = usize::from(k);
+            let born = (self.time - self.seats[seat]) / SHOWS;
+            let Some((at, light)) = self.light_at(k, calm, 0.) else {
+                continue;
+            };
+            let light = light * born.clamp(0., 1.);
+            if light <= 0. {
+                continue;
+            }
+            let sings = self.age(|beat| match beat {
+                Beat::Seat(voice) => voice == k,
+                Beat::Sing(i) => self.tune[usize::from(i)] == SCALE[seat],
+                Beat::Join(_) => true,
+                _ => false,
+            });
+            let sings = sings.is_some_and(|age| age < NOTE);
+            let hop = if sings && !calm { 2. } else { 0. };
+            canvas.move_to(self.at + at.offset(0., -hop));
+            Friend::at_seat(home, seat).draw_face(canvas, sings, light);
+        }
+        canvas.move_to(Vec2::default());
+    }
 }
 
 /// Нотки цвета `ink` над головами слушателей. Всплывают они вразнобой, а в тихом режиме висят. `fades` — насколько их ещё
@@ -257,5 +287,41 @@ fn eyes(canvas: &mut Canvas, life: f64, sings: bool, fade: f64) {
             pen(0., -1., 1., 3., INK.alpha(fade));
             pen(-1., -2., 1., 1., Rgba::WHITE.alpha(fade));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec;
+
+    /// Сколько команд в рисунке лиц в эту секунду.
+    fn drawn(show: &mut Concert, time: f64) -> usize {
+        show.time = time;
+        while show.next_beat().is_some() {}
+        let mut canvas = Canvas::default();
+        show.draw_faces(&mut canvas, 7, true);
+        canvas.list.len()
+    }
+
+    /// Лицо появляется, когда огонёк долетел. Чьё письмо не сложено, того на перекличке и не видно, а с последним огоньком
+    /// улетают все.
+    #[test]
+    fn a_light_shows_its_face_once_it_lands() {
+        let mut canvas = Canvas::default();
+        Friend::at_seat(7, 0).draw_face(&mut canvas, false, 1.);
+        let face = canvas.list.len();
+        let voices = 0b101_0011;
+        let mut show = Concert::new(Vec2::default(), voices, vec![1, 2, 1], None, false);
+        assert_eq!(drawn(&mut show, 0.5), 0);
+        let lands = show.seats;
+        let mut seen = 0;
+        for (k, at) in lands.into_iter().enumerate() {
+            seen += usize::from(voices >> k & 1 == 1);
+            // Полсекунды спустя нота уже отзвучала, и рот у него закрыт.
+            assert_eq!(drawn(&mut show, at + 0.49), seen * face, "место {k}");
+        }
+        let leave = show.leave;
+        assert_eq!(drawn(&mut show, leave + RISE + 1.), 0);
     }
 }

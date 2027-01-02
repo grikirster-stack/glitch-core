@@ -2,8 +2,8 @@
 //! края, чьё письмо ещё не сложено, и листок над тем, который котик только что прочёл. Рисунок
 //! конверта и слова листков — engine/src/letters.rs.
 //!
-//! У кусочка письма есть и картинка (docs/adr/0039-answer-me.md, шестьдесят пятый проход): её поймёт и тот, кто ещё не читает.
-//! На мониторе она рядом со словами, а на телефоне — на своём листке, перед ними.
+//! У кусочка письма есть и картинка (docs/adr/0039-answer-me.md, шестьдесят пятый проход), у главы дневника — тоже (шестьдесят
+//! седьмой): её поймёт и тот, кто ещё не читает. На мониторе она рядом со словами, а на телефоне — на своём листке, перед ними.
 use super::{
     aloud::{seat_tone, TWIN},
     now::Area,
@@ -12,11 +12,12 @@ use super::{
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
     body::center,
-    campaign::comic::{self, Comic, Viewer, SIZE, SMALL, STILL},
+    campaign::comic::{self, SIZE, SMALL, STILL},
     canvas::{self, Rect},
     letters::{self, Sheet},
     lore::Page,
     math::Vec2,
+    sound::Cue,
     world::{Reply, Told},
 };
 use std::vec::IntoIter;
@@ -30,8 +31,8 @@ const FADE: f64 = 0.4;
 const PAD: (i32, i32) = (8, 7);
 const GAP: i32 = 3;
 /// Картинка в рамке — рядом со словами и на своём листке — и просвет между ней и словами.
-const PICTURE: (i32, i32) = (SMALL.0 + 2, SMALL.1 + 2);
-const LARGE: (i32, i32) = (SIZE.0 + 2, SIZE.1 + 2);
+pub(super) const PICTURE: (i32, i32) = (SMALL.0 + 2, SMALL.1 + 2);
+pub(super) const LARGE: (i32, i32) = (SIZE.0 + 2, SIZE.1 + 2);
 const ASIDE: i32 = 7;
 /// Букв в строке, если места вдоволь: крупных пальцу и обычных мыши. Меньше стольких не бывает.
 const LETTERS: [usize; 2] = [46, 34];
@@ -158,8 +159,10 @@ impl Scene {
             return;
         };
         if !self.has_window() {
+            let before = paper.age;
             paper.left -= STEP;
             paper.age += STEP;
+            self.cues.extend(self.hear_page(&paper, before));
             if self.aloud.holds_paper && paper.age < HELD {
                 paper.left = paper.left.max(FADE);
             }
@@ -175,6 +178,22 @@ impl Scene {
         } else {
             paper.turn()
         };
+    }
+
+    /// Что слышно с картинки на листке в этот шаг. Пока читают вслух, она молчит: голосу не мешает.
+    fn hear_page(&self, paper: &Paper, before: f64) -> Vec<Cue> {
+        let Some(page) = paper.sheet.drawn.filter(|_| !self.reads_aloud) else {
+            return Vec::new();
+        };
+        let notes = comic::page_notes(page).iter();
+        let due = notes.filter(|&&(at, ..)| (before..paper.age).contains(&at));
+        let cues = due.map(|&(_, sound, volume, pitch)| Cue {
+            sound,
+            at: None,
+            volume,
+            pitch: pitch.into(),
+        });
+        cues.collect()
     }
 
     /// Что на листке, для чтения вслух: слова, тон автора и сколько секунд он висит.
@@ -349,56 +368,42 @@ impl Scene {
             return;
         };
         let corner = (x + PAD.0, y + PAD.1);
-        if size == PICTURE {
-            return self.draw_piece(canvas, corner, piece, (0, PICTURE.1), paper.age);
-        }
-        canvas.rect(corner.0, corner.1, size.0, size.1, EDGE);
-        let sketch = self.sketch_piece(piece, comic::draw, 0., paper.age);
-        let mut view = canvas.part((corner.0 + 1, corner.1 + 1), SIZE);
-        view.sketch(&sketch.list);
+        self.draw_page(canvas, (corner, size), piece, (0, size.1), paper.age);
     }
 
-    /// Команды рисунка кусочка. Начинаются они на `up` точек выше.
-    fn sketch_piece(
+    /// Картинка страницы журнала в рамке: её левый верхний угол и размер, [`PICTURE`] или [`LARGE`]. `rows` — какие её ряды
+    /// видно, `age` — сколько секунд на неё уже смотрят.
+    pub(super) fn draw_page(
         &self,
-        (land, part): (u8, u8),
-        draw: fn(&mut canvas::Canvas, Comic, usize, Viewer<'_>, f64),
-        up: f64,
+        canvas: &mut Canvas,
+        ((x, y), size): ((i32, i32), (i32, i32)),
+        page: Page,
+        rows: (i32, i32),
         age: f64,
-    ) -> canvas::Canvas {
+    ) {
+        let (from, to) = (rows.0.max(0), rows.1.min(size.1));
+        if from >= to {
+            return;
+        }
+        canvas.rect(x, y + from, size.0, to - from, EDGE);
+        let (from, to) = (from.max(1), to.min(size.1 - 1));
+        if from >= to {
+            return;
+        }
         let home = self.world.home;
         let sewn = self.own_sewn();
         let you = (self.look, Some(sewn.embroidery()));
         let time = if self.less_glitch { STILL } else { age };
+        let draw = if size == LARGE {
+            comic::draw_large_page
+        } else {
+            comic::draw_page
+        };
         let mut sketch = canvas::Canvas::default();
-        sketch.aside(Vec2::new(0., -up), |sketch| {
-            draw(sketch, Comic::Letter { land, home }, part.into(), you, time);
+        sketch.aside(Vec2::new(0., f64::from(1 - from)), |sketch| {
+            draw(sketch, page, home, you, time);
         });
-        sketch
-    }
-
-    /// Картинка кусочка письма в рамке: `corner` — её левый верхний угол, `rows` — какие её ряды видно. Смотрят на неё уже
-    /// `age` секунд.
-    pub(super) fn draw_piece(
-        &self,
-        canvas: &mut Canvas,
-        corner: (i32, i32),
-        piece: (u8, u8),
-        rows: (i32, i32),
-        age: f64,
-    ) {
-        let (x, y) = corner;
-        let (from, to) = (rows.0.max(0), rows.1.min(PICTURE.1));
-        if from >= to {
-            return;
-        }
-        canvas.rect(x, y + from, PICTURE.0, to - from, EDGE);
-        let (from, to) = (from.max(1), to.min(PICTURE.1 - 1));
-        if from >= to {
-            return;
-        }
-        let sketch = self.sketch_piece(piece, comic::draw_small, f64::from(from - 1), age);
-        let mut view = canvas.part((x + 1, y + from), (SMALL.0, to - from));
+        let mut view = canvas.part((x + 1, y + from), (size.0 - 2, to - from));
         view.sketch(&sketch.list);
     }
 }
@@ -417,7 +422,10 @@ pub(super) mod tests {
     use mur_glitch_core::{
         body::cell_of,
         canvas::Draw,
+        godot::Variant,
+        legacy_save::LegacySave,
         lore::{LETTER_COUNT, PARTS},
+        sound::Sound,
         terrain::Biome,
         world::{GameWorld, KnockStage},
         worldgen::{Cell, Terminal},
@@ -491,7 +499,7 @@ pub(super) mod tests {
             let tales = scene.world.tales();
             let sheets = Page::all().flat_map(|page| letters::sheets(&tales, page, true));
             let pictures = (0..PARTS).map(|part| Sheet {
-                drawn: Some((1, part)),
+                drawn: Some(Page::Letter { land: 1, part }),
                 ..Sheet::default()
             });
             let sheets: Vec<Sheet> = sheets.chain(pictures).collect();
@@ -631,7 +639,7 @@ pub(super) mod tests {
             let mut trip = reading("letter-picture", device, Biome::Snow);
             let scene = trip.scene();
             let paper = scene.paper.as_ref().unwrap();
-            assert_eq!(paper.sheet.drawn, Some((0, 0)));
+            assert_eq!(paper.sheet.drawn, Some(Page::Letter { land: 0, part: 0 }));
             let Place { area, picture, .. } = scene.place_paper(paper);
             assert_eq!(picture, Some(size), "{device:?}");
             let [x, y, wide, tall] = area;
@@ -685,6 +693,50 @@ pub(super) mod tests {
                 assert_eq!(place.picture, Some(size), "{:?}", scene.shape);
                 assert!(y + tall + TOOTH.1 <= low, "{:?}: {land}", scene.shape);
             }
+        }
+    }
+
+    /// «Звоночки» — ключ ко всей истории, и на листке он ещё и звучит: два коротких, длинный, и то же в ответ. А кому читают
+    /// вслух, тот слышит только голос.
+    #[test]
+    fn the_signal_rings_from_its_page() {
+        for reads_aloud in [false, true] {
+            let mut trip = Trip::new("signal-page", Device::Keys);
+            let player = worlds::player(&trip.app.profile, trip.app.home);
+            let mut world = GameWorld::new(31337, Biome::Meadow, player);
+            world.clock.time = 0.4;
+            // «Первая лежанка» уже прочитана, на очереди вторая глава.
+            let mut data = world.save();
+            let tech = data.get_mut("tech").unwrap();
+            tech.set(
+                "read_chapters",
+                Variant::from_iter([Page::Chapter(0).number()]),
+            );
+            let world = GameWorld::open(LegacySave { data }, player).unwrap();
+            trip.app.start_world(world, None);
+            let scene = trip.scene();
+            live(scene, 0.5);
+            terminal(scene, 2);
+            scene.reads_aloud = reads_aloud;
+            read(scene);
+            let sheet = &scene.paper.as_ref().unwrap().sheet;
+            assert_eq!(sheet.drawn, Some(Page::Chapter(1)));
+            let mut rings = Vec::new();
+            for _ in 0..360 {
+                scene.cues.clear();
+                live(scene, STEP);
+                let cues = scene.cues.iter().map(|cue| cue.sound);
+                rings.extend(
+                    cues.filter(|sound| matches!(sound, Sound::KnockDing | Sound::KnockDong)),
+                );
+            }
+            let call = [Sound::KnockDing, Sound::KnockDing, Sound::KnockDong];
+            let heard = if reads_aloud {
+                vec![]
+            } else {
+                [call, call].concat()
+            };
+            assert_eq!(rings, heard, "вслух: {reads_aloud}");
         }
     }
 

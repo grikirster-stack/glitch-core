@@ -1,4 +1,5 @@
-//! Личный разговор в телескопе. Читаем мир, но не двигаем курс, не меняем песни и не шлём игровых команд.
+//! Личный разговор в телескопе. Читаем мир, но не двигаем курс, не меняем песни и не шлём игровых команд. Рядом со словами стоит тот, с
+//! кем говорят (docs/adr/0039-answer-me.md, семидесятый проход).
 #[cfg(test)]
 pub(in crate::scene::bag::telescope) mod tests;
 
@@ -12,6 +13,7 @@ use mur_glitch_core::{
     canvas::{Canvas as Sketch, Rect},
     echo::song::{step_of, SYLLABLES},
     math::Vec2,
+    seven::{Act, Friend},
     telescope::{
         answer::{Conversation, Gate, Line, RESEND},
         answer_sky::{AnswerSky, Orbit},
@@ -32,6 +34,9 @@ const REPLIES: [&str; 9] = [
     "Свет маяка добрался до моего окошка!",
     "Колесо крутится, а мука летит, как снег!",
 ];
+
+/// Столько точек нужно котику вместе с шапкой и тенью.
+const TALL: i32 = 42;
 
 #[derive(Default)]
 pub(super) struct Panel {
@@ -395,6 +400,7 @@ impl Scene {
             c.centred(Area(x + 6, line, w - 12, 8 * size), size, s, title::TEXT);
             line += 9 * size;
         }
+        self.draw_speaker(c, panel, Area(x, line, w, y + h - 42 - line));
         let n = panel.song.completed.count_ones();
         let score = format!("{}  {n}/7", lang.text("Перекличка"));
         c.centred(Area(x + 5, y + h - 38, w - 10, 15), 1, &score, title::MINT);
@@ -409,6 +415,40 @@ impl Scene {
             lang.text(how),
             title::LIGHT,
         );
+    }
+
+    /// Тот, с кем говорят, и во сколько раз он крупнее обычного: на сколько хватит места. Кого ещё не слышали, того и не видно, а
+    /// машет в конце уже не он.
+    fn speaker(&self, song: &Conversation, Area(_, _, w, h): Area) -> Option<(Friend, Act, i32)> {
+        let seat = song.speaker().filter(|_| !song.waving)?;
+        let zoom = (h / TALL).min(w / TALL).min(4);
+        // Поёт вместе со своей нотой, а допел ты — радуется.
+        let act = if song.pulse > 0.15 {
+            Act::Sings
+        } else if matches!(song.line, Line::Place(_)) {
+            Act::Smiles
+        } else {
+            Act::Stands
+        };
+        (zoom > 0).then_some((Friend::at_seat(self.world.home, seat), act, zoom))
+    }
+
+    /// Он стоит под словами, посередине своего места.
+    fn draw_speaker(&self, c: &mut Canvas, panel: &Panel, room: Area) {
+        let Some((friend, act, zoom)) = self.speaker(&panel.song, room) else {
+            return;
+        };
+        let Area(x, y, w, h) = room;
+        let low = y + (h + TALL * zoom) / 2 - 3 * zoom;
+        let feet = Vec2::new((x + w / 2).into(), low.into());
+        let mut sketch = Sketch::default();
+        sketch.aside(feet, |sketch| {
+            sketch.enlarged(zoom as f32, |sketch| {
+                sketch.disk(Vec2::new(0., -12.), 17., friend.hue().alpha(0.18));
+                friend.draw(sketch, panel.time, act, self.less_glitch);
+            });
+        });
+        c.sketch(&sketch.list);
     }
 
     /// Слоги на кругу голосов, а под ними — клавиши.

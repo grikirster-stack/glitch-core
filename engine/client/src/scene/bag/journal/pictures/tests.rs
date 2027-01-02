@@ -7,7 +7,8 @@ use super::{
     *,
 };
 use crate::{screen::Device, Action};
-use mur_glitch_core::lore::PARTS;
+use mur_glitch_core::lore::{CHAPTERS, PARTS};
+use std::collections::BTreeSet;
 
 const HOMES: [Device; 2] = [Device::Keys, Device::Touch];
 
@@ -33,7 +34,7 @@ fn a_found_piece_is_a_picture_and_a_lost_one_is_an_empty_frame() {
         scene.open_letter(2);
         check(&scene);
         let Area(x, y, wide, tall) = place(&scene, Spot::Pictures).unwrap();
-        assert_eq!((wide, tall), (STRIP, PIECE.1));
+        assert_eq!((wide, tall), (STRIP, PICTURE.1));
         let Area(left, top, across, _) = scene.journal_page(journal(&scene)).0;
         assert!(
             x >= left && y > top && x + wide <= left + across,
@@ -41,7 +42,8 @@ fn a_found_piece_is_a_picture_and_a_lost_one_is_an_empty_frame() {
         );
         let blank = 0xff000000 | EMPTY;
         let is_empty = [0, 1, 2].map(|part| {
-            let corner = Area(x + part * (PIECE.0 + APART) + 1, y + 1, SMALL.0, SMALL.1);
+            let corner = (x + part * (PICTURE.0 + APART) + 1, y + 1);
+            let corner = Area(corner.0, corner.1, PICTURE.0 - 2, PICTURE.1 - 2);
             let dots = dots(&scene, corner);
             dots.iter().filter(|dot| **dot == blank).count() * 2 > dots.len()
         });
@@ -117,6 +119,40 @@ fn the_pictures_leave_with_the_page() {
     check(&scene);
 }
 
+/// У каждой главы дневника — своя крупная картинка, а слова под ней. Нажимать её незачем.
+#[test]
+fn a_chapter_has_one_large_picture() {
+    for device in HOMES {
+        let pages: Vec<Page> = (0..CHAPTERS).map(Page::Chapter).collect();
+        let mut scene = reader(&pages, 0, device);
+        scene.open_journal();
+        let mut seen = BTreeSet::new();
+        for chapter in 0..CHAPTERS {
+            let book = scene.journal.as_mut().unwrap();
+            (book.shelf, book.row, book.first) = (Shelf::Diary, Some(chapter.into()), 0);
+            check(&scene);
+            assert!(place(&scene, Spot::Pictures).is_none());
+            let spread = scene.picture_place(journal(&scene)).unwrap();
+            let ((x, y), (from, to)) = (spread.corner, spread.rows);
+            assert!(y >= from && y + LARGE.1 <= to, "{device:?} {chapter}");
+            let picture = dots(&scene, Area(x, y, LARGE.0, LARGE.1));
+            assert!(seen.insert(picture), "{chapter}: такая уже была");
+            let (Area(_, top, ..), lines, _) = scene.journal_page(journal(&scene));
+            let words = lines
+                .iter()
+                .rposition(|line| line.words.is_empty())
+                .unwrap()
+                + 1;
+            assert!(words < lines.len(), "под картинкой есть слова");
+            let line = scene.shelves().line();
+            assert!(top + words as i32 * line >= y + LARGE.1 + 2, "{chapter}");
+        }
+        // Страницу истории и записки она не трогает.
+        scene.open_tale();
+        assert!(scene.picture_place(journal(&scene)).is_none());
+    }
+}
+
 /// Кусочков у письма столько же, сколько картинок.
 #[test]
 fn there_is_a_picture_for_every_piece() {
@@ -129,6 +165,16 @@ fn there_is_a_picture_for_every_piece() {
 fn frames_of_letter_pages() {
     let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
     for device in HOMES {
+        for chapter in [1, 7] {
+            let mut scene = reader(&[Page::Chapter(chapter)], 0, device);
+            scene.open_journal();
+            let book = scene.journal.as_mut().unwrap();
+            (book.shelf, book.row, book.age) = (Shelf::Diary, Some(chapter.into()), 3.5);
+            let page = dots(&scene, Area(0, 0, 640, 360)).into_iter();
+            let bytes: Vec<u8> = page.flat_map(u32::to_le_bytes).collect();
+            let file = format!("{device:?}-chapter-{chapter}-640x360.bgra");
+            std::fs::write(folder.join(file), bytes).unwrap();
+        }
         for (name, land, parts) in [("whole", 1, &[0, 1, 2][..]), ("torn", 4, &[0, 1][..])] {
             let mut scene = reader(&letter(land, parts), 0, device);
             scene.open_letter(land);
