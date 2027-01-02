@@ -121,6 +121,8 @@ enum Spot {
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
+    /// Динамик: читать страницу вслух или замолчать.
+    Voice,
     /// Ноты песни, которую складывают имена, и альбом со снимками: кнопки на странице истории.
     Song,
     Album,
@@ -786,39 +788,48 @@ impl Scene {
         if lines.len() <= room && !has_gift {
             return (area, lines, room);
         }
-        // Кнопки «дальше», «Моя песня», «Альбом» и «Открытка» стоят под последней строкой.
+        // Динамик и кнопки «дальше», «Моя песня», «Альбом» и «Открытка» стоят под последней строкой.
         (area, lines, plan.lines(tall - plan.turn.1 - 4))
     }
 
-    /// Что со страницы можно отправить другу, слева под ней. С истории — песню, если в этом краю есть кого петь, и снимки из
-    /// альбома, если они уже есть. А со страницы мира — открытку.
+    /// Что стоит слева под страницей. Там, где читают, первым — динамик. С истории можно отправить другу песню, если в этом краю есть кого
+    /// петь, и снимки из альбома, если они уже есть, а со страницы мира — открытку. Страницу «Кто есть кто» занимают котики.
     fn gift_buttons(&self, journal: &Journal) -> Vec<(Spot, Area)> {
         let has_album = self.album.borrow().count() > 0;
-        let (offers, has_list) = match (journal.shelf, journal.row) {
+        let voice = [(Spot::Voice, "")].into_iter();
+        let (offers, has_list): (Vec<_>, _) = match (journal.shelf, journal.row) {
+            (Shelf::Letters, Some(CREW)) => return Vec::new(),
             (Shelf::Diary, Some(TALE)) => {
                 let album = has_album.then_some((Spot::Album, ALBUM));
                 let song = self.score_label().map(|words| (Spot::Song, words));
-                (Vec::from_iter(song.into_iter().chain(album)), true)
+                (voice.chain(song).chain(album).collect(), true)
             }
             (Shelf::World, _) => (vec![(Spot::Card, CARD)], false),
             (Shelf::Letters, Some(row)) => {
                 let letter = self.letter_to_live(row).filter(|_| !self.is_shared());
                 let button = letter.map(|letter| (Spot::Relive(letter), RELIVE));
-                (Vec::from_iter(button), true)
+                (voice.chain(button).collect(), true)
             }
+            (Shelf::Diary | Shelf::Letters, _) => (voice.collect(), true),
+            (Shelf::Notes, _) => (voice.collect(), false),
             _ => return Vec::new(),
         };
         let plan = self.shelves();
         let Area(x, y, wide, tall) = plan.page(has_list);
         let (next, down) = plan.turn;
-        let natural = |words| text::width(self.lang.text(words), plan.big) + 8 * plan.big;
+        // Динамик без слов и квадратный.
+        let natural = |words| match words {
+            "" => down,
+            words => text::width(self.lang.text(words), plan.big) + 8 * plan.big,
+        };
         let sizes: Vec<_> = offers.iter().map(|&(_, words)| natural(words)).collect();
-        // Справа место для «Дальше». Вдвоём не поместились — уступает песня: её название бывает длинным.
+        // Справа место для «Дальше». Вместе не поместились — уступает кнопка, чьё название бывает длинным.
         let taken: i32 = sizes.iter().map(|size| size + GAP).sum();
         let over = (taken + next - wide).max(0);
         let mut left = x;
         let places = offers.into_iter().zip(sizes).map(|((spot, _), size)| {
-            let size = size - if spot == Spot::Song { over } else { 0 };
+            let yields = matches!(spot, Spot::Song | Spot::Relive(_));
+            let size = size - if yields { over } else { 0 };
             let area = Area(left, y + tall - down, size, down);
             left += size + GAP;
             (spot, area)
@@ -911,6 +922,7 @@ impl Scene {
             Some(Spot::Song) => return self.open_score(),
             Some(Spot::Album) => return self.open_album(),
             Some(Spot::Card) => return self.open_postcard(),
+            Some(Spot::Voice) => self.learnt = Some(self.flip_voice()),
             // О нём просят игру: [`Self::press_journal`].
             Some(Spot::Relive(_)) => (),
             Some(Spot::Pictures | Spot::Friend(_)) => {
@@ -1166,6 +1178,13 @@ impl Scene {
                     None
                 }
                 Spot::Row(_) | Spot::Pictures | Spot::Friend(_) => None,
+                Spot::Voice => {
+                    self.draw_push(canvas, (area, 1), "", (CELL, EDGE), true);
+                    let place = ([x, y, wide, tall], plan.big * 3 / 2);
+                    let inks = [crate::title::MINT, TEXT];
+                    self.draw_voice_sign(canvas, place, inks);
+                    None
+                }
                 Spot::Turn => {
                     let (_, lines, shown) = self.journal_page(journal);
                     let is_last = journal.first + shown >= lines.len();

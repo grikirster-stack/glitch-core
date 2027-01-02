@@ -271,6 +271,9 @@ impl Scene {
 
     /// Кнопка под мышью или пальцем: где она на обычном кадре и какая.
     pub(super) fn finale_under(&self) -> Option<(Area, String)> {
+        if let Some(voice) = self.voice_at(self.finale_cursor()) {
+            return Some((voice, "Voice".into()));
+        }
         let mut choices = self.choices(self.story.finale.as_ref()?).into_iter();
         let (choice, area) = choices.find(|&(_, area)| holds(area, self.finale_cursor()))?;
         Some((area, format!("{choice:?}")))
@@ -279,6 +282,10 @@ impl Scene {
     /// Нажали на кнопку итога.
     pub(super) fn press_finale(&mut self) -> Option<Wish> {
         let at = self.finale_cursor();
+        if self.voice_at(at).is_some() {
+            self.chirp(1.2);
+            return Some(self.flip_voice());
+        }
         if self.has_opening() {
             self.press_opening(self.finale_under().is_some());
             return None;
