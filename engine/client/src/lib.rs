@@ -615,6 +615,9 @@ impl App {
             text: lang.text("Мяу! Теперь я читаю вслух.").into(),
             tone: 3,
         });
+        if let Some(scene) = &mut self.scene {
+            scene.hear_greeting();
+        }
     }
 
     fn tell_of_voice(&mut self, words: &'static str) {
@@ -3021,7 +3024,10 @@ impl App {
                 self.touches.insert(id, Touch::Blocked);
             }
             None if id != SECOND
-                && (scene.press_help(at) || scene.press_card(at) || scene.press_bell(at)) =>
+                && (scene.press_help(at)
+                    || scene.press_voice(at)
+                    || scene.press_card(at)
+                    || scene.press_bell(at)) =>
             {
                 self.touches.insert(id, Touch::Blocked);
             }

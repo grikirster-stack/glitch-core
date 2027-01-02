@@ -594,7 +594,7 @@ impl Shot<'_, '_> {
         self.pen.rect((x - 3.0, low - 12.0, 7.0, 3.0), c(0xAEB8C4));
     }
 
-    fn pick(&mut self, (x, low): (f64, f64)) {
+    pub(super) fn pick(&mut self, (x, low): (f64, f64)) {
         self.pen.rect((x - 1.0, low - 11.0, 3.0, 12.0), OUTLINE);
         self.pen.rect((x, low - 10.0, 1.0, 11.0), WOOD);
         self.pen.path(
@@ -912,7 +912,7 @@ impl Shot<'_, '_> {
         );
     }
 
-    fn cloud(&mut self, (x, y): (f64, f64), size: f64) {
+    pub(super) fn cloud(&mut self, (x, y): (f64, f64), size: f64) {
         for (lower, ink) in [(1.0, c(0xC3D6EA)), (0.0, WHITE)] {
             for (right, down, share) in [(-1.1, 0.2, 0.7), (0.0, 0.0, 1.0), (1.1, 0.25, 0.75)] {
                 let at = (x + size * right, y + size * down + lower);

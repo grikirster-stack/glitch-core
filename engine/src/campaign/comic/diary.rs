@@ -38,7 +38,7 @@ const SOIL: Rgba = c(0x8A6050);
 const PINK: Rgba = c(0xF2A9C0);
 const MINT: Rgba = c(0x76F1CF);
 const RED: Rgba = c(0xE0504A);
-const ARCS: [Rgba; 6] = [
+pub(super) const ARCS: [Rgba; 6] = [
     c(0xFF5A5A),
     c(0xFFD24A),
     c(0x6BE07A),

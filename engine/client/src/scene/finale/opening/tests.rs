@@ -330,3 +330,30 @@ fn frames_of_chapter_comics() {
         }
     }
 }
+
+/// Динамик в углу: нажал — и строки под картинками читают вслух, ещё раз — молчат. Картинки при этом остаются, а мимо него касание
+/// закрывает их, как и раньше.
+#[test]
+fn the_speaker_in_the_corner_reads_the_captions() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = opened(&format!("comic-voice-{home:?}"), home, Comic::Knock);
+        trip.live(5.);
+        let ([x, y, wide, tall], _) = VOICE[usize::from(home == Device::Keys)];
+        let at = (x + wide / 2, y + tall / 2);
+        trip.tap(at);
+        trip.live(0.1);
+        assert!(trip.app.profile.aloud && trip.scene().has_opening());
+        let heard = trip.listen().into_iter().map(|speech| speech.text);
+        let heard: Vec<String> = heard.collect();
+        assert_eq!(heard[0], "Мяу! Теперь я читаю вслух.");
+        for words in comic::words(Comic::Knock) {
+            assert!(heard.iter().any(|line| line == words), "{words}: {heard:?}");
+        }
+        trip.tap(at);
+        trip.live(0.1);
+        assert!(!trip.app.profile.aloud && trip.scene().has_opening());
+        trip.tap((320, 200));
+        trip.live(0.1);
+        assert!(!trip.scene().has_opening());
+    }
+}

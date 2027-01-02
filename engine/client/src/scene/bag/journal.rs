@@ -4,11 +4,12 @@
 //! Сами слова — engine/src/lore, а что уже прочитано — engine/src/world/diary.rs.
 //!
 //! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). А у каждой главы и письма над словами —
-//! [картинки](pictures). Ни того ни другого в Godot нет.
+//! [картинки](pictures), у записок — [листочки с рисунками](scraps). Ни того ни другого в Godot нет.
 mod crew;
 pub(in crate::scene) mod farm;
 mod finds;
 pub(in crate::scene) mod pictures;
+mod scraps;
 #[cfg(test)]
 mod tests;
 mod world;
@@ -31,7 +32,7 @@ use crate::{
 };
 use farm::Part;
 use mur_glitch_core::{
-    campaign::Chapter,
+    campaign::{comic::Scrap, Chapter},
     canvas,
     catalog::Item,
     lore::{letter_title, note_words, Page, Tales, CHAPTERS, LETTER_COUNT, PARTS, ROLES},
@@ -41,6 +42,7 @@ use mur_glitch_core::{
     world::{work::Deal, GameWorld, Heading},
 };
 use pictures::Drawn;
+use scraps::Pinned;
 use std::ops::Range;
 
 pub(super) const GOLD: u32 = crate::title::GOLD;
@@ -119,6 +121,8 @@ enum Spot {
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
+    /// Динамик: читать страницу вслух или замолчать.
+    Voice,
     /// Ноты песни, которую складывают имена, и альбом со снимками: кнопки на странице истории.
     Song,
     Album,
@@ -339,6 +343,8 @@ struct Line {
     /// Слева от этой строки и тех, что под ней, стоит котик семёрки с этой ролью. И на сколько слова отступают.
     friend: Option<usize>,
     inset: i32,
+    /// А у записки — листочек с рисунком.
+    pinned: Option<Pinned>,
 }
 
 /// Страница, которую складывают по строкам не длиннее стольких букв.
@@ -609,11 +615,13 @@ impl Scene {
                 self.lay_pictures(&mut leaf, Drawn::Chapter(row as u8));
                 leaf.say(&chapter.text, TEXT);
             }
-            (Shelf::Diary, None) => leaf.blank(
+            (Shelf::Diary, None) => self.lay_blank(
+                &mut leaf,
                 "Страниц пока нет",
                 "Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы \
                  хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у \
                  терминала — прочитаешь главу.",
+                Scrap::NoLetters,
             ),
             (Shelf::Letters, Some(CREW)) => {
                 self.lay_crew(&mut leaf, tales);
@@ -625,26 +633,30 @@ impl Scene {
                 "Первая семёрка оставила их в краях Мурры. Начни «Свободную игру»: вечером там постучат \
                  из-под земли, и над терминалами запрыгают конверты.",
             ),
-            (Shelf::Letters, None) => leaf.blank(
+            (Shelf::Letters, None) => self.lay_blank(
+                &mut leaf,
                 "Писем пока нет",
                 "За Мурградом котики семёрки искали того, кто стучит, и оставили по письму в каждом \
                  краю. Кусочки письма лежат в терминалах: над ними прыгают конверты.",
+                Scrap::NoLetters,
             ),
-            (Shelf::Notes, _) if diary.notes().next().is_none() => leaf.blank(
+            (Shelf::Notes, _) if diary.notes().next().is_none() => self.lay_blank(
+                &mut leaf,
                 "Записок пока нет",
                 "Их роняют тени в шкатулках, и одна лежит в небесном тайнике. А прочитаешь весь \
                  дневник — записки отдадут и терминалы.",
+                Scrap::NoNotes,
             ),
             (Shelf::Notes, _) => {
                 // На другом языке записку собирают заново по числам, с которыми её записали.
-                for saved in diary.saved_notes().rev() {
+                for saved in self.own_notes() {
                     let note = if lang == Lang::default() {
                         note_words(saved).into()
                     } else {
                         tales.read_note(saved)
                     };
-                    leaf.say(&lang.quote(&note), TEXT);
-                    leaf.gap();
+                    let scrap = Scrap::Note(tales.note_gist(saved));
+                    self.lay_scrap(&mut leaf, &lang.quote(&note), scrap);
                 }
             }
             (Shelf::Finds, find) => self.lay_find(&mut leaf, find.unwrap_or(0)),
@@ -776,39 +788,48 @@ impl Scene {
         if lines.len() <= room && !has_gift {
             return (area, lines, room);
         }
-        // Кнопки «дальше», «Моя песня», «Альбом» и «Открытка» стоят под последней строкой.
+        // Динамик и кнопки «дальше», «Моя песня», «Альбом» и «Открытка» стоят под последней строкой.
         (area, lines, plan.lines(tall - plan.turn.1 - 4))
     }
 
-    /// Что со страницы можно отправить другу, слева под ней. С истории — песню, если в этом краю есть кого петь, и снимки из
-    /// альбома, если они уже есть. А со страницы мира — открытку.
+    /// Что стоит слева под страницей. Там, где читают, первым — динамик. С истории можно отправить другу песню, если в этом краю есть кого
+    /// петь, и снимки из альбома, если они уже есть, а со страницы мира — открытку. Страницу «Кто есть кто» занимают котики.
     fn gift_buttons(&self, journal: &Journal) -> Vec<(Spot, Area)> {
         let has_album = self.album.borrow().count() > 0;
-        let (offers, has_list) = match (journal.shelf, journal.row) {
+        let voice = [(Spot::Voice, "")].into_iter();
+        let (offers, has_list): (Vec<_>, _) = match (journal.shelf, journal.row) {
+            (Shelf::Letters, Some(CREW)) => return Vec::new(),
             (Shelf::Diary, Some(TALE)) => {
                 let album = has_album.then_some((Spot::Album, ALBUM));
                 let song = self.score_label().map(|words| (Spot::Song, words));
-                (Vec::from_iter(song.into_iter().chain(album)), true)
+                (voice.chain(song).chain(album).collect(), true)
             }
             (Shelf::World, _) => (vec![(Spot::Card, CARD)], false),
             (Shelf::Letters, Some(row)) => {
                 let letter = self.letter_to_live(row).filter(|_| !self.is_shared());
                 let button = letter.map(|letter| (Spot::Relive(letter), RELIVE));
-                (Vec::from_iter(button), true)
+                (voice.chain(button).collect(), true)
             }
+            (Shelf::Diary | Shelf::Letters, _) => (voice.collect(), true),
+            (Shelf::Notes, _) => (voice.collect(), false),
             _ => return Vec::new(),
         };
         let plan = self.shelves();
         let Area(x, y, wide, tall) = plan.page(has_list);
         let (next, down) = plan.turn;
-        let natural = |words| text::width(self.lang.text(words), plan.big) + 8 * plan.big;
+        // Динамик без слов и квадратный.
+        let natural = |words| match words {
+            "" => down,
+            words => text::width(self.lang.text(words), plan.big) + 8 * plan.big,
+        };
         let sizes: Vec<_> = offers.iter().map(|&(_, words)| natural(words)).collect();
-        // Справа место для «Дальше». Вдвоём не поместились — уступает песня: её название бывает длинным.
+        // Справа место для «Дальше». Вместе не поместились — уступает кнопка, чьё название бывает длинным.
         let taken: i32 = sizes.iter().map(|size| size + GAP).sum();
         let over = (taken + next - wide).max(0);
         let mut left = x;
         let places = offers.into_iter().zip(sizes).map(|((spot, _), size)| {
-            let size = size - if spot == Spot::Song { over } else { 0 };
+            let yields = matches!(spot, Spot::Song | Spot::Relive(_));
+            let size = size - if yields { over } else { 0 };
             let area = Area(left, y + tall - down, size, down);
             left += size + GAP;
             (spot, area)
@@ -901,6 +922,7 @@ impl Scene {
             Some(Spot::Song) => return self.open_score(),
             Some(Spot::Album) => return self.open_album(),
             Some(Spot::Card) => return self.open_postcard(),
+            Some(Spot::Voice) => self.learnt = Some(self.flip_voice()),
             // О нём просят игру: [`Self::press_journal`].
             Some(Spot::Relive(_)) => (),
             Some(Spot::Pictures | Spot::Friend(_)) => {
@@ -1156,6 +1178,13 @@ impl Scene {
                     None
                 }
                 Spot::Row(_) | Spot::Pictures | Spot::Friend(_) => None,
+                Spot::Voice => {
+                    self.draw_push(canvas, (area, 1), "", (CELL, EDGE), true);
+                    let place = ([x, y, wide, tall], plan.big * 3 / 2);
+                    let inks = [crate::title::MINT, TEXT];
+                    self.draw_voice_sign(canvas, place, inks);
+                    None
+                }
                 Spot::Turn => {
                     let (_, lines, shown) = self.journal_page(journal);
                     let is_last = journal.first + shown >= lines.len();
@@ -1232,7 +1261,7 @@ impl Scene {
             self.lang
                 .fill(words, &slots.map(|(name, value)| (name, value.as_str())))
         } else {
-            let notes = diary.notes().count().to_string();
+            let notes = self.own_notes().len().to_string();
             let words = "Глав {read}/{all} · записок {notes}";
             let slots = [("read", &read), ("all", &all), ("notes", &notes)];
             self.lang
@@ -1275,6 +1304,7 @@ impl Scene {
         }
         self.draw_pictures(canvas, journal);
         self.draw_crew(canvas, journal);
+        self.draw_scraps(canvas, journal);
     }
 }
 

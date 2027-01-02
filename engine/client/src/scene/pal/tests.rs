@@ -9,7 +9,7 @@ use crate::{
 use mur_glitch_core::{
     afar::{
         pal::{chat, meeting, runaway, RUNS},
-        tales::{tale, TALES},
+        tales::{line_of, tale, TALES},
         temper, Name, ROUND,
     },
     body::center,
@@ -20,7 +20,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     paws::Hands,
     terrain::Biome,
-    world::{GameWorld, Guide, Input, KnockStage, Player, Port, SightSpot, StarPhase},
+    world::{GameWorld, Guide, Input, KnockStage, Player, Port, SightSpot, Speech, StarPhase},
     worldgen::Cell,
 };
 
@@ -221,6 +221,86 @@ fn the_key_makes_friends_and_he_speaks_above_his_head() {
         }
         let pal = trip.scene().world.pal.as_ref().unwrap();
         assert_ne!(pal.speech().unwrap().text, Temper::Digger.joy());
+    }
+}
+
+/// Подружились — котёнок рассказывает, и над строчкой сказки стоит её сцена. У остальных его слов картинки нет.
+fn befriended(name: &str, home: Device, wanted: Temper) -> (Trip, Speech) {
+    let mut trip = visit(name, home, "ru", wanted);
+    trip.press(Action::Use);
+    for _ in 0..4 {
+        trip.live(0.7);
+        let speech = trip.scene().world.pal.as_ref().unwrap().speech().unwrap();
+        if line_of(&speech.text).is_some() {
+            return (trip, speech);
+        }
+        let (at, bubble, room) = trip.scene().pal_bubble(EVERYWHERE).unwrap();
+        let plain = trip.scene().bubble(&speech, COLUMNS, LOW);
+        assert_eq!(bubble.place(at, room), plain.place(at, room));
+        trip.press(Action::Use);
+    }
+    panic!("{wanted:?}: строчки сказки нет");
+}
+
+#[test]
+fn a_line_of_the_tale_comes_with_its_scene() {
+    for (home, wanted) in [
+        (Device::Keys, Temper::Digger),
+        (Device::Touch, Temper::Digger),
+        (Device::Touch, Temper::Climber),
+    ] {
+        let name = format!("pal-line-{home:?}-{wanted:?}");
+        let (mut trip, speech) = befriended(&name, home, wanted);
+        let scene = trip.scene();
+        let (at, bubble, room) = scene.pal_bubble(scene.frame()).unwrap();
+        let place = bubble.place(at, room);
+        let plain = scene.bubble(&speech, COLUMNS, LOW).place(at, room);
+        assert!(place.h > plain.h + 50., "{home:?}: {place:?}");
+        let (_, top) = scene.onto((place.x as i32, place.y as i32));
+        assert!(top >= 0, "{home:?} {wanted:?}: {top}");
+    }
+}
+
+/// В пещере туман закрывал бы облачку края: слова котёнка, которого видно, лежат поверх него.
+#[test]
+fn his_words_lie_above_the_fog() {
+    let (mut trip, _) = befriended("pal-fog-words", Device::Touch, Temper::Digger);
+    let scene = trip.scene();
+    let mut sketch = Canvas::default();
+    scene.draw_pal_speech(&mut sketch, scene.frame());
+    let paper = &sketch.list[1];
+    assert!(paper.bounds().w > 90.);
+    assert!(scene.shine.list.contains(paper) && !scene.sketch.list.contains(paper));
+}
+
+/// Облачко любой строчки на любом языке — вместе со сценой, и всё нарисованное лежит на нём.
+#[test]
+fn every_scene_stays_on_its_bubble() {
+    let (mut trip, _) = befriended("pal-scenes", Device::Touch, Temper::Digger);
+    let scene = trip.scene();
+    let at = scene.world.pal.as_ref().unwrap().at;
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        scene.lang = Lang::from_code(code);
+        for text in TALES.iter().flat_map(|tale| tale.lines) {
+            let speech = Speech {
+                text: text.into(),
+                age: 2.,
+                left: 6.,
+            };
+            let bubble = scene.line_bubble(&speech, COLUMNS, LOW);
+            let place = bubble.place(at, EVERYWHERE);
+            assert!(REACH.moved(at).encloses(place), "{code}: {text}");
+            let mut sketch = Canvas::default();
+            sketch.move_to(at);
+            bubble.draw(&mut sketch, at, EVERYWHERE);
+            let paper = place.grow(1.6);
+            let out = sketch.list.iter().map(Draw::bounds).filter(|part| {
+                // Хвостик показывает вниз, на котёнка.
+                let is_tail = part.w <= 3. && part.y >= place.bottom() - 2.;
+                !is_tail && !paper.encloses(*part)
+            });
+            assert_eq!(out.collect::<Vec<_>>(), [], "{code}: {text}");
+        }
     }
 }
 
@@ -447,6 +527,25 @@ fn the_chapter_speaks_every_language() {
         }
     }
     assert!(left.is_empty(), "{}", left.join("\n"));
+}
+
+/// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_tale_lines -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_tale_lines() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    for home in [Device::Keys, Device::Touch] {
+        for wanted in [Temper::Digger, Temper::Climber] {
+            let name = format!("pal-tale-{home:?}-{wanted:?}");
+            let (mut trip, _) = befriended(&name, home, wanted);
+            trip.live(1.);
+            let scene = trip.scene();
+            let (wide, tall) = scene.shape.size;
+            let bytes = scene.shot().into_iter().flat_map(u32::to_le_bytes);
+            let file = format!("tale-{home:?}-{wanted:?}-{wide}x{tall}.bgra");
+            std::fs::write(folder.join(file), bytes.collect::<Vec<u8>>()).unwrap();
+        }
+    }
 }
 
 /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test pal_frames -- --ignored`.

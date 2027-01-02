@@ -7,13 +7,13 @@
 #[cfg(test)]
 mod tests;
 
-use super::{center, lately::Lately, About, Finale, Scene, STAGE};
+use super::{center, holds, lately::Lately, About, Finale, Scene, STAGE};
 use crate::{
     leaflet::{LEAF, RIM},
     render::Canvas,
     scene::bag::journal::pictures::{Pieces, EMPTY as BLANK, MARK},
     text,
-    title::{MINT, TEXT},
+    title::{panel, shade, BORDER, LIGHT, MINT, TEXT},
     Action,
 };
 use mur_glitch_core::{
@@ -37,6 +37,9 @@ const PITCH: i32 = 210;
 /// Место под строку: между картинкой и кнопкой.
 const WORDS: i32 = TOP + PANEL.1 + 8;
 const ROOM: (i32, i32) = (PANEL.0, 108);
+/// Динамик в углу, под палец и под мышь, и во сколько раз крупнее его рисунок. Имя главы его не задевает.
+const VOICE: [([i32; 4], i32); 2] = [([590, 8, 42, 38], 3), ([604, 10, 26, 24], 2)];
+const HEAD: i32 = STAGE.size.0 - 2 * 56;
 /// Рамка, которая ещё ждёт свою картинку.
 const EMPTY: u32 = 0x3a3f52;
 /// Вместо строки под кусочком письма, которого ещё не нашли.
@@ -216,6 +219,21 @@ impl Scene {
         self.opening().is_some()
     }
 
+    /// Динамик в углу картинок, если палец или мышь на нём.
+    pub(super) fn voice_at(&self, at: (i32, i32)) -> Option<[i32; 4]> {
+        let (area, _) = VOICE[usize::from(!self.phone)];
+        (self.has_opening() && holds(area, at)).then_some(area)
+    }
+
+    fn draw_corner_voice(&self, canvas: &mut Canvas) {
+        let (area, big) = VOICE[usize::from(!self.phone)];
+        let [x, y, wide, tall] = area;
+        let is_hot = !self.by_touch() && holds(area, self.finale_cursor());
+        let edge = if is_hot { MINT } else { BORDER };
+        panel(canvas, (x, y, wide, tall), edge, shade(is_hot, false));
+        self.draw_voice_sign(canvas, (area, big), [MINT, LIGHT]);
+    }
+
     /// Клавиша, пока смотрят картинки: пробел, E и Esc начинают главу, как и кнопка. Остальные ждут мира.
     pub(in crate::scene) fn choose_opening(&mut self, action: Action) {
         if matches!(
@@ -326,7 +344,8 @@ impl Scene {
 
     pub(super) fn draw_opening(&self, canvas: &mut Canvas, opening: &Opening, shown: f64) {
         let (head, words) = self.opening_words(&opening.strip);
-        let (size, head) = text::squeeze(&head, 3, STAGE.size.0 - 20);
+        self.draw_corner_voice(canvas);
+        let (size, head) = text::squeeze(&head, 3, HEAD);
         let middle = STAGE.size.0 / 2;
         center(canvas, middle, 30 - 7 * size / 2, size, &head, MINT);
         let sewn = self.own_sewn();

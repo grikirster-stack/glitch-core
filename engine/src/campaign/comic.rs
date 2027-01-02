@@ -8,8 +8,10 @@
 mod diary;
 mod guess;
 mod letter;
+mod scrap;
 
 pub use guess::GUESS;
+pub use scrap::{Scrap, SCRAP};
 
 use super::{
     sketch::{Pen, AMBER, GLASS, INK, WOOD, WOOD_DARK},
@@ -249,6 +251,14 @@ pub fn draw_large_page(canvas: &mut Canvas, page: Page, home: i64, you: Viewer<'
 pub fn draw_guess(canvas: &mut Canvas, npc: usize, look: Look, home: i64, time: f64) {
     let (pen, you) = (Pen(canvas), (look, None));
     Shot { pen, you, time }.draw_guess(npc, look, home);
+}
+
+/// Листочек с запиской размером [`SCRAP`]. Кто на нём, решает сид дома.
+pub fn draw_scrap(canvas: &mut Canvas, scrap: Scrap, home: i64, you: Viewer<'_>, time: f64) {
+    canvas.enlarged(ZOOM, |canvas| {
+        let pen = Pen(canvas);
+        Shot { pen, you, time }.draw_scrap(scrap, home);
+    });
 }
 
 /// Что слышно, пока на неё смотрят. Пусто — она молчит.
