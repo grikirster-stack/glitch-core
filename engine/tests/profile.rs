@@ -81,6 +81,7 @@ fn profile_written_by_godot_opens_completely() {
         tale: Default::default(),
         knows_knocker: false,
         letters: Default::default(),
+        lately: 0,
     };
     assert_eq!(Profile::read(&config), expected);
 }

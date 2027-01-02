@@ -90,6 +90,11 @@ impl Evening {
         file.set("evening_played", i64::from(self.played));
     }
 
+    /// Пора ли снять вечер на память: котик наверху, вместе со всеми, или сценки сыграны и над крышей салют. Снимают первый.
+    pub fn is_memorable(&self, is_up: bool) -> bool {
+        self.is_on && self.count == 1 && (is_up || self.played >= TALES)
+    }
+
     /// Какую сценку гости играют следующей: за вечер три, в следующий раз — другие три. А кто просит ещё, тому и ещё.
     fn tale(&self) -> u8 {
         let before = (self.count - 1) * i64::from(TALES);

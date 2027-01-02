@@ -2,11 +2,11 @@
 //! начинает главу впервые или открыл её со страницы «Главы». Мир под ними стоит, и время главы ещё не идёт. Сами картинки рисует ядро: [`comic`].
 //!
 //! Такие же три видит тот, кто открыл свой самый первый мир: там ни глав, ни рассказчика, а история начнётся только вечером
-//! (пятьдесят девятый проход).
+//! (пятьдесят девятый проход). А кто вернулся назавтра, видит рядом и свои снимки: [`lately`](super::lately).
 #[cfg(test)]
 mod tests;
 
-use super::{center, About, Finale, Scene, STAGE};
+use super::{center, lately::Lately, About, Finale, Scene, STAGE};
 use crate::{
     leaflet::{LEAF, RIM},
     render::Canvas,
@@ -26,20 +26,41 @@ const NEXT: f64 = 1.3;
 const GROWS: f64 = 0.3;
 /// Второе касание вдогонку за «Играть» картинок не закроет.
 pub(super) const GUARD: f64 = 0.5;
-/// Поля бумаги вокруг картинки и где стоит первая: остальные правее на столько же.
-const EDGE: i32 = 3;
+/// Поля бумаги вокруг картинки, верх всех картинок и на сколько следующая правее.
+pub(super) const EDGE: i32 = 3;
 const PANEL: (i32, i32) = (SIZE.0 + 2 * EDGE, SIZE.1 + 2 * EDGE);
-const PLACE: (i32, i32) = (10, 60);
+const TOP: i32 = 60;
 const PITCH: i32 = 210;
 /// Место под строку: между картинкой и кнопкой.
-const WORDS: i32 = PLACE.1 + PANEL.1 + 8;
+const WORDS: i32 = TOP + PANEL.1 + 8;
 const ROOM: (i32, i32) = (PANEL.0, 108);
 /// Рамка, которая ещё ждёт свою картинку.
 const EMPTY: u32 = 0x3a3f52;
 
 pub(super) struct Opening {
-    comic: Comic,
+    strip: Strip,
     start: Start,
+}
+
+/// Что на картинках.
+enum Strip {
+    Drawn(Comic),
+    /// Снимки из альбома и то, что дальше.
+    Lately(Lately),
+}
+
+impl Strip {
+    fn frames(&self) -> usize {
+        match self {
+            Self::Drawn(_) => FRAMES,
+            Self::Lately(lately) => lately.frames(),
+        }
+    }
+
+    /// Левый край первой картинки: все вместе они стоят посередине.
+    fn left(&self) -> i32 {
+        (STAGE.size.0 - PITCH * self.frames() as i32 + PITCH - PANEL.0) / 2
+    }
 }
 
 /// С чего игра начнётся, когда картинки закроют.
@@ -47,7 +68,7 @@ enum Start {
     /// Первые слова главы.
     Flight(Vec<String>),
     World(Hello),
-    /// Игра и так идёт: картинки рассказали, что узнали из писем.
+    /// Игра и так идёт: картинки рассказали, что узнали из писем или что было в прошлый раз.
     Game,
 }
 
@@ -66,16 +87,27 @@ fn starts(frame: usize) -> f64 {
     FIRST + NEXT * frame as f64
 }
 
-/// Все ли картинки уже видны.
-fn is_whole(shown: f64) -> bool {
-    shown >= starts(FRAMES - 1) + GROWS
-}
-
 impl Opening {
+    fn drawn(comic: Comic, start: Start) -> Self {
+        Self {
+            strip: Strip::Drawn(comic),
+            start,
+        }
+    }
+
+    /// С какой секунды видны все картинки.
+    fn whole_at(&self) -> f64 {
+        starts(self.strip.frames() - 1) + GROWS
+    }
+
     /// Что прозвучало между этими секундами.
     pub fn heard(&self, before: f64, now: f64) -> Vec<Cue> {
-        let frames = (0..FRAMES).flat_map(|frame| {
-            let notes = comic::notes(self.comic, frame).iter();
+        let frames = (0..self.strip.frames()).flat_map(|frame| {
+            let notes = match self.strip {
+                Strip::Drawn(comic) => comic::notes(comic, frame),
+                Strip::Lately(_) => comic::page(frame),
+            };
+            let notes = notes.iter();
             notes.map(move |&(at, sound, volume, pitch)| (starts(frame) + at, sound, volume, pitch))
         });
         let due = frames.filter(|&(at, ..)| (before..now).contains(&at));
@@ -96,10 +128,9 @@ impl Scene {
         // В письмо входят сразу: его только что прочли.
         let chapter = chapter.filter(|chapter| chapter.letter().is_none());
         match chapter.filter(|_| self.party.is_none()) {
-            Some(chapter) => self.conclude(About::Opening(Opening {
-                comic: Comic::Flight(chapter),
-                start: Start::Flight(said),
-            })),
+            Some(chapter) => {
+                self.show_strip(Opening::drawn(Comic::Flight(chapter), Start::Flight(said)));
+            }
             None => self.begin_story(said),
         }
     }
@@ -109,18 +140,24 @@ impl Scene {
         if self.world.story_page().is_empty() {
             return self.begin_world(hello);
         }
-        self.conclude(About::Opening(Opening {
-            comic: Comic::Knock,
-            start: Start::World(hello),
-        }));
+        self.show_strip(Opening::drawn(Comic::Knock, Start::World(hello)));
     }
 
     /// Письмо сказало, кто стучит: то же — картинками.
     pub(super) fn open_answer(&mut self) {
-        self.conclude(About::Opening(Opening {
-            comic: Comic::Answer,
+        self.show_strip(Opening::drawn(Comic::Answer, Start::Game));
+    }
+
+    /// Вернулся назавтра: сперва — на чём остановились.
+    pub(super) fn show_lately(&mut self, lately: Lately) {
+        self.show_strip(Opening {
+            strip: Strip::Lately(lately),
             start: Start::Game,
-        }));
+        });
+    }
+
+    fn show_strip(&mut self, opening: Opening) {
+        self.conclude(About::Opening(opening));
     }
 
     pub(crate) fn begin_world(&mut self, hello: Hello) {
@@ -160,13 +197,17 @@ impl Scene {
 
     /// Коснулись экрана. `is_button` — кнопки: она начинает главу сразу, а мимо неё сперва видно все картинки.
     pub(super) fn press_opening(&mut self, is_button: bool) {
-        let Some(finale) = &mut self.story.finale else {
+        let Some((opening, shown)) = self.opening() else {
             return;
         };
-        match finale.shown {
-            shown if shown < GUARD => {}
-            shown if !is_button && !is_whole(shown) => finale.shown = starts(FRAMES - 1) + GROWS,
-            _ => self.close_opening(),
+        let whole = opening.whole_at();
+        if shown < GUARD {
+            return;
+        } else if is_button || shown >= whole {
+            return self.close_opening();
+        }
+        if let Some(finale) = &mut self.story.finale {
+            finale.shown = whole;
         }
     }
 
@@ -176,11 +217,14 @@ impl Scene {
             return;
         }
         if let Some(Finale {
-            about: About::Opening(Opening { start, .. }),
+            about: About::Opening(Opening { strip, start }),
             ..
         }) = self.story.finale.take()
         {
             self.chirp(1.2);
+            if let Strip::Lately(lately) = strip {
+                self.seen.lately = lately.last;
+            }
             match start {
                 Start::Flight(said) => self.begin_story(said),
                 Start::World(hello) => self.begin_world(hello),
@@ -191,15 +235,22 @@ impl Scene {
 
     /// Что написано на кнопке под картинками.
     pub(super) fn begin_label(&self) -> &'static str {
-        match self.opening().map(|(opening, _)| opening.comic) {
-            Some(Comic::Knock) => "Играть",
-            Some(Comic::Answer) => "Дальше",
+        match self.opening().map(|(opening, _)| &opening.strip) {
+            Some(Strip::Drawn(Comic::Knock) | Strip::Lately(_)) => "Играть",
+            Some(Strip::Drawn(Comic::Answer)) => "Дальше",
             _ => "Начать главу",
         }
     }
 
     /// Имя главы или истории и строки под картинками, на языке игрока.
-    fn opening_words(&self, comic: Comic) -> (String, [String; FRAMES]) {
+    fn opening_words(&self, strip: &Strip) -> (String, Vec<String>) {
+        let comic = match strip {
+            Strip::Drawn(comic) => *comic,
+            Strip::Lately(lately) => {
+                let head = self.lang.text("В прошлый раз").to_owned();
+                return (head, lately.words().map(|words| self.tell(words)).collect());
+            }
+        };
         let head = match comic {
             Comic::Flight(chapter) => {
                 let head = chapter.head();
@@ -208,43 +259,54 @@ impl Scene {
             Comic::Knock => self.lang.text("Кто стучит?").to_owned(),
             Comic::Answer => self.lang.text("Вот кто стучит!").to_owned(),
         };
-        let words = comic::words(comic).map(|words| self.lang.text(words).to_owned());
-        (head, words)
+        let words = comic::words(comic).into_iter();
+        (
+            head,
+            words
+                .map(|words| self.lang.text(words).to_owned())
+                .collect(),
+        )
     }
 
     /// Всё это для чтения вслух.
     pub(super) fn opening_told(&self) -> Option<Vec<String>> {
         let (opening, _) = self.opening()?;
-        let (head, words) = self.opening_words(opening.comic);
+        let (head, words) = self.opening_words(&opening.strip);
         Some([head].into_iter().chain(words).collect())
     }
 
     pub(super) fn draw_opening(&self, canvas: &mut Canvas, opening: &Opening, shown: f64) {
-        let (head, words) = self.opening_words(opening.comic);
+        let (head, words) = self.opening_words(&opening.strip);
         let (size, head) = text::squeeze(&head, 3, STAGE.size.0 - 20);
         let middle = STAGE.size.0 / 2;
         center(canvas, middle, 30 - 7 * size / 2, size, &head, MINT);
         let sewn = self.own_sewn();
         let you = (self.look, Some(sewn.embroidery()));
+        let left = opening.strip.left();
         for (frame, words) in words.iter().enumerate() {
-            let at = (PLACE.0 + PITCH * frame as i32, PLACE.1);
+            let at = (left + PITCH * frame as i32, TOP);
             let age = shown - starts(frame);
             canvas.border(at.0, at.1, PANEL.0, PANEL.1, EMPTY);
             if age <= 0. {
                 continue;
             }
             let share = ((age / GROWS).min(1.) * 256.) as i32;
-            let high = WORDS + ROOM.1 - PLACE.1;
+            let high = WORDS + ROOM.1 - TOP;
             canvas.faded(at, (PANEL.0, high), share, |canvas| {
                 let (wide, tall) = PANEL;
                 canvas.rect(0, 0, wide, tall, LEAF);
                 canvas.border(0, 0, wide, tall, RIM);
                 let time = if self.less_glitch { STILL } else { age };
-                let mut sketch = canvas::Canvas::default();
-                comic::draw(&mut sketch, opening.comic, frame, you, time);
-                canvas.part((EDGE, EDGE), SIZE).sketch(&sketch.list);
+                match &opening.strip {
+                    Strip::Drawn(comic) => {
+                        let mut sketch = canvas::Canvas::default();
+                        comic::draw(&mut sketch, *comic, frame, you, time);
+                        canvas.part((EDGE, EDGE), SIZE).sketch(&sketch.list);
+                    }
+                    Strip::Lately(lately) => lately.draw(canvas, frame, time),
+                }
                 let (size, rows) = text::settle(words, 2, ROOM);
-                canvas.rows((0, WORDS - PLACE.1), size, &rows, TEXT);
+                canvas.rows((0, WORDS - TOP), size, &rows, TEXT);
             });
         }
     }

@@ -5,6 +5,7 @@
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
+    afar::Name,
     campaign::{Cargo, Chapter},
     cat::patch::Sewn,
     catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
@@ -150,6 +151,8 @@ pub struct Profile {
     pub knows_knocker: bool,
     /// Какие письма Первой семёрки он сложил: в них можно войти из меню.
     pub letters: Letters,
+    /// До какого снимка альбома игрок досмотрел «В прошлый раз». У версии на Godot альбома нет.
+    pub lately: u32,
 }
 
 /// Сложенные письма Первой семёрки, по всем мирам игрока.
@@ -176,6 +179,12 @@ impl Profile {
             light: self.light_threads,
             shine: self.shiny_threads,
         }
+    }
+
+    /// Слово, которое хор у озера в последний раз повторил на все миры: с ним котик приходит в гости. Чужая роща, пока своей
+    /// нет, не в счёт.
+    pub fn word(&self) -> Option<Name> {
+        self.grove.said.word.filter(|_| self.grove_home)
     }
 
     /// Адрес друга — первым в списке последних.
@@ -402,6 +411,9 @@ impl Profile {
                 lands: Lands(int("story", Letters::KEYS[0]).unwrap_or(0) as u8),
                 home: int("story", Letters::KEYS[1]).unwrap_or(0),
             },
+            lately: int("story", "lately")
+                .unwrap_or(0)
+                .clamp(0, u32::MAX.into()) as u32,
         }
     }
 }

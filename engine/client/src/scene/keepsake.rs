@@ -29,12 +29,15 @@ const FIRST: &str = "Снимок лёг в альбом! Он в журнале
 fn ripens(moment: Moment) -> f64 {
     match moment {
         Moment::Chapter(_) => 0.,
-        Moment::Gift | Moment::Bloom | Moment::Meeting | Moment::Luminara(_) => 0.4,
+        Moment::Gift | Moment::Bloom | Moment::Meeting => 0.4,
+        Moment::Luminara(_) | Moment::Word => 0.4,
         Moment::Tale(_) | Moment::OwnTale(_) => 0.8,
         // Хозяева домика договаривают последние слова.
-        Moment::Hosts(_) | Moment::Deed(_) => 0.8,
+        Moment::Hosts(_) | Moment::Deed(_) | Moment::Planet => 0.8,
         Moment::Letter(_) | Moment::RollCall | Moment::Evening => 1.,
         Moment::Answer | Moment::Home | Moment::Reply | Moment::Friend(_) | Moment::Sung => 1.6,
+        // На крыше котик усаживается, а ракеты взлетают не сразу.
+        Moment::Party => 1.6,
         // Роща и острова за озером ещё растут, а над новым миром гаснут звёзды полёта.
         Moment::Named(_) | Moment::Cradle => 4.,
     }

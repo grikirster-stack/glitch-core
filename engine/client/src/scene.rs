@@ -316,6 +316,7 @@ pub(crate) struct Scene {
     /// Заглавие части истории, которая только что началась.
     heading: heading::Headings,
     reveal: finale::Reveal,
+    pub(crate) seen: finale::Seen,
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
@@ -585,6 +586,7 @@ impl Scene {
             discovery: Discovery::default(),
             heading,
             reveal,
+            seen: Default::default(),
             fly_told: false,
             color_marks: false,
             less_glitch: false,

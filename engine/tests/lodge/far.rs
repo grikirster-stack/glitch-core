@@ -6,7 +6,7 @@ use mur_glitch_core::{
     letters::Envelope,
     lodge::{pair, FAR, MAIL},
     terrain::Lands,
-    world::{Firework, Guest, Purse, Sower},
+    world::{Firework, Guest, Moment, Purse, Sower},
 };
 
 /// Снег, где все марки уже на дощечке, а у лагеря стоит котолёт.
@@ -149,6 +149,10 @@ fn six_flags_bring_all_the_friends_together() {
     for tale in 0..3 {
         assert!(visit.heard(Skit::Gather(tale)), "{tale}: {:?}", visit.told);
     }
+    let moments = visit.world.moments();
+    for moment in [Moment::Planet, Moment::Party] {
+        assert!(moments.contains(&moment) && visit.world.has_in_view(moment));
+    }
     assert!(visit.is_said("Вечер друзей"));
     visit.told.clear();
     assert!(visit.press(), "E поднимает к ним на крышу");
@@ -178,6 +182,8 @@ fn six_flags_bring_all_the_friends_together() {
     for tale in 3..6 {
         assert!(visit.heard(Skit::Gather(tale)), "{tale}: {:?}", visit.told);
     }
+    let moments = visit.world.moments();
+    assert!(!moments.contains(&Moment::Party), "снимают первый вечер");
     assert!(!wait(&mut visit), "а теперь опять через неделю");
     let memos = visit.world.take_memos();
     let count = |step| {
@@ -248,6 +254,8 @@ fn a_cat_sits_on_the_roof_among_the_friends() {
     assert!(visit.press());
     assert!(is_perched(&visit, 0, 0), "{:?}", visit.world.hero.position);
     assert!(!visit.world.can_climb());
+    let party = Moment::Party;
+    assert!(visit.world.moments().contains(&party) && visit.world.has_in_view(party));
     // Сел — и слушает дальше, нажимать ничего не нужно.
     visit.live(40.);
     for tale in 0..2 {
@@ -345,6 +353,7 @@ fn two_cats_take_two_seats_on_the_roof() {
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),
+        word: None,
     };
     assert_eq!(visit.world.join(pushok), 1);
     visit.come();

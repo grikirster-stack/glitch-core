@@ -510,6 +510,8 @@ fn guest(dice: &mut Dice, uid: i64) -> Guest {
         },
         look: dice.once_in(2).then_some(dice.roll(500) as u16),
         sewn: Default::default(),
+        // Каждый второй приносит слово: над двором оно загорится вечером.
+        word: Name::numbered(i64::from(dice.roll(2 * Name::COUNT as u32))),
     }
 }
 

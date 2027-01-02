@@ -5,6 +5,7 @@ mod moving;
 mod stumble;
 mod universe;
 mod welcome;
+mod word;
 
 use super::*;
 use crate::{

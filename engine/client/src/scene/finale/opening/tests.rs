@@ -141,7 +141,10 @@ fn a_tap_shows_the_rest_and_the_next_one_begins() {
     trip.tap(PLAY);
     assert!(trip.scene().has_opening());
     trip.live(1.);
-    let seen = |trip: &mut Trip| trip.scene().opening().map(|(_, shown)| is_whole(shown));
+    let seen = |trip: &mut Trip| {
+        let opening = trip.scene().opening();
+        opening.map(|(opening, shown)| shown >= opening.whole_at())
+    };
     assert_eq!(seen(&mut trip), Some(false));
     trip.tap((40, 200));
     assert_eq!(seen(&mut trip), Some(true));
@@ -201,7 +204,7 @@ fn the_pictures_speak_every_language() {
             trip.app.profile.language = code.into();
             open(&mut trip, comic);
             trip.live(5.);
-            let (head, words) = trip.scene().opening_words(comic);
+            let (head, words) = trip.scene().opening_words(&Strip::Drawn(comic));
             assert!(text::width(&head, 2) < STAGE.size.0 - 20, "{code}: {head}");
             for words in &words {
                 let (size, rows) = text::settle(words, 2, ROOM);
@@ -227,7 +230,7 @@ fn the_pictures_are_read_aloud() {
         trip.read_aloud();
         let heard = trip.listen().into_iter().map(|speech| speech.text);
         let heard = heard.collect::<Vec<_>>().join("\n");
-        let (head, words) = trip.scene().opening_words(comic);
+        let (head, words) = trip.scene().opening_words(&Strip::Drawn(comic));
         for words in [head].iter().chain(&words) {
             // Кавычек голос не слышит.
             let words = words.trim_matches(['«', '»']);
@@ -240,10 +243,7 @@ fn the_pictures_are_read_aloud() {
 #[test]
 fn every_picture_has_a_sound() {
     for comic in comics() {
-        let opening = Opening {
-            comic,
-            start: Start::Flight(Vec::new()),
-        };
+        let opening = Opening::drawn(comic, Start::Flight(Vec::new()));
         let between = |from: f64, to: f64| opening.heard(from, to).len();
         for frame in 0..FRAMES {
             let at = starts(frame);

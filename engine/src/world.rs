@@ -111,6 +111,7 @@ mod voyage;
 mod way;
 pub mod wild;
 mod wings;
+mod word;
 pub mod work;
 pub mod worm;
 
@@ -226,6 +227,7 @@ pub use voyage::{
 pub use way::Warmth;
 pub use wild::Wild;
 pub use wings::Firework;
+pub(crate) use word::PLACES as WORD_PLACES;
 pub use work::{Pail, Workplace, Yield};
 pub use worm::{Burrow, Feeder, Worm};
 
@@ -659,6 +661,8 @@ pub struct GameWorld {
     pub statue_look: Option<u16>,
     /// Что вышил котик. Мир этого не считает, только показывает друзьям.
     pub sewn: Sewn,
+    /// Слово, с которым котик пришёл в гости.
+    brought: word::Brought,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -1081,6 +1085,7 @@ impl GameWorld {
             sower: Sower::default(),
             statue_look: None,
             sewn: Sewn::default(),
+            brought: word::Brought::default(),
             tended: None,
             ores: Ores::default(),
             regrowth: None,
@@ -1709,6 +1714,7 @@ impl GameWorld {
         self.hold_signal();
         self.step_seven();
         self.step_lumin();
+        self.tend_words();
         self.step_new_year();
         self.step_murra();
         self.tend_voyage();
