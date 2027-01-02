@@ -319,8 +319,9 @@ impl GameWorld {
         if !is_night || is_quiet(day as i32, holds) || day == self.raid.last {
             return;
         }
-        if self.has_ruin() {
-            // Починка посреди ночи не зовёт теней сразу же, они придут не раньше следующей.
+        if self.has_ruin() || self.is_choir_night() {
+            // Починка посреди ночи не зовёт теней сразу же, они придут не раньше следующей. А в ночь, когда зовёт хор, они
+            // слушают его.
             self.raid.last = day;
             return;
         }

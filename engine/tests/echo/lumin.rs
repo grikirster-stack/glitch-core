@@ -3,10 +3,11 @@
 use super::*;
 use mur_glitch_core::{
     afar::{Keepsake, Name},
+    catalog::balance::NIGHT_START,
     echo::lumin::VOICES,
     knock::CALL,
     night::Shadow,
-    world::{Heading, KnockStage, Memo, Moment, StoryStep},
+    world::{Heading, KnockStage, Memo, Moment, RaidStage, StoryStep},
 };
 
 const DUSK: f64 = DUSK_START + 0.005;
@@ -238,6 +239,33 @@ fn the_choir_calls_for_three_evenings_and_then_just_waits() {
     assert!(!invites(&card(&mut lake)), "дело сделано");
     lake.evening();
     assert!(!called(&lake));
+}
+
+/// В ночь, когда хор зовёт сам, тени слушают вместе со всеми: налёт не прогонит лапу, которая только что позвала. А там, где
+/// слово уже спели, ночи обычные.
+#[test]
+fn no_raid_comes_on_the_night_the_choir_calls() {
+    for (sung, is_calm) in [(None, true), (Some(word([1, 2, 3])), false)] {
+        let mut lake = Lake::new();
+        name_all(&mut lake.world);
+        lake.world.knock.stage = KnockStage::Done;
+        lake.world.echo.song.said.word = sung;
+        lake.world.clock.day = 6;
+        lake.evening();
+        lake.world.clock.time = NIGHT_START + 0.001;
+        lake.live(3.);
+        assert_eq!(lake.world.raid.stage == RaidStage::Quiet, is_calm);
+        assert_eq!(lake.hint() == WAITS, is_calm, "лапа у озера ждёт слова");
+        if is_calm {
+            // Слово спели — и до утра всё равно тихо.
+            lake.word([4, 5, 6]);
+            lake.press(RING);
+            lake.listen();
+            lake.live(5.);
+            assert!(lake.world.clock.is_night());
+            assert_eq!(lake.world.raid.stage, RaidStage::Quiet);
+        }
+    }
 }
 
 /// Показал на голову — поймал её, даже если впереди другая.
