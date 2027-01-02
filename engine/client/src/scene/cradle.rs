@@ -5,7 +5,12 @@ mod homes;
 #[cfg(test)]
 pub(super) mod tests;
 
-use super::{folk, pages::Said, twin::LOW as TWIN_LOW, Scene};
+use super::{
+    folk::{self, Bubble},
+    pages::Said,
+    twin::LOW as TWIN_LOW,
+    Scene,
+};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
@@ -16,7 +21,7 @@ use mur_glitch_core::{
     },
     echo::song::{step_of, SYLLABLES},
     math::Vec2,
-    world::{Cradle, CradleHour, Deed, Host},
+    world::{Cradle, CradleHour, Deed, Host, Speech},
 };
 
 /// Ближе стольких точек видно, как его зовут.
@@ -29,8 +34,8 @@ const COLUMNS: usize = 26;
 const LOW: i32 = -52;
 const KITTEN_LOW: i32 = -34;
 const FRIEND_LOW: i32 = -36;
-/// Слова звёзд висят под травой: на столько точек ниже её края, и букв в строке больше. А имя звезды — под её огоньком.
-const UNDER_GRASS: i32 = 26;
+/// Слова звёзд висят под травой: на столько точек ниже её края, под именем соседа. А имя звезды — под её огоньком.
+const UNDER_GRASS: i32 = 17;
 const TALE_COLUMNS: usize = 34;
 const UNDER_STAR: f64 = 40.;
 /// Низ имени островка — на столько точек выше его камня, а рядом с котёнком — ещё выше.
@@ -119,7 +124,7 @@ impl Scene {
         self.world.draw_tale(sketch, self.less_glitch);
     }
 
-    /// Облачко звезды, которая рассказывает сказку на ночь, а под огоньком — как её зовут.
+    /// Облачко звезды, которая рассказывает сказку на ночь: слева от слов — их сцена. А под огоньком — как её зовут.
     pub(super) fn draw_tale_speech(&self, sketch: &mut Canvas, frame: Rect) {
         let Some((at, bubble, room)) = self.tale_bubble(frame) else {
             return;
@@ -142,9 +147,13 @@ impl Scene {
         if !REACH.moved(at).intersects(frame) {
             return None;
         }
-        let mut bubble = self.bubble(&speech, TALE_COLUMNS, UNDER_GRASS);
+        Some((at, self.star_bubble(&speech), frame))
+    }
+
+    fn star_bubble(&self, speech: &Speech) -> Bubble {
+        let mut bubble = self.line_bubble(speech, TALE_COLUMNS, UNDER_GRASS);
         bubble.hang();
-        Some((at, bubble, frame))
+        bubble
     }
 
     fn draw_flower(&self, sketch: &mut Canvas, cradle: &Cradle, frame: Rect) {

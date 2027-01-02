@@ -165,17 +165,23 @@ fn aerial_frames() {
             trip.press(Action::Use);
             trip.live(1.0);
         }
-        // Сумерки: первая сценка кончилась, и слушают звёзды.
+        // Первая сценка кончилась. В первые сумерки Кир открывает дело, а во вторые слушают звёзды.
         trip.live(20.);
-        let world = trip.scene().world_mut_for_tests();
-        world.clock.day += 1;
-        world.clock.time = DUSK_START + 0.01;
-        // Колокольчик отзвенел — и они слушают звёзды.
-        while line(&mut trip).is_none() {
-            trip.live(0.2);
+        let noise = SKITS[STAR_NOISE][0].words;
+        for _ in 0..2 {
+            let world = trip.scene().world_mut_for_tests();
+            world.clock.day += 1;
+            world.clock.time = DUSK_START + 0.01;
+            while line(&mut trip).is_none() {
+                trip.live(0.2);
+            }
+            if line(&mut trip).is_some_and(|line| line.words == noise) {
+                break;
+            }
+            trip.live(30.);
         }
         trip.live(0.8);
-        assert_eq!(line(&mut trip).unwrap().words, SKITS[STAR_NOISE][0].words);
+        assert_eq!(line(&mut trip).unwrap().words, noise);
         save(&mut trip, "03-dusk");
         trip.press(Action::Use);
         trip.live(1.0);

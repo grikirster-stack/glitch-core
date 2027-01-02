@@ -11,7 +11,7 @@ use mur_glitch_core::{
     campaign::comic::{draw_next, SIZE},
     canvas,
     terrain::Biome,
-    world::{Heading, Moment},
+    world::{Moment, Token},
 };
 use std::collections::BTreeSet;
 
@@ -24,9 +24,8 @@ pub(super) struct Lately {
     pub last: u32,
     /// Снимок размером с картинку и его подпись.
     photos: Vec<(Vec<u32>, String)>,
-    heading: Option<Heading>,
-    /// Дело, на котором остановились.
-    next: String,
+    /// Дело, на котором остановились: его картинка, та же, что на карточке «Сейчас», и слова.
+    next: (Token, String),
 }
 
 impl Lately {
@@ -37,14 +36,16 @@ impl Lately {
     /// Строки под картинками, по-русски.
     pub fn words(&self) -> impl Iterator<Item = &str> {
         let photos = self.photos.iter().map(|(_, words)| words.as_str());
-        photos.chain([self.next.as_str()])
+        photos.chain([self.next.1.as_str()])
     }
 
-    pub fn draw(&self, canvas: &mut Canvas, frame: usize, time: f64) {
+    pub fn draw(&self, scene: &Scene, canvas: &mut Canvas, frame: usize, time: f64) {
         let Some((dots, _)) = self.photos.get(frame) else {
             let mut sketch = canvas::Canvas::default();
-            draw_next(&mut sketch, self.heading, time);
-            return canvas.part((EDGE, EDGE), SIZE).sketch(&sketch.list);
+            let (corner, side) = draw_next(&mut sketch, time);
+            let mut sky = canvas.part((EDGE, EDGE), SIZE);
+            sky.sketch(&sketch.list);
+            return scene.draw_token(&mut sky, self.next.0, corner, side);
         };
         for (y, row) in (EDGE..).zip(dots.chunks_exact(SIZE.0 as usize)) {
             canvas.row(y)[EDGE as usize..][..row.len()].copy_from_slice(row);
@@ -71,8 +72,7 @@ impl Scene {
         let world = &self.world;
         // Последняя из частей, где ещё есть дело: она и есть «что дальше».
         let mut acts = world.story_page().into_iter().rev();
-        let (heading, next) =
-            acts.find_map(|act| Some((act.heading, act.todos.into_iter().next()?.text)))?;
+        let next = acts.find_map(|act| act.todos.into_iter().next())?;
         // С тем же номером мог быть и другой мир: чужие минуты ему не припишем. А о домиках остальных краёв этот край не знает.
         let hosts = Biome::ALL
             .into_iter()
@@ -96,8 +96,7 @@ impl Scene {
         Some(Lately {
             last,
             photos: photos.collect(),
-            heading,
-            next,
+            next: (next.token, next.text),
         })
     }
 }
