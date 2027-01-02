@@ -44,9 +44,9 @@ use mur_glitch_core::clockwork::{cards::Card, tasks::Task};
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::Variant;
-use mur_glitch_core::profile::Profile;
+use mur_glitch_core::profile::{Letters, Profile};
 use mur_glitch_core::scheme::Scheme;
-use mur_glitch_core::terrain::Biome;
+use mur_glitch_core::terrain::{Biome, Lands};
 use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission, Purse, Sister};
 use mur_glitch_net::{Door, Udp, Visit};
 pub use problem::watch_crashes;
@@ -244,6 +244,10 @@ pub struct App {
     /// Докуда дошла открытая глава, когда её записали последний раз.
     flight: Option<flights::Mark>,
     pending_pass: bool,
+    /// Свой мир, который ждёт, пока котик побудет в письме: туда он и вернётся.
+    awaits: Option<PathBuf>,
+    /// Какие письма в этом мире сложили ещё до котика: гостю их никто не показывал.
+    old_letters: Lands,
     /// Игрок просит выбрать файл мира.
     asking: bool,
     /// Игрок просит закрыть программу.
@@ -386,6 +390,8 @@ impl App {
             first_write: false,
             flight: None,
             pending_pass: false,
+            awaits: None,
+            old_letters: Lands::default(),
             asking: false,
             quitting: false,
             pasting: false,
@@ -1100,7 +1106,8 @@ impl App {
         let Some(mission) = &world.mission else {
             return Ok(());
         };
-        let (chapter, stars) = (mission.chapter, world.laurels[mission.chapter as usize]);
+        let chapter = mission.chapter;
+        let stars = chapter.place().map_or(0, |place| world.laurels[place]);
         // Третий ящик выбирают в главах 3 и 4, а пригодится он в «Снегу».
         let is_packed = matches!(chapter, Chapter::Cargo | Chapter::Launch);
         let cargo = is_packed.then_some(mission.cargo);
@@ -1200,6 +1207,30 @@ impl App {
             self.profile.lately = seen.lately;
             self.jot("story", "lately", i64::from(seen.lately).into(), "");
         }
+        if seen.seven && !self.profile.met_seven {
+            self.profile.met_seven = true;
+            self.jot("story", "seven", true.into(), "");
+        }
+    }
+
+    /// Какие письма Первой семёрки сложены и в каком доме: в них можно войти и из меню.
+    fn keep_letters(&mut self) {
+        let Some(scene) = &self.scene else { return };
+        let world = scene.world();
+        let mut found = world.letters_found();
+        if scene.is_visiting() {
+            found.0 &= !self.old_letters.0;
+        }
+        let own = self.profile.letters;
+        let all = Lands(own.lands.0 | found.0);
+        if found == Lands::default() || (all, world.home) == (own.lands, own.home) {
+            return;
+        }
+        let home = world.home;
+        self.profile.letters = Letters { lands: all, home };
+        let [lands, seed] = Letters::KEYS;
+        self.jot("story", lands, i64::from(all.0).into(), "");
+        self.jot("story", seed, home.into(), "");
     }
 
     /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
@@ -1361,6 +1392,9 @@ impl App {
         let player = worlds::player(&self.profile, self.home);
         let (kept, version) = flights::resume(&self.worlds, chapter, player);
         let mut world = kept.unwrap_or_else(|| {
+            if chapter.letter().is_some() {
+                return GameWorld::begin_letter(chapter, self.profile.letters.home, player);
+            }
             let again = self.profile.has_passed(chapter);
             GameWorld::begin_chapter(chapter, player, self.profile.cargo, again)
         });
@@ -1370,10 +1404,47 @@ impl App {
         self.version = version;
         self.first_write = false;
         self.start_world(world, None);
+        let mut others = Chapter::LETTERS.iter().filter(|&&other| other != chapter);
+        let is_last = chapter.letter().is_some() && others.all(|&it| self.profile.has_passed(it));
+        if let Some(scene) = self
+            .scene
+            .as_mut()
+            .filter(|_| is_last && !self.profile.met_seven)
+        {
+            scene.owe_seven();
+        }
         match &mut self.scene {
             Some(scene) if shows => scene.open_chapter(said),
             Some(scene) => scene.begin_story(said),
             None => {}
+        }
+    }
+
+    /// Войти в письмо со страницы журнала. Свой мир записан и ждёт: котик вернётся туда же, где стоял.
+    fn step_into(&mut self, letter: Chapter) {
+        let is_shared = self.scene.as_ref().is_none_or(|scene| scene.is_shared());
+        if is_shared || !self.save_before_exit() {
+            return;
+        }
+        let home = self.file.clone();
+        self.exit_scene();
+        // Его картинки только что были на странице.
+        self.fly(letter, false);
+        self.awaits = Some(home);
+    }
+
+    /// Письмо прожито: назад в свой мир. Вошли из меню — к остальным письмам.
+    fn step_home(&mut self) {
+        let home = self.awaits.take();
+        if !self.save_before_exit() {
+            self.awaits = home;
+            return;
+        }
+        self.exit_scene();
+        self.find_worlds();
+        let number = home.and_then(|home| self.own.iter().position(|own| *own == home));
+        if !number.is_some_and(|number| self.reopen(number)) {
+            self.open_letters();
         }
     }
 
@@ -1559,8 +1630,16 @@ impl App {
         self.purse_pending = false;
         self.purse_ahead = false;
         let gallery = Gallery::of(&world.catalog, &mut self.gallery);
-        let look = Look(self.profile.look);
+        // В письме котик — тот, кто его написал.
+        let look = match world.author() {
+            Some(author) => author.look,
+            None => Look(self.profile.look),
+        };
+        // Письма, которые сложили без него, гостю никто не показывал.
+        let found = world.letters_found();
         let mut scene = Scene::new(gallery, world, look, cell);
+        self.old_letters = found;
+        self.awaits = None;
         scene.album = self.album.clone();
         if scene.world().is_workshop() {
             scene.sketches = worlds::read_album(&self.worlds, self.saves.as_deref());
@@ -1787,7 +1866,13 @@ impl App {
     fn grant(&mut self, wish: Option<Wish>) {
         // Уходит из мира: сперва узнаём, что от него уже на диске.
         if let Some(
-            Wish::Leave | Wish::ConfirmExit | Wish::Fly(_) | Wish::Restart(_) | Wish::Again,
+            Wish::Leave
+            | Wish::ConfirmExit
+            | Wish::Fly(_)
+            | Wish::Restart(_)
+            | Wish::Again
+            | Wish::Relive(_)
+            | Wish::Home,
         ) = wish
         {
             self.settle();
@@ -1850,7 +1935,14 @@ impl App {
                     self.leave();
                 }
             }
-            Some(Wish::Fly(chapter)) => self.open_flight(chapter),
+            Some(Wish::Fly(chapter)) => {
+                // «Ещё раз» в письме: свой мир ждёт по-прежнему.
+                let home = self.awaits.take();
+                self.open_flight(chapter);
+                self.awaits = home.filter(|_| chapter.letter().is_some());
+            }
+            Some(Wish::Relive(letter)) => self.step_into(letter),
+            Some(Wish::Home) => self.step_home(),
             Some(Wish::Again) => self.live_again(),
             Some(Wish::Restart(chapter)) => {
                 if flights::discard(&self.worlds, chapter, self.version.as_ref()).is_ok() {
@@ -3148,7 +3240,11 @@ impl App {
             self.keep_shifts();
             self.keep_zoom();
             self.keep_seen();
+            self.keep_letters();
             let scene = self.scene.as_mut().unwrap();
+            if scene.goes_home() {
+                return self.step_home();
+            }
             if let Some(to) = scene.departure() {
                 self.depart(&to);
             } else if let Some(landing) = scene.take_landing() {

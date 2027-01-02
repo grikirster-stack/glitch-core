@@ -6,6 +6,7 @@
 use super::{choir, emblem, page, Stage, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::{tales::tale, ROUND},
+    campaign::Chapter,
     canvas::Canvas,
     echo::song::Promise,
     lore::LETTER_COUNT,
@@ -41,6 +42,8 @@ pub enum Heading {
     Stars,
     /// Сказка, которую рассказывают семь звёзд: какая она по счёту, от нуля.
     Tale(usize),
+    /// Котик вошёл в письмо Первой семёрки: вот чьё оно.
+    Letter(Chapter),
 }
 
 impl Heading {
@@ -59,6 +62,7 @@ impl Heading {
             Self::Reply => "Теперь отзовусь я",
             Self::Stars => super::star::TITLE,
             Self::Tale(round) => tale(round).title,
+            Self::Letter(letter) => letter.book().title,
         }
     }
 
@@ -77,6 +81,15 @@ impl Heading {
             Self::Reply => "Дома стемнело. А котёнок помнит, что обещал!",
             Self::Stars => "Тук, тук… Только теперь не снизу, а сверху!",
             Self::Tale(_) => "Сказка на семь звёзд. Первая строчка уже есть",
+            Self::Letter(letter) => match letter {
+                Chapter::Tea => "Сегодня ты — лекарь Первой семёрки",
+                Chapter::Street => "Сегодня ты — мастер Первой семёрки",
+                Chapter::Peak => "Сегодня ты — летун Первой семёрки",
+                Chapter::Heart => "Сегодня ты — звонарь Первой семёрки",
+                Chapter::Brood => "Сегодня ты — вожак Первой семёрки",
+                Chapter::Flank => "Сегодня ты — рудокоп Первой семёрки",
+                _ => "Сегодня ты — фонарщик Первой семёрки",
+            },
         }
     }
 
@@ -92,7 +105,7 @@ impl Heading {
             Self::Paw => &emblem::PAW,
             Self::Voices | Self::Song => &emblem::GROVE,
             Self::Luminara => &emblem::LANTERN,
-            Self::Letters | Self::Answer => &emblem::LETTER,
+            Self::Letters | Self::Answer | Self::Letter(_) => &emblem::LETTER,
             Self::RollCall => &emblem::CORE,
             Self::Meeting => &emblem::LENS,
             Self::Reply => &emblem::WISP,
@@ -104,8 +117,11 @@ impl Heading {
 
 impl GameWorld {
     /// Части истории, которые в этой игре уже начались или позади. `None` — здесь о ней не спрашивают: в главе кампании, в
-    /// мастерской, на звезде и в новом мире.
+    /// мастерской, на звезде и в новом мире. А в письме заглавие одно: чьё оно.
     pub fn story_headings(&self) -> Option<Vec<Heading>> {
+        if let Some(mission) = self.mission.as_ref().filter(|_| self.is_letter()) {
+            return Some([Heading::Letter(mission.chapter)].into());
+        }
         if !self.has_saga() || self.bell_only {
             return None;
         }
@@ -155,7 +171,8 @@ mod tests {
         let parts = [
             Knock, Paw, Voices, Song, Luminara, Letters, Answer, RollCall, Meeting, Reply, Stars,
         ];
-        parts.into_iter().chain(tales).collect()
+        let letters = Chapter::LETTERS.map(Letter);
+        parts.into_iter().chain(tales).chain(letters).collect()
     }
 
     /// Заглавие прочтут за несколько секунд: имя — от восьми до тридцати букв, строка под ним — до пятидесяти двух.

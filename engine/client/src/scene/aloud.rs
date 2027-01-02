@@ -9,7 +9,7 @@ use mur_glitch_core::{
     canvas::Rect,
     lodge,
     math::Vec2,
-    world::{name_of, Host, Speaker, Stop, Villager, NPCS},
+    world::{name_of, Host, Role, Speaker, Stop, Villager, NPCS},
     yard,
 };
 
@@ -96,6 +96,8 @@ enum Who {
     Author,
     /// Хозяева домика у лагеря: у каждого свой голос.
     Lodger(lodge::Voice),
+    /// Тот, кто говорит на сцене письма, в которое вошли.
+    Playlet(Role),
     Puppet(usize),
     Pal,
     Guest,
@@ -230,6 +232,10 @@ impl Scene {
                 Some((Speaker::Author, speech)) => hear(Who::Author, 0, &speech.text, speech.age),
                 None => {}
             }
+        }
+        if let Some((who, speech, _)) = world.act_speech() {
+            let tone = if who == Role::Shade { TWIN } else { 0 };
+            hear(Who::Playlet(who), tone, &speech.text, speech.age);
         }
         if self.lodge_in(frame).is_some() {
             if let Some((who, speech, tone)) = self.lodge_line() {

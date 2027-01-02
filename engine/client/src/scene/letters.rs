@@ -19,6 +19,7 @@ use mur_glitch_core::{
     lore::Page,
     math::Vec2,
     sound::Cue,
+    terrain::Biome,
     world::{Reply, Told},
 };
 use std::vec::IntoIter;
@@ -52,6 +53,8 @@ const PLATE: (f64, f64) = (34., 16.);
 const OVER: f64 = 2.;
 /// Играют и те, кто ещё не читает. Подсказка одна на мир, вместе с первой же страницей.
 const LISTEN: &str = "Хочешь послушать? Пауза → «Настройки» → «Вслух»";
+/// Дочитали последний кусочек: письмо можно не только прочесть, но и прожить. С каждого письма зовут по разу.
+const INVITE: &str = "Письмо сложено — войди в него! (J → «Письма»)";
 
 const EDGE: u32 = 0x4a3524;
 const TITLE: u32 = 0xa05a2c;
@@ -69,6 +72,8 @@ pub(super) struct Paper {
     age: f64,
     /// Тон того, кто его написал.
     tone: i8,
+    /// Письмо этого края теперь сложено: дочитают — позовут в него войти.
+    invites: Option<Biome>,
 }
 
 /// Листок, разложенный по кадру.
@@ -94,12 +99,17 @@ impl Paper {
             at,
             age: 0.,
             tone,
+            invites: None,
         })
     }
 
     /// Дочитали: на том же месте следующий.
     fn turn(self) -> Option<Self> {
-        Self::new(self.rest.collect(), self.at, self.tone)
+        let next = Self::new(self.rest.collect(), self.at, self.tone)?;
+        Some(Self {
+            invites: self.invites,
+            ..next
+        })
     }
 }
 
@@ -153,7 +163,14 @@ impl Scene {
                 Page::Letter { land, .. } => seat_tone(land.into()),
                 Page::Chapter(_) => 0,
             };
-            self.paper = Paper::new(sheets, at, tone);
+            // В общем мире остальных ждать не заставишь: туда в письмо входят только из меню.
+            let land = match page {
+                Page::Letter { land, .. } if whole && !self.is_shared() => Some(land),
+                _ => None,
+            };
+            let land = land.and_then(|land| Biome::ALL.get(usize::from(land) + 1).copied());
+            let invites = land.filter(|&land| !self.story.invited.has(land));
+            self.paper = Paper::new(sheets, at, tone).map(|paper| Paper { invites, ..paper });
             if diary.pages().count() == 1 && !self.reads_aloud {
                 self.say(LISTEN);
             }
@@ -177,11 +194,16 @@ impl Scene {
             paper.rest = Vec::new().into_iter();
             paper.left = paper.left.min(FADE);
         }
-        self.paper = if paper.left > 0. {
-            Some(paper)
-        } else {
-            paper.turn()
-        };
+        if paper.left > 0. {
+            self.paper = Some(paper);
+            return;
+        }
+        let invites = paper.invites;
+        self.paper = paper.turn();
+        if let Some(land) = invites.filter(|_| self.paper.is_none()) {
+            self.story.invited.note(land);
+            self.say(INVITE);
+        }
     }
 
     /// Нашли записку — в шкатулке тени, у терминала или в небесном тайнике, — и листочек с её рисунком вылетает над
@@ -688,6 +710,42 @@ pub(super) mod tests {
         read(trip.scene());
         live(trip.scene(), 1.);
         trip
+    }
+
+    /// Сложил письмо и дочитал листок — зовут в это письмо войти. Но только раз, а про кусочек и вовсе молчат.
+    #[test]
+    fn a_whole_letter_invites_to_step_in() {
+        let mut trip = reading("letter-invite", Device::Keys, Biome::Snow);
+        let invites = |trip: &mut Trip| {
+            let (part, land) = (PARTS - 1, 0);
+            let page = Told::Page(Page::Letter { land, part });
+            let (x, y) = cell_of(trip.scene().world.hero.position);
+            trip.scene().world.reply = Some(Reply::Read(Cell { x, y }, page));
+            trip.scene().step_paper();
+            trip.scene().world.reply = None;
+            let mut is_invited = false;
+            while trip.scene().paper.is_some() {
+                assert!(!is_invited, "сперва дочитать");
+                live(trip.scene(), 0.2);
+                is_invited |= trip.said("войди в него");
+            }
+            is_invited
+        };
+        while trip.scene().paper.is_some() {
+            live(trip.scene(), 0.2);
+        }
+        assert!(!trip.said("войди в него"), "прочли только кусочек");
+        let mut data = trip.scene().world.save();
+        let pieces = (0..PARTS).map(|part| Page::Letter { land: 0, part }.number());
+        let tech = data.get_mut("tech").unwrap();
+        tech.set("read_chapters", Variant::from_iter(pieces));
+        let player = worlds::player(&trip.app.profile, trip.app.home);
+        let world = GameWorld::open(LegacySave { data }, player).unwrap();
+        trip.app.start_world(world, None);
+        live(trip.scene(), 0.5);
+        assert!(invites(&mut trip));
+        live(trip.scene(), 12.);
+        assert!(!invites(&mut trip), "второй раз не зовут");
     }
 
     /// Прочитали кусочек письма — на листке его картинка в рамке. Слова правее неё, а на телефоне — на следующем листке.

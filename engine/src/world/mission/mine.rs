@@ -422,6 +422,9 @@ impl GameWorld {
 
     /// Откуда стучат для того, кто в этой точке.
     pub(in crate::world) fn mine_source(&self, at: Vec2) -> Option<Vec2> {
+        if let Some(source) = self.letter_source() {
+            return Some(source);
+        }
         let mission = self.mission.as_ref()?;
         if mission.is_deep(at) {
             return Some(at + (mission.wall()? - at).limit_length(FAINT));

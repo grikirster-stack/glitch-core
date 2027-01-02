@@ -301,6 +301,8 @@ impl Scene {
             Key::Fly => self.world.is_workshop(),
             Key::Call => self.has_company(),
             Key::Chat => self.can_chat(),
+            // Письмо — это сцена: вещи и журнал в нём ни к чему.
+            Key::Pulse | Key::Bag | Key::Diary | Key::Build if self.world.is_letter() => false,
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
             // Птичке, мышке, улитке и мячику пускать её нечем.

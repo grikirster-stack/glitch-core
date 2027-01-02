@@ -303,7 +303,7 @@ impl Prop<'_> {
                     pen.line((-4.0, 3.0), (6.0, 3.0), 2.0, AMBER);
                 }
             }
-            (_, _, Device::Bare) => {}
+            (_, _, Device::Bare | Device::Act) => {}
             _ => {
                 pen.rect((-2.0, -10.0, 4.0, 17.0), WOOD);
                 pen.rect((-9.0, -14.0, 18.0, 10.0), INK);

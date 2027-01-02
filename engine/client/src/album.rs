@@ -150,6 +150,12 @@ impl Album {
         count <= captions.len() && (0..count).all(|page| self.snap(page).is_some_and(is_known))
     }
 
+    /// Есть ли снимок с такой подписью.
+    pub fn has(&mut self, caption: &str) -> bool {
+        let mut pages = 0..self.count();
+        pages.any(|page| self.snap(page).is_some_and(|snap| snap.words == caption))
+    }
+
     /// Снимок на этой странице, от нуля. `None` — файла нет, или он испорчен.
     pub fn snap(&mut self, page: usize) -> Option<Arc<Snap>> {
         let page = self.pages.get_mut(page)?;

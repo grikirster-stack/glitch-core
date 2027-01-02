@@ -237,15 +237,23 @@ impl Record {
         }
         self.past.stage = stage;
         let words = match (mission.took, mission.episode()) {
+            (Some(took), _) if world.is_letter() => {
+                let title = mission.chapter.book().title;
+                format!("**письмо прожито:** {title}, за {took:.0} с")
+            }
             (Some(took), _) => {
                 let stars = world.star_marks().into_iter().filter(|&mark| mark);
                 let (stars, deaths) = (stars.count(), world.deaths);
                 format!("**глава пройдена** за {took:.0} с, звёзд {stars} из 3, гибелей {deaths}")
             }
             (None, Some(episode)) => {
-                let (chapter, stage) = (mission.chapter.number(), mission.stage + 1);
+                let stage = mission.stage + 1;
                 let (title, began) = (episode.title, world.clock.seconds - mission.began);
-                format!("глава {chapter}, эпизод {stage}. {title} ({began:.0} с от начала)")
+                let head = match mission.chapter.letter() {
+                    Some(_) => mission.chapter.head(),
+                    None => format!("глава {}", mission.chapter.number()),
+                };
+                format!("{head}, эпизод {stage}. {title} ({began:.0} с от начала)")
             }
             (None, None) => return,
         };
