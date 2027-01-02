@@ -91,6 +91,14 @@ const SEVEN: [Note; 7] = [
 ];
 
 pub(super) fn notes(land: u8, frame: usize) -> &'static [Note] {
+    match sounds(land, frame) {
+        [] => page(frame),
+        own => own,
+    }
+}
+
+/// Свой звук картинки. Пусто — у неё только звук страницы.
+pub(super) fn sounds(land: u8, frame: usize) -> &'static [Note] {
     match (land, frame) {
         (0, 0 | 1) | (4, 1) | (6, 1) => &KNOCKS,
         (1, 1) => &[
@@ -108,7 +116,7 @@ pub(super) fn notes(land: u8, frame: usize) -> &'static [Note] {
         (6, 0) => &[(0.0, Sound::KnockPurr, -6.0, 1.0)],
         (6, _) => &SEVEN,
         (_, 2) => &CALL,
-        _ => page(frame),
+        _ => &[],
     }
 }
 
@@ -118,17 +126,17 @@ const BUILDS: f64 = 0.6;
 const COMES: f64 = 1.5;
 
 /// Кто из семёрки: чьё письмо и из какого дома игра.
-type Who = (u8, i64);
+pub(super) type Who = (u8, i64);
 
 /// Место автора письма в гамме.
-fn seat((land, _): Who) -> usize {
+pub(super) fn seat((land, _): Who) -> usize {
     let home = Biome::ALL[usize::from(land) + 1];
     let seats = LANDS.iter().position(|&seat| seat == home);
     seats.unwrap_or(0)
 }
 
 /// Лапка тянется сюда от середины котика, лицом вправо.
-fn reach(x: f64, y: f64) -> Gesture {
+pub(super) fn reach(x: f64, y: f64) -> Gesture {
     Gesture::Reach {
         from: Vec2::new(3.0, -4.0),
         to: Vec2::new(x, y),
@@ -162,7 +170,7 @@ impl Shot<'_, '_> {
     // ---------------------------------------------------------------- КОТИКИ
 
     /// Один из семёрки. Лапка делает то, что велит `gesture`.
-    fn seeker(
+    pub(super) fn seeker(
         &mut self,
         who: Who,
         (x, low): (f64, f64),
@@ -223,7 +231,7 @@ impl Shot<'_, '_> {
     }
 
     /// Мордочка издалека: ушки, глазки и шарфик своего цвета.
-    fn tiny(&mut self, (x, y): (f64, f64), fur: Rgba, eyes: Rgba, scarf: Rgba) {
+    pub(super) fn tiny(&mut self, (x, y): (f64, f64), fur: Rgba, eyes: Rgba, scarf: Rgba) {
         let (x, y): (f64, f64) = (round(x).into(), round(y).into());
         for (left, down, wide, tall) in [
             (-4.0, -4.0, 9.0, 9.0),

@@ -98,8 +98,8 @@ pub struct Sheet {
     pub text: String,
     /// Приписка двойника. Он тень, и листок у него теневой.
     pub is_twin: bool,
-    /// Кусочек письма — ещё и картинка ([`Comic::Letter`](crate::campaign::comic::Comic)): чьё письмо и какой кусочек.
-    pub drawn: Option<(u8, u8)>,
+    /// Чья на нём [картинка](crate::campaign::comic::draw_page): кусочка письма или главы.
+    pub drawn: Option<Page>,
 }
 
 impl Sheet {
@@ -136,12 +136,13 @@ pub fn sheets(tales: &Tales, page: Page, whole: bool) -> Vec<Sheet> {
                 }
             }
             sheets[0].title = format!("Глава {}. {}", number + 1, chapter.title);
+            sheets[0].drawn = Some(page);
             sheets
         }
         Page::Letter { land, part } => {
             let title = format!("{} · {}/{PARTS}", letter_title(land), part + 1);
             let mut sheets = vec![Sheet {
-                drawn: Some((land, part)),
+                drawn: Some(page),
                 ..Sheet::new(title, tales.letter_part(land, part))
             }];
             if whole {

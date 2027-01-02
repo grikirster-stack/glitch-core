@@ -395,6 +395,15 @@ fn pick_seven(rng: &mut Rng) -> ([Cat; 7], usize) {
     (crew, impostor)
 }
 
+/// У кого в этом доме завёлся двойник. Ответ — край, из которого тот потом напишет письмо: так семёрку находят и рисуют.
+pub(crate) fn twin_land(home_seed: i64) -> u8 {
+    let (_, double) = pick_seven(&mut Rng::new(home_seed ^ SALT));
+    let mut lands = 0..LETTER_COUNT;
+    lands
+        .find(|&land| letter_author(land) == double)
+        .unwrap_or(0)
+}
+
 // Выбранное слово уходит из списка, остальные сохраняют порядок.
 fn take(words: &mut Vec<&'static str>, rng: &mut Rng) -> &'static str {
     words.remove(rng.pick(words.len()))
