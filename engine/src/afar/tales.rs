@@ -19,6 +19,14 @@ pub fn tale(round: usize) -> &'static Tale {
     &TALES[round % TALES.len()]
 }
 
+/// Которая это сказка и какая в ней строчка, по самим словам: над ними в облачке котёнка стоит [сцена](crate::theater::snapshot).
+pub fn line_of(words: &str) -> Option<(usize, usize)> {
+    TALES.iter().enumerate().find_map(|(round, tale)| {
+        let line = tale.lines.iter().position(|&line| line == words)?;
+        Some((round, line))
+    })
+}
+
 pub static TALES: [Tale; 7] = [
     Tale {
         title: "Куда укатился красный клубок?",
@@ -186,6 +194,17 @@ mod tests {
                 let long = line.chars().count();
                 assert!((20..=100).contains(&long), "{long}: {line}");
             }
+        }
+    }
+
+    /// По словам строчки видно, чья она: двух одинаковых нет, а чужих слов здесь не узнают.
+    #[test]
+    fn a_line_knows_its_tale() {
+        for (round, tale) in TALES.iter().enumerate() {
+            for (i, line) in tale.lines.into_iter().enumerate() {
+                assert_eq!(line_of(line), Some((round, i)));
+            }
+            assert_eq!(line_of(tale.title), None);
         }
     }
 

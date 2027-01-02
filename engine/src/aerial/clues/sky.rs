@@ -1,6 +1,8 @@
 //! Дело по сказке звёзд в окне: карта неба на пробке. Друг, который свою строчку рассказал, — портрет в кружке, и от
-//! одного к другому тянется красная нитка. Семеро рассказали — нитка нарисовала картинку сказки, ту же, что на небе. А
-//! досмотрели сказку в театре — посередине висит снимок со сцены: вот и ответ.
+//! одного к другому тянется красная нитка. Семеро рассказали — нитка нарисовала картинку сказки, ту же, что на небе.
+//!
+//! Посередине висит снимок со сцены: строчка того, кого выбрали. Так сказку разглядывают по кадрам. А досмотрели её в театре — на
+//! снимке кнопка, и её покажут ещё раз.
 
 use super::{
     art::{c, cork, dot, round_of, BOARD, CREAM, GOLD, NIGHT, PAPER, THREAD},
@@ -21,7 +23,7 @@ const ROOM: (f64, f64) = (266.0, 220.0);
 /// Радиус кружка и места для пальца. У звезды, которая ещё не стучала, он меньше.
 const BADGE: f64 = 15.0;
 const BLANK: f64 = 8.0;
-/// Снимок ответа: во сколько раз крупнее сцены, белые поля по бокам и сверху и поле снизу, где подпись.
+/// Снимок: во сколько раз крупнее сцены, белые поля по бокам и сверху и поле снизу, где подпись.
 const LARGER: f32 = 2.0;
 const EDGE: f32 = 4.0;
 const CAPTION: f32 = 12.0;
@@ -75,7 +77,7 @@ impl Skyboard<'_> {
         Rect::new(x - half, y - half, half * 2.0 + 1.0, half * 2.0 + 1.0)
     }
 
-    /// Снимок ответа вместе с полями.
+    /// Снимок вместе с полями.
     pub fn proof(round: usize) -> Rect {
         let (_, (x, y)) = star_case(round).proof;
         let (wide, tall) = (LARGER * SNAPSHOT.0, LARGER * SNAPSHOT.1);
@@ -100,8 +102,8 @@ impl Skyboard<'_> {
         if told == ROUND {
             strand(canvas, knot(ROUND - 1), knot(0));
         }
-        if self.is_closed {
-            self.answer(canvas);
+        if let Some(line) = self.shown() {
+            self.photo(canvas, line);
         }
         for i in 0..ROUND {
             canvas.aside(knot(i), |canvas| {
@@ -123,8 +125,15 @@ impl Skyboard<'_> {
         }
     }
 
-    /// Снимок со сцены на кнопке: на нём куклы доигрывают последнюю строчку.
-    fn answer(&self, canvas: &mut Canvas) {
+    /// Чья строчка на снимке: того, кого выбрали. Он ещё не стучал — висит ответ, если сказку досмотрели.
+    fn shown(&self) -> Option<usize> {
+        let is_told = self.chosen < self.friends.len().min(ROUND);
+        let answer = self.is_closed.then(|| star_case(self.round).proof.0);
+        is_told.then_some(self.chosen).or(answer)
+    }
+
+    /// Снимок со сцены на кнопке: куклы играют на нём эту строчку.
+    fn photo(&self, canvas: &mut Canvas, line: usize) {
         let paper = Self::proof(self.round);
         canvas.rect(paper.moved(Vec2::new(2.0, 3.0)), NIGHT.alpha(0.6));
         canvas.rect(paper, PAPER[0]);
@@ -135,7 +144,6 @@ impl Skyboard<'_> {
             canvas.rect(line, PAPER[1]);
         }
         let time = if self.calm { 1.0 } else { self.time };
-        let (line, _) = star_case(self.round).proof;
         let corner = Vec2 {
             x: paper.x + EDGE,
             y: paper.y + EDGE,
@@ -148,7 +156,9 @@ impl Skyboard<'_> {
         round_of(canvas, pin, 3.0, THREAD[2]);
         round_of(canvas, pin, 2.0, THREAD[1]);
         dot(canvas, pin.0 - 1.0, pin.1 - 1.0, THREAD[0]);
-        self.play_button(canvas, (paper.right() - 13.0, paper.bottom() - 15.0));
+        if self.is_closed {
+            self.play_button(canvas, (paper.right() - 13.0, paper.bottom() - 15.0));
+        }
     }
 
     /// Сказку можно попросить ещё раз. Кнопку с треугольником знают и те, кто ещё не читает.
@@ -215,7 +225,8 @@ fn blank(canvas: &mut Canvas) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::afar::tales::TALES;
+    use crate::{afar::tales::TALES, canvas::Draw};
+    use alloc::vec::Vec;
 
     /// Кружки ни одной картинки не налезают друг на друга и не выходят с листа.
     #[test]
@@ -240,19 +251,51 @@ mod tests {
         }
     }
 
-    /// На снимке есть куклы, и за его края они не выходят: он обрезан со всех сторон.
+    /// На каждом снимке есть куклы, и за его края они не выходят: он обрезан со всех сторон.
     #[test]
-    fn the_answer_is_a_whole_photo() {
+    fn every_line_is_a_whole_photo() {
         let window = Rect::new(0.0, 0.0, LARGER * SNAPSHOT.0, LARGER * SNAPSHOT.1);
-        for round in 0..TALES.len() {
+        for (round, line) in (0..TALES.len()).flat_map(|round| (0..ROUND).map(move |i| (round, i)))
+        {
             for tenth in 0..40 {
                 let mut photo = Canvas::default();
-                let (line, _) = star_case(round).proof;
                 let time = 0.1 * f64::from(tenth);
                 snapshot(&mut photo, (Show::Stars(round), line), LARGER, time, CREAM);
-                assert!(photo.list.len() > 20, "{round}: сцена пуста");
+                assert!(photo.list.len() > 12, "{round}, {line}: сцена пуста");
                 assert!(photo.list.iter().all(|draw| window.encloses(draw.bounds())));
             }
         }
+    }
+
+    /// Выбрал друга — на снимке его сцена. Кто ещё не стучал, у того снимка нет, а кнопка на нём — у досмотренной сказки.
+    #[test]
+    fn the_photo_follows_the_chosen_friend() {
+        let friends = [(Name::new([0, 1, 2]).unwrap(), Temper::Digger); ROUND];
+        let place = Skyboard::proof(0);
+        let image = |told: usize, chosen: usize, is_closed: bool| {
+            let mut canvas = Canvas::default();
+            let board = Skyboard {
+                round: 0,
+                friends: &friends[..told],
+                chosen,
+                is_closed,
+                time: 1.0,
+                fur: CREAM,
+                calm: true,
+            };
+            board.draw(&mut canvas);
+            let inside = canvas.list.into_iter();
+            let inside = inside.filter(|draw| place.encloses(draw.bounds()));
+            inside.collect::<Vec<Draw>>()
+        };
+        let shown: Vec<_> = (0..ROUND).map(|i| image(ROUND, i, false)).collect();
+        for (i, photo) in shown.iter().enumerate() {
+            assert!(photo.len() > 12, "{i}");
+            assert!(!shown[..i].contains(photo), "{i}: такой снимок уже был");
+        }
+        let has_photo = |draws: &[Draw]| draws.iter().any(|draw| draw.bounds() == place);
+        assert!(has_photo(&image(3, 2, false)));
+        assert!(!has_photo(&image(3, 5, false)), "ещё не стучал");
+        assert!(image(ROUND, 2, true).len() > shown[2].len(), "кнопка");
     }
 }

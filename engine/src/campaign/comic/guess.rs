@@ -21,8 +21,8 @@ const RED: Rgba = c(0xE0504A);
 const LEAF: Rgba = c(0x5E9A4E);
 
 /// Когда раздаются два коротких и длинный, и через сколько секунд всё сначала.
-const BEATS: [f64; 3] = [0.2, 0.6, 1.0];
-const ROUND: f64 = 2.8;
+pub(super) const BEATS: [f64; 3] = [0.2, 0.6, 1.0];
+pub(super) const ROUND: f64 = 2.8;
 
 impl Shot<'_, '_> {
     /// Версия этого жителя, по его номеру в деревне. `look` — его шёрстка, `home` — сид дома.
