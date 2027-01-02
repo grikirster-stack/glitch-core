@@ -71,6 +71,7 @@ impl Scene {
         let hosts = Biome::ALL
             .into_iter()
             .flat_map(|land| [Moment::Hosts(land), Moment::Deed(land)]);
+        let hosts = hosts.chain([Moment::Planet, Moment::Party]);
         let known: BTreeSet<String> = world
             .moments()
             .into_iter()

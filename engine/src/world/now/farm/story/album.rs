@@ -24,6 +24,8 @@ use alloc::{format, string::String, vec::Vec};
 const BESIDE: f64 = 88.0;
 /// А к домику — ближе стольких: он большой, и хозяев слышно ещё от заборчика.
 const HEARTH: f64 = 150.0;
+/// Гостей на его крыше видно и подальше, а сидеть среди них — ещё выше.
+const ROOF: f64 = 260.0;
 
 /// Минута истории, которую запоминают снимком.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -66,6 +68,10 @@ pub enum Moment {
     Hosts(Biome),
     /// К ним заглядывали столько дней, что их дело доделано. А в Снегу — разнесли все письма почты.
     Deed(Biome),
+    /// Под крышей почты висят флажки всех шести краёв.
+    Planet,
+    /// Двенадцать друзей прилетели на вечер и сидят на её крыше.
+    Party,
 }
 
 impl Moment {
@@ -110,6 +116,8 @@ impl Moment {
                 format!("Мои друзья: {both}")
             }
             Self::Deed(land) => deed(land).into(),
+            Self::Planet => "Я — почтальон всей планеты!".into(),
+            Self::Party => "Двенадцать друзей на крыше почты".into(),
         }
     }
 }
@@ -181,6 +189,11 @@ impl GameWorld {
         let hosts = [
             (Moment::Hosts(land), lodge.has_met()),
             (Moment::Deed(land), is_done),
+            (Moment::Planet, lodge.bag.far.is_done()),
+            (
+                Moment::Party,
+                lodge.evening.is_memorable(self.hero.is_perched()),
+            ),
         ];
         let been = |(moment, is_past): (Moment, bool)| is_past.then_some(moment);
         let story = begins.into_iter().filter_map(been).chain(names);
@@ -197,13 +210,13 @@ impl GameWorld {
     /// Видна ли эта минута оттуда, где стоит котик. С хозяевами домика мог познакомиться друг, пока котик гулял далеко: на его
     /// снимке их бы не было.
     pub fn has_in_view(&self, moment: Moment) -> bool {
-        match moment {
-            Moment::Hosts(_) | Moment::Deed(_) => {
-                let site = self.lodge.site;
-                site.is_some_and(|site| site.hearth().distance_to(self.hero.position) < HEARTH)
-            }
-            _ => true,
-        }
+        let near = match moment {
+            Moment::Hosts(_) | Moment::Deed(_) | Moment::Planet => HEARTH,
+            Moment::Party => ROOF,
+            _ => return true,
+        };
+        let site = self.lodge.site;
+        site.is_some_and(|site| site.hearth().distance_to(self.hero.position) < near)
     }
 
     fn is_beside(&self, at: Vec2) -> bool {
