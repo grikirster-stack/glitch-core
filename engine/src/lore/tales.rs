@@ -261,10 +261,10 @@ impl Tales {
         &self.home.crew
     }
 
-    /// Записка из этих чисел, без них самих (`Lore.fragment`).
-    pub(crate) fn note(&self, rng: &mut Rng) -> String {
+    /// Первые числа записки: её слова, кто писал и о ком.
+    fn gist(&self, rng: &mut Rng) -> Gist {
         let home = &self.home;
-        let template = pages::NOTES[rng.pick(pages::NOTES.len())];
+        let words = rng.pick(pages::NOTES.len());
         // Выбирают среди шести: кроме котика с двойником, а потом — кроме автора.
         let mut other = |except: usize| {
             let cat = rng.pick(home.crew.len() - 1);
@@ -272,6 +272,22 @@ impl Tales {
         };
         let author = other(home.impostor);
         let hero = other(author);
+        Gist {
+            words,
+            author,
+            hero,
+        }
+    }
+
+    /// Записка из этих чисел, без них самих (`Lore.fragment`).
+    pub(crate) fn note(&self, rng: &mut Rng) -> String {
+        let home = &self.home;
+        let Gist {
+            words,
+            author,
+            hero,
+        } = self.gist(rng);
+        let template = pages::NOTES[words];
         let ore = pages::ORES[rng.pick(pages::ORES.len())];
         let place = &home.ruins[rng.pick(home.ruins.len())];
         let tunnel = &home.tunnels[rng.pick(home.tunnels.len())];
@@ -367,17 +383,35 @@ impl Tales {
     /// Записка из файла на языке этих текстов: по числам за знаком её собирают заново
     /// (`Lore.read`). Записка без чисел — из старой версии — остаётся как записана.
     pub fn read_note(&self, saved: &str) -> String {
-        let Some((words, from)) = saved.split_once(SOURCE) else {
-            return saved.into();
-        };
-        let state = from
-            .split_once(':')
-            .and_then(|(_, state)| state.parse().ok());
-        match state {
-            Some(state) => self.note(&mut Rng::resume(state)),
-            None => words.into(),
+        match note_numbers(saved) {
+            Some(mut numbers) => self.note(&mut numbers),
+            None => note_words(saved).into(),
         }
     }
+
+    /// О чём записка из файла: по этому рисуют её [картинку](crate::campaign::comic::draw_scrap). `None` — она из старой
+    /// версии, без чисел.
+    pub fn note_gist(&self, saved: &str) -> Option<Gist> {
+        note_numbers(saved).map(|mut numbers| self.gist(&mut numbers))
+    }
+}
+
+/// О чём записка: номер её слов, и чьи роли у того, кто писал, и у того, о ком.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Gist {
+    pub words: usize,
+    pub author: usize,
+    pub hero: usize,
+}
+
+/// Сколько всего разных записок.
+pub const NOTE_KINDS: usize = pages::NOTES.len();
+
+/// Числа, из которых собрали записку из файла.
+fn note_numbers(saved: &str) -> Option<Rng> {
+    let (_, from) = saved.split_once(SOURCE)?;
+    let (_, state) = from.split_once(':')?;
+    state.parse().ok().map(Rng::resume)
 }
 
 pub fn letter_title(land: u8) -> &'static str {

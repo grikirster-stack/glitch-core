@@ -102,6 +102,15 @@ impl Friend {
         let fur = member(self.home, self.seat).fur();
         head(canvas, [fur, EDGE, self.hue()], sings, light);
     }
+
+    /// Она же спит.
+    pub fn draw_asleep(self, canvas: &mut Canvas) {
+        let fur = member(self.home, self.seat).fur();
+        head(canvas, [fur, fur, self.hue()], false, 1.0);
+        for x in [-3.0, 2.0] {
+            canvas.rect(Rect::new(x, 0.0, 2.0, 1.0), EDGE);
+        }
+    }
 }
 
 /// Мордочка издалека: ушки, глазки и шарфик. `inks` — шёрстка, глаза и шарфик.

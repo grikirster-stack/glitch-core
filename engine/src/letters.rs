@@ -3,9 +3,10 @@
 //! страницу показывают сразу. Тот же конверт стоит на карточке «Сейчас» и у стрелки, которая ведёт к письму.
 
 use crate::{
+    campaign::comic::Scrap,
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    lore::{letter_title, Page, Tales, PARTS},
+    lore::{letter_title, Gist, Page, Tales, PARTS},
     math::{pow, round, sin, Vec2},
     notes::sentences,
 };
@@ -100,6 +101,8 @@ pub struct Sheet {
     pub is_twin: bool,
     /// Чья на нём [картинка](crate::campaign::comic::draw_page): кусочка письма или главы.
     pub drawn: Option<Page>,
+    /// Или [рисунок записки](crate::campaign::comic::draw_scrap).
+    pub scrap: Option<Scrap>,
 }
 
 impl Sheet {
@@ -154,6 +157,14 @@ pub fn sheets(tales: &Tales, page: Page, whole: bool) -> Vec<Sheet> {
             }
             sheets
         }
+    }
+}
+
+/// Листочек с рисунком найденной записки. Слов на нём нет: их говорит лента, а перечитать их можно в журнале.
+pub fn scrap(gist: Option<Gist>) -> Sheet {
+    Sheet {
+        scrap: Some(Scrap::Note(gist)),
+        ..Sheet::default()
     }
 }
 
