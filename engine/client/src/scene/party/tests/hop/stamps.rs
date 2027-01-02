@@ -110,3 +110,54 @@ fn a_world_that_learned_the_name_puts_a_note_on_the_stamp() {
     assert!(all.cat.scene().world.sings_me());
     assert_eq!(all.home.host.repairs(), 0);
 }
+
+/// Дождаться этих слов в ленте: висят они недолго.
+fn listen(all: &mut Constellation, words: &str) {
+    for _ in 0..60 {
+        if said(&mut all.cat, words) {
+            return;
+        }
+        all.live(60);
+    }
+    panic!("не дождались: {words}");
+}
+
+/// Мир запомнил имя котика, и сосед передал с ним привет. В Космосклоне сосед его получил: на штампе сердечко, а дальше котик везёт
+/// уже привет Инея. Всё это помнит профиль, и с другого устройства котик прилетел бы с тем же.
+#[test]
+fn a_greeting_flies_with_the_cat() {
+    let mut home = served(found(MURGRAD, "Мурград"));
+    home.clock.time = 0.57;
+    let spot = home.knock_spot().expect("земля светится");
+    home.spawn = center((spot.x, spot.y)).offset(0., -4.);
+    let mut all = Constellation::at("stamps-heart", home);
+    for _ in 0..3 {
+        all.tap(Action::Use);
+    }
+    listen(
+        &mut all,
+        "Ты везёшь привет! Его ждут в мирах: «Космосклон».",
+    );
+    let id = |name: &str| WorldId::named(name);
+    assert_eq!(kept(&all.cat).greets().from, id("murgrad"));
+    assert!(!kept(&all.cat).has_heart("murgrad") && !kept(&all.cat).has_heart("kosmosklon"));
+
+    let snow = &mut all.snow.world;
+    let mut posts = snow.buildings.iter().map(|building| building.cell);
+    let post = posts.find(|&cell| snow.is_keeper_post(cell)).unwrap();
+    snow.spawn = center((post.x - 2, post.y)).offset(0., -4.);
+    all.cat.app.exit_scene();
+    all.live(60);
+    all.cat
+        .app
+        .knock_over(all.ether.wire(40), Ether::address(SNOW));
+    all.live(200);
+    assert_eq!(all.cat.scene().world.title, "Космосклон");
+    listen(
+        &mut all,
+        "Сердечко в паспорт: сосед мира «Космосклон» получил привет! Приветов: 1 из 4.",
+    );
+    assert!(kept(&all.cat).has_heart("kosmosklon"));
+    assert_eq!(kept(&all.cat).greets().from, id("kosmosklon"));
+    assert_eq!((all.home.host.repairs(), all.snow.host.repairs()), (0, 0));
+}

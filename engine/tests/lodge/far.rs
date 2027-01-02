@@ -354,6 +354,7 @@ fn two_cats_take_two_seats_on_the_roof() {
         look: None,
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     };
     assert_eq!(visit.world.join(pushok), 1);
     visit.come();

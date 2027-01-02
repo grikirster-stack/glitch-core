@@ -4,10 +4,11 @@
 
 use super::{
     round::{Dot, Sketch},
-    Phase,
+    Label, Phase,
 };
 use crate::{
     afar::{Name, SYLLABLES},
+    catalog::Rgba,
     echo::{
         lumin::{picture, Point},
         tone,
@@ -72,12 +73,12 @@ pub(super) fn dots(world: &GameWorld, size: (i32, i32), phase: Phase) -> Vec<Dot
     sketch.dots
 }
 
-/// Подписи у чужих картинок. `letters` — точки букв от левого верхнего угла и ширина надписи.
+/// Подписи у чужих картинок.
 pub(super) fn names(
     world: &GameWorld,
     size: (i32, i32),
     phase: Phase,
-    letters: impl Fn(&str) -> (Vec<(i32, i32)>, i32),
+    letters: &Letters,
 ) -> Vec<Dot> {
     let dark = darkness(phase);
     let mut sketch = Sketch::new(size);
@@ -90,21 +91,39 @@ pub(super) fn names(
         let stars = picture(word.keepsake()).stars.iter();
         let rows = stars.map(|star| floor((down + pitch * f32::from(star.1)).into()));
         // Снизу подпись закрыли бы холмы и деревья. А над первой картинкой — карточка «Сейчас»: её подпись всё-таки под ней.
-        let top = if i == 0 {
-            rows.max().map(|low| low + ASIDE)
-        } else {
-            rows.min().map(|high| high - ASIDE - TALL)
-        };
-        let top = top.unwrap_or(down as i32);
-        let (dots, wide) = letters(&nick);
-        // Длинное имя у самого края кадра сдвигается, чтобы прочесть его целиком.
-        let left = (middle as i32 - wide / 2).min(size.0 - wide - 2).max(2);
+        let edge = if i == 0 { rows.max() } else { rows.min() };
+        let at = (middle as i32, edge.unwrap_or(down as i32), i != 0);
         let color = tone(word.notes()[SYLLABLES - 1]).lightened(0.35);
-        for (x, y) in dots {
-            sketch.dot(left + x, top + y, color, NAME * dark * share);
-        }
+        put_label(
+            &mut sketch,
+            letters(Label::Nick(&nick)),
+            at,
+            (color, NAME * dark * share),
+        );
     }
     sketch.dots
+}
+
+/// Буквы подписи: точки от левого верхнего угла и ширина. Их даёт клиент.
+pub(super) type Letters<'a> = dyn Fn(Label) -> (Vec<(i32, i32)>, i32) + 'a;
+
+/// Подписать то, что кончается на этой высоте: сверху или снизу. Длинная подпись у самого края кадра сдвигается, чтобы её
+/// прочли целиком.
+pub(super) fn put_label(
+    sketch: &mut Sketch,
+    (dots, wide): (Vec<(i32, i32)>, i32),
+    (middle, edge, is_above): (i32, i32, bool),
+    (color, share): (Rgba, f32),
+) {
+    let top = if is_above {
+        edge - ASIDE - TALL
+    } else {
+        edge + ASIDE
+    };
+    let left = (middle - wide / 2).min(sketch.size.0 - wide - 2).max(2);
+    for (x, y) in dots {
+        sketch.dot(left + x, top + y, color, share);
+    }
 }
 
 /// Одна картинка: нитка тянется вслед за звёздочками.

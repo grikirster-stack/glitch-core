@@ -179,12 +179,13 @@ impl GameWorld {
 
     /// Где поёт семёрка, пока её слушают тени и ниндзя. Тени — сны того же котёнка, а ниндзя забыли свои имена: под
     /// песню они стоят и никого не трогают. В Godot ночь шла своим чередом, и котика могли свалить посреди песни. Так же
-    /// слушают и Луминару у озера, и новогодний бой колокольчика.
+    /// слушают и Луминару у озера, и новогодний бой колокольчика, и «Наши миры», когда те [поют вместе](super::super::greet).
     pub fn song_at(&self) -> Option<Vec2> {
         let show = self.rainbow.concert.as_ref();
         let show = show.filter(|_| !self.bell_only).map(|show| show.at);
         let feast = || self.lumin().map(|show| show.at);
-        show.or_else(feast).or_else(|| self.new_year_at())
+        let show = show.or_else(feast).or_else(|| self.new_year_at());
+        show.or_else(|| self.parade_at())
     }
 
     /// Слышно ли песню котику: дела подождут, пока она не кончится.

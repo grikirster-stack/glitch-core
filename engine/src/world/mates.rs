@@ -11,6 +11,7 @@ use super::{
     explore::Scout,
     fountain::Days,
     ghost::{Ghost, Lead},
+    greet::Greets,
     muster::Answer,
     now::Focus,
     phantom::Glimpse,
@@ -118,6 +119,7 @@ macro_rules! own {
             lodge: _,
             afar: _,
             skybook: _,
+            parade: _,
             pal: _,
             cradle: _,
             visits: _,
@@ -219,6 +221,7 @@ own! {
     statue_look: Option<u16>,
     sewn: Sewn,
     brought: Brought,
+    greets: Greets,
     chopping: Option<(usize, f64)>,
     chopped: i64,
     tended: Option<Tended>,
@@ -285,6 +288,8 @@ pub struct Guest {
     pub sewn: Sewn,
     /// Слово, которое хор у его озера в последний раз повторил на все миры.
     pub word: Option<Name>,
+    /// Чей привет он везёт и кто его уже получил.
+    pub greets: Greets,
 }
 
 impl Guest {
@@ -301,6 +306,7 @@ impl Guest {
             look: None,
             sewn: Sewn::default(),
             word: None,
+            greets: Greets::default(),
         }
     }
 }
@@ -318,6 +324,7 @@ impl Mate {
             look,
             sewn,
             word,
+            greets,
         } = guest;
         let traits = Traits {
             auto_step: player.auto_step,
@@ -362,6 +369,7 @@ impl Mate {
             statue_look: look,
             sewn,
             brought: Brought::new(word),
+            greets: greets.trimmed(),
             chopping: None,
             chopped: 0,
             tended: None,

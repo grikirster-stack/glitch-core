@@ -180,6 +180,7 @@ impl Visit {
             look: None,
             sewn: Default::default(),
             word,
+            greets: Default::default(),
         });
         self.world.pass_turn(who);
         self.world.hero.teleport(at);
@@ -640,9 +641,10 @@ fn an_old_friend_hears_what_happened_here() {
     assert!(!visit.tale.iter().any(is_memory));
 }
 
-/// Слово, которое горело в небе, он вспоминает по слогам: чужое — с именем, а своё гость узнаёт и так.
+/// Слово, которое горело в небе, он вспоминает по слогам: чужое — с именем, а своё гость узнаёт и так. О привете от другого
+/// соседа — тоже.
 #[test]
-fn he_remembers_the_words_in_the_sky() {
+fn he_remembers_the_words_in_the_sky_and_the_greetings() {
     let mut visit = Visit::to(MURGRAD);
     visit.go(-2);
     visit.live(45.);
@@ -658,9 +660,24 @@ fn he_remembers_the_words_in_the_sky() {
             "Мура",
             "Вчера над нами горело твоё слово «Лу-на-ра». Красота!",
         ),
+        (
+            62,
+            "Тим",
+            "Вчера мне привезли привет из мира «Космосклон». Спасибо, Тим!",
+        ),
+        (
+            83,
+            "Мура",
+            "Вчера твой привет из мира «Космосклон» меня так обрадовал! Спасибо!",
+        ),
     ];
     for (day, nick, line) in told {
-        visit.world.chronicle.note(day, ["word", nick, &word], 1);
+        let event = if day < 50 {
+            ["word", nick, &word]
+        } else {
+            ["greet", nick, "Космосклон"]
+        };
+        visit.world.chronicle.note(day, event, 1);
         (visit.world.clock.day, visit.world.clock.time) = (day + 1, 0.3);
         visit.forget();
         visit.live(30.);

@@ -191,6 +191,7 @@ impl Evening {
             look: None,
             sewn: Default::default(),
             word: None,
+            greets: Default::default(),
         })
     }
 

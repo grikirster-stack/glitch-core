@@ -8,7 +8,7 @@ use crate::{render::Canvas, text, title::land_name, tr::Lang, worlds::write_loca
 use mur_glitch_core::{chat::clean, godot::Variant, passport, terrain::Biome};
 use mur_glitch_net::{Answer, Found, Place, Probe, Search, Udp, SERVER};
 use postcards::{Print, PRINTS};
-pub(super) use stamp::Pass;
+pub(super) use stamp::{Mark, Pass};
 use std::{
     fs::{self, File},
     io::{self, Read},
@@ -545,18 +545,22 @@ impl Worlds {
         at.map(Some).ok_or(words)
     }
 
-    /// Сколько штампов из скольких, а собраны все — сколько нот. Знакомый сервер в своей сети стоит на месте открытки, а
-    /// незнакомый не в счёт.
-    pub fn passport_line(&self, pass: &Pass) -> String {
+    /// Сколько штампов из скольких, а собраны все — сколько нот, а потом и сердечек. Второе — отметка, о которой строка говорит:
+    /// так видно, что она значит на штемпеле. Знакомый сервер в своей сети стоит на месте открытки, а незнакомый не в счёт.
+    pub fn passport_line(&self, pass: &Pass) -> (String, Option<Mark>) {
         let worlds = self.cards.iter().map(|card| card.id.as_str());
         let worlds: Vec<&str> = worlds.filter(|id| !id.is_empty()).collect();
         let passport = &pass.passport;
         let sung = worlds.iter().filter(|world| passport.has_note(world));
-        passport::line(
-            passport.count(worlds.iter().copied()),
-            sung.count(),
-            worlds.len(),
-        )
+        let greeted = worlds.iter().filter(|world| passport.has_heart(world));
+        let have = passport.count(worlds.iter().copied());
+        let (sung, all) = (sung.count(), worlds.len());
+        let mark = match (have < all, sung < all) {
+            (true, _) => None,
+            (_, true) => Some(Mark::Note),
+            _ => Some(Mark::Heart),
+        };
+        (passport::line(have, sung, greeted.count(), all), mark)
     }
 
     pub fn pages(&self) -> usize {

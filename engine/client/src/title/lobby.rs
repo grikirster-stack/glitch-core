@@ -783,8 +783,13 @@ impl Lobby {
                 let page = format!("{} / {}", worlds.page + 1, worlds.pages());
                 c.label(543, 32, 1, &page, LIGHT);
             }
-            let line = worlds.passport_line(&self.pass);
-            tell(c, 47, &lang.shown(&line), GOLD);
+            let (line, mark) = worlds.passport_line(&self.pass);
+            let line = lang.shown(&line);
+            tell(c, 47, &line, GOLD);
+            let left = 320 - text::width(&line, 1) / 2 - 10;
+            if let Some(mark) = mark.filter(|_| left > 8) {
+                mark.draw(c, (left, 50));
+            }
         } else if found.is_empty() {
             const WAITING: [&str; 6] = [
                 "Ищем миры рядом. Нужна одна сеть Wi-Fi на всех.",

@@ -46,6 +46,7 @@ fn guest(uid: i64, nick: &str, word: Option<Name>) -> Guest {
         look: None,
         sewn: Default::default(),
         word,
+        greets: Default::default(),
     }
 }
 

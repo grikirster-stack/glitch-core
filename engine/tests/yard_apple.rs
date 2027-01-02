@@ -95,6 +95,7 @@ fn a_guest_can_finish_the_single_request_and_receives_the_reward() {
         look: None,
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     };
     assert_eq!(w.join(guest), 1);
     w.pass_turn(1);

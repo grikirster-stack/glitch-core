@@ -162,6 +162,7 @@ impl GameWorld {
             look: self.statue_look,
             sewn: self.sewn,
             word: self.brought.word,
+            greets: self.greets.clone(),
         }
     }
 
