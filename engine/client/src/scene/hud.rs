@@ -561,7 +561,10 @@ impl Scene {
     pub(super) fn panels(&self) -> Vec<Area> {
         let (middle, top) = (self.shape.size.0 / 2, self.shape.insets[1]);
         let under = |wide: i32, from: i32, tall: i32| [middle - wide / 2, top + from, wide, tall];
-        let mut panels = vec![self.bars_area(), self.map_area(), self.clock_area()];
+        let mut panels = vec![self.clock_area()];
+        if !self.world.is_letter() {
+            panels.extend([self.bars_area(), self.map_area()]);
+        }
         panels.extend(self.bell_area().into_iter().chain(self.team_area()));
         if self.world.clock.is_dusk() && !self.world.is_night_calm() {
             panels.push(under(120, 25, 15));
@@ -575,7 +578,9 @@ impl Scene {
         panels.extend(plate.into_iter().chain(raid));
         panels.extend(self.heading_area());
         let (left, low, side) = self.slot(0);
-        panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
+        if !self.world.is_letter() {
+            panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
+        }
         for (up, line) in (1..).zip(&self.lines.lines) {
             let wide = text::width(&line.text, 1) + 8;
             let y = low - 4 - LINE_TALL * up;
@@ -731,25 +736,33 @@ impl Scene {
         self.draw_way(canvas);
         // Раньше плашек: тень под словами их не гасит.
         self.draw_heading(canvas);
-        self.draw_life(canvas);
+        // Письмо — это сцена. Ни сил, ни карты, ни вещей в ней не нужно: только карточка и слова.
+        let is_letter = self.world.is_letter();
+        if !is_letter {
+            self.draw_life(canvas);
+        }
         self.draw_gifts(canvas);
         self.draw_day(canvas);
         self.draw_bell(canvas);
         self.draw_countdown(canvas);
         self.draw_now(canvas);
         let friends = self.beacons();
-        super::minimap::draw(
-            canvas,
-            &self.world,
-            &self.minimap,
-            &friends,
-            self.map_area(),
-        );
+        if !is_letter {
+            super::minimap::draw(
+                canvas,
+                &self.world,
+                &self.minimap,
+                &friends,
+                self.map_area(),
+            );
+        }
         self.draw_team(canvas);
         self.draw_raid(canvas);
         self.draw_alarm(canvas);
         for number in 0..self.world.bag.hotbar() {
-            self.draw_slot(canvas, number);
+            if !is_letter {
+                self.draw_slot(canvas, number);
+            }
         }
         if let Some(([x, y, wide, tall], lines)) = self.plate() {
             let area = Rect::new(x as f32, y as f32, wide as f32, tall as f32);

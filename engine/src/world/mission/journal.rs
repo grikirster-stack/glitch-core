@@ -12,7 +12,7 @@ use crate::{
     godot::{Dictionary, Variant},
     math::Vec2,
     world::{GameWorld, Pace},
-    worldgen::Cell,
+    worldgen::{Cell, Plan},
 };
 use alloc::{string::String, vec::Vec};
 
@@ -33,9 +33,7 @@ impl Log {
     /// Забрать главу из записи мира. `None` — это обычная игра.
     pub fn take(file: &mut Variant) -> Option<Self> {
         let id = file.take("chapter");
-        let chapter = Chapter::ALL
-            .into_iter()
-            .find(|chapter| Some(chapter.id()) == id.as_str());
+        let chapter = Chapter::every().find(|chapter| Some(chapter.id()) == id.as_str());
         let log = chapter.map(|chapter| Self {
             chapter,
             stage: usize::try_from(file.int("episode", 0)).unwrap_or(0),
@@ -47,6 +45,14 @@ impl Log {
             file.set_or_drop(key, None::<i64>);
         }
         log
+    }
+
+    /// На какой земле она идёт.
+    pub fn plan(&self) -> Plan {
+        match self.chapter.letter() {
+            Some(_) => Plan::Letter,
+            None => Plan::Story,
+        }
     }
 }
 

@@ -1475,7 +1475,8 @@ impl GameWorld {
 
     /// Прошёл ли эту главу кампании котик, чей ход. Сверка с Godot о шестой не знает: там её нет.
     pub(super) fn has_passed(&self, chapter: Chapter) -> bool {
-        self.laurels[chapter as usize] > 0
+        let place = chapter.place();
+        place.is_some_and(|place| self.laurels[place] > 0)
     }
 
     /// Котик пришёл к жителю ещё раз, а просьба всё та же. Пока снизу не стучали, тот вместо неё один раз скажет, что

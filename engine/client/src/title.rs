@@ -9,6 +9,7 @@ mod daily;
 mod hum;
 #[cfg(test)]
 mod languages;
+mod letters;
 mod lobby;
 pub(crate) mod name;
 mod news;
@@ -200,6 +201,7 @@ pub(super) enum Target {
     Lobby(lobby::Spot),
     Atelier(atelier::Spot),
     Chapters(chapters::Spot),
+    Letters(letters::Spot),
     About(about::Spot),
     Settings(settings::Spot),
     Update(update::Spot),
@@ -240,6 +242,8 @@ pub(crate) struct Menu {
     lobby: Option<Lobby>,
     atelier: Option<Box<atelier::Editor>>,
     chapters: Option<chapters::List>,
+    /// «Письма» Первой семёрки: страница поверх «Глав».
+    letters: Option<letters::Desk>,
     /// «Об игре» или «Взрослым» — поверх меню и правил игры по сети.
     about: Option<about::Page>,
     settings: Option<settings::Page>,
@@ -263,6 +267,9 @@ pub(crate) struct Menu {
 impl Menu {
     pub fn advance(&mut self, ms: u32) {
         self.elapsed += u64::from(ms.min(250));
+        if let Some(letters) = &mut self.letters {
+            letters.advance(ms);
+        }
     }
     /// Что сейчас написано под названием игры.
     fn line(&self, device: Device) -> &'static str {
@@ -281,7 +288,7 @@ impl Menu {
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
-        (self.atelier, self.chapters) = (None, None);
+        (self.atelier, self.chapters, self.letters) = (None, None, None);
         (self.about, self.settings) = (None, None);
         (self.update, self.album) = (None, None);
     }
@@ -291,6 +298,7 @@ impl Menu {
             && self.lobby.is_none()
             && self.atelier.is_none()
             && self.chapters.is_none()
+            && self.letters.is_none()
             && self.about.is_none()
             && self.settings.is_none()
             && self.album.is_none()
@@ -685,6 +693,7 @@ impl App {
             lobby: None,
             atelier: None,
             chapters: None,
+            letters: None,
             about: None,
             settings: None,
             update: None,
@@ -931,6 +940,10 @@ impl App {
             let plea = lobby.key(a);
             return self.heed_lobby(plea);
         }
+        if let Some(letters) = &mut menu.letters {
+            let plea = letters.key(a);
+            return self.heed_letters(plea);
+        }
         if let Some(chapters) = &mut menu.chapters {
             let plea = chapters.key(a);
             return self.heed_chapters(plea);
@@ -984,6 +997,11 @@ impl App {
             self.heed_update(Some(update::Spot::Back));
             return true;
         }
+        if let Some(letters) = &mut menu.letters {
+            let plea = letters.key(Action::Close);
+            self.heed_letters(plea);
+            return true;
+        }
         if let Some(chapters) = &mut menu.chapters {
             let plea = chapters.key(Action::Close);
             self.heed_chapters(plea);
@@ -1023,6 +1041,9 @@ impl App {
         if let Some(lobby) = &menu.lobby {
             return lobby.hit(x, y).map(Target::Lobby);
         }
+        if let Some(letters) = &menu.letters {
+            return letters.hit(x, y).map(Target::Letters);
+        }
         if let Some(chapters) = &menu.chapters {
             return chapters.hit(x, y).map(Target::Chapters);
         }
@@ -1044,6 +1065,11 @@ impl App {
                 let chapters = self.menu.as_mut().unwrap().chapters.as_mut().unwrap();
                 let plea = chapters.press(spot);
                 self.heed_chapters(plea);
+            }
+            Target::Letters(spot) => {
+                let letters = self.menu.as_mut().unwrap().letters.as_mut().unwrap();
+                let plea = letters.press(spot);
+                self.heed_letters(plea);
             }
             Target::About(spot) => {
                 let about = self.menu.as_mut().unwrap().about.as_mut().unwrap();
@@ -1512,6 +1538,13 @@ impl App {
             };
             lobby.draw(c, menu.steered, at, held.is_some());
             return self.draw_waiting(c);
+        }
+        if let Some(letters) = &menu.letters {
+            let at = match pointed {
+                Some(Target::Letters(spot)) => Some(spot),
+                _ => None,
+            };
+            return letters.draw(c, menu.steered, at, held.is_some());
         }
         if let Some(chapters) = &menu.chapters {
             let at = match pointed {

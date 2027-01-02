@@ -183,7 +183,8 @@ impl Scene {
     /// Вышивка своего котика. В общем мире — та, что пустил туда хозяин: без рисунков играют и без своего, иначе
     /// казалось бы, что его видят все.
     pub(super) fn own_sewn(&self) -> &Sewn {
-        if self.is_shared() {
+        // В письме котик — не он сам, а тот, кто его написал: вышивки на нём нет.
+        if self.is_shared() || self.world.is_letter() {
             &self.world.sewn
         } else {
             &self.sewn

@@ -24,6 +24,7 @@ use mur_glitch_core::{
 };
 use std::collections::{BTreeSet, VecDeque};
 
+mod letters;
 mod mine;
 mod newbie;
 

@@ -30,7 +30,8 @@ const ROOF: f64 = 260.0;
 /// Минута истории, которую запоминают снимком.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Moment {
-    /// Глава кампании пройдена. Её снимают, пока не закрыли итог: в свободной игре о ней не спрашивают.
+    /// Глава кампании пройдена, или прожито письмо Первой семёрки. Снимают, пока не закрыли итог: в свободной игре об этом не
+    /// спрашивают.
     Chapter(Chapter),
     /// Котик ответил на стук, и внизу его услышали.
     Answer,
@@ -83,9 +84,14 @@ impl Moment {
     pub fn words(self, world: &GameWorld) -> String {
         let song = &world.echo.song;
         match self {
-            Self::Chapter(chapter) => {
-                format!("Глава {}. {}", chapter.number(), chapter.book().title)
-            }
+            Self::Chapter(Chapter::Blink) => "Мне ответили из-под снега!".into(),
+            Self::Chapter(Chapter::Tea) => "Ко мне на чай зашла тень".into(),
+            Self::Chapter(Chapter::Street) => "Целая улица домиков — для гостя".into(),
+            Self::Chapter(Chapter::Peak) => "Мурра с самой высокой горы".into(),
+            Self::Chapter(Chapter::Heart) => "Внутри Ядра кто-то живой!".into(),
+            Self::Chapter(Chapter::Brood) => "Шесть котят и тень: все спят".into(),
+            Self::Chapter(Chapter::Flank) => "Уши Мурры выше холмов!".into(),
+            Self::Chapter(chapter) => chapter.head(),
             Self::Answer => "Мне постучали в ответ!".into(),
             Self::Gift => "Подарок от того, кто стучал".into(),
             Self::Bloom => "Мой первый цветок света".into(),

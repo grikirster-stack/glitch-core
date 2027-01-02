@@ -96,6 +96,10 @@ fn shade(canvas: &mut Canvas, top: i32) {
 impl Headings {
     pub fn new(world: &GameWorld) -> Self {
         let mut known = world.story_headings();
+        if world.is_letter() {
+            // Вошёл в письмо — сразу видно, чьё оно.
+            known = Some(Vec::new());
+        }
         if let Some(known) = known
             .as_mut()
             .filter(|_| world.knock.stage == KnockStage::Called)

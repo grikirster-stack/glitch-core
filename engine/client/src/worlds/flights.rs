@@ -86,9 +86,7 @@ pub(crate) fn import(own: &Path, godot: &Path) -> io::Result<()> {
 }
 
 pub(super) fn is_journal(own: &Path, file: &Path) -> bool {
-    Chapter::ALL
-        .into_iter()
-        .any(|chapter| file == path(own, chapter))
+    Chapter::every().any(|chapter| file == path(own, chapter))
 }
 
 fn checked(own: &Path, file: &Path) -> io::Result<bool> {
