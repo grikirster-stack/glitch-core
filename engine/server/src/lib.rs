@@ -35,7 +35,7 @@ pub use desk::Desk;
 pub use diary::Diary;
 pub use doorman::Doorman;
 pub use flags::{Flags, HELP};
-pub use hall::{Complaint, Draft, Fall, Hall, News, Played, RAISED, STUMBLED};
+pub use hall::{Complaint, Draft, Fall, Hall, News, Played, LONELY, RAISED, STUMBLED};
 pub use head::Heads;
 pub use journal::Journal;
 pub use links::Links;

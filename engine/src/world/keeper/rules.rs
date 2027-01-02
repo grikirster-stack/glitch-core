@@ -231,10 +231,10 @@ impl GameWorld {
         self.cells.solid(self.cells.tile(x, y))
     }
 
-    /// Стоит ли в клетке кто-то из котиков.
+    /// Стоит ли в клетке кто-то из котиков. В пустом мире там разве что сторож, а он не мешает.
     pub(super) fn is_someone_in(&self, Cell { x, y }: Cell) -> bool {
         let corner = Vec2::new(f64::from(x * 16), f64::from(y * 16));
-        self.cats().any(|cat| cat.touches(corner, 16.0))
+        !self.on_paper && self.cats().any(|cat| cat.touches(corner, 16.0))
     }
 
     /// Доска порта и место его котолёта: она его помнит.

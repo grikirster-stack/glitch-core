@@ -57,6 +57,7 @@ fn worlds() -> Vec<Sister> {
             keeper: keeper.into(),
             ..Trade::default()
         },
+        news: Default::default(),
     };
     let worlds = [
         ("murgrad", "Мурград", "Пончик", Biome::Meadow),
@@ -161,6 +162,17 @@ fn a_treat_is_enough_to_visit_a_neighbour() {
     let about =
         "Летим в гости! Там живёт Пончик. Захвати гостинец: дом подождёт, а рюкзак там свой.";
     assert_eq!(world.course_words(), ["«Мурград»", about]);
+    // Новость соседа манит сильнее его имени, а игра вместе — сильнее новости.
+    world.sisters[0].news.thing = "Ёлка с огнями".into();
+    let news = "Летим в гости! Там новая постройка: «Ёлка с огнями». Захвати гостинец: дом подождёт, а рюкзак там свой.";
+    assert_eq!(world.course_words()[1], news);
+    world.sisters[0].news.lacks = Some((Item::SCREEN, 7));
+    let lacks = "Летим в гости! Там строят «Ёлка с огнями», а не хватает: Экран ×7. ";
+    assert!(
+        world.course_words()[1].starts_with(lacks),
+        "{:?}",
+        world.course_words()
+    );
     world.sisters[0].players = 2;
     assert!(world.course_words()[1].starts_with("Летим в гости! Там сейчас играют: 2."));
 

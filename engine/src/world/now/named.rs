@@ -2,7 +2,11 @@
 //! светится земля. То же на странице «История»: своего «Отзовись!» в таком мире нет, а этот мир когда-то уже отозвался.
 
 use super::{apart, farm::todo, middle, Card, Picto, StoryAct};
-use crate::{catalog::Item, world::GameWorld};
+use crate::{
+    catalog::Item,
+    world::GameWorld,
+    worldgen::{Area, Cell},
+};
 use alloc::{format, vec, vec::Vec};
 
 /// Ушёл от таблички дальше стольких клеток — занят своим, и к соседу не зовут.
@@ -15,6 +19,10 @@ const SHINES: &str = "Там, где светится земля";
 /// Котик везёт [привет](crate::world::greet) от соседа из другого мира.
 const GREETS: &str = "Передай привет соседу";
 const WAITS: &str = "Передай привет другим соседям";
+/// Пока в мире никого не было, сосед [построил новое](crate::world::keeper): сперва он расскажет, а потом — посмотреть самому.
+const VISITS: &str = "Загляни к соседу";
+const BUILT: &str = "Он построил кое-что новое";
+const LOOKS: &str = "Посмотри новую постройку";
 
 impl GameWorld {
     /// Сосед ещё не рассказал, как отозвался, или мир ещё не пел котику в ответ. В налёт и в полёт об этом молчим.
@@ -24,21 +32,32 @@ impl GameWorld {
             return None;
         }
         let post = self.keeper_cell()?;
-        if apart(self.here(), post) > FAR {
+        let show = self.showpiece();
+        let view = show.as_ref().and_then(|show| show.at);
+        let view = view.map(|Area { x, y, w, h }| Cell {
+            x: x + w / 2,
+            y: y + h - 1,
+        });
+        let is_near = |cell: &Cell| apart(self.here(), *cell) <= FAR;
+        if !is_near(&post) && !view.as_ref().is_some_and(is_near) {
             return None;
         }
         let from = self.greeting_of(self.seated()).map(|from| &from.name);
+        let spot = || self.name_spot().filter(|_| !self.heard_name(self.uid));
         let card = |text, cell| Card::new(text, Item::GARLAND, Some(middle(cell)));
         let card = if !self.knows_tale(self.uid) {
             card(MEETS, post).drawn(Picto::Friend).told(KNOWS)
         } else if let Some(from) = from {
             let from = format!("Он из мира «{from}»");
             card(GREETS, post).drawn(Picto::Friend).told(from)
-        } else if self.heard_name(self.uid) {
-            return None;
-        } else {
-            let spot = self.name_spot()?;
+        } else if let Some(spot) = spot() {
             card(KNOCKS, spot).drawn(Picto::Knock).told(SHINES)
+        } else if let Some((show, view)) = show.as_ref().zip(view) {
+            let look = Card::new(LOOKS, Item::PLANKS, Some(middle(view)));
+            look.told(format!("«{}»", show.name))
+        } else {
+            show?;
+            card(VISITS, post).drawn(Picto::Friend).told(BUILT)
         };
         Some(card.titled(&self.charter()?.name))
     }

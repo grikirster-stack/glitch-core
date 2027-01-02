@@ -75,6 +75,7 @@ fn sister(world: usize) -> Sister {
             keeper: keeper.into(),
             ..Trade::default()
         },
+        news: Default::default(),
     }
 }
 

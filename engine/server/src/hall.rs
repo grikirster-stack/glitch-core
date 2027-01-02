@@ -16,8 +16,8 @@ use mur_glitch_core::{
     godot::Variant,
     keeper::Charter,
     world::{
-        Arrival, Command, Common, Crossing, FarFriend, GameWorld, Input, KeeperPlan, Letter, Load,
-        Outcome, Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
+        Arrival, Command, Common, Crossing, FarFriend, GameWorld, Input, KeeperPlan, KeeperSolo,
+        Letter, Load, Outcome, Park, Pay, Port, Record, Sight, Sister, Trade, Turn, WorldId,
     },
 };
 use mur_glitch_net::{Caller, Host, Locks, Quota, Reason, Rebuff, Report, Traffic, Verdict};
@@ -29,6 +29,10 @@ const SAVE: u32 = 5 * 60 * SECOND;
 /// Сколько последних реплик сервер помнит, чтобы сверить с ними жалобу, и скольких жалующихся.
 const SAID: usize = 64;
 const QUOTAS: usize = 256;
+/// Мир простоял пустым столько секунд — и его сосед берётся за дело один.
+pub const LONELY: i64 = 3 * 3600;
+/// За шаг сервера он делает столько своих: пока никого нет, сервер просыпается двадцать раз в секунду.
+const PACE: usize = 3;
 
 /// Что случилось за шаг.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +74,8 @@ pub enum News {
     Universe(String),
     /// Край сломался, и его подняли из записи.
     Fell(Box<Fall>),
+    /// Пока в мире никого не было, здешний сосед трудился один: как его зовут и чем это кончилось.
+    Alone(String, KeeperSolo),
 }
 
 /// Сессия одного котика, от входа до выхода.
@@ -159,6 +165,8 @@ struct Room {
     /// Когда его поднимали из записи, секунды Unix, и сколько ходов подряд он сломается нарочно, для проверки.
     falls: Vec<i64>,
     breaks: u32,
+    /// Один он больше не трудится: в прошлый раз на этом сломался весь мир.
+    is_tired: bool,
 }
 
 impl Room {
@@ -172,6 +180,7 @@ impl Room {
             far: Vec::new(),
             falls: Vec::new(),
             breaks: 0,
+            is_tired: false,
         }
     }
 }
@@ -252,6 +261,9 @@ impl Hall {
             if let Some(turn) = self.host.due_in(room) {
                 self.play(room, &turn, unix, &mut news);
             }
+        }
+        for room in 0..self.rooms.len() {
+            self.work_alone(room, unix, &mut news);
         }
         self.share_finds();
         self.share_friends();
@@ -353,6 +365,39 @@ impl Hall {
         } else {
             news.push(News::Woke { slept, lived });
         }
+    }
+
+    /// Мир давно пуст и стоит, а сосед трудится: чинит, что не успел, и строит одно новое, чтобы гостям было на что посмотреть.
+    /// Ночей, теней и смен при этом нет.
+    fn work_alone(&mut self, number: usize, unix: i64, news: &mut Vec<News>) {
+        let room = &self.rooms[number];
+        let is_long = |since: &i64| unix - since >= LONELY;
+        let Some(since) = room.slept.filter(is_long).filter(|_| !room.is_tired) else {
+            return;
+        };
+        let mut solo = None;
+        for _ in 0..PACE {
+            solo = self.labour(number, since, news);
+            if solo != Some(KeeperSolo::Works) {
+                break;
+            }
+        }
+        let Some(solo) = solo else {
+            return;
+        };
+        let room = &mut self.rooms[number];
+        room.unsaved += 1;
+        if solo == KeeperSolo::Works {
+            return;
+        }
+        let keeper = room.world.charter();
+        let keeper = keeper.map_or(String::new(), |charter| charter.name.clone());
+        if number == 0 {
+            // О новой постройке узнают и те, кто пока только спрашивает, кто тут.
+            self.host.describe(&room.world);
+        }
+        news.push(News::Alone(keeper, solo));
+        news.push(News::Save("сосед трудился один"));
     }
 
     /// Что за этот ход успел каждый. Мир о дневниках не знает, и у гостей он от них не разойдётся.

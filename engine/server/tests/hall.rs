@@ -929,6 +929,8 @@ fn a_report_is_checked_against_what_the_server_heard() {
     );
 }
 
+#[path = "hall/alone.rs"]
+mod alone;
 #[path = "hall/fence.rs"]
 mod fence;
 #[path = "hall/heads.rs"]
@@ -1145,6 +1147,7 @@ fn a_rocket_brings_a_parcel_to_another_server() {
         seats: 8,
         rests: None,
         trade: trade.clone(),
+        news: Default::default(),
     }];
     here.clock.time = 0.2;
     for _ in 0..60 {

@@ -166,8 +166,8 @@ pub use guests::{
 pub use hear::Ear;
 pub use keeper::{
     Duty as KeeperDuty, Idea as KeeperIdea, Job as KeeperJob, Keeper, Line as KeeperLine,
-    Memory as KeeperMemory, Part as KeeperPart, Plan as KeeperPlan, Stance as KeeperStance,
-    When as KeeperWhen,
+    Memory as KeeperMemory, Part as KeeperPart, Plan as KeeperPlan, Solo as KeeperSolo,
+    Stance as KeeperStance, When as KeeperWhen,
 };
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
@@ -225,9 +225,9 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    lot, Answer, Arrival, Barter, Common, Departure, FarFriend, Guide, Hitch, Letter, Line, Load,
-    Park, Pay, Port, Rocket, Shut, Siege, SightOffer, Sighting, Sister, Spot as SightSpot, Trade,
-    Traveler, Voyage, VoyageEvent, Watch, WorldId, ASKS, FLIGHT, GIVES,
+    lot, Answer, Arrival, Barter, Bulletin, Common, Departure, FarFriend, Guide, Hitch, Letter,
+    Line, Load, Park, Pay, Port, Rocket, Shut, Siege, SightOffer, Sighting, Sister,
+    Spot as SightSpot, Trade, Traveler, Voyage, VoyageEvent, Watch, WorldId, ASKS, FLIGHT, GIVES,
 };
 pub use way::Warmth;
 pub use wild::Wild;

@@ -53,6 +53,7 @@ fn seat(trip: &mut Trip, players: u8) {
             day: 1,
             players,
             seats: 8,
+            news: Default::default(),
         }),
     }));
 }

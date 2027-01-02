@@ -123,6 +123,7 @@ mod tests {
                 day: 1,
                 players: 1,
                 seats: 4,
+                news: Default::default(),
             };
             let about = Some(about);
             (at.parse().unwrap(), Packet::Here { build, about }.pack())

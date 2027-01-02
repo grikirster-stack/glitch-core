@@ -9,6 +9,7 @@ use crate::{
     lore::{letter_title, Gist, Page, Tales, PARTS},
     math::{pow, round, sin, Vec2},
     notes::sentences,
+    terrain::Biome,
 };
 use alloc::{format, string::String, vec, vec::Vec};
 use core::f64::consts::PI;
@@ -103,6 +104,8 @@ pub struct Sheet {
     pub drawn: Option<Page>,
     /// Или [рисунок записки](crate::campaign::comic::draw_scrap).
     pub scrap: Option<Scrap>,
+    /// Или открытка: из какого она мира и какой там край.
+    pub card: Option<(String, Biome)>,
 }
 
 impl Sheet {

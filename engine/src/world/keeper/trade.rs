@@ -106,6 +106,7 @@ impl GameWorld {
         }
         self.settle_debts(keeper, post);
         keeper.scan = keeper.scan.min(SOON);
+        keeper.cheer_up();
         self.note_thing(["post", nick, title], count.into());
     }
 

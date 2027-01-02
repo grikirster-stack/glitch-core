@@ -296,11 +296,12 @@ impl GameWorld {
     pub(super) fn think_up(&mut self, keeper: &mut Keeper, post: &Post) {
         self.finish_works(keeper);
         let yards = &post.charter.yards;
-        if yards.count == 0 || keeper.is_inventing() {
+        let is_alone = self.on_paper;
+        if yards.count == 0 || keeper.is_inventing() || self.is_rested(keeper) {
             return;
         } else if keeper.is_waiting_for_plan() {
             return self.look_at_plan(keeper, post);
-        } else if keeper.rest < yards.rest || !self.cats().any(|cat| !cat.is_dead()) {
+        } else if keeper.rest < yards.rest || !is_alone && !self.cats().any(|cat| !cat.is_dead()) {
             return;
         }
         let Some((site, area)) = self.pick_yard(keeper, post) else {
@@ -321,7 +322,7 @@ impl GameWorld {
             error: String::new(),
             since: keeper.clock,
         };
-        if keeper.head.has_help {
+        if keeper.head.has_help && !is_alone {
             keeper.ask_for_plan(ask);
         } else {
             self.invent_by_lot(keeper, post, ask);

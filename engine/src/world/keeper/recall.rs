@@ -50,6 +50,9 @@ const THANKS: [&str; 3] = [
 const TREAT: &str = "Гостинец из дома? Спасибо! Полетишь назад — и я кое-что положу в кабину!";
 const CARRY: &str = "Полетишь к другим соседям — передай им от меня привет!";
 const ROUND: &str = "Твой привет облетел все наши миры! Слышишь? Они поют вместе!";
+/// Что сосед построил, [пока в мире никого не было](super::alone).
+const SHOWS_LEFT: &str = "Пока никого не было, я построил «{thing}». Это слева, загляни!";
+const SHOWS_RIGHT: &str = "Пока никого не было, я построил «{thing}». Это справа, загляни!";
 
 /// Что он сейчас вспоминает.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -76,12 +79,15 @@ pub enum Part {
     Round,
     /// Гость привёз гостинец из дома.
     Treat,
+    /// Показывает, что построил без гостей: это слева от таблички или справа.
+    ShowsLeft,
+    ShowsRight,
     /// Что тут было и как давно.
     Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 13] = [
+    pub const AFTER: [Self; 15] = [
         Self::Invites,
         Self::Waits,
         Self::Glad,
@@ -95,6 +101,8 @@ impl Part {
         Self::Carry,
         Self::Round,
         Self::Treat,
+        Self::ShowsLeft,
+        Self::ShowsRight,
     ];
 
     pub fn words(self, charter: &Charter) -> &str {
@@ -111,6 +119,8 @@ impl Part {
             Self::Carry => CARRY,
             Self::Round => ROUND,
             Self::Treat => TREAT,
+            Self::ShowsLeft => SHOWS_LEFT,
+            Self::ShowsRight => SHOWS_RIGHT,
             Self::Memory(memory, _) => memory.words(),
         }
     }
@@ -200,10 +210,11 @@ impl GameWorld {
         let is_calm =
             |who: usize| !self.is_foe_by(self.cat(who).position) && !self.is_picking_gift(who);
         let is_lit = !guests.is_empty() && self.name_spot_by(post.cell).is_some();
+        let has_show = !keeper.alone.built.is_empty();
         let waits = guests.iter().any(|&who| {
             let uid = self.uid_of(who);
             let is_new = !self.knows_tale(uid) || is_lit && !self.heard_name(uid);
-            (is_new || self.brings_any(who)) && is_calm(who)
+            (is_new || has_show || self.brings_any(who)) && is_calm(who)
         });
         let today = self.clock.day;
         let has_news = |who| {
@@ -221,9 +232,9 @@ impl GameWorld {
             recall.sits = 0.0;
             // О слове гостя — раньше, чем о том, что тут было: горело оно только что. А привет ждать не любит.
             let part = self.greets_for(post).or_else(|| self.word_of_guest(post));
-            recall.script = match part {
+            keeper.recall.script = match part {
                 Some(saying) => Vec::from([saying]),
-                None => self.memories_for(post),
+                None => self.memories_for(keeper, post),
             };
         }
         keeper.recall.near >= LINGERS || keeper.recall.is_on()
@@ -245,6 +256,27 @@ impl GameWorld {
     /// Не с пустыми ли лапами этот гость: у него привет от другого соседа или гостинец из дома.
     fn brings_any(&self, who: usize) -> bool {
         self.greeting_of(who).is_some() || self.has_treat(who)
+    }
+
+    /// Что сосед построил без гостей и ещё никому не показал.
+    fn show_for(&self, keeper: &Keeper, post: &Post) -> Option<Saying> {
+        let name = Some(&keeper.alone.built).filter(|name| !name.is_empty())?;
+        let is_left = self.is_left_of(keeper, post, name)?;
+        let part = if is_left {
+            Part::ShowsLeft
+        } else {
+            Part::ShowsRight
+        };
+        Some(Saying {
+            thing: name.clone(),
+            ..Saying::of(part)
+        })
+    }
+
+    /// Стоит ли постройка с этим названием левее таблички. `None` — её тут нет.
+    fn is_left_of(&self, keeper: &Keeper, post: &Post, name: &str) -> Option<bool> {
+        let area = self.area_of(keeper, name)?;
+        Some(area.x + area.w / 2 < post.cell.x)
     }
 
     /// Гость привёз привет: сосед узнаёт, от кого он.
@@ -269,12 +301,9 @@ impl GameWorld {
     }
 
     /// Что сосед вспомнит старому знакомому и всем, кто рядом: до завтра им этих историй не повторяют.
-    fn memories_for(&mut self, post: &Post) -> Vec<Saying> {
+    fn memories_for(&mut self, keeper: &Keeper, post: &Post) -> Vec<Saying> {
         let beside = |name: &str| {
-            let builds = post.town.builds.list.iter().zip(&post.town.stood);
-            let mut stood = builds.filter(|(build, _)| build.name == name);
-            let area = stood.find_map(|(_, &stood)| stood)?;
-            let is_left = area.x + area.w / 2 < post.cell.x;
+            let is_left = self.is_left_of(keeper, post, name)?;
             Some(if is_left {
                 Memory::BuiltLeft
             } else {
@@ -310,15 +339,23 @@ impl GameWorld {
             let guests = self.guests_of(post, BESIDE);
             let is_new = |who: &usize| !self.knows_tale(self.uid_of(*who));
             let new = guests.iter().copied().find(is_new);
-            let courier = guests.into_iter().find(|&who| self.brings_any(who));
-            let Some(who) = new.or(courier) else {
+            let courier = guests.iter().copied().find(|&who| self.brings_any(who));
+            let show = self.show_for(keeper, post);
+            if show.is_none() {
+                // Того, что он хотел показать, уже нет.
+                keeper.alone.built.clear();
+            }
+            // Новенькому тут всё новое: сперва — рассказ.
+            let show = show.filter(|_| new.is_none());
+            let viewer = guests.first().copied().filter(|_| show.is_some());
+            let Some(who) = new.or(courier).or(viewer) else {
                 return false;
             };
             // Сперва «привет», а потом рассказ.
             if self.first_hello(keeper, post, who) {
                 return true;
             }
-            keeper.recall.script = self.script_for(post, new.is_some(), courier);
+            keeper.recall.script = self.script_for(post, new.is_some(), courier, show);
         }
         if speaks {
             return true;
@@ -335,6 +372,9 @@ impl GameWorld {
             if saying.part == Part::Waits && self.name_spot_by(post.cell).is_some() {
                 saying.part = Part::Invites;
             }
+            if matches!(saying.part, Part::ShowsLeft | Part::ShowsRight) {
+                keeper.show_built();
+            }
             self.keeper_recalls(keeper, post, saying);
             self.show_part(keeper, post);
         }
@@ -342,8 +382,14 @@ impl GameWorld {
     }
 
     /// Кто привёз привет, того встречают им, и новенького тоже: рассказ о стуке — следом. Дальше привет летит уже от двоих, а
-    /// обошёл он все миры — это в конце. Гостинец из дома — раньше всего.
-    fn script_for(&self, post: &Post, is_new: bool, courier: Option<usize>) -> Vec<Saying> {
+    /// обошёл он все миры — это в конце. Гостинец из дома — раньше всего, а после подарков — что сосед построил один.
+    fn script_for(
+        &self,
+        post: &Post,
+        is_new: bool,
+        courier: Option<usize>,
+        show: Option<Saying>,
+    ) -> Vec<Saying> {
         let treat = courier.filter(|&who| self.has_treat(who));
         let treat = treat.map(|_| Saying::of(Part::Treat));
         let courier = courier.filter(|&who| self.greeting_of(who).is_some());
@@ -362,15 +408,15 @@ impl GameWorld {
         });
         let last = last.map(Saying::of);
         let gifts = treat.into_iter().chain(thanks);
-        gifts.chain(tale).chain(last).collect()
+        gifts.chain(show).chain(tale).chain(last).collect()
     }
 
     /// Пока он рассказывает, он смотрит на ближнего гостя, а вспомнил о постройке — в её сторону.
     fn face_listener(&self, keeper: &mut Keeper, post: &Post) {
         let here = self.keeper_place(keeper, post);
         let right = match keeper.voice.line {
-            Line::Recalls(Part::Memory(Memory::BuiltLeft, _)) => -TILE,
-            Line::Recalls(Part::Memory(Memory::BuiltRight, _)) => TILE,
+            Line::Recalls(Part::Memory(Memory::BuiltLeft, _) | Part::ShowsLeft) => -TILE,
+            Line::Recalls(Part::Memory(Memory::BuiltRight, _) | Part::ShowsRight) => TILE,
             _ => self.seen_by_keeper(here).map_or(0.0, |who| {
                 let cat = self.cat(who);
                 cat.position.x() - here.x()

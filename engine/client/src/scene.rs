@@ -302,8 +302,9 @@ pub(crate) struct Scene {
     advisor: Advisor,
     /// Свои схемы. В профиль их тоже записывает [`App`](crate::App).
     pub(crate) own_schemes: Vec<Scheme>,
-    /// Листок над терминалом, который только что прочли.
+    /// Листок над терминалом, который только что прочли, и открытка, которая придёт следом.
     paper: Option<Paper>,
+    mailbox: letters::Mailbox,
     aloud: aloud::Aloud,
     pause: Option<Pause>,
     /// Кнопка окна, которая ещё светится после нажатия.
@@ -583,6 +584,7 @@ impl Scene {
             advisor: Advisor::default(),
             own_schemes: Vec::new(),
             paper: None,
+            mailbox: Default::default(),
             aloud: Default::default(),
             pause: None,
             pressed: None,
@@ -1423,6 +1425,7 @@ impl Scene {
         self.step_clues();
         self.step_heading();
         self.step_reveal();
+        self.step_mailbox();
         self.step_keepsakes();
         self.step_aloud();
         self.advise(STEP);

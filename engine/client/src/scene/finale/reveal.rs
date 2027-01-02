@@ -55,6 +55,13 @@ impl Scene {
         reveal.is_due |= reveal.is_told && !is_seen;
     }
 
+    /// Свободен ли экран, и не до чего ли ещё котику: ни окна, ни тени рядом, ни стука, ни листка, который читают вслух.
+    pub(in crate::scene) fn is_quiet(&self) -> bool {
+        let is_busy = self.covers_heading() || !self.heading.is_away() || self.indoors.is_some();
+        let is_loud = self.world.has_foe_near() || self.world.is_listening();
+        !(is_busy || is_loud || self.hears_paper())
+    }
+
     pub(in crate::scene) fn step_reveal(&mut self) {
         self.reveal.look -= STEP;
         if self.reveal.look <= 0. {
@@ -69,11 +76,10 @@ impl Scene {
         if !self.reveal.is_due {
             return;
         }
-        let is_busy = self.covers_heading() || !self.heading.is_away() || self.indoors.is_some();
-        let is_loud = self.world.has_foe_near() || self.world.is_listening();
-        self.reveal.calm = match is_busy || is_loud || self.hears_paper() {
-            true => 0.,
-            false => self.reveal.calm + STEP,
+        self.reveal.calm = if self.is_quiet() {
+            self.reveal.calm + STEP
+        } else {
+            0.
         };
         if self.reveal.calm >= CALM {
             (self.reveal.is_due, self.seen.knocker) = (false, true);

@@ -1,13 +1,14 @@
 //! Паспорт котика (scripts/core/passport.gd, docs/adr/0009-living-universe.md, § 23): штампы миров, куда он прилетал,
 //! звёздочки за помощь их соседям, нотки тех миров, которые поют его имя (docs/adr/0039-answer-me.md, пятьдесят второй
-//! проход), и сердечки там, где сосед получил от него [привет](crate::world::Greets). Живёт в профиле, как рыбки и ателье, и ездит
-//! с котиком из мира в мир. Когда ставить штамп, решает клиент: сами миры о паспорте не знают.
+//! проход), и сердечки там, где сосед получил от него [привет](crate::world::Greets). И какие [новости](Bulletin) этих соседей
+//! котик уже знает (семьдесят девятый проход). Живёт в профиле, как рыбки и ателье, и ездит с котиком из мира в мир. Когда ставить
+//! штамп, решает клиент: сами миры о паспорте не знают.
 
 use crate::{
     godot::{ConfigFile, Dictionary, Variant},
-    world::{Greets, WorldId},
+    world::{Bulletin, Greets, WorldId},
 };
-use alloc::{collections::BTreeMap, format, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
 
 /// Больше штампов в паспорт не влезет. Миров в меню не больше двенадцати.
 const PAGES: usize = 32;
@@ -20,9 +21,16 @@ const GREETED: &str = "greeted";
 /// Из какого мира котик везёт привет и когда приветы облетели все миры.
 const CARRIES: &str = "carries";
 const ROUND: &str = "round";
+/// Какие новости соседа котик прочёл в открытке и какие увидел сам.
+const TOLD: &str = "told";
+const SEEN: &str = "seen";
+/// Столько последних новостей каждого соседа он помнит.
+const NEWS: usize = 6;
 
 /// `id` мира из его файла и когда это случилось, в секундах с 1970 года.
 type Marks = BTreeMap<String, i64>;
+/// `id` мира и его новости, свежие в конце.
+type Heard = BTreeMap<String, Vec<String>>;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Passport {
@@ -38,6 +46,8 @@ pub struct Passport {
     carries: String,
     /// Когда привет обошёл все миры. Ноль — ещё нет.
     round: i64,
+    told: Heard,
+    seen: Heard,
 }
 
 /// Кривую запись пропускаем, остальные берём.
@@ -61,6 +71,45 @@ fn save(marks: &Marks) -> Variant {
         .iter()
         .map(|(world, &at)| (world.as_str().into(), at.into()));
     Variant::Dictionary(Dictionary(lines.collect()))
+}
+
+fn read_heard(file: Option<&Variant>) -> Heard {
+    let file = file.and_then(Variant::as_dictionary);
+    let lines = file.map_or(&[][..], |file| &file.0).iter();
+    let heard = lines.filter_map(|(world, news)| {
+        let news = news.as_array()?.iter().filter_map(Variant::as_str);
+        Some((world.as_str()?.into(), news.map(Into::into).collect()))
+    });
+    heard.collect()
+}
+
+fn save_heard(heard: &Heard) -> Variant {
+    let lines = heard.iter().map(|(world, news)| {
+        let news = news.iter().map(String::as_str).collect::<Variant>();
+        (world.as_str().into(), news)
+    });
+    Variant::Dictionary(Dictionary(lines.collect()))
+}
+
+/// Как новость записана в паспорте. Не хватает блоков и построил — новости разные. `None` — рассказать соседу нечего.
+fn name_of(news: &Bulletin) -> Option<String> {
+    let Bulletin { thing, lacks } = news;
+    (!thing.is_empty()).then(|| match lacks {
+        Some(_) => format!("?{thing}"),
+        None => thing.clone(),
+    })
+}
+
+/// Запомнить новость соседа. `false` — её уже помнят.
+fn hear(heard: &mut Heard, world: &str, news: String) -> bool {
+    let known = heard.entry(world.to_owned()).or_default();
+    let is_new = !known.contains(&news);
+    if is_new {
+        known.push(news);
+        let extra = known.len().saturating_sub(NEWS);
+        known.drain(..extra);
+    }
+    is_new
 }
 
 /// Записать впервые. `false` — это уже было или в паспорте нет места.
@@ -90,6 +139,8 @@ impl Passport {
                 .and_then(Variant::as_int)
                 .unwrap_or(0)
                 .max(0),
+            told: read_heard(config.get(SECTION, TOLD)),
+            seen: read_heard(config.get(SECTION, SEEN)),
         };
         // Звёздочку, нотку и сердечко ставят на штамп: без него им негде быть.
         let stamps = &passport.stamps;
@@ -100,6 +151,9 @@ impl Passport {
         ] {
             marks.retain(|world, _| stamps.contains_key(world));
         }
+        for heard in [&mut passport.told, &mut passport.seen] {
+            heard.retain(|world, _| stamps.contains_key(world));
+        }
         if !stamps.contains_key(&passport.carries) {
             passport.carries.clear();
         }
@@ -107,7 +161,7 @@ impl Passport {
     }
 
     /// Поля раздела [`SECTION`].
-    pub fn fields(&self) -> [(&'static str, Variant); 6] {
+    pub fn fields(&self) -> [(&'static str, Variant); 8] {
         [
             (STAMPS, save(&self.stamps)),
             (HELPED, save(&self.helped)),
@@ -115,6 +169,8 @@ impl Passport {
             (GREETED, save(&self.greeted)),
             (CARRIES, self.carries.as_str().into()),
             (ROUND, self.round.into()),
+            (TOLD, save_heard(&self.told)),
+            (SEEN, save_heard(&self.seen)),
         ]
     }
 
@@ -130,6 +186,12 @@ impl Passport {
             for (world, at) in other {
                 let known = own.entry(world).or_insert(at);
                 *known = at.min(*known);
+            }
+        }
+        for (own, other) in [(&mut self.told, other.told), (&mut self.seen, other.seen)] {
+            for (world, news) in other {
+                news.into_iter()
+                    .for_each(|news| _ = hear(own, &world, news));
             }
         }
         if self.carries.is_empty() {
@@ -188,6 +250,31 @@ impl Passport {
         }
         let is_changed = !fresh.is_empty() || is_handed || is_round;
         (fresh, is_changed)
+    }
+
+    /// Котик в мире этого соседа, и его новость он видит сам. `false` — уже видел, или штампа тут нет.
+    pub fn see(&mut self, world: &str, news: &Bulletin) -> bool {
+        let news = name_of(news).filter(|_| self.stamps.contains_key(world));
+        news.is_some_and(|news| hear(&mut self.seen, world, news))
+    }
+
+    /// Открытка с этой новостью пришла, и второй такой не будет.
+    pub fn tell(&mut self, world: &str, news: &Bulletin) -> bool {
+        let news = name_of(news).filter(|_| self.stamps.contains_key(world));
+        news.is_some_and(|news| hear(&mut self.told, world, news))
+    }
+
+    /// Новость ли это для котика: у соседа он уже гостил, а этого ещё не видел.
+    pub fn is_news(&self, world: &str, news: &Bulletin) -> bool {
+        let knows = |news: &String| self.seen.get(world).is_some_and(|seen| seen.contains(news));
+        let news = name_of(news).filter(|_| self.stamps.contains_key(world));
+        news.is_some_and(|news| !knows(&news))
+    }
+
+    /// Писать ли об этом открытку: новость, о которой ещё не писали.
+    pub fn awaits_card(&self, world: &str, news: &Bulletin) -> bool {
+        let told = |news: &String| self.told.get(world).is_some_and(|told| told.contains(news));
+        self.is_news(world, news) && !name_of(news).is_some_and(|news| told(&news))
     }
 
     /// Когда котик прилетел в этот мир впервые.

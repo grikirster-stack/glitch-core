@@ -138,6 +138,7 @@ fn a_world_on_the_network_is_not_an_invitation_until_the_reply_matches() {
             day: 12,
             players: 2,
             seats: 2,
+            news: Default::default(),
         }),
     };
     assert_eq!(Card::online(&found, Lang::default()).2, None);
@@ -311,6 +312,7 @@ fn the_same_title_is_not_the_same_server_and_the_counts_can_change() {
             day: 12,
             players: 2,
             seats: 8,
+            news: Default::default(),
         }),
     };
     let mut second = first.clone();
@@ -446,6 +448,7 @@ fn the_postcard_page_translates_status_but_leaves_names_alone() {
             day: 2,
             players: 3,
             seats: 8,
+            news: Default::default(),
         }),
     };
     let worlds = lobby.worlds.as_mut().unwrap();

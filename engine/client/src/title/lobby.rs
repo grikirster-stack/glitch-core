@@ -927,6 +927,7 @@ mod tests {
                 day: 12,
                 players: 1,
                 seats: 4,
+                news: Default::default(),
             }),
         };
         let (title, about) = words(&found, Lang::default());

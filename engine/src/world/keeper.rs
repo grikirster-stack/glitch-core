@@ -6,8 +6,9 @@
 //! Считает его каждый мир сам, как и остальных жителей, поэтому по сети о нём ничего не говорят. Что он держит — в
 //! [`rules`], куда ходит — в [`trip`], шахта зарастает в [`gel`], библиотека — в [`shelf`], что он придумал сам — в
 //! [`head`], [`yard`] и [`lot`], чужое в его сундуке — в [`chest`], слова — в [`words`], как он отозвался на стук — в
-//! [`recall`], а кого и что помнит — в [`memory`].
+//! [`recall`], а кого и что помнит — в [`memory`]. Чем он занят, пока в мире никого, — в [`alone`].
 
+mod alone;
 mod chest;
 mod gel;
 mod head;
@@ -23,6 +24,7 @@ mod trip;
 mod words;
 mod yard;
 
+pub use alone::Solo;
 pub use head::{Idea, Plan};
 pub(super) use lot::is_template;
 pub use memory::{Memory, When};
@@ -185,6 +187,7 @@ pub struct Keeper {
     sewing: Sewing,
     library: Library,
     works: Vec<Own>,
+    alone: alone::Alone,
     head: head::Head,
     /// Сколько секунд он отдыхает после своей постройки и сколько её нечем достроить.
     rest: f64,
@@ -258,6 +261,7 @@ impl Default for Keeper {
             },
             library: Library::default(),
             works: Vec::new(),
+            alone: alone::Alone::default(),
             head: head::Head::default(),
             rest: 0.0,
             stall: 0.0,
@@ -572,7 +576,11 @@ impl GameWorld {
         if !keeper.is_inventing() && !keeper.is_waiting_for_plan() {
             keeper.rest += STEP;
         }
-        self.answer_phrase(keeper, post);
+        // В пустом мире отвечать, здороваться и рассказывать некому.
+        let is_alone = self.on_paper;
+        if !is_alone {
+            self.answer_phrase(keeper, post);
+        }
         if let Some(left) = &mut keeper.junk {
             wind_down(left);
         }
@@ -584,17 +592,22 @@ impl GameWorld {
                 self.grow_gel(keeper);
             }
         }
-        let waits = self.mind_guests(keeper, post);
+        let waits = !is_alone && self.mind_guests(keeper, post);
+        if !is_alone {
+            self.watch_viewers(keeper);
+        }
         match keeper.duty {
             Duty::Goes | Duty::Works if waits => keeper.hurry_home(),
             Duty::Home | Duty::Waits => {
-                if self.recall(keeper, post, waits) {
+                if !is_alone && self.recall(keeper, post, waits) {
                     return;
                 }
                 if keeper.junk == Some(0.0) {
                     self.put_junk_out(keeper, post);
                 }
-                self.greet_cats(keeper, post);
+                if !is_alone {
+                    self.greet_cats(keeper, post);
+                }
                 self.sew_patch(keeper, post);
                 keeper.scan -= STEP;
                 // У таблички ждут — он никуда не уходит.

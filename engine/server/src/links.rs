@@ -128,6 +128,7 @@ fn read_card(path: &Path, file: &str) -> Option<(Sister, i64)> {
             asks: goods(&card, "asks", ASKS),
             gives: goods(&card, "gives", GIVES),
         },
+        news: Default::default(),
     };
     Some((sister, card.int("t", 0)))
 }

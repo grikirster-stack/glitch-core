@@ -1,10 +1,11 @@
 //! Паспорт котика в игре: штамп за прилёт в один из «Наших миров», звёздочка за помощь его соседу, нотка, когда мир запомнил
 //! имя котика, и сердечко, когда сосед получил привет. Правила и слова — в ядре (`mur_glitch_core::passport`), карточки со
-//! штемпелями — на странице «Наши миры».
+//! штемпелями — на странице «Наши миры». Он же помнит, какие новости соседей котик уже знает: об остальных приходят открытки.
 use crate::{scene::Scene, title::our_worlds, worlds, App};
 use mur_glitch_core::{
     passport::{arrival, delivered, remembered, thanks, SECTION},
     sound::tune::Name,
+    world::{Bulletin, Sister},
 };
 
 /// Мир, где котик ещё может заработать звёздочку: штамп есть, а соседу он тут не помогал.
@@ -107,6 +108,55 @@ impl App {
             scene.celebrate(&delivered(title, have.count(), worlds.len()));
         }
         self.keep_passport();
+    }
+
+    /// Что нового у соседа, у которого котик гостит: он видит это сам, и открытки об этом не будет.
+    pub(super) fn follow_news(&mut self, scene: &Scene) {
+        let world = scene.world();
+        let Some(id) = world.pack_id().filter(|_| scene.is_visiting()) else {
+            return;
+        };
+        if self.profile.passport.see(id, &world.bulletin()) {
+            self.keep_passport();
+        }
+    }
+
+    /// Кто сейчас в «Наших мирах» и что там нового. У доски котолёта игра спрашивает часто, а дома поглядывает сама: не пришла ли
+    /// открытка. О том, что котик уже видел, ни доска, ни открытка не говорят.
+    pub(super) fn ask_worlds(&mut self, ms: u32) {
+        let Some(scene) = self.scene.as_mut().filter(|_| self.profile.knows_rules) else {
+            return;
+        };
+        if let Some((world, news)) = scene.take_told() {
+            self.profile.passport.tell(world.as_str(), &news);
+            return self.keep_passport();
+        }
+        let is_near = scene.looks_for_worlds();
+        if is_near || scene.awaits_card() {
+            let worlds = self.visits.advance(ms, is_near, &self.worlds);
+            worlds
+                .into_iter()
+                .for_each(|worlds| self.hear_worlds(worlds));
+        }
+    }
+
+    /// Вот что известно о «Наших мирах» сейчас.
+    pub(crate) fn hear_worlds(&mut self, mut worlds: Vec<Sister>) {
+        let Some(scene) = &mut self.scene else {
+            return;
+        };
+        let passport = &self.profile.passport;
+        let mut cards = worlds.iter();
+        let card = cards.find(|world| passport.awaits_card(world.id.as_str(), &world.news));
+        if let Some(card) = card.filter(|_| scene.awaits_card() && self.visits.brings_card()) {
+            scene.expect_card(card.clone());
+        }
+        for world in &mut worlds {
+            if !passport.is_news(world.id.as_str(), &world.news) {
+                world.news = Bulletin::default();
+            }
+        }
+        scene.meet_worlds(worlds);
     }
 
     /// Не записался — штамп останется до конца игры, а в следующий прилёт его поставят снова.
