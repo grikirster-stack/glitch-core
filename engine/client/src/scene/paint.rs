@@ -21,6 +21,7 @@ use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
     beams::{Beams, Cell},
     body::cell_of,
+    campaign::scenery::Layer,
     canvas::{self, Draw, Rect},
     cat::{self, patch::Sewn, Gait, Look, Outfit, Pose, Stance},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
@@ -607,6 +608,7 @@ impl Scene {
         self.draw_scenery(&mut behind);
         self.draw_lodge_house(&mut behind, frame);
         self.draw_lodge_windows(&mut panes, frame, 1. - f64::from(ambient.g));
+        self.draw_letter_layer(&mut panes, Layer::Panes);
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -772,6 +774,8 @@ impl Scene {
         self.draw_cradle(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_lodge_fire(&mut sketch, frame);
+        self.draw_letter_layer(&mut sketch, Layer::Lights);
+        self.draw_letter_layer(&mut sketch, Layer::Front);
         self.draw_cradle_lights(&mut sketch, frame);
         // Поют и в темноте: нотки видно и ночью.
         self.draw_sung(&mut sketch, frame);
@@ -822,7 +826,9 @@ impl Scene {
         self.draw_friends(&mut sketch, frame, true);
         done(&sketch, Material::Lit);
         let pose = self.draw_hero(&mut sketch, &mut done);
-        if world.hero.is_perched() {
+        // На сцене письма светло и ночью: котик там главный.
+        if world.hero.is_perched() || world.is_letter() {
+            self.draw_letter_layer(&mut sketch, Layer::Hand);
             done(&sketch, Material::Lit);
         }
         self.draw_kitten(&mut sketch, frame, false);
@@ -947,6 +953,7 @@ impl Scene {
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
         self.draw_lodge_speech(&mut sketch, frame);
+        self.draw_letter_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
         self.draw_cradle_speech(&mut sketch, frame);
         self.draw_guest_speech(&mut sketch, frame);
@@ -1185,9 +1192,10 @@ impl Scene {
         }
     }
 
-    /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет.
+    /// В мастерской карта своя и видна целиком. В новом мире утро, и тумана в нём нет. А письмо — это сцена: искать на ней нечего.
     fn is_foggy(&self) -> bool {
-        !self.world.clock.pace.is_workshop() && !self.world.is_cradle()
+        let is_open = self.world.is_cradle() || self.world.is_letter();
+        !self.world.clock.pace.is_workshop() && !is_open
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.

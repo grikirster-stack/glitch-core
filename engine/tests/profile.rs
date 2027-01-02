@@ -80,7 +80,9 @@ fn profile_written_by_godot_opens_completely() {
         passport: Default::default(),
         tale: Default::default(),
         knows_knocker: false,
+        letters: Default::default(),
         lately: 0,
+        met_seven: false,
     };
     assert_eq!(Profile::read(&config), expected);
 }

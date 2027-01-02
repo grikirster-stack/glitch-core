@@ -268,6 +268,7 @@ impl GameWorld {
         let mission = self.mission.as_ref()?;
         if !mission.is_running() {
             let (words, title) = match mission.chapter.next() {
+                _ if self.is_letter() => ("Твой мир ждёт тебя".into(), "Письмо прожито!"),
                 Some(next) => (
                     format!("Дальше — глава {}", next.number()),
                     "Глава пройдена!",

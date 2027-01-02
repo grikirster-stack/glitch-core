@@ -612,7 +612,7 @@ impl Scene {
                 self.press_telescope();
             }
         } else if self.journal.is_some() {
-            self.press_journal();
+            return self.press_journal();
         } else if self.schemes.is_some() {
             return self.press_schemes();
         } else {

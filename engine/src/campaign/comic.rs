@@ -6,7 +6,10 @@
 //! Рисуют их теми же котиками и тем же реквизитом, что и главы, только вдвое крупнее.
 
 mod diary;
+mod guess;
 mod letter;
+
+pub use guess::GUESS;
 
 use super::{
     sketch::{Pen, AMBER, GLASS, INK, WOOD, WOOD_DARK},
@@ -59,6 +62,8 @@ const WHITE: Rgba = c(0xFFFFFF);
 const COAL: Rgba = c(0x2B2830);
 const EARTH: Rgba = c(0x2A222B);
 const LIGHT: Rgba = c(0xFFF3C4);
+/// Сердечко над тем, с кем дружат.
+const HEART: Rgba = c(0xFF7A95);
 /// Звёзды ночного неба.
 const STARS: [(f64, f64); 14] = [
     (5.0, 6.0),
@@ -110,12 +115,21 @@ pub enum Comic {
     /// Письмо Первой семёрки: по картинке на кусочек. `land` — чьё оно, считая от Снега, `home` — сид дома: по нему у
     /// семёрки её шёрстка.
     Letter { land: u8, home: i64 },
+    /// Прожиты все семь писем: семеро улетели, нашли и ждут. Картинки — из самих писем.
+    Seven { home: i64 },
 }
+
+/// Какими картинками писем рассказано про всех семерых: чьё письмо и который кусочек.
+const SEVEN: [(u8, usize); FRAMES] = [(0, 0), (6, 1), (6, 2)];
 
 /// Что слышно, когда появляется эта картинка.
 pub fn notes(comic: Comic, frame: usize) -> &'static [Note] {
     match (comic, frame) {
         (Comic::Letter { land, .. }, _) => letter::notes(land, frame),
+        (Comic::Seven { .. }, _) => {
+            let (land, part) = SEVEN[frame.min(FRAMES - 1)];
+            letter::notes(land, part)
+        }
         (Comic::Flight(Chapter::Cargo), 0) => &[(0.1, Sound::CatMeow, -14.0, 1.25)],
         (Comic::Flight(Chapter::Launch), 1) => &[(0.0, Sound::DoppelWhisper, -12.0, 1.0)],
         (Comic::Flight(Chapter::Launch), 2) => &[(0.0, Sound::Power, -14.0, 1.0)],
@@ -150,6 +164,13 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
         Comic::Letter { land, .. } => {
             return letter::WORDS[usize::from(land) % letter::WORDS.len()]
         }
+        Comic::Seven { .. } => {
+            return [
+                "Семеро улетели искать, кто стучит из-под земли",
+                "И нашли! В серединке Мурры спит её котёнок",
+                "А это место — твоё. Ждём тебя на краю карты!",
+            ]
+        }
     };
     match chapter {
         Chapter::Postcard => [
@@ -182,6 +203,8 @@ pub fn words(comic: Comic) -> [&'static str; FRAMES] {
             "А под полом опять: тук, тук, ту-у-ук",
             "Там старая шахта. Кто в ней не спит?",
         ],
+        // У писем картинки свои: [`Comic::Letter`].
+        _ => [""; FRAMES],
     }
 }
 
@@ -199,6 +222,10 @@ pub fn draw_small(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'
         Comic::Knock => shot.draw_home(frame),
         Comic::Answer => shot.draw_answer(frame),
         Comic::Letter { land, home } => shot.draw_letter(land, home, frame),
+        Comic::Seven { home } => {
+            let (land, part) = SEVEN[frame.min(FRAMES - 1)];
+            shot.draw_letter(land, home, part);
+        }
     }
 }
 
@@ -216,6 +243,12 @@ pub fn draw_page(canvas: &mut Canvas, page: Page, home: i64, you: Viewer<'_>, ti
 /// Она же размером [`SIZE`].
 pub fn draw_large_page(canvas: &mut Canvas, page: Page, home: i64, you: Viewer<'_>, time: f64) {
     canvas.enlarged(ZOOM, |canvas| draw_page(canvas, page, home, you, time));
+}
+
+/// Версия жителя, кто стучит, размером [`GUESS`]: `npc` — его номер в деревне, `look` — он сам.
+pub fn draw_guess(canvas: &mut Canvas, npc: usize, look: Look, home: i64, time: f64) {
+    let (pen, you) = (Pen(canvas), (look, None));
+    Shot { pen, you, time }.draw_guess(npc, look, home);
 }
 
 /// Что слышно, пока на неё смотрят. Пусто — она молчит.
@@ -273,6 +306,7 @@ impl Shot<'_, '_> {
             (Chapter::Mine, 0) => self.warm_post(),
             (Chapter::Mine, 1) => self.under_the_floor(),
             (Chapter::Mine, _) => self.shaft(),
+            _ => {}
         }
     }
 
@@ -341,6 +375,29 @@ impl Shot<'_, '_> {
     fn glow(&mut self, at: (f64, f64), radius: f64, ink: Rgba, light: f64) {
         for share in [1.0, 0.7, 0.42] {
             self.ball(at, radius * share, ink.alpha(light * 0.4));
+        }
+    }
+
+    /// Сердечко десять на восемь: `x` — середина, `y` — верх. `grown` — на сколько точек раздалось. Растёт ромбом, и выемка сверху
+    /// видна и у контура.
+    fn heart(&mut self, (x, y): (f64, f64), grown: i32, ink: Rgba) {
+        for aside in -grown..=grown {
+            let more = f64::from(grown - aside.abs());
+            for (left, down, wide, tall) in [
+                (-4.0, 0.0, 2.0, 2.0),
+                (2.0, 0.0, 2.0, 2.0),
+                (-5.0, 1.0, 4.0, 3.0),
+                (1.0, 1.0, 4.0, 3.0),
+                (-5.0, 2.0, 10.0, 2.0),
+                (-4.0, 4.0, 8.0, 1.0),
+                (-3.0, 5.0, 6.0, 1.0),
+                (-2.0, 6.0, 4.0, 1.0),
+                (-1.0, 7.0, 2.0, 1.0),
+            ] {
+                let left = x + left + f64::from(aside);
+                self.pen
+                    .rect((left, y + down - more, wide, tall + 2.0 * more), ink);
+            }
         }
     }
 
@@ -1475,7 +1532,8 @@ mod tests {
     /// Строки короткие, а тайны не выдают: кто мигает и кто стучит, узнают в самой игре.
     #[test]
     fn the_words_are_short_and_keep_the_secret() {
-        for (comic, frame) in frames() {
+        let seven = (0..FRAMES).map(|frame| (Comic::Seven { home: 31337 }, frame));
+        for (comic, frame) in frames().chain(seven) {
             let words = words(comic)[frame];
             assert!(words.chars().count() <= 50, "{words}");
             for secret in ["фонарщик", "сердц", "спит планета", "Мурра стучит"]
