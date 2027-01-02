@@ -1,0 +1,29 @@
+name: Лаборатория пробы (временная ветка)
+
+on:
+  push:
+    branches: [finist/pace-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: engine/target
+          key: pace-${{ github.run_id }}
+          restore-keys: pace-
+      - run: cargo test --release --locked --offline -p mur-glitch-core --test zz_probe -- --nocapture 2>&1 | tee ../probe.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: probe
+          path: probe.txt
