@@ -223,7 +223,7 @@ fn a_visit_keeps_the_cargo_in_the_hold() {
     launch(&mut world);
     fly(&mut world);
     world.leave_for(id("kosmosklon"));
-    world.set_course(snow);
+    assert_eq!(world.course(), Some(snow), "доска снова зовёт в край");
     let rocket = world.voyage.rocket.as_ref().unwrap();
     assert_eq!((rocket.fuel, rocket.hold), (0.4, Some(snow)));
     assert!(world.is_loaded());

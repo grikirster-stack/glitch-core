@@ -56,6 +56,8 @@ const HOUSE: [u8; 7] = [
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
 struct Sheet {
+    /// Сторона точки у открытки мира, куда летим.
+    dot: i32,
     /// Во сколько раз крупнее буквы и значки.
     big: i32,
     frame: Area,
@@ -73,6 +75,7 @@ struct Sheet {
 
 /// Окно на весь экран телефона.
 static THUMBS: Sheet = Sheet {
+    dot: 8,
     big: 2,
     frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
     close: Area(542, 4, 90, 34),
@@ -87,6 +90,7 @@ static THUMBS: Sheet = Sheet {
 
 /// Окно под мышь.
 static DESK: Sheet = Sheet {
+    dot: 7,
     big: 1,
     frame: Area(54, 40, 532, 280),
     close: Area(563, 47, 15, 15),
@@ -109,6 +113,20 @@ impl Sheet {
     fn tag(&self, row: usize) -> Area {
         let Area(x, y, wide, tall) = self.line(row);
         Area(x + wide - self.tag, y + 1, self.tag, tall - 3)
+    }
+
+    /// Где открытка мира: под списком из стольких строк, посередине того, что от столбца осталось.
+    fn postcard(&self, rows: usize) -> Area {
+        let Area(x, y, wide, _) = self.line(rows);
+        let (across, down) = title::POSTCARD;
+        let (across, down) = (across * self.dot, down * self.dot);
+        let under = self.button.1 + self.button.3;
+        Area(
+            x + (wide - across) / 2,
+            y + (under - y - down) / 2,
+            across,
+            down,
+        )
     }
 
     /// Сколько точек по высоте у рассказа и подсказки над кнопкой.
@@ -358,6 +376,7 @@ impl Scene {
         canvas.say((x + 8, y + 10), sheet.big, room, title, title::MINT);
         self.draw_knob(canvas, sheet.close, close, true);
         self.draw_cargo(canvas, board);
+        self.draw_port_card(canvas);
         self.draw_course(canvas, board);
         if !self.phone {
             let way = self.tell(match self.device {
@@ -365,6 +384,24 @@ impl Scene {
                 _ => "ЛКМ по стрелкам - куда летим. E - закрыть",
             });
             canvas.say((x + 8, y + tall - 13), 1, wide - 16, &way, DIM);
+        }
+    }
+
+    /// Мир, куда лежит курс, — открыткой под списком: её узнает и тот, кто названия не прочёл. В углу — сколько там котиков. У дороги
+    /// домой открытка своя.
+    fn draw_port_card(&self, canvas: &mut Canvas) {
+        let sheet = self.desk();
+        let sister = match self.world.course() {
+            Some(Port::World(id)) => self.world.sister(id),
+            Some(Port::Home) => None,
+            _ => return,
+        };
+        let Area(x, y, wide, tall) = sheet.postcard(self.world.voyage.cargo.len());
+        let is_shut = self.world.shut_course().is_some();
+        let world = sister.map(|sister| (sister.id.as_str(), sister.biome));
+        title::postcard(canvas, (x, y), sheet.dot, world, is_shut);
+        if let Some(sister) = sister {
+            title::badge(canvas, (x, y, wide, tall), sister.players.into());
         }
     }
 
@@ -388,7 +425,11 @@ impl Scene {
             let have = if loaded { need } else { have.min(need) };
             let done = have == need;
             let ink = if done { GOOD } else { TEXT };
-            let count = if loaded {
+            let is_visit = matches!(world.course(), Some(Port::World(_))) && world.visits_worlds();
+            let count = if loaded && is_visit {
+                // Гостинец соседу едет не в трюме: там ждёт груз для края.
+                self.lang.text("в кабине").into()
+            } else if loaded {
                 self.lang.text("в трюме").into()
             } else {
                 format!("{have}/{need}")
@@ -454,6 +495,12 @@ impl Scene {
         let big = sheet.big;
         self.draw_knob(canvas, sheet.back, "←", true);
         self.draw_knob(canvas, sheet.next, "→", true);
+        // Доска зовёт в край, а в «Наших мирах» уже играют: число на стрелке подскажет листать дальше.
+        if world.visits_worlds() && !matches!(world.course(), Some(Port::World(_))) {
+            let Area(x, y, wide, tall) = sheet.next;
+            let players = world.sisters.iter().map(|sister| u32::from(sister.players));
+            title::badge(canvas, (x, y, wide, tall), players.sum());
+        }
         let [head, blurb] = world.course_words();
         let Area(left, y, side, tall) = sheet.back;
         let room = sheet.next.0 - left - side;

@@ -31,7 +31,8 @@ use crate::{
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
-pub(crate) use lobby::{our_worlds, refusal, remember_worlds, shown_title};
+pub(crate) use company::badge;
+pub(crate) use lobby::{our_worlds, postcard, refusal, remember_worlds, shown_title, POSTCARD};
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,

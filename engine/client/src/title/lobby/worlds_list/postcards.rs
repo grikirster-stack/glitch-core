@@ -114,11 +114,32 @@ pub(super) static PRINTS: [Print; 4] = [
     },
 ];
 
-/// Небо открытки по краю, точка — просвет, цифра — нитка из палитры ателье.
+/// Свой двор: туда везёт котолёт из порта.
+pub(super) static HOME: [&str; TALL] = [
+    "................................",
+    "..66.....................4......",
+    ".6666...................444.....",
+    ".6666........4..........555.....",
+    "..66........444........5aaa5....",
+    "...........44444.......5a1a5....",
+    "..ddd.....4444444......5aaa5....",
+    ".ddddd...444444444.....55555....",
+    ".ddddd....fffffff......55555....",
+    "..ddd.....f66feef.....4555554...",
+    "...e......f66feef....44525254...",
+    "...e.....8ffffeef8...4.52225.4..",
+    "77777777777777777777777777777777",
+    "88888888888888888888888888888888",
+];
+
+/// Точка открытки в карточке мира.
+pub(super) const DOT: i32 = 3;
+
+/// Небо открытки по краю, точка — просвет, цифра — нитка из палитры ателье. `dot` — сторона точки.
 pub(super) fn paint(
     c: &mut Canvas<'_>,
-    x: i32,
-    y: i32,
+    (x, y): (i32, i32),
+    dot: i32,
     biome: Biome,
     rows: Option<&[&str; TALL]>,
     dim: bool,
@@ -134,7 +155,6 @@ pub(super) fn paint(
         Forest => (0x0e2a1e, 0x4e8a6a),
         Bones => (0x3a2418, 0xc88a50),
     };
-    const DOT: i32 = 3;
     let ink = |color| {
         if dim {
             blend(color, 0x0d101a, 141)
@@ -142,7 +162,7 @@ pub(super) fn paint(
             color
         }
     };
-    c.rect(x - 1, y - 1, 32 * DOT + 2, 14 * DOT + 2, 0x0d101a);
+    c.rect(x - 1, y - 1, 32 * dot + 2, 14 * dot + 2, 0x0d101a);
     for row in 0..14 {
         let ground = rows.is_none() && row >= 11;
         let sky = if ground {
@@ -150,12 +170,12 @@ pub(super) fn paint(
         } else {
             blend(top, bottom, row * 256 / 13)
         };
-        c.rect(x, y + row * DOT, 32 * DOT, DOT, ink(sky));
+        c.rect(x, y + row * dot, 32 * dot, dot, ink(sky));
         if let Some(rows) = rows {
             for (i, sign) in rows[row as usize].bytes().enumerate() {
                 if let Some(thread) = char::from(sign).to_digit(16) {
                     let color = atlas::ink(PALETTE[thread as usize]);
-                    c.rect(x + i as i32 * DOT, y + row * DOT, DOT, DOT, ink(color));
+                    c.rect(x + i as i32 * dot, y + row * dot, dot, dot, ink(color));
                 }
             }
         }

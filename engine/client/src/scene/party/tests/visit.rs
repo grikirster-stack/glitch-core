@@ -3,7 +3,11 @@ use super::{
     hop::{found, served, sister, Server},
     *,
 };
-use crate::{title, tr::Lang};
+use crate::{
+    screen::{Device, Screen},
+    title,
+    tr::Lang,
+};
 use mur_glitch_core::{
     body::center,
     room::Fixture,
@@ -264,6 +268,8 @@ fn a_visit_speaks_every_language() {
     lines.extend([caption.to_owned(), hint]);
     let fixed = [
         "ПРОЧИТАТЬ ПРАВИЛА",
+        "Гостинец — то, что в списке. Клади его в сундук рядом с доской.",
+        "в кабине",
         "В «Наших мирах» играют и другие котики. Прежде чем лететь, прочти, как играть по сети.",
         "Посадка! Мы дома.",
         "Гостинец из дома? Спасибо! Полетишь назад — и я кое-что положу в кабину!",
@@ -290,4 +296,98 @@ fn a_visit_speaks_every_language() {
         }
     }
     assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// Кадры для глаз человека: `MUR_FRAMES=папка cargo test visit_frames -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn visit_frames() {
+    let folder = PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    fs::create_dir_all(&folder).unwrap();
+    let save = |title: &str, all: &mut Outing| {
+        let app = &mut all.cat.app;
+        let (wide, tall) = app.frame.size;
+        let mut pixels = vec![0u32; (wide * tall) as usize];
+        app.render(&mut pixels);
+        let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        fs::write(folder.join(format!("{title}-{wide}x{tall}.bgra")), bytes).unwrap();
+    };
+    let mut all = Outing::new("visit-frames", true);
+    let to = WorldId::named("kosmosklon").unwrap();
+    let scene = all.cat.scene();
+    scene.world.explored.fill(1);
+    scene.world.hero.teleport(center((BOARD.x - 1, BOARD.y)));
+    scene.world.set_course(to);
+    all.live(30);
+    all.cat.scene().open_board();
+    all.live(5);
+    save("1-board", &mut all);
+    (
+        all.cat.scene().world.sisters[0].players,
+        all.cat.scene().world.sisters[0].seats,
+    ) = (2, 40);
+    all.live(5);
+    save("1-board-crowd", &mut all);
+    all.cat.scene().world.set_course(Biome::Snow);
+    save("1-board-snow", &mut all);
+    all.cat.scene().world.set_course(to);
+    let desk = all.cat.app.frame;
+    all.cat.app.fit(Screen {
+        size: (2400, 1080),
+        dpi: 420,
+        insets: [96, 0, 0, 0],
+    });
+    let phone = all.cat.app.frame;
+    all.cat.scene().fit(phone, Device::Touch);
+    save("1-board-phone", &mut all);
+    all.cat.app.frame = desk;
+    all.cat.scene().fit(desk, Device::Keys);
+    all.cat.scene().world.sisters[0].players = 0;
+    all.cat.scene().knows_rules = false;
+    save("1-board-rules", &mut all);
+    all.cat.scene().knows_rules = true;
+    all.pack_a_treat();
+    all.cat.scene().open_board();
+    all.live(5);
+    save("2-treat", &mut all);
+    all.cat.scene().board = None;
+    all.launch();
+    all.live(200);
+    save("3-cabin", &mut all);
+    all.live(13 * 60 - 200);
+    save("4-stars", &mut all);
+    for second in 0..8 {
+        all.live(60);
+        save(&format!("5-there-{second}"), &mut all);
+    }
+    // К соседу ведут несколько шагов от порта: ставим её рядом с табличкой, и мир приезжает заново.
+    let uid = all.cat.scene().world.uid;
+    let snow = &mut all.snow.as_mut().unwrap().world;
+    let mut posts = snow.buildings.iter().map(|building| building.cell);
+    let post = posts.find(|&cell| snow.is_keeper_post(cell)).unwrap();
+    let rocket = snow.voyage.rocket.as_ref().unwrap().cell;
+    snow.pass_turn(snow.seat_of(uid).unwrap());
+    snow.hero.teleport(center((post.x - 2, post.y)));
+    snow.share_turn();
+    for second in 0..14 {
+        all.live(60);
+        save(&format!("6-thanks-{second:02}"), &mut all);
+    }
+    let snow = &mut all.snow.as_mut().unwrap().world;
+    snow.pass_turn(snow.seat_of(uid).unwrap());
+    snow.hero.teleport(center((rocket.x, rocket.y)));
+    snow.share_turn();
+    all.live(700);
+    all.cat.scene().ask(Command::SetCourse(Port::Home));
+    all.live(30);
+    all.cat.scene().open_board();
+    all.live(10);
+    save("7-port", &mut all);
+    all.cat.scene().board = None;
+    all.launch();
+    all.live(13 * 60 + 20);
+    for part in 0..8 {
+        all.live(40);
+        save(&format!("8-home-{part}"), &mut all);
+    }
 }

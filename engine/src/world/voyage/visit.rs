@@ -53,11 +53,15 @@ impl GameWorld {
         self.is_calling() || self.course() == Some(Port::Home)
     }
 
-    /// Котик уже у соседа, а дом сейчас ляжет в файл: котолёт стоит на площадке, гостинца в кабине больше нет.
+    /// Котик уже у соседа, а дом сейчас ляжет в файл: котолёт стоит на площадке, гостинца в кабине больше нет, а доска снова зовёт в
+    /// край, для которого груз уже в трюме, или в следующий.
     pub fn leave_for(&mut self, world: WorldId) {
         self.finish_flight();
         self.voyage.events.clear();
         (self.voyage.has_treat, self.voyage.guest_of) = (false, Some(world));
+        self.voyage.target = self.voyage.rocket.as_ref().and_then(|rocket| rocket.hold);
+        self.count_cargo();
+        self.voyage.events.clear();
     }
 
     /// У какого соседа котик гостит.

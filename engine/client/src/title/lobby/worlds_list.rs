@@ -226,7 +226,8 @@ impl Card {
             .as_deref()
             .map(|art| art.each_ref().map(String::as_str))
             .or_else(|| self.print.map(|p| p.rows));
-        postcards::paint(c, x + 7, y + 5, self.biome, rows.as_ref(), dim);
+        let at = (x + 7, y + 5);
+        postcards::paint(c, at, postcards::DOT, self.biome, rows.as_ref(), dim);
         // Слова до штемпеля не доходят.
         let stamped = pass.draw(c, rect, &self.id, self.biome);
         let left = x + 114;
@@ -376,6 +377,24 @@ fn ours(folder: Option<&Path>) -> Vec<Card> {
     cards.extend(known);
     cards
 }
+
+/// Открытка того места, куда летит котолёт: мир и его край, а `None` — свой дом. Незнакомый мир — небо и земля своего края.
+pub(crate) fn postcard(
+    c: &mut Canvas<'_>,
+    at: (i32, i32),
+    dot: i32,
+    world: Option<(&str, Biome)>,
+    dim: bool,
+) {
+    let Some((id, biome)) = world else {
+        return postcards::paint(c, at, dot, Biome::Meadow, Some(&postcards::HOME), dim);
+    };
+    let print = PRINTS.iter().find(|print| print.id == id);
+    postcards::paint(c, at, dot, biome, print.map(|print| &print.rows), dim);
+}
+
+/// Сторона открытки в точках.
+pub(crate) const POSTCARD: (i32, i32) = (postcards::WIDE as i32, postcards::TALL as i32);
 
 /// Миры, чьи штампы собирают в паспорт: имя в файле мира и название. Соседей по своей сети среди них нет.
 pub(crate) fn our_worlds(folder: &Path) -> Vec<(String, String)> {

@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 pub(super) use worlds_list::Worlds;
-pub(crate) use worlds_list::{our_worlds, remember as remember_worlds};
+pub(crate) use worlds_list::{our_worlds, postcard, remember as remember_worlds, POSTCARD};
 
 /// Миров на странице. Дома столько разом и не откроют.
 const ROWS: usize = 4;
