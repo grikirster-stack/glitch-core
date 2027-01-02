@@ -218,6 +218,28 @@ fn the_page_chooses_continues_and_starts_over() {
     }
 }
 
+/// Пройденную главу со страницы открывают вместе с картинками: пересмотреть их больше негде. А начатую — сразу с того места, где
+/// котика оставили.
+#[test]
+fn the_pictures_of_a_passed_chapter_can_be_seen_again() {
+    let mut trip = Trip::new("again", Device::Touch);
+    flights::pass(&trip.app.worlds, Chapter::Postcard, 3, None).unwrap();
+    trip.app.find_worlds();
+    for has_pictures in [true, false] {
+        trip.app.open_chapters();
+        let (_, (x, y, ..)) = list(&trip).spots()[0];
+        trip.tap((x + 5, y + 5));
+        trip.tap((GO.0 + 8, GO.1 + 8));
+        let mission = trip.scene().world().mission.as_ref().unwrap();
+        assert_eq!(mission.chapter, Chapter::Postcard);
+        assert_eq!(trip.scene().has_opening(), has_pictures);
+        trip.app.back();
+        trip.live(0.1);
+        meet_grandma(&mut trip);
+        trip.app.leave();
+    }
+}
+
 #[test]
 fn every_chapter_fits_the_page() {
     for chapter in Chapter::ALL {

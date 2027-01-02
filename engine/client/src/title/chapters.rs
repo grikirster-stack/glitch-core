@@ -334,10 +334,7 @@ impl App {
             }
         };
         menu.chapters = None;
-        if is_again {
-            self.begin_flight(chapter);
-        } else {
-            self.open_flight(chapter);
-        }
+        // Главу выбрали сами, пусть и пройденную, — с неё и картинки: пересмотреть их больше негде.
+        self.fly(chapter, !is_again);
     }
 }

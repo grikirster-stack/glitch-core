@@ -596,9 +596,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
-        // Если ответит окно, надпись у героя не нужна.
-        Reply::Foreign(cell) if opens(world, cell) => String::new(),
-        Reply::Taken(_) | Reply::Caught(true) => String::new(),
+        // Ответит окно: надпись у героя не нужна.
+        Reply::Foreign(_) | Reply::Taken(_) | Reply::Caught(true) => String::new(),
         Reply::Caught(false) => "Рюкзак полон".into(),
         Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
         Reply::Rental(outcome) => world.rental_words(outcome),
@@ -613,19 +612,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         | Reply::Sings
         | Reply::Clues
         | Reply::Postbox => String::new(),
-        Reply::Foreign(_) => "Это пока не работает".into(),
     }
-}
-
-fn opens(world: &GameWorld, cell: Cell) -> bool {
-    chest_at(world, cell)
-        || world.is_keeper_post(cell)
-        || takes_sample(world, cell)
-        || board_at(world, cell)
-        || world.neuron(cell).is_some()
-        || world.display(cell).is_some()
-        || console(world, cell).is_some()
-        || world.neighbor_scheme(cell).is_some()
 }
 
 /// Пульт заводного котика в этой клетке.

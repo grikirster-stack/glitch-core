@@ -5,6 +5,7 @@ mod fair;
 mod gamepad;
 mod garden;
 pub(super) mod language;
+mod paws;
 pub(super) mod proof;
 mod recap;
 mod show;
