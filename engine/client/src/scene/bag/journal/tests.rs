@@ -2,7 +2,11 @@
 mod yard;
 
 use super::*;
-use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
+use crate::{
+    scene::{bag::Wish, tests::terrace},
+    screen::Screen,
+    worlds, Action,
+};
 use mur_glitch_core::{
     catalog::balance::BLUEPRINT_ORDER,
     chat::Mode,
@@ -641,6 +645,44 @@ fn an_open_page_is_read_aloud_and_the_next_one_starts_anew() {
     // На полке с вещами слушать нечего.
     scene.open_shelf(Shelf::Finds);
     assert_eq!(told(&mut scene), []);
+}
+
+/// Динамик стоит под каждой страницей, которую читают. Нажал — её читают вслух, ещё раз — молчат. У вещей, хозяйства и мира слушать нечего, а
+/// «Кто есть кто» занимают котики.
+#[test]
+fn the_speaker_stands_under_every_page_with_words() {
+    let pages = [Page::Chapter(0), Page::Letter { land: 0, part: 0 }];
+    for device in [Device::Keys, Device::Touch] {
+        for (shelf, row, is_told) in [
+            (Shelf::Diary, Some(TALE), true),
+            (Shelf::Diary, Some(0), true),
+            (Shelf::Letters, Some(0), true),
+            (Shelf::Letters, Some(CREW), false),
+            (Shelf::Notes, None, true),
+            (Shelf::Finds, Some(0), false),
+            (Shelf::Farm, None, false),
+            (Shelf::World, None, false),
+        ] {
+            let mut scene = reader(&pages, 3, device);
+            scene.open_journal();
+            scene.open_shelf(shelf);
+            scene.journal.as_mut().unwrap().row = row;
+            check(&scene);
+            let voice = place(&scene, Spot::Voice);
+            assert_eq!(voice.is_some(), is_told, "{device:?} {shelf:?} {row:?}");
+            let Some(voice) = voice else { continue };
+            for was_on in [false, true] {
+                scene.reads_aloud = was_on;
+                click(&mut scene, voice);
+                let asked = scene.learnt.take();
+                let Some(Wish::Set("access", "aloud", Variant::Bool(on))) = asked else {
+                    panic!("{shelf:?}: динамик молчит");
+                };
+                assert_eq!(on, !was_on);
+                assert_eq!(journal(&scene).row, row, "страница та же");
+            }
+        }
+    }
 }
 
 /// Журнал на каждом языке для вычитки: `MUR_FRAMES=папка cargo test journal_frames -- --ignored`.

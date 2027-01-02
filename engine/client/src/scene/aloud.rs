@@ -1,12 +1,20 @@
 //! Что читают вслух, если просили ([`crate::narrator`]): листок письма, облачка тех, кто рядом, слова рассказчика, заглавие
 //! истории и новое дело на карточке «Сейчас». А под окном — разговор у станции, страницу журнала, снимок на доске улик или в альбоме и
 //! итог главы. Слова те же, что на экране: на языке игрока и с подписями его кнопок.
-use super::{Scene, STEP};
-use crate::narrator::{Line, Rank};
+//!
+//! Включают чтение в настройках и [динамиком](Scene::draw_voice_sign): он есть там, где слов много, — на листке письма, под страницей журнала
+//! и у картинок на весь экран (docs/adr/0039-answer-me.md, семьдесят пятый проход).
+use super::{Scene, Wish, STEP};
+use crate::{
+    narrator::{Line, Rank},
+    render::Canvas,
+    title::{SILENT, SPEAKS},
+};
 use mur_glitch_core::{
     aerial::Voice,
     campaign::Station,
     canvas::Rect,
+    godot::Variant,
     lodge,
     math::Vec2,
     world::{name_of, Host, Role, Speaker, Stop, Villager, NPCS},
@@ -19,8 +27,11 @@ const NEAR: (f32, f32) = (300., 170.);
 /// у дерева карточка говорит «зажми кнопку на стволе», шаг в сторону — снова «собери брёвна».
 const SETTLES: f64 = 1.2;
 const AGAIN: f64 = 45.;
-/// Страницы листают быстро: читать начинают ту, на которой остановились.
+/// Страницы листают быстро: читать начинают ту, на которой остановились. А только что включили — сперва голос здоровается.
 const LEAFS: f64 = 0.5;
+const GREETS: f64 = 3.;
+/// Динамик: ширина и высота в точках рисунка.
+const SIGN: (i32, i32) = (8, 7);
 /// Столько дел помним: как их делать, уже рассказали.
 const KNOWN: usize = 64;
 
@@ -135,16 +146,57 @@ pub(super) struct Aloud {
     /// Дела, которые уже прочли, и когда это было в последний раз.
     known: Vec<(String, f64)>,
     open: Open,
+    /// Чтение только что включили: столько секунд голос ещё здоровается.
+    greets: f64,
     lines: Vec<Line>,
 }
 
+impl Aloud {
+    /// Слушаться настройки. Включили — страницу, которая уже открыта, читаем с начала.
+    pub fn obey(&mut self, is_on: bool) {
+        if is_on && !self.is_on {
+            self.open = Open::default();
+            self.heard.clear();
+        }
+        self.is_on = is_on;
+    }
+}
+
 impl Scene {
+    /// Нажали на динамик: читать вслух или замолчать.
+    pub(super) fn flip_voice(&self) -> Wish {
+        Wish::Set("access", "aloud", Variant::Bool(!self.reads_aloud))
+    }
+
+    /// Чтение включили, и голос здоровается: открытую страницу начнём, когда он договорит.
+    pub(crate) fn hear_greeting(&mut self) {
+        self.aloud.greets = GREETS;
+    }
+
+    /// Динамик посередине этого места: с волнами игра читает вслух, с крестиком — молчит. Точно такой же в главном меню. `inks` —
+    /// какого он цвета, когда она читает и когда молчит.
+    pub(super) fn draw_voice_sign(
+        &self,
+        canvas: &mut Canvas,
+        ([x, y, wide, tall], big): ([i32; 4], i32),
+        inks: [u32; 2],
+    ) {
+        let (rows, ink) = if self.reads_aloud {
+            (&SPEAKS, inks[0])
+        } else {
+            (&SILENT, inks[1])
+        };
+        let left = x + (wide - SIGN.0 * big) / 2;
+        canvas.symbol(left, y + (tall - SIGN.1 * big) / 2, big, rows, SIGN.0, ink);
+    }
+
     /// Прошёл шаг: появились ли новые слова.
     pub(super) fn step_aloud(&mut self) {
         if !self.aloud.is_on {
             return;
         }
         self.aloud.clock += STEP;
+        self.aloud.greets = (self.aloud.greets - STEP).max(0.);
         self.read_leaf();
         // Окно закрывает и облачка, и листок, и карточку. Закроют его — листок читаем сначала.
         if self.has_window() {
@@ -326,7 +378,7 @@ impl Scene {
                 _ => false,
             };
             open.is_known = is_same && (open.is_known || open.wait <= 0.);
-            (open.leaf, open.wait) = (leaf, LEAFS);
+            (open.leaf, open.wait) = (leaf, LEAFS.max(self.aloud.greets));
         }
         let (Some(leaf), true) = (leaf, open.wait > 0.) else {
             return;
