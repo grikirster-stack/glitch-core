@@ -72,6 +72,7 @@ impl Cat {
             look: Some((number.wrapping_mul(2_654_435_761) >> 16) as u16),
             sewn: Default::default(),
             word: None,
+            greets: Default::default(),
         };
         let wire = Udp::bind(Ipv4Addr::LOCALHOST, 0).expect("порт для гостя");
         Self {

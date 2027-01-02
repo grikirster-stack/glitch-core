@@ -5,7 +5,7 @@ use crate::{
     update::{channel, Updates},
     App, Device,
 };
-use mur_glitch_core::world::Input;
+use mur_glitch_core::world::{Greets, Input, WorldId};
 use mur_glitch_net::{
     ether::{Air, Ether},
     About, Host,
@@ -362,6 +362,7 @@ fn a_typed_server_address_is_checked_before_the_cat_goes_there() {
         look: None,
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     };
     let mut lobby = Lobby {
         knows_rules: true,
@@ -526,22 +527,33 @@ fn a_visited_world_has_a_stamp_on_its_card() {
         |&i: &usize| (left..right).contains(&(i as i32 % 640)) && (121..147).contains(&(i / 640));
     assert!(new.len() > 50 && new.iter().all(is_inside), "{}", new.len());
 
-    // Строка паспорта помещается на каждом языке: штампы собирают, потом — ноты, и вот поют все.
+    // Строка паспорта помещается на каждом языке: штампы собирают, потом — ноты, потом — сердечки, и вот всё сделано.
     let mut said = Vec::new();
-    for step in 0..3 {
-        for world in ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"] {
+    for step in 0..4 {
+        let worlds = ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"];
+        for world in worlds {
             let passport = &mut lobby.pass.passport;
             match step {
-                0 => false,
                 1 => passport.stamp(world, day),
-                _ => passport.sing(world, day),
+                2 => passport.sing(world, day),
+                _ => false,
             };
+        }
+        if step == 3 {
+            let before = draw(&lobby, "ru").0;
+            let greets = Greets {
+                given: worlds.iter().filter_map(|id| WorldId::named(id)).collect(),
+                ..Greets::default()
+            };
+            assert!(lobby.pass.passport.follow(&greets, day).1);
+            let after = draw(&lobby, "ru").0;
+            assert_ne!(before, after, "на каждом штемпеле сердечко");
         }
         for code in crate::title::languages::LANGUAGES {
             let (_, words) = draw(&lobby, code);
             let is_line = |line: &&String| {
                 let digits: String = line.chars().filter(char::is_ascii_digit).collect();
-                digits == ["24", "14", "44"][step]
+                digits == ["24", "14", "04", "44"][step]
             };
             let line = words.iter().find(is_line);
             let line = line.unwrap_or_else(|| panic!("{code}: {words:?}"));
@@ -551,7 +563,7 @@ fn a_visited_world_has_a_stamp_on_its_card() {
         }
     }
     said.dedup();
-    assert_eq!(said.len(), 15, "{said:?}");
+    assert_eq!(said.len(), 20, "{said:?}");
 }
 
 /// Штампы собирают по тем мирам, что видно в меню: наши четыре, новые из файла канала или список взрослого.
@@ -608,4 +620,38 @@ fn a_ready_code_and_a_parsed_server_address_keep_the_main_fill_under_the_pointer
     }
     assert_eq!(fill(&lobby, false), primary(false, false));
     assert_eq!(fill(&lobby, true), PLAY_HOVER);
+}
+
+/// Страница «Наших миров» с паспортом для глаз: `MUR_FRAMES=папка cargo test passport_frames -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn passport_frames() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    let day = 1_798_416_000;
+    for world in ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"] {
+        let passport = &mut lobby.pass.passport;
+        assert!(passport.stamp(world, day) && passport.help(world, day));
+        assert!(passport.sing(world, day));
+    }
+    let given = ["kosmosklon", "rubber_forest"].map(|id| WorldId::named(id).unwrap());
+    let greets = Greets {
+        from: Some(given[1]),
+        given: given.into(),
+        ..Greets::default()
+    };
+    lobby.pass.passport.follow(&greets, day);
+    for code in ["ru", "en"] {
+        let mut dots = vec![0u32; 640 * 360];
+        let mut canvas = Canvas::new(&mut dots, (640, 360));
+        canvas.lang = Lang::from_code(code);
+        lobby.draw(&mut canvas, false, None, false);
+        let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+        std::fs::write(folder.join(format!("passport-{code}-640x360.bgra")), bytes).unwrap();
+    }
 }

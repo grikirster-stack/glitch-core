@@ -186,7 +186,12 @@ impl Voice {
                         phrase = phrase.replace(COUNT, &format!("{count}"));
                     }
                 }
-                fill(&phrase, &self.nick, &say(&self.thing), &say("новую штуку"))
+                // Привет — от соседа, а его имя, в отличие от ника котика, переводят.
+                let nick = match part {
+                    Part::Thanks(_) => say(&self.nick),
+                    _ => self.nick.clone(),
+                };
+                fill(&phrase, &nick, &say(&self.thing), &say("новую штуку"))
             }
         }
     }

@@ -66,6 +66,8 @@ pub enum Moment {
     Sung,
     /// Котик в гостях, и его слово загорелось в здешнем небе.
     Word,
+    /// Привет, который он возил, обошёл все «Наши миры».
+    Round,
     /// Познакомились с теми, кто живёт у лагеря в этом краю.
     Hosts(Biome),
     /// К ним заглядывали столько дней, что их дело доделано. А в Снегу — разнесли все письма почты.
@@ -117,6 +119,7 @@ impl Moment {
                 let word = world.own_word().map(Name::title).unwrap_or_default();
                 format!("Моё слово долетело и сюда: «{word}»")
             }
+            Self::Round => "Мой привет облетел все наши миры!".into(),
             Self::Hosts(land) => {
                 let both = pair(land).map_or("", |pair| pair.both);
                 format!("Мои друзья: {both}")
@@ -149,7 +152,8 @@ impl GameWorld {
         let word = self.has_word_arrived().then_some(Moment::Word);
         if self.sings_name() {
             let sung = self.sings_me().then_some(Moment::Sung);
-            return word.into_iter().chain(sung).collect();
+            let round = self.greets().is_sung.then_some(Moment::Round);
+            return word.into_iter().chain(sung).chain(round).collect();
         }
         if !self.has_saga() && !self.is_beyond() || self.bell_only {
             return Vec::new();

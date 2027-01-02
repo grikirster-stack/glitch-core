@@ -432,10 +432,8 @@ impl GameWorld {
 
     /// Как этот мир на сервере зовётся в своём файле: по этому имени [паспорт](crate::passport) узнаёт, куда прилетел
     /// котик. У своих миров, у миров друзей и у сервера без файла его нет.
-    pub fn pack_id(&self) -> Option<String> {
-        let file = self.is_served().then(|| self.pack_file())??;
-        let id = file.text("id", "");
-        (!id.is_empty()).then(|| id.into())
+    pub fn pack_id(&self) -> Option<&str> {
+        Some(&*self.tale.id).filter(|id| self.is_served() && !id.is_empty())
     }
 
     /// Такой же мир, но с самого начала: то же название, номер и край, а у мира с файлом — тот же файл.

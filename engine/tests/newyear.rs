@@ -149,6 +149,7 @@ fn nobody_misses_it_in_a_mine_or_with_friends() {
         look: None,
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     });
     world.pass_turn(friend);
     assert!(call(&mut world, YEAR));
