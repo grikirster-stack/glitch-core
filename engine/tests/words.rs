@@ -1,7 +1,10 @@
 //! Слово в чужом небе: котик пришёл в гости, стемнело — и над ним складывается картинка слова, которое дома повторил хор.
 use mur_glitch_core::{
     afar::Name,
+    body::{cell_of, center},
+    catalog::Tile,
     chat::Mode,
+    math::Vec2,
     skills::Skills,
     sound::Sound,
     terrain::{Biome, Lands},
@@ -216,6 +219,32 @@ fn a_late_guest_sees_the_same_sky() {
     for uid in [MURA, PUSHOK, 79] {
         assert_eq!(town.sky(uid), [(same, 1.)], "{uid}");
     }
+}
+
+/// Котик в шахте неба не видит: слово подождёт, пока он выйдет.
+#[test]
+fn the_word_waits_until_its_cat_sees_the_sky() {
+    let own = word([2, 4, 1]);
+    let mut town = Town::new();
+    town.world.join(guest(MURA, "Мура", Some(own)));
+    town.world.join(guest(PUSHOK, "Пушок", None));
+    let camp = town.world.spawn;
+    let (x, y) = cell_of(camp);
+    for (right, down) in (-3..=3).flat_map(|right| (38..=41).map(move |down| (right, down))) {
+        town.world.set_tile(x + right, y + down, Tile::AIR.0);
+    }
+    let go = |town: &mut Town, at: Vec2| {
+        town.world.pass_turn(town.world.seat_of(MURA).unwrap());
+        town.world.hero.teleport(at);
+        town.world.share_turn();
+    };
+    go(&mut town, center((x, y + 41)).offset(0., -3.));
+    town.evening();
+    assert!(town.sky(PUSHOK).is_empty() && town.told(MURA).is_empty());
+    go(&mut town, camp);
+    town.live(DRAWN + 0.5);
+    assert_eq!(town.sky(PUSHOK), [(own, 1.)]);
+    assert_eq!(town.told(MURA).len(), 1);
 }
 
 /// Слово друга видно и дома. А один на один со своим миром оно горит, только когда его споёт хор.

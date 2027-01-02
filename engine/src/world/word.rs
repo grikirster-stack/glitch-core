@@ -71,7 +71,14 @@ impl GameWorld {
         self.is_open_to_friends() && !is_busy && !self.bell_only
     }
 
-    /// Слова загораются по одному, когда мир допоёт своё, а гаснут на рассвете.
+    /// Видно ли этому котику небо: он не в доме и не в шахте.
+    fn sees_sky(&self, who: usize) -> bool {
+        let hero = self.cat(who);
+        !hero.indoors && !self.is_far_below(hero)
+    }
+
+    /// Слова загораются по одному, когда мир допоёт своё, а гаснут на рассвете. Котик в доме или в шахте — его слово подождёт,
+    /// пока он выйдет: увидеть его первым должен он сам.
     pub(super) fn tend_words(&mut self) {
         if !self.takes_words() {
             return;
@@ -84,7 +91,8 @@ impl GameWorld {
         }
         let waits = |&who: &usize| {
             let brought = self.brought(who);
-            self.uid_of(who) != 0 && brought.word.is_some() && brought.time < DRAWS
+            let is_due = self.uid_of(who) != 0 && brought.word.is_some() && brought.time < DRAWS;
+            is_due && (brought.time > 0.0 || self.sees_sky(who))
         };
         let Some(who) = (0..self.players()).find(waits) else {
             return;

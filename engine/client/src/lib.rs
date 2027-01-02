@@ -51,7 +51,7 @@ use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission, Purse, S
 use mur_glitch_net::{Door, Udp, Visit};
 pub use problem::watch_crashes;
 use render::Canvas;
-use scene::{Gallery, Order, Press, Scene, Wish};
+use scene::{Gallery, Hello, Order, Press, Scene, Wish};
 pub use screen::{Device, Screen};
 use screen::{Frame, STAGE};
 use std::cell::{Cell, RefCell};
@@ -295,8 +295,8 @@ pub struct App {
     front: RefCell<Vec<u32>>,
     /// Кнопки атласа и та из них, что светится после нажатия.
     lights: atlas::Lights,
-    /// Начинать ли новую игру с общего плана двора. Проверкам нужен сразу обычный кадр.
-    shows_yard: bool,
+    /// Начинать ли новую игру с общего плана двора, а самую первую — с картинок. Проверкам нужен сразу обычный кадр.
+    has_overture: bool,
     /// Праздновать ли Новый год по часам устройства. Проверки в праздник не должны отличаться от будней.
     holidays: bool,
     /// На сколько секунд местные часы впереди гринвичских.
@@ -416,7 +416,7 @@ impl App {
             meter: RefCell::default(),
             front: RefCell::default(),
             lights: Default::default(),
-            shows_yard: !gate && !cfg!(test),
+            has_overture: !gate && !cfg!(test),
             holidays: !cfg!(test),
             zone: 0,
             has_fence: false,
@@ -1185,6 +1185,16 @@ impl App {
         }
     }
 
+    /// Игрок увидел, кто стучит: в других его мирах этих картинок уже не покажут. Не записалось — увидит ещё раз, не беда.
+    fn keep_reveal(&mut self) {
+        let scene = self.scene.as_ref();
+        let is_seen = scene.is_some_and(|scene| scene.has_seen_reveal());
+        if is_seen && !self.profile.knows_knocker {
+            self.profile.knows_knocker = true;
+            self.jot("story", "knocker", true.into(), "");
+        }
+    }
+
     /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
     fn keep_cards(&mut self) {
         let Some(scene) = &self.scene else { return };
@@ -1293,13 +1303,17 @@ impl App {
         let knows_keys = !is_first || !self.profile.campaign_done.is_empty();
         self.start_world(world, cell);
         if let Some(scene) = &mut self.scene {
-            if !knows_keys {
-                scene.teach_keys();
-            }
-            scene.introduce(scene.world().daily_start(), is_first);
-            // Начали не в лагере, а у места на карте — двора там не видно.
-            if self.shows_yard && cell.is_none() {
-                scene.show_yard();
+            let hello = Hello {
+                about: scene.world().daily_start(),
+                is_first,
+                teaches: !knows_keys,
+                // Начали не в лагере, а у места на карте — двора там не видно.
+                shows_yard: self.has_overture && cell.is_none(),
+            };
+            if is_first && self.has_overture {
+                scene.open_world(hello);
+            } else {
+                scene.begin_world(hello);
             }
         }
     }
@@ -1384,6 +1398,7 @@ impl App {
         self.welcome_to_workshop();
         if let Some(scene) = &mut self.scene {
             scene.remind();
+            scene.owe_reveal(self.profile.knows_knocker);
             if let Some(home) = rested {
                 scene.greet(&home, question);
             }
@@ -3120,6 +3135,7 @@ impl App {
             self.keep_cards();
             self.keep_shifts();
             self.keep_zoom();
+            self.keep_reveal();
             let scene = self.scene.as_mut().unwrap();
             if let Some(to) = scene.departure() {
                 self.depart(&to);

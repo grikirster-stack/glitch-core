@@ -32,6 +32,8 @@ fn ripens(moment: Moment) -> f64 {
         Moment::Gift | Moment::Bloom | Moment::Meeting => 0.4,
         Moment::Luminara(_) | Moment::Word => 0.4,
         Moment::Tale(_) | Moment::OwnTale(_) => 0.8,
+        // Хозяева домика договаривают последние слова.
+        Moment::Hosts(_) | Moment::Deed(_) => 0.8,
         Moment::Letter(_) | Moment::RollCall | Moment::Evening => 1.,
         Moment::Answer | Moment::Home | Moment::Reply | Moment::Friend(_) | Moment::Sung => 1.6,
         // Роща и острова за озером ещё растут, а над новым миром гаснут звёзды полёта.
@@ -99,7 +101,9 @@ impl Scene {
         let mut fresh = self.world.moments();
         fresh.retain(|moment| !own.known.contains(moment));
         own.known.extend(&fresh);
-        fresh.retain(|moment| !is_moved || *moment == Moment::Cradle);
+        let world = &self.world;
+        fresh.retain(|&moment| !is_moved || moment == Moment::Cradle);
+        fresh.retain(|&moment| world.has_in_view(moment));
         if fresh.len() > CROWD {
             return;
         }

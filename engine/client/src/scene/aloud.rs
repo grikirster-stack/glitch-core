@@ -442,6 +442,11 @@ impl Scene {
         std::mem::take(&mut self.aloud.lines)
     }
 
+    /// Слушают ли ещё листок, который уже ушёл с экрана.
+    pub(super) fn hears_paper(&self) -> bool {
+        self.aloud.holds_paper
+    }
+
     /// Голос читает листок или уже дочитал.
     pub(crate) fn hold_paper(&mut self, holds: bool) {
         self.aloud.holds_paper = holds;

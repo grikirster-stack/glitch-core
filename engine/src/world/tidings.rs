@@ -37,10 +37,12 @@ pub enum Tiding {
     Theater,
     /// Там показали сказку, которую сочинил котик.
     OwnTale,
+    /// Хор у озера спел слово на все миры. Слово, которое шепнули лапе, деревня не узнает.
+    Luminara,
 }
 
 impl Tiding {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Grove,
         Self::Letters,
         Self::Replies,
@@ -48,9 +50,10 @@ impl Tiding {
         Self::Star,
         Self::Theater,
         Self::OwnTale,
+        Self::Luminara,
     ];
 
-    /// Что скажет каждый житель, по порядку [`NPCS`]. На место `{name}` встаёт имя рощи, звезды или сказки.
+    /// Что скажет каждый житель, по порядку [`NPCS`]. На место `{name}` встаёт имя рощи, звезды, сказки или слово хора.
     pub fn lines(self) -> [&'static str; NPCS.len()] {
         match self {
             Self::Grove => [
@@ -109,6 +112,14 @@ impl Tiding {
                 "Мур! Ищу на небе семь звёзд, которые расскажут «{name}».",
                 "Бип-мяу! Я перевёл «{name}» на бип-язык. Теперь её знает вся моя звезда!",
             ],
+            Self::Luminara => [
+                "Небо пело «{name}»! Я и чайник с плиты сняла, чтобы не свистел.",
+                "Клац! Семь голосов повторили «{name}», а мой молот — восьмым!",
+                "Тс-с! Я сидел в камышах и тоже пел «{name}». Шёпотом, конечно!",
+                "Мяу! Огоньки взлетели с озера, как лепестки. Один сел мне на нос!",
+                "Мур! Картинку из огоньков я срисовала в атлас и подписала: «{name}».",
+                "Бип-мяу! «{name}» слышали все миры. Даже мама на моей звезде!",
+            ],
         }
     }
 }
@@ -126,6 +137,7 @@ impl GameWorld {
             Tiding::Star => Some(self.afar.round().last()?.title()),
             Tiding::Theater => named(self.afar.theater.has_shown()),
             Tiding::OwnTale => Some(self.afar.theater.own_told()?.title().into()),
+            Tiding::Luminara => Some(song.said.word?.title()),
         }
     }
 

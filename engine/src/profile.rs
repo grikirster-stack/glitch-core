@@ -147,6 +147,8 @@ pub struct Profile {
     pub passport: Passport,
     /// Своя сказка для театра: она одна на все миры, и на сервере её тоже можно рассказать.
     pub tale: OwnTale,
+    /// Видел ли игрок картинки о том, кто стучит. У версии на Godot их нет.
+    pub knows_knocker: bool,
 }
 
 impl Profile {
@@ -386,6 +388,7 @@ impl Profile {
                 .is_some_and(|grove| grove.flag("home", false)),
             passport: Passport::read(config),
             tale: OwnTale::numbered(int("story", "tale").unwrap_or(0)),
+            knows_knocker: flag("story", "knocker", false),
         }
     }
 }
