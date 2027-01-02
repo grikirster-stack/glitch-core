@@ -485,6 +485,12 @@ impl GameWorld {
         self.lacks_room(item).then(|| self.lost(item)).flatten()
     }
 
+    /// В рюкзаке нет места тому, за чем идут. Рядом свой сундук — сперва разгрузиться, а далеко до него — освободить
+    /// место, когда вещь уже лежит под лапами.
+    fn crammed(&self, item: Item) -> Option<Card> {
+        self.unload_card(item).or_else(|| self.spilled(item))
+    }
+
     /// Такой вещи в рюкзаке места нет.
     fn lacks_room(&self, item: Item) -> bool {
         let most = u32::from(self.catalog.item(item).stack);
@@ -507,8 +513,8 @@ impl GameWorld {
 
     /// Добывать дальше незачем, если добытому нет места: сначала освободить его.
     fn gather(&self, card: Card) -> Card {
-        match self.spilled(card.icon) {
-            Some(lost) => card.after(lost),
+        match self.crammed(card.icon) {
+            Some(first) => card.after(first),
             None => card,
         }
     }

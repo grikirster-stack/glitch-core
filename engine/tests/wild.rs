@@ -161,6 +161,45 @@ fn a_worm_comes_to_the_deep_and_bites_the_one_who_makes_noise() {
     assert!(grave.epitaph()[1].contains("черв"), "{:?}", grave.epitaph());
 }
 
+/// Червь прогнал котика домой и до рассвета спит: за мешком спускаются спокойно. В Godot он ждал у мешка, и новичок погибал
+/// там раз за разом.
+#[test]
+fn a_worm_that_won_sleeps_till_dawn() {
+    let lose = |world: &mut GameWorld| {
+        idle(world, 1.0);
+        assert_eq!(world.wilds.len(), 1);
+        world.hero.hp = 1.0;
+        let mut said = Vec::new();
+        for _ in 0..60 * 40 {
+            world.hero.noise = 60.0;
+            said.append(&mut live(world, STEP, Input::default()));
+            if world.hero.is_dead() {
+                return said;
+            }
+        }
+        panic!("не укусил");
+    };
+    let mut world = cave(Biome::Meadow);
+    let sack = world.hero.position;
+    let said = lose(&mut world);
+    let words = "Большой червь уполз спать до рассвета: за мешком можно идти спокойно.";
+    assert_eq!(said[0], words, "{said:?}");
+    assert!(said[1].starts_with("Червя можно приручить!"), "{said:?}");
+    idle(&mut world, 5.0);
+    world.hero.teleport(sack);
+    idle(&mut world, 6.0);
+    assert!(world.wilds.is_empty(), "котик вернулся за мешком");
+    world.clock.day += 1;
+    idle(&mut world, 3.0);
+    assert_eq!(world.wilds.len(), 1, "а назавтра червь снова тут");
+
+    let mut godot = cave(Biome::Meadow);
+    godot.bell_only = true;
+    lose(&mut godot);
+    idle(&mut godot, 1.0);
+    assert_eq!(godot.wilds.len(), 1);
+}
+
 #[test]
 fn it_waits_for_a_while_and_leaves_an_empty_cave() {
     let mut world = cave(Biome::Meadow);

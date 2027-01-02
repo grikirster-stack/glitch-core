@@ -114,6 +114,17 @@ impl GameWorld {
         }))
     }
 
+    /// За чем идут прямо сейчас ради `left` штук этого груза: за ним самим, за сырьём или за частью.
+    pub(super) fn next_piece(&self, item: Item, left: u32) -> Item {
+        if self.source_plant(item).is_some() {
+            return item;
+        }
+        match self.make_step(item, left, 0, true).map(|step| step.deed) {
+            Some(Deed::Make(part, _) | Deed::Fetch { item: part, .. }) => part,
+            None => item,
+        }
+    }
+
     /// Где взять вещь, о которой карточка: счёт на ней уже есть. Чего не найти готовым, то
     /// делают лапками. `tail` — чем закончить строку, `keep` — как у [`Self::make_step`].
     pub(super) fn find(&self, card: Card, tail: &[String], keep: bool) -> Card {
@@ -169,7 +180,7 @@ impl GameWorld {
                 chest,
             } => {
                 let sow = || self.sow_card().filter(|_| raw == Item::LOG);
-                let first = self.spilled(raw).or_else(|| self.light_card(raw));
+                let first = self.crammed(raw).or_else(|| self.light_card(raw));
                 let first = first.or_else(sow);
                 if let Some(first) = first {
                     return card.after(first);

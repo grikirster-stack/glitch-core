@@ -431,7 +431,7 @@ impl GameWorld {
         }
         let is_port = self.is_port();
         let goal = if is_port { None } else { self.pick_cargo() };
-        if let Some(item) = goal.filter(|_| !self.is_carry_due(board)) {
+        if let Some(item) = goal.filter(|&item| !self.is_carry_due(board, item)) {
             let lines = self.voyage.cargo.iter();
             let done: u32 = lines
                 .map(|line| self.total_cargo(line).min(line.need))
@@ -595,8 +595,8 @@ impl GameWorld {
 
     /// Пора ли нести: у склада — если рюкзак закроет хоть одну строку, а где угодно — если он полон
     /// и в нём есть груз.
-    fn is_carry_due(&self, board: Cell) -> bool {
-        let full = self.bag.is_full();
+    fn is_carry_due(&self, board: Cell, item: Item) -> bool {
+        let full = self.is_full_for(item);
         let near = apart(self.here(), board) <= STORE;
         let mut lines = self.voyage.cargo.iter().filter(|line| line.short() > 0);
         let due = lines.any(|line| {
@@ -604,6 +604,18 @@ impl GameWorld {
             count > 0 && (full || count >= line.short())
         });
         due && (near || full)
+    }
+
+    /// Полон ли рюкзак для этой строки груза: тому, что на неё добывают сейчас, нет места, и разгрузиться рядом негде. В
+    /// Godot хватало занятых ячеек: руда ещё ложилась в свою стопку, а карточка гоняла к доске с каждой по одной.
+    fn is_full_for(&self, item: Item) -> bool {
+        if self.bell_only || !self.bag.is_full() {
+            return self.bag.is_full();
+        }
+        let line = self.cargo_line(item);
+        let left = line.need.saturating_sub(self.total_cargo(&line));
+        let next = self.next_piece(item, left);
+        self.lacks_room(next) && self.unload_card(next).is_none()
     }
 
     /// Сколько секунд груз не растёт. Под землёй и сразу после подъёма — ноль.

@@ -444,9 +444,24 @@ impl Wild {
                 }
             });
             world.hear_from(self.position, Sound::Hit, -4.0, 0.5);
+            if world.cat(who).is_dead() && !world.bell_only {
+                return self.settle(world, who);
+            }
         }
         self.bite_rest = WORM_BITE_GAP;
         self.doing = Doing::Hunts;
+    }
+
+    /// Прогнал котика домой и уполз спать. До рассвета он не вернётся: за мешком спускаются спокойно. В Godot он ждал у
+    /// мешка, и новичок погибал там раз за разом.
+    fn settle(&mut self, world: &mut GameWorld, who: usize) {
+        // Ночью котик проснётся уже завтра.
+        world.den.rest_day = world.clock.day + i64::from(world.clock.is_night());
+        let name = Breed::of(world.land.biome).name;
+        let words = format!("{name} уполз спать до рассвета: за мешком можно идти спокойно.");
+        world.tell_cat(who, words);
+        world.introduce_worm(who);
+        self.sink();
     }
 
     /// Уползает в глубину.

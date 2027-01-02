@@ -278,9 +278,19 @@ fn copper_for_the_store_is_looked_for_underground() {
     assert!(seen.detail.starts_with("Жила уже видна"), "{}", seen.detail);
 }
 
+/// Сундук у доски занят до последней ячейки: сложить лишнее некуда.
+fn cram(world: &mut GameWorld) {
+    for building in &mut world.buildings {
+        if let Some(chest) = &mut building.chest {
+            chest.slots.fill(Stack::new(Item::COOKIE, 99));
+        }
+    }
+}
+
 #[test]
 fn full_bag_is_emptied_before_gathering_more() {
     let mut world = yard();
+    cram(&mut world);
     // Ничего из этого не жаль, и что бросить, карточка не скажет.
     world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
     let lies = floor(HOME - 18);
@@ -292,8 +302,48 @@ fn full_bag_is_emptied_before_gathering_more() {
     assert_eq!((free.at, free.need), (Some(lies), 30));
     assert!(free.detail.ends_with("жми Q"));
     assert!(world.now(true).unwrap().detail.ends_with("жми «бросить»"));
-    // В полном рюкзаке есть груз — самое время его отнести.
+}
+
+/// Рюкзак полон, а брёвнам нет места. Сундук рядом — лишнее складывают туда разом, одной кнопкой, и можно собирать дальше.
+/// Новичок раньше бросал по стопке, и через минуту рюкзак был снова полон.
+#[test]
+fn a_full_bag_is_unloaded_into_the_chest() {
+    let mut world = yard();
+    world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
+    let free = card(&mut world);
+    let how = "Рюкзак полон: сложи лишнее в сундук · кнопка «Сложить всё»";
+    assert_eq!(
+        (free.text.as_str(), free.detail.as_str()),
+        ("Освободи место в рюкзаке", how)
+    );
+    assert_eq!(free.at, Some(floor(HOME + 1)));
+    // Далеко до сундука — собирают дальше, а место освободят, когда будет что поднять.
+    stand(&mut world, HOME - 60);
+    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+    stand(&mut world, HOME);
+    let chest = Cell {
+        x: HOME + 1,
+        y: FLOOR - 1,
+    };
+    for command in [
+        Command::OpenBag(Some(chest)),
+        Command::FillChest,
+        Command::CloseBag,
+    ] {
+        world.fulfil(command);
+    }
+    assert!(!world.bag.is_full());
+    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+}
+
+/// Ячейки заняты все, но брёвна ещё ложатся в свою стопку. В Godot карточка гоняла к доске с каждым бревном.
+#[test]
+fn a_full_bag_still_takes_more_of_the_same() {
+    let mut world = yard();
+    world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
     world.bag.slots[4] = Stack::new(Item::LOG, 1);
+    assert_eq!(told(&mut world), "Собери груз · Бревно 1/30");
+    world.bell_only = true;
     assert_eq!(told(&mut world), "Неси груз на склад 0/7");
 }
 
@@ -683,6 +733,7 @@ fn a_flooded_core_is_moved() {
 #[test]
 fn the_card_names_what_to_throw_away() {
     let mut world = yard();
+    cram(&mut world);
     world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
     let lies = Drop::new(Stack::new(Item::LOG, 3), floor(HOME - 18));
     world.drops.restore(lies);
@@ -757,6 +808,7 @@ fn what_the_cat_has_made_is_picked_up_first() {
     let mut world = bakery();
     give(&mut world, Item::OVEN, 1);
     put_oven(&mut world);
+    cram(&mut world);
     world.bag.slots.fill(Stack::new(Item::SCRAP, 99));
     world.bag.slots[0] = Stack::new(Item::WHEAT, 9);
     let make = card(&mut world);
