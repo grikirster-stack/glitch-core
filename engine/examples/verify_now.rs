@@ -143,6 +143,8 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         need,
         icon,
         letter,
+        // В Godot у всей истории одна картинка.
+        picto: _,
         at,
         make,
         // Вещь в лапу карточка кладёт только в этой версии.

@@ -1,7 +1,7 @@
 //! Сигнал Радужного ядра: шесть этапов свободной игры и что построить дальше (`update_objective`,
 //! `free_build_step` из scripts/autoload/game.gd, `_compute_after_signal` из scripts/ui/hud.gd).
 
-use super::{middle, Card};
+use super::{middle, Card, Picto};
 use crate::{
     beams::{BLUE, GREEN, RED, WHITE},
     catalog::{
@@ -257,7 +257,7 @@ impl GameWorld {
             let done = self.tally("tasks_done").max(0) as u32;
             let all = done + self.land.terminals.len() as u32;
             let card = Card::new("Прочитай терминал", Item::NONE, Some(at));
-            return card.counted(done, all);
+            return card.drawn(Picto::Terminal).counted(done, all);
         }
         let mut beacons: Vec<Vec2> = Vec::new();
         for building in &self.buildings {
@@ -279,7 +279,8 @@ impl GameWorld {
             return card.counted(seen.count_ones(), GLASS.len() as u32);
         }
         self.call_card().unwrap_or_else(|| {
-            Card::new("Смени день", Item::NONE, None).counted(self.clock.day as u32, 1)
+            let card = Card::new("Смени день", Item::NONE, None).drawn(Picto::Moon);
+            card.counted(self.clock.day as u32, 1)
         })
     }
 }

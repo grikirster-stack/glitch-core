@@ -14,7 +14,7 @@ use mur_glitch_core::{
     lore::{Page, LETTER_COUNT, PARTS},
     skills::Skills,
     terrain::Biome,
-    world::{petal, GameWorld, KnockStage, Player, StarPhase, STEP},
+    world::{petal, GameWorld, KnockStage, Picto, Player, StarPhase, Token, STEP},
     worldgen::Cell,
 };
 
@@ -121,7 +121,35 @@ fn the_first_day_says_to_wait_for_the_evening_in_every_land() {
         world.clock.time = DUSK_START;
         live(&mut world, 5.);
         assert_eq!(asks(&world, KNOCK).unwrap(), "Ответь на стук", "{land:?}");
-        assert_eq!(world.now(false).unwrap().text, "Ответь на стук");
+        let card = world.now(false).unwrap();
+        assert_eq!(card.text, "Ответь на стук");
+        // Дома звонят в колокольчик, а в другом краю стучат лапой.
+        let picto = if land == Biome::Meadow {
+            Picto::Bell
+        } else {
+            Picto::Knock
+        };
+        assert_eq!(card.token(), Some(Token::Picto(picto)), "{land:?}");
+    }
+}
+
+/// У каждого дела своя картинка: чего ждать, к кому идти и что сделать, видно без слов.
+#[test]
+fn every_deed_has_a_picture() {
+    let token = |world: &GameWorld, text: &str| {
+        let todos = world.story_page().into_iter().flat_map(|act| act.todos);
+        let found = todos.into_iter().find(|todo| todo.text == text);
+        found.unwrap_or_else(|| panic!("{text}")).token
+    };
+    let mut world = world(Biome::Meadow);
+    assert_eq!(token(&world, "Дождись вечера"), Token::Picto(Picto::Moon));
+    world.knock.stage = KnockStage::Answered;
+    for (text, picto) in [
+        ("Дождись утра", Picto::Sun),
+        ("Спроси, кто стучит", Picto::Friend),
+        ("Прочитай терминал", Picto::Terminal),
+    ] {
+        assert_eq!(token(&world, text), Token::Picto(picto), "{text}");
     }
 }
 

@@ -3,7 +3,7 @@
 //! только в самый первый раз. Груз и заправку дальше ведут обычные карточки котолёта, а на самой звезде — карточка
 //! `now/star.rs`.
 
-use super::{super::Step, step, Part};
+use super::{super::Step, step, Part, Picto};
 use crate::{
     aerial::Voice,
     catalog::Item,
@@ -68,19 +68,19 @@ impl GameWorld {
     }
 
     fn star_answer_step(&self) -> Option<Step> {
-        let (at, detail) = self.answer_place()?;
-        let done = self.star_done();
-        Some(step("Ответь звезде", Item::GARLAND, at, done, detail).titled(TITLE))
+        let (at, detail, picto) = self.answer_place()?;
+        let step = step("Ответь звезде", Item::GARLAND, at, self.star_done(), detail);
+        Some(step.drawn(picto).titled(TITLE))
     }
 
     fn star_name_step(&self) -> Option<Step> {
         if self.clock.until_night() > EARLY {
             return None;
         }
-        let (at, text) = self.lens_at_hand()?;
+        let (at, text, picto) = self.lens_at_hand()?;
         let detail = "Звезда ждёт имени: сложи его из трёх голосов";
         let step = step(text, Item::LENS, Some(at), self.star_done(), detail);
-        Some(step.titled(TITLE))
+        Some(step.drawn(picto).titled(TITLE))
     }
 
     /// Имя есть, а курс ещё не туда. Дальше карточка собирает груз сама. Загруженный котолёт сперва слетает,
@@ -90,10 +90,10 @@ impl GameWorld {
         if self.course() == Some(Port::Star(name)) || self.is_loaded() {
             return None;
         }
-        let (at, text) = self.lens_at_hand()?;
+        let (at, text, picto) = self.lens_at_hand()?;
         let detail = format!("Найди там «{}» и жми «Летим туда!»", name.title());
         let step = step(text, Item::LENS, Some(at), self.star_done(), detail);
-        Some(step.titled(TITLE))
+        Some(step.drawn(picto).titled(TITLE))
     }
 
     fn star_bell_step(&self) -> Step {
@@ -106,7 +106,7 @@ impl GameWorld {
             self.star_done(),
             detail,
         );
-        step.titled(TITLE)
+        step.drawn(Picto::Bell).titled(TITLE)
     }
 
     /// Сказка сложилась, а котик её ещё не видел. Идёт — карточка не мешает.
@@ -123,7 +123,7 @@ impl GameWorld {
                 detail,
             )
         });
-        Some(step?.titled(TITLE))
+        Some(step?.drawn(Picto::Theater).titled(TITLE))
     }
 
     /// Друг со звезды звонит в первый раз. О следующих звонках карточка молчит: их и так слышно.
@@ -136,25 +136,25 @@ impl GameWorld {
             self.star_done(),
             "Гудит рупор на мачте у Тима и Кира",
         );
-        Some(step.titled(TITLE))
+        Some(step.drawn(Picto::Friend).titled(TITLE))
     }
 
-    /// Ближайшая линза: телескоп Звёздочки или карта в готовом котолёте, и что с ней делать. Котик уже внутри —
-    /// рамка стоит на самой линзе, а не на двери.
-    pub(super) fn lens_at_hand(&self) -> Option<(Vec2, &'static str)> {
-        const HOUSE: &str = "Загляни в телескоп Звёздочки";
-        const CABIN: &str = "Открой карту в котолёте";
+    /// Ближайшая линза: телескоп Звёздочки или карта в готовом котолёте, что с ней делать и её рисунок. Котик уже
+    /// внутри — рамка стоит на самой линзе, а не на двери.
+    pub(super) fn lens_at_hand(&self) -> Option<(Vec2, &'static str, Picto)> {
+        let house = |at| (at, "Загляни в телескоп Звёздочки", Picto::Telescope);
+        let cabin = |at| (at, "Открой карту в котолёте", Picto::Rocket);
         if let Some(at) = self.place_in_room(Fixture::Map) {
-            return Some((at, CABIN));
+            return Some(cabin(at));
         } else if let Some(at) = self.place_in_room(Fixture::Telescope) {
-            return Some((at, HOUSE));
+            return Some(house(at));
         }
         let mut houses = self.land.houses.iter();
         let observatory = houses.find(|lot| lot.house.kind == Kind::Stars);
-        let house = observatory.map(|lot| (lot.door(), HOUSE));
+        let house = observatory.map(|lot| house(lot.door()));
         let rocket = self.voyage.rocket.as_ref();
-        let cabin = rocket.filter(|rocket| rocket.build >= 1.0);
-        let cabin = cabin.map(|rocket| (rocket.hatch(), CABIN));
+        let ready = rocket.filter(|rocket| rocket.build >= 1.0);
+        let cabin = ready.map(|rocket| cabin(rocket.hatch()));
         let away = |at: Vec2| self.hero.position.distance_squared_to(at);
         house
             .into_iter()

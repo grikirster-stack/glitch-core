@@ -15,7 +15,7 @@ use mur_glitch_core::{
     profile::Profile,
     world::{
         save::{decode, encode},
-        WorldFile,
+        KnockStage, WorldFile,
     },
 };
 
@@ -685,6 +685,34 @@ fn the_speaker_stands_under_every_page_with_words() {
     }
 }
 
+/// У каждого дела на странице истории слева картинка, и слова её не задевают. Вслух читают одни слова.
+#[test]
+fn every_deed_of_the_story_has_its_picture() {
+    for device in [Device::Keys, Device::Touch] {
+        for code in ["ru", "en", "es", "pt", "id", "tr"] {
+            let mut scene = reader(&[], 0, device);
+            scene.lang = Lang::from_code(code);
+            scene.world.knock.stage = KnockStage::Answered;
+            scene.open_tale();
+            check(&scene);
+            let acts = scene.world.story_page().into_iter();
+            let todos: Vec<_> = acts.flat_map(|act| act.todos).collect();
+            assert!(todos.len() > 2, "{todos:?}");
+            let (_, lines, _) = scene.journal_page(journal(&scene));
+            let tokens: Vec<_> = lines.iter().filter_map(|line| line.token).collect();
+            assert_eq!(tokens, Vec::from_iter(todos.iter().map(|todo| todo.token)));
+            let side = Heading::CELLS * scene.shelves().big;
+            let beside = lines.iter().filter(|line| [STEP, FACT].contains(&line.ink));
+            assert!(beside.clone().count() >= 2 * todos.len());
+            assert!(beside.into_iter().all(|line| line.inset > side));
+            let told = scene.journal_words().into_iter().map(|(words, _)| words);
+            assert!(told
+                .into_iter()
+                .any(|words| words == scene.tell(&todos[0].text)));
+        }
+    }
+}
+
 /// Журнал на каждом языке для вычитки: `MUR_FRAMES=папка cargo test journal_frames -- --ignored`.
 #[test]
 #[ignore = "пишет кадры на диск для глаз человека"]
@@ -697,6 +725,7 @@ fn journal_frames_for_proofreading() {
     for code in ["ru", "en", "es", "pt", "id", "tr"] {
         for device in [Device::Keys, Device::Touch] {
             for (shelf, row, name) in [
+                (Shelf::Diary, Some(TALE), "story"),
                 (Shelf::Diary, Some(0), "diary"),
                 (Shelf::Letters, Some(0), "letter"),
                 (Shelf::Letters, Some(CREW), "crew"),
@@ -709,6 +738,7 @@ fn journal_frames_for_proofreading() {
                     None => reader(&pages, 9, device),
                 };
                 scene.lang = Lang::from_code(code);
+                scene.world.knock.stage = KnockStage::Answered;
                 scene.open_journal();
                 scene.open_shelf(shelf);
                 let journal_now = scene.journal.as_mut().unwrap();
@@ -782,12 +812,7 @@ fn it_opens_on_the_story_when_there_is_nothing_new_to_read() {
         assert_eq!(open(&mut scene), (Shelf::Diary, Some(TALE)));
         assert_eq!(
             lines(&scene)[..4],
-            [
-                "История «Отзовись!»",
-                "",
-                "Кто стучит?",
-                "  → Дождись вечера"
-            ]
+            ["История «Отзовись!»", "", "Кто стучит?", "Дождись вечера"]
         );
         let rows = scene.journal_rows(journal(&scene));
         assert_eq!((rows.len(), rows[0].words.as_str()), (10, "История"));

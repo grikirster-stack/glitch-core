@@ -17,7 +17,7 @@ use mur_glitch_core::{
     canvas::{self, Rect},
     catalog::Item,
     math::Vec2,
-    world::{Card, Command, Help, Slot, WORKSHOP_DONE},
+    world::{Card, Command, Help, Picto, Slot, Token, WORKSHOP_DONE},
 };
 
 /// Карточка смотрит, что изменилось, раз в столько секунд.
@@ -336,8 +336,9 @@ impl Scene {
         canvas.fill(rect(area), VEIL, (0, 0));
         canvas.border(x, y, wide, tall, title::BORDER);
         canvas.rect(x + 3, y + 3, 20, 20, PLATE_HI);
-        if !self.draw_goal(canvas, (x + 5, y + 5)) {
-            canvas.label(x + 8, y + 6, 2, "!", LIFE);
+        match self.token() {
+            Some(token) => self.draw_token(canvas, token, (x + 5, y + 5), 1),
+            None => canvas.label(x + 8, y + 6, 2, "!", LIFE),
         }
         let [text, caption] = &words;
         // Одна строка встаёт посередине.
@@ -531,7 +532,8 @@ impl Scene {
     fn way(&self, at: Vec2) -> Option<Way> {
         let (from, to) = (cell_of(self.world.hero.position), cell_of(at));
         let steps = ((from.0 - to.0).abs() + (from.1 - to.1).abs()).to_string();
-        let across = text::width(&steps, 1) + if self.has_picture() { 26 } else { 8 };
+        let pictured = if self.token().is_some() { 26 } else { 8 };
+        let across = text::width(&steps, 1) + pictured;
         let (area, side) = self.sign_place(at, (across, SIGN), None)?;
         Some(Way { area, side, steps })
     }
@@ -584,26 +586,31 @@ impl Scene {
         Some((area, side))
     }
 
-    /// Есть ли у дела своя картинка: вещь или конверт.
-    fn has_picture(&self) -> bool {
-        let card = self.now.card.as_ref();
-        card.is_some_and(|card| card.letter.is_some() || card.icon != Item::NONE)
+    /// Картинка дела, если она у него есть.
+    fn token(&self) -> Option<Token> {
+        self.now.card.as_ref().and_then(Card::token)
     }
 
-    /// Она сама, левым верхним углом сюда. `false` — картинки нет.
-    fn draw_goal(&self, canvas: &mut Canvas, (x, y): (i32, i32)) -> bool {
-        let Some(card) = self.now.card.as_ref().filter(|_| self.has_picture()) else {
-            return false;
-        };
-        if let Some(envelope) = card.letter {
-            let mut sketch = canvas::Canvas::default();
-            sketch.move_to(Vec2::new(x.into(), y.into()));
-            envelope.icon(&mut sketch);
-            canvas.sketch(&sketch.list);
-        } else {
-            self.draw_icon(canvas, card.icon, (x, y), SIZE);
+    /// Она сама: левым верхним углом сюда, клетка — `side` точек. Такая же стоит у этого дела в журнале.
+    pub(super) fn draw_token(
+        &self,
+        canvas: &mut Canvas,
+        token: Token,
+        (x, y): (i32, i32),
+        side: i32,
+    ) {
+        let (corner, scale) = (Vec2::new(x.into(), y.into()), side as f32);
+        let mut sketch = canvas::Canvas::default();
+        match token {
+            Token::Item(item) => {
+                return self.draw_icon(canvas, item, (x, y), Picto::CELLS * side);
+            }
+            Token::Letter(envelope) => sketch.aside(corner, |sketch| {
+                sketch.enlarged(scale, |sketch| envelope.icon(sketch));
+            }),
+            Token::Picto(picto) => picto.draw(&mut sketch, corner, scale),
         }
-        true
+        canvas.sketch(&sketch.list);
     }
 
     /// Картинка цели, сколько до неё шагов, и носик с её стороны.
@@ -617,8 +624,11 @@ impl Scene {
         canvas.fill(rect(way.area), VEIL, (0, 0));
         canvas.border(x, y, wide, tall, CHOSEN);
         canvas.rect(u, v, 4, 4, CHOSEN);
-        let is_drawn = self.draw_goal(canvas, (x + 3, y + 2));
-        let left = x + if is_drawn { 22 } else { 5 };
+        let token = self.token();
+        if let Some(token) = token {
+            self.draw_token(canvas, token, (x + 3, y + 2), 1);
+        }
+        let left = x + if token.is_some() { 22 } else { 5 };
         canvas.label(left, y + 7, 1, &way.steps, LINE);
     }
 }
@@ -693,6 +703,7 @@ pub(super) mod tests {
             need: 7,
             icon: Item::STORAGE,
             letter: None,
+            picto: None,
             at,
             make: None,
             paw: None,
@@ -1414,6 +1425,77 @@ pub(super) mod tests {
             // Нажали на карточку — камера у терминала.
             assert!(scene.press_card((x + 9, y + 9)));
             assert_eq!(scene.focus(), center((cell.x, cell.y)));
+        }
+    }
+
+    /// У дела истории — своя картинка, а не гирлянда, что в Godot одна на всех: и на карточке, и на стрелке к цели.
+    #[test]
+    fn a_story_card_and_its_arrow_carry_a_bell() {
+        const GOLD: u32 = 0xffffc94d;
+        for mut scene in screens() {
+            let far = scene.world.hero.position.offset(900., 0.);
+            scene.now.card = Some(Card {
+                icon: Item::GARLAND,
+                picto: Some(Picto::Bell),
+                ..task(Some(far))
+            });
+            scene.now.look_later();
+            let dots = scene.shot();
+            let wide = scene.shape.size.0;
+            let gold = |[x, y, across, down]: Area| {
+                let rows = (y..y + down).flat_map(|v| (x..x + across).map(move |u| (u, v)));
+                rows.filter(|&(u, v)| dots[(v * wide + u) as usize] == GOLD)
+                    .count()
+            };
+            let [x, y, ..] = scene.card_area().unwrap();
+            let on_card = gold([x + 5, y + 5, SIZE, SIZE]);
+            assert!(on_card > 40, "{:?}: {on_card}", scene.shape);
+            let arrow = scene.card_way().expect("колокольчик за краем кадра");
+            assert_eq!(gold(arrow), on_card, "{:?}", scene.shape);
+        }
+    }
+
+    /// Дела истории для глаз человека: `MUR_FRAMES=папка cargo test frames_of_deeds -- --ignored`.
+    #[test]
+    #[ignore = "пишет кадры на диск для глаз человека"]
+    fn frames_of_deeds() {
+        let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+        std::fs::create_dir_all(&folder).unwrap();
+        let deeds = [
+            (Picto::Bell, "Ответь на стук", "Кто стучит?"),
+            (Picto::Knock, "Постучи лапой", "Мир, который поёт"),
+            (Picto::Terminal, "Прочитай терминал", "Кто стучит?"),
+            (Picto::Friend, "Спроси, кто стучит", "Кто стучит?"),
+            (
+                Picto::Telescope,
+                "Загляни в телескоп Звёздочки",
+                "Точка сбора",
+            ),
+            (Picto::Rocket, "Открой карту в котолёте", "Новый мир"),
+            (Picto::Theater, "Посмотри сказку в театре", "Звёзды стучат"),
+            (Picto::Song, "Скажи хору одно слово", "Луминара"),
+            (Picto::Moon, "Дождись ночи", "Задание дня"),
+            (Picto::Up, "Залезь к нему", "Звёзды стучат"),
+        ];
+        for (screen, mut scene) in ["pc", "phone"].into_iter().zip(screens()) {
+            for (i, (picto, text, title)) in deeds.into_iter().enumerate() {
+                let far = scene.world.hero.position.offset(900., -60.);
+                scene.now.card = Some(Card {
+                    text: text.into(),
+                    title: title.into(),
+                    detail: String::new(),
+                    need: 1,
+                    icon: Item::GARLAND,
+                    picto: Some(picto),
+                    ..task(Some(far))
+                });
+                scene.now.look_later();
+                let dots = scene.shot().into_iter();
+                let bytes: Vec<u8> = dots.flat_map(|dot| dot.to_le_bytes()).collect();
+                let (wide, tall) = scene.shape.size;
+                let file = format!("deed-{screen}-{i}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            }
         }
     }
 
