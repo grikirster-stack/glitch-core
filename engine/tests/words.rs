@@ -109,7 +109,7 @@ impl Town {
     /// Что услышал этот котик из того, что сказано о словах в небе.
     fn told(&self, uid: i64) -> Vec<&str> {
         let about = self.said.iter().filter(|(whom, line)| {
-            *whom == uid && (line.contains("Твоё слово") || line.contains("В небе загорелось"))
+            *whom == uid && (line.contains("Твоё слово") || line.contains("В небе слово котика"))
         });
         about.map(|(_, line)| line.as_str()).collect()
     }
@@ -128,14 +128,8 @@ fn the_word_of_a_guest_lights_up_in_the_evening_and_everyone_sees_it() {
     let first = town.sky(MURA);
     assert!(first.len() == 1 && first[0].0 == lantern && first[0].1 < 0.1);
     town.live(DRAWN);
-    assert_eq!(
-        town.told(MURA),
-        ["Твоё слово «Лу-на-ра» долетело и сюда! Смотри, что горит в небе: фонарик!"]
-    );
-    assert_eq!(
-        town.told(PUSHOK),
-        ["В небе загорелось слово котика Мура: «Лу-на-ра»!"]
-    );
+    assert_eq!(town.told(MURA), ["Твоё слово «Лу-на-ра» долетело и сюда!"]);
+    assert_eq!(town.told(PUSHOK), ["В небе слово котика Мура: «Лу-на-ра»!"]);
     // Три слога: Мура слышит свои громче.
     let heard = |town: &Town, uid| {
         let own = town.notes.iter().filter(|(whom, _)| *whom == uid);

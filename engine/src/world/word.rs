@@ -6,6 +6,7 @@ use super::{GameWorld, STEP};
 use crate::{
     afar::{Name, SYLLABLES},
     echo::{lumin::words, song::pitch},
+    godot::Variant,
     seven::BELL_DO,
     sound::Sound,
     state::State,
@@ -18,6 +19,8 @@ const SUNG: [f64; SYLLABLES] = [0.4, 1.0, 1.6];
 /// Свой слог котик слышит громче, чем чужой.
 const LOUD: f64 = -9.0;
 const QUIET: f64 = -17.0;
+/// Поле записи котика: о каком слове ему здесь уже говорили.
+const FIELD: &str = "word";
 /// Столько картинок помещается в небе.
 pub(crate) const PLACES: usize = 5;
 
@@ -28,8 +31,9 @@ pub(super) struct Brought {
     pub word: Option<Name>,
     /// Сколько секунд оно складывается в небе. Ноль — этим вечером ещё не загоралось.
     time: f64,
-    /// О каком слове здесь уже говорили. Это помнит запись котика в файле мира.
-    pub told: Option<Name>,
+    /// О каком слове здесь уже сказала лента и о каком — сосед. Это помнит запись котика в файле мира.
+    told: Option<Name>,
+    met: Option<Name>,
 }
 
 impl Brought {
@@ -38,6 +42,20 @@ impl Brought {
             word,
             ..Self::default()
         }
+    }
+
+    /// Что здесь помнят о прошлых визитах котика.
+    pub fn recall(&mut self, entry: &Variant) {
+        let known = entry.list(FIELD).iter();
+        let mut known = known.map(|number| number.as_int().and_then(Name::numbered));
+        (self.told, self.met) = (known.next().flatten(), known.next().flatten());
+    }
+
+    pub fn save(self, entry: &mut Variant) {
+        let known = [self.told, self.met].into_iter();
+        let known = known.map(|word| Variant::Int(word.map_or(-1, Name::number)));
+        let is_known = self.told.is_some();
+        entry.set_or_drop(FIELD, is_known.then(|| known.collect::<Variant>()));
     }
 
     /// Какая часть картинки уже горит.
@@ -140,6 +158,20 @@ impl GameWorld {
     /// Долетело ли оно сюда: уже горело в этом небе.
     pub fn has_word_arrived(&self) -> bool {
         self.brought.word.is_some() && self.brought.told == self.brought.word
+    }
+
+    /// Слово этого котика здесь уже горело, а сосед о нём ещё не спросил.
+    pub(super) fn word_to_praise(&self, who: usize) -> Option<Name> {
+        let brought = self.brought(who);
+        let is_known = brought.told == brought.word && brought.met != brought.word;
+        brought.word.filter(|_| is_known)
+    }
+
+    /// Сосед спросил: второй раз о том же слове не спросит.
+    pub(super) fn praise_word(&mut self, who: usize) -> Option<Name> {
+        let word = self.word_to_praise(who)?;
+        self.brought_mut(who).met = Some(word);
+        Some(word)
     }
 
     pub(super) fn brought(&self, who: usize) -> Brought {

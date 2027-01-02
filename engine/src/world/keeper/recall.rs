@@ -4,7 +4,7 @@
 //!
 //! Кому уже рассказал, тому не повторяет. Вечером он зовёт постучать там, где светится земля ([`super::super::knock`]), днём —
 //! прийти вечером, а когда мир ответил, напоминает: в твоём мире тоже стучат. Старому знакомому он раз в день вспоминает, что
-//! [тут было](super::memory).
+//! [тут было](super::memory), а чьё [слово](crate::world::word) горело над этим миром, того спросит о нём.
 
 use super::{
     memory::{memories, Memory, When},
@@ -37,6 +37,8 @@ const GLAD: &str = "Слышишь? Мир поёт! Значит, тебе ту
 const HOME: &str = "А в твоём мире тоже стучат по вечерам. Отзовись и ты!";
 const WATCHES: &str = "Первые ночи я присмотрю: тени тебя не тронут.";
 const SINGS: &str = "Теперь в его песне есть и твоё имя!";
+/// Слово гостя [горело](crate::world::word) над этим миром. Кто именно пел, сосед не знает: игрок может быть и девочкой.
+const WORD: &str = "«{thing}»! Так это твоё слово? Здесь все слышали!";
 
 /// Что он сейчас вспоминает.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -53,18 +55,21 @@ pub enum Part {
     Watches,
     /// Мир запомнил имя гостя и поёт его.
     Sings,
+    /// Слово гостя слышали и здесь.
+    Word,
     /// Что тут было и как давно.
     Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 6] = [
+    pub const AFTER: [Self; 7] = [
         Self::Invites,
         Self::Waits,
         Self::Glad,
         Self::Home,
         Self::Watches,
         Self::Sings,
+        Self::Word,
     ];
 
     pub fn words(self, charter: &Charter) -> &str {
@@ -76,6 +81,7 @@ impl Part {
             Self::Home => HOME,
             Self::Watches => WATCHES,
             Self::Sings => SINGS,
+            Self::Word => WORD,
             Self::Memory(memory, _) => memory.words(),
         }
     }
@@ -171,16 +177,33 @@ impl GameWorld {
             is_new && is_calm(who)
         });
         let today = self.clock.day;
-        let is_friend = |who| self.hears_memories(self.uid_of(who), today) && is_calm(who);
+        let has_news = |who| {
+            self.word_to_praise(who).is_some() || self.hears_memories(self.uid_of(who), today)
+        };
+        let is_friend = |who| has_news(who) && is_calm(who);
         let has_friend = guests.into_iter().any(is_friend) && !waits && !keeper.recall.is_on();
         let recall = &mut keeper.recall;
         recall.near = if waits { recall.near + STEP } else { 0.0 };
         recall.sits = if has_friend { recall.sits + STEP } else { 0.0 };
         if recall.sits >= SITS {
             recall.sits = 0.0;
-            recall.script = self.memories_for(post);
+            // О слове гостя — раньше, чем о том, что тут было: горело оно только что.
+            recall.script = match self.word_of_guest(post) {
+                Some(saying) => Vec::from([saying]),
+                None => self.memories_for(post),
+            };
         }
         keeper.recall.near >= LINGERS || keeper.recall.is_on()
+    }
+
+    /// Над миром горело слово того, кто сидит рядом, и сосед его узнал.
+    fn word_of_guest(&mut self, post: &Post) -> Option<Saying> {
+        let guests = self.guests_of(post, BESIDE).into_iter();
+        let word = { guests }.find_map(|who| self.praise_word(who))?;
+        Some(Saying {
+            thing: word.title(),
+            ..Saying::of(Part::Word)
+        })
     }
 
     /// Что сосед вспомнит старому знакомому и всем, кто рядом: до завтра им этих историй не повторяют.

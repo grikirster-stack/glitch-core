@@ -73,13 +73,13 @@ pub fn secret(word: Name) -> String {
 
 /// Котик в гостях, и его слово загорелось в здешнем небе. А остальным говорят, чьё оно.
 pub fn arrived(word: Name) -> String {
-    let (name, what) = (word.title(), word.keepsake().name());
-    format!("Твоё слово «{name}» долетело и сюда! Смотри, что горит в небе: {what}!")
+    let name = word.title();
+    format!("Твоё слово «{name}» долетело и сюда!")
 }
 
 pub fn brought(nick: &str, word: Name) -> String {
     let name = word.title();
-    format!("В небе загорелось слово котика {nick}: «{name}»!")
+    format!("В небе слово котика {nick}: «{name}»!")
 }
 
 /// Слова праздника в ленте светятся, как и остальные слова у озера. `None` — они не о нём.
@@ -88,7 +88,7 @@ pub fn ink(words: &str) -> Option<Rgba> {
         "Луминара! ",
         "Тс-с… Слово «",
         "Твоё слово «",
-        "В небе загорелось слово",
+        "В небе слово котика ",
     ];
     let parts = ["на Луминару!", "услышал своё имя", "это же имя двойника"];
     let is_ours = [CALLS, OPENS, TAIL].contains(&words)
