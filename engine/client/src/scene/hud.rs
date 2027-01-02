@@ -17,7 +17,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Item, Machine, Place,
+        Item, Machine,
     },
     hero::MAX_AIR,
     inventory::Stack,
@@ -141,6 +141,12 @@ impl Scene {
         }
         if let Some(words) = self.dive_words() {
             return hint(&words);
+        }
+        if let Some(words) = self.roof_words() {
+            // С ракетой в лапе на крыше ещё и салютуют. На телефоне об этом говорит кнопка «ракета».
+            let rocket = self.wing_words().filter(|_| !self.by_touch());
+            let lines = rocket.into_iter().chain([words]);
+            return Some((lines.map(str::to_owned).collect(), true));
         }
         if let Some(words) = self.wing_words() {
             return hint(words);
@@ -692,22 +698,7 @@ impl Scene {
                     let near = world.target(target.cell) == Some(target);
                     Some(words::blast::placed(near))
                 }
-                paws::Event::Foreign { item, .. } => {
-                    let place = world.catalog.item(item).place;
-                    let works = matches!(
-                        place,
-                        Place::Bucket(_)
-                            | Place::Gondola
-                            | Place::Machine(_)
-                            | Place::Throw(_)
-                            | Place::Wave(_)
-                    );
-                    let works = works || item == Item::CURE_CANDY;
-                    let works = works
-                        || self.party.is_none()
-                            && mur_glitch_core::world::LightThread::from_petal(item).is_some();
-                    (!works).then_some("Это пока не работает")
-                }
+                // Остальное скажет тот, чьё это дело. А уголь и кирку никуда не поставить, и говорить тут не о чем.
                 _ => None,
             };
             if let Some(words) = words {

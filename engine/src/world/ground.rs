@@ -168,7 +168,8 @@ impl Ground for GameWorld {
     }
 
     fn seat(&self, cabin: i64) -> Option<Vec2> {
-        self.cable.cabin(cabin).map(Cabin::seat)
+        let perch = self.perch(cabin);
+        perch.or_else(|| self.cable.cabin(cabin).map(Cabin::seat))
     }
 
     /// У станции на земле под гондолой пол, и котик встаёт на него сам.

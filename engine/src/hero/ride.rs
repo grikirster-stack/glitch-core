@@ -51,14 +51,22 @@ impl Hero {
     }
 
     fn leave(&mut self) {
+        // С крыши почты слетают мягко: внизу сугроб.
+        self.soft |= self.is_perched();
         self.ride = None;
         self.catch_pause = CATCH_AFTER;
+    }
+
+    /// Сидит ли он на крыше почты Снега, среди друзей. Номера меньше нуля — эти места, а остальные — гондолы.
+    pub fn is_perched(&self) -> bool {
+        self.ride.is_some_and(|ride| ride < 0)
     }
 
     /// Шаг в гондоле. Её сняли — котик падает.
     pub(super) fn sit(&mut self, seat: Option<Vec2>, keys: Keys, dt: f64) {
         let Some(seat) = seat else {
-            (self.ride, self.on_ground) = (None, false);
+            self.leave();
+            self.on_ground = false;
             return;
         };
         let way = (seat - self.position) / dt;

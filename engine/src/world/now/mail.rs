@@ -1,7 +1,12 @@
-//! Письмо с почты Снега: его взяли — карточка ведёт к тому, кому оно, а отдали — обратно, за маркой.
+//! Письмо с почты Снега: его взяли — карточка ведёт к тому, кому оно, а отдали — обратно, за маркой. С дальней почтой так же:
+//! прилетел — к тому, кто её ждёт, а с флажком — на почту.
 
 use super::{cell_at, middle, Card};
-use crate::{catalog::Item, letters::Envelope, world::GameWorld};
+use crate::{
+    catalog::Item,
+    letters::Envelope,
+    world::{lodge::Errand, GameWorld},
+};
 use alloc::{format, string::String};
 
 impl GameWorld {
@@ -10,14 +15,12 @@ impl GameWorld {
     pub(super) fn mail_card(&self) -> Option<Card> {
         let (to, at) = self.mail_lead()?;
         let (text, title, detail) = match to {
-            Some(npc) => {
-                let detail = "Над ним прыгает голубой конверт";
-                ("Отнеси письмо", self.npc_name(npc), detail)
-            }
-            None => {
+            Errand::Letter(name) => ("Отнеси письмо", name, "Над ним прыгает голубой конверт"),
+            Errand::Stamp => {
                 let detail = "Её повесят на дощечку под окном";
                 ("Вернись за маркой", "Почта Снега", detail)
             }
+            Errand::Flag => ("Отнеси флажок", "Почта Снега", "Его повесят под крышу"),
         };
         // До летающего или спрятанного Мурграда сперва ещё дойти, а из норы сначала вылезают.
         let is_beside = self.way_words(at).is_empty();

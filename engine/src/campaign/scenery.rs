@@ -44,6 +44,11 @@ const ROCKET_HALF: i32 = 2;
 const TOWER: (f64, f64) = (36.0, 52.0);
 const BAND: f64 = 14.0;
 const LANTERN: (f64, f64) = (44.0, 40.0);
+/// Лампа на столько ниже купола.
+const LAMP: f64 = 11.0;
+/// На столько площадка маяка в свободной игре выше земли, и где там лампа.
+const BEACON_TALL: f64 = 130.0;
+pub(crate) const BEACON_LAMP: f64 = LAMP - BEACON_TALL - LANTERN.1;
 /// Балкон под фонарём: ширина и толщина пола.
 const BALCONY: (f64, f64) = (58.0, 4.0);
 const RAY: f64 = 420.0;
@@ -106,8 +111,11 @@ pub fn draw_balcony(canvas: &mut Canvas, world: &GameWorld) {
     let Some(Cell { x, y }) = snow.and_then(|mission| mission.cell_of(Station::Beacon)) else {
         return;
     };
-    let mut pen = Pen(canvas);
-    let (middle, floor) = (side(x) + TILE * 0.5, side(y + 1));
+    balcony(&mut Pen(canvas), (side(x) + TILE * 0.5, side(y + 1)));
+}
+
+/// Сам балкон: шейка башни, два кронштейна и настил. Место — середина настила.
+fn balcony(pen: &mut Pen, (middle, floor): (f64, f64)) {
     let (neck, (wide, thick)) = (TOWER.0 * 0.5, BALCONY);
     pen.rect((middle - neck, floor, TOWER.0, TILE), TOWER_WHITE);
     for way in [-1.0, 1.0] {
@@ -332,94 +340,149 @@ impl Site<'_> {
         Some((side(left), floor - POST_TALL, side(right - left), POST_TALL))
     }
 
-    /// Маяк: башня полосами, книзу шире, над площадкой фонарь. Починили — лампа горит и метёт лучом.
+    /// Маяк на своём холме. Починили — лампа горит и метёт лучом.
     fn beacon(&self, pen: &mut Pen, Cell { x, y }: Cell) {
         let is_lit = self.is_done(Station::Beacon);
         let middle = side(x) + TILE * 0.5;
-        let high = side(y + 2);
         let low = side(self.ground_below(x, y + 2) + 1);
-        let half = |at: f64| {
-            let share = ((at - high) / (low - high).max(1.0)).clamp(0.0, 1.0);
-            lerp(TOWER.0, TOWER.1, share) * 0.5
-        };
-        let (mut at, mut band) = (high, 0);
-        while at < low {
-            let next = (at + BAND).min(low);
-            let (above, below) = (half(at), half(next));
-            let ring = [
-                (middle - above, at),
-                (middle + above, at),
-                (middle + below, next),
-                (middle - below, next),
-            ];
-            let paint = [TOWER_WHITE, TOWER_RED][band % 2];
-            pen.shape(&ring, paint);
-            (at, band) = (next, band + 1);
-        }
-        let slot = (middle - 5.0, high + BAND * 1.5, 10.0, 12.0);
-        if slot.1 + slot.3 < low - 4.0 {
-            pen.rect(slot, if is_lit { WARM } else { COLD });
-            pen.frame(slot, 1.0, FRAME);
-        }
-        self.lantern(pen, (middle, side(y + 1)), is_lit);
-    }
-
-    fn lantern(&self, pen: &mut Pen, (middle, floor): (f64, f64), is_lit: bool) {
-        let (wide, tall) = LANTERN;
-        let (left, high) = (middle - wide * 0.5, floor - tall);
-        let glass = if is_lit {
-            WARM.alpha(0.35)
-        } else {
-            COLD.alpha(0.6)
-        };
-        pen.rect((left, high, wide, tall), glass);
-        for bar in 0..4 {
-            let x = left + wide * f64::from(bar) / 3.0;
-            pen.line((x, high), (x, floor), 2.0, FRAME);
-        }
-        pen.frame((left, high, wide, tall), 2.0, FRAME);
-        let dome = [
-            (left - 4.0, high),
-            (middle, high - 16.0),
-            (left + wide + 4.0, high),
-        ];
-        pen.shape(&dome, TOWER_RED);
-        pen.line((middle, high - 16.0), (middle, high - 24.0), 2.0, FRAME);
-        pen.disk((middle, high - 25.0), 2.0, FRAME);
-        let lamp = (middle, high + 11.0);
+        tower(pen, middle, (side(y + 2), low), is_lit);
+        let lamp = lantern(pen, (middle, side(y + 1)), is_lit);
         if is_lit {
-            self.sweep(pen, lamp);
+            sweep(pen, lamp, self.age, Rgba::rgb(1.0, 0.92, 0.55).alpha(0.2));
             pen.disk(lamp, 11.0, Rgba::rgb(1.0, 0.9, 0.5).alpha(0.35));
         }
-        pen.disk(
+        bulb(
+            pen,
             lamp,
-            5.0,
             Rgba::opaque(if is_lit { 0xFFE08A } else { 0x4A4F5C }),
         );
     }
+}
 
-    /// Два конуса света ходят по горизонту. Там, где луч уходит в склон, его закрывают клетки мира.
-    fn sweep(&self, pen: &mut Pen, (x, y): (f64, f64)) {
-        let light = Rgba::rgb(1.0, 0.92, 0.55).alpha(0.2);
-        for turn in [0.0, PI] {
-            let angle = self.age * 0.9 + turn;
-            let way = Vec2::new(cos(angle), sin(angle) * 0.3).normalized();
-            let edge = |far: f64, half: f64| {
-                let (dx, dy) = (
-                    way.x() * far - way.y() * half,
-                    way.y() * far + way.x() * half,
-                );
-                (x + dx, y + dy)
-            };
-            let cone = [
-                edge(0.0, 3.0),
-                edge(RAY, 40.0),
-                edge(RAY, -40.0),
-                edge(0.0, -3.0),
-            ];
-            pen.shape(&cone, light);
-        }
+/// Башня маяка полосами, книзу шире: её верх и земля.
+fn tower(pen: &mut Pen, middle: f64, (high, low): (f64, f64), is_lit: bool) {
+    let half = |at: f64| {
+        let share = ((at - high) / (low - high).max(1.0)).clamp(0.0, 1.0);
+        lerp(TOWER.0, TOWER.1, share) * 0.5
+    };
+    let (mut at, mut band) = (high, 0);
+    while at < low {
+        let next = (at + BAND).min(low);
+        let (above, below) = (half(at), half(next));
+        let ring = [
+            (middle - above, at),
+            (middle + above, at),
+            (middle + below, next),
+            (middle - below, next),
+        ];
+        let paint = [TOWER_WHITE, TOWER_RED][band % 2];
+        pen.shape(&ring, paint);
+        (at, band) = (next, band + 1);
     }
+    if high + BAND * 1.5 + 12.0 < low - 4.0 {
+        slot(pen, (middle, high), is_lit);
+    }
+}
+
+/// Окошко башни, у которой здесь верх.
+fn slot(pen: &mut Pen, (middle, high): (f64, f64), is_lit: bool) {
+    let window = (middle - 5.0, high + BAND * 1.5, 10.0, 12.0);
+    pen.rect(window, if is_lit { WARM } else { COLD });
+    pen.frame(window, 1.0, FRAME);
+}
+
+/// Фонарь над площадкой: стёкла, купол и место лампы, которое он и отдаёт.
+fn lantern(pen: &mut Pen, (middle, floor): (f64, f64), is_lit: bool) -> (f64, f64) {
+    let (wide, tall) = LANTERN;
+    let (left, high) = (middle - wide * 0.5, floor - tall);
+    let glass = if is_lit {
+        WARM.alpha(0.35)
+    } else {
+        COLD.alpha(0.6)
+    };
+    pen.rect((left, high, wide, tall), glass);
+    for bar in 0..4 {
+        let x = left + wide * f64::from(bar) / 3.0;
+        pen.line((x, high), (x, floor), 2.0, FRAME);
+    }
+    pen.frame((left, high, wide, tall), 2.0, FRAME);
+    let dome = [
+        (left - 4.0, high),
+        (middle, high - 16.0),
+        (left + wide + 4.0, high),
+    ];
+    pen.shape(&dome, TOWER_RED);
+    pen.line((middle, high - 16.0), (middle, high - 24.0), 2.0, FRAME);
+    pen.disk((middle, high - 25.0), 2.0, FRAME);
+    (middle, high + LAMP)
+}
+
+fn bulb(pen: &mut Pen, lamp: (f64, f64), ink: Rgba) {
+    pen.disk(lamp, 5.0, ink);
+}
+
+/// Два конуса света ходят по горизонту. Там, где луч уходит в склон, его закрывают клетки мира.
+fn sweep(pen: &mut Pen, lamp: (f64, f64), age: f64, light: Rgba) {
+    cones(pen, lamp, age, RAY, light);
+}
+
+fn cones(pen: &mut Pen, (x, y): (f64, f64), age: f64, ray: f64, light: Rgba) {
+    let wide = 40.0 * ray / RAY;
+    for turn in [0.0, PI] {
+        let angle = age * 0.9 + turn;
+        let way = Vec2::new(cos(angle), sin(angle) * 0.3).normalized();
+        let edge = |far: f64, half: f64| {
+            let (dx, dy) = (
+                way.x() * far - way.y() * half,
+                way.y() * far + way.x() * half,
+            );
+            (x + dx, y + dy)
+        };
+        let cone = [
+            edge(0.0, 3.0),
+            edge(ray, wide),
+            edge(ray, -wide),
+            edge(0.0, -3.0),
+        ];
+        pen.shape(&cone, light);
+    }
+}
+
+/// Маяк у почты в свободной игре: начало координат — земля под серединой башни. Низ башни прячется за клетками мира.
+pub(crate) fn draw_beacon(canvas: &mut Canvas) {
+    let mut pen = Pen(canvas);
+    let floor = -BEACON_TALL;
+    tower(&mut pen, 0.0, (floor + TILE, TILE), true);
+    balcony(&mut pen, (0.0, floor));
+    let lamp = lantern(&mut pen, (0.0, floor), true);
+    bulb(&mut pen, lamp, WARM);
+}
+
+/// Его лампа, окошко и лучи для слоя, который темнота не гасит. `dark` — как темно вокруг, 0..=1: днём лучей почти не
+/// видно. Вдали луч тает: он сложен из коротких и длинных.
+pub(crate) fn draw_beacon_light(canvas: &mut Canvas, age: f64, lamp: Rgba, dark: f64) {
+    let mut pen = Pen(canvas);
+    let at = (0.0, BEACON_LAMP);
+    for share in [0.4, 0.6, 0.8, 1.0] {
+        cones(
+            &mut pen,
+            at,
+            age,
+            RAY * share,
+            lamp.alpha(0.01 + 0.05 * dark),
+        );
+    }
+    pen.disk(at, 11.0, lamp.alpha(0.2 + 0.25 * dark));
+    bulb(&mut pen, at, lamp);
+    slot(&mut pen, (0.0, TILE - BEACON_TALL), true);
+}
+
+/// Где на башне висит лампочка гирлянды под этим номером: они идут вокруг неё сверху вниз.
+pub(crate) fn beacon_bulb(number: usize) -> (f64, f64) {
+    let y = -BEACON_TALL + 2.0 * TILE + number as f64 * 6.0;
+    let share = (y + BEACON_TALL) / BEACON_TALL;
+    let half = lerp(TOWER.0, TOWER.1, share) * 0.5 - 2.0;
+    (half * sin(number as f64 * 0.9), y)
 }
 
 /// Стена за двором на земле: весь его воздух над полом.

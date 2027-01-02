@@ -178,7 +178,11 @@ impl GameWorld {
         } else {
             ""
         };
-        [format!("Летим в «{name}»"), format!("{known}Там: {blurb}.")]
+        // Почтальон Снега везёт письма друзьям: подскажем, где их ещё ждут.
+        let mail = self.waits_for_letter(to);
+        let mail = mail.map_or(String::new(), |friend| format!("Письма ждёт {friend}! "));
+        let about = format!("{known}{mail}Там: {blurb}.");
+        [format!("Летим в «{name}»"), about]
     }
 
     /// Большая кнопка: надпись, подсказка над ней и можно ли нажать.

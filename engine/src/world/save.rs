@@ -258,6 +258,7 @@ impl GameWorld {
         }
         // Комната домика лежит поверх улицы: там, где в ней стоит котик, бывает и стена соседей.
         let porch = self.visited().and_then(|_| self.porch());
+        let porch = porch.or_else(|| self.under_the_roof(&self.hero));
         let at = porch.unwrap_or(self.hero.position);
         packed!(self).save(file, at)
     }
@@ -265,6 +266,7 @@ impl GameWorld {
     /// Запись друга на этом месте (`Save.hero_entry`). Из гостей и из котолёта он выходит к двери.
     pub(super) fn save_guest(&self, who: usize) -> Variant {
         let porch = self.visit_of(who).and_then(|visit| self.porch_of(visit));
+        let porch = porch.or_else(|| self.under_the_roof(self.cat(who)));
         let at = porch.unwrap_or(self.cat(who).position);
         let (cat, look, entry, deaths) = if who == self.seated() {
             (packed!(self), self.statue_look, &self.entry, self.deaths)

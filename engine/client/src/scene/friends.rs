@@ -219,11 +219,12 @@ impl Scene {
         cats.filter(Shown::is_plumed).collect()
     }
 
-    pub(super) fn draw_friends(&self, sketch: &mut Canvas, frame: Rect) {
+    /// `perched` — те, кто сидит с друзьями на крыше почты: там светло, и рисуют их отдельно.
+    pub(super) fn draw_friends(&self, sketch: &mut Canvas, frame: Rect, perched: bool) {
         let near = frame.grow(SHADE);
         for friend in self.near_friends() {
             let at = friend.hero.position;
-            if near.contains(at.x, at.y) {
+            if near.contains(at.x, at.y) && friend.hero.is_perched() == perched {
                 sketch.move_to(Vec2::default());
                 let stitch = self.drawing_of(friend.uid).map(Sewn::embroidery);
                 self.draw_player(sketch, &friend.shown(), stitch, |_, _| {});

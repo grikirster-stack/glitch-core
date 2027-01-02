@@ -93,6 +93,11 @@ pub(super) static PAIR: Pair = Pair {
                 patch("Напёрсток! Ты на работе!").with(Gasps),
             ],
         ],
+        far: &[
+            thimble("Пишут: «К нам пришёл левый валенок. Один. Не ваш?»").with(Gasps),
+            patch("А у нас давно скучает правый! Пусть встретятся.").with(Cheers),
+            thimble("Записываю: «Пара нашлась». А тебе — флажок Города!"),
+        ],
         ..Talks::NONE
     },
     scene: Scene {
@@ -348,7 +353,7 @@ fn dress(who: Voice, _: bool) -> (Look, Outfit) {
     // Заплатка трёхцветная, с бантиком, а Напёрсток чёрный с белой грудкой и в очках: он же всё записывает.
     let look = match who {
         Voice::First => Look(0x1106),
-        Voice::Second => Look(0x3303),
+        _ => Look(0x3303),
     };
     (look, Outfit::of(Biome::City))
 }

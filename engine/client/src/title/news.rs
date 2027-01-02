@@ -41,6 +41,7 @@ const BOOTH: [u8; 7] = [0xff, 0xb5, 0xff, 0xc3, 0xc3, 0x81, 0xff];
 const ROCKET: [u8; 7] = [0x24, 0x3c, 0x24, 0x3c, 0x7e, 0xdb, 0x99];
 const BUBBLE: [u8; 7] = [0x7e, 0x81, 0xbd, 0x81, 0x7e, 0x18, 0x10];
 const CAMERA: [u8; 7] = [0x18, 0x7e, 0xc3, 0x99, 0x99, 0xc3, 0x7e];
+const FLAG: [u8; 7] = [0x40, 0x7c, 0x7f, 0x7c, 0x40, 0x40, 0x40];
 const COMIC: [u8; 7] = [0xff, 0x81, 0xa1, 0x89, 0x9d, 0xbf, 0xff];
 const LAMP: [u8; 7] = [0x10, 0x38, 0x7c, 0x6c, 0x7c, 0x38, 0x10];
 const SPARK: [u8; 7] = [0x10, 0x92, 0x54, 0xee, 0x54, 0x92, 0x10];
@@ -58,7 +59,7 @@ const fn news(icon: Picture, title: &'static str, words: &'static str) -> News {
 
 /// От старых к свежим. Профиль помнит, сколько строк игрок уже видел, поэтому новая ложится в конец, а порядок не
 /// меняется.
-const NEWS: [News; 44] = [
+const NEWS: [News; 45] = [
     news(
         Thing(Item::RAINBOW_CORE),
         "Игра стала новой внутри",
@@ -273,6 +274,11 @@ const NEWS: [News; 44] = [
         Sign(COMIC, SKY),
         "Кто же стучит?",
         "Сложи письмо из Костяного края — и три картинки всё покажут!",
+    ),
+    news(
+        Sign(FLAG, PINK),
+        "Дальняя почта",
+        "Собери в Снегу все марки — дадут письма в шесть краёв. И друзья прилетят!",
     ),
     news(
         Sign(SPARK, GOLD),
