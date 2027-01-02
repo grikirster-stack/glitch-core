@@ -61,7 +61,13 @@ impl Scene {
     }
 
     fn gather_lately(&self, seen: u32) -> Option<Lately> {
-        let seed = self.postcard_seed();
+        let seed = self.postcard_seed()?;
+        let newest = self.album.borrow().last_number();
+        // Альбом начали заново — и номера в нём тоже. А не прибавилось ни снимка — и листать его незачем.
+        let seen = if seen > newest { 0 } else { seen };
+        if newest == seen {
+            return None;
+        }
         let world = &self.world;
         // Последняя из частей, где ещё есть дело: она и есть «что дальше».
         let mut acts = world.story_page().into_iter().rev();
@@ -79,13 +85,9 @@ impl Scene {
             .map(|moment| moment.words(world))
             .collect();
         let today = world.clock.day;
-        let mut album = self.album.borrow_mut();
-        let found = album.latest(PHOTOS, PAGES, |snap| {
-            seed.is_some() && snap.seed == seed && snap.day <= today && known.contains(&snap.words)
+        let found = self.album.borrow_mut().latest(PHOTOS, PAGES, |snap| {
+            snap.seed == Some(seed) && snap.day <= today && known.contains(&snap.words)
         });
-        // Альбом начали заново — и номера в нём тоже.
-        let seen = if seen > album.last_number() { 0 } else { seen };
-        drop(album);
         let &(last, _) = found.last().filter(|(number, _)| *number > seen)?;
         let size = (SIZE.0 as usize, SIZE.1 as usize);
         let photos = found
