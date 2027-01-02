@@ -751,6 +751,7 @@ pub fn guest(case: &Variant) -> Guest {
         look: Some(case.int("look", 0) as u16),
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     }
 }
 

@@ -39,7 +39,7 @@ use mur_glitch_core::{
     shades::{self, Shade},
     shadow,
     skis::{Ride, Stand},
-    sky::Hour,
+    sky::{Hour, Label},
     street::Street,
     terrain::{self, Biome},
     volcanic, weather,
@@ -547,9 +547,17 @@ impl Scene {
         // В гостях на сервере видна и своя роща, если у мира её нет.
         let own = self.shows_own_grove().then_some(&self.own_grove);
         self.sky.grow(&self.world, own, self.music.glow());
-        self.sky.sign(&self.world, |nick| {
-            let dots = text::dots(Default::default(), nick);
-            (dots.collect(), text::width(nick, 1) - 1)
+        let lang = self.lang;
+        self.sky.sign(&self.world, |label| {
+            let (lang, words) = match label {
+                Label::Nick(nick) => (Default::default(), nick.into()),
+                Label::World(title, 0) => (lang, lang.shown(title)),
+                Label::World(title, cats) => {
+                    (lang, format!("{} · {cats}", lang.shown(title)).into())
+                }
+            };
+            let dots = text::dots(lang, &words).collect();
+            (dots, text::width(&words, 1) - 1)
         });
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;

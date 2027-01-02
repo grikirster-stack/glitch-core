@@ -1,10 +1,13 @@
 //! Паспорт котика (scripts/core/passport.gd, docs/adr/0009-living-universe.md, § 23): штампы миров, куда он прилетал,
-//! звёздочки за помощь их соседям и нотки тех миров, которые поют его имя (docs/adr/0039-answer-me.md, пятьдесят второй
-//! проход). Живёт в профиле, как рыбки и ателье, и ездит с котиком из мира в мир. Когда ставить штамп, решает клиент: сами
-//! миры о паспорте не знают.
+//! звёздочки за помощь их соседям, нотки тех миров, которые поют его имя (docs/adr/0039-answer-me.md, пятьдесят второй
+//! проход), и сердечки там, где сосед получил от него [привет](crate::world::Greets). Живёт в профиле, как рыбки и ателье, и ездит
+//! с котиком из мира в мир. Когда ставить штамп, решает клиент: сами миры о паспорте не знают.
 
-use crate::godot::{ConfigFile, Dictionary, Variant};
-use alloc::{collections::BTreeMap, format, string::String};
+use crate::{
+    godot::{ConfigFile, Dictionary, Variant},
+    world::{Greets, WorldId},
+};
+use alloc::{collections::BTreeMap, format, string::String, vec::Vec};
 
 /// Больше штампов в паспорт не влезет. Миров в меню не больше двенадцати.
 const PAGES: usize = 32;
@@ -13,6 +16,10 @@ pub const SECTION: &str = "passport";
 const STAMPS: &str = "stamps";
 const HELPED: &str = "helped";
 const SUNG: &str = "sung";
+const GREETED: &str = "greeted";
+/// Из какого мира котик везёт привет и когда приветы облетели все миры.
+const CARRIES: &str = "carries";
+const ROUND: &str = "round";
 
 /// `id` мира из его файла и когда это случилось, в секундах с 1970 года.
 type Marks = BTreeMap<String, i64>;
@@ -25,6 +32,12 @@ pub struct Passport {
     helped: Marks,
     /// Мир запомнил имя котика и поёт его в своей песне.
     sung: Marks,
+    /// Сосед этого мира получил привет, который котик привёз.
+    greeted: Marks,
+    /// Мир, из которого он везёт привет сейчас. Пусто — не везёт ничего.
+    carries: String,
+    /// Когда привет обошёл все миры. Ноль — ещё нет.
+    round: i64,
 }
 
 /// Кривую запись пропускаем, остальные берём.
@@ -66,21 +79,42 @@ impl Passport {
             stamps: read(config.get(SECTION, STAMPS)),
             helped: read(config.get(SECTION, HELPED)),
             sung: read(config.get(SECTION, SUNG)),
+            greeted: read(config.get(SECTION, GREETED)),
+            carries: config
+                .get(SECTION, CARRIES)
+                .and_then(Variant::as_str)
+                .unwrap_or_default()
+                .into(),
+            round: config
+                .get(SECTION, ROUND)
+                .and_then(Variant::as_int)
+                .unwrap_or(0)
+                .max(0),
         };
-        // Звёздочку и нотку ставят на штамп: без него им негде быть.
+        // Звёздочку, нотку и сердечко ставят на штамп: без него им негде быть.
         let stamps = &passport.stamps;
-        for marks in [&mut passport.helped, &mut passport.sung] {
+        for marks in [
+            &mut passport.helped,
+            &mut passport.sung,
+            &mut passport.greeted,
+        ] {
             marks.retain(|world, _| stamps.contains_key(world));
+        }
+        if !stamps.contains_key(&passport.carries) {
+            passport.carries.clear();
         }
         passport
     }
 
     /// Поля раздела [`SECTION`].
-    pub fn fields(&self) -> [(&'static str, Variant); 3] {
+    pub fn fields(&self) -> [(&'static str, Variant); 6] {
         [
             (STAMPS, save(&self.stamps)),
             (HELPED, save(&self.helped)),
             (SUNG, save(&self.sung)),
+            (GREETED, save(&self.greeted)),
+            (CARRIES, self.carries.as_str().into()),
+            (ROUND, self.round.into()),
         ]
     }
 
@@ -90,6 +124,7 @@ impl Passport {
             (&mut self.stamps, other.stamps),
             (&mut self.helped, other.helped),
             (&mut self.sung, other.sung),
+            (&mut self.greeted, other.greeted),
         ];
         for (own, other) in pairs {
             for (world, at) in other {
@@ -97,6 +132,13 @@ impl Passport {
                 *known = at.min(*known);
             }
         }
+        if self.carries.is_empty() {
+            self.carries = other.carries;
+        }
+        self.round = match (self.round, other.round) {
+            (0, at) | (at, 0) => at,
+            (own, other) => own.min(other),
+        };
     }
 
     /// Котик прилетел в этот мир. `false` — штамп уже стоит.
@@ -114,6 +156,39 @@ impl Passport {
         self.stamps.contains_key(world) && note(&mut self.sung, world, at)
     }
 
+    /// С каким приветом котик приходит в мир и где такие уже получили.
+    pub fn greets(&self) -> Greets {
+        Greets {
+            from: WorldId::named(&self.carries),
+            given: self
+                .greeted
+                .keys()
+                .filter_map(|id| WorldId::named(id))
+                .collect(),
+            is_sung: self.round > 0,
+        }
+    }
+
+    /// Что стало с приветами в мире, где котик играет. Ответ — какие миры получили привет только что и надо ли записать паспорт.
+    /// Миров без штампа он не помнит.
+    pub fn follow(&mut self, greets: &Greets, at: i64) -> (Vec<String>, bool) {
+        let given = greets.given.iter().map(WorldId::as_str);
+        let given = given
+            .filter(|&world| self.stamps.contains_key(world) && note(&mut self.greeted, world, at));
+        let fresh: Vec<String> = given.map(Into::into).collect();
+        let carries = greets.from.as_ref().map_or("", WorldId::as_str);
+        let is_handed = self.stamps.contains_key(carries) && self.carries != carries;
+        if is_handed {
+            self.carries = carries.into();
+        }
+        let is_round = greets.is_sung && self.round == 0;
+        if is_round {
+            self.round = at;
+        }
+        let is_changed = !fresh.is_empty() || is_handed || is_round;
+        (fresh, is_changed)
+    }
+
     /// Когда котик прилетел в этот мир впервые.
     pub fn stamp_of(&self, world: &str) -> Option<i64> {
         self.stamps.get(world).copied()
@@ -126,6 +201,11 @@ impl Passport {
     /// Поёт ли этот мир имя котика.
     pub fn has_note(&self, world: &str) -> bool {
         self.sung.contains_key(world)
+    }
+
+    /// Получил ли сосед этого мира привет.
+    pub fn has_heart(&self, world: &str) -> bool {
+        self.greeted.contains_key(world)
     }
 
     /// Сколько из этих миров уже в паспорте.
@@ -155,15 +235,30 @@ pub fn remembered(title: &str) -> String {
     format!("Нотка в паспорт: мир «{title}» теперь поёт и твоё имя!")
 }
 
-/// Строка над карточками «Наших миров»: сколько штампов, а когда собраны все — сколько миров поют имя котика.
-pub fn line(have: usize, sung: usize, all: usize) -> String {
+/// Лента: на штампе мира `title` сердечко — привет там получили уже в `have` мирах из `all`.
+pub fn delivered(title: &str, have: usize, all: usize) -> String {
+    let heart = format!("Сердечко в паспорт: сосед мира «{title}» получил привет!");
+    if have >= all {
+        format!("{heart} Он облетел все миры: {have} из {all}.")
+    } else {
+        format!("{heart} Приветов: {have} из {all}.")
+    }
+}
+
+/// Строка над карточками «Наших миров»: сколько штампов, собраны все — сколько миров поют имя котика, а поют все — сколько соседей
+/// получили привет.
+pub fn line(have: usize, sung: usize, greeted: usize, all: usize) -> String {
     if have == 0 {
         "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп.".into()
     } else if have < all {
         format!("Паспорт: штампов {have} из {all}. Облети все миры!")
     } else if sung < all {
         format!("Паспорт полон! Твоё имя поют миры: {sung} из {all}. Постучи вечером у соседа!")
+    } else if greeted < all {
+        format!(
+            "Твоё имя поют все миры! Приветы соседям: {greeted} из {all}. Сядь рядом с соседом!"
+        )
     } else {
-        format!("Паспорт полон, и твоё имя поют все миры: {sung} из {all}!")
+        format!("Паспорт полон, и твой привет облетел все миры: {greeted} из {all}!")
     }
 }

@@ -134,6 +134,11 @@ struct Constellation {
 }
 
 fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
+    let keeper = match name {
+        "murgrad" => "Пончик",
+        "kosmosklon" => "Иней",
+        _ => "",
+    };
     Sister {
         id: WorldId::named(name).unwrap(),
         name: title.into(),
@@ -143,7 +148,10 @@ fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Sister {
         players: 0,
         seats: 8,
         rests: None,
-        trade: Trade::default(),
+        trade: Trade {
+            keeper: keeper.into(),
+            ..Trade::default()
+        },
     }
 }
 

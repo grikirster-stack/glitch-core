@@ -105,6 +105,7 @@ fn the_guest_and_the_host_have_separate_earnings() {
         laurels: Default::default(),
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     });
     assert_eq!(guest, 1);
     world.pass_turn(guest);

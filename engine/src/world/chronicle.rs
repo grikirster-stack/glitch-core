@@ -155,6 +155,8 @@ impl Event {
             )),
             "guest" => format!("В гости прилетал друг со звезды «{}»", star(what)?),
             "word" => by(&format!("В небе загорелось слово «{}»", star(what)?)),
+            "greet" => by(&format!("Привет из мира «{what}»")),
+            "circle" => by("Привет облетел все миры"),
             "tale" => format!(
                 "Тим и Кир сыграли сказку «{}»",
                 tale(what.parse().ok()?).title

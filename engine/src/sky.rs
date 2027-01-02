@@ -6,6 +6,7 @@ mod grove;
 mod paint;
 mod round;
 mod word;
+mod worlds;
 
 pub use far::Mask;
 use grove::Grove;
@@ -33,6 +34,15 @@ pub const FARTHEST: (i32, i32) = (2240, 1280);
 
 /// Доли дня, сумерек и ночи.
 pub type Phase = [f32; 3];
+
+/// Что подписано на небе.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Label<'a> {
+    /// Ник котика: его не переводят.
+    Nick(&'a str),
+    /// Название одного из «Наших миров» и сколько котиков там сейчас играет.
+    World(&'a str, u16),
+}
 
 /// Радиус Мурры на небе звезды, точки кадра: до неё далеко.
 const MURRA: i32 = 26;
@@ -197,17 +207,21 @@ impl Sky {
         self.yard = evening.map_or(0., |cradle| (0.8 + 0.2 * sin(cradle.time * 1.1)) as f32);
         self.grove = Grove::of(world, own, sung, self.grove.take());
         self.round = round::dots(world, self.size, self.hour.phase);
-        self.round
-            .extend(word::dots(world, self.size, self.hour.phase));
+        for more in [word::dots, worlds::dots] {
+            self.round.extend(more(world, self.size, self.hour.phase));
+        }
         self.round.sort_by_key(|dot| dot.1);
     }
 
-    /// Чьи это слова горят в небе: подписи у картинок гостей. `letters` — точки букв и ширина надписи. Зовём раз на кадр, после
-    /// [`Sky::grow`].
-    pub fn sign(&mut self, world: &GameWorld, letters: impl Fn(&str) -> (Vec<(i32, i32)>, i32)) {
-        let names = word::names(world, self.size, self.hour.phase, letters);
-        if !names.is_empty() {
-            self.round.extend(names);
+    /// Чьи это слова горят в небе и как зовут звёзды «Наших миров». `letters` — точки букв и ширина надписи. Зовём раз на кадр,
+    /// после [`Sky::grow`].
+    pub fn sign(&mut self, world: &GameWorld, letters: impl Fn(Label) -> (Vec<(i32, i32)>, i32)) {
+        let was = self.round.len();
+        for names in [word::names, worlds::names] {
+            self.round
+                .extend(names(world, self.size, self.hour.phase, &letters));
+        }
+        if self.round.len() > was {
             self.round.sort_by_key(|dot| dot.1);
         }
     }

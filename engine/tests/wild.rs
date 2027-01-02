@@ -257,6 +257,7 @@ fn a_crowd_meets_a_stronger_worm() {
         look: None,
         sewn: Default::default(),
         word: None,
+        greets: Default::default(),
     });
     world.pass_turn(who);
     let beside = stand(&world, 2);

@@ -4,7 +4,8 @@
 //!
 //! Кому уже рассказал, тому не повторяет. Вечером он зовёт постучать там, где светится земля ([`super::super::knock`]), днём —
 //! прийти вечером, а когда мир ответил, напоминает: в твоём мире тоже стучат. Старому знакомому он раз в день вспоминает, что
-//! [тут было](super::memory), а чьё [слово](crate::world::word) горело над этим миром, того спросит о нём.
+//! [тут было](super::memory), а чьё [слово](crate::world::word) горело над этим миром, того спросит о нём. И передаёт с гостем
+//! [привет](crate::world::greet) соседям из других миров.
 
 use super::{
     memory::{memories, Memory, When},
@@ -39,6 +40,14 @@ const WATCHES: &str = "Первые ночи я присмотрю: тени т�
 const SINGS: &str = "Теперь в его песне есть и твоё имя!";
 /// Слово гостя [горело](crate::world::word) над этим миром. Кто именно пел, сосед не знает: игрок может быть и девочкой.
 const WORD: &str = "«{thing}»! Так это твоё слово? Здесь все слышали!";
+/// Гость привёз [привет](crate::world::greet): от кого и из какого мира. Каждый раз другими словами.
+const THANKS: [&str; 3] = [
+    "Привет от соседа? Да это же {nick} из мира «{thing}»! Спасибо!",
+    "«{thing}»! Там живёт {nick}. Он передал мне привет? Вот здорово!",
+    "{nick} машет мне из мира «{thing}»? И я ему машу!",
+];
+const CARRY: &str = "Полетишь к другим соседям — передай им от меня привет!";
+const ROUND: &str = "Твой привет облетел все наши миры! Слышишь? Они поют вместе!";
 
 /// Что он сейчас вспоминает.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -57,12 +66,18 @@ pub enum Part {
     Sings,
     /// Слово гостя слышали и здесь.
     Word,
+    /// Гость привёз привет от другого соседа. Число — какими словами сказать спасибо.
+    Thanks(u8),
+    /// Просит передать привет дальше.
+    Carry,
+    /// Привет обошёл все миры.
+    Round,
     /// Что тут было и как давно.
     Memory(Memory, When),
 }
 
 impl Part {
-    pub const AFTER: [Self; 7] = [
+    pub const AFTER: [Self; 12] = [
         Self::Invites,
         Self::Waits,
         Self::Glad,
@@ -70,6 +85,11 @@ impl Part {
         Self::Watches,
         Self::Sings,
         Self::Word,
+        Self::Thanks(0),
+        Self::Thanks(1),
+        Self::Thanks(2),
+        Self::Carry,
+        Self::Round,
     ];
 
     pub fn words(self, charter: &Charter) -> &str {
@@ -82,6 +102,9 @@ impl Part {
             Self::Watches => WATCHES,
             Self::Sings => SINGS,
             Self::Word => WORD,
+            Self::Thanks(number) => THANKS[usize::from(number) % THANKS.len()],
+            Self::Carry => CARRY,
+            Self::Round => ROUND,
             Self::Memory(memory, _) => memory.words(),
         }
     }
@@ -174,11 +197,14 @@ impl GameWorld {
         let waits = guests.iter().any(|&who| {
             let uid = self.uid_of(who);
             let is_new = !self.knows_tale(uid) || is_lit && !self.heard_name(uid);
-            is_new && is_calm(who)
+            (is_new || self.greeting_of(who).is_some()) && is_calm(who)
         });
         let today = self.clock.day;
         let has_news = |who| {
-            self.word_to_praise(who).is_some() || self.hears_memories(self.uid_of(who), today)
+            let greets = self.is_round_done(who, false) || self.can_carry(who);
+            greets
+                || self.word_to_praise(who).is_some()
+                || self.hears_memories(self.uid_of(who), today)
         };
         let is_friend = |who| has_news(who) && is_calm(who);
         let has_friend = guests.into_iter().any(is_friend) && !waits && !keeper.recall.is_on();
@@ -187,13 +213,38 @@ impl GameWorld {
         recall.sits = if has_friend { recall.sits + STEP } else { 0.0 };
         if recall.sits >= SITS {
             recall.sits = 0.0;
-            // О слове гостя — раньше, чем о том, что тут было: горело оно только что.
-            recall.script = match self.word_of_guest(post) {
+            // О слове гостя — раньше, чем о том, что тут было: горело оно только что. А привет ждать не любит.
+            let part = self.greets_for(post).or_else(|| self.word_of_guest(post));
+            recall.script = match part {
                 Some(saying) => Vec::from([saying]),
                 None => self.memories_for(post),
             };
         }
         keeper.recall.near >= LINGERS || keeper.recall.is_on()
+    }
+
+    /// Привет знакомого гостя обошёл все миры, а песни о нём ещё не было. Или гостю самому пора везти привет.
+    fn greets_for(&self, post: &Post) -> Option<Saying> {
+        let guests = self.guests_of(post, BESIDE);
+        let has = |is_his: fn(&Self, usize) -> bool| guests.iter().any(|&who| is_his(self, who));
+        if has(|world, who| world.is_round_done(who, false)) {
+            Some(Saying::of(Part::Round))
+        } else if has(Self::can_carry) {
+            Some(Saying::of(Part::Carry))
+        } else {
+            None
+        }
+    }
+
+    /// Гость привёз привет: сосед узнаёт, от кого он.
+    fn thanks_to(&self, who: usize) -> Option<Saying> {
+        let from = self.greeting_of(who)?;
+        let turn = self.clock.day.unsigned_abs() as usize + who;
+        Some(Saying {
+            part: Part::Thanks((turn % THANKS.len()) as u8),
+            nick: from.trade.keeper.clone(),
+            thing: from.name.clone(),
+        })
     }
 
     /// Над миром горело слово того, кто сидит рядом, и сосед его узнал.
@@ -245,15 +296,20 @@ impl GameWorld {
             if speaks || !waits {
                 return tells;
             }
-            let is_new = |&who: &usize| !self.knows_tale(self.uid_of(who));
-            let Some(who) = self.guests_of(post, BESIDE).into_iter().find(is_new) else {
+            let guests = self.guests_of(post, BESIDE);
+            let is_new = |who: &usize| !self.knows_tale(self.uid_of(*who));
+            let new = guests.iter().copied().find(is_new);
+            let courier = guests
+                .into_iter()
+                .find(|&who| self.greeting_of(who).is_some());
+            let Some(who) = new.or(courier) else {
                 return false;
             };
             // Сперва «привет», а потом рассказ.
             if self.first_hello(keeper, post, who) {
                 return true;
             }
-            keeper.recall.script = self.tale_for_guests(post);
+            keeper.recall.script = self.script_for(post, new.is_some(), courier);
         }
         if speaks {
             return true;
@@ -270,11 +326,30 @@ impl GameWorld {
             if saying.part == Part::Waits && self.name_spot_by(post.cell).is_some() {
                 saying.part = Part::Invites;
             }
-            let part = saying.part;
             self.keeper_recalls(keeper, post, saying);
-            self.show_part(keeper, post, part);
+            self.show_part(keeper, post);
         }
         true
+    }
+
+    /// Кто привёз привет, того встречают им, и новенького тоже: рассказ о стуке — следом. Дальше привет летит уже от двоих, а
+    /// обошёл он все миры — это в конце.
+    fn script_for(&self, post: &Post, is_new: bool, courier: Option<usize>) -> Vec<Saying> {
+        let thanks = courier.and_then(|who| self.thanks_to(who));
+        let tale = if is_new {
+            self.tale_for_guests(post)
+        } else {
+            Vec::new()
+        };
+        let last = courier.and_then(|who| {
+            if self.is_round_done(who, true) {
+                Some(Part::Round)
+            } else {
+                (!is_new && self.has_far_stops(who)).then_some(Part::Carry)
+            }
+        });
+        let last = last.map(Saying::of);
+        thanks.into_iter().chain(tale).chain(last).collect()
     }
 
     /// Пока он рассказывает, он смотрит на ближнего гостя, а вспомнил о постройке — в её сторону.
@@ -317,7 +392,10 @@ impl GameWorld {
 
     /// Строчку он и показывает: стук — лапой, имя — поёт земля под ним. Дошёл до имени — гости рассказ знают. А вспомнил о доме
     /// гостя — лента подскажет, где тот дом.
-    fn show_part(&mut self, keeper: &Keeper, post: &Post, part: Part) {
+    fn show_part(&mut self, keeper: &Keeper, post: &Post) {
+        let Line::Recalls(part) = keeper.voice.line else {
+            return;
+        };
         let guests = self.guests_of(post, LEAVES).into_iter();
         let last = post.charter.tale().len() - 1;
         let score: Vec<Hit> = match part {
@@ -346,6 +424,11 @@ impl GameWorld {
             Part::Home => {
                 return guests.for_each(|who| self.tell_one(self.uid_of(who), AT_HOME));
             }
+            Part::Thanks(_) => {
+                return guests.for_each(|who| self.give_greeting(who, &keeper.voice.thing));
+            }
+            Part::Carry => return guests.for_each(|who| self.take_greeting(who)),
+            Part::Round => return self.start_parade(post.middle()),
             _ => return,
         };
         if !self.knock.is_ringing() {
@@ -358,12 +441,16 @@ impl GameWorld {
 
     /// Мир спел гостю своё имя и запомнил его: сосед рад и напоминает о доме. `false` — соседа у таблички нет.
     pub(in crate::world) fn keeper_rejoices(&mut self) -> bool {
-        let cheer = |_: &mut Self, keeper: &mut Keeper, _: &Post| {
+        let cheer = |world: &mut Self, keeper: &mut Keeper, post: &Post| {
             let is_home = matches!(keeper.duty, Duty::Home | Duty::Waits);
             if is_home {
                 keeper.voice.left = 0.0;
-                let script = [Part::Glad, Part::Sings, Part::Home];
-                keeper.recall.script = script.map(Saying::of).to_vec();
+                // Мир гостя уже знает — можно и попросить о деле.
+                let mut guests = world.guests_of(post, LEAVES).into_iter();
+                let carries = guests.any(|who| world.can_carry(who));
+                let script = [Part::Glad, Part::Sings, Part::Home].into_iter();
+                let script = script.chain(carries.then_some(Part::Carry));
+                keeper.recall.script = script.map(Saying::of).collect();
                 keeper.recall.pause = PAUSE;
             }
             is_home

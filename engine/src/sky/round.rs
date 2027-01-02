@@ -20,7 +20,7 @@ const PLACE: (f32, f32) = (0.45, 0.21);
 const PITCH: f32 = 2.6 / 360.;
 /// Пока у звезды нет имени, нет и своего цвета.
 const NAMELESS: Rgba = Rgba::rgb(1., 0.93, 0.72);
-const THREAD: Rgba = Rgba::opaque(0xE8504A);
+pub(super) const THREAD: Rgba = Rgba::opaque(0xE8504A);
 /// Насколько видно звезду между вспышками: пока стучит, когда ответила и когда с ней дружат.
 const DIM: f32 = 0.3;
 const BRIGHT: f32 = 0.85;
@@ -30,7 +30,7 @@ const RAYS: (f32, f32) = (2., 6.);
 
 pub(super) struct Sketch {
     pub dots: Vec<Dot>,
-    size: (i32, i32),
+    pub size: (i32, i32),
 }
 
 impl Sketch {
