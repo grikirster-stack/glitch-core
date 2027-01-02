@@ -2,7 +2,7 @@
 //! что в tests/first_flight, проверяет, доведёт ли она вокруг планеты, а этот — чем занят ребёнок по минутам: не молчит ли
 //! история, не гоняет ли его карточка зря, не погибает ли он раз за разом в одном месте.
 //!
-//! Темп многих миров — `SEEDS=1..9 cargo test --test first_hour -- --ignored --nocapture`. А с `DIARY=7` — весь дневник одного.
+//! Темп многих миров — `SEEDS=1..9 cargo test --test first_hour -- --ignored --nocapture`, а с `DIARY=папка` — ещё и дневники.
 mod kid;
 mod road;
 
@@ -30,23 +30,23 @@ fn says(words: &str) -> impl Fn(&Beat) -> bool + '_ {
 }
 
 fn asks(words: &str) -> impl Fn(&Beat) -> bool + '_ {
-    move |beat| matches!(beat, Beat::Card(_, text) if text.starts_with(words))
+    move |beat| matches!(beat, Beat::Card(_, text, _) if text.starts_with(words))
 }
 
 fn opens(heading: Heading) -> impl Fn(&Beat) -> bool {
     move |beat| *beat == Beat::Heading(heading)
 }
 
-/// Больше всего раз карточка сменила дело за десять секунд подряд.
-fn flicker(kid: &Kid) -> usize {
+/// Сколько раз, самое большее, карточка сменила дело за десять секунд подряд и на какой секунде это началось.
+fn flicker(kid: &Kid) -> (usize, f64) {
     let cards = kid.diary.iter();
     let cards = cards.filter(|(_, beat)| matches!(beat, Beat::Card(..)));
     let times: Vec<f64> = cards.map(|(at, _)| *at).collect();
-    let counts = times.iter().map(|&from| {
+    let often = times.iter().map(|&from| {
         let soon = times.iter().filter(|&&at| (from..from + 10.).contains(&at));
-        soon.count()
+        (soon.count(), from)
     });
-    counts.max().unwrap_or(0)
+    often.max_by_key(|&(times, _)| times).unwrap_or_default()
 }
 
 /// Копал он в первый вечер, носил брёвна или сидел дома — стук его найдёт, и до утра он успеет ответить. А груз на рейс
@@ -75,19 +75,16 @@ fn the_first_hour_never_leaves_a_newbie_alone() {
     });
 }
 
-/// Таблица: на какой минуте что случилось и где новичок спотыкался.
+/// Таблица: на какой минуте что случилось и где новичок спотыкался. Дневники, если просят, лягут в папку `DIARY`.
 #[test]
 #[ignore = "долго"]
 fn the_pace_of_many_first_hours() {
-    let number = |name: &str| std::env::var(name).ok();
-    let seeds = number("SEEDS").unwrap_or("1..9".into());
+    let asked = |name: &str| std::env::var(name).ok();
+    let seeds = asked("SEEDS").unwrap_or("1..9".into());
     let (from, to) = seeds.split_once("..").expect("SEEDS=1..9");
-    let diary = number("DIARY").and_then(|seed| seed.parse::<i64>().ok());
-    let minutes = number("MINUTES").map_or(60., |minutes| minutes.parse().unwrap());
-    let seeds = match diary {
-        Some(seed) => seed..seed + 1,
-        None => from.parse().unwrap()..to.parse().unwrap(),
-    };
+    let seeds = from.parse::<i64>().unwrap()..to.parse().unwrap();
+    let minutes = asked("MINUTES").map_or(60., |minutes| minutes.parse().unwrap());
+    let diaries = asked("DIARY");
     let next = std::sync::Mutex::new(seeds);
     println!("мир | стук | ответ | подарок | лапа | роща | котолёт | склад | гибель | заблудился | не понял | без нового | мечется");
     std::thread::scope(|scope| {
@@ -103,34 +100,49 @@ fn the_pace_of_many_first_hours() {
                     built = Some(kid.now() / kid::MINUTE);
                     kid.play(minutes, |_| false);
                 }
-                let at = |minute: Option<f64>| minute.map_or("—".into(), |at| format!("{at:.1}"));
-                let fell = |beat: &Beat| matches!(beat, Beat::Fell(_));
-                let lost = |beat: &Beat| matches!(beat, Beat::Lost(_));
-                let puzzled = |beat: &Beat| matches!(beat, Beat::Puzzled(_));
-                let pairs = kid.diary.windows(2);
-                let gap = pairs.map(|pair| pair[1].0 - pair[0].0).fold(0., f64::max);
-                let row = [
-                    seed.to_string(),
-                    at(kid.minute(opens(Heading::Knock))),
-                    at(kid.minute(says("Тебя услышали!"))),
-                    at(kid.minute(says("росток света!"))),
-                    at(kid.minute(opens(Heading::Paw))),
-                    at(kid.minute(opens(Heading::Voices))),
-                    at(built),
-                    kid.count(asks("Неси груз")).to_string(),
-                    kid.count(fell).to_string(),
-                    kid.count(lost).to_string(),
-                    kid.count(puzzled).to_string(),
-                    format!("{gap:.0} с"),
-                    flicker(&kid).to_string(),
-                ];
-                println!("{}", row.join(" | "));
-                if diary.is_some() {
-                    for (at, beat) in &kid.diary {
-                        println!("{:6.1}  {beat:?}", at / kid::MINUTE);
-                    }
+                println!("{}", row(seed, &kid, built));
+                if let Some(folder) = &diaries {
+                    std::fs::write(format!("{folder}/{seed}.txt"), pages(&kid)).unwrap();
                 }
             });
         }
     });
+}
+
+/// Дневник строками. Где заблудился — с рисунком места.
+fn pages(kid: &Kid) -> String {
+    let lines = kid.diary.iter().map(|(at, beat)| {
+        let minute = at / kid::MINUTE;
+        match beat {
+            Beat::Lost(goal, place) => format!("{minute:6.2}  Lost({goal:?})\n{place}"),
+            Beat::Puzzled(words) => format!("{minute:6.2}  Puzzled({words})"),
+            _ => format!("{minute:6.2}  {beat:?}"),
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// Строка таблицы.
+fn row(seed: i64, kid: &Kid, built: Option<f64>) -> String {
+    let at = |minute: Option<f64>| minute.map_or("—".into(), |at| format!("{at:.1}"));
+    let pairs = kid.diary.windows(2);
+    let gap = pairs.map(|pair| pair[1].0 - pair[0].0).fold(0., f64::max);
+    let (times, often) = flicker(kid);
+    let cells = [
+        seed.to_string(),
+        at(kid.minute(opens(Heading::Knock))),
+        at(kid.minute(says("Тебя услышали!"))),
+        at(kid.minute(says("росток света!"))),
+        at(kid.minute(opens(Heading::Paw))),
+        at(kid.minute(opens(Heading::Voices))),
+        at(built),
+        kid.count(asks("Неси груз")).to_string(),
+        kid.count(|beat| matches!(beat, Beat::Fell(_))).to_string(),
+        kid.count(|beat| matches!(beat, Beat::Lost(..))).to_string(),
+        kid.count(|beat| matches!(beat, Beat::Puzzled(_)))
+            .to_string(),
+        format!("{gap:.0} с"),
+        format!("{times} ({:.1} мин)", often / kid::MINUTE),
+    ];
+    cells.join(" | ")
 }

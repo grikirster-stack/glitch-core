@@ -10,8 +10,8 @@ pub type Place = (i32, i32);
 
 /// Выкопать клетку — как пройти столько обычных.
 const DIG: u32 = 6;
-/// Глубже стольких клеток не прыгают: больно.
-const DEEP: u32 = 14;
+/// Глубже стольких клеток не прыгают: больно. Кроме узких колодцев — там котик распирает стенки лапками.
+const DEEP: u32 = 8;
 const PAIN: u32 = 60;
 /// Столько развилок смотрят, а дальше считают, что дороги нет.
 const FORKS: usize = 30_000;
@@ -60,6 +60,34 @@ fn lianas(world: &GameWorld) -> impl Iterator<Item = Place> + '_ {
 /// Можно ли здесь висеть: на лиане или в воде.
 pub fn holds(world: &GameWorld, cell: Place) -> bool {
     is_wet(world, cell) || lianas(world).any(|liana| liana == cell)
+}
+
+/// Место буквами: # — земля, P — её не выкопать, B — постройка, ~ — вода, ! — лава, | — лиана, K — котик, X — цель.
+pub fn sketch(world: &GameWorld, from: Place, to: Place) -> String {
+    let (left, top) = (from.0.min(to.0) - 6, from.1.min(to.1) - 6);
+    let right = (from.0.max(to.0) + 6).min(left + 110);
+    let bottom = (from.1.max(to.1) + 6).min(top + 60);
+    let lianas: HashSet<Place> = lianas(world).collect();
+    let sign = |cell: Place| {
+        let (x, y) = cell;
+        match cell {
+            _ if cell == from => 'K',
+            _ if cell == to => 'X',
+            _ if world.building_at(Cell { x, y }).is_some() => 'B',
+            _ if lianas.contains(&cell) => '|',
+            _ if world.cells.tile(x, y) == Tile::LAVA.0 => '!',
+            _ if is_solid(world, cell) && world.land.is_protected(x, y) => 'P',
+            _ if is_solid(world, cell) => '#',
+            _ if is_wet(world, cell) => '~',
+            _ => '.',
+        }
+    };
+    let row = |y| (left..=right).map(|x| sign((x, y))).collect::<String>();
+    let rows = (top..=bottom).map(|y| format!("{y:4} {}", row(y)));
+    format!(
+        "     от x = {left}\n{}",
+        rows.collect::<Vec<_>>().join("\n")
+    )
 }
 
 pub struct Road<'a> {
@@ -183,7 +211,12 @@ impl<'a> Road<'a> {
                     continue;
                 };
                 let fall = (end.1 - next.to.1) as u32;
-                let pain = if fall > DEEP { PAIN } else { 0 };
+                let is_shaft = [-1, 1].map(|side| self.is_solid((end.0 + side, end.1)));
+                let pain = if fall > DEEP && is_shaft != [true; 2] {
+                    PAIN
+                } else {
+                    0
+                };
                 let cost = cost + next.price + tolls + fall / 2 + pain;
                 let to = (end, next.hangs);
                 if best.get(&to).is_some_and(|known| known.0 <= cost) {
