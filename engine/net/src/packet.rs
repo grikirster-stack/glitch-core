@@ -4,7 +4,7 @@ use crate::{
     code::{read_whole, whole},
     state::State,
 };
-use mur_glitch_core::terrain::Biome;
+use mur_glitch_core::{terrain::Biome, world::Bulletin};
 
 /// С этого начинается каждый пакет игры.
 const MARK: [u8; 2] = *b"MG";
@@ -21,6 +21,8 @@ pub struct About {
     pub day: i64,
     pub players: u8,
     pub seats: u8,
+    /// Что нового у здешнего соседа: об этом дома расскажет открытка.
+    pub news: Bulletin,
 }
 
 /// Почему в мир не пустили.

@@ -288,6 +288,7 @@ fn space(rests: Option<Shut>) -> Sister {
             asks: vec![(Item::RUBBER, 8)],
             gives: vec![(Item::COAL, 30)],
         },
+        news: Default::default(),
     }
 }
 

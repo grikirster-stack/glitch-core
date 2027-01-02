@@ -3,6 +3,7 @@
 
 use super::{
     add,
+    alone::Alone,
     chest::{owe, Book, JUNK},
     gel::MOST,
     head::{plain, Ask, Head, NAMES, TITLE, TRIES},
@@ -267,6 +268,7 @@ impl Keeper {
             works: works
                 .filter_map(|(site, work)| Own::read(site, work))
                 .collect(),
+            alone: Alone::read(saved.list("alone")),
             head: Head::read(head),
             rest: head.float("rest", 0.0).max(0.0),
             finds: counts(saved.get("bag")),
@@ -323,6 +325,7 @@ impl Keeper {
         let has_built = begun != 0 || day != 0;
         let library = [begun as i64, day, is_busy.into()];
         file.set_or_drop("lib", has_built.then(|| Variant::from_iter(library)));
+        file.set_or_drop("alone", self.alone.save(is_busy));
         file.set_or_drop("head", self.save_head());
         let has_shots = !self.area_shots.is_empty();
         let shots = self.area_shots.iter().map(|shot| base64::encode(shot));

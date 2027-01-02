@@ -3,7 +3,7 @@
 
 use super::{
     siege::{FILL, RANKS},
-    Answer, GameWorld, Hitch, Port, Shut, Sister, Voyage, VoyageEvent, STORE,
+    Answer, Bulletin, GameWorld, Hitch, Port, Shut, Sister, Voyage, VoyageEvent, STORE,
 };
 use crate::{
     catalog::Item,
@@ -95,7 +95,7 @@ impl GameWorld {
             _ => None,
         };
         if let Some(sister) = sister.filter(|_| self.visits_worlds()) {
-            return visit_words(sister);
+            return self.visit_words(sister);
         }
         let asks = sister.map_or(&[][..], |sister| &sister.trade.asks);
         if !asks.is_empty() {
@@ -107,6 +107,38 @@ impl GameWorld {
         }
         let blurb = sister.map_or("", |sister| land(sister.biome)[1]);
         format!("Летим в соседний мир. Там: {blurb}. Летят те, кто в кабине; рюкзак там свой.")
+    }
+
+    /// Что доска [дома](super::visit) говорит о мире, куда летают в гости: живой сосед манит сильнее лугов и сугробов, а его
+    /// новая постройка — сильнее всего, кроме игры вместе.
+    fn visit_words(&self, sister: &Sister) -> String {
+        let keeper = &sister.trade.keeper;
+        let why = match sister.players {
+            0 => self.news_words(sister).unwrap_or_else(|| {
+                if keeper.is_empty() {
+                    format!("Там: {}.", land(sister.biome)[1])
+                } else {
+                    format!("Там живёт {keeper}.")
+                }
+            }),
+            players => format!("Там сейчас играют: {players}."),
+        };
+        format!("Летим в гости! {why} Захвати гостинец: дом подождёт, а рюкзак там свой.")
+    }
+
+    /// Новость соседа того мира: что он построил или чего ему не хватает. `None` — новостей нет.
+    fn news_words(&self, sister: &Sister) -> Option<String> {
+        let Bulletin { thing, lacks } = &sister.news;
+        if thing.is_empty() {
+            return None;
+        }
+        Some(match *lacks {
+            Some((item, count)) => {
+                let lacks = self.parcel_words(&[(item, count)]);
+                format!("Там строят «{thing}», а не хватает: {lacks}.")
+            }
+            None => format!("Там новая постройка: «{thing}»."),
+        })
     }
 
     /// Книга миров: чего ждут соседи других миров, по строке на мир (`Voyage.book_rows`). Кто спит, тому сейчас ничего не
@@ -328,17 +360,6 @@ impl GameWorld {
             to.map(|to| self.port_way(to)).unwrap_or_default()
         )
     }
-}
-
-/// Что доска [дома](super::visit) говорит о мире, куда летают в гости: живой сосед манит сильнее лугов и сугробов.
-fn visit_words(sister: &Sister) -> String {
-    let keeper = &sister.trade.keeper;
-    let why = match sister.players {
-        0 if keeper.is_empty() => format!("Летим в гости! Там: {}.", land(sister.biome)[1]),
-        0 => format!("Летим в гости! Там живёт {keeper}."),
-        players => format!("Летим в гости! Там сейчас играют: {players}."),
-    };
-    format!("{why} Захвати гостинец: дом подождёт, а рюкзак там свой.")
 }
 
 /// «Мир «Космосклон» сейчас спит».

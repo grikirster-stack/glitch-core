@@ -39,6 +39,7 @@ fn sister(name: &str, title: &str, biome: Biome) -> Sister {
         seats: 8,
         rests: None,
         trade: Trade::default(),
+        news: Default::default(),
     }
 }
 

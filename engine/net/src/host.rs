@@ -19,7 +19,7 @@ use crate::{
 use mur_glitch_core::{
     chat::{is_name, Line, Words},
     terrain::Biome,
-    world::{Arrival, Command, Crossing, GameWorld, Guest, Input, Turn},
+    world::{Arrival, Bulletin, Command, Crossing, GameWorld, Guest, Input, Turn},
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -60,6 +60,8 @@ const REPORTS: usize = 4;
 const LONGEST: usize = 1 << 18;
 /// Ник не длиннее (`Net.NICK_MAX`).
 const NICK: usize = 16;
+/// Букв в названии постройки, о которой мир рассказывает за дверью.
+pub(crate) const THING: usize = 32;
 /// Столько неверных ключей — и мир глохнет. Раз в секунду он забывает по одному, поэтому перебирать все ключи
 /// пришлось бы полтора суток.
 const MISSES: u32 = 20;
@@ -356,6 +358,7 @@ impl Host {
                 day: 1,
                 players: 1,
                 seats: SEATS as u8,
+                news: Bulletin::default(),
             },
             porch: Porch::new(),
             is_public: false,
@@ -998,6 +1001,12 @@ impl Host {
     pub fn describe(&mut self, world: &GameWorld) {
         self.about.biome = world.land.biome;
         self.about.day = world.clock.day;
+        self.about.news = world.bulletin();
+        // Ответ в интернет не длиннее вопроса, и длинное название в него не влезет.
+        let thing = &mut self.about.news.thing;
+        if let Some((end, _)) = thing.char_indices().nth(THING) {
+            thing.truncate(end);
+        }
         self.count_players();
     }
 

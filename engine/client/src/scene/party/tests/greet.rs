@@ -40,6 +40,7 @@ fn sisters() -> Vec<Sister> {
             keeper: keeper.into(),
             ..Trade::default()
         },
+        news: Default::default(),
     };
     SISTERS.map(sister).into()
 }

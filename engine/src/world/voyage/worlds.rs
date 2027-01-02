@@ -62,6 +62,17 @@ pub struct Sister {
     pub rests: Option<Shut>,
     /// Чего ждёт сосед того мира и чем он расплатится за почту.
     pub trade: Trade,
+    /// Что у него нового для котика, которому это покажут. Знает об этом только [доска дома](super::visit).
+    pub news: Bulletin,
+}
+
+/// Новость соседа: постройка, о которой он пишет друзьям (docs/adr/0039-answer-me.md, семьдесят девятый проход).
+#[derive(Clone, Debug, Default, PartialEq, State)]
+pub struct Bulletin {
+    /// Как она зовётся. Пусто — рассказать нечего.
+    pub thing: String,
+    /// Чего и сколько не хватает, чтобы её достроить. `None` — она готова.
+    pub lacks: Option<(Item, u32)>,
 }
 
 /// Почему рейса сейчас нет.

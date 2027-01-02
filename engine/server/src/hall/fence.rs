@@ -3,11 +3,11 @@
 //! не пропадает ничего, — а если не вышло, из файла. Котики остаются в нём со всеми вещами, а в других краях ничего не
 //! замечают. Сервер при этом не выключается.
 
-use super::{Hall, News};
+use super::{Hall, News, Room};
 use crate::crash;
 use mur_glitch_core::{
     legacy_save::LegacySave,
-    world::{Crossing, GameWorld, Input, Turn},
+    world::{Crossing, GameWorld, Input, KeeperSolo, Turn},
 };
 use std::{
     any::Any,
@@ -67,6 +67,48 @@ impl Hall {
             let fall = self.raise(number, turn, unix, error);
             news.push(News::Fell(fall.into()));
         }
+    }
+
+    /// Шаг соседа, который трудится один. Сломался мир на этом — берём его из записи, а один сосед больше ничего не делает, пока
+    /// сервер не начнут заново: гостям он важнее любой постройки.
+    pub(super) fn labour(
+        &mut self,
+        number: usize,
+        since: i64,
+        news: &mut Vec<News>,
+    ) -> Option<KeeperSolo> {
+        if self.spare.is_none() {
+            return self.rooms[number].world.work_alone(since);
+        }
+        let work = AssertUnwindSafe(|| {
+            let Room { world, breaks, .. } = &mut self.rooms[number];
+            if *breaks > 0 {
+                *breaks -= 1;
+                panic!("проверка: край сломался нарочно");
+            }
+            world.work_alone(since)
+        });
+        let error = match catch_unwind(work) {
+            Ok(solo) => return solo,
+            Err(error) => error,
+        };
+        let story = scene(&self.rooms[number].world, &Turn::default()) + &crash::last();
+        let Some(world) = self.from_file(number, false) else {
+            resume_unwind(error);
+        };
+        let room = &mut self.rooms[number];
+        room.world = world;
+        room.day = room.world.clock.day;
+        room.is_tired = true;
+        let fall = Fall {
+            land: super::universe::name(&room.world),
+            players: 0,
+            is_whole: false,
+            story,
+        };
+        news.push(News::Fell(fall.into()));
+        self.open_head(number);
+        None
     }
 
     fn raise(&mut self, number: usize, turn: &Turn, unix: i64, error: Box<dyn Any + Send>) -> Fall {

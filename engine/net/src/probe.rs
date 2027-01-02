@@ -4,8 +4,8 @@ use crate::{is_home, packet::Packet, wire::Post, Found, Lookup, Place, Wire, BUI
 use std::net::SocketAddr;
 
 /// Дома хозяин ответит на любой вопрос, а из интернета — только на такой, который не короче ответа. Название мира из
-/// 64 букв занимает до 256 байт, остальное — ещё три десятка.
-const FAR: usize = 320;
+/// 64 букв занимает до 256 байт, новая постройка соседа из 32 — до 128, остальное — ещё четыре десятка.
+const FAR: usize = 448;
 
 /// Что написано на карточке. Ошибка поиска имени — не признак того, что выключен сервер.
 #[derive(Clone, Debug, PartialEq)]
@@ -105,11 +105,12 @@ mod tests {
     use super::*;
     use crate::{
         ether::{Air, Ether},
+        host::THING,
         About,
     };
+    use mur_glitch_core::{catalog::Item, terrain::Biome, world::Bulletin};
 
     const ASK: Packet = Packet::Ask { spare: 0 };
-    use mur_glitch_core::terrain::Biome;
 
     #[test]
     fn one_card_retries_without_joining_and_uses_only_its_answer() {
@@ -126,6 +127,7 @@ mod tests {
             day: 3,
             players: 0,
             seats: 40,
+            news: Default::default(),
         };
         let reply = Packet::Here {
             build: BUILD,
@@ -213,6 +215,26 @@ mod tests {
             panic!("открытый сервер молчит");
         };
         assert!(found.is_same && found.about.unwrap().title == title);
+
+        // А самый длинный рассказ мира о себе вот такой.
+        let longest = Packet::Here {
+            build: BUILD,
+            about: Some(About {
+                id: u32::MAX,
+                title: "🐱".repeat(64),
+                host: String::new(),
+                biome: Biome::Snow,
+                day: i64::MAX,
+                players: u8::MAX,
+                seats: u8::MAX,
+                news: Bulletin {
+                    thing: "🐱".repeat(THING),
+                    lacks: Some((Item::SCREEN, u32::MAX)),
+                },
+            }),
+        };
+        let question = Packet::Ask { spare: FAR }.pack();
+        assert!(longest.pack().len() <= question.len());
 
         let six = Place::At("[2001:db8::7]:24642".parse().unwrap());
         let mut card = Probe::new(air.wire(2), six);

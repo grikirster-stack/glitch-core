@@ -102,7 +102,11 @@ impl GameWorld {
                 .cats()
                 .any(|cat| !cat.is_dead() && cat.position.distance_to(at) <= reach);
             let own = self.own_stock(keeper, post.cell);
-            if !has_player || self.has_ball_near(at, reach) || count_of(&own, item) == 0 {
+            if !has_player
+                || self.on_paper
+                || self.has_ball_near(at, reach)
+                || count_of(&own, item) == 0
+            {
                 continue;
             }
             let Some(spot) = self.ball_spot(area, middle) else {
@@ -162,6 +166,7 @@ impl GameWorld {
             keeper.library.day = day;
             let name = keeper.thing(post);
             self.note("lib", name, 1);
+            keeper.finish_alone(name, self.on_paper);
             let helpers = keeper.name_helpers();
             if !helpers.is_empty() && !name.is_empty() && keeper.plaques.len() < PLAQUES {
                 keeper.plaques.push((name.into(), helpers));
@@ -171,13 +176,15 @@ impl GameWorld {
         let Library {
             begun, day: last, ..
         } = keeper.library;
-        if begun >= post.charter.library.len() {
+        // Без гостей смены не идут, и ждать следующей незачем.
+        let is_alone = self.on_paper;
+        if begun >= post.charter.library.len() || self.is_rested(keeper) {
             return false;
-        } else if last <= 0 {
+        } else if last <= 0 && !is_alone {
             // Его первый день в этом мире.
             keeper.library.day = day;
             return false;
-        } else if day < last + post.charter.library_days {
+        } else if day < last + post.charter.library_days && !is_alone {
             return false;
         }
         keeper.library.begun = begun + 1;
@@ -221,7 +228,9 @@ impl GameWorld {
             keeper.head.news.push(ends);
             keeper.works[i].is_busy = false;
             (keeper.rest, keeper.stall) = (0.0, 0.0);
-            self.note("own", &self.shown_work(&name), 1);
+            let shown = self.shown_work(&name);
+            self.note("own", &shown, 1);
+            keeper.finish_alone(&shown, self.on_paper);
             let helpers = keeper.name_helpers();
             if !helpers.is_empty() {
                 keeper.works[i].helpers = helpers;
@@ -268,7 +277,9 @@ impl GameWorld {
             let trims = Idea::Trims(name.clone(), own.size());
             keeper.head.news.push(trims);
             if stands.contains(&true) {
-                self.note("own", &self.shown_work(&name), 1);
+                let shown = self.shown_work(&name);
+                self.note("own", &shown, 1);
+                keeper.finish_alone(&shown, self.on_paper);
             }
         }
         self.print = None;

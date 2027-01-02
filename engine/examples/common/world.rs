@@ -654,6 +654,7 @@ fn sister(row: &Variant) -> Sister {
             asks: goods(&row[5]),
             gives: goods(&row[6]),
         },
+        news: Default::default(),
     }
 }
 

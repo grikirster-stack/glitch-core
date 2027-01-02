@@ -152,6 +152,7 @@ pub(super) fn sister(name: &str, title: &str, biome: Biome, number: u8) -> Siste
             keeper: keeper.into(),
             ..Trade::default()
         },
+        news: Default::default(),
     }
 }
 
