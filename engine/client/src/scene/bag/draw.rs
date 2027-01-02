@@ -580,8 +580,12 @@ impl Scene {
             _ => ("×", true),
         };
         let words = &self.lang.shown(words);
-        // Жёлтая — отсюда закрывается целая строка груза.
-        let gold = spot == Spot::Send && self.closes_line() == Some(true);
+        // Жёлтая — отсюда закрывается целая строка груза. Или рюкзак полон, и карточка звала сложить лишнее.
+        let gold = match spot {
+            Spot::Send => self.closes_line() == Some(true),
+            Spot::Put => packed && world.bag.is_full(),
+            _ => false,
+        };
         if gold {
             title::panel(canvas, (x, y, wide, tall), title::GOLD, 0x5c4419);
         } else if live {
