@@ -196,11 +196,15 @@ impl Show {
         self.at_root(canvas, |pen| (self.pair.scene.fire)(pen, &self.air()));
     }
 
-    /// Очаг, вещи вокруг и оба котика, а на крыше — гости.
-    pub fn draw(&self, canvas: &mut Canvas) {
+    /// Гости на крыше, в вечер друзей. Там светло, как на сцене: темнота их не гасит.
+    pub fn draw_guests(&self, canvas: &mut Canvas) {
         if self.is_evening {
             Voice::guests().for_each(|who| self.guest(canvas, who));
         }
+    }
+
+    /// Очаг, вещи вокруг и оба котика.
+    pub fn draw(&self, canvas: &mut Canvas) {
         self.at_root(canvas, |pen| (self.pair.scene.porch)(pen, &self.air()));
         if self.is_out {
             for who in Voice::BOTH {
@@ -492,19 +496,15 @@ mod tests {
         };
         let drawn = |show: &Show| {
             let mut canvas = Canvas::default();
-            show.draw(&mut canvas);
+            show.draw_guests(&mut canvas);
             canvas.list
         };
-        assert!(drawn(&evening).len() > drawn(&quiet).len() + 12 * 5);
+        assert!(drawn(&quiet).is_empty());
+        assert!(drawn(&evening).len() > 12 * 5);
         assert!(drawn(&cheers) != drawn(&evening));
-        let ridge = evening.site.root().y - 72.0;
-        let above = |show: &Show| {
-            let list = drawn(show);
-            list.iter()
-                .filter(|draw| draw.bounds().y < ridge as f32)
-                .count()
-        };
-        assert_eq!(above(&quiet), 0);
+        let eaves = evening.site.root().y - 72.0;
+        let mut guests = drawn(&evening).into_iter();
+        assert!(guests.all(|draw| draw.bounds().y < eaves), "все на крыше");
     }
 
     /// Маяк светит и днём, и ночью, а с гирляндой меняет цвет. И весь он, с лучами, в своей рамке.
@@ -575,6 +575,7 @@ mod tests {
                 show.draw_windows(&mut canvas, 1.0);
                 show.draw(&mut canvas);
                 show.draw_fire(&mut canvas);
+                show.draw_guests(&mut canvas);
                 let frame = show.site.frame();
                 for draw in &canvas.list {
                     assert!(frame.encloses(draw.bounds()), "{land:?}: {draw:?}");

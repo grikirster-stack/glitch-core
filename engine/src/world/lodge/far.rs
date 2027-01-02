@@ -8,6 +8,7 @@ use super::mail::{Errand, LEADS};
 use crate::{
     catalog::Item,
     godot::Variant,
+    hero::Hero,
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     lodge::{pair, FarMail, Site, Skit, Voice, FAR, GATHERS, MAIL, TALES},
@@ -33,7 +34,7 @@ const LOW: f64 = -56.0;
 const GAP: f64 = 0.8;
 /// Гостей на крыше видно и ночью: у каждой трубы по фонарю.
 const LAMPS: [(f64, f64); 2] = [(52.0, -112.0), (172.0, -112.0)];
-const GLOW: f64 = 1.6;
+const GLOW: f64 = 0.7;
 
 const TAKEN: &str =
     "Сумка с дальней почтой у тебя! В шести краях друзья ждут писем: садись в котолёт.";
@@ -177,6 +178,57 @@ impl GameWorld {
             bag.lead = LEADS;
         }
     }
+
+    // ------------------------------------------------------------------ НА КРЫШЕ
+
+    /// Место на крыше под этим номером, пока идёт вечер друзей. Номера гондол больше нуля, а эти — меньше.
+    pub(in crate::world) fn perch(&self, ride: i64) -> Option<Vec2> {
+        let site = self.lodge.site.filter(|_| self.lodge.evening.is_on)?;
+        site.perch(usize::try_from(-1 - ride).ok()?)
+    }
+
+    fn free_perch(&self) -> Option<(i64, Vec2)> {
+        let is_taken = |ride: i64| self.cats().any(|cat| cat.ride == Some(ride));
+        let rides = (1..).map(|number: i64| -number);
+        let mut seats = rides.map_while(|ride| Some((ride, self.perch(ride)?)));
+        seats.find(|&(ride, _)| !is_taken(ride))
+    }
+
+    /// Позовут ли сейчас к друзьям на крышу: клавиша E у печки поднимет туда.
+    pub fn can_climb(&self) -> bool {
+        self.lodge.evening.is_on && !self.hero.is_perched() && self.free_perch().is_some()
+    }
+
+    pub(super) fn climb_to_friends(&mut self) {
+        let Some((ride, seat)) = self.free_perch() else {
+            return;
+        };
+        self.hero.board(ride, seat);
+        self.hear(Sound::Place, -12.0, 1.4);
+        self.jot(Memo::Story(StoryStep::Roof));
+    }
+
+    /// Котик сидит на крыше: E — разговор, а лапы заняты. Спускаются прыжком. `false` — он не там.
+    pub(in crate::world) fn sit_with_friends(&mut self, held: bool) -> bool {
+        if !self.hero.is_perched() {
+            return false;
+        }
+        if self.key.is_fresh(held) {
+            self.key.spend();
+            self.ask_lodgers();
+        }
+        self.key.wait(held);
+        self.paws.release();
+        true
+    }
+
+    /// Где встанет тот, кто сохранился на крыше: у печки. Вечер кончится, а падать ему незачем.
+    pub(in crate::world) fn under_the_roof(&self, hero: &Hero) -> Option<Vec2> {
+        let site = self.lodge.site.filter(|_| hero.is_perched())?;
+        Some(site.seat(Voice::First))
+    }
+
+    // ------------------------------------------------------------------ СЦЕНКИ И ВЕЧЕР
 
     /// Последняя реплика сценки: сумка, флажок, приглашение или салют.
     pub(super) fn end_far_skit(&mut self, site: Site, skit: Skit) {

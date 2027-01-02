@@ -2,9 +2,11 @@
 use super::*;
 use mur_glitch_core::{
     catalog::balance::DUSK_START,
+    hero::Keys,
     letters::Envelope,
     lodge::{pair, FAR, MAIL},
-    world::{Firework, Purse},
+    terrain::Lands,
+    world::{Firework, Guest, Purse, Sower},
 };
 
 /// Снег, где все марки уже на дощечке, а у лагеря стоит котолёт.
@@ -149,9 +151,11 @@ fn six_flags_bring_all_the_friends_together() {
     }
     assert!(visit.is_said("Вечер друзей"));
     visit.told.clear();
-    assert!(visit.press(), "и поболтать с ними можно");
+    assert!(visit.press(), "E поднимает к ним на крышу");
+    assert!(visit.world.hero.is_perched());
+    visit.press();
     visit.listen();
-    assert!(!visit.told.is_empty());
+    assert!(!visit.told.is_empty(), "и поболтать с ними можно");
     assert!(on_the_roof(&visit) > 0.5, "на крыше светло");
 
     // Рассвело — разлетелись. А через неделю прилетят опять. Никто не пришёл — соберутся и на следующий вечер.
@@ -186,6 +190,7 @@ fn six_flags_bring_all_the_friends_together() {
         (StoryStep::FarFlag, 6),
         (StoryStep::FarPostman, 1),
         (StoryStep::Evening, 2),
+        (StoryStep::Roof, 1),
     ] {
         assert_eq!(count(step), times, "{step:?}");
     }
@@ -211,6 +216,119 @@ fn evening(visit: &mut Visit) {
     visit.world.fireworks.clear();
     let shots = rockets(visit, 90.);
     assert_eq!(shots, 6, "салют");
+}
+
+/// Почта, где висят все флажки и только что начался вечер друзей.
+fn feast() -> Visit {
+    let mut file = postman().world.save();
+    let game = file.get_mut("game").unwrap();
+    game.set("far_mail", (1_i64 << 13) - 1);
+    game.get_mut("lodge").unwrap().set("invited", true);
+    let mut visit = Visit::of(GameWorld::open(LegacySave { data: file }, PLAYER).unwrap());
+    visit.world.clock.time = DUSK_START + 0.001;
+    visit.live(1.);
+    assert!(visit.world.lodge.evening.is_on);
+    visit
+}
+
+/// Сидит ли этот котик на крыше, на месте под этим номером.
+fn is_perched(visit: &Visit, who: usize, number: usize) -> bool {
+    let (cat, seat) = (visit.world.cat(who), visit.site().perch(number).unwrap());
+    cat.is_perched() && cat.position.distance_to(seat) < 0.1
+}
+
+/// В вечер друзей E у печки поднимает котика на крышу, на свободное место между гостями. Сценки он слышит и оттуда, а прыжок
+/// мягко спускает его в снег.
+#[test]
+fn a_cat_sits_on_the_roof_among_the_friends() {
+    let mut visit = feast();
+    visit.come();
+    visit.listen();
+    assert!(visit.world.can_climb());
+    assert!(visit.press());
+    assert!(is_perched(&visit, 0, 0), "{:?}", visit.world.hero.position);
+    assert!(!visit.world.can_climb());
+    // Сел — и слушает дальше, нажимать ничего не нужно.
+    visit.live(40.);
+    for tale in 0..2 {
+        assert!(visit.heard(Skit::Gather(tale)), "{tale}: {:?}", visit.told);
+    }
+    assert!(is_perched(&visit, 0, 0));
+    // Запись на крыше ставит котика у печки: падать ему незачем.
+    let again = visit.reopen();
+    let porch = again.site().seat(Voice::First);
+    assert!(again.world.hero.position.distance_to(porch) < 20.);
+
+    // E — следующая реплика, а не спуск.
+    visit.live(40.);
+    visit.told.clear();
+    visit.press();
+    visit.live(0.1);
+    assert!(is_perched(&visit, 0, 0) && !visit.told.is_empty());
+
+    let jump = Input {
+        keys: Keys {
+            jump: true,
+            ..Keys::default()
+        },
+        ..Input::default()
+    };
+    let health = visit.world.hero.hp;
+    visit.world.play(jump);
+    assert!(!visit.world.hero.is_perched());
+    visit.live(3.);
+    let hero = &visit.world.hero;
+    assert!(hero.on_ground && hero.hp >= health, "{} {health}", hero.hp);
+    assert!(hero.position.distance_to(visit.site().root()) < 400.);
+
+    // Рассвело — гости разлетелись, и он тоже на земле.
+    visit.come();
+    visit.live(0.2);
+    while !visit.world.hero.is_perched() {
+        visit.press();
+        visit.live(0.5);
+    }
+    visit.world.clock.time = 0.3;
+    visit.live(3.);
+    let hero = &visit.world.hero;
+    assert!(!hero.is_perched() && hero.on_ground && hero.hp >= health);
+}
+
+/// Вдвоём садятся рядом с разными гостями, а не друг на друга.
+#[test]
+fn two_cats_take_two_seats_on_the_roof() {
+    let mut visit = feast();
+    let pushok = Guest {
+        uid: 77,
+        player: PLAYER,
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        laurels: Default::default(),
+        sower: Sower::default(),
+        look: None,
+        sewn: Default::default(),
+    };
+    assert_eq!(visit.world.join(pushok), 1);
+    visit.come();
+    visit.listen();
+    let at = visit.world.hero.position;
+    visit.world.pass_turn(1);
+    visit.world.hero.teleport(at);
+    visit.world.share_turn();
+    visit.live(0.1);
+    let touch = Input {
+        touch: true,
+        ..Input::default()
+    };
+    for who in 0..2 {
+        let mut inputs = [Input::default(); 2];
+        visit.world.play_turn(&inputs);
+        inputs[who] = touch;
+        visit.world.play_turn(&inputs);
+        visit.world.play_turn(&[Input::default(); 2]);
+    }
+    assert!(is_perched(&visit, 0, 0) && is_perched(&visit, 1, 1));
 }
 
 /// Запись помнит и сумку, и флажки, и вечер, который застали посередине.

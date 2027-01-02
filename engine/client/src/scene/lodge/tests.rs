@@ -11,7 +11,9 @@ use mur_glitch_core::{
     body::cell_of,
     campaign::Chapter,
     canvas::Draw,
+    cat::Stance,
     catalog::{Rgba, Tile},
+    godot::Variant,
     legacy_save::LegacySave,
     lodge::{pair, Line, Pair, Skit, FAR, MAIL},
     terrain::Biome,
@@ -233,6 +235,11 @@ fn with_far_mail(trip: &mut Trip, far: i64) {
     let mut file = trip.scene().world.save();
     let game = file.get_mut("game").unwrap();
     game.set("far_mail", far);
+    // На стук снизу он давно ответил: вечером клавиша E свободна.
+    let mut knock = Variant::Nil;
+    knock.set("state", 9);
+    knock.set("rang", 1);
+    game.set("knock", knock);
     let lodge = game.get_mut("lodge").unwrap();
     lodge.set("met", true);
     lodge.set("day", 1);
@@ -292,10 +299,10 @@ fn flags_and_friends_come_to_the_post() {
         trip.live(0.5);
     }
     trip.scene().world.clock.time = 0.62;
-    let quiet = count(|sketch| trip.scene().draw_lodge(sketch, EVERYWHERE));
+    let quiet = count(|sketch| trip.scene().draw_lodge_fire(sketch, EVERYWHERE));
     trip.live(0.5);
     assert!(trip.scene().world.lodge.evening.is_on);
-    let evening = count(|sketch| trip.scene().draw_lodge(sketch, EVERYWHERE));
+    let evening = count(|sketch| trip.scene().draw_lodge_fire(sketch, EVERYWHERE));
     assert!(evening > quiet + 100, "{evening} {quiet}");
     let mut speakers = Vec::new();
     for _ in 0..400 {
@@ -314,6 +321,57 @@ fn flags_and_friends_come_to_the_post() {
         }
     }
     assert!(speakers.len() >= 4, "{speakers:?}");
+}
+
+/// В вечер друзей плашка зовёт на крышу. Там котик сидит, как все, плашка говорит, как слезть, а небо над ним видно целиком.
+#[test]
+fn the_cat_climbs_up_to_the_friends() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = visit(&format!("far-roof-{home:?}"), home, "ru", Voice::First, 3);
+        with_far_mail(&mut trip, (1 << 13) - 1);
+        trip.live(20.);
+        trip.scene().world.clock.time = 0.62;
+        trip.live(0.6);
+        let plate = |trip: &mut Trip| trip.scene().plate_words().unwrap().0.join(" ");
+        assert!(trip.scene().world.can_climb());
+        assert_eq!(
+            plate(&mut trip),
+            "Ива и Тиша. E - залезть на крышу к друзьям"
+        );
+        trip.press(Action::Use);
+        trip.live(1.5);
+        let scene = trip.scene();
+        let site = scene.world.lodge.site.unwrap();
+        let (hero, seat) = (scene.world.hero, site.perch(0).unwrap());
+        assert!(hero.is_perched() && hero.position.distance_to(seat) < 0.1);
+        let own = scene.own_cat();
+        let pose = scene.draw_player(&mut Canvas::default(), &own, None, |_, _| {});
+        assert_eq!(pose.stance, Stance::Sit);
+        let sky = seat.y() - f64::from(scene.frame().y);
+        assert!(sky > 100., "{home:?}: {sky}");
+        let words = plate(&mut trip);
+        assert!(
+            words.contains("салют") && words.contains("E - поговорить, "),
+            "{words}"
+        );
+        trip.press(Action::Jump);
+        trip.live(3.);
+        let hero = trip.scene().world.hero;
+        assert!(!hero.is_perched() && hero.on_ground);
+        for code in LANGUAGES {
+            let lang = Lang::from_code(code);
+            for words in [
+                "Ива и Тиша. E - залезть на крышу к друзьям",
+                crate::scene::words::on_the_roof(home == Device::Touch),
+            ] {
+                let shown = lang.say(words).expect("переведено");
+                assert!(
+                    !shown.chars().any(|ch| ('а'..='я').contains(&ch)),
+                    "{code}: {shown}"
+                );
+            }
+        }
+    }
 }
 
 /// Голубой ящик у крыльца: E — и окно открытки, а почта попадает на снимок. Терминал рядом свою E не отдаёт.
@@ -507,8 +565,12 @@ fn frames_of_the_far_mail() {
     trip.live(20.);
     trip.scene().world.clock.time = 0.62;
     for number in 0..18 {
-        // Под конец — салют, и его снимают чаще.
+        // Под конец — салют, и его снимают чаще. А котик уже сидит на крыше, вместе со всеми.
         trip.live(if number < 11 { 4. } else { 0.9 });
+        if number > 3 && trip.scene().world.can_climb() {
+            trip.press(Action::Use);
+            trip.live(0.5);
+        }
         keep(&mut trip, &format!("far-4-вечер-{number:02}"));
     }
 }

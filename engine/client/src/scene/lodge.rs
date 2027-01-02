@@ -128,10 +128,17 @@ impl Scene {
         }
     }
 
-    /// Огонь в очаге: его темнота тоже не гасит.
+    /// Огонь в очаге и гости на крыше: их темнота тоже не гасит.
     pub(super) fn draw_lodge_fire(&self, sketch: &mut Canvas, frame: Rect) {
-        if let Some(show) = self.lodge_show(frame) {
-            show.draw_fire(sketch);
+        let Some(show) = self.lodge_show(frame) else {
+            return;
+        };
+        show.draw_fire(sketch);
+        show.draw_guests(sketch);
+        // Подписан только тот, кто говорит: все двенадцать имён не поместятся.
+        let speaker = self.lodge_line().map(|(who, ..)| who);
+        if let Some(who @ Voice::Guest(_)) = speaker {
+            self.draw_lodger_name(sketch, &show, who);
         }
     }
 
@@ -142,16 +149,17 @@ impl Scene {
         };
         sketch.move_to(Vec2::default());
         show.draw(sketch);
-        // Из гостей на крыше подписан только тот, кто говорит: все двенадцать имён не поместятся.
-        let speaker = self.lodge_line().map(|(who, ..)| who);
-        let guest = speaker.filter(|who| matches!(who, Voice::Guest(_)));
-        for who in Voice::BOTH.into_iter().chain(guest) {
+        for who in Voice::BOTH {
             if self.is_lodger_named(show.site, who) {
-                let name = self.lang.shout(self.lang.text(show.pair.name(who)));
-                sketch.move_to(name_at(show.site, who, &name));
-                folk::draw_name(sketch, &name);
+                self.draw_lodger_name(sketch, &show, who);
             }
         }
+    }
+
+    fn draw_lodger_name(&self, sketch: &mut Canvas, show: &Show, who: Voice) {
+        let name = self.lang.shout(self.lang.text(show.pair.name(who)));
+        sketch.move_to(name_at(show.site, who, &name));
+        folk::draw_name(sketch, &name);
         sketch.move_to(Vec2::default());
     }
 
@@ -175,9 +183,6 @@ impl Scene {
     }
 
     fn is_lodger_named(&self, site: Site, who: Voice) -> bool {
-        if let Voice::Guest(_) = who {
-            return true;
-        }
         let near = self.world.hero.position.distance_to(site.seat(who)) < NAMED;
         near && self.world.lodge.is_out
     }
@@ -233,9 +238,16 @@ impl Scene {
         }
         let pair = self.world.lodgers()?;
         (target.deed == Deed::Lodge).then(|| match self.lodge_letter() {
+            _ if self.world.can_climb() => words::climb(pair.both),
             Some((to, true)) => words::give_letter(pair.name(to)),
             Some((_, false)) => words::take_letter(pair.both),
             None => words::talk(pair.both),
         })
+    }
+
+    /// Плашка для того, кто сидит с друзьями на крыше почты.
+    pub(super) fn roof_words(&self) -> Option<&'static str> {
+        let is_perched = self.world.hero.is_perched();
+        is_perched.then(|| words::on_the_roof(self.by_touch()))
     }
 }

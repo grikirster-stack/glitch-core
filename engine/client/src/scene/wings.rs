@@ -39,7 +39,10 @@ impl Scene {
         } else {
             return None;
         };
-        let is_near = self.cabin_words().is_some() || self.room_words().is_some();
+        // Подошёл к друзьям у печки — плашка о них: с ракетой в лапе её зовут к ним на крышу.
+        let is_near = self.cabin_words().is_some()
+            || self.room_words().is_some()
+            || self.lodge_words().is_some();
         (!is_near).then_some(words)
     }
 

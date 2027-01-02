@@ -349,9 +349,12 @@ impl GameWorld {
         is_quiet && self.aerial.site.is_some_and(is_near)
     }
 
-    /// Котик присел посмотреть сказку вместе с котятами, чтобы не закрывать сцену. Ответ — куда он смотрит, а `None` —
-    /// он на ногах.
+    /// Котик присел посмотреть сказку вместе с котятами, чтобы не закрывать сцену, или сидит с друзьями на крыше почты.
+    /// Ответ — куда он смотрит, а `None` — он на ногах.
     pub fn sits_at_show(&self, hero: &Hero) -> Option<i32> {
+        if hero.is_perched() {
+            return Some(hero.facing);
+        }
         let site = self.aerial.site.filter(|_| self.afar.theater.is_on())?;
         let rests = hero.on_ground && hero.velocity.x().abs() < 1.0 && hero.gear.is_none();
         let sits = rests && site.root().distance_to(hero.position) < SITS;

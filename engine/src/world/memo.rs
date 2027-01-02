@@ -133,6 +133,8 @@ pub enum StoryStep {
     FarFlag,
     FarPostman,
     Evening,
+    /// Котик забрался к ним на крышу.
+    Roof,
     /// Сосед рассказал, как отозвался на стук, а его мир спел котику своё имя.
     KeeperTale,
     NameSung,

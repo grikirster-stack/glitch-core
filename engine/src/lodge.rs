@@ -421,6 +421,12 @@ impl Site {
         self.column(BOX)
     }
 
+    /// Место на крыше для того, кто играет: середина его тела. Мест столько, сколько котиков бывает в мире у друзей.
+    pub fn perch(self, number: usize) -> Option<Vec2> {
+        let &(x, y) = far::FREE.get(number)?;
+        Some(self.root().offset(x * f64::from(self.way()), y - BODY))
+    }
+
     /// Середина тела котика.
     pub fn seat(self, who: Voice) -> Vec2 {
         let aside = match who {

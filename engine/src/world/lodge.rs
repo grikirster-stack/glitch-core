@@ -24,6 +24,7 @@ use crate::{
     brew::potion,
     campaign::{scenery::BEACON_LAMP, Chapter},
     godot::Variant,
+    hero::Hero,
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     lodge::{pair, Act, Line, Pair, Site, Skit, Voice, GROWS, WALLS, WIDE},
@@ -262,7 +263,12 @@ impl GameWorld {
             let hero = self.cat(who);
             !hero.is_dead() && !hero.indoors
         });
-        let guests = guests.map(|who| (self.cat(who).position.distance_to(at), who));
+        // Кто сидит на крыше, тот слышит всё.
+        let gap = |hero: &Hero| match hero.is_perched() {
+            true => 0.0,
+            false => hero.position.distance_to(at),
+        };
+        let guests = guests.map(|who| (gap(self.cat(who)), who));
         guests.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
@@ -566,6 +572,8 @@ impl GameWorld {
     pub(super) fn ask_lodgers(&mut self) {
         let Some(site) = self.lodge.site else { return };
         match &self.lodge.play {
+            // В вечер друзей сперва поднимаются к ним на крышу, а сценка идёт своим чередом.
+            _ if self.can_climb() => self.climb_to_friends(),
             Some(play) if play.age < SKIP => {}
             Some(_) => self.next_lodge_line(site),
             None => {
