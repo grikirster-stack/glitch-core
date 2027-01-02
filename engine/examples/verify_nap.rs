@@ -87,6 +87,7 @@ fn main() {
             roof: if on_ground { roof } else { 0.0 },
             sink: sink.round(),
             trick: (trick > 0.0).then_some(trick),
+            braced: false,
         };
         let ride = Ride::new(&stand, &catalog);
         rides += usize::from(gear.is_some() && lie == 0.0);
