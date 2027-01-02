@@ -231,6 +231,7 @@ fn friends_build_one_scheme_together() {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     };
     assert_eq!(world.join(guest), 1);
     begin(&mut world, "Мигалка");

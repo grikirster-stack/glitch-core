@@ -473,6 +473,7 @@ fn a_task_is_one_for_everyone() {
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),
+        word: None,
     });
     world.play_turn(&[]);
     for who in [0, 1, 1] {

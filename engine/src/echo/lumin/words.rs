@@ -71,9 +71,25 @@ pub fn secret(word: Name) -> String {
     format!("Тс-с… Слово «{name}» знаете теперь только ты и лапа. Она его никому не скажет!")
 }
 
+/// Котик в гостях, и его слово загорелось в здешнем небе. А остальным говорят, чьё оно.
+pub fn arrived(word: Name) -> String {
+    let (name, what) = (word.title(), word.keepsake().name());
+    format!("Твоё слово «{name}» долетело и сюда! Смотри, что горит в небе: {what}!")
+}
+
+pub fn brought(nick: &str, word: Name) -> String {
+    let name = word.title();
+    format!("В небе загорелось слово котика {nick}: «{name}»!")
+}
+
 /// Слова праздника в ленте светятся, как и остальные слова у озера. `None` — они не о нём.
 pub fn ink(words: &str) -> Option<Rgba> {
-    let starts = ["Луминара! ", "Тс-с… Слово «"];
+    let starts = [
+        "Луминара! ",
+        "Тс-с… Слово «",
+        "Твоё слово «",
+        "В небе загорелось слово",
+    ];
     let parts = ["на Луминару!", "услышал своё имя", "это же имя двойника"];
     let is_ours = [CALLS, OPENS, TAIL].contains(&words)
         || starts.iter().any(|start| words.starts_with(start))
@@ -100,6 +116,8 @@ mod tests {
             friend(word, false),
             twin(word),
             secret(word),
+            arrived(word),
+            brought("Котофей Котофеич", word),
         ];
         for line in &feed {
             assert!(line.chars().count() <= 140, "{line}");

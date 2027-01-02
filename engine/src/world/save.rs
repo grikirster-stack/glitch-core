@@ -5,10 +5,11 @@
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
 use super::{
-    fountain::Days, mates::Warden, potion, refit, rental::Rentals, work::Household, GameWorld,
-    Gifts, Grave, Loot,
+    fountain::Days, guests::WORD, mates::Warden, potion, refit, rental::Rentals, work::Household,
+    GameWorld, Gifts, Grave, Loot,
 };
 use crate::{
+    afar::Name,
     clockwork::cards::Card,
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
@@ -289,6 +290,7 @@ impl GameWorld {
         entry.set("state", state);
         entry.set("stats", stats);
         entry.set("dead", self.cat(who).is_dead());
+        entry.set_or_drop(WORD, self.brought(who).told.map(Name::number));
         self.mark_leaving(self.uid_of(who), &mut entry);
         entry
     }

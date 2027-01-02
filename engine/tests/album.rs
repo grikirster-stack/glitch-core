@@ -157,6 +157,7 @@ fn a_caption_fits_two_short_lines() {
         Moment::Reply,
         Moment::Sung,
         Moment::Luminara(Keepsake::Feather),
+        Moment::Word,
     ];
     let chapters = Chapter::ALL.map(Moment::Chapter);
     let all = names.into_iter().chain(letters).chain(friends).chain(tales);

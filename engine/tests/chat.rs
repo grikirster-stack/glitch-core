@@ -30,6 +30,7 @@ fn meeting(chat: Mode) -> GameWorld {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     });
     world
 }

@@ -5,6 +5,7 @@
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
+    afar::Name,
     campaign::{Cargo, Chapter},
     cat::patch::Sewn,
     catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
@@ -158,6 +159,12 @@ impl Profile {
             light: self.light_threads,
             shine: self.shiny_threads,
         }
+    }
+
+    /// Слово, которое хор у озера в последний раз повторил на все миры: с ним котик приходит в гости. Чужая роща, пока своей
+    /// нет, не в счёт.
+    pub fn word(&self) -> Option<Name> {
+        self.grove.said.word.filter(|_| self.grove_home)
     }
 
     /// Адрес друга — первым в списке последних.

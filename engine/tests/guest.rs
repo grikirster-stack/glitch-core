@@ -827,6 +827,7 @@ fn a_friend_may_answer_and_lead_the_guest() {
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),
+        word: None,
     });
     let place = |yard: &mut Yard, who: usize, at: Vec2| {
         yard.world.pass_turn(who);

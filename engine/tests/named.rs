@@ -173,6 +173,7 @@ impl Visit {
             },
             look: None,
             sewn: Default::default(),
+            word: None,
         });
         self.world.pass_turn(who);
         self.world.hero.teleport(at);

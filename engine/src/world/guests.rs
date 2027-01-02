@@ -14,6 +14,7 @@ use super::{
 };
 use crate::state::State;
 use crate::{
+    afar::Name,
     catalog::balance::QUIET_NIGHTS,
     chat::Mode,
     godot::{Dictionary, Variant},
@@ -26,6 +27,8 @@ use alloc::vec::Vec;
 const PLAYERS: &str = "players";
 /// В записи котика, который улетел в другой край вселенной: в какой. Рюкзака в ней нет.
 const FLOWN: &str = "flown";
+/// Номер слова, о котором ему здесь уже говорили: оно [долетело](super::word) и горело в небе.
+pub(super) const WORD: &str = "word";
 /// Ближе стольких точек к лагерю котик, считай, и не ходил.
 const IDLE: f64 = 32.0;
 /// Пробыл в мире столько секунд — хроника запишет, что он тут играл.
@@ -161,6 +164,7 @@ impl GameWorld {
             sower: self.sower.clone(),
             look: self.statue_look,
             sewn: self.sewn,
+            word: self.brought.word,
         }
     }
 
@@ -196,6 +200,7 @@ impl GameWorld {
                 self.hero.quiet = self.quiet_nights();
             }
         }
+        self.brought.told = Name::numbered(self.entry.int(WORD, -1));
         if self.is_workshop() {
             self.prepare_workshop();
         }
