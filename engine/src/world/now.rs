@@ -58,8 +58,11 @@ const SACK: f64 = 300.0;
 const FAR: f64 = 60.0 * 16.0;
 /// Котик с полным рюкзаком подошёл к мешку так близко, а взять его не может.
 const NEAR: f64 = 3.0 * 16.0;
-/// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек.
+/// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек. А за чем уже послала — не дальше
+/// вдвое большего: обходя стену, котик отходит от вещи, и карточка его не дёргает.
 const GROUND: f64 = 24.0 * 16.0;
+const HELD: f64 = 2.0 * GROUND;
+const LIFT: &str = "Подбери вещь с земли";
 /// Под землёй к месту не дальше стольких клеток роют прямо, а не идут в обход.
 const DUG: i32 = 24;
 /// Ближе стольких точек к краю магнита вещь ещё может прилететь сама.
@@ -194,6 +197,10 @@ pub(super) struct Focus {
     touch: bool,
     /// Где и когда котик погиб. Забрал мешок — забыли.
     fell: Option<(Vec2, f64)>,
+    /// Подошёл к мешку, а рюкзак полон: сперва освободить место.
+    crammed: bool,
+    /// За какой вещью на земле карточка послала его в прошлый раз.
+    lost: Option<Item>,
     cargo: store::Memory,
     daily: daily::Memory,
     farm: farm::Memory,
@@ -241,6 +248,9 @@ impl GameWorld {
             },
         };
         let card = self.offer_spare(self.make_space(self.pick_up_first(card)));
+        self.focus.lost = [LIFT, CRAMMED]
+            .contains(&card.text.as_str())
+            .then_some(card.icon);
         Some(self.short(self.show_soil(card)))
     }
 
@@ -409,7 +419,7 @@ impl GameWorld {
             }
         }
         let Some(loot) = best else {
-            self.focus.fell = None;
+            (self.focus.fell, self.focus.crammed) = (None, false);
             return None;
         };
         let at = loot.drop.position;
@@ -424,8 +434,11 @@ impl GameWorld {
             0..=2 => named,
             count => format!("{named} и ещё {}", count - 2),
         };
-        let crammed = self.bag.is_full() && self.hero.position.distance_to(at) <= NEAR;
-        let text = if crammed {
+        // Полный рюкзак относят к сундуку, и у самого мешка карточка о нём ещё молчит: иначе она гоняла котика туда-сюда.
+        let is_near = self.hero.position.distance_to(at) <= NEAR;
+        let held = self.focus.crammed && !self.bell_only;
+        self.focus.crammed = self.bag.is_full() && (is_near || held);
+        let text = if self.focus.crammed {
             CRAMMED
         } else {
             "Забери свой мешок"
@@ -448,18 +461,22 @@ impl GameWorld {
     /// То же, но рядом с этим местом, а не с котиком.
     fn lost_by(&self, place: Vec2, items: &[Item]) -> Option<Card> {
         let mut best = None;
-        let mut least = GROUND * GROUND;
+        let mut least = f64::INFINITY;
         let drops = self.drops.list.iter();
         let drops = drops.filter(|drop| items.contains(&drop.stack.item) && !self.is_kept(drop));
+        let held = self.focus.lost.filter(|_| !self.bell_only);
         for drop in drops {
             let away = place.distance_squared_to(drop.position);
-            if away <= least {
+            let reach = match held {
+                Some(item) if item == drop.stack.item => HELD,
+                _ => GROUND,
+            };
+            if away <= (reach * reach).min(least) {
                 (best, least) = (Some((drop.position, drop.stack.item)), away);
             }
         }
         let (text, detail) = if !self.bag.is_full() {
-            let detail = "Готовое лежит на земле — забери его";
-            ("Подбери вещь с земли", detail)
+            (LIFT, "Готовое лежит на земле — забери его")
         } else if self.focus.touch {
             let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»";
             (CRAMMED, detail)

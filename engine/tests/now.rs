@@ -260,6 +260,55 @@ fn what_already_lies_on_the_ground_is_picked_up_first() {
     assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
 }
 
+/// Карточка послала за вещью на земле — и не передумывает, хотя котик отошёл: обходит стену или яму. Раньше на краю он
+/// бегал туда-сюда.
+#[test]
+fn a_thing_on_the_ground_is_not_forgotten_halfway() {
+    let mut world = yard();
+    let logs = Drop::new(Stack::new(Item::LOG, 3), floor(HOME - 10));
+    world.drops.restore(logs);
+    let (gather, lift) = ("Собери груз · Бревно 0/30", "Подбери вещь с земли 0/30");
+    for (away, asks) in [
+        (40, gather),
+        (23, lift),
+        (40, lift),
+        (50, gather),
+        (40, gather),
+    ] {
+        stand(&mut world, HOME - 10 - away);
+        assert_eq!(told(&mut world), asks, "{away} клеток");
+    }
+}
+
+/// Понёс груз — несёт до доски: у края склада карточка не передумывает с каждым прыжком. И полный рюкзак остаётся полным,
+/// хотя земля из него ушла на ступеньки.
+#[test]
+fn a_load_is_carried_all_the_way() {
+    let mut world = yard();
+    give(&mut world, Item::COAL, 20);
+    let (gather, carry) = ("Собери груз · Бревно 0/30", "Неси груз на склад 0/7");
+    for (away, asks) in [
+        (12, gather),
+        (8, carry),
+        (12, carry),
+        (17, gather),
+        (12, gather),
+    ] {
+        stand(&mut world, HOME + away);
+        assert_eq!(told(&mut world), asks, "{away} клеток");
+    }
+
+    cram(&mut world);
+    world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
+    world.bag.slots[4] = Stack::new(Item::COAL, 1);
+    stand(&mut world, HOME + 60);
+    for (empty, asks) in [(0, carry), (2, carry), (3, gather), (2, gather)] {
+        world.bag.slots[10..13].fill(Stack::new(Item::COOKIE, 99));
+        world.bag.slots[10..10 + empty].fill(Stack::EMPTY);
+        assert_eq!(told(&mut world), asks, "пустых ячеек: {empty}");
+    }
+}
+
 /// Слитков на доску не хватает. Раньше карточка звала за медью в никуда: ни стрелки, ни слова, как глубоко копать.
 #[test]
 fn copper_for_the_store_is_looked_for_underground() {
@@ -367,6 +416,31 @@ fn fallen_cat_is_led_back_to_his_things() {
     // Пять минут не шёл — значит, не нужен.
     idle(&mut world, 300.0);
     assert_ne!(card(&mut world).text, "Забери свой мешок");
+}
+
+/// Рюкзак полон, и мешок не поднять. Лишнее несут к сундуку, а по дороге карточка о мешке не вспоминает: раньше в трёх
+/// клетках от него она звала то туда, то сюда.
+#[test]
+fn a_full_bag_is_unloaded_before_the_sack_is_taken() {
+    let mut world = yard();
+    give(&mut world, Item::COAL, 20);
+    let spot = world.hero.position;
+    world.hero.hp = 0.0;
+    for _ in 0..600 {
+        world.play(Input::default());
+    }
+    world.bag.slots.fill(Stack::new(Item::COOKIE, 99));
+    for (away, asks) in [
+        (10, "Забери свой мешок"),
+        (2, "Освободи место в рюкзаке"),
+        (10, "Освободи место в рюкзаке"),
+    ] {
+        world.hero.position = spot.offset(f64::from(away) * 16.0, 0.0);
+        assert_eq!(card(&mut world).text, asks, "{away} клеток");
+    }
+    assert_eq!(card(&mut world).at, Some(floor(HOME + 1)), "к сундуку");
+    world.bag.slots[10] = Stack::EMPTY;
+    assert_eq!(card(&mut world).text, "Забери свой мешок");
 }
 
 #[test]

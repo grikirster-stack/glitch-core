@@ -873,6 +873,12 @@ pub(super) mod tests {
         ]);
     }
 
+    /// Отсчёт идёт, а котик уже в кабине: карточка никуда не ведёт, и это понятно всем.
+    #[test]
+    fn the_card_counts_down_in_every_language() {
+        speaks_every_language(&["Отсчёт: 7…", "Держись крепче — летим!"]);
+    }
+
     #[test]
     fn the_card_bakes_pies_in_every_language() {
         speaks_every_language(&[

@@ -502,13 +502,18 @@ fn drink(world: &mut GameWorld) -> Option<Reply> {
     reply
 }
 
-/// Войти, подойти к красной кнопке, нажать её и долететь. Возвращает, что игра сказала в пути.
-fn fly(world: &mut GameWorld) -> Vec<String> {
+/// Войти, подойти к красной кнопке и нажать её.
+fn push_the_button(world: &mut GameWorld) {
     tap(world);
     let corner = world.room().expect("котик в кабине").corner;
     world.hero.position = corner.offset(10.5 * 16.0, -11.0);
     tap(world);
     assert!(world.voyage.countdown.is_some());
+}
+
+/// Нажать красную кнопку и долететь. Возвращает, что игра сказала в пути.
+fn fly(world: &mut GameWorld) -> Vec<String> {
+    push_the_button(world);
     let mut told = Vec::new();
     for _ in 0..990 {
         live(world, STEP);
@@ -516,6 +521,19 @@ fn fly(world: &mut GameWorld) -> Vec<String> {
     }
     assert!(world.voyage.flight.is_none() && world.room().is_none());
     told
+}
+
+/// Отсчёт идёт, а котик уже в кабине: карточка велит держаться и никуда не ведёт. Стрелка к дверце звала его нажать E, и
+/// отсчёт обрывался.
+#[test]
+fn the_countdown_card_leads_nowhere_from_the_cabin() {
+    let mut world = ready_rocket();
+    push_the_button(&mut world);
+    let card = world.now(false).unwrap();
+    assert_eq!((card.text.as_str(), card.at), ("Отсчёт: 10…", None));
+    assert_eq!(card.detail, "Держись крепче — летим!");
+    world.bell_only = true;
+    assert!(world.now(false).unwrap().at.is_some());
 }
 
 /// У дверцы с камнем в лапе чинят помятое: E — если оно ближе, правая кнопка — если показали на

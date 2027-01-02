@@ -1,7 +1,7 @@
 //! Склад, груз и котолёт (`Voyage.card` из scripts/world/voyage.gd): поставить доску и сундук,
 //! собрать груз и отнести его, построить котолёт, заправить его дугами ядра и лететь.
 
-use super::{apart, farm::Main, light::arc_words, make::trunk, middle, Card, Picto, PART};
+use super::{apart, cell_at, farm::Main, light::arc_words, make::trunk, middle, Card, Picto, PART};
 use crate::{
     catalog::Item,
     math::{floor, Vec2},
@@ -35,9 +35,28 @@ const STILL: f64 = 120.0;
 const OFFER: f64 = 60.0;
 const AGAIN: f64 = 240.0;
 
+/// Понёс груз — несёт до доски. Склад рядом, пока до него не дальше двух его радиусов: котик прыгал на краю, и карточка
+/// гоняла его то за камнем, то назад. А полный рюкзак остаётся полным, пока в нём не больше стольких пустых ячеек: по дороге
+/// наверх из него ставят ступеньки.
+const KEEPS: i32 = 2 * STORE;
+const LOOSE: usize = 2;
+
+/// Почему котик несёт груз на склад.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Haul {
+    /// Склад рядом, а в рюкзаке полная строка списка.
+    Near,
+    /// Рюкзак полон.
+    Full,
+}
+
 /// Что карточка помнит о грузе.
 #[derive(Debug)]
 pub(super) struct Memory {
+    /// Его послали с грузом к складу и ещё не отозвали.
+    haul: Option<Haul>,
+    /// Пока дуги ядра ждут, двор послал его под землю.
+    yard: bool,
     /// Какую строку списка котик собирает и когда она выросла.
     goal: Option<Item>,
     grew: f64,
@@ -53,6 +72,8 @@ pub(super) struct Memory {
 impl Default for Memory {
     fn default() -> Self {
         Self {
+            haul: None,
+            yard: false,
             goal: None,
             grew: f64::NEG_INFINITY,
             sums: Vec::new(),
@@ -197,7 +218,13 @@ impl GameWorld {
         if let Some(left) = self.voyage.countdown {
             let (left, all) = (-floor(-left), COUNTDOWN as i32);
             let text = format!("Отсчёт: {left}…");
-            let card = card(&text, "выскочить — отсчёт остановится");
+            // Стрелка к дверце звала того, кто уже в кабине, нажать E — и отсчёт обрывался.
+            let is_ready = self.is_aboard(self.seated()) && !self.bell_only;
+            let card = if is_ready {
+                Card::new(text, Item::STORAGE, None).told("Держись крепче — летим!")
+            } else {
+                card(&text, "выскочить — отсчёт остановится")
+            };
             return card.counted((all - left) as u32, all as u32);
         }
         if let Some(watch) = self.watch_rocket() {
@@ -274,11 +301,22 @@ impl GameWorld {
 
     /// Двор, пока дуги стоят на месте. Из глубины не отзываем: там копают для них кристалл.
     fn yard_by_arcs(&mut self, to: Port) -> Option<Card> {
-        if self.is_in_mine(self.here(), DEEP) {
-            return None;
-        }
+        // А послал вниз сам двор — пусть копает: у входа в шахту карточка меняла дело с каждым прыжком.
+        let digs = self.focus.cargo.yard && !self.bell_only;
+        let calls = digs || !self.is_in_mine(self.here(), DEEP);
         let done = self.arcs_done();
-        self.beside_card(Main::Fuel(to), done)
+        let card = calls.then(|| self.beside_card(Main::Fuel(to), done));
+        let card = card.flatten();
+        self.focus.cargo.yard = card.as_ref().is_some_and(|card| self.leads_down(card));
+        card
+    }
+
+    /// Ведёт ли это дело под землю.
+    fn leads_down(&self, card: &Card) -> bool {
+        match card.at {
+            Some(at) => self.is_in_mine(cell_at(at), DEEP),
+            None => card.text.starts_with("Добудь "),
+        }
     }
 
     /// Сколько сделано ради дуг: сырьё на ядро, оно само, горелки, топливо и дуги, что уже горят.
@@ -435,7 +473,8 @@ impl GameWorld {
         }
         let is_port = self.is_port();
         let goal = if is_port { None } else { self.pick_cargo() };
-        if let Some(item) = goal.filter(|&item| !self.is_carry_due(board, item)) {
+        self.focus.cargo.haul = goal.and_then(|item| self.haul(board, item));
+        if let Some(item) = goal.filter(|_| self.focus.cargo.haul.is_none()) {
             let lines = self.voyage.cargo.iter();
             let done: u32 = lines
                 .map(|line| self.total_cargo(line).min(line.need))
@@ -599,15 +638,24 @@ impl GameWorld {
 
     /// Пора ли нести: у склада — если рюкзак закроет хоть одну строку, а где угодно — если он полон
     /// и в нём есть груз.
-    fn is_carry_due(&self, board: Cell, item: Item) -> bool {
-        let full = self.is_full_for(item);
-        let near = apart(self.here(), board) <= STORE;
+    fn haul(&self, board: Cell, item: Item) -> Option<Haul> {
+        let before = self.focus.cargo.haul.filter(|_| !self.bell_only);
+        let loose = self.bag.slots.iter().take(self.bag.open());
+        let loose = loose.filter(|slot| slot.is_empty()).count();
+        let full = self.is_full_for(item) || before == Some(Haul::Full) && loose <= LOOSE;
+        let reach = if before == Some(Haul::Near) {
+            KEEPS
+        } else {
+            STORE
+        };
+        let near = apart(self.here(), board) <= reach;
         let mut lines = self.voyage.cargo.iter().filter(|line| line.short() > 0);
         let due = lines.any(|line| {
             let count = self.bag.count_of(line.item);
             count > 0 && (full || count >= line.short())
         });
-        due && (near || full)
+        let why = if full { Haul::Full } else { Haul::Near };
+        (due && (near || full)).then_some(why)
     }
 
     /// Полон ли рюкзак для этой строки груза: тому, что на неё добывают сейчас, нет места, и разгрузиться рядом негде. В
