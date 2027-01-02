@@ -7,7 +7,7 @@ mod clockwork;
 mod clues;
 mod display;
 mod draw;
-mod journal;
+pub(super) mod journal;
 mod logbook;
 mod neuron;
 mod orders;

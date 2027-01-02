@@ -16,7 +16,7 @@ use mur_glitch_core::{
 };
 
 /// Котик с этими страницами и записками в журнале. Чертежей у него столько же, сколько страниц.
-fn reader(pages: &[Page], notes: i64, device: Device) -> Scene {
+pub(super) fn reader(pages: &[Page], notes: i64, device: Device) -> Scene {
     let mut scene = terrace();
     let mut file = decode(&encode(&scene.world.save())).unwrap();
     let tales = scene.world.tales();
@@ -44,18 +44,18 @@ fn reader(pages: &[Page], notes: i64, device: Device) -> Scene {
     scene
 }
 
-fn journal(scene: &Scene) -> &Journal {
+pub(super) fn journal(scene: &Scene) -> &Journal {
     scene.journal.as_ref().unwrap()
 }
 
 /// Нажать посередине и отпустить.
-fn click(scene: &mut Scene, area: Area) {
+pub(super) fn click(scene: &mut Scene, area: Area) {
     let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
     assert_eq!(scene.press_window((left + x, top + y), false, false), None);
     scene.release_window();
 }
 
-fn place(scene: &Scene, wanted: Spot) -> Option<Area> {
+pub(super) fn place(scene: &Scene, wanted: Spot) -> Option<Area> {
     let mut spots = scene.journal_spots(journal(scene)).into_iter();
     spots
         .find(|(spot, _)| *spot == wanted)
@@ -63,7 +63,7 @@ fn place(scene: &Scene, wanted: Spot) -> Option<Area> {
 }
 
 /// Всё внутри окна, ничто ни на что не налезает, слова влезают в свои места.
-fn check(scene: &Scene) {
+pub(super) fn check(scene: &Scene) {
     let (plan, journal) = (scene.shelves(), journal(scene));
     let spots = scene.journal_spots(journal);
     let Area(left, top, across, down) = plan.frame;
@@ -488,7 +488,9 @@ fn a_letter_shows_its_parts_and_where_the_rest_is() {
     scene.choose(Action::Journal);
     let leaf = |scene: &Scene| scene.journal_leaf(journal(scene), 200);
     let lines = leaf(&scene);
-    let sheet = |lines: &[Line]| lines.iter().filter(|line| line.is_sheet).count();
+    // Слова на бумаге, а над ними на ней же лежат картинки.
+    let is_written = |line: &&Line| line.is_sheet && !line.words.is_empty();
+    let sheet = |lines: &[Line]| lines.iter().filter(is_written).count();
     assert_eq!(sheet(&lines), 2);
     let hint = "Этот кусочек — в терминале края «СНЕГ».";
     let words: Vec<_> = lines.iter().map(|line| &line.words).collect();
