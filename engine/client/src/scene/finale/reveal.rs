@@ -22,8 +22,15 @@ pub(in crate::scene) struct Reveal {
     is_due: bool,
     calm: f64,
     look: f64,
-    /// Он их видел: это запомнит профиль.
-    is_seen: bool,
+}
+
+/// Какие картинки игрок посмотрел в этот раз: их запомнит профиль.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Seen {
+    /// Кто стучит.
+    pub knocker: bool,
+    /// До какого снимка альбома досмотрел «В прошлый раз». Ноль — не смотрел.
+    pub lately: u32,
 }
 
 impl Reveal {
@@ -35,7 +42,6 @@ impl Reveal {
             is_due: false,
             calm: 0.,
             look: 0.,
-            is_seen: false,
         }
     }
 }
@@ -45,10 +51,6 @@ impl Scene {
     pub(crate) fn owe_reveal(&mut self, is_seen: bool) {
         let reveal = &mut self.reveal;
         reveal.is_due |= reveal.is_told && !is_seen;
-    }
-
-    pub(crate) fn has_seen_reveal(&self) -> bool {
-        self.reveal.is_seen
     }
 
     pub(in crate::scene) fn step_reveal(&mut self) {
@@ -72,7 +74,7 @@ impl Scene {
             false => self.reveal.calm + STEP,
         };
         if self.reveal.calm >= CALM {
-            (self.reveal.is_due, self.reveal.is_seen) = (false, true);
+            (self.reveal.is_due, self.seen.knocker) = (false, true);
             self.open_answer();
         }
     }

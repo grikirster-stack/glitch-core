@@ -79,6 +79,8 @@ const TAP: u8 = 3;
 /// Столько миллисекунд без единого нажатия — и у игры никого (`FocusHold.IDLE_SEC`): то, что показывают один
 /// раз, подождёт.
 const IDLE: u32 = 30_000;
+/// Мира не открывали столько секунд — и история напомнит, на чём остановились.
+const LATELY: f64 = 6. * 3600.;
 /// Правая кнопка мыши среди касаний. У пальцев и левой кнопки номера от нуля.
 pub const SECOND: i32 = -1;
 pub const MIDDLE: i32 = -2;
@@ -1185,13 +1187,18 @@ impl App {
         }
     }
 
-    /// Игрок увидел, кто стучит: в других его мирах этих картинок уже не покажут. Не записалось — увидит ещё раз, не беда.
-    fn keep_reveal(&mut self) {
-        let scene = self.scene.as_ref();
-        let is_seen = scene.is_some_and(|scene| scene.has_seen_reveal());
-        if is_seen && !self.profile.knows_knocker {
+    /// Какие картинки игрок посмотрел: второй раз их не покажут и в других его мирах. Не записалось — увидит снова, не беда.
+    fn keep_seen(&mut self) {
+        let Some(seen) = self.scene.as_ref().map(|scene| scene.seen) else {
+            return;
+        };
+        if seen.knocker && !self.profile.knows_knocker {
             self.profile.knows_knocker = true;
             self.jot("story", "knocker", true.into(), "");
+        }
+        if seen.lately != 0 && seen.lately != self.profile.lately {
+            self.profile.lately = seen.lately;
+            self.jot("story", "lately", i64::from(seen.lately).into(), "");
         }
     }
 
@@ -1389,7 +1396,8 @@ impl App {
         if is_kept && world.one_life().is_none() {
             let _ = worlds::history::entry(&self.worlds, path, world.clock.day, file.bytes());
         }
-        let rested = world.come_back(worlds::waited(path), false);
+        let away = worlds::waited(path);
+        let rested = world.come_back(away, false);
         let question = rested.as_ref().and_then(|home| self.call_question(home));
         self.file = worlds::target(&self.worlds, Some(path), &world);
         self.first_write = self.file != *path;
@@ -1399,6 +1407,9 @@ impl App {
         if let Some(scene) = &mut self.scene {
             scene.remind();
             scene.owe_reveal(self.profile.knows_knocker);
+            if away >= LATELY {
+                scene.open_lately(self.profile.lately);
+            }
             if let Some(home) = rested {
                 scene.greet(&home, question);
             }
@@ -3134,7 +3145,7 @@ impl App {
             self.keep_cards();
             self.keep_shifts();
             self.keep_zoom();
-            self.keep_reveal();
+            self.keep_seen();
             let scene = self.scene.as_mut().unwrap();
             if let Some(to) = scene.departure() {
                 self.depart(&to);
