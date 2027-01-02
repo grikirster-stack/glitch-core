@@ -358,14 +358,15 @@ impl GameWorld {
         if self.is_dug_to(goal) {
             return at;
         }
-        let step = self.land.around(here, self.land.way_to(here, goal));
+        let way = self.land.way_to(here, goal);
+        let step = self.land.around(here, way);
         if step == goal {
             return at;
         }
         // Из ямы к делу на траве — до самой травы. В Godot звали только до ряда, где стоит цель: она чуть выше ямы, и стрелка
-        // висела у котика над ушами.
+        // висела у котика над ушами. А под пещерой Мурграда сперва поднимаются на улицу: к траве оттуда ведёт колодец.
         let grass = self.land.grass(here.x) - 1;
-        let is_lift = step.x == here.x && (grass..here.y).contains(&step.y);
+        let is_lift = way == goal && step.x == here.x && (grass..here.y).contains(&step.y);
         let is_over = goal.y <= self.land.grass(goal.x);
         if is_lift && is_over && !self.bell_only {
             middle(Cell {

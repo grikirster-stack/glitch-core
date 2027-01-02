@@ -330,6 +330,31 @@ fn out_of_a_hole_the_arrow_leads_up_to_the_grass() {
     assert_eq!(card(&mut world).at, Some(center((x, row))));
 }
 
+/// Мурград стоит в пещере, а котик прокопал ход под его улицей. Стрелка ведёт на улицу, откуда к траве поднимается колодец, а не
+/// сквозь сорок клеток камня над головой.
+#[test]
+fn from_under_the_cave_village_the_arrow_leads_to_its_street() {
+    let mut world = GameWorld::new(3, Biome::Meadow, PLAYER);
+    give(&mut world, Item::STORAGE, 1);
+    let village = world.land.village.as_ref().unwrap();
+    let (street, x) = (village.cell.y, 263);
+    let grass = i32::from(world.land.surface[x as usize]);
+    assert!(street > grass + 20, "пещера глубоко: {street} и {grass}");
+    for y in street - 2..=street + 9 {
+        world.set_tile(x, y, Tile::AIR.0);
+    }
+    world.hero.position = center((x, street + 9));
+    let up = card(&mut world);
+    assert_eq!(up.text, "Поставь доску склада");
+    let (column, row) = cell_of(up.at.unwrap());
+    assert!(
+        column == x && (street - 3..=street).contains(&row),
+        "{column}, {row}"
+    );
+    world.bell_only = true;
+    assert_eq!(card(&mut world).at, up.at);
+}
+
 /// Слитков на доску не хватает. Раньше карточка звала за медью в никуда: ни стрелки, ни слова, как глубоко копать.
 #[test]
 fn copper_for_the_store_is_looked_for_underground() {
