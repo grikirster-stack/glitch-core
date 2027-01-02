@@ -5,7 +5,7 @@
 //! Дел тут не поручают: что дальше, говорит карточка. И не спрашивают, кто это сделал: имени, которое дал друг, рады так же.
 //! На Godot жители об этом молчат, и сверки с ним включают [`GameWorld::bell_only`].
 
-use super::{folk::Villager, quests::NPCS, GameWorld, Memo, StoryStep};
+use super::{folk::Villager, knock::RETURNED, quests::NPCS, GameWorld, Memo, StoryStep};
 use crate::{echo::song::title, sound::Sound};
 use alloc::string::String;
 
@@ -15,7 +15,8 @@ const BESIDE: f64 = 84.0;
 const KNOWN: &str = "town_known";
 const NEWS: &str = "town_news";
 const TOLD: &str = "town_told";
-/// В первом поле за новостями стоит, скольких звёзд-друзей она знает, а во втором за номером новости — день.
+/// В первом поле за новостями стоит, скольких звёзд-друзей она знает, а во втором за номером новости — день. У новости о
+/// мешке место своё: за остальными его уже нет.
 const STARS: u32 = 8;
 const KINDS: i64 = 16;
 const NAME: &str = "{name}";
@@ -39,10 +40,12 @@ pub enum Tiding {
     OwnTale,
     /// Хор у озера спел слово на все миры. Слово, которое шепнули лапе, деревня не узнает.
     Luminara,
+    /// Снизу котику вернули мешок. Случается это когда угодно, и любая другая новость важнее.
+    Sack,
 }
 
 impl Tiding {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Grove,
         Self::Letters,
         Self::Replies,
@@ -51,6 +54,7 @@ impl Tiding {
         Self::Theater,
         Self::OwnTale,
         Self::Luminara,
+        Self::Sack,
     ];
 
     /// Что скажет каждый житель, по порядку [`NPCS`]. На место `{name}` встаёт имя рощи, звезды, сказки или слово хора.
@@ -120,6 +124,14 @@ impl Tiding {
                 "Мур! Картинку из огоньков я срисовала в атлас и подписала: «{name}».",
                 "Бип-мяу! «{name}» слышали все миры. Даже мама на моей звезде!",
             ],
+            Self::Sack => [
+                "Снизу вернули твой мешок, внучек? Значит, там кто-то добрый.",
+                "Клац! Мешок — сам, из-под земли, да ещё тёплый? У меня в кузне такого не бывало!",
+                "Тс-с! Глубже меня никто не спускался, а мешков я там не видел. Кто же их находит?",
+                "Мяу! Я думала, из-под земли растут только цветы. А там — мешки!",
+                "Мур! Кто-то внизу нашёл, донёс и не потерял. Это дело — в книгу добрых дел!",
+                "Бип! Так делают друзья. Скажи ему спасибо: вечером постучи в ответ!",
+            ],
         }
     }
 }
@@ -138,6 +150,7 @@ impl GameWorld {
             Tiding::Theater => named(self.afar.theater.has_shown()),
             Tiding::OwnTale => Some(self.afar.theater.own_told()?.title().into()),
             Tiding::Luminara => Some(song.said.word?.title()),
+            Tiding::Sack => named(self.tally(RETURNED) > 0),
         }
     }
 
@@ -149,7 +162,7 @@ impl GameWorld {
         }
         let known = self.tally(KNOWN);
         let (heard, stars) = (known & ((1 << STARS) - 1), known >> STARS);
-        let kinds = (0..).zip(Tiding::ALL);
+        let kinds = (0..STARS).zip(Tiding::ALL);
         let now = kinds.filter(|&(_, tiding)| self.name_in(tiding).is_some());
         let now = now.fold(0, |all, (kind, _)| all | 1_i64 << kind);
         let friends = self.afar.count() as i64;
@@ -159,6 +172,10 @@ impl GameWorld {
         } else if friends > stars {
             let only = 1 << ((friends - 1) % NPCS.len() as i64);
             (Tiding::Star as i64, !only)
+        } else if self.tally(RETURNED) == 1 && self.clock.day > self.tally(NEWS) / KINDS + 1 {
+            // Прежнюю новость сначала договорят.
+            self.set_game(RETURNED, 2_i64.into());
+            (Tiding::Sack as i64, 0)
         } else {
             return;
         };

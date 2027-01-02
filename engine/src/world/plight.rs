@@ -64,6 +64,8 @@ pub enum Plight {
     Caught,
     /// То же в новом мире: там подхватил его котёнок.
     Cradled,
+    /// Проснулся дома, а мешок ему уже несут: второй раз подряд в той же беде за ним не ходят.
+    HomeSafe,
 }
 
 /// Что котик успел за всю игру (`_base_stats` из scripts/main.gd).
@@ -392,6 +394,7 @@ impl GameWorld {
     pub(super) fn wait_home(&mut self) {
         for who in 0..self.players() {
             self.pass_turn(who);
+            self.step_parcel();
             if let Some(lost) = &mut self.doze.lost {
                 lost.left -= STEP;
                 if lost.left <= 0.0 {
@@ -412,7 +415,16 @@ impl GameWorld {
             return;
         };
         self.respawn();
-        self.plight = Some(Plight::Home);
+        self.skip_night(lost);
+        self.plight = Some(if self.send_parcel() {
+            Plight::HomeSafe
+        } else {
+            Plight::Home
+        });
+    }
+
+    /// Ночь, которую проиграли все, кончается, когда они проснулись.
+    fn skip_night(&mut self, lost: Lost) {
         if !lost.ends_night || !self.clock.is_night() || self.clock.pace != Pace::Game {
             return;
         }

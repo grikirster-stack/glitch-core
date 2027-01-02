@@ -18,6 +18,7 @@
 
 mod glow;
 mod named;
+mod parcel;
 mod wisp;
 
 use super::{
@@ -48,6 +49,7 @@ use core::mem::{replace, take};
 use glow::Glow;
 use named::Named;
 pub(super) use named::AT_HOME;
+pub(super) use parcel::{Mishap, RETURNED};
 use wisp::Hopes;
 pub use wisp::Wisp;
 
@@ -1076,6 +1078,8 @@ impl GameWorld {
         let below = match chime.caller {
             Caller::Bell | Caller::Ground | Caller::Boom | Caller::Deep => None,
             Caller::Lamp(at) => Some((Vec::new(), self.floor_under(at, UNDER))),
+            // Мешок уже у самой травы: там и светло.
+            Caller::Parcel(at) => Some((Vec::new(), self.floor_under(at, 1))),
             Caller::Paw(at) => {
                 let wall = self.mine_source(at);
                 let pool = wall.unwrap_or_else(|| self.floor_under(at, UNDER));
@@ -1257,7 +1261,7 @@ impl GameWorld {
         self.finish_star();
         if take(&mut self.knock.is_replying) {
             match caller {
-                Caller::Lamp(_) | Caller::Deep => {}
+                Caller::Lamp(_) | Caller::Deep | Caller::Parcel(_) => {}
                 Caller::Boom => self.recite_all(BOOM_REPLIED),
                 Caller::Bell | Caller::Ground | Caller::Paw(_) => self.recite_all(REPLIED),
             }

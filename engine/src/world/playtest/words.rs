@@ -124,6 +124,7 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::TownNews => "услышал, как деревня говорит о его истории",
         StoryStep::Luminara => "услышал Луминару: хор спел слово на все миры",
         StoryStep::Whisper => "шепнул слово лапе",
+        StoryStep::SackBack => "дважды потерял мешок — и его вернули снизу",
     }
 }
 

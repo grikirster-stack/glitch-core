@@ -32,7 +32,7 @@ pub use farm::{Heading, Moment, StoryAct};
 pub use guide::{Help, ScreenNotes, WORKSHOP_DONE};
 pub use token::{Picto, Token};
 
-use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};
+use super::{knock::Mishap, mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{
     body::{cell_of, center},
     catalog::{Item, Machine as Kind},
@@ -197,6 +197,8 @@ pub(super) struct Focus {
     touch: bool,
     /// Где и когда котик погиб. Забрал мешок — забыли.
     fell: Option<(Vec2, f64)>,
+    /// А эту беду помнят и потом: попадёт в неё второй раз подряд — мешок ему вернут домой.
+    pub(super) mishap: Option<Mishap>,
     /// Подошёл к мешку, а рюкзак полон: сперва освободить место.
     crammed: bool,
     /// За какой вещью на земле карточка послала его в прошлый раз.
@@ -410,7 +412,13 @@ impl GameWorld {
 
     /// Котик погиб, и мешок с его вещами лежит здесь.
     pub fn mark_fall(&mut self) {
-        self.focus.fell = Some((self.hero.position, self.clock.seconds));
+        self.note_mishap();
+        self.mark_sack(Some(self.hero.position));
+    }
+
+    /// Мешок лежит здесь. `None` — его несут домой, и карточка о нём молчит.
+    pub(super) fn mark_sack(&mut self, at: Option<Vec2>) {
+        self.focus.fell = at.map(|at| (at, self.clock.seconds));
     }
 
     /// Пока котолёт заправляется, не до мешка. Из гостей к нему тоже не зовут.
@@ -454,7 +462,13 @@ impl GameWorld {
         } else {
             "Забери свой мешок"
         };
-        Some(Card::new(text, things[0].item, Some(at)).titled(&title))
+        let detail = if self.focus.crammed {
+            ""
+        } else {
+            self.sack_words()
+        };
+        let card = Card::new(text, things[0].item, Some(at));
+        Some(card.titled(&title).told(detail))
     }
 
     // ------------------------------------------------------------------ ГДЕ ЛЕЖИТ

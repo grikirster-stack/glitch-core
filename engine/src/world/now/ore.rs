@@ -57,7 +57,7 @@ pub(super) fn vein(item: Item) -> Option<Tile> {
     })
 }
 
-/// Что вокруг клетки: выкопал её — и ничего, захлебнулся или обжёгся.
+/// Что вокруг клетки: выкопал её — и ничего, захлебнулся или обжёгся. Где котик погиб дважды подряд, там тоже горячо.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Peril {
     Dry,
@@ -116,7 +116,7 @@ impl GameWorld {
         let beside = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|(right, down)| (x + right, y + down));
         let is_hot = |&(x, y): &(i32, i32)| self.cells.tile(x, y) == Tile::LAVA.0;
         let is_wet = |&(x, y): &(i32, i32)| self.cells.water_at(x, y) >= VISIBLE;
-        if beside.iter().any(is_hot) {
+        if beside.iter().any(is_hot) || self.is_mishap(Cell { x, y }) {
             Peril::Hot
         } else if beside[..3].iter().any(is_wet) {
             Peril::Wet

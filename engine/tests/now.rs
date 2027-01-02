@@ -348,6 +348,34 @@ fn copper_for_the_store_is_looked_for_underground() {
     assert!(seen.detail.starts_with("Жила уже видна"), "{}", seen.detail);
 }
 
+/// Дважды подряд погиб у одной жилы — пока карточка зовёт к другой. Раньше новичок нырял за рудой в то же озеро снова и снова.
+#[test]
+fn ore_in_the_same_trouble_is_left_alone() {
+    let mut world = bare_yard();
+    give(&mut world, Item::LOG, 6);
+    let (near, far) = ((HOME - 18, FLOOR + 2), (HOME - 4, FLOOR + 2));
+    for (x, y) in [near, far] {
+        world.set_tile(x, y, Tile::COPPER_ORE.0);
+    }
+    for x in [HOME - 6, HOME - 16] {
+        stand(&mut world, x);
+        live(&mut world, 0.5);
+    }
+    let leads = |world: &mut GameWorld| card(world).at;
+    assert_eq!(leads(&mut world), Some(center(near)));
+    world.mark_fall();
+    assert_eq!(leads(&mut world), Some(center(near)), "один раз не в счёт");
+    world.mark_fall();
+    assert_eq!(leads(&mut world), Some(center(far)));
+    idle(&mut world, 700.);
+    assert_eq!(leads(&mut world), Some(center(near)), "беда забылась");
+    for _ in 0..2 {
+        world.mark_fall();
+    }
+    world.bell_only = true;
+    assert_eq!(leads(&mut world), Some(center(near)));
+}
+
 /// Сундук у доски занят до последней ячейки: сложить лишнее некуда.
 fn cram(world: &mut GameWorld) {
     for building in &mut world.buildings {
