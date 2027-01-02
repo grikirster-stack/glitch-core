@@ -6,9 +6,12 @@ use crate::{
     worlds, Action, App,
 };
 use mur_glitch_core::{
+    catalog::balance::DUSK_START,
     echo::song::{compose, Shape, SCALE},
+    godot::Variant,
     hero::Hurt,
-    lodge::MAIL,
+    legacy_save::LegacySave,
+    lodge::{Voice, MAIL},
     math::Vec2,
     terrain::Biome,
     world::KnockStage,
@@ -187,6 +190,88 @@ fn the_cats_of_a_lodge_are_photographed_from_beside() {
         let kept = words.filter(|words| words == postman).count();
         assert_eq!(kept, usize::from(is_near));
     }
+}
+
+/// Почта, где висят флажки всех шести краёв, и только что начался вечер друзей. Котик стоит у печки.
+fn at_the_party(name: &str, home: Device) -> Trip {
+    let mut trip = Trip::new(name, home);
+    let player = worlds::player(&trip.app.profile, home);
+    let world = GameWorld::new(31337, Biome::Snow, player);
+    let mut data = world.save();
+    let mut lodge = Variant::Nil;
+    for (key, number) in [("x", 0), ("brought", 6), ("stamps", 6), ("days", 5)] {
+        lodge.set(key, number);
+    }
+    lodge.set("met", true);
+    lodge.set("invited", true);
+    let game = data.get_mut("game").unwrap();
+    game.set("lodge", lodge);
+    game.set("far_mail", (1_i64 << 13) - 1);
+    let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
+    // Снизу уже ответили: иначе вечером постучат и здесь, и E у печки ответит на стук.
+    world.knock.stage = KnockStage::Done;
+    let camp = world.hero.position;
+    world.hero.teleport(camp.offset(-500., -40.));
+    world.clock.time = DUSK_START + 0.01;
+    for _ in 0..30 {
+        world.step();
+    }
+    let site = world.lodge.site.expect("домик стоит");
+    let aside = -18. * f64::from(site.way());
+    world
+        .hero
+        .teleport(site.seat(Voice::First).offset(aside, -1.));
+    trip.app.start_world(world, None);
+    trip.live(0.7);
+    let world = &trip.scene().world;
+    assert!(world.lodge.evening.is_on && world.can_climb());
+    trip
+}
+
+/// Первый вечер друзей снимают с крыши: котик забрался к ним и сел рядом.
+#[test]
+fn the_party_is_photographed_from_the_roof() {
+    let mut trip = at_the_party("album-party", Device::Touch);
+    let party = "Двенадцать друзей на крыше почты";
+    let count = |trip: &mut Trip| {
+        let pages = pages(trip).into_iter();
+        pages.filter(|(words, _)| words == party).count()
+    };
+    trip.live(2.);
+    assert_eq!(count(&mut trip), 0, "ещё внизу");
+    for _ in 0..12 {
+        if trip.scene().world.hero.is_perched() {
+            break;
+        }
+        trip.press(Action::Use);
+        trip.live(0.6);
+    }
+    assert!(trip.scene().world.hero.is_perched());
+    trip.live(3.);
+    assert_eq!(count(&mut trip), 1);
+    trip.live(20.);
+    assert_eq!(count(&mut trip), 1);
+}
+
+/// Он же для глаз человека: `MUR_FRAMES=папка cargo test frames_of_the_party -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_the_party() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    let mut trip = at_the_party("frames-party", Device::Keys);
+    for _ in 0..12 {
+        if trip.scene().world.hero.is_perched() {
+            break;
+        }
+        trip.press(Action::Use);
+        trip.live(0.6);
+    }
+    trip.live(3.);
+    trip.scene().open_album();
+    trip.live(0.2);
+    let (dots, (wide, tall)) = (trip.scene().shot(), trip.scene().shape.size);
+    let bytes: Vec<u8> = dots.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+    std::fs::write(folder.join(format!("party-{wide}x{tall}.bgra")), bytes).unwrap();
 }
 
 /// Снимки настоящих минут для глаз человека: `MUR_FRAMES=папка cargo test frames_of_the_album -- --ignored`. Каждую минуту
