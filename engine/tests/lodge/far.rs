@@ -308,6 +308,7 @@ fn two_cats_take_two_seats_on_the_roof() {
         sower: Sower::default(),
         look: None,
         sewn: Default::default(),
+        word: None,
     };
     assert_eq!(visit.world.join(pushok), 1);
     visit.come();
