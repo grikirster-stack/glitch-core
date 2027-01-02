@@ -5,6 +5,7 @@
 //!
 //! Рисуют их теми же котиками и тем же реквизитом, что и главы, только вдвое крупнее.
 
+mod diary;
 mod letter;
 
 use super::{
@@ -16,6 +17,7 @@ use crate::{
     cat::{self, patch::Embroidery, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
     globe::{self, FUR},
+    lore::Page,
     math::{round, sin, sqrt, Vec2},
     sound::Sound,
     telescope::curl,
@@ -219,6 +221,30 @@ pub fn draw_small(canvas: &mut Canvas, comic: Comic, frame: usize, you: Viewer<'
             let (land, part) = SEVEN[frame.min(FRAMES - 1)];
             shot.draw_letter(land, home, part);
         }
+    }
+}
+
+/// Картинка страницы журнала — кусочка письма или главы дневника — размером [`SMALL`]. `home` — сид дома. Крупнее вдвое её
+/// рисует [`draw_large_page`].
+pub fn draw_page(canvas: &mut Canvas, page: Page, home: i64, you: Viewer<'_>, time: f64) {
+    let pen = Pen(canvas);
+    let mut shot = Shot { pen, you, time };
+    match page {
+        Page::Letter { land, part } => shot.draw_letter(land, home, part.into()),
+        Page::Chapter(chapter) => shot.draw_diary(chapter, home),
+    }
+}
+
+/// Она же размером [`SIZE`].
+pub fn draw_large_page(canvas: &mut Canvas, page: Page, home: i64, you: Viewer<'_>, time: f64) {
+    canvas.enlarged(ZOOM, |canvas| draw_page(canvas, page, home, you, time));
+}
+
+/// Что слышно, пока на неё смотрят. Пусто — она молчит.
+pub fn page_notes(page: Page) -> &'static [Note] {
+    match page {
+        Page::Letter { land, part } => letter::sounds(land, part.into()),
+        Page::Chapter(chapter) => diary::notes(chapter),
     }
 }
 
@@ -1431,6 +1457,42 @@ mod tests {
             assert!(early != later, "{comic:?} {frame}: стоит");
             assert!(seen.insert(early), "{comic:?} {frame}: уже была");
         }
+    }
+
+    /// У каждой страницы журнала своя картинка, и она тоже закрывает всё своё место и не стоит. А крупная — та же самая.
+    #[test]
+    fn every_page_has_its_own_picture() {
+        let image = |page: Page, time: f64, is_large: bool| {
+            let mut canvas = Canvas::default();
+            let (size, draw) = if is_large {
+                (
+                    SIZE,
+                    draw_large_page as fn(&mut Canvas, Page, i64, Viewer<'_>, f64),
+                )
+            } else {
+                (SMALL, draw_page as _)
+            };
+            draw(&mut canvas, page, 31337, (Look(4214), None), time);
+            let mut image = Image::new(size.0, size.1);
+            image.play(&canvas.list, 0);
+            image.pixels
+        };
+        let mut seen = BTreeSet::new();
+        for page in Page::all() {
+            let early = image(page, 0.4, true);
+            assert!(
+                early.iter().all(|[.., light]| *light == 255),
+                "{page:?}: дыра"
+            );
+            assert!(early != image(page, 2.2, true), "{page:?}: стоит");
+            let small = image(page, 0.4, false);
+            assert!(
+                small.iter().all(|[.., light]| *light == 255),
+                "{page:?}: дыра"
+            );
+            assert!(seen.insert(early), "{page:?}: уже была");
+        }
+        assert_eq!(seen.len(), usize::from(Page::COUNT));
     }
 
     /// Строки короткие, а тайны не выдают: кто мигает и кто стучит, узнают в самой игре.
