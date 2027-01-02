@@ -1,6 +1,7 @@
 //! «Теперь отзовусь я»: после первого вечера в новом мире на стук дома отвечает котёнок (engine/src/world/knock/wisp.rs).
 use super::*;
 use mur_glitch_core::{
+    afar::Name,
     cradle::reply as words,
     echo::song::{Promise, Shape, Song, SCALE},
     world::{Memo, StarPhase, StoryStep},
@@ -176,6 +177,7 @@ fn far_from_home_the_kitten_hears_a_paw() {
 fn the_same_evening_is_good_enough() {
     let mut evening = Evening::promised();
     evening.world.echo.song.promise = Promise::Unsaid;
+    evening.world.echo.song.said.word = Name::numbered(0); // Хор в этот вечер не зовёт.
     evening.live(6.);
     assert_eq!(evening.card().as_deref(), Some("Ответь звезде"));
     evening.world.echo.song.promise = Promise::Given;

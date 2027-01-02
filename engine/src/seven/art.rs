@@ -81,31 +81,11 @@ impl Concert {
         })
     }
 
-    /// Нотки у тех, кто слушает: `heads` — середины их голов. Всплывают они вразнобой, а в тихом режиме висят.
+    /// Нотки у тех, кто слушает: `heads` — середины их голов.
     pub fn draw_notes(&self, canvas: &mut Canvas, calm: bool, heads: impl Iterator<Item = Vec2>) {
-        let Some(ink) = self.sounds() else {
-            return;
-        };
-        for (i, head) in heads.enumerate() {
-            let turn = (self.time / NOTE + 0.37 * i as f64) % 1.;
-            let (up, sway, light) = if calm {
-                (0.5 * FLOATS, 0., 0.8)
-            } else {
-                let light = (1.6 * (1. - turn)).min(5. * turn).min(1.);
-                (FLOATS * turn, 1.6 * sin(turn * 9.), light)
-            };
-            let side = if i % 2 == 0 { BESIDE } else { -BESIDE };
-            canvas.move_to(head.offset(side + sway, -up).rounded());
-            let light = light * self.fades();
-            // Обводка: нотку видно и на небе, и на светлом островке рощи.
-            for part in SPRITE {
-                canvas.rect(part.grow(1.), INK.alpha(0.6 * light));
-            }
-            for part in SPRITE {
-                canvas.rect(part, ink.alpha(light));
-            }
+        if let Some(ink) = self.sounds() {
+            notes(canvas, ink, (self.time, self.fades()), calm, heads);
         }
-        canvas.move_to(Vec2::default());
     }
 
     /// Цвета и паузы одинаковы для мыши, пальца и геймпада. Тихий режим убирает качание, вспышки и кольца.
@@ -218,6 +198,37 @@ impl Concert {
         canvas.move_to(Vec2::default());
         shine.move_to(Vec2::default());
     }
+}
+
+/// Нотки цвета `ink` над головами слушателей. Всплывают они вразнобой, а в тихом режиме висят. `fades` — насколько их ещё
+/// видно.
+pub(crate) fn notes(
+    canvas: &mut Canvas,
+    ink: Rgba,
+    (time, fades): (f64, f64),
+    calm: bool,
+    heads: impl Iterator<Item = Vec2>,
+) {
+    for (i, head) in heads.enumerate() {
+        let turn = (time / NOTE + 0.37 * i as f64) % 1.;
+        let (up, sway, light) = if calm {
+            (0.5 * FLOATS, 0., 0.8)
+        } else {
+            let light = (1.6 * (1. - turn)).min(5. * turn).min(1.);
+            (FLOATS * turn, 1.6 * sin(turn * 9.), light)
+        };
+        let side = if i % 2 == 0 { BESIDE } else { -BESIDE };
+        canvas.move_to(head.offset(side + sway, -up).rounded());
+        let light = light * fades;
+        // Обводка: нотку видно и на небе, и на светлом островке рощи.
+        for part in SPRITE {
+            canvas.rect(part.grow(1.), INK.alpha(0.6 * light));
+        }
+        for part in SPRITE {
+            canvas.rect(part, ink.alpha(light));
+        }
+    }
+    canvas.move_to(Vec2::default());
 }
 
 fn eyes(canvas: &mut Canvas, life: f64, sings: bool, fade: f64) {

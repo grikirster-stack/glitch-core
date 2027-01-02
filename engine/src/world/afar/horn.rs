@@ -52,6 +52,8 @@ pub struct Horn {
     pub(super) visits: i64,
     /// О чём во дворе уже говорил этот гость и о чём — прошлый.
     pub(super) told: [u32; 2],
+    /// Кого позвали по имени: хор у озера спел его на все миры, и он позвонит без очереди.
+    invited: Option<Name>,
     call: Option<Call>,
     /// Насколько рупор выехал: от нуля до единицы.
     out: f64,
@@ -117,12 +119,13 @@ impl Horn {
             day: number("day"),
             visits: number("visits"),
             told: ["told", "told_before"].map(|key| number(key) as u32),
+            invited: Name::numbered(file.int("invited", -1)),
             ..Self::default()
         }
     }
 
     pub(super) fn save(&self, file: &mut Variant) {
-        if self.next == 0 {
+        if self.next == 0 && self.invited.is_none() {
             return;
         }
         let mut horn = Variant::Nil;
@@ -134,6 +137,9 @@ impl Horn {
         let [told, before] = self.told.map(i64::from);
         horn.set("told", told);
         horn.set("told_before", before);
+        if let Some(name) = self.invited {
+            horn.set("invited", name.number());
+        }
         file.set("horn", horn);
     }
 
@@ -191,8 +197,22 @@ impl Horn {
 }
 
 impl Afar {
-    /// Чья очередь звонить: того, с кем подружились сразу после прошлого гостя.
+    /// Друга позвали по имени — он позвонит с этого утра, раньше всех. `false` — его колокольчика на дереве ещё нет.
+    pub(in crate::world) fn invite(&mut self, name: Name, day: i64) -> bool {
+        let is_known = self.knows(name);
+        if is_known {
+            self.horn.invited = Some(name);
+            (self.horn.next, self.horn.missed) = (self.horn.next.min(day), 0);
+        }
+        is_known
+    }
+
+    /// Чья очередь звонить: того, кого позвали по имени, а потом — того, с кем подружились сразу после прошлого гостя.
     fn next_caller(&self) -> Option<Name> {
+        let invited = self.horn.invited.filter(|&name| self.knows(name));
+        if invited.is_some() {
+            return invited;
+        }
         let last = |last| self.friends.iter().rposition(|&friend| friend == last);
         let next = self.horn.last.and_then(last).map_or(0, |last| last + 1);
         self.friends
@@ -251,8 +271,7 @@ impl GameWorld {
         let horn = &self.afar.horn;
         let is_free = horn.guest.is_none() && !horn.is_expected && !self.star_bell_waits();
         let is_due = self.clock.day >= horn.next && is_free;
-        let is_quiet =
-            || !self.knock.is_ringing() && self.rainbow.concert.is_none() && !self.aerial.talks();
+        let is_quiet = || !self.knock.is_ringing() && !self.is_choral() && !self.aerial.talks();
         let is_heard = || {
             let mut cats = self.cats();
             !self.is_abandoned() && cats.any(|hero| !self.is_far_below(hero))
@@ -316,6 +335,7 @@ impl GameWorld {
         horn.call = None;
         horn.missed += 1;
         horn.next = today + if horn.missed < TRIES { 1 } else { EVERY };
+        horn.invited = horn.invited.filter(|_| horn.missed < TRIES);
     }
 
     /// Котик мяукает в ответ. Дальше разговор идёт сам, а кончится он — друг прилетит.
@@ -328,7 +348,7 @@ impl GameWorld {
         (call.line, call.age) = (Some(0), 0.0);
         let name = call.name;
         (horn.day, horn.last) = (today, Some(name));
-        (horn.next, horn.missed) = (today + EVERY, 0);
+        (horn.next, horn.missed, horn.invited) = (today + EVERY, 0, None);
         horn.visits += 1;
         horn.told = [0, horn.told[0]];
         let nick = self.sower.nick.clone();

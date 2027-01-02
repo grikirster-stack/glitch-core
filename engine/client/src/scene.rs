@@ -47,6 +47,7 @@ mod light;
 mod links;
 mod lodge;
 mod lore_words;
+mod lumin;
 mod minimap;
 mod name;
 mod newyear;

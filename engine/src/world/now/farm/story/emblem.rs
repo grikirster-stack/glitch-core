@@ -212,6 +212,26 @@ pub const STAR: Emblem = [
     "................",
 ];
 
+/// Бумажный фонарик улетает с воды, а вокруг огоньки.
+pub const LANTERN: Emblem = [
+    "Y......KK.......",
+    "......KNNK....Y.",
+    ".....KKKKKK.....",
+    "....KOYYYYOK....",
+    "...KOYYWWYYOK...",
+    "...KOYWWWWYOK..Y",
+    "Y..KOYWWWWYOK...",
+    "...KOYWWWWYOK...",
+    "...KOYYWWYYOK...",
+    "....KOYYYYOK....",
+    ".....KKKKKK.....",
+    ".Y....KRRK...Y..",
+    ".......RR.......",
+    "...C...RR..C....",
+    ".CCCCC....CCCCC.",
+    "BBBBBBBBBBBBBBBB",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,7 +239,7 @@ mod tests {
     /// Лишняя буква сдвинула бы строку, а незнакомая оставила бы дырку.
     #[test]
     fn every_row_is_whole_and_every_ink_is_known() {
-        for emblem in [BELL, PAW, GROVE, LETTER, CORE, LENS, WISP, STAR] {
+        for emblem in [BELL, PAW, GROVE, LETTER, CORE, LENS, WISP, STAR, LANTERN] {
             for row in emblem {
                 assert_eq!(row.len(), SIZE, "{row}");
                 let is_known = |mark: &u8| *mark == b'.' || ink(*mark).is_some();

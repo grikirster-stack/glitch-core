@@ -3,7 +3,7 @@
 //! карточка, а не заглавие. Здесь — какие части уже начались и какие позади. Когда показать новое, решает экран: у каждого
 //! игрока он свой.
 
-use super::{emblem, page, Stage, MEETING, PAW, TITLE, VOICES};
+use super::{choir, emblem, page, Stage, MEETING, PAW, TITLE, VOICES};
 use crate::{
     afar::{tales::tale, ROUND},
     canvas::Canvas,
@@ -25,6 +25,8 @@ pub enum Heading {
     Voices,
     /// Имена есть у всех семи.
     Song,
+    /// Вечером все семь голосов ждут одного слова.
+    Luminara,
     /// Нашлось первое письмо Первой семёрки.
     Letters,
     /// Сложены все семь писем.
@@ -50,6 +52,7 @@ impl Heading {
             Self::Knock => TITLE,
             Self::Paw => PAW,
             Self::Voices | Self::Song => VOICES,
+            Self::Luminara => choir::TITLE,
             Self::Letters | Self::Answer => page::LETTERS,
             Self::RollCall => page::ROLL_CALL,
             Self::Meeting => MEETING,
@@ -66,6 +69,7 @@ impl Heading {
             Self::Paw => "Цветок раскрылся, и из воды потянулась лапа",
             Self::Voices => "Роща запела! А остальные ещё ждут имён",
             Self::Song => "Семь имён — семь нот. Вышла целая песня!",
+            Self::Luminara => "Хор у озера ждёт: скажи одно слово на все миры!",
             Self::Letters => "Семеро улетели искать, кто стучит. И всё ещё ищут",
             Self::Answer => "Все семь писем сложены. Теперь ясно, кто стучит!",
             Self::RollCall => "Сигнал летит далеко-далеко. Вдруг кто-то услышит?",
@@ -87,6 +91,7 @@ impl Heading {
             Self::Knock => &emblem::BELL,
             Self::Paw => &emblem::PAW,
             Self::Voices | Self::Song => &emblem::GROVE,
+            Self::Luminara => &emblem::LANTERN,
             Self::Letters | Self::Answer => &emblem::LETTER,
             Self::RollCall => &emblem::CORE,
             Self::Meeting => &emblem::LENS,
@@ -116,6 +121,10 @@ impl GameWorld {
             (Heading::Paw, self.has_paw() || song.color != 0),
             (Heading::Voices, song.color != 0),
             (Heading::Song, song.is_whole()),
+            (
+                Heading::Luminara,
+                song.said.word.is_some() || song.said.calls > 0,
+            ),
             (Heading::Letters, self.diary.has_letters()),
             (Heading::Answer, letters == usize::from(LETTER_COUNT)),
             (
@@ -144,18 +153,18 @@ mod tests {
         use Heading::*;
         let tales = (0..TALES.len()).map(Tale);
         let parts = [
-            Knock, Paw, Voices, Song, Letters, Answer, RollCall, Meeting, Reply, Stars,
+            Knock, Paw, Voices, Song, Luminara, Letters, Answer, RollCall, Meeting, Reply, Stars,
         ];
         parts.into_iter().chain(tales).collect()
     }
 
-    /// Заглавие прочтут за несколько секунд: имя — до тридцати букв, строка под ним — до пятидесяти двух.
+    /// Заглавие прочтут за несколько секунд: имя — от восьми до тридцати букв, строка под ним — до пятидесяти двух.
     #[test]
     fn a_heading_is_short_enough_to_be_read_at_a_glance() {
         for heading in all() {
             let [title, words] =
                 [heading.title(), heading.words()].map(|line| line.chars().count());
-            assert!((9..=30).contains(&title), "{heading:?}: {title}");
+            assert!((8..=30).contains(&title), "{heading:?}: {title}");
             assert!((30..=52).contains(&words), "{heading:?}: {words}");
         }
     }
