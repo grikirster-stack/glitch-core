@@ -204,12 +204,17 @@ fn paint_far(radius: i32, fur: &Fur) -> Image {
         for x in -half..half {
             let at = middle(x, y) * size;
             let far = at.length();
-            let hair = ((at.angle() + PI) * f64::from(radius)) as i32;
+            // Дальше самой длинной ворсинки пусто. А угол считать дорого: картинки писем рисуют клубок каждый кадр.
+            if far > 1.03 {
+                continue;
+            }
+            let turn = at.angle();
+            let hair = ((turn + PI) * f64::from(radius)) as i32;
             let rim = 0.988 + 0.035 * grain(hair, 3);
             if far > rim {
                 continue;
             }
-            let color = lit(coat(at, (x, y), fur, &noise), at, (x, y));
+            let color = lit(coat((turn, far), (x, y), fur, &noise), at, (x, y));
             let color = if far > rim - 0.04 {
                 color.lerp(OUT, 0.45)
             } else {
@@ -227,9 +232,8 @@ fn middle(x: i32, y: i32) -> Vec2 {
     Vec2::new(f64::from(x) + 0.5, f64::from(y) + 0.5)
 }
 
-/// Шерсть закручена вокруг серединки.
-fn coat(at: Vec2, (x, y): (i32, i32), fur: &Fur, noise: &Value) -> Rgba {
-    let (turn, far) = (at.angle(), at.length());
+/// Шерсть закручена вокруг серединки: её тон решают угол и удаление от неё.
+fn coat((turn, far): (f64, f64), (x, y): (i32, i32), fur: &Fur, noise: &Value) -> Rgba {
     let tone = noise.at(turn * 7.0 + far * 9.0, far * 13.0) * 0.375 + 0.375;
     let tone = tone + 0.25 * grain(x, y);
     fur.tones[((tone * 4.0) as i32).clamp(0, 3) as usize]
@@ -252,7 +256,7 @@ fn lit(color: Rgba, at: Vec2, (x, y): (i32, i32)) -> Rgba {
 /// Шерсть, на ней пятно края, а потом свет.
 fn ground(at: Vec2, (x, y): (i32, i32), sight: &Sight, noise: &Value) -> Rgba {
     let turn = at.angle();
-    let mut color = coat(at, (x, y), &MURRA, noise);
+    let mut color = coat((turn, at.length()), (x, y), &MURRA, noise);
     let sector = round((turn - FIRST) / TAU * 8.0).rem_euclid(8);
     let i = sector as usize;
     let ragged = noise.at(at.x() * 9.0 + f64::from(sector) * 7.0, at.y() * 9.0) * 0.18;
@@ -316,13 +320,14 @@ fn stamp(image: &mut Image, (left, top): (i32, i32), land: Option<Biome>) {
 /// нижнего, с тёмным контуром.
 fn wake(image: &mut Image, half: i32, size: f64, fur: &Fur, bent: Option<usize>) {
     let mut fresh = BTreeSet::new();
+    let ears = ears(bent);
     for y in -half..half {
         for x in -half..half {
             let at = middle(x, y) * size;
             if at.length() < 0.8 {
                 continue;
             }
-            let ear = ear(at, (x, y), fur, bent);
+            let ear = ear(at, (x, y), fur, &ears);
             if let Some(color) = ear.or_else(|| tail(at, (x, y), fur)) {
                 image.set(x + half, y + half, color);
                 fresh.insert((x, y));
@@ -345,20 +350,33 @@ fn dot_product(a: Vec2, b: Vec2) -> f64 {
     f64::from(a.x * b.x + a.y * b.y)
 }
 
-fn ear(at: Vec2, (x, y): (i32, i32), fur: &Fur, bent: Option<usize>) -> Option<Rgba> {
-    if at.length() < EAR_ROOT || at.y > 0.0 {
-        return None;
-    }
-    (0..).zip(EARS).find_map(|(i, turn)| {
+/// Ушко: куда смотрит кончик, где у него бок и докуда оно достаёт.
+struct Ear {
+    up: Vec2,
+    aside: Vec2,
+    top: f64,
+}
+
+/// Оба ушка, левое первым. Дрогнувшее отводится в сторону: левое — влево, правое — вправо.
+fn ears(bent: Option<usize>) -> [Ear; 2] {
+    let ear = |i: usize, side: f64| {
         let (turn, top) = if bent == Some(i) {
-            // Левое отводится влево, правое — вправо.
-            let side = if i == 0 { -1.0 } else { 1.0 };
-            (turn + side * EAR_LEAN, EAR_BENT)
+            (EARS[i] + side * EAR_LEAN, EAR_BENT)
         } else {
-            (turn, EAR_TOP)
+            (EARS[i], EAR_TOP)
         };
         let up = Vec2::from_angle(turn);
         let aside = Vec2 { x: up.y, y: -up.x };
+        Ear { up, aside, top }
+    };
+    [ear(0, -1.0), ear(1, 1.0)]
+}
+
+fn ear(at: Vec2, (x, y): (i32, i32), fur: &Fur, ears: &[Ear; 2]) -> Option<Rgba> {
+    if at.length() < EAR_ROOT || at.y > 0.0 {
+        return None;
+    }
+    ears.iter().find_map(|&Ear { up, aside, top }| {
         // Ноль — у головы, единица — кончик.
         let high = (dot_product(at, up) - EAR_ROOT) / (top - EAR_ROOT);
         let wide = dot_product(at, aside).abs() / EAR_HALF;
@@ -374,7 +392,12 @@ fn ear(at: Vec2, (x, y): (i32, i32), fur: &Fur, bent: Option<usize>) -> Option<R
 }
 
 fn tail(at: Vec2, (x, y): (i32, i32), fur: &Fur) -> Option<Rgba> {
-    let (turn, far) = (at.angle(), at.length());
+    let far = at.length();
+    // Хвост лежит у самого бока. Дальше его нет, и угол там считать незачем.
+    if far > 1.14 {
+        return None;
+    }
+    let turn = at.angle();
     let (from, to) = TAIL;
     if !(from..=to).contains(&turn) {
         return None;
