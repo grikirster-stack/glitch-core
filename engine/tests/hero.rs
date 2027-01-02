@@ -204,6 +204,44 @@ fn every_fall_says_how_it_ended() {
     assert_eq!(yard.hero.hp, MAX_HP);
 }
 
+/// В колодце шириной в клетку котик распирает стенки лапками и съезжает целым, с зажатым «вниз» — быстрее. В колодце
+/// пошире до стенок не достать, и он падает камнем.
+#[test]
+fn a_narrow_shaft_is_slid_down_on_the_paws() {
+    let mut yard = Yard::new();
+    yard.traits.braces = true;
+    let mut fall = |wide: i32, deep: i32, keys: Keys| {
+        yard.fill(98..104, FLOOR..FLOOR + 50, Tile::STONE);
+        yard.fill(100..100 + wide, FLOOR..FLOOR + deep, Tile::AIR);
+        let said = landings_holding(&mut yard, 0, keys);
+        (said, yard.hero.hp)
+    };
+    let down = Keys {
+        down: true,
+        ..NOTHING
+    };
+    let slid = (vec![Landing::Shaft(40)], MAX_HP);
+    assert_eq!(fall(1, 40, NOTHING), slid);
+    assert_eq!(fall(1, 40, down), slid);
+    assert_eq!(fall(1, 6, NOTHING), (vec![], MAX_HP), "яма, а не колодец");
+    assert!(fall(2, 40, NOTHING).1 <= 0.);
+
+    let mut times = [NOTHING, down].map(|keys| {
+        let mut yard = Yard::new();
+        yard.traits.braces = true;
+        yard.fill(100..101, FLOOR..FLOOR + 40, Tile::AIR);
+        yard.hero = Hero::new(Vec2::new(100.5 * TILE, f64::from(FLOOR) * TILE));
+        let steps = (0..600).take_while(|_| {
+            yard.play(keys, 1);
+            !yard.hero.on_ground
+        });
+        steps.count()
+    });
+    assert!(times[0] < 240 && times[1] < 130, "{times:?}");
+    times.sort_unstable();
+    assert!(times[0] * 3 < times[1] * 2, "{times:?}");
+}
+
 /// Мох и листва — свойство мира, не клетки: о них ядро спрашивает мир под лапами.
 #[test]
 fn soft_ground_is_named_by_the_world_under_the_paws() {

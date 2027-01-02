@@ -49,6 +49,9 @@ const FRICTION: f64 = 1900.;
 const JUMP: f64 = 305.;
 /// Подъём по стене на присосках и по лиане. Закопался глубже прыжка — вылезешь сам.
 const CLIMB_SPEED: f64 = 84.;
+/// Быстрее этого в колодце шириной в клетку котик не падает: распирает стенки лапками. А с зажатым «вниз» — быстрее.
+const BRACE_SPEED: f64 = 220.;
+const BRACE_FAST: f64 = 400.;
 const GRAVITY: f64 = 900.;
 const MAX_FALL: f64 = 520.;
 /// Сколько после схода с края ещё можно прыгнуть.
@@ -152,6 +155,9 @@ pub struct Traits {
     pub gear: Option<Item>,
     /// Элитры в рюкзаке.
     pub wings: bool,
+    /// В колодец шириной в клетку котик не падает камнем, а съезжает, распирая стенки лапками. В Godot новичок, копая вниз,
+    /// разбивался в своей же шахте, а потом ещё раз — на пути к мешку.
+    pub braces: bool,
 }
 
 impl Default for Traits {
@@ -179,6 +185,7 @@ impl Default for Traits {
             lives: false,
             gear: None,
             wings: false,
+            braces: false,
         }
     }
 }
@@ -268,6 +275,8 @@ pub enum Landing {
     Softened(i32, i32, i32),
     /// Шляпка гриба.
     Cap,
+    /// Съехал лапками по стенкам узкого колодца.
+    Shaft(i32),
     /// Мох Мурграда или листва под Большим деревом.
     Soft(Soft),
     /// Ушибся: клетки и урон.
@@ -371,6 +380,8 @@ pub struct Hero {
     cushion: f64,
     /// Высота, с которой герой падает камнем.
     fall_from: Option<f64>,
+    /// А с этой он съезжает, распирая лапками стенки узкого колодца.
+    slid_from: Option<f64>,
     /// В воздухе после отскока: «и ни царапинки» второй раз подряд не говорим.
     bounce_air: bool,
     tramp: Option<Tramp>,
@@ -431,6 +442,7 @@ impl Hero {
             wall_pause: 0.,
             cushion: 0.,
             fall_from: None,
+            slid_from: None,
             bounce_air: false,
             tramp: None,
             drown: 0.,
@@ -624,7 +636,7 @@ impl Hero {
     pub fn teleport(&mut self, to: Vec2) {
         self.position = to;
         self.velocity = Vec2::default();
-        self.fall_from = None;
+        (self.fall_from, self.slid_from) = (None, None);
         self.tramp = None;
     }
 
@@ -828,7 +840,15 @@ impl Hero {
         if on_wall {
             self.velocity.y = self.velocity.y().min(-CLIMB_SPEED) as f32;
         }
-        let was_climbing = core::mem::replace(&mut self.climbing, hangs || on_wall);
+        let limit = if keys.down { BRACE_FAST } else { BRACE_SPEED };
+        let braces = traits.braces && is_free && !in_lava && self.velocity.y() > limit;
+        let braces = braces && self.in_shaft(space);
+        if braces {
+            self.velocity.y = limit as f32;
+        }
+        let from = self.slid_from.or(self.fall_from);
+        self.slid_from = braces.then(|| from.unwrap_or(self.position.y()));
+        let was_climbing = core::mem::replace(&mut self.climbing, hangs || on_wall || braces);
         if self.is(Form::Snail) && !on_liana && is_dry {
             self.crawl(space, keys, way, held);
         }
@@ -1003,6 +1023,17 @@ impl Hero {
         [-tall * 0.4, tall * 0.5 - 1.]
             .iter()
             .any(|dy| space.def_at(Vec2::new(x, self.position.y() + dy)).solid)
+    }
+
+    /// Колодец шириной в клетку: лапки достают до обеих стенок.
+    fn in_shaft(&self, space: &Space) -> bool {
+        let (x, y) = cell_of(self.position);
+        [x - 1, x + 1].iter().all(|&x| space.def(x, y).solid)
+    }
+
+    /// Съезжает по узкому колодцу, распирая стенки лапками.
+    pub fn is_braced(&self) -> bool {
+        self.slid_from.is_some() && self.climbing && !self.on_ground
     }
 
     /// Под лапами шляпка гриба или резина, и она пружинит.
@@ -1321,6 +1352,12 @@ impl Hero {
     /// Высоту падения считаем с места, где герой полетел камнем.
     fn fall(&mut self, space: &Space, ground: &impl Ground, traits: &Traits) {
         let y = self.position.y();
+        if let Some(from) = self.slid_from.filter(|_| self.on_ground) {
+            let tiles = round((y - from) / TILE);
+            if f64::from(tiles) > traits.safe_fall {
+                self.feats.landed = Some(Landing::Shaft(tiles));
+            }
+        }
         let falling = self.velocity.y() > FALL_FREE_SPEED;
         let floats = self.flying || self.glide.is_some() || self.climbing || self.indoors;
         if floats || self.in_tile(space, Tile::WATER) || self.swims_in_sand(space) {

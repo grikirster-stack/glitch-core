@@ -38,6 +38,8 @@ pub struct Stand {
     pub sink: f64,
     /// Доля трюка в полёте.
     pub trick: Option<f64>,
+    /// Съезжает по узкому колодцу, распирая стенки.
+    pub braced: bool,
 }
 
 impl Stand {
@@ -51,6 +53,7 @@ impl Stand {
             roof: hero.snowy_roof().unwrap_or(0.),
             sink: if on_ground { sink(hero, space) } else { 0. },
             trick: hero.trick(),
+            braced: hero.is_braced(),
         }
     }
 }
@@ -113,6 +116,7 @@ impl Ride {
                 (stance, leaning)
             }
             (Some(Item::SKIS), Some(_)) => (Stance::Split, upright),
+            _ if stand.braced => (Stance::Brace, upright),
             _ => (Stance::Free, upright),
         };
         Self {

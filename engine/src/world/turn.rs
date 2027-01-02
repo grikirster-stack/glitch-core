@@ -127,6 +127,7 @@ impl GameWorld {
             lives: self.has_spare_life(),
             gear: self.bag.selected_stack().item.ski_gear(),
             wings: self.has_wings(),
+            braces: !self.bell_only,
             ..self.traits
         };
         hero.hold_feather(&self.space(), STEP);

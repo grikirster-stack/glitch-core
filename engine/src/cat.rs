@@ -319,6 +319,8 @@ pub enum Stance {
     Split,
     /// Сидит на траве, лапки вперёд.
     Sit,
+    /// Съезжает по узкому колодцу: все четыре лапки упёрты в стенки.
+    Brace,
 }
 
 /// Что котик делает. Отсюда берётся раскладка частей.
@@ -463,7 +465,7 @@ impl Layout {
         let up = if lifted && !air { -1. } else { 0. };
         // Сидит на санках или присел на доске: всё, кроме лапок, ниже.
         let drop = match pose.stance {
-            Free | Split => 0.,
+            Free | Split | Brace => 0.,
             Sled => 3.,
             Board | BoardDown | BoardUp => 2.,
             Grab => 4.,
@@ -497,6 +499,10 @@ impl Layout {
             BoardDown => (limb(-5., FEET - 1., 3.), limb(2., FEET + 1., 3.)),
             BoardUp => (limb(-5., FEET + 1., 3.), limb(2., FEET - 1., 3.)),
             Split => (limb(-5., FEET, 4.), limb(2., FEET - 2., 4.)),
+            Brace => {
+                let limb = |x, paw| [Rect::new(x, leg, 4., 3.), Rect::new(paw, leg, 2., 4.)];
+                (limb(-7., -8.), limb(3., 6.))
+            }
         };
         let crouch = if pose.crouch { 1. } else { 0. };
         let swings = if air { -1. } else { stride };
@@ -517,6 +523,14 @@ impl Layout {
                 Rect::new(3., body + 3., 4., 2.),
                 Rect::new(7., body + 3., 2., 3.),
             ),
+            Brace => (
+                Rect::new(3., body + 1., 4., 2.),
+                Rect::new(6., body - 1., 2., 4.),
+            ),
+        };
+        let far_arm = match pose.stance {
+            Brace => Rect::new(-8., body - 1., 4., 4.),
+            _ => Rect::new(-7. - swings, body + 1., 3., 6.),
         };
         let tail = up + drop;
         Self {
@@ -538,7 +552,7 @@ impl Layout {
             arm,
             glove,
             reaches: pose.work || !matches!(pose.stance, Free | Sled | Sit),
-            far_arm: (!pose.work).then(|| Rect::new(-7. - swings, body + 1., 3., 6.)),
+            far_arm: (!pose.work).then_some(far_arm),
         }
     }
 }
