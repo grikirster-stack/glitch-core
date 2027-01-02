@@ -1,12 +1,13 @@
 //! Паспорт котика: штампы миров и звёздочки за помощь их соседям.
 use mur_glitch_core::{
+    catalog::Item,
     chat::Mode,
     godot::ConfigFile,
     passport::{arrival, delivered, line, remembered, thanks, Passport, SECTION},
     profile::Profile,
     skills::Skills,
     terrain::Biome,
-    world::{GameWorld, Greets, Player, WorldFile, WorldId},
+    world::{Bulletin, GameWorld, Greets, Player, WorldFile, WorldId},
 };
 
 const PLAYER: Player = Player {
@@ -158,6 +159,66 @@ fn the_passport_follows_the_greetings() {
     assert!(other.has_heart("murgrad") && other.has_heart("kosmosklon"));
     assert_eq!(other.greets().from, Some(world("kosmosklon")));
     assert!(other.greets().is_sung);
+}
+
+/// О каждой новости соседа — одна открытка, и только котику, который у него гостил. А увидел сам — это уже не новость.
+#[test]
+fn the_passport_knows_which_news_are_new() {
+    let built = |thing: &str| Bulletin {
+        thing: thing.into(),
+        lacks: None,
+    };
+    let (rink, wall) = (built("Ледовый каток"), built("Рисовальная стена"));
+    let asks = Bulletin {
+        lacks: Some((Item::SCREEN, 7)),
+        ..wall.clone()
+    };
+    let mut own = Passport::default();
+    assert!(own.stamp("kosmosklon", 100) && own.stamp("clockwork_yard", 200));
+    assert!(!own.awaits_card("murgrad", &rink), "там он ещё не был");
+    assert!(!own.tell("murgrad", &rink) && !own.see("murgrad", &rink));
+    assert!(
+        !own.is_news("kosmosklon", &Bulletin::default()),
+        "рассказать нечего"
+    );
+
+    // Открытку прочли: второй не будет, но на доске новость ждёт, пока на неё не посмотрят.
+    assert!(own.awaits_card("kosmosklon", &rink) && own.tell("kosmosklon", &rink));
+    assert!(!own.awaits_card("kosmosklon", &rink) && own.is_news("kosmosklon", &rink));
+    assert!(own.see("kosmosklon", &rink) && !own.see("kosmosklon", &rink));
+    assert!(!own.is_news("kosmosklon", &rink));
+
+    // Просил блоков, а потом построил — это две новости. Просит снова то же — уже не новость.
+    assert!(own.tell("clockwork_yard", &asks) && own.awaits_card("clockwork_yard", &wall));
+    assert!(own.see("clockwork_yard", &wall) && !own.awaits_card("clockwork_yard", &asks));
+
+    let mut config = ConfigFile::default();
+    for (key, value) in own.fields() {
+        config.set(SECTION, key, value);
+    }
+    assert_eq!(passport(&config.text()), own);
+
+    // Помнит он последние новости, а не все.
+    for number in 2..40 {
+        assert!(own.see("kosmosklon", &built(&format!("Башня {number}"))));
+    }
+    assert!(!own.is_news("kosmosklon", &built("Башня 39")));
+    assert!(config_size(&own) < 4096);
+
+    // Котик играл в двух версиях: что знает одна, знает и другая.
+    let mut other = Passport::default();
+    assert!(other.stamp("clockwork_yard", 50));
+    other.join(own);
+    assert!(!other.is_news("clockwork_yard", &wall));
+    assert!(!other.awaits_card("clockwork_yard", &asks));
+}
+
+fn config_size(own: &Passport) -> usize {
+    let mut config = ConfigFile::default();
+    for (key, value) in own.fields() {
+        config.set(SECTION, key, value);
+    }
+    config.text().len()
 }
 
 /// Имя для штампа есть только у мира на сервере: свой и мир друга штампа не дают.

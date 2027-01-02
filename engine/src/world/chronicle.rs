@@ -116,6 +116,12 @@ impl Event {
         self.kind == "lib" || self.kind == "own" && !self.who.is_empty()
     }
 
+    /// Название постройки, которое можно показать всем: оно из файла мира или с нашей заготовки, а не от модели.
+    fn shown_build(&self) -> Option<&str> {
+        let is_shown = self.kind == "lib" || self.kind == "own" && is_template(&self.who);
+        Some(self.who.as_str()).filter(|who| is_shown && !who.is_empty())
+    }
+
     /// Одной фразой. `None` — о таком говорит вся запись сразу ([`Span::story`]).
     fn words(&self) -> Option<String> {
         let Self {
@@ -587,7 +593,7 @@ impl Chronicle {
     }
 
     /// Что сделал сосед по имени `keeper` со смены `day` (`NetAway.keeper_rows`). Запись, начатая раньше, шла ещё при
-    /// котике и не в счёт. Названия своих построек соседу придумала модель, поэтому о них говорим только числом.
+    /// котике и не в счёт. О постройках, которые соседу назвала модель, говорим только числом.
     pub(super) fn keeper_since(&self, day: i64, keeper: &str) -> Vec<News> {
         let spans = || self.spans.iter().filter(|span| span.first >= day);
         let mut work = WORK.map(|(deed, words)| {
@@ -602,15 +608,13 @@ impl Chronicle {
         let did =
             (!work.is_empty()).then(|| format!("{keeper} за это время — {}.", work.join(", ")));
         let mut built: Vec<&str> = Vec::new();
-        for title in spans()
-            .flat_map(|span| span.of("lib"))
-            .map(|event| &event.who)
-        {
-            if !title.is_empty() && !built.contains(&title.as_str()) {
+        for title in spans().flat_map(|span| span.events.iter().filter_map(Event::shown_build)) {
+            if !built.contains(&title) {
                 built.push(title);
             }
         }
         let own = spans().flat_map(|span| span.of("own"));
+        let own = own.filter(|event| event.shown_build().is_none());
         let own = own.map(|event| event.count.max(1)).sum();
         let mines = spans().flat_map(|span| span.of("mine"));
         let mine = mines.map(|event| event.count).max().unwrap_or(0);
@@ -634,6 +638,12 @@ impl Chronicle {
     /// Все записи, свежие первыми: из них берёт истории сосед.
     pub(super) fn past(&self) -> impl Iterator<Item = &Span> {
         self.spans.iter().rev()
+    }
+
+    /// Последняя постройка соседа, чьё название можно показать всем.
+    pub(super) fn latest_build(&self) -> Option<&str> {
+        let mut events = self.past().flat_map(|span| span.events.iter().rev());
+        events.find_map(Event::shown_build)
     }
 
     /// Кто заходил со смены `day`, кроме самого котика (`NetAway.visitors`).

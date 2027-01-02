@@ -12,7 +12,7 @@ use crate::{
 };
 use mur_glitch_core::{
     terrain::Biome,
-    world::{GameWorld, Purse, WorldFile, WorldId},
+    world::{GameWorld, KeeperSolo, Purse, WorldFile, WorldId},
 };
 use mur_glitch_net::{own_address, spell, Host, Udp};
 use mur_renew::Place;
@@ -659,6 +659,18 @@ fn tell(news: &News, hall: &Hall, flags: &Flags) -> Option<String> {
             };
             let (land, players) = (&fall.land, fall.players);
             format!("ОШИБКА: край «{land}» сломался{how}. Котиков в нём — {players}, играют дальше")
+        }
+        News::Alone(who, solo) => {
+            let did = match solo {
+                KeeperSolo::Built(thing) if thing.is_empty() => "построил новое".into(),
+                KeeperSolo::Built(thing) => format!("построил «{thing}»"),
+                KeeperSolo::Stuck(item, count) => {
+                    let lacks = hall.world().catalog.item_name(*item);
+                    format!("строит, но не хватает: {lacks} ×{count}")
+                }
+                KeeperSolo::Works | KeeperSolo::Idle => return None,
+            };
+            format!("СОСЕД: пока никого нет, {who} {did}")
         }
         News::Save(_) | News::Heard(..) | News::Asks(..) => return None,
         News::Posted(..) | News::Played(_) => return None,

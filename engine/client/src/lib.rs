@@ -3317,12 +3317,8 @@ impl App {
                 return self.go_visiting(world, visit);
             } else if scene.flies_home() {
                 return self.fly_home();
-            } else if scene.looks_for_worlds() && self.profile.knows_rules {
-                let worlds = self.visits.advance(elapsed_ms, &self.worlds);
-                worlds
-                    .into_iter()
-                    .for_each(|worlds| scene.meet_worlds(worlds));
             }
+            self.ask_worlds(elapsed_ms);
             self.keep_world();
             self.keep_jots();
             self.meter.get_mut().stepped(elapsed_ms, start.elapsed());
@@ -3357,6 +3353,7 @@ impl App {
         self.thank_helper(scene);
         self.hear_own_name(scene);
         self.follow_greetings(scene);
+        self.follow_news(scene);
         if busy || scene.has_window() {
             self.reload.cancel();
         }

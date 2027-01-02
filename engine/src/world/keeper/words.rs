@@ -241,6 +241,9 @@ impl GameWorld {
 
     /// Сказать фразу на этот случай тому, кого он видит.
     pub(super) fn keeper_says(&mut self, keeper: &mut Keeper, post: &Post, case: Case) {
+        if self.on_paper {
+            return;
+        }
         let whom = self.seen_by_keeper(self.keeper_place(keeper, post));
         self.keeper_tells(keeper, post, case, whom, (true, false));
     }

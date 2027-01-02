@@ -7,6 +7,12 @@
 //! Записку показывает листочек с одним рисунком (семьдесят второй проход): слова к нему говорит лента.
 //!
 //! Справа у листка язычок с динамиком (семьдесят пятый проход): коснулся — и игра читает вслух.
+//!
+//! Таким же листком приходит и [открытка](card) от соседа из другого мира (семьдесят девятый проход).
+mod card;
+
+pub(super) use card::Mailbox;
+
 use super::{
     aloud::{seat_tone, TWIN},
     now::{holds, Area},
@@ -133,7 +139,10 @@ impl Paper {
 
     /// На листке одна картинка, а слова к ней — на следующем.
     fn is_picture(&self) -> bool {
-        self.sheet.drawn.is_some() && self.sheet.text.is_empty()
+        let Sheet {
+            drawn, card, text, ..
+        } = &self.sheet;
+        (drawn.is_some() || card.is_some()) && text.is_empty()
     }
 }
 
@@ -343,7 +352,11 @@ impl Scene {
             ([beside(gap), y, wide, tall], gap.1 - gap.0 - tab)
         };
         if sheet.text.is_empty() {
-            let picture = sheet.scrap.map_or(LARGE, |_| SCRAP);
+            let picture = match (&sheet.card, sheet.scrap) {
+                (Some(_), _) => card::LARGE,
+                (_, Some(_)) => SCRAP,
+                _ => LARGE,
+            };
             let (area, _) = stand(picture.0 + 2 * PAD.0, picture.1 + 2 * PAD.1);
             let (left, rows) = (PAD.0, Vec::new());
             return Place {
@@ -356,7 +369,8 @@ impl Scene {
             };
         }
         let mut letters = LETTERS[big as usize - 1];
-        let mut picture = sheet.drawn.map(|_| PICTURE);
+        let card = sheet.card.as_ref().map(|_| card::BESIDE);
+        let mut picture = sheet.drawn.map(|_| PICTURE).or(card);
         loop {
             let wrap = |words, is_title| {
                 let rows = text::wrap(words, letters).into_iter();
@@ -397,11 +411,13 @@ impl Scene {
         let [_, y, _, tall] = place.area;
         let (_, low) = self.onto((at.x as i32, at.y as i32));
         if self.phone || place.picture.is_none() || y + tall + TOOTH.1 > low {
-            let drawn = sheets[0].drawn.take().map(|piece| Sheet {
-                drawn: Some(piece),
+            let picture = Sheet {
+                drawn: sheets[0].drawn.take(),
+                card: sheets[0].card.take(),
                 ..Sheet::default()
-            });
-            sheets.splice(0..0, drawn);
+            };
+            let has_any = picture.drawn.is_some() || picture.card.is_some();
+            sheets.splice(0..0, has_any.then_some(picture));
         }
         sheets
     }
@@ -488,6 +504,8 @@ impl Scene {
             self.draw_scrap(canvas, corner, scrap, rows, paper.age);
         } else if let Some(piece) = paper.sheet.drawn {
             self.draw_page(canvas, (corner, size), piece, rows, paper.age);
+        } else if let Some((world, land)) = &paper.sheet.card {
+            card::draw(canvas, corner, size, (world, *land));
         }
     }
 

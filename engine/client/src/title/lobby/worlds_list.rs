@@ -10,7 +10,7 @@ use mur_glitch_core::{
     godot::Variant,
     passport,
     terrain::Biome,
-    world::{Shut, Sister, Trade, WorldId},
+    world::{Bulletin, Shut, Sister, Trade, WorldId},
 };
 use mur_glitch_net::{Answer, Found, Place, Probe, Search, Udp, SERVER};
 use postcards::{Print, PRINTS};
@@ -31,6 +31,9 @@ const LIMIT: usize = 12;
 const MAX_BYTES: u64 = 64 * 1024;
 pub(super) const PAGE: usize = 4;
 const REFRESH: u32 = 20 * 60;
+/// Букв в названии постройки соседа и вещей, которых ему не хватает, — не больше.
+const THING: usize = 32;
+const MOST: u32 = 255;
 
 /// Издание с другим протоколом, мир, найденный поиском, или адрес, который взрослый записал сам.
 enum Route {
@@ -93,7 +96,7 @@ impl Card {
         let Route::Listed { place, probe } = &self.route else {
             return None;
         };
-        let (crowd, rests) = match probe.as_ref().map(Probe::answer) {
+        let (about, rests) = match probe.as_ref().map(Probe::answer) {
             None => (None, is_asked.then_some(Shut::Silent)),
             Some(Answer::Waiting) => (None, None),
             Some(Answer::NoAddress | Answer::Silent) => (None, Some(Shut::Silent)),
@@ -101,12 +104,19 @@ impl Card {
             Some(Answer::Here(found)) => {
                 let about = found.about.as_ref();
                 let about = about.filter(|about| about.host.is_empty() && about.seats > 0);
-                let rests = about.is_none().then_some(Shut::Asleep);
-                (about.map(|about| (about.players, about.seats)), rests)
+                (about, about.is_none().then_some(Shut::Asleep))
             }
         };
         // Сколько там мест, скажет сам мир. Пока не сказал — хотя бы одно найдётся.
-        let (players, seats) = crowd.unwrap_or((0, 1));
+        let (players, seats) = about.map_or((0, 1), |about| (about.players, about.seats));
+        // Слова из сети — через тот же фильтр, что и чат.
+        let news = about.map_or_else(Bulletin::default, |about| Bulletin {
+            thing: clean(&about.news.thing, THING).text,
+            lacks: about
+                .news
+                .lacks
+                .map(|(item, count)| (item, count.min(MOST))),
+        });
         let host = match place {
             Place::At(at) => at.to_string(),
             Place::Name(name, port) => format!("{name}:{port}"),
@@ -124,6 +134,7 @@ impl Card {
                 keeper: self.print.map_or("", |print| print.keeper).into(),
                 ..Trade::default()
             },
+            news,
         })
     }
 
