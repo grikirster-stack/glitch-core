@@ -334,10 +334,7 @@ fn the_cat_climbs_up_to_the_friends() {
         trip.live(0.6);
         let plate = |trip: &mut Trip| trip.scene().plate_words().unwrap().0.join(" ");
         assert!(trip.scene().world.can_climb());
-        assert_eq!(
-            plate(&mut trip),
-            "Ива и Тиша. E - залезть на крышу к друзьям"
-        );
+        assert_eq!(plate(&mut trip), "Ива и Тиша. E - залезть на крышу");
         trip.press(Action::Use);
         trip.live(1.5);
         let scene = trip.scene();
@@ -350,10 +347,8 @@ fn the_cat_climbs_up_to_the_friends() {
         let sky = seat.y() - f64::from(scene.frame().y);
         assert!(sky > 100., "{home:?}: {sky}");
         let words = plate(&mut trip);
-        assert!(
-            words.contains("салют") && words.contains("E - поговорить, "),
-            "{words}"
-        );
+        assert!(words.contains("E - поговорить, "), "{words}");
+        assert_eq!(words.contains("салют"), home == Device::Keys, "{words}");
         trip.press(Action::Jump);
         trip.live(3.);
         let hero = trip.scene().world.hero;
@@ -361,7 +356,7 @@ fn the_cat_climbs_up_to_the_friends() {
         for code in LANGUAGES {
             let lang = Lang::from_code(code);
             for words in [
-                "Ива и Тиша. E - залезть на крышу к друзьям",
+                "Ива и Тиша. E - залезть на крышу",
                 crate::scene::words::on_the_roof(home == Device::Touch),
             ] {
                 let shown = lang.say(words).expect("переведено");

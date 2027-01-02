@@ -214,7 +214,7 @@ pub(super) fn give_letter(name: &str) -> String {
 
 /// В вечер друзей клавиша E у печки поднимает котика к ним на крышу.
 pub(super) fn climb(name: &str) -> String {
-    format!("{name}. E - залезть на крышу к друзьям")
+    format!("{name}. E - залезть на крышу")
 }
 
 /// Он уже там.
