@@ -2,10 +2,12 @@
 //! Семь мест по гамме: нет письма — слышна пауза. Восьмой сначала только повторяет позывной.
 
 mod art;
-use crate::{knock::CALL, math::Vec2, state::State, terrain::Biome};
+mod portrait;
+use crate::{knock::CALL, lore::letter_author, math::Vec2, state::State, terrain::Biome};
 use alloc::{string::String, vec::Vec};
 
 pub(crate) use art::notes;
+pub use portrait::{bell_of, draw_friend, CALLED};
 
 /// Высота нижнего «до» у колокольчика.
 pub const BELL_DO: f64 = 0.66742;
@@ -19,6 +21,20 @@ pub const LANDS: [Biome; 7] = [
     Biome::Forest,
     Biome::Snow,
 ];
+
+/// Место в гамме у того, кто написал письмо из этого края.
+pub(crate) fn seat_at(land: u8) -> usize {
+    let home = Biome::ALL[usize::from(land) + 1];
+    LANDS.iter().position(|&seat| seat == home).unwrap_or(0)
+}
+
+/// И у котика с этой [ролью](crate::lore::ROLES).
+fn seat_of(role: usize) -> usize {
+    let mut lands = 0..LANDS.len() as u8;
+    lands
+        .find(|&land| letter_author(land) == role)
+        .map_or(0, seat_at)
+}
 
 pub const ALL: u8 = 0x7f;
 pub const SANG: u8 = 0x80;

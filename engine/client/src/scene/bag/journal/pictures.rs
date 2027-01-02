@@ -50,6 +50,15 @@ impl Drawn {
     }
 }
 
+/// Картинки, разложенные по странице.
+struct Spread {
+    drawn: Drawn,
+    /// Левый верхний угол первой.
+    corner: (i32, i32),
+    /// С какого и до какого ряда точек кадра видно страницу: картинки листают вместе со словами.
+    rows: (i32, i32),
+}
+
 impl Journal {
     /// Что нарисовано на странице, которую открыли.
     fn drawn(&self) -> Option<Drawn> {
@@ -78,9 +87,7 @@ impl Scene {
         }));
     }
 
-    /// Что нарисовано, левый верхний угол первой картинки и какие ряды точек кадра отданы странице: картинки листают вместе со
-    /// словами.
-    fn picture_place(&self, journal: &Journal) -> Option<(Drawn, (i32, i32), (i32, i32))> {
+    fn picture_place(&self, journal: &Journal) -> Option<Spread> {
         let drawn = journal.drawn()?;
         let (Area(x, y, wide, _), lines, shown) = self.journal_page(journal);
         let row = lines.iter().position(|line| line.is_drawn)?;
@@ -90,12 +97,21 @@ impl Scene {
             x + (wide - drawn.wide()) / 2,
             y + (row as i32 - first as i32) * line,
         );
-        Some((drawn, corner, (y - 2, y + shown as i32 * line - 4)))
+        let rows = (y - 2, y + shown as i32 * line - 4);
+        Some(Spread {
+            drawn,
+            corner,
+            rows,
+        })
     }
 
     /// Где на странице видно картинки письма: нажал — они на весь экран. Глава крупная и так.
     pub(super) fn picture_area(&self, journal: &Journal) -> Option<Area> {
-        let (drawn, (x, top), (from, to)) = self.picture_place(journal)?;
+        let Spread {
+            drawn,
+            corner: (x, top),
+            rows: (from, to),
+        } = self.picture_place(journal)?;
         let (top, low) = (top.max(from), (top + PICTURE.1).min(to));
         // Осталась полоска — по ней уже не попасть.
         let is_seen = matches!(drawn, Drawn::Letter(_)) && low - top >= PICTURE.1 / 2;
@@ -103,7 +119,12 @@ impl Scene {
     }
 
     pub(super) fn draw_pictures(&self, canvas: &mut Canvas, journal: &Journal) {
-        let Some((drawn, (x, top), (from, to))) = self.picture_place(journal) else {
+        let Some(Spread {
+            drawn,
+            corner: (x, top),
+            rows: (from, to),
+        }) = self.picture_place(journal)
+        else {
             return;
         };
         let rows = (from - top, to - top);

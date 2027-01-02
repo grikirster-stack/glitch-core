@@ -16,7 +16,7 @@ use crate::{
     globe,
     math::{ease_out, round, sin, sqrt, Vec2},
     reactions::{draw_face, Face},
-    seven::LANDS,
+    seven::{seat_at, LANDS},
     sound::Sound,
     telescope::clearing::{badge, member},
     terrain::Biome,
@@ -130,9 +130,7 @@ pub(super) type Who = (u8, i64);
 
 /// Место автора письма в гамме.
 pub(super) fn seat((land, _): Who) -> usize {
-    let home = Biome::ALL[usize::from(land) + 1];
-    let seats = LANDS.iter().position(|&seat| seat == home);
-    seats.unwrap_or(0)
+    seat_at(land)
 }
 
 /// Лапка тянется сюда от середины котика, лицом вправо.

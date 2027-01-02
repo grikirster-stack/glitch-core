@@ -138,10 +138,9 @@ impl Shot<'_, '_> {
             self.pen.rect((x, 20.0 + fall, 2.0, 1.0), c(0xFCE1E8));
         }
         self.lantern((60.0, 42.0), 22.0);
-        for seat in 0..LANDS.len() {
+        for (seat, hue) in SCALE.map(tone).into_iter().enumerate() {
             let i = seat as f64;
             let x = 31.0 + 10.0 * i;
-            let hue = tone(SCALE[seat]);
             let hop = f64::from(round(sin(self.time * 4.0 - i * 0.9).max(0.0) * 2.0));
             self.tiny((x, 43.0 - hop), member(home, seat).fur(), OUTLINE, hue);
             self.pen.rect((x - 5.0, 47.0, 11.0, 5.0), OUTLINE);
@@ -564,9 +563,8 @@ impl Shot<'_, '_> {
         let warm = 0.5 + 0.14 * sin(self.time * 1.6);
         self.glow((48.0, 62.0), 15.0, c(0xFFB06A), warm);
         self.knocks((48.0, 60.0), 7.0, AMBER);
-        for seat in 0..LANDS.len() {
+        for (seat, hue) in SCALE.map(tone).into_iter().enumerate() {
             let aside = (seat as f64 - 3.0) / 3.0;
-            let hue = tone(SCALE[seat]);
             let share = ease_out(((self.time - 0.12 * seat as f64) / 2.4).clamp(0.0, 1.0));
             let spot = |share: f64| {
                 let (x, y) = (44.0 + aside * 31.0 * share, 36.0 - 29.0 * share);
