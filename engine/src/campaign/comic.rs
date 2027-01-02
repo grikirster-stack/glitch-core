@@ -6,7 +6,10 @@
 //! Рисуют их теми же котиками и тем же реквизитом, что и главы, только вдвое крупнее.
 
 mod diary;
+mod guess;
 mod letter;
+
+pub use guess::GUESS;
 
 use super::{
     sketch::{Pen, AMBER, GLASS, INK, WOOD, WOOD_DARK},
@@ -59,6 +62,8 @@ const WHITE: Rgba = c(0xFFFFFF);
 const COAL: Rgba = c(0x2B2830);
 const EARTH: Rgba = c(0x2A222B);
 const LIGHT: Rgba = c(0xFFF3C4);
+/// Сердечко над тем, с кем дружат.
+const HEART: Rgba = c(0xFF7A95);
 /// Звёзды ночного неба.
 const STARS: [(f64, f64); 14] = [
     (5.0, 6.0),
@@ -218,6 +223,12 @@ pub fn draw_large_page(canvas: &mut Canvas, page: Page, home: i64, you: Viewer<'
     canvas.enlarged(ZOOM, |canvas| draw_page(canvas, page, home, you, time));
 }
 
+/// Версия жителя, кто стучит, размером [`GUESS`]: `npc` — его номер в деревне, `look` — он сам.
+pub fn draw_guess(canvas: &mut Canvas, npc: usize, look: Look, home: i64, time: f64) {
+    let (pen, you) = (Pen(canvas), (look, None));
+    Shot { pen, you, time }.draw_guess(npc, look, home);
+}
+
 /// Что слышно, пока на неё смотрят. Пусто — она молчит.
 pub fn page_notes(page: Page) -> &'static [Note] {
     match page {
@@ -341,6 +352,29 @@ impl Shot<'_, '_> {
     fn glow(&mut self, at: (f64, f64), radius: f64, ink: Rgba, light: f64) {
         for share in [1.0, 0.7, 0.42] {
             self.ball(at, radius * share, ink.alpha(light * 0.4));
+        }
+    }
+
+    /// Сердечко десять на восемь: `x` — середина, `y` — верх. `grown` — на сколько точек раздалось. Растёт ромбом, и выемка сверху
+    /// видна и у контура.
+    fn heart(&mut self, (x, y): (f64, f64), grown: i32, ink: Rgba) {
+        for aside in -grown..=grown {
+            let more = f64::from(grown - aside.abs());
+            for (left, down, wide, tall) in [
+                (-4.0, 0.0, 2.0, 2.0),
+                (2.0, 0.0, 2.0, 2.0),
+                (-5.0, 1.0, 4.0, 3.0),
+                (1.0, 1.0, 4.0, 3.0),
+                (-5.0, 2.0, 10.0, 2.0),
+                (-4.0, 4.0, 8.0, 1.0),
+                (-3.0, 5.0, 6.0, 1.0),
+                (-2.0, 6.0, 4.0, 1.0),
+                (-1.0, 7.0, 2.0, 1.0),
+            ] {
+                let left = x + left + f64::from(aside);
+                self.pen
+                    .rect((left, y + down - more, wide, tall + 2.0 * more), ink);
+            }
         }
     }
 

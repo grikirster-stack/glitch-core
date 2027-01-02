@@ -133,6 +133,14 @@ const SCOUT_SAVED: &str = "Точка, точка, тире — так я миг
 const SCOUT_BELOW: &str = "Помнишь тёплую стенку в Снегу? Там он повторял за тобой, стук в стук. А теперь стучит тебе прямо домой!";
 const ALL_TOLD: &str = "Шесть котиков — шесть ответов. А кто же прав?";
 
+/// Чья это догадка о стуке, по самим словам: над ними в облачке стоит [картинка](crate::campaign::comic::draw_guess).
+pub fn guess_of(words: &str) -> Option<usize> {
+    if [SCOUT_SAVED, SCOUT_BELOW].contains(&words) {
+        return Some(SCOUT);
+    }
+    THEORIES.iter().position(|&theory| theory == words)
+}
+
 /// Докуда дошла история.
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, State)]
 pub enum Stage {
@@ -1491,5 +1499,22 @@ impl GameWorld {
     /// Рассказала ли уже Бабушка Мурлыка, что знает об этом стуке, и есть ли у кого спросить.
     pub(super) fn can_ask_elder(&self) -> bool {
         !self.knock.has_told(ELDER) && self.villagers.len() > ELDER
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// По словам догадки видно, чья она, а у других реплик картинки нет.
+    #[test]
+    fn a_guess_knows_who_told_it() {
+        for (npc, words) in THEORIES.into_iter().enumerate() {
+            assert_eq!(guess_of(words), Some(npc));
+        }
+        for words in [SCOUT_SAVED, SCOUT_BELOW] {
+            assert_eq!(guess_of(words), Some(SCOUT));
+        }
+        assert!(OMENS.into_iter().all(|words| guess_of(words).is_none()));
     }
 }
