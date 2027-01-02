@@ -103,7 +103,8 @@ impl Trial {
 
 fn words(end: End) -> &'static str {
     match end {
-        End::Silent | End::Refused(Refusal::Gone) => "мир не отвечает",
+        End::Silent => "мир не отвечает",
+        End::Refused(Refusal::Gone) => "мир ответил, но гостя не узнал",
         End::Closed => "мир закрылся",
         End::Refused(Refusal::Build) => "у сервера другая версия игры",
         End::Refused(Refusal::Full) => "все места заняты",

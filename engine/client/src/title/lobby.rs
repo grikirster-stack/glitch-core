@@ -187,7 +187,9 @@ const OTHER_BUILD: &str = "Версии разные: обнови игру, а 
 fn why(end: End) -> &'static str {
     match end {
         End::Closed => "Мир закрылся. Твои вещи подождут тебя там",
-        End::Silent | End::Refused(Refusal::Gone) => "Мир не отвечает",
+        End::Silent => "Мир не отвечает",
+        // Связь есть, дело не в ней: мир котика не помнит или его номер ему не подходит.
+        End::Refused(Refusal::Gone) => "Мир ответил, но не впустил. Постучись ещё раз",
         End::Refused(Refusal::Build) => "У друга другая версия игры. Обновите обе",
         End::Refused(Refusal::Full) => "В этом мире все места заняты",
         End::Refused(Refusal::Same) => "Этот котик уже там играет. Подожди десять секунд",
@@ -972,6 +974,7 @@ mod tests {
         let ends = [
             End::Closed,
             End::Silent,
+            End::Refused(Refusal::Gone),
             End::Refused(Refusal::Build),
             End::Refused(Refusal::Full),
             End::Refused(Refusal::Same),

@@ -319,13 +319,7 @@ pub(crate) fn actor(
         c.enlarged(z as f32, |c| {
             cat::draw_clothed(c, look, &pose, &mood, &outfit, (stitch, None), wave_hand);
             if let Some(hue) = tint {
-                let x = if facing > 0 { 0. } else { -4. };
-                c.rect(
-                    Rect::new(x - 1., torso + 1., 5., 5.),
-                    Rgba::opaque(0x251e42),
-                );
-                c.rect(Rect::new(x, torso + 2., 3., 3.), hue);
-                c.rect(Rect::new(x, torso + 2., 1., 1.), Rgba::WHITE);
+                badge(c, &pose, hue);
             }
             if !calm {
                 let face =
@@ -342,6 +336,18 @@ pub(crate) fn actor(
             }
         })
     });
+}
+
+/// Значок у него на грудке — цвета его голоса. Точка ноль — середина котика.
+pub(crate) fn badge(c: &mut Canvas, pose: &Pose, hue: Rgba) {
+    let (_, torso) = cat::tops(pose);
+    let x = if pose.facing > 0 { 0. } else { -4. };
+    c.rect(
+        Rect::new(x - 1., torso + 1., 5., 5.),
+        Rgba::opaque(0x251e42),
+    );
+    c.rect(Rect::new(x, torso + 2., 3., 3.), hue);
+    c.rect(Rect::new(x, torso + 2., 1., 1.), Rgba::WHITE);
 }
 
 /// Грядка: посередине её — точка ноль.

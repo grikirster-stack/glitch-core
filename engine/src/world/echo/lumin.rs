@@ -75,6 +75,12 @@ impl GameWorld {
         is_due && song.is_whole() && self.has_paw() && !self.is_kitten_evening()
     }
 
+    /// Зовёт ли хор в эту ночь сам. Налёта в неё не бывает: тени слушают вместе со всеми, и лапа, которая только что позвала,
+    /// не спрячется. Таких ночей на всю игру три, так что защитой двору праздник не станет.
+    pub(in crate::world) fn is_choir_night(&self) -> bool {
+        self.echo.song.said.called == self.clock.day || self.is_choir_evening()
+    }
+
     /// Хор зовёт сам только несколько вечеров, пока его слово ещё не слышали. Сперва своё отзвенит колокольчик.
     pub(super) fn call_to_choir(&mut self) {
         let day = self.clock.day;

@@ -2,7 +2,8 @@
 //! начинает главу впервые или открыл её со страницы «Главы». Мир под ними стоит, и время главы ещё не идёт. Сами картинки рисует ядро: [`comic`].
 //!
 //! Такие же три видит тот, кто открыл свой самый первый мир: там ни глав, ни рассказчика, а история начнётся только вечером
-//! (пятьдесят девятый проход). А кто вернулся назавтра, видит рядом и свои снимки: [`lately`](super::lately).
+//! (пятьдесят девятый проход). А кто вернулся назавтра, видит рядом и свои снимки: [`lately`](super::lately). Так же, на весь экран,
+//! открываются и картинки писем со страницы журнала (шестьдесят пятый проход).
 #[cfg(test)]
 mod tests;
 
@@ -10,6 +11,7 @@ use super::{center, lately::Lately, About, Finale, Scene, STAGE};
 use crate::{
     leaflet::{LEAF, RIM},
     render::Canvas,
+    scene::bag::journal::pictures::{Pieces, EMPTY as BLANK, MARK},
     text,
     title::{MINT, TEXT},
     Action,
@@ -17,6 +19,7 @@ use crate::{
 use mur_glitch_core::{
     campaign::comic::{self, Comic, FRAMES, SIZE, STILL},
     canvas,
+    lore::letter_title,
     sound::Cue,
 };
 
@@ -36,6 +39,8 @@ const WORDS: i32 = TOP + PANEL.1 + 8;
 const ROOM: (i32, i32) = (PANEL.0, 108);
 /// Рамка, которая ещё ждёт свою картинку.
 const EMPTY: u32 = 0x3a3f52;
+/// Вместо строки под кусочком письма, которого ещё не нашли.
+const UNKNOWN: &str = "???";
 
 pub(super) struct Opening {
     strip: Strip,
@@ -45,6 +50,8 @@ pub(super) struct Opening {
 /// Что на картинках.
 enum Strip {
     Drawn(Comic),
+    /// Письмо этого края и какие его кусочки уже нашли.
+    Letter(u8, Pieces),
     /// Снимки из альбома и то, что дальше.
     Lately(Lately),
 }
@@ -52,7 +59,7 @@ enum Strip {
 impl Strip {
     fn frames(&self) -> usize {
         match self {
-            Self::Drawn(_) => FRAMES,
+            Self::Drawn(_) | Self::Letter(..) => FRAMES,
             Self::Lately(lately) => lately.frames(),
         }
     }
@@ -70,6 +77,8 @@ enum Start {
     World(Hello),
     /// Игра и так идёт: картинки рассказали, что узнали из писем или что было в прошлый раз.
     Game,
+    /// Снова журнал, на письме этого края.
+    Journal(u8),
 }
 
 /// С чего начинается новый мир.
@@ -105,7 +114,10 @@ impl Opening {
         let frames = (0..self.strip.frames()).flat_map(|frame| {
             let notes = match self.strip {
                 Strip::Drawn(comic) => comic::notes(comic, frame),
-                Strip::Lately(_) => comic::page(frame),
+                Strip::Letter(land, pieces) if pieces[frame] => {
+                    comic::notes(Comic::Letter { land, home: 0 }, frame)
+                }
+                Strip::Letter(..) | Strip::Lately(_) => comic::page(frame),
             };
             let notes = notes.iter();
             notes.map(move |&(at, sound, volume, pitch)| (starts(frame) + at, sound, volume, pitch))
@@ -146,6 +158,14 @@ impl Scene {
     /// Письмо сказало, кто стучит: то же — картинками.
     pub(super) fn open_answer(&mut self) {
         self.show_strip(Opening::drawn(Comic::Answer, Start::Game));
+    }
+
+    /// Картинки письма со страницы журнала: на весь экран.
+    pub(in crate::scene) fn show_letter(&mut self, land: u8) {
+        self.show_strip(Opening {
+            strip: Strip::Letter(land, self.letter_pieces(land)),
+            start: Start::Journal(land),
+        });
     }
 
     /// Вернулся назавтра: сперва — на чём остановились.
@@ -228,6 +248,7 @@ impl Scene {
             match start {
                 Start::Flight(said) => self.begin_story(said),
                 Start::World(hello) => self.begin_world(hello),
+                Start::Journal(land) => self.open_letter(land),
                 Start::Game => {}
             }
         }
@@ -238,6 +259,7 @@ impl Scene {
         match self.opening().map(|(opening, _)| &opening.strip) {
             Some(Strip::Drawn(Comic::Knock) | Strip::Lately(_)) => "Играть",
             Some(Strip::Drawn(Comic::Answer)) => "Дальше",
+            Some(Strip::Letter(..)) => "Назад",
             _ => "Начать главу",
         }
     }
@@ -246,6 +268,17 @@ impl Scene {
     fn opening_words(&self, strip: &Strip) -> (String, Vec<String>) {
         let comic = match strip {
             Strip::Drawn(comic) => *comic,
+            &Strip::Letter(land, pieces) => {
+                let words = comic::words(Comic::Letter { land, home: 0 });
+                let words = words.into_iter().zip(pieces).map(|(words, is_found)| {
+                    let words = if is_found { words } else { UNKNOWN };
+                    self.lang.text(words).to_owned()
+                });
+                return (
+                    self.lang.text(letter_title(land)).to_owned(),
+                    words.collect(),
+                );
+            }
             Strip::Lately(lately) => {
                 let head = self.lang.text("В прошлый раз").to_owned();
                 return (head, lately.words().map(|words| self.tell(words)).collect());
@@ -258,6 +291,7 @@ impl Scene {
             }
             Comic::Knock => self.lang.text("Кто стучит?").to_owned(),
             Comic::Answer => self.lang.text("Вот кто стучит!").to_owned(),
+            Comic::Letter { land, .. } => self.lang.text(letter_title(land)).to_owned(),
         };
         let words = comic::words(comic).into_iter();
         (
@@ -297,11 +331,20 @@ impl Scene {
                 canvas.rect(0, 0, wide, tall, LEAF);
                 canvas.border(0, 0, wide, tall, RIM);
                 let time = if self.less_glitch { STILL } else { age };
+                let drawn = |canvas: &mut Canvas, comic: Comic| {
+                    let mut sketch = canvas::Canvas::default();
+                    comic::draw(&mut sketch, comic, frame, you, time);
+                    canvas.part((EDGE, EDGE), SIZE).sketch(&sketch.list);
+                };
                 match &opening.strip {
-                    Strip::Drawn(comic) => {
-                        let mut sketch = canvas::Canvas::default();
-                        comic::draw(&mut sketch, *comic, frame, you, time);
-                        canvas.part((EDGE, EDGE), SIZE).sketch(&sketch.list);
+                    Strip::Drawn(comic) => drawn(canvas, *comic),
+                    &Strip::Letter(land, pieces) if pieces[frame] => {
+                        let home = self.world.home;
+                        drawn(canvas, Comic::Letter { land, home });
+                    }
+                    Strip::Letter(..) => {
+                        canvas.rect(EDGE, EDGE, SIZE.0, SIZE.1, BLANK);
+                        center(canvas, PANEL.0 / 2, PANEL.1 / 2 - 14, 4, "?", MARK);
                     }
                     Strip::Lately(lately) => lately.draw(canvas, frame, time),
                 }

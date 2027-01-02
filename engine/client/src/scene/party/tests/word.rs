@@ -9,7 +9,7 @@ use mur_glitch_core::{
         lumin::words,
         song::{Shape, Song, SCALE},
     },
-    world::{Guest, KeeperPart, Moment},
+    world::{Guest, KeeperPart, Moment, SkyWord, STEP},
 };
 
 const FOREST: &str = include_str!("../../../../../../worlds/rubber_forest.json");
@@ -51,8 +51,14 @@ fn a_word_sung_at_home_lights_up_at_a_friends_place() {
             heard.extend(notes.map(|note| note.original().to_owned()));
         }
     }
-    for player in [&mut duo.host, &mut duo.guest] {
-        assert_eq!(player.scene().world.sky_words(), [(own, 1.)]);
+    // Себя Пушок узнаёт и так, а Муре картинку подписали.
+    for (player, nick) in [(&mut duo.host, "Пушок"), (&mut duo.guest, "")] {
+        let lit = SkyWord {
+            word: own,
+            drawn: 1.,
+            nick: nick.into(),
+        };
+        assert_eq!(player.scene().world.sky_words(), [lit]);
     }
     let [host, guest] = heard;
     assert!(guest.contains(&words::arrived(own)), "{guest:?}");
@@ -87,7 +93,10 @@ fn a_word_from_afar_speaks_every_language() {
     let keepsakes = (0..7).map(|step| words::arrived(Name::new([4, 6, step]).unwrap()));
     let mut lines: Vec<String> = keepsakes.collect();
     lines.push(words::brought("Mia", word));
+    lines.push(words::left(&["Mia", "Leo", "Zoe"]));
     lines.push(format!("Моё слово долетело и сюда: «{name}»"));
+    lines.push(format!("В небе загорелось слово «{name}»"));
+    lines.push(format!("В небе загорелось слово «{name}» — Mia"));
     let is_russian = |line: &str| line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
     for code in ["en", "es", "pt", "id", "tr"] {
         let lang = Lang::from_code(code);
@@ -129,6 +138,16 @@ fn word_frames() {
                 ..world.guest()
             });
         }
+        // Вечер прошёл, и двое ушли: назавтра их слова загорятся сами, последними.
+        world.clock.time = DUSK_START + 0.004;
+        for _ in 0..(40. / STEP) as usize {
+            world.play_turn(&[]);
+        }
+        for left in [73, 74] {
+            world.part(left);
+        }
+        (world.clock.day, world.clock.time) = (world.clock.day + 1, 0.3);
+        world.play_turn(&[]);
         world.pass_turn(0);
         world.explored.fill(1);
         world.clock.time = DUSK_START + 0.004;

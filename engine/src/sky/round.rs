@@ -41,7 +41,7 @@ impl Sketch {
         }
     }
 
-    fn dot(&mut self, x: i32, y: i32, color: Rgba, share: f32) {
+    pub fn dot(&mut self, x: i32, y: i32, color: Rgba, share: f32) {
         let (width, height) = self.size;
         if (0..width).contains(&x) && (0..height).contains(&y) && share > 0.01 {
             self.dots.push((x, y, color, share.min(1.)));

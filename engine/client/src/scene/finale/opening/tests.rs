@@ -6,7 +6,14 @@ use crate::{
     worlds, Button, Device,
 };
 use mur_glitch_core::{
-    campaign::Chapter, daily::Date, sound::Sound, terrain::Biome, world::GameWorld,
+    campaign::Chapter,
+    daily::Date,
+    godot::Variant,
+    legacy_save::LegacySave,
+    lore::{Page, LETTER_COUNT},
+    sound::Sound,
+    terrain::Biome,
+    world::GameWorld,
 };
 use std::collections::BTreeSet;
 
@@ -17,7 +24,20 @@ const BEGIN: (i32, i32) = (320, 330);
 
 fn comics() -> impl Iterator<Item = Comic> {
     let flights = Chapter::ALL.into_iter().map(Comic::Flight);
-    flights.chain([Comic::Knock, Comic::Answer])
+    let letters = (0..LETTER_COUNT).map(|land| Comic::Letter { land, home: 31337 });
+    flights.chain([Comic::Knock, Comic::Answer]).chain(letters)
+}
+
+/// Мир, в журнале которого всё уже прочитано.
+fn well_read(trip: &Trip) -> GameWorld {
+    let player = worlds::player(&trip.app.profile, trip.app.home);
+    let mut data = GameWorld::new(31337, Biome::Meadow, player).save();
+    let tech = data.get_mut("tech").unwrap();
+    tech.set(
+        "read_chapters",
+        Variant::from_iter(Page::all().map(Page::number)),
+    );
+    GameWorld::open(LegacySave { data }, player).unwrap()
 }
 
 /// Открыть впервые то, перед чем стоят эти картинки.
@@ -35,6 +55,11 @@ fn open(trip: &mut Trip, comic: Comic) {
             let world = GameWorld::new(31337, Biome::Bones, player);
             trip.app.start_world(world, None);
             trip.scene().open_answer();
+        }
+        Comic::Letter { land, .. } => {
+            let world = well_read(trip);
+            trip.app.start_world(world, None);
+            trip.scene().show_letter(land);
         }
     }
     assert!(trip.scene().has_opening(), "{comic:?}");
@@ -233,8 +258,8 @@ fn the_pictures_are_read_aloud() {
         let (head, words) = trip.scene().opening_words(&Strip::Drawn(comic));
         for words in [head].iter().chain(&words) {
             // Кавычек голос не слышит.
-            let words = words.trim_matches(['«', '»']);
-            assert!(heard.contains(words), "{words}: {heard}");
+            let words = words.replace(['«', '»'], "");
+            assert!(heard.contains(&words), "{words}: {heard}");
         }
     }
 }
@@ -252,9 +277,15 @@ fn every_picture_has_a_sound() {
         assert_eq!(between(0., FIRST), 0);
         let knocks = opening.heard(0., 20.).into_iter();
         let knocks = knocks.filter(|cue| cue.sound == Sound::KnockDeep).count();
-        let knocking = [Chapter::Snow, Chapter::Mine].map(Comic::Flight);
-        let is_knocking = !matches!(comic, Comic::Flight(_)) || knocking.contains(&comic);
-        assert_eq!(knocks, if is_knocking { 3 } else { 0 }, "{comic:?}");
+        let times = match comic {
+            Comic::Knock | Comic::Answer => 1,
+            Comic::Flight(Chapter::Snow | Chapter::Mine) => 1,
+            // Фонарщик услышал стук дважды: сперва сам, а потом в ответ на маяк.
+            Comic::Letter { land: 0, .. } => 2,
+            Comic::Letter { land: 4 | 6, .. } => 1,
+            _ => 0,
+        };
+        assert_eq!(knocks, 3 * times, "{comic:?}");
     }
 }
 

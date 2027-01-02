@@ -212,6 +212,16 @@ fn the_neighbour_asks_about_the_word_that_lit_the_sky() {
     assert_eq!(asked(&visit), 1, "{:?}", visit.tale);
     visit.live(40.);
     assert_eq!(asked(&visit), 1, "второй раз не спрашивает");
+    let recalls = |visit: &Visit| {
+        let about = "над нами горело слово «Лу-на-ра». Его принёс котик Пушок!";
+        visit.tale.iter().any(|line| line.ends_with(about))
+    };
+    assert!(!recalls(&visit), "только что об этом говорили");
+    // А назавтра вспомнит.
+    (visit.world.clock.day, visit.world.clock.time) = (visit.world.clock.day + 1, 0.3);
+    visit.forget();
+    visit.live(40.);
+    assert!(recalls(&visit), "{:?}", visit.tale);
 }
 
 #[test]
@@ -628,6 +638,38 @@ fn an_old_friend_hears_what_happened_here() {
     visit.live(45.);
     assert_eq!(visit.told().len(), 4);
     assert!(!visit.tale.iter().any(is_memory));
+}
+
+/// Слово, которое горело в небе, он вспоминает по слогам: чужое — с именем, а своё гость узнаёт и так.
+#[test]
+fn he_remembers_the_words_in_the_sky() {
+    let mut visit = Visit::to(MURGRAD);
+    visit.go(-2);
+    visit.live(45.);
+    let word = Star::new([0, 1, 3]).unwrap().number().to_string();
+    let told = [
+        (
+            20,
+            "Тим",
+            "Вчера над нами горело слово «Лу-на-ра». Его принёс котик Тим!",
+        ),
+        (
+            41,
+            "Мура",
+            "Вчера над нами горело твоё слово «Лу-на-ра». Красота!",
+        ),
+    ];
+    for (day, nick, line) in told {
+        visit.world.chronicle.note(day, ["word", nick, &word], 1);
+        (visit.world.clock.day, visit.world.clock.time) = (day + 1, 0.3);
+        visit.forget();
+        visit.live(30.);
+        assert!(
+            visit.tale.iter().any(|said| said == line),
+            "{:?}",
+            visit.tale
+        );
+    }
 }
 
 /// Рассказывает — смотрит на гостя, с какой бы стороны тот ни сел. А вспомнил о постройке — глядит в её сторону, чтобы было
