@@ -65,6 +65,12 @@ impl Scene {
         }
     }
 
+    /// Котик на сцене письма, и никакое окно не открыто. Вещи, журнал и навыки тут ни к чему: клавиши их не откроют, как и E, если
+    /// нажать её мимо метки.
+    pub(super) fn is_onstage(&self) -> bool {
+        self.world.is_letter() && !self.has_window()
+    }
+
     /// Остальные шесть писем уже прожиты.
     pub(crate) fn owe_seven(&mut self) {
         self.story.owes_seven = true;

@@ -199,6 +199,34 @@ fn every_letter_speaks_the_language_of_the_player() {
     }
 }
 
+/// Промахнулся мимо метки или задел не ту клавишу — сцена остаётся сценой, рюкзак и журнал её не закроют. Паузу открыть можно.
+#[test]
+fn no_window_opens_over_the_stage() {
+    let mut trip = open("letter-keys", Device::Keys, "ru", Chapter::Brood);
+    trip.live(1.);
+    for action in [
+        Action::Use,
+        Action::Bag,
+        Action::Journal,
+        Action::Schemes,
+        Action::Skills,
+        Action::Gift,
+        Action::Chat,
+        Action::Place,
+        Action::Pulse,
+    ] {
+        trip.press(action);
+        trip.live(0.1);
+        assert!(!trip.scene().has_window(), "{action:?}");
+    }
+    trip.push(crate::Button::Y);
+    assert!(!trip.scene().has_window(), "и с геймпада");
+    trip.press(Action::Close);
+    assert!(trip.scene().is_paused());
+    trip.press(Action::Close);
+    assert!(!trip.scene().is_paused());
+}
+
 /// Последнее из семи писем кончается тремя картинками обо всех семерых, а с них — домой. Второй раз их не покажут.
 #[test]
 fn the_seventh_letter_ends_with_all_seven() {

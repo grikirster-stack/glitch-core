@@ -27,6 +27,7 @@ use mur_glitch_core::{
     cat::{self, Mood, Outfit},
     math::Vec2,
     rocket::Hold,
+    terrain::Lands,
     worker,
     world::{look_of, name_of, Deed, Warning},
 };
@@ -55,6 +56,8 @@ pub(super) struct Story {
     pub owes_seven: bool,
     /// И это посмотрели: пора туда, откуда в письмо вошли.
     pub goes_home: bool,
+    /// В какие письма уже звали войти.
+    pub invited: Lands,
     /// Где котики в пути были шаг назад, куда смотрят и как переставляют лапки.
     party: Vec<(f64, i32, f64)>,
 }
