@@ -1,7 +1,7 @@
 //! Карточка на звезде (docs/adr/0039-answer-me.md, глава 6): взять гостинцы, найти того, кто стучит, узнать, чего он
 //! ждёт, и увезти его колокольчик домой. Других дел там нет.
 
-use super::{middle, Card, Picto};
+use super::{middle, Card, Picto, Token};
 use crate::{
     afar::Temper,
     catalog::{Item, Place},
@@ -205,6 +205,12 @@ impl GameWorld {
             return self.rocket_card();
         }
         bring_card(self.voyage.rocket.as_ref().map(Rocket::hatch))
+    }
+
+    /// Чего ждёт котёнок, который ещё не подружился: эту картинку рисуют и в его облачке.
+    pub fn pal_longs_for(&self) -> Option<Token> {
+        let pal = self.pal.as_ref().filter(|pal| !pal.is_friend)?;
+        self.wish_card(pal.temper).token()
     }
 
     /// То же для страницы истории: она только смотрит и о поисках ничего не помнит. `None` — мы не на звезде.

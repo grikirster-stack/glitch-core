@@ -62,6 +62,9 @@ fn stars_tell_the_tale_above_the_glade() {
             .into_iter()
             .filter(|&panel| crosses(area, panel));
         assert_eq!(covered.count(), 0, "{area:?}: {:?}", scene.panels());
+        // Слева от слов — сцена, которую потом сыграют в театре: плашка от неё шире.
+        let plain = scene.bubble(&speech, 34, 0).place(at, room);
+        assert!(paper.w > plain.w + 60., "{paper:?} {plain:?}");
         let mut sketch = Canvas::default();
         scene.draw_tale_speech(&mut sketch, scene.frame());
         assert!(!sketch.list.is_empty());
@@ -74,6 +77,45 @@ fn stars_tell_the_tale_above_the_glade() {
         trip.live(12.);
         assert_eq!(lights(trip.scene()), 0);
         assert_eq!(plate(&mut trip), ["E - поговорить"]);
+    }
+}
+
+/// Любая строчка на любом языке помещается под травой вместе со сценой: ни плашки, ни быстрого ряда она не закрывает.
+#[test]
+fn every_line_and_its_scene_fit_under_the_grass() {
+    for device in [Device::Keys, Device::Touch] {
+        let mut trip = evening(&format!("bedtime-lines-{device:?}"), device, 1);
+        trip.press(Action::Use);
+        trip.live(3.);
+        let scene = trip.scene();
+        let (at, room) = (scene.world.tale_foot(), scene.frame());
+        for code in ["ru", "en", "es", "pt", "id", "tr"] {
+            scene.lang = Lang::from_code(code);
+            for text in TALES.iter().flat_map(|tale| tale.lines) {
+                let speech = Speech {
+                    text: text.into(),
+                    age: 2.,
+                    left: 6.,
+                };
+                let paper = scene.star_bubble(&speech).place(at, room);
+                let (x, y) = scene.onto((paper.x as i32, paper.y as i32));
+                let area = [x, y, paper.w as i32, paper.h as i32];
+                let covered = scene
+                    .panels()
+                    .into_iter()
+                    .find(|&panel| crosses(area, panel));
+                assert_eq!(covered, None, "{device:?} {code}: {text} {area:?}");
+                let mut sketch = Canvas::default();
+                sketch.move_to(at);
+                scene.star_bubble(&speech).draw(&mut sketch, at, room);
+                let out = sketch.list.iter().map(Draw::bounds).filter(|part| {
+                    // Хвостик показывает вверх, на звёзды.
+                    let is_tail = part.w <= 3. && part.bottom() <= paper.y + 2.;
+                    !is_tail && !paper.grow(1.6).encloses(*part)
+                });
+                assert_eq!(out.collect::<Vec<_>>(), [], "{code}: {text}");
+            }
+        }
     }
 }
 

@@ -64,7 +64,7 @@ impl GameWorld {
         let is_new = cradle.longs_for_tale();
         let has_dream = cradle.awaits_dream() && self.echo.song.twin.is_empty();
         let at = self.host_place(Host::Kitten).offset(0.0, -11.0);
-        let card = Card::new(TALE, toy(0), Some(at));
+        let card = Card::new(TALE, toy(0), Some(at)).drawn(Picto::Friend);
         let how = if is_new {
             "Вечером звёзды рассказывают: у каждой своя строчка"
         } else {
@@ -114,7 +114,7 @@ impl GameWorld {
         let is_settled = cradle.homes().iter().all(|home| home.cheer > JOY);
         let is_day = cradle.next_hour() == Some(CradleHour::Evening);
         let at = self.host_place(Host::Flower).offset(0.0, -22.0);
-        let card = Card::new(EVENING, toy(0), Some(at));
+        let card = Card::new(EVENING, toy(0), Some(at)).drawn(Picto::Song);
         let card = if cradle.longs_for_evening() {
             card.told("Котёнок ещё не видел, как в окошках загорается свет")
         } else if self.echo.song.twin.is_empty() {
@@ -133,7 +133,7 @@ impl GameWorld {
         let places = lit.map(|(i, _)| self.host_place(Host::Friend(i)).offset(0.0, -11.0));
         let away = |at: &Vec2| at.distance_to(self.hero.position);
         let at = places.min_by(|a, b| away(a).total_cmp(&away(b)))?;
-        let card = Card::new(WINDOW, toy(0), Some(at));
+        let card = Card::new(WINDOW, toy(0), Some(at)).drawn(Picto::House);
         Some(card.told("Темно, а в окошке дачи горит свет: друг ещё не спит"))
     }
 

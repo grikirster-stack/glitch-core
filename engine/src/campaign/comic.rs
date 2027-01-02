@@ -27,7 +27,7 @@ use crate::{
     sound::Sound,
     telescope::curl,
     terrain::Biome,
-    world::{look_of, Heading},
+    world::look_of,
 };
 use alloc::rc::Rc;
 use core::f64::consts::FRAC_PI_2;
@@ -269,13 +269,16 @@ pub fn page_notes(page: Page) -> &'static [Note] {
     }
 }
 
-/// Что в истории дальше: картинка её части на ночном небе, а нет у неё своей — знак вопроса.
-pub fn draw_next(canvas: &mut Canvas, heading: Option<Heading>, time: f64) {
+/// Что в истории дальше: ночное небо размером [`SIZE`], а на нём — место под картинку дела. Её угол и сколько точек в её
+/// клетке.
+pub fn draw_next(canvas: &mut Canvas, time: f64) -> ((i32, i32), i32) {
     canvas.enlarged(ZOOM, |canvas| {
         let you = (Look(0), None);
         let pen = Pen(canvas);
-        Shot { pen, you, time }.next(heading);
+        Shot { pen, you, time }.next();
     });
+    let (zoom, bob) = (ZOOM as i32, round(sin(time * 2.0)));
+    ((24 * zoom, (4 + bob) * zoom), 3 * zoom)
 }
 
 /// Звук страницы, у которой нет своего.
@@ -1322,7 +1325,7 @@ impl Shot<'_, '_> {
         self.question((48.0, 22.0), AMBER);
     }
 
-    fn next(&mut self, heading: Option<Heading>) {
+    fn next(&mut self) {
         self.sky(NIGHT);
         self.stars();
         self.glow(
@@ -1331,18 +1334,6 @@ impl Shot<'_, '_> {
             LIGHT,
             0.34 + 0.06 * sin(self.time * 1.5),
         );
-        let bob = f64::from(round(sin(self.time * 2.0)));
-        if let Some(heading) = heading {
-            return heading.draw(self.pen.0, Vec2::new(24.0, 4.0 + bob), 3.0);
-        }
-        let time = self.time;
-        self.pen.0.aside(Vec2::new(48.0, 42.0), |canvas| {
-            canvas.enlarged(3.0, |canvas| {
-                let you = (Look(0), None);
-                let pen = Pen(canvas);
-                Shot { pen, you, time }.question((0.0, 0.0), AMBER);
-            });
-        });
     }
 
     // ---------------------------------------------------------------- ВОТ КТО СТУЧИТ

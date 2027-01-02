@@ -380,7 +380,7 @@ impl Scene {
                         canvas.rect(EDGE, EDGE, SIZE.0, SIZE.1, BLANK);
                         center(canvas, PANEL.0 / 2, PANEL.1 / 2 - 14, 4, "?", MARK);
                     }
-                    Strip::Lately(lately) => lately.draw(canvas, frame, time),
+                    Strip::Lately(lately) => lately.draw(self, canvas, frame, time),
                 }
                 let (size, rows) = text::settle(words, 2, ROOM);
                 canvas.rows((0, WORDS - TOP), size, &rows, TEXT);
