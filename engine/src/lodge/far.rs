@@ -37,7 +37,7 @@ impl FarMail {
     pub(crate) fn read(saved: i64) -> Self {
         let lands = (1 << LETTERS) - 1;
         let is_taken = saved & 1;
-        let given = saved >> 1 & lands * is_taken;
+        let given = (saved >> 1) & (lands * is_taken);
         let hung = saved >> (1 + LETTERS) & given;
         Self((is_taken | given << 1 | hung << (1 + LETTERS)) as u16)
     }

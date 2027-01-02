@@ -108,6 +108,8 @@ pub struct Common {
     heard: u8,
     plans: ItemSet,
     mail: FarMail,
+    /// В какой день друзья снова соберутся у почты Снега.
+    evening: i64,
     stars: Stars,
     /// Чья это игра, если она переехала на сервер из дома.
     host: Option<Settler>,
@@ -131,6 +133,7 @@ impl Common {
             self.plans.insert(plan);
         }
         self.mail = self.mail.with(other.mail);
+        self.evening = self.evening.max(other.evening);
         self.stars.absorb(&other.stars);
         Settler::settle(&mut self.host, &other.host);
         Farm::absorb(&mut self.farms, &other.farms);
@@ -265,6 +268,7 @@ impl GameWorld {
             heard: self.rainbow.heard,
             plans: self.team.blueprints,
             mail: self.far_mail(),
+            evening: self.evening_due(),
             stars: self.known_stars(),
             host: self.settler(),
             farms,
@@ -284,6 +288,7 @@ impl GameWorld {
             heard,
             plans,
             mail,
+            evening,
             host,
             nicks,
             ..
@@ -295,6 +300,7 @@ impl GameWorld {
         let plans: Vec<Item> = plans.iter().collect();
         plans.into_iter().for_each(|plan| self.learn_plan(plan));
         self.learn_far_mail(mail);
+        self.learn_evening(evening);
         self.follow_stars(&all.stars);
         self.follow_settler(&host);
         self.follow_farms(&all.farms, nicks);

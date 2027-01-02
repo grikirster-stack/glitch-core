@@ -294,6 +294,43 @@ fn a_cat_sits_on_the_roof_among_the_friends() {
     assert!(!hero.is_perched() && hero.on_ground && hero.hp >= health);
 }
 
+/// Утром того дня, когда друзья соберутся снова, Ива зовёт котика — и в Снегу, и там, куда он улетел. Один раз за день.
+#[test]
+fn iva_calls_for_the_next_evening() {
+    const CALL: &str = "Ива зовёт в Снег";
+    const HERE: &str = "Сегодня вечером у почты";
+    let mut visit = feast();
+    visit.come();
+    // Досмотрели хотя бы одну сценку — значит, на вечере были.
+    visit.live(40.);
+    let day = visit.world.clock.day;
+    let mornings = |visit: &mut Visit, after: i64| {
+        visit.said.clear();
+        visit.world.clock.day = day + after;
+        visit.world.clock.time = 0.2;
+        visit.live(2.);
+        let count = |words: &str| {
+            visit
+                .said
+                .iter()
+                .filter(|line| line.contains(words))
+                .count()
+        };
+        (count(HERE), count(CALL))
+    };
+    for after in 1..7 {
+        assert_eq!(mornings(&mut visit, after), (0, 0), "{after}");
+    }
+    assert_eq!(mornings(&mut visit, 7), (1, 0));
+    assert_eq!(mornings(&mut visit, 7), (0, 0), "один раз за день");
+    // В другом краю — то же, а не пришёл — позовёт ещё, но не каждый день.
+    let mut wood = Visit::of(visit.world.open_land(Biome::Mushroom, None).unwrap());
+    assert_eq!(mornings(&mut wood, 7), (0, 0), "сегодня уже звали");
+    for (after, calls) in [(8, 0), (9, 0), (10, 1), (11, 0), (13, 1)] {
+        assert_eq!(mornings(&mut wood, after), (0, calls), "{after}");
+    }
+}
+
 /// Вдвоём садятся рядом с разными гостями, а не друг на друга.
 #[test]
 fn two_cats_take_two_seats_on_the_roof() {
