@@ -20,6 +20,8 @@ const ANSWER: f64 = 2.;
 const ROCKET: f64 = 45.;
 /// Чаще стольких раз за первый час груз к доске не носят.
 const TRIPS: usize = 16;
+/// Чаще стольких раз за десять секунд дел не меняют: карточка мечется.
+const TURNS: usize = 12;
 
 fn has_rocket(world: &GameWorld) -> bool {
     world.voyage.rocket.is_some()
@@ -70,6 +72,9 @@ fn the_first_hour_never_leaves_a_newbie_alone() {
                 let bites = kid.count(|beat| *beat == Beat::Fell(Some(Hurt::Worm)));
                 let days = kid.world.clock.day as usize;
                 assert!(bites <= days, "{seed}: червь прогнал его {bites} раз");
+                let (times, since) = flicker(&kid);
+                let since = since / kid::MINUTE;
+                assert!(times <= TURNS, "{seed}: мечется на {since:.1} минуте");
             });
         }
     });

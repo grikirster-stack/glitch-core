@@ -460,6 +460,9 @@ impl Kid {
         let stored = tells(&["Лежит в твоём сундуке"]);
         let logs = card.icon == Item::LOG && begins(&["Собери"]);
         let fells = !stored && (logs || begins(&["Сруби", "Зажми"]));
+        // Дерева тут нет — значит, это ещё дорога к нему.
+        let mut plants = self.world.plants.iter();
+        let is_way = fells && !plants.any(|plant| plant.root.distance_to(at) < 40.);
         let digs = !stored
             && (begins(&["Накопай", "Добудь"])
                 || tells(&["Копай", "копай", "Жила уже видна", "с глубины"]));
@@ -467,7 +470,7 @@ impl Kid {
         // Не вышло раз-другой: клетку заслоняют другие, а E достаётся соседней вещи — подойти вплотную. По лиане же лезут до
         // самого конца.
         let near = match self.tries {
-            _ if tells(&["по лиане", "к лиане"]) => 6.,
+            _ if is_way || tells(&["по лиане", "к лиане"]) => 6.,
             0..=7 if digs => REACH - 24.,
             _ if digs => 26.,
             _ if puts => REACH - 24.,
