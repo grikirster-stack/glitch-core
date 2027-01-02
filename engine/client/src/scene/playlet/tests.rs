@@ -10,7 +10,7 @@ fn open(name: &str, device: Device, lang: &str, letter: Chapter) -> Trip {
     let mut trip = Trip::new(name, device);
     trip.app.profile.language = lang.into();
     trip.app.profile.letters.home = 4242;
-    trip.app.fly(letter, true);
+    trip.app.fly(letter, false);
     trip.live(0.2);
     trip
 }
@@ -125,6 +125,104 @@ fn the_last_sheet_says_what_the_letter_said() {
         trip.live(0.1);
         assert_eq!(trip.scene().world.mission.as_ref().unwrap().stage, 0);
     }
+}
+
+/// Прожить письмо до конца одним махом: что в нём делают, проверяет ядро.
+fn finish(trip: &mut Trip, letter: Chapter) {
+    let mission = trip.scene().world.mission.as_mut().unwrap();
+    assert_eq!(mission.chapter, letter);
+    let spots = letter.book().spots.iter();
+    mission.found = spots.map(|spot| spot.station).collect();
+    trip.live(3.);
+    assert!(trip.scene().has_finale(), "{letter:?}");
+}
+
+/// Из меню в письмо ведут три его картинки, а со страницы журнала, где они и так перед глазами, — сразу.
+#[test]
+fn the_pictures_come_first_from_the_menu() {
+    let mut trip = Trip::new("letter-pictures", Device::Keys);
+    trip.app.fly(Chapter::Heart, true);
+    assert!(trip.scene().has_opening());
+    trip.live(3.);
+    assert_eq!(trip.scene().world.clock.seconds, 0., "письмо ждёт");
+    trip.press(Action::Enter);
+    assert!(!trip.scene().has_opening());
+    trip.live(4.);
+    assert!(trip.scene().heading_told().is_some(), "видно, чьё оно");
+}
+
+/// Всё в письме — на языке игрока: карточка, метки, рассказчик и облачка, и на компьютере, и на телефоне.
+#[test]
+fn every_letter_speaks_the_language_of_the_player() {
+    let russian = |line: &str| {
+        let mut letters = line.chars();
+        letters.any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    let shown = |trip: &mut Trip| {
+        let (wide, tall) = trip.app.frame.size;
+        let mut pixels = vec![0; (wide * tall) as usize];
+        crate::text::shown(|| trip.app.render(&mut pixels))
+    };
+    let codes = ["en", "es", "pt", "id", "tr"].into_iter();
+    let screens = codes.flat_map(|code| [Device::Keys, Device::Touch].map(|home| (code, home)));
+    for (code, device) in screens {
+        let mut trip = Trip::new(&format!("letter-words-{code}-{device:?}"), device);
+        trip.app.profile.language = code.into();
+        for letter in Chapter::LETTERS {
+            trip.app.fly(letter, false);
+            trip.live(0.3);
+            let book = letter.book();
+            let mut words = vec![book.title, book.brief, book.teaches, book.outro];
+            for spot in book.spots {
+                words.extend([spot.label, spot.text, spot.station.after()]);
+            }
+            for episode in book.episodes {
+                words.extend([episode.title, episode.line]);
+            }
+            for line in words {
+                let told = trip.scene().tell(line);
+                assert!(!russian(&told), "{code} {letter:?}: {told}");
+            }
+            let mut done = Vec::new();
+            for (stage, episode) in book.episodes.iter().enumerate() {
+                for task in episode.tasks {
+                    trip.skip_to(stage, &done);
+                    trip.come(task[0]);
+                    trip.live(0.3);
+                    let lines = shown(&mut trip);
+                    let left: Vec<_> = lines.iter().filter(|line| russian(line)).collect();
+                    assert!(left.is_empty(), "{code} {letter:?} {task:?}: {left:?}");
+                    done.push(task[0]);
+                }
+            }
+        }
+    }
+}
+
+/// Последнее из семи писем кончается тремя картинками обо всех семерых, а с них — домой. Второй раз их не покажут.
+#[test]
+fn the_seventh_letter_ends_with_all_seven() {
+    let mut trip = Trip::new("letter-seven", Device::Keys);
+    for (number, letter) in Chapter::LETTERS.into_iter().enumerate() {
+        trip.app.fly(letter, false);
+        finish(&mut trip, letter);
+        trip.press(Action::Enter);
+        trip.live(0.2);
+        let is_last = number + 1 == Chapter::LETTERS.len();
+        assert_eq!(trip.app.scene.is_some(), is_last, "{letter:?}");
+    }
+    assert!(trip.scene().has_opening());
+    let saved = crate::worlds::profile(&trip.app.worlds, None);
+    assert!(saved.met_seven, "и на диске");
+    trip.live(1.);
+    trip.press(Action::Enter);
+    trip.live(0.2);
+    assert!(trip.app.scene.is_none(), "а с картинок — домой");
+    trip.app.fly(Chapter::Flank, false);
+    finish(&mut trip, Chapter::Flank);
+    trip.press(Action::Enter);
+    trip.live(0.2);
+    assert!(trip.app.scene.is_none());
 }
 
 // ------------------------------------------------------------------ ДЛЯ ГЛАЗ
@@ -279,7 +377,13 @@ fn frames_of_other_letters() {
         let start = |letter: Chapter| {
             let name = format!("letter-frames-{letter:?}-{tag}");
             let mut trip = open(&name, device, &lang, letter);
-            trip.live(9.);
+            trip.app.fly(letter, true);
+            trip.live(5.);
+            keep(&mut trip, &format!("{letter:?}-0-картинки").to_lowercase());
+            trip.scene().close_opening();
+            trip.live(4.);
+            keep(&mut trip, &format!("{letter:?}-0-заглавие").to_lowercase());
+            trip.live(7.);
             trip
         };
         if only.is_empty() || only == "street" {

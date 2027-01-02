@@ -25,7 +25,8 @@ const BEGIN: (i32, i32) = (320, 330);
 fn comics() -> impl Iterator<Item = Comic> {
     let flights = Chapter::ALL.into_iter().map(Comic::Flight);
     let letters = (0..LETTER_COUNT).map(|land| Comic::Letter { land, home: 31337 });
-    flights.chain([Comic::Knock, Comic::Answer]).chain(letters)
+    let whole = [Comic::Knock, Comic::Answer, Comic::Seven { home: 31337 }];
+    flights.chain(whole).chain(letters)
 }
 
 /// Мир, в журнале которого всё уже прочитано.
@@ -60,6 +61,10 @@ fn open(trip: &mut Trip, comic: Comic) {
             let world = well_read(trip);
             trip.app.start_world(world, None);
             trip.scene().show_letter(land);
+        }
+        Comic::Seven { .. } => {
+            trip.app.fly(Chapter::Flank, false);
+            trip.scene().show_seven();
         }
     }
     assert!(trip.scene().has_opening(), "{comic:?}");
@@ -281,7 +286,7 @@ fn every_picture_has_a_sound() {
             Comic::Knock | Comic::Answer => 1,
             Comic::Flight(Chapter::Snow | Chapter::Mine) => 1,
             // Фонарщик услышал стук дважды: сперва сам, а потом в ответ на маяк.
-            Comic::Letter { land: 0, .. } => 2,
+            Comic::Letter { land: 0, .. } | Comic::Seven { .. } => 2,
             Comic::Letter { land: 4 | 6, .. } => 1,
             _ => 0,
         };

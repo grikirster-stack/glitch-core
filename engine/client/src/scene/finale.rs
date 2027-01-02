@@ -305,6 +305,11 @@ impl Scene {
             Choice::Next(next) => Some(Wish::Fly(next)),
             Choice::Again => Some(chapter.map_or(Wish::Again, Wish::Fly)),
             Choice::Leave => Some(Wish::Leave),
+            Choice::Home if std::mem::take(&mut self.story.owes_seven) => {
+                self.seen.seven = true;
+                self.show_seven();
+                None
+            }
             Choice::Home => Some(Wish::Home),
             Choice::Begin => {
                 self.close_opening();

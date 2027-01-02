@@ -29,6 +29,8 @@ const PACE: f64 = 74.0;
 /// Повторяет она через столько секунд и не отходит от стола дальше стольких точек.
 const LATE: f64 = 0.8;
 const ROOM: f64 = 190.0;
+/// И не ближе стольких: иначе за котиком, который встал у самого стола, её не видно.
+const CLOSE: f64 = 24.0;
 /// Прыжок — это выше стольких точек над тем, где стоят.
 const HOP: f64 = 9.0;
 /// Чашку держат у мордочки столько секунд.
@@ -219,7 +221,12 @@ impl GameWorld {
             ..Visitor::default()
         });
         let goal = if plays {
-            table.offset(-past.at.x(), past.at.y())
+            let side = match past.at.x() {
+                aside if aside.abs() > 4.0 => -aside.signum(),
+                // Котик посередине — она остаётся там, где была.
+                _ => (shade.at.x() - table.x()).signum(),
+            };
+            table.offset(side * past.at.x().abs().max(CLOSE), past.at.y())
         } else {
             table.offset(SEAT, 0.0)
         };

@@ -293,7 +293,7 @@ static STREET: Book = Book {
 };
 
 static PEAK: Book = Book {
-    title: "Письмо из Гор",
+    title: "Письмо с Гор",
     brief: "Летун поднимается выше облаков и смотрит вниз. На что похожа Мурра?",
     teaches: "смотреть на всё издалека",
     minutes: 3,

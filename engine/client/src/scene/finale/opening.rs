@@ -79,6 +79,8 @@ enum Start {
     Game,
     /// Снова журнал, на письме этого края.
     Journal(u8),
+    /// Из письма — туда, откуда в него вошли.
+    Home,
 }
 
 /// С чего начинается новый мир.
@@ -137,12 +139,16 @@ impl Scene {
     /// Глава начинается впервые: сперва — что случилось. `said` — её первые слова.
     pub(crate) fn open_chapter(&mut self, said: Vec<String>) {
         let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
-        // В письмо входят сразу: его только что прочли.
-        let chapter = chapter.filter(|chapter| chapter.letter().is_none());
-        match chapter.filter(|_| self.party.is_none()) {
-            Some(chapter) => {
-                self.show_strip(Opening::drawn(Comic::Flight(chapter), Start::Flight(said)));
-            }
+        let home = self.world.home;
+        let comic = chapter.map(|chapter| match chapter.letter() {
+            Some(land) => Comic::Letter {
+                land: land as u8 - 1,
+                home,
+            },
+            None => Comic::Flight(chapter),
+        });
+        match comic.filter(|_| self.party.is_none()) {
+            Some(comic) => self.show_strip(Opening::drawn(comic, Start::Flight(said))),
             None => self.begin_story(said),
         }
     }
@@ -158,6 +164,12 @@ impl Scene {
     /// Письмо сказало, кто стучит: то же — картинками.
     pub(super) fn open_answer(&mut self) {
         self.show_strip(Opening::drawn(Comic::Answer, Start::Game));
+    }
+
+    /// Прожиты все семь писем: кто их писал, что нашли и где ждут. А потом — домой.
+    pub(super) fn show_seven(&mut self) {
+        let home = self.world.home;
+        self.show_strip(Opening::drawn(Comic::Seven { home }, Start::Home));
     }
 
     /// Картинки письма со страницы журнала: на весь экран.
@@ -249,6 +261,7 @@ impl Scene {
                 Start::Flight(said) => self.begin_story(said),
                 Start::World(hello) => self.begin_world(hello),
                 Start::Journal(land) => self.open_letter(land),
+                Start::Home => self.story.goes_home = true,
                 Start::Game => {}
             }
         }
@@ -258,8 +271,9 @@ impl Scene {
     pub(super) fn begin_label(&self) -> &'static str {
         match self.opening().map(|(opening, _)| &opening.strip) {
             Some(Strip::Drawn(Comic::Knock) | Strip::Lately(_)) => "Играть",
-            Some(Strip::Drawn(Comic::Answer)) => "Дальше",
+            Some(Strip::Drawn(Comic::Answer | Comic::Seven { .. })) => "Дальше",
             Some(Strip::Letter(..)) => "Назад",
+            Some(Strip::Drawn(Comic::Letter { .. })) => "Войти в письмо",
             _ => "Начать главу",
         }
     }
@@ -292,6 +306,7 @@ impl Scene {
             Comic::Knock => self.lang.text("Кто стучит?").to_owned(),
             Comic::Answer => self.lang.text("Вот кто стучит!").to_owned(),
             Comic::Letter { land, .. } => self.lang.text(letter_title(land)).to_owned(),
+            Comic::Seven { .. } => self.lang.text("Все семь писем").to_owned(),
         };
         let words = comic::words(comic).into_iter();
         (

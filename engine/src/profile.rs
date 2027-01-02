@@ -153,6 +153,8 @@ pub struct Profile {
     pub letters: Letters,
     /// До какого снимка альбома игрок досмотрел «В прошлый раз». У версии на Godot альбома нет.
     pub lately: u32,
+    /// Прожил ли он все семь писем и видел ли, где его ждёт Первая семёрка.
+    pub met_seven: bool,
 }
 
 /// Сложенные письма Первой семёрки, по всем мирам игрока.
@@ -411,6 +413,7 @@ impl Profile {
                 lands: Lands(int("story", Letters::KEYS[0]).unwrap_or(0) as u8),
                 home: int("story", Letters::KEYS[1]).unwrap_or(0),
             },
+            met_seven: flag("story", "seven", false),
             lately: int("story", "lately")
                 .unwrap_or(0)
                 .clamp(0, u32::MAX.into()) as u32,

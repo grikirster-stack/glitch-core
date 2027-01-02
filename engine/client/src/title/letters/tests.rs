@@ -51,7 +51,7 @@ fn only_a_whole_letter_opens() {
         let world = trip.scene().world();
         assert_eq!(world.mission.as_ref().unwrap().chapter, Chapter::Tea);
         assert_eq!(world.home, 4242);
-        assert!(!trip.scene().has_opening());
+        assert!(trip.scene().has_opening(), "сперва — три картинки");
     }
 }
 

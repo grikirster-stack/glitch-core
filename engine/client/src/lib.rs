@@ -1207,6 +1207,10 @@ impl App {
             self.profile.lately = seen.lately;
             self.jot("story", "lately", i64::from(seen.lately).into(), "");
         }
+        if seen.seven && !self.profile.met_seven {
+            self.profile.met_seven = true;
+            self.jot("story", "seven", true.into(), "");
+        }
     }
 
     /// Какие письма Первой семёрки сложены и в каком доме: в них можно войти и из меню.
@@ -1400,6 +1404,15 @@ impl App {
         self.version = version;
         self.first_write = false;
         self.start_world(world, None);
+        let mut others = Chapter::LETTERS.iter().filter(|&&other| other != chapter);
+        let is_last = chapter.letter().is_some() && others.all(|&it| self.profile.has_passed(it));
+        if let Some(scene) = self
+            .scene
+            .as_mut()
+            .filter(|_| is_last && !self.profile.met_seven)
+        {
+            scene.owe_seven();
+        }
         match &mut self.scene {
             Some(scene) if shows => scene.open_chapter(said),
             Some(scene) => scene.begin_story(said),
@@ -1415,7 +1428,8 @@ impl App {
         }
         let home = self.file.clone();
         self.exit_scene();
-        self.open_flight(letter);
+        // Его картинки только что были на странице.
+        self.fly(letter, false);
         self.awaits = Some(home);
     }
 
@@ -3227,6 +3241,9 @@ impl App {
             self.keep_seen();
             self.keep_letters();
             let scene = self.scene.as_mut().unwrap();
+            if scene.goes_home() {
+                return self.step_home();
+            }
             if let Some(to) = scene.departure() {
                 self.depart(&to);
             } else if let Some(landing) = scene.take_landing() {

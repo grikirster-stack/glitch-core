@@ -51,6 +51,10 @@ pub(super) struct Story {
     hold: Hold,
     pub finale: Option<Finale>,
     pub answer: Option<Answer>,
+    /// Это последнее из семи писем: за его итогом покажут, где ждёт Первая семёрка.
+    pub owes_seven: bool,
+    /// И это посмотрели: пора туда, откуда в письмо вошли.
+    pub goes_home: bool,
     /// Где котики в пути были шаг назад, куда смотрят и как переставляют лапки.
     party: Vec<(f64, i32, f64)>,
 }

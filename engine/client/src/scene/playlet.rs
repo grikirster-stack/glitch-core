@@ -65,6 +65,16 @@ impl Scene {
         }
     }
 
+    /// Остальные шесть писем уже прожиты.
+    pub(crate) fn owe_seven(&mut self) {
+        self.story.owes_seven = true;
+    }
+
+    /// Последние картинки посмотрели: пора домой.
+    pub(crate) fn goes_home(&mut self) -> bool {
+        std::mem::take(&mut self.story.goes_home)
+    }
+
     /// Гора дышит — и кадр ходит вместе с ней.
     pub(super) fn letter_sway(&self) -> f64 {
         let mission = self.world.mission.as_ref();

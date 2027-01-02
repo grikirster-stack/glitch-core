@@ -5,7 +5,7 @@ use super::{super::Mission, Role};
 use crate::{
     body::cell_of,
     campaign::Station::*,
-    math::{move_toward, Vec2},
+    math::{floor, move_toward, Vec2},
     sound::Sound,
     state::State,
     world::{GameWorld, STEP},
@@ -15,8 +15,9 @@ use alloc::vec::Vec;
 
 /// Где прячутся котята: столбцы от середины сцены. Чем их укрытия отличаются, решает рисунок.
 pub(crate) const HIDES: [i32; 6] = [-21, -14, -7, 8, 15, 22];
-/// Котёнка находят, подбежав не дальше стольких точек.
+/// Котёнка находят, подбежав не дальше стольких точек. А ближний к вожаку раз в столько секунд хихикает.
 const FINDS: f64 = 17.0;
+const GIGGLES: f64 = 3.2;
 /// Котят столько, а следом за ними — тень.
 pub(super) const CUBS: u8 = HIDES.len() as u8;
 pub(crate) const SHADE: usize = HIDES.len();
@@ -158,6 +159,12 @@ impl GameWorld {
             mission.lead_to_point(Litter, at);
         }
         let Some((who, at)) = near else {
+            let since = mission.act.since;
+            let is_time = floor(since / GIGGLES) > floor((since - STEP) / GIGGLES);
+            if let Some(&(who, at)) = left.first().filter(|_| is_time) {
+                let pitch = 1.8 + 0.06 * who as f64;
+                self.hear_from(at.offset(0.0, -8.0), Sound::CatMeow, -15.0, pitch);
+            }
             return;
         };
         mission.act.brood.cubs.push(Cub {

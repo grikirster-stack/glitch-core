@@ -4,10 +4,8 @@
 mod tests;
 
 use super::{
-    centered,
-    chapters::STAR,
-    land_name, page, primary, shade, toggle, wide_button as button, Rect, BORDER, GOLD,
-    LIGHT, MINT, TEXT,
+    centered, chapters::STAR, land_name, page, primary, shade, toggle, wide_button as button, Rect,
+    BORDER, GOLD, LIGHT, MINT, TEXT,
 };
 use crate::{
     render::Canvas,
@@ -25,6 +23,7 @@ use mur_glitch_core::{
 };
 
 const LEAD: &str = "Сложи письмо — и сможешь войти в него: побудь тем, кто его написал";
+const ALL_LIVED: &str = "Все семь писем прожиты. Первая семёрка ждёт тебя на краю карты!";
 const CLOSED: &str = "Это письмо ещё не сложено. Его кусочки — в терминалах этого края.";
 /// Сторона карточки с конвертом и верх их ряда.
 const CARD: (i32, i32) = (70, 76);
@@ -171,7 +170,9 @@ impl Desk {
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
         let lang = self.lang;
         page(c, lang.text("Письма Первой семёрки"), 2);
-        centered(c, 320, 42, 1, lang.text(LEAD), LIGHT);
+        let is_whole = self.rows.iter().all(|row| row.is_lived);
+        let lead = if is_whole { ALL_LIVED } else { LEAD };
+        centered(c, 320, 42, 1, lang.text(lead), LIGHT);
         for (spot, rect) in self.spots() {
             let on = if steered {
                 spot == self.focus
@@ -242,7 +243,14 @@ impl Desk {
         centered(c, FEET.0, FEET.1 + 14, size, &name, TEXT);
         centered(c, FEET.0, FEET.1 + 32, 1, lang.text(author.role), LIGHT);
         if row.is_lived && !row.is_kept {
-            centered(c, 400, TOLD, 1, lang.text("Ты здесь уже был. Но войти можно снова"), GOLD);
+            centered(
+                c,
+                400,
+                TOLD,
+                1,
+                lang.text("Это письмо уже прожито. Войти можно и снова!"),
+                GOLD,
+            );
         }
     }
 }

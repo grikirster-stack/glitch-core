@@ -5,7 +5,7 @@ use mur_glitch_core::{
     body::center,
     campaign::{Chapter, Station},
     hero::Keys,
-    lore::ROLES,
+    lore::{letter_title, ROLES},
     math::Vec2,
     paws::Hands,
     profile::Profile,
@@ -114,7 +114,7 @@ fn the_cat_becomes_the_author_of_the_letter() {
         looks.push(author.look);
         assert_eq!(Chapter::of_letter(land), Some(letter));
         assert!(!letter.is_open(&[]) && letter.next().is_none());
-        assert!(letter.head().starts_with("Письмо из "));
+        assert_eq!(letter.head(), letter_title(land as u8 - 1));
     }
     looks.dedup();
     assert_eq!(looks.len(), Chapter::LETTERS.len(), "все на одно лицо");
