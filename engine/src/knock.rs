@@ -193,6 +193,8 @@ pub enum Caller {
     Ground,
     /// Никому: в шестой главе кампании стучат сами — из-под люка, а в шахте — из-за тёплой стенки.
     Deep,
+    /// Никому: снизу возвращают мешок, и в этой точке он вылетит.
+    Parcel(Vec2),
 }
 
 /// Звон, пока он не отзвучал.
@@ -283,6 +285,14 @@ impl Chime {
         Self {
             travel,
             ..Self::phrase_for(Listener::Kitten, Vec::new())
+        }
+    }
+
+    /// Снизу возвращают мешок и стучат перед этим: здесь он и вылетит.
+    pub fn parcel(at: Vec2) -> Self {
+        Self {
+            caller: Caller::Parcel(at),
+            ..Self::below(at)
         }
     }
 

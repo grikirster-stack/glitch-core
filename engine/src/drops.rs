@@ -551,6 +551,17 @@ impl Drop {
         }
     }
 
+    /// Мешок вернули: он вылетает отсюда с такой скоростью и столько секунд не тянется к герою.
+    pub(crate) fn fling(&mut self, at: Vec2, velocity: Vec2, seconds: f64) {
+        *self = Self {
+            velocity,
+            delay: seconds,
+            keeps: self.keeps,
+            number: self.number,
+            ..Self::new(self.stack, at)
+        };
+    }
+
     pub fn number(&self) -> u32 {
         self.number
     }

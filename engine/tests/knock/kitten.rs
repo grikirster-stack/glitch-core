@@ -10,7 +10,7 @@ use mur_glitch_core::{
 const HUSH: &str = "Тс-с… слушай!";
 
 /// Песня, в которой есть все имена, а семечко посажено, и в новом мире уже был вечер.
-fn song(promise: Promise) -> Song {
+pub(super) fn song(promise: Promise) -> Song {
     let mut song = Song::default();
     (song.color, song.beats) = (SCALE[0], 2);
     (song.awake, song.fallen) = (true, true);

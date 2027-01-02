@@ -27,6 +27,8 @@ use mur_glitch_core::{
 
 #[path = "knock/kitten.rs"]
 mod kitten;
+#[path = "knock/parcel.rs"]
+mod parcel;
 
 const PLAYER: Player = Player {
     hotbar: 10,

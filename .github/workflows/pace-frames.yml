@@ -1,0 +1,38 @@
+name: Лаборатория темпа (временная ветка)
+
+on:
+  push:
+    branches: [finist/pace-frames]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pace-lab-frames
+  cancel-in-progress: true
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: engine/target
+          key: frames-${{ github.run_id }}
+          restore-keys: frames-
+      - name: Проверки клиента
+        run: cargo test --release --locked --offline -p mur-episode --lib frames_of_the_sack -- --ignored --nocapture 2>&1 | tee ../tests.txt
+        env:
+          MUR_FRAMES: ${{ github.workspace }}/frames
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: frames
+          path: |
+            frames
+            tests.txt

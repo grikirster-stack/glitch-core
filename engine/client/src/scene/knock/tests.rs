@@ -534,3 +534,60 @@ fn bell_frames() {
         }
     }
 }
+
+/// Мешок вернули снизу, для глаз человека.
+/// `MUR_FRAMES=папка cargo test frames_of_the_sack -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn frames_of_the_sack() {
+    use mur_glitch_core::{catalog::Tile, hero::Hurt, math::Vec2};
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    for (home, code, time) in [
+        (Device::Keys, "ru", DAY),
+        (Device::Keys, "ru", 0.64),
+        (Device::Touch, "ru", DAY),
+        (Device::Keys, "en", DAY),
+    ] {
+        let save = |trip: &mut Trip, name: &str| {
+            let (wide, tall) = trip.app.frame.size;
+            let mut pixels = vec![0u32; (wide * tall) as usize];
+            trip.app.render(&mut pixels);
+            let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+            let when = (time * 100.) as i32;
+            let file = format!("{code}-{home:?}-{when}-{name}-{wide}x{tall}.bgra");
+            std::fs::write(folder.join(file), bytes).unwrap();
+        };
+        let mut trip = Trip::new(&format!("sack-{home:?}-{code}-{time}"), home);
+        trip.app.profile.language = code.into();
+        let player = worlds::player(&trip.app.profile, home);
+        let mut world = GameWorld::new(31337, Biome::Meadow, player);
+        world.give_kit();
+        world.knock.stage = KnockStage::Done;
+        let x = world.land.camp.x - 60;
+        let grass = i32::from(world.land.surface[x as usize]);
+        world.hero.teleport(center((x, grass - 1)));
+        world.clock.time = time;
+        trip.app.start_world(world, None);
+        trip.live(0.5);
+        let _ = Tile::AIR;
+        for round in 0..2 {
+            let world = &mut trip.scene().world;
+            world.hero.teleport(center((x, grass - 1)));
+            world.bag.slots[0] = Stack::new(Item::COAL, 20);
+            world.hero.invuln = 0.;
+            assert!(world.hero.strike(500., Vec2::default(), Hurt::Fall));
+            trip.live(3.1);
+            if round == 0 {
+                trip.live(1.);
+                save(&mut trip, "1-card");
+            }
+        }
+        for number in 0..16 {
+            trip.live(0.15);
+            save(&mut trip, &format!("2-sack-{number:02}"));
+        }
+        trip.live(1.5);
+        save(&mut trip, "3-home");
+    }
+}

@@ -160,6 +160,7 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
         Plight::Caught,
         Plight::Cradled,
         Plight::Home,
+        Plight::HomeSafe,
     ];
     let mut said: Vec<String> = Vec::new();
     for touch in [false, true] {
