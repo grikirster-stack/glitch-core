@@ -739,6 +739,38 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
     assert_eq!(card(&mut world).text, "Освободи небо над котолётом");
 }
 
+/// В шахте под ядром руду просят сразу на все дуги. И просят, пока котик не поднялся: на самом краю глубины карточка звала то
+/// копать ещё, то нести единственную руду к горелке, и так с каждым прыжком.
+#[test]
+fn a_cat_below_the_core_digs_for_all_its_arcs() {
+    let mut world = launchpad();
+    let core = world.voyage.rocket.as_ref().unwrap().cell.x - 8;
+    build(&mut world, Machine::RainbowCore, core);
+    build(&mut world, Machine::Burner, core - 3);
+    world.bag.slots.fill(Stack::EMPTY);
+    for building in &mut world.buildings {
+        if let Some(chest) = &mut building.chest {
+            chest.slots.fill(Stack::EMPTY);
+        }
+    }
+    world.rainbow.arcs = 1;
+    live(&mut world, 0.1);
+    give(&mut world, Item::COPPER_ORE, 1);
+    let (dig, feed) = ("Накопай медную руду", "Положи медную руду в горелку");
+    for (deep, asks) in [
+        (0, feed),
+        (12, feed),
+        (13, dig),
+        (12, dig),
+        (7, dig),
+        (6, feed),
+        (12, feed),
+    ] {
+        world.hero.position = floor(core).offset(0., f64::from(deep) * 16.);
+        assert_eq!(card(&mut world).text, asks, "глубина {deep}");
+    }
+}
+
 /// Горелка, которую поставили лапой справа от ядра, сразу смотрит на него. В Godot её крутили.
 #[test]
 fn a_new_burner_looks_at_the_core_by_itself() {

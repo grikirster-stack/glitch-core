@@ -208,6 +208,8 @@ pub(super) struct Focus {
     lost: Option<Item>,
     /// Послала разгрузиться в сундук: пока идёт, с полдороги не зовут назад.
     unloads: bool,
+    /// Копает топливо в шахте под ядром.
+    mines: bool,
     cargo: store::Memory,
     daily: daily::Memory,
     farm: farm::Memory,
@@ -235,6 +237,7 @@ impl GameWorld {
         } else if self.is_cradle() {
             return self.cradle_card().map(|card| self.short(card));
         }
+        self.focus.mines = self.rainbow.cell.is_some_and(|core| self.is_below(core));
         // Шаг помощи световой мастерской готовит экран заранее (`note_guide`).
         if let Some(card) = self.guide_card() {
             return Some(self.short(card));

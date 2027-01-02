@@ -1,0 +1,43 @@
+name: Полная проверка (временная ветка)
+
+on:
+  push:
+    branches: [finist/pace-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pace-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tests
+            packages: -p mur-glitch-core
+          - name: client
+            packages: -p mur-episode
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: engine/target
+          key: check-${{ matrix.name }}-${{ github.run_id }}
+          restore-keys: |
+            check-${{ matrix.name }}-
+            pace-
+      - run: cargo test --release --locked --offline ${{ matrix.packages }} --no-fail-fast 2>&1 | tee ../${{ matrix.name }}.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.txt
