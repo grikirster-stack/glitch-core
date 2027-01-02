@@ -598,10 +598,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mur-yard-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut app = App::game(&dir).unwrap().at_menu();
-        app.shows_yard = true;
+        app.has_overture = true;
         for (cell, canvas) in [(None, (1280, 720)), (Some((500, 80)), (640, 360))] {
             let player = worlds::player(&app.profile, app.home);
             app.begin(GameWorld::new(31337, Biome::Meadow, player), cell);
+            // Сперва картинки: первый мир, как и глава, с них и начинается.
+            assert!(app.scene.as_ref().unwrap().has_opening() && app.back());
             assert_eq!(app.canvas(), canvas);
             let mut dots = vec![0; canvas.0 * canvas.1];
             app.render(&mut dots);

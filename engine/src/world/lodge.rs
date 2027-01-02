@@ -209,6 +209,11 @@ impl Lodge {
         number.is_some_and(|number| self.told >> number & 1 == 1)
     }
 
+    /// Познакомились ли с хозяевами.
+    pub fn has_met(&self) -> bool {
+        self.has_met
+    }
+
     /// Доделали ли хозяева своё дело: суп сварен, скелет собран.
     pub fn is_done(&self) -> bool {
         self.has_told(Skit::Ready)

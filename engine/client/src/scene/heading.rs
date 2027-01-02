@@ -171,7 +171,7 @@ impl Scene {
     }
 
     /// Занят ли экран: под окном, письмом и звёздами полёта заглавия не видно, и время его стоит.
-    fn covers_heading(&self) -> bool {
+    pub(super) fn covers_heading(&self) -> bool {
         let (world, hero) = (&self.world, &self.world.hero);
         self.has_window()
             || self.paper.is_some()

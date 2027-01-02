@@ -1,8 +1,10 @@
 //! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
 //! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
-//! Таким же экраном кончается и игра с одной жизнью — [`life`], а с картинок на нём глава начинается — [`opening`].
+//! Таким же экраном кончается и игра с одной жизнью — [`life`], а с картинок на нём глава начинается — [`opening`]. Картинками же
+//! говорят и главное, что узнали из писем, — [`reveal`].
 mod life;
 mod opening;
+mod reveal;
 #[cfg(test)]
 mod tests;
 
@@ -27,7 +29,9 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     world::StarMarks,
 };
+pub(crate) use opening::Hello;
 use opening::Opening;
+pub(super) use reveal::Reveal;
 use std::f64::consts::PI;
 
 /// Первая звезда, просвет между ними и сколько она растёт, секунды. Звук — на пике подскока.
@@ -54,7 +58,7 @@ enum Choice {
     Again,
     Stay,
     Leave,
-    /// Картинки посмотрели — начать главу.
+    /// Картинки посмотрели — начать.
     Begin,
 }
 
@@ -489,7 +493,7 @@ impl Scene {
                 Choice::Again => lang.text("Ещё раз").into(),
                 Choice::Stay => lang.text("Остаться на планете").into(),
                 Choice::Leave => lang.text("В меню").into(),
-                Choice::Begin => lang.text("Начать главу").into(),
+                Choice::Begin => lang.text(self.begin_label()).into(),
             };
             let is_main = i == 0;
             let is_hot = holds(area, at) && (!self.by_touch() || self.is_steered());
