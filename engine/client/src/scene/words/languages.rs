@@ -449,8 +449,8 @@ fn flights_between_worlds_speak_every_language() {
         "Летим в мир «Snowhill»! Билет: бревно 0/4.",
         "[E] — другой мир (сейчас — «Snowhill»)",
         "[E] — красная кнопка: летим в мир «Snowhill»!",
-        "Курс — мир «Snowhill». Других рейсов отсюда нет",
-        "Курс — мир «Snowhill». Других рейсов отсюда нет.",
+        "[E] — другой мир (сейчас — «Дом»)",
+        "Котолёт → «Дом»",
         "Бак: 100%. Трюм: груз для «Snowhill». Крепость: 12 — Палатка.",
         "Рейс из мира «Harbour»: Mia",
         "Рейс в мир «Snowhill»: Mia",
@@ -470,7 +470,8 @@ fn flights_between_worlds_speak_every_language() {
     ]
     .map(Into::into)
     .into();
-    for why in [Shut::Asleep, Shut::Updating, Shut::Full].map(Shut::words) {
+    let whys = [Shut::Asleep, Shut::Updating, Shut::Full, Shut::Silent];
+    for why in whys.map(Shut::words) {
         lines.extend([
             format!("мир «Snowhill» сейчас {why} · выбери другой на доске склада"),
             format!("Соседний мир сейчас {why} — рейса пока нет. Выбери другой стрелками или загляни позже."),
@@ -478,6 +479,8 @@ fn flights_between_worlds_speak_every_language() {
             format!("Мир «Snowhill» сейчас {why} — котолёт вернулся. Билет остался в трюме."),
             format!("Летим в мир «Snowhill»! Билет не нужен. Сейчас он {why} — рейса пока нет."),
             format!("Летим в мир «Snowhill»! Билет: бревно 0/4. Сейчас он {why} — рейса пока нет."),
+            format!("Летим в мир «Snowhill»! Гостинец: яблоко 0/3. Сейчас он {why} — рейса пока нет."),
+            format!("Мир «Snowhill» сейчас {why} — котолёт вернулся домой. Гостинец цел."),
         ]);
     }
     let mut world = port(false);

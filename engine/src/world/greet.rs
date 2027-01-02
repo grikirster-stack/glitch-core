@@ -39,6 +39,8 @@ pub struct Greets {
     pub given: Vec<WorldId>,
     /// Привет обошёл все миры, и они об этом спели.
     pub is_sung: bool,
+    /// Гостинец соседу: с ним котик [прилетел из дома](GameWorld::visits_worlds) и ещё не отдал. В паспорт он не ложится.
+    pub has_treat: bool,
 }
 
 impl Greets {
@@ -227,6 +229,15 @@ impl GameWorld {
             self.greeting_ways(who)
         );
         self.recite_one(self.uid_of(who), &words);
+    }
+
+    pub(super) fn has_treat(&self, who: usize) -> bool {
+        self.greets_of(who).has_treat
+    }
+
+    /// Гостинец теперь у соседа.
+    pub(super) fn give_treat(&mut self, who: usize) {
+        self.greets_mut(who).has_treat = false;
     }
 
     /// Сосед получил привет из мира с этим названием. Кто привёз его не впервые, о том хроника молчит.

@@ -61,6 +61,8 @@ pub(crate) enum Wish {
     /// Открыть мир друзьям и закрыть его.
     Invite,
     Part,
+    /// Запомнить, что правила игры по сети прочитаны: дальше — рейс в гости.
+    Learn,
     /// Попросить роутер впускать друзей из других домов, а потом отправить другу эти слова.
     Door,
     Share(String),
@@ -131,7 +133,7 @@ enum Page {
     /// Код для друга из другого дома, и как взрослому открыть порт самому.
     Far,
     Manual,
-    /// «Прежде чем играть по сети»: перед первым «Позвать друзей».
+    /// «Прежде чем играть по сети»: перед первым «Позвать друзей» и перед первым рейсом в гости.
     Rules,
 }
 
@@ -389,6 +391,15 @@ impl Scene {
         }
     }
 
+    /// Правила игры по сети прямо из мира: в гости без них не летают.
+    pub(super) fn open_rules(&mut self) {
+        self.open_pause();
+        if let Some(pause) = &mut self.pause {
+            pause.direct = true;
+        }
+        self.turn_pause(Page::Rules);
+    }
+
     /// «Назад»: со страницы — в меню, из меню — играть дальше.
     pub(super) fn turn_back(&mut self) {
         if self.waiting_for_purse() && self.farewell().is_some() {
@@ -491,6 +502,7 @@ impl Scene {
         let names = self.actions();
         let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
         let pause = self.pause.as_mut()?;
+        let is_direct = pause.direct;
         let is_sure = std::mem::replace(&mut pause.sure, button == Button::Restart);
         pause.waits = match button {
             Button::Key(i) if pause.waits != Some(i) => Some(i),
@@ -525,6 +537,7 @@ impl Scene {
             Button::ConfirmExit => return Some(Wish::ConfirmExit),
             Button::Restart if is_sure => return chapter.map(Wish::Restart),
             Button::Invite if !self.knows_rules => self.turn_pause(Page::Rules),
+            Button::Agree if is_direct => return Some(Wish::Learn),
             Button::Invite | Button::Agree => return Some(Wish::Invite),
             Button::Talk => self.open_chat(),
             Button::Part => return Some(Wish::Part),
@@ -1196,10 +1209,12 @@ impl Scene {
 
     /// Напоминание перед первой игрой по сети (ADR-014, слой 3). Те же строки — на «Играть вместе».
     fn lay_rules(&self) -> Sheet {
-        let list = vec![
-            (Button::Agree, "Понятно"),
-            (Button::Turn(Page::Menu), "Назад"),
-        ];
+        let is_direct = self.pause.as_ref().is_some_and(|pause| pause.direct);
+        let back = match is_direct {
+            true => Button::Resume,
+            false => Button::Turn(Page::Menu),
+        };
+        let list = vec![(Button::Agree, "Понятно"), (back, "Назад")];
         self.lay_text("Прежде чем играть по сети", (460, 0), &RULES, list)
             .0
     }

@@ -392,6 +392,8 @@ impl Hall {
                         news.push(News::Posted(to, cargo));
                     }
                 }
+                // Летит к себе: где его дом, знает только его игра, и она сейчас отсюда выйдет.
+                Some((_, Port::Home)) => {}
                 Some(_) => {
                     travelers.push(guest.uid);
                     continue;

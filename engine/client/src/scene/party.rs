@@ -6,6 +6,7 @@ mod hop;
 mod story;
 #[cfg(test)]
 pub(super) mod tests;
+mod visit;
 
 use super::{friends::Friend, look_over, talk::Talks, Scene};
 use hop::{Hop, Landing};
@@ -25,6 +26,10 @@ use mur_glitch_net::{
     Report, Status, Trouble, Verdict, Visit, Wire,
 };
 use std::net::SocketAddr;
+pub(super) use {
+    hop::{wires, Wires},
+    visit::Outing,
+};
 
 /// Столько шагов пробуем вернуться к хозяину, который пропал.
 const PATIENCE: u32 = 60 * 60;
@@ -272,21 +277,24 @@ impl Scene {
         party.is_some_and(|party| matches!(party.link, Link::Visit(_)))
     }
 
-    /// Куда улетел котик, а игра ещё нет. В другой край вселенной его уносит сам сервер.
+    /// Куда улетел котик, а игра ещё нет: от соседа к соседу или из [дома](visit) в гости. В другой край вселенной его уносит сам
+    /// сервер, а [домой](Self::flies_home) — своя игра.
     pub(crate) fn departure(&self) -> Option<Sister> {
-        let party = self.party.as_ref()?;
-        let flown = self.world.flown.as_ref();
-        let flown = flown.filter(|_| party.hop.is_none() && !party.stays)?;
+        let is_gone = match &self.party {
+            Some(party) => party.hop.is_some() || party.stays,
+            None => self.outing.is_some(),
+        };
+        let flown = self.world.flown.as_ref().filter(|_| !is_gone)?;
         match flown.to {
             Port::World(to) => self.world.sister(to).cloned(),
-            Port::Land(_) | Port::Cradle | Port::Star(_) => None,
+            Port::Land(_) | Port::Cradle | Port::Star(_) | Port::Home => None,
         }
     }
 
     /// Котика уже унесли в другой край вселенной или к звезде, а само место ещё в дороге.
     fn is_crossing(&self) -> bool {
         let flown = self.world.flown.as_ref();
-        flown.is_some_and(|flown| !matches!(flown.to, Port::World(_)))
+        flown.is_some_and(|flown| !matches!(flown.to, Port::World(_) | Port::Home))
     }
 
     /// Мир вокруг котика стоит, движутся только звёзды.
@@ -307,14 +315,16 @@ impl Scene {
     /// Лететь за котиком. Здешний котик ждёт у дверцы, а в тот мир игра приходит из профиля, как из меню.
     pub(crate) fn depart(&mut self, to: &Sister, me: Guest, secret: u64) {
         let from = self.world.title.clone();
-        let Some(party) = &mut self.party else { return };
+        let Some(party) = &mut self.party else {
+            return self.set_out(to, me, secret);
+        };
         let Link::Visit(visit) = &party.link else {
             return;
         };
         let home = visit.host();
         party.link.leave();
         let wires = std::mem::replace(&mut party.wires, hop::wires());
-        party.hop = Some(Hop::new(to, from, home, (me, secret), wires).into());
+        party.hop = Some(Hop::new(to, from, Some(home), (me, secret), wires).into());
     }
 
     /// Котолёт улетел без этой игры, и её котик остался у дверцы.
@@ -383,7 +393,9 @@ impl Scene {
 
     /// Что написано под звёздами, пока летим к соседям. `None` — летит сам мир или никто.
     pub(super) fn hop_words(&self) -> Option<String> {
-        Some(self.party.as_ref()?.hop.as_ref()?.words())
+        let hop = self.party.as_ref().and_then(|party| party.hop.as_ref());
+        let words = hop.map(|hop| hop.words());
+        words.or_else(|| self.outing_words())
     }
 
     /// Шаг рейса к соседям. Прежний мир стоит, движутся только звёзды.
@@ -577,7 +589,12 @@ impl Scene {
                 Crossing::Join(guest) => {
                     // Друг тут уже что-то построит, поэтому край пора хранить, даже если хозяин лишь гуляет.
                     self.touched = true;
-                    format!("{} теперь играет с тобой", guest.sower.nick)
+                    let nick = &guest.sower.nick;
+                    if guest.greets.has_treat {
+                        format!("{nick} прилетает из дома!")
+                    } else {
+                        format!("{nick} теперь играет с тобой")
+                    }
                 }
                 Crossing::Part(uid) => {
                     let Some(who) = self.world.seat_of(*uid) else {
@@ -588,6 +605,7 @@ impl Scene {
                         Some((Port::World(_), name)) => format!("{nick} летит в мир «{name}»."),
                         Some((Port::Star(_), name)) => format!("{nick} летит к звезде «{name}»."),
                         Some((Port::Cradle, _)) => format!("{nick} летит в новый мир."),
+                        Some((Port::Home, _)) => format!("{nick} летит домой."),
                         Some((_, name)) => format!("{nick} летит в край «{name}»."),
                         None => format!("{nick} выходит из игры"),
                     }
