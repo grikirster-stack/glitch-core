@@ -1,6 +1,9 @@
 //! Письма и дневник там, где их читают (scripts/world/letter_marks.gd): конверты над терминалами
 //! края, чьё письмо ещё не сложено, и листок над тем, который котик только что прочёл. Рисунок
 //! конверта и слова листков — engine/src/letters.rs.
+//!
+//! У кусочка письма есть и картинка (docs/adr/0039-answer-me.md, шестьдесят пятый проход): её поймёт и тот, кто ещё не читает.
+//! На мониторе она рядом со словами, а на телефоне — на своём листке, перед ними.
 use super::{
     aloud::{seat_tone, TWIN},
     now::Area,
@@ -9,6 +12,7 @@ use super::{
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
     body::center,
+    campaign::comic::{self, Comic, Viewer, SIZE, SMALL, STILL},
     canvas::{self, Rect},
     letters::{self, Sheet},
     lore::Page,
@@ -25,6 +29,10 @@ const FADE: f64 = 0.4;
 /// Поля вокруг слов, до края кадра и до соседних плашек.
 const PAD: (i32, i32) = (8, 7);
 const GAP: i32 = 3;
+/// Картинка в рамке — рядом со словами и на своём листке — и просвет между ней и словами.
+const PICTURE: (i32, i32) = (SMALL.0 + 2, SMALL.1 + 2);
+const LARGE: (i32, i32) = (SIZE.0 + 2, SIZE.1 + 2);
+const ASIDE: i32 = 7;
 /// Букв в строке, если места вдоволь: крупных пальцу и обычных мыши. Меньше стольких не бывает.
 const LETTERS: [usize; 2] = [46, 34];
 const NARROW: usize = 18;
@@ -63,6 +71,10 @@ pub(super) struct Paper {
 struct Place {
     area: Area,
     big: i32,
+    /// Где слова: правее картинки. Ей не хватило места — с самого края.
+    left: i32,
+    /// Какого размера картинка вместе с рамкой.
+    picture: Option<(i32, i32)>,
     /// Строки. `true` — это ещё заголовок.
     rows: Vec<(String, bool)>,
 }
@@ -132,6 +144,7 @@ impl Scene {
                 sheet.title = self.lang.shown(&sheet.title).into_owned();
             }
             let at = letters::above(center((cell.x, cell.y)));
+            let sheets = self.spread(sheets, at);
             let tone = match page {
                 Page::Letter { land, .. } => seat_tone(land.into()),
                 Page::Chapter(_) => 0,
@@ -166,11 +179,13 @@ impl Scene {
 
     /// Что на листке, для чтения вслух: слова, тон автора и сколько секунд он висит.
     pub(super) fn paper_words(&self) -> Option<(String, i8, f64)> {
-        let paper = self.paper.as_ref().filter(|paper| paper.age > 0.)?;
+        let is_heard = |paper: &&Paper| paper.age > 0. && !paper.sheet.text.is_empty();
+        let paper = self.paper.as_ref().filter(is_heard)?;
         let Sheet {
             title,
             text,
             is_twin,
+            ..
         } = &paper.sheet;
         // «Письмо из края «Снег» · 1/3»: счёт кусочков голосу ни к чему.
         let title = title.split(" · ").next().unwrap_or_default();
@@ -184,43 +199,91 @@ impl Scene {
         Some(self.place_paper(paper).area)
     }
 
+    fn place_paper(&self, paper: &Paper) -> Place {
+        self.place_sheet(&paper.sheet, paper.at)
+    }
+
     /// Листок встаёт над своим терминалом мимо полосок котика, миникарты и кнопок, а мышкой — и
     /// мимо карточки: пальцу буквы нужны крупные, и рядом с ней им тесно.
-    fn place_paper(&self, paper: &Paper) -> Place {
+    fn place_sheet(&self, sheet: &Sheet, at: Vec2) -> Place {
         let big = if self.phone { 2 } else { 1 };
-        let words = self.labels().line(&paper.sheet.text);
-        let (middle, low) = self.onto((paper.at.x as i32, paper.at.y as i32));
+        let words = self.labels().line(&sheet.text);
+        let (middle, low) = self.onto((at.x as i32, at.y as i32));
         let north = self.shape.insets[1] + GAP;
         let mut blocks = vec![self.bars_area(), self.map_area()];
         blocks.extend(self.pad_areas().into_iter().chain(self.team_area()));
         blocks.extend(self.card_area().filter(|_| big == 1));
-        let mut letters = LETTERS[big as usize - 1];
-        loop {
-            let wrap = |words, is_title| {
-                let rows = text::wrap(words, letters).into_iter();
-                rows.map(move |row| (row, is_title))
-            };
-            let title = wrap(&paper.sheet.title, true);
-            let rows: Vec<_> = title.chain(wrap(&words, false)).collect();
-            let wide = letters as i32 * text::width("О", big) + 2 * PAD.0;
-            let tall = rows.len() as i32 * (7 * big + 4) - 4 + 2 * PAD.1;
+        // Берём просвет, куда листок влезет, и ближний к терминалу. Тесно везде — самый широкий.
+        let stand = |wide: i32, tall: i32| {
             let y = (low - tall - TOOTH.1).max(north);
             let beside = |(from, to): (i32, i32)| (middle - wide / 2).min(to - wide).max(from);
-            // Берём просвет, куда листок влезет, и ближний к терминалу. Тесно везде — самый широкий.
             let gaps = self.gaps(&blocks, (y, y + tall + TOOTH.1));
             let gap = gaps.into_iter().min_by_key(|&(from, to)| {
                 let off = (beside((from, to)) + wide / 2 - middle).abs();
                 ((wide + from - to).max(0), off)
             });
             let gap = gap.unwrap_or((0, self.shape.size.0));
-            let fits = text::fit((gap.1 - gap.0 - 2 * PAD.0) / big).max(NARROW);
-            if fits >= letters {
-                let area = [beside(gap), y, wide, tall];
-                return Place { area, big, rows };
+            ([beside(gap), y, wide, tall], gap.1 - gap.0)
+        };
+        if sheet.text.is_empty() {
+            let (area, _) = stand(LARGE.0 + 2 * PAD.0, LARGE.1 + 2 * PAD.1);
+            let (left, rows) = (PAD.0, Vec::new());
+            return Place {
+                area,
+                big,
+                left,
+                rows,
+                picture: Some(LARGE),
+            };
+        }
+        let mut letters = LETTERS[big as usize - 1];
+        let mut picture = sheet.drawn.map(|_| PICTURE);
+        loop {
+            let wrap = |words, is_title| {
+                let rows = text::wrap(words, letters).into_iter();
+                rows.map(move |row| (row, is_title))
+            };
+            let title = wrap(&sheet.title, true);
+            let rows: Vec<_> = title.chain(wrap(&words, false)).collect();
+            let left = PAD.0 + picture.map_or(0, |(wide, _)| wide + ASIDE);
+            let wide = letters as i32 * text::width("О", big) + left + PAD.0;
+            let tall = rows.len() as i32 * (7 * big + 4) - 4;
+            let tall = tall.max(picture.map_or(0, |(_, tall)| tall)) + 2 * PAD.1;
+            let (area, gap) = stand(wide, tall);
+            let fits = text::fit((gap - left - PAD.0) / big);
+            if fits >= letters || letters == NARROW && picture.is_none() {
+                return Place {
+                    area,
+                    big,
+                    left,
+                    rows,
+                    picture,
+                };
+            }
+            if fits < NARROW && picture.take().is_some() {
+                // Слова важнее: без картинки им просторнее.
+                letters = LETTERS[big as usize - 1];
+                continue;
             }
             // Уже — значит, выше, и рядом могут оказаться уже другие плашки.
-            letters = fits;
+            letters = fits.max(NARROW);
         }
+    }
+
+    /// На телефоне картинке рядом с крупными буквами тесно, и она вышла бы мелкой. Там у неё свой листок, а слова — на
+    /// следующем. Так же и там, где листок с ними двумя закрыл бы котика.
+    fn spread(&self, mut sheets: Vec<Sheet>, at: Vec2) -> Vec<Sheet> {
+        let place = self.place_sheet(&sheets[0], at);
+        let [_, y, _, tall] = place.area;
+        let (_, low) = self.onto((at.x as i32, at.y as i32));
+        if self.phone || place.picture.is_none() || y + tall + TOOTH.1 > low {
+            let drawn = sheets[0].drawn.take().map(|piece| Sheet {
+                drawn: Some(piece),
+                ..Sheet::default()
+            });
+            sheets.splice(0..0, drawn);
+        }
+        sheets
     }
 
     /// Просветы между плашками на этой высоте кадра: начало и конец каждого.
@@ -246,7 +309,13 @@ impl Scene {
         let Some(paper) = self.paper.as_ref().filter(|_| !self.has_window()) else {
             return;
         };
-        let Place { area, big, rows } = self.place_paper(paper);
+        let Place {
+            area,
+            big,
+            left,
+            rows,
+            picture,
+        } = self.place_paper(paper);
         let [x, low, wide, full] = area;
         let grow = (paper.age / GROW).min(1.);
         let alpha = (paper.left / FADE).min(1.);
@@ -274,8 +343,63 @@ impl Scene {
         for (row, (words, is_title)) in (0..).zip(&rows) {
             let line = y + PAD.1 + row * (7 * big + 4);
             let color = if *is_title { TITLE } else { ink };
-            canvas.label(x + PAD.0, line, big, words, color);
+            canvas.label(x + left, line, big, words, color);
         }
+        let Some((piece, size)) = paper.sheet.drawn.zip(picture) else {
+            return;
+        };
+        let corner = (x + PAD.0, y + PAD.1);
+        if size == PICTURE {
+            return self.draw_piece(canvas, corner, piece, (0, PICTURE.1), paper.age);
+        }
+        canvas.rect(corner.0, corner.1, size.0, size.1, EDGE);
+        let sketch = self.sketch_piece(piece, comic::draw, 0., paper.age);
+        let mut view = canvas.part((corner.0 + 1, corner.1 + 1), SIZE);
+        view.sketch(&sketch.list);
+    }
+
+    /// Команды рисунка кусочка. Начинаются они на `up` точек выше.
+    fn sketch_piece(
+        &self,
+        (land, part): (u8, u8),
+        draw: fn(&mut canvas::Canvas, Comic, usize, Viewer<'_>, f64),
+        up: f64,
+        age: f64,
+    ) -> canvas::Canvas {
+        let home = self.world.home;
+        let sewn = self.own_sewn();
+        let you = (self.look, Some(sewn.embroidery()));
+        let time = if self.less_glitch { STILL } else { age };
+        let mut sketch = canvas::Canvas::default();
+        sketch.aside(Vec2::new(0., -up), |sketch| {
+            draw(sketch, Comic::Letter { land, home }, part.into(), you, time);
+        });
+        sketch
+    }
+
+    /// Картинка кусочка письма в рамке: `corner` — её левый верхний угол, `rows` — какие её ряды видно. Смотрят на неё уже
+    /// `age` секунд.
+    pub(super) fn draw_piece(
+        &self,
+        canvas: &mut Canvas,
+        corner: (i32, i32),
+        piece: (u8, u8),
+        rows: (i32, i32),
+        age: f64,
+    ) {
+        let (x, y) = corner;
+        let (from, to) = (rows.0.max(0), rows.1.min(PICTURE.1));
+        if from >= to {
+            return;
+        }
+        canvas.rect(x, y + from, PICTURE.0, to - from, EDGE);
+        let (from, to) = (from.max(1), to.min(PICTURE.1 - 1));
+        if from >= to {
+            return;
+        }
+        let sketch = self.sketch_piece(piece, comic::draw_small, f64::from(from - 1), age);
+        let mut view = canvas.part((x + 1, y + from), (SMALL.0, to - from));
+        view.sketch(&sketch.list);
     }
 }
 
@@ -293,6 +417,7 @@ pub(super) mod tests {
     use mur_glitch_core::{
         body::cell_of,
         canvas::Draw,
+        lore::{LETTER_COUNT, PARTS},
         terrain::Biome,
         world::{GameWorld, KnockStage},
         worldgen::{Cell, Terminal},
@@ -365,13 +490,23 @@ pub(super) mod tests {
             live(&mut scene, 0.3);
             let tales = scene.world.tales();
             let sheets = Page::all().flat_map(|page| letters::sheets(&tales, page, true));
-            let sheets: Vec<Sheet> = sheets.collect();
+            let pictures = (0..PARTS).map(|part| Sheet {
+                drawn: Some((1, part)),
+                ..Sheet::default()
+            });
+            let sheets: Vec<Sheet> = sheets.chain(pictures).collect();
             let hero = scene.world.hero.position;
             let away = (-6..=6).flat_map(|x| (-4..=2).map(move |y| (x * 40, y * 30)));
             for ((right, down), sheet) in away.zip(sheets.iter().cycle()) {
                 let at = hero.offset(right.into(), down.into());
                 let paper = Paper::new(vec![sheet.clone()], at, 0).unwrap();
-                let Place { area, big, rows } = scene.place_paper(&paper);
+                let Place {
+                    area,
+                    big,
+                    left,
+                    rows,
+                    ..
+                } = scene.place_paper(&paper);
                 let shape = scene.shape;
                 let [west, north, east, _] = shape.insets;
                 let [x, y, wide, _] = area;
@@ -383,7 +518,7 @@ pub(super) mod tests {
                     assert!(!crosses(area, other), "{shape:?}: {area:?} и {other:?}");
                 }
                 for (row, _) in rows {
-                    assert!(text::width(&row, big) <= wide - 2 * PAD.0, "{row}");
+                    assert!(text::width(&row, big) <= wide - left - PAD.0, "{row}");
                 }
             }
         }
@@ -472,5 +607,103 @@ pub(super) mod tests {
         let place = |draw: Draw| scene.sketch.list.iter().position(|it| *it == draw);
         let [envelope, bubble] = [envelope, bubble].map(|draw| place(draw).unwrap());
         assert!(envelope < bubble, "{envelope} и {bubble}");
+    }
+
+    /// Край, где лежит письмо, и его кусочек только что прочли.
+    fn reading(name: &str, device: Device, land: Biome) -> Trip {
+        let mut trip = Trip::new(name, device);
+        let player = worlds::player(&trip.app.profile, device);
+        let mut world = GameWorld::new(31337, land, player);
+        world.clock.time = 0.4;
+        world.voyage.visited = vec![Biome::Meadow, land];
+        trip.app.start_world(world, None);
+        live(trip.scene(), 0.5);
+        terminal(trip.scene(), 2);
+        read(trip.scene());
+        live(trip.scene(), 1.);
+        trip
+    }
+
+    /// Прочитали кусочек письма — на листке его картинка в рамке. Слова правее неё, а на телефоне — на следующем листке.
+    #[test]
+    fn a_piece_of_a_letter_comes_with_its_picture() {
+        for (device, size) in [(Device::Keys, PICTURE), (Device::Touch, LARGE)] {
+            let mut trip = reading("letter-picture", device, Biome::Snow);
+            let scene = trip.scene();
+            let paper = scene.paper.as_ref().unwrap();
+            assert_eq!(paper.sheet.drawn, Some((0, 0)));
+            let Place { area, picture, .. } = scene.place_paper(paper);
+            assert_eq!(picture, Some(size), "{device:?}");
+            let [x, y, wide, tall] = area;
+            let (across, down) = scene.shape.size;
+            let mut dots = vec![0; (across * down) as usize];
+            let mut canvas = Canvas::new(&mut dots, (across, down));
+            scene.draw_paper(&mut canvas);
+            let dot = |x: i32, y: i32| dots[(y * across + x) as usize] & 0xffffff;
+            let (left, top) = (x + PAD.0, y + PAD.1);
+            assert_eq!(dot(left, top), EDGE, "рамка");
+            let inside = (1..size.1 - 1).flat_map(|row| (1..size.0 - 1).map(move |x| (x, row)));
+            let drawn = inside.filter(|&(x, y)| dot(left + x, top + y) != PAPER.1);
+            let all = (size.0 - 2) * (size.1 - 2);
+            assert!(drawn.count() * 10 > all as usize * 9, "{device:?}");
+            assert_eq!(dot(x + wide - 1, y + tall - 1), PAPER.1);
+
+            // Следом слова того же кусочка, и вслух читают уже их.
+            let words = scene.world.tales().letter_part(0, 0);
+            let heard = scene.paper_words().map(|(words, ..)| words);
+            assert_eq!(heard.is_some(), device == Device::Keys);
+            while scene.paper_words().is_none() {
+                assert!(scene.paper.is_some(), "листок ушёл без слов");
+                live(scene, 0.1);
+            }
+            let heard = scene.paper_words().unwrap().0;
+            assert!(heard.ends_with(&words), "{heard}");
+        }
+    }
+
+    /// На мониторе картинка лежит рядом со словами, а на телефоне — на своём листке, крупно. И котика под ними видно.
+    #[test]
+    fn the_picture_has_its_own_sheet_on_a_phone() {
+        for mut scene in screens() {
+            live(&mut scene, 0.3);
+            let (tales, hero) = (scene.world.tales(), scene.world.hero.position);
+            let at = letters::above(hero.offset(32., 0.));
+            let (_, low) = scene.onto((at.x as i32, at.y as i32));
+            for land in 0..LETTER_COUNT {
+                let sheets = letters::sheets(&tales, Page::Letter { land, part: 0 }, false);
+                let (words, piece) = (sheets[0].text.clone(), sheets[0].drawn);
+                let sheets = scene.spread(sheets, at);
+                let drawn = sheets.iter().filter_map(|sheet| sheet.drawn);
+                assert_eq!(drawn.collect::<Vec<_>>(), Vec::from_iter(piece));
+                assert_eq!(sheets.last().unwrap().text, words);
+                let is_apart = sheets[0].text.is_empty();
+                assert_eq!(is_apart, scene.phone, "{:?}", scene.shape);
+                assert_eq!(sheets.len(), 1 + usize::from(is_apart));
+                let place = scene.place_sheet(&sheets[0], at);
+                let [_, y, _, tall] = place.area;
+                let size = if is_apart { LARGE } else { PICTURE };
+                assert_eq!(place.picture, Some(size), "{:?}", scene.shape);
+                assert!(y + tall + TOOTH.1 <= low, "{:?}: {land}", scene.shape);
+            }
+        }
+    }
+
+    /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_letter_sheets -- --ignored`.
+    #[test]
+    #[ignore = "пишет кадры на диск для глаз человека"]
+    fn frames_of_letter_sheets() {
+        let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+        for device in [Device::Keys, Device::Touch] {
+            for land in [Biome::Snow, Biome::Hell, Biome::Bones] {
+                let mut trip = reading("letter-frames", device, land);
+                live(trip.scene(), 2.);
+                let (wide, tall) = trip.app.frame.size;
+                let mut dots = vec![0u32; (wide * tall) as usize];
+                trip.app.render(&mut dots);
+                let bytes: Vec<u8> = dots.into_iter().flat_map(u32::to_le_bytes).collect();
+                let file = format!("{device:?}-{land:?}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            }
+        }
     }
 }

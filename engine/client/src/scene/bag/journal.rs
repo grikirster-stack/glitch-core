@@ -3,9 +3,11 @@
 //! страница, которую в нём выбрали.
 //! Сами слова — engine/src/lore, а что уже прочитано — engine/src/world/diary.rs.
 //!
-//! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). Её в Godot нет.
+//! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). А у каждого письма над словами —
+//! [картинки](pictures). Ни того ни другого в Godot нет.
 pub(in crate::scene) mod farm;
 mod finds;
+pub(in crate::scene) mod pictures;
 #[cfg(test)]
 mod tests;
 mod world;
@@ -115,6 +117,8 @@ enum Spot {
     Album,
     /// Открытка для друга: кнопка на странице мира.
     Card,
+    /// Картинки письма: нажал — на весь экран.
+    Pictures,
     Close,
 }
 
@@ -136,6 +140,8 @@ struct Drag {
     row: Option<usize>,
     /// Что эта строка продавала: пока палец лежит, доска может смениться.
     deal: Option<Deal>,
+    /// Палец лёг на картинки письма.
+    on_pictures: bool,
 }
 
 /// Окно, пока оно открыто.
@@ -151,6 +157,8 @@ pub(in crate::scene) struct Journal {
     drag: Option<Drag>,
     /// Что ответили на покупку на доске и сколько секунд этому ещё висеть.
     told: Option<(String, f64)>,
+    /// Сколько секунд смотрят на эту страницу.
+    age: f64,
 }
 
 impl Drag {
@@ -161,6 +169,7 @@ impl Drag {
             turned: 0,
             row,
             deal: None,
+            on_pictures: false,
         }
     }
 }
@@ -191,6 +200,7 @@ impl Journal {
             top: 0,
             drag: None,
             told: None,
+            age: 0.,
         };
         journal.choose_last(world);
         if is_tale {
@@ -199,8 +209,9 @@ impl Journal {
         journal
     }
 
-    /// Прошло столько секунд: ответ на покупку гаснет.
+    /// Прошло столько секунд: картинки живут, а ответ на покупку гаснет.
     pub(super) fn step(&mut self, seconds: f64) {
+        self.age += seconds;
         if let Some((_, left)) = &mut self.told {
             *left -= seconds;
         }
@@ -218,7 +229,7 @@ impl Journal {
     /// история.
     fn choose_last(&mut self, world: &GameWorld) {
         let shelf = self.shelf;
-        self.first = 0;
+        (self.first, self.age) = (0, 0.);
         self.row = match shelf {
             Shelf::Finds => Some(finds::first(world)),
             _ => world.diary.pages().rev().find_map(|page| match page {
@@ -309,6 +320,8 @@ struct Line {
     part: Option<Part>,
     /// Перед словами — картинка части истории.
     emblem: Option<Heading>,
+    /// Отсюда вниз лежат картинки письма, им отданы и пустые строки под этой.
+    is_drawn: bool,
 }
 
 /// Страница, которую складывают по строкам не длиннее стольких букв.
@@ -500,7 +513,7 @@ impl Scene {
     }
 
     /// Журнал на письме из этого края.
-    pub(super) fn open_letter(&mut self, land: u8) {
+    pub(in crate::scene) fn open_letter(&mut self, land: u8) {
         self.shelf = Shelf::Letters;
         self.open_journal();
         if let Some(journal) = &mut self.journal {
@@ -694,6 +707,12 @@ impl Scene {
         let diary = &self.world.diary;
         let who = self.signature(tales, tales.letter_author(land));
         leaf.head(self.lang.text(letter_title(land)), &who, "");
+        let rows = self.shelves().picture_rows();
+        leaf.lines.extend((0..rows).map(|row| Line {
+            is_sheet: true,
+            is_drawn: row == 0,
+            ..Line::default()
+        }));
         let whole = diary.is_whole(land);
         let mut is_told = false;
         for part in 0..PARTS {
@@ -805,6 +824,10 @@ impl Scene {
             spots.push((Spot::Turn, area));
         }
         spots.extend(self.gift_buttons(journal));
+        spots.extend(
+            self.picture_area(journal)
+                .map(|area| (Spot::Pictures, area)),
+        );
         spots.push((Spot::Close, plan.close));
         spots
     }
@@ -845,6 +868,15 @@ impl Scene {
             Some(Spot::Song) => return self.open_score(),
             Some(Spot::Album) => return self.open_album(),
             Some(Spot::Card) => return self.open_postcard(),
+            Some(Spot::Pictures) => {
+                // Палец мог начать листать: откроем, когда его отпустят.
+                journal.drag = Some(Drag {
+                    on_pictures: true,
+                    ..Drag::new(Pane::Page, at.1, None)
+                });
+                self.journal = Some(journal);
+                return;
+            }
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
                 let (pane, deal) = match journal.shelf {
@@ -858,7 +890,9 @@ impl Scene {
                 self.journal = Some(journal);
                 return;
             }
-            Some(Spot::Row(row)) => (journal.row, journal.first) = (Some(row), 0),
+            Some(Spot::Row(row)) => {
+                (journal.row, journal.first, journal.age) = (Some(row), 0, 0.);
+            }
             Some(Spot::Turn) => {
                 let last = lines.len() - shown;
                 // Последняя строка остаётся первой: по ней видно, откуда читать дальше.
@@ -918,6 +952,12 @@ impl Scene {
         let drag = self.journal.as_mut().and_then(|j| j.drag.take());
         let y = self.cursor().1;
         let tap = drag.filter(|drag| drag.turned == 0 && (drag.from - y).abs() < SWIPE);
+        if tap.as_ref().is_some_and(|drag| drag.on_pictures) {
+            if let Some(journal) = self.journal.take() {
+                self.open_pictures(&journal);
+            }
+            return;
+        }
         let Some((row, deal)) = tap.and_then(|drag| Some((drag.row?, drag.deal))) else {
             return;
         };
@@ -1076,7 +1116,7 @@ impl Scene {
                     }
                     None
                 }
-                Spot::Row(_) => None,
+                Spot::Row(_) | Spot::Pictures => None,
                 Spot::Turn => {
                     let (_, lines, shown) = self.journal_page(journal);
                     let is_last = journal.first + shown >= lines.len();
@@ -1101,6 +1141,9 @@ impl Scene {
                 self.draw_push(canvas, (area, big), &words, (CELL, EDGE), true);
             } else if self.window.steered && area.holds(mouse) {
                 canvas.steered(area);
+            } else if spot == Spot::Pictures && is_hot(area) {
+                // Их тоже нажимают.
+                canvas.border(x - 1, y - 1, wide + 2, tall + 2, crate::title::MINT);
             }
         }
         self.draw_told(canvas, journal);
@@ -1190,6 +1233,7 @@ impl Scene {
                 }
             }
         }
+        self.draw_pictures(canvas, journal);
     }
 }
 
