@@ -5,6 +5,7 @@
 //!
 //! Первой в списке глав стоит «История»: что в ней делать сейчас (`GameWorld::story_page`). А у каждой главы и письма над словами —
 //! [картинки](pictures). Ни того ни другого в Godot нет.
+mod crew;
 pub(in crate::scene) mod farm;
 mod finds;
 pub(in crate::scene) mod pictures;
@@ -120,6 +121,8 @@ enum Spot {
     Card,
     /// Картинки письма: нажал — на весь экран.
     Pictures,
+    /// Котик семёрки с этой ролью на странице «Кто есть кто».
+    Friend(usize),
     Close,
 }
 
@@ -141,8 +144,8 @@ struct Drag {
     row: Option<usize>,
     /// Что эта строка продавала: пока палец лежит, доска может смениться.
     deal: Option<Deal>,
-    /// Палец лёг на картинки письма.
-    on_pictures: bool,
+    /// Что под ним нажмётся, если он не начнёт листать: картинки письма или котик.
+    tapped: Option<Spot>,
 }
 
 /// Окно, пока оно открыто.
@@ -160,6 +163,8 @@ pub(in crate::scene) struct Journal {
     told: Option<(String, f64)>,
     /// Сколько секунд смотрят на эту страницу.
     age: f64,
+    /// Кого на ней позвали последним и когда.
+    called: Option<(usize, f64)>,
 }
 
 impl Drag {
@@ -170,7 +175,7 @@ impl Drag {
             turned: 0,
             row,
             deal: None,
-            on_pictures: false,
+            tapped: None,
         }
     }
 }
@@ -202,6 +207,7 @@ impl Journal {
             drag: None,
             told: None,
             age: 0.,
+            called: None,
         };
         journal.choose_last(world);
         if is_tale {
@@ -323,6 +329,9 @@ struct Line {
     emblem: Option<Heading>,
     /// Отсюда вниз стоят картинки, им отданы и пустые строки под этой.
     is_drawn: bool,
+    /// Слева от этой строки и тех, что под ней, стоит котик семёрки с этой ролью. И на сколько слова отступают.
+    friend: Option<usize>,
+    inset: i32,
 }
 
 /// Страница, которую складывают по строкам не длиннее стольких букв.
@@ -600,14 +609,7 @@ impl Scene {
                  терминала — прочитаешь главу.",
             ),
             (Shelf::Letters, Some(CREW)) => {
-                leaf.say("Кто есть кто", GOLD);
-                leaf.gap();
-                let tongue = lang.tongue();
-                for (cat, role) in tales.crew().iter().zip(ROLES) {
-                    let (name, callsign) = (cat.full_name_in(tongue), lang.text(cat.callsign));
-                    let words = format!("{name} {} — {}", lang.quote(callsign), lang.text(role));
-                    leaf.say(&words, TEXT);
-                }
+                self.lay_crew(&mut leaf, tales);
             }
             (Shelf::Letters, Some(row)) => self.lay_letter(&mut leaf, tales, row as u8),
             // В мире на сервере и в мастерской писем не бывает, и ждать их там незачем.
@@ -821,10 +823,9 @@ impl Scene {
             spots.push((Spot::Turn, area));
         }
         spots.extend(self.gift_buttons(journal));
-        spots.extend(
-            self.picture_area(journal)
-                .map(|area| (Spot::Pictures, area)),
-        );
+        let pictures = self.picture_area(journal);
+        spots.extend(pictures.map(|area| (Spot::Pictures, area)));
+        spots.extend(self.crew_spots(journal));
         spots.push((Spot::Close, plan.close));
         spots
     }
@@ -865,10 +866,10 @@ impl Scene {
             Some(Spot::Song) => return self.open_score(),
             Some(Spot::Album) => return self.open_album(),
             Some(Spot::Card) => return self.open_postcard(),
-            Some(Spot::Pictures) => {
-                // Палец мог начать листать: откроем, когда его отпустят.
+            Some(Spot::Pictures | Spot::Friend(_)) => {
+                // Палец мог начать листать: нажмётся, когда его отпустят.
                 journal.drag = Some(Drag {
-                    on_pictures: true,
+                    tapped: spot,
                     ..Drag::new(Pane::Page, at.1, None)
                 });
                 self.journal = Some(journal);
@@ -949,11 +950,15 @@ impl Scene {
         let drag = self.journal.as_mut().and_then(|j| j.drag.take());
         let y = self.cursor().1;
         let tap = drag.filter(|drag| drag.turned == 0 && (drag.from - y).abs() < SWIPE);
-        if tap.as_ref().is_some_and(|drag| drag.on_pictures) {
-            if let Some(journal) = self.journal.take() {
-                self.open_pictures(&journal);
+        match tap.as_ref().and_then(|drag| drag.tapped) {
+            Some(Spot::Friend(role)) => return self.ring_friend(role),
+            Some(_) => {
+                if let Some(journal) = self.journal.take() {
+                    self.open_pictures(&journal);
+                }
+                return;
             }
-            return;
+            None => (),
         }
         let Some((row, deal)) = tap.and_then(|drag| Some((drag.row?, drag.deal))) else {
             return;
@@ -1113,7 +1118,7 @@ impl Scene {
                     }
                     None
                 }
-                Spot::Row(_) | Spot::Pictures => None,
+                Spot::Row(_) | Spot::Pictures | Spot::Friend(_) => None,
                 Spot::Turn => {
                     let (_, lines, shown) = self.journal_page(journal);
                     let is_last = journal.first + shown >= lines.len();
@@ -1212,7 +1217,7 @@ impl Scene {
                 self.draw_part(canvas, Area(x, top, wide, plan.line()), line, part);
                 continue;
             }
-            let mut left = x;
+            let mut left = x + line.inset;
             if let Some(heading) = line.emblem {
                 let side = Heading::CELLS;
                 let corner = Vec2::new(x.into(), (top + (7 * plan.big - side) / 2).into());
@@ -1231,6 +1236,7 @@ impl Scene {
             }
         }
         self.draw_pictures(canvas, journal);
+        self.draw_crew(canvas, journal);
     }
 }
 

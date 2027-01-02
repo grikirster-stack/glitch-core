@@ -215,6 +215,45 @@ fn a_phone_can_finish_seven_names_after_rotating_without_overlapping_targets() {
     assert!(trip.scene().lookout.is_none());
 }
 
+/// Рядом со словами стоит тот, с кем говорят: начинает имя — поёт, допел ты — радуется. Пока никого не тронули и у того, кого ещё не
+/// слышали, место пустое.
+#[test]
+fn whoever_speaks_stands_beside_the_words() {
+    const ROOM: Area = Area(0, 0, 200, 130);
+    let mut trip = lens("answer-face", Device::Keys, 0.85, 0b10);
+    let open = entry(&mut trip);
+    tap(&mut trip, 0, open);
+    let home = trip.scene().world.home;
+    let seen = |trip: &mut Trip| {
+        let scene = trip.scene();
+        let panel = scene.lookout.as_ref().unwrap().answers.as_ref().unwrap();
+        scene.speaker(&panel.song, ROOM)
+    };
+    assert_eq!(seen(&mut trip), None);
+    let quiet = spot(&mut trip, 4);
+    tap(&mut trip, 0, quiet);
+    assert_eq!(seen(&mut trip), None, "этого голоса ещё не слышали");
+    trip.app.select(1);
+    let friend = Friend::at_seat(home, 1);
+    assert_eq!(seen(&mut trip), Some((friend, Act::Sings, 3)));
+    trip.live(1.);
+    assert_eq!(seen(&mut trip), Some((friend, Act::Stands, 3)));
+    trip.app.select(0);
+    trip.app.select(1);
+    trip.live(3.);
+    assert_eq!(song(&mut trip).line, Line::Place(Shape::Lake));
+    assert_eq!(seen(&mut trip), Some((friend, Act::Smiles, 3)));
+    // Места мало — он меньше, а совсем нет — слова важнее.
+    let scene = trip.scene();
+    let panel = scene.lookout.as_ref().unwrap().answers.as_ref().unwrap();
+    let zoom = |tall| {
+        scene
+            .speaker(&panel.song, Area(0, 0, 200, tall))
+            .map(|(.., zoom)| zoom)
+    };
+    assert_eq!([400, 60, 40].map(zoom), [Some(4), Some(1), None]);
+}
+
 #[test]
 fn gamepad_focus_starts_on_the_first_heard_voice_and_requires_a_new_confirm() {
     let mut trip = lens("answer-pad", Device::Gamepad, 0.85, 2);
