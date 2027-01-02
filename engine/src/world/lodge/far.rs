@@ -22,11 +22,17 @@ use crate::{
     },
 };
 use alloc::vec::Vec;
-use core::mem::replace;
+use core::{mem::replace, ops::Range};
 
 const KEY: &str = "far_mail";
-/// Вечер друзей бывает раз в столько дней.
+/// Вечер друзей бывает раз в столько дней. В каком он будет следующий раз, помнит вся игра, а не один Снег: утром того дня Ива
+/// позовёт котика, где бы он ни был. Не пришёл — позовёт ещё через столько дней.
 const EVERY: i64 = 7;
+const DUE: &str = "evening_due";
+const CALLED: &str = "evening_called";
+const AGAIN: i64 = 3;
+/// Зовёт она не на самом рассвете, когда в ленте итоги ночи, а чуть позже. Это доли суток.
+const MORNING: Range<f64> = 0.14..0.5;
 /// После третьей сценки над домом взлетает салют, ракета за ракетой. Отсюда они летят, от угла дома, и хлопают прямо над
 /// гостями. Столько же ракет почтальону дарят в лапки.
 const ROCKETS: [f64; 6] = [132.0, 92.0, 184.0, 40.0, 248.0, -24.0];
@@ -42,6 +48,8 @@ const GIVEN: &str = "Письмо доставлено, и тебе дали ф�
 const PLANET: &str =
     "Ты почтальон всей планеты! Ива дала тебе фейерверки. А вечером прилетят друзья!";
 const EVENING: &str = "Вечер друзей! Все уже сидят на крыше почты.";
+const CALL: &str = "Ива зовёт в Снег: сегодня там вечер друзей!";
+const HERE: &str = "Сегодня вечером у почты соберутся все друзья!";
 
 /// Вечер друзей на крыше почты.
 #[derive(Clone, Debug, Default, State)]
@@ -173,9 +181,36 @@ impl GameWorld {
         brings.then(|| (Errand::Flag, site.seat(Voice::First)))
     }
 
+    /// В какой день следующий вечер друзей. Ноль — на него ещё не звали.
+    pub(in crate::world) fn evening_due(&self) -> i64 {
+        self.tally(DUE)
+    }
+
+    pub(in crate::world) fn learn_evening(&mut self, due: i64) {
+        if due > self.evening_due() {
+            self.set_game(DUE, due.into());
+        }
+    }
+
+    /// Утром того дня, когда у почты соберутся друзья, об этом говорят в любом краю.
+    fn call_to_evening(&mut self) {
+        let (day, due) = (self.clock.day, self.evening_due());
+        let is_time = due > 0 && day >= due && (day - due) % AGAIN == 0;
+        let is_morning = MORNING.contains(&self.clock.time) && !self.lodge.evening.is_on;
+        if is_time && is_morning && self.tally(CALLED) != day {
+            self.set_game(CALLED, day.into());
+            self.recite_all(if self.land.biome == Biome::Snow {
+                HERE
+            } else {
+                CALL
+            });
+        }
+    }
+
     /// Только что прилетели с письмом или с флажком: карточка пару минут ведёт к домику.
     pub(super) fn follow_far_mail(&mut self) {
         self.learn_far_mail(FarMail::default());
+        self.call_to_evening();
         let site = self.lodge.site;
         let has_lead = site.is_some_and(|site| self.far_lead(site).is_some());
         let bag = &mut self.lodge.bag;
@@ -266,6 +301,9 @@ impl GameWorld {
             }
             Skit::Invite => {
                 self.lodge.evening.is_invited = true;
+                // Сегодня уже позвали.
+                self.learn_evening(self.clock.day);
+                self.set_game(CALLED, self.clock.day.into());
                 self.hear_from(site.hearth(), Sound::Fanfare, -6.0, 1.0);
                 self.each_cat(|world| {
                     world.hand_over(Stack::new(Item::FIREWORK, ROCKETS.len() as u32));
@@ -276,10 +314,12 @@ impl GameWorld {
             Skit::Gather(_) => {
                 let evening = &mut self.lodge.evening;
                 evening.played = evening.played.saturating_add(1);
+                let next = evening.day + EVERY;
                 if evening.played == TALES {
                     (evening.rockets, evening.wait) = (ROCKETS.len() as u8, GAP);
                     self.jot_all(Memo::Story(StoryStep::Evening));
                 }
+                self.learn_evening(next);
             }
             _ => {}
         }
@@ -298,6 +338,8 @@ impl GameWorld {
         if is_on && !was_on {
             (evening.day, evening.played) = (day, 0);
             evening.count += 1;
+            // Никто не придёт — соберутся и завтра.
+            self.learn_evening(day + 1);
             self.recite_all(EVENING);
         } else if was_on && !is_on {
             evening.rockets = 0;
