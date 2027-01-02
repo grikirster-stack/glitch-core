@@ -158,7 +158,7 @@ use light::{Light, Material};
 use now::Now;
 pub(crate) use paint::Gallery;
 use paint::Stones;
-use party::Party;
+use party::{Outing, Party, Wires};
 use rest::Respite;
 use ski::Skis;
 use story::Story;
@@ -203,6 +203,9 @@ pub(crate) struct Scene {
     world: GameWorld,
     /// Друзья. Без них игра одиночная.
     party: Option<Party>,
+    /// Котик летит [из дома в гости](party), и каким проводом игра стучится туда.
+    outing: Option<Box<Outing>>,
+    wires: Wires,
     show: show::Audience,
     recap: recap::Recap,
     look: Look,
@@ -514,6 +517,8 @@ impl Scene {
             read_pages: world.diary.pages().count(),
             world,
             party: None,
+            outing: None,
+            wires: party::wires(),
             show: Default::default(),
             recap: Default::default(),
             look,
@@ -1384,7 +1389,10 @@ impl Scene {
         } else {
             self.read_input(held, press)
         };
-        let opened = if self.party.is_some() {
+        let opened = if self.outing.is_some() {
+            self.step_outing();
+            false
+        } else if self.party.is_some() {
             self.play_together(input, busy)
         } else {
             let before = self.look_back();
@@ -1420,9 +1428,11 @@ impl Scene {
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;
     }
 
-    /// Стоит ли мир: пауза есть только в одиночной игре. Под итогом главы он тоже стоит.
+    /// Стоит ли мир: пауза есть только в одиночной игре. Под итогом главы он тоже стоит. А тот, кто стучится к соседям, ждать не
+    /// станет.
     pub fn is_still(&self) -> bool {
-        (self.is_paused() || self.has_finale()) && self.party.is_none()
+        let is_alone = self.party.is_none() && self.outing.is_none();
+        (self.is_paused() || self.has_finale()) && is_alone
     }
 
     /// Запомнить, каким мир был до шага.

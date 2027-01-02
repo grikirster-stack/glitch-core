@@ -47,7 +47,7 @@ impl Walk {
                 let awaits_name = song.promise == Promise::Kept && song.twin.is_empty();
                 !song.visited || self.world.awaited_friend().is_some() || awaits_name
             }
-            Port::Land(_) | Port::World(_) => false,
+            Port::Land(_) | Port::World(_) | Port::Home => false,
         };
         self.world.course().filter(is_ahead)
     }

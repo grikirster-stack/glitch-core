@@ -202,6 +202,15 @@ fn why(end: End) -> &'static str {
     }
 }
 
+/// Почему туда не пустили котика, который [прилетел из дома](super::visits). `None` — сказать нечего: мир молчит или полон.
+pub(crate) fn refusal(end: End) -> Option<&'static str> {
+    match end {
+        End::Refused(Refusal::Build) => Some(OTHER_BUILD),
+        End::Refused(Refusal::Same | Refusal::Barred | Refusal::Stranger) => Some(why(end)),
+        _ => None,
+    }
+}
+
 /// Мир для списка: название, край и кто играет. Название придумал кто угодно, а читает ребёнок: его не
 /// переводим, остальное — на языке игрока. «Мир котика Катя» игра назвала сама, и тут переводим всё, кроме имени.
 fn words(found: &Found, lang: Lang) -> (String, String) {

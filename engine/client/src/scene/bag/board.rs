@@ -49,6 +49,10 @@ const MAIL: u32 = 0x7fb9ee;
 /// Сердечко: там ждут привета, который везёт котик.
 const HEART: [u8; 5] = [0b0110110, 0b1111111, 0b0111110, 0b0011100, 0b0001000];
 const LOVE: u32 = 0xff6a6a;
+/// Домик: рейс к себе домой.
+const HOUSE: [u8; 7] = [
+    0b0001000, 0b0011100, 0b0111110, 0b1111111, 0b0111110, 0b0110110, 0b0110110,
+];
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
 struct Sheet {
@@ -273,10 +277,22 @@ impl Scene {
         }
     }
 
+    /// Что на большой кнопке. В гости без правил игры по сети не летают: сперва она зовёт прочитать их.
+    fn board_button(&self) -> (&'static str, String, bool) {
+        if self.owes_rules() {
+            let hint = "В «Наших мирах» играют и другие котики. Прежде чем лететь, прочти, как играть по сети.";
+            return ("ПРОЧИТАТЬ ПРАВИЛА", hint.into(), true);
+        }
+        self.world.board_button()
+    }
+
     /// Большая кнопка: сложить груз из рюкзака, а когда он собран — построить котолёт.
     fn push_button(&mut self) {
         if self.board.as_ref().is_none_or(|board| board.pause > 0.) {
             return;
+        }
+        if self.owes_rules() {
+            return self.open_rules();
         }
         if self.world.packed_words(None).is_empty() {
             self.ask(Command::BuildRocket);
@@ -477,6 +493,8 @@ impl Scene {
                 let color = open.map_or(SHUT, |sister| emblem(sister.biome).0);
                 canvas.rect(start, first - 2, 10, 10, color);
             }
+            // Свой дом — домик.
+            Some(Port::Home) => canvas.symbol(start + 1, first, 1, &HOUSE, 7, GOLD),
             None => {}
         }
         canvas.label(start + 14, first, 1, &to, TEXT);
@@ -498,7 +516,7 @@ impl Scene {
             canvas.label(start, first + 16, size, &name, TEXT);
         }
 
-        let (caption, hint, live) = world.board_button();
+        let (caption, hint, live) = self.board_button();
         let (told, wait) = &board.told;
         let story = sheet.story;
         if *wait > 0. {

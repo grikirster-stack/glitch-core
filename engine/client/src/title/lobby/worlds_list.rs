@@ -5,7 +5,13 @@ mod stamp;
 
 use super::{panel, shade, Rect, BORDER, GOLD, LIGHT, MINT, TEXT};
 use crate::{render::Canvas, text, title::land_name, tr::Lang, worlds::write_local};
-use mur_glitch_core::{chat::clean, godot::Variant, passport, terrain::Biome};
+use mur_glitch_core::{
+    chat::clean,
+    godot::Variant,
+    passport,
+    terrain::Biome,
+    world::{Shut, Sister, Trade, WorldId},
+};
 use mur_glitch_net::{Answer, Found, Place, Probe, Search, Udp, SERVER};
 use postcards::{Print, PRINTS};
 pub(super) use stamp::{Mark, Pass};
@@ -80,6 +86,45 @@ impl Card {
         self.title
             .as_deref()
             .unwrap_or_else(|| self.print.map_or("", |p| lang.text(p.title)))
+    }
+
+    /// Каким этот мир видно [из дома](super::super::visits): туда летает котолёт. `None` — дороги туда игра не знает.
+    fn sister(&self, is_asked: bool) -> Option<Sister> {
+        let Route::Listed { place, probe } = &self.route else {
+            return None;
+        };
+        let (crowd, rests) = match probe.as_ref().map(Probe::answer) {
+            None => (None, is_asked.then_some(Shut::Silent)),
+            Some(Answer::Waiting) => (None, None),
+            Some(Answer::NoAddress | Answer::Silent) => (None, Some(Shut::Silent)),
+            Some(Answer::Here(found)) if !found.is_same => (None, Some(Shut::Updating)),
+            Some(Answer::Here(found)) => {
+                let about = found.about.as_ref();
+                let about = about.filter(|about| about.host.is_empty() && about.seats > 0);
+                let rests = about.is_none().then_some(Shut::Asleep);
+                (about.map(|about| (about.players, about.seats)), rests)
+            }
+        };
+        // Сколько там мест, скажет сам мир. Пока не сказал — хотя бы одно найдётся.
+        let (players, seats) = crowd.unwrap_or((0, 1));
+        let host = match place {
+            Place::At(at) => at.to_string(),
+            Place::Name(name, port) => format!("{name}:{port}"),
+        };
+        Some(Sister {
+            id: WorldId::named(&self.id)?,
+            name: self.name(Lang::default()).into(),
+            biome: self.biome,
+            hosts: vec![host],
+            port: 0,
+            players: players.into(),
+            seats: seats.into(),
+            rests,
+            trade: Trade {
+                keeper: self.print.map_or("", |print| print.keeper).into(),
+                ..Trade::default()
+            },
+        })
     }
 
     fn caption(&self, lang: Lang) -> String {
@@ -444,6 +489,26 @@ impl Worlds {
         };
         worlds.refresh();
         worlds
+    }
+
+    /// Те же миры, но никого из них не спрашивают.
+    pub fn quiet(folder: &Path) -> Self {
+        let own = load(&folder.join(LIST)).unwrap_or_default();
+        Self {
+            cards: own.unwrap_or_else(|| ours(Some(folder))),
+            listen: false,
+            hint: "",
+            selected: None,
+            page: 0,
+            age: 0,
+        }
+    }
+
+    /// Миры, куда долетит котолёт из дома. Ещё не спрашивали — о том, что там, молчим.
+    pub fn sisters(&self) -> Vec<Sister> {
+        let is_asked = self.age > 0;
+        let cards = self.cards.iter();
+        cards.filter_map(|card| card.sister(is_asked)).collect()
     }
 
     /// Страница с одной открыткой, и та спрашивает мир по этому проводу.

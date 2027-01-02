@@ -13,6 +13,8 @@ pub(super) struct Print {
     pub id: &'static str,
     pub title: &'static str,
     pub about: &'static str,
+    /// Кто там живёт: доска котолёта дома зовёт в гости к нему.
+    pub keeper: &'static str,
     pub biome: Biome,
     pub rows: [&'static str; TALL],
 }
@@ -22,6 +24,7 @@ pub(super) static PRINTS: [Print; 4] = [
         id: "murgrad",
         title: "Мурград",
         about: "Дом: городок котиков, хозяйство и котолёт",
+        keeper: "Пончик",
         biome: Biome::Meadow,
         rows: [
             "................................",
@@ -44,6 +47,7 @@ pub(super) static PRINTS: [Print; 4] = [
         id: "kosmosklon",
         title: "Космосклон",
         about: "Снежный курорт: канатка, трамплин и рекорды",
+        keeper: "Иней",
         biome: Biome::Snow,
         rows: [
             ".......6............6...........",
@@ -66,6 +70,7 @@ pub(super) static PRINTS: [Print; 4] = [
         id: "rubber_forest",
         title: "Резиновый лес",
         about: "Грибной лес: батуты и резиновая горка",
+        keeper: "Попрыгун",
         biome: Biome::Mushroom,
         rows: [
             "................................",
@@ -88,6 +93,7 @@ pub(super) static PRINTS: [Print; 4] = [
         id: "clockwork_yard",
         title: "Заводной двор",
         about: "Горы: заводные котики, салют и шарманка",
+        keeper: "Винтик",
         biome: Biome::Mountains,
         rows: [
             "................................",

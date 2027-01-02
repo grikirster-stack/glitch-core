@@ -16,6 +16,7 @@ mod news;
 mod portrait;
 pub(crate) mod settings;
 mod update;
+pub(crate) mod visits;
 mod waiting;
 
 use crate::{
@@ -30,7 +31,7 @@ use crate::{
     update::Updates,
     worlds, Action, App, Biome, Look, Page, SEEDS,
 };
-pub(crate) use lobby::{our_worlds, remember_worlds, shown_title};
+pub(crate) use lobby::{our_worlds, refusal, remember_worlds, shown_title};
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
     campaign::Chapter,
@@ -265,6 +266,11 @@ pub(crate) struct Menu {
 }
 
 impl Menu {
+    /// Котик летит домой мимо меню: «Играть вместе» за ним не открывать.
+    pub(super) fn close_lobby(&mut self) {
+        self.lobby = None;
+    }
+
     pub fn advance(&mut self, ms: u32) {
         self.elapsed += u64::from(ms.min(250));
         if let Some(letters) = &mut self.letters {
