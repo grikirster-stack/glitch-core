@@ -16,6 +16,7 @@
 //!
 //! Как стук звучит и выглядит — в [`crate::knock`], шаги карточки «Сейчас» — в [`super::now`].
 
+mod glow;
 mod named;
 mod wisp;
 
@@ -44,6 +45,7 @@ use crate::{
 };
 use alloc::{format, string::String, vec, vec::Vec};
 use core::mem::{replace, take};
+use glow::Glow;
 use named::Named;
 pub(super) use named::AT_HOME;
 use wisp::Hopes;
@@ -293,6 +295,8 @@ pub struct Knock {
     /// Удары последнего шага.
     pub strikes: Vec<Hit>,
     witnesses: Vec<Witness>,
+    /// Где в шахте [светло](glow) от земли, по которой стучат.
+    glows: Vec<Glow>,
     /// Котёнок из нового мира: зовут ли постучать ему, кто постучал и огонёк, который прилетел в ответ.
     hopes: Hopes,
     host: i64,
@@ -561,6 +565,7 @@ impl GameWorld {
             self.knock.wait = TICK;
             self.watch_evening();
             self.tend_spots();
+            self.tend_glows();
         }
         if let Some(booms) = self.knock.booms.step() {
             self.answer_booms(booms);

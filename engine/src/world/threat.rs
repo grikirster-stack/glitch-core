@@ -476,7 +476,8 @@ impl GameWorld {
                     let near = self.cat_near(at, |hero| hero.is_outside() && hero.quiet == 0);
                     let any = || (0..self.players()).find(|&who| self.is_local(who));
                     if let Some(who) = near.or_else(any) {
-                        phantom.call(seconds, self.cat(who).position, true);
+                        let at = self.cat(who).position;
+                        phantom.call(seconds, at, !self.knock.shelters(at));
                     }
                 }
                 if dark || self.rainbow.hold.is_some() {

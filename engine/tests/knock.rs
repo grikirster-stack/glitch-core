@@ -13,6 +13,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     lore::Page,
     math::Vec2,
+    night::Shadow,
     skills::Skills,
     sound::{Cue, Sound},
     terrain::{Biome, Lands},
@@ -346,6 +347,48 @@ fn the_first_knock_reaches_a_mine() {
     godot.go_down(30);
     godot.live(3.);
     assert!(godot.heard.is_empty() && godot.said.is_empty());
+}
+
+/// Место в шахте, где ждут ответа, светит по-настоящему: тень, которую позвали к котику, его не кусает. Раньше новичка валили
+/// за восемь секунд, пока он искал, откуда стучат.
+#[test]
+fn the_glowing_ground_keeps_shadows_away_in_a_mine() {
+    let light = |evening: &Evening| {
+        let Cell { x, y } = evening.beside(0, 0);
+        evening.world.lights.at(x, y)
+    };
+    let meet = |evening: &mut Evening| {
+        evening.world.clock.time = NIGHT_START + 0.01;
+        evening.world.hero.hp = 100.;
+        evening.world.phantoms.clear();
+        let spot = evening.beside(1, 0);
+        evening.world.beckon(spot, Shadow::Echo);
+        evening.live(12.);
+        evening.world.hero.hp
+    };
+    let mut evening = Evening::new();
+    evening.go_down(30);
+    let dark = light(&evening);
+    evening.live(3.);
+    assert_eq!(evening.world.knock.stage, Stage::Called);
+    assert!(light(&evening) > dark + 0.8);
+    assert_eq!(meet(&mut evening), 100.);
+
+    // Ответил — у этого места светло до утра: снизу повторят любой ритм.
+    evening.press();
+    evening.live(8.);
+    assert!(evening.has("Тебя услышали!"));
+    assert_eq!(meet(&mut evening), 100.);
+    evening.dawn();
+    assert_eq!(light(&evening), dark, "утром гаснет");
+
+    // В Godot в шахте темно, и тень кусает.
+    let mut godot = Evening::new();
+    godot.world.bell_only = true;
+    godot.go_down(30);
+    godot.live(3.);
+    assert_eq!(light(&godot), dark);
+    assert!(meet(&mut godot) < 100.);
 }
 
 /// Котик срыл холм под двор: до прежней травы высоко, а над ним небо. Стучат ему, как всем, и отвечает он там же.
