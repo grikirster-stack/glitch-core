@@ -1,9 +1,6 @@
 //! Сны котика (docs/adr/0039-answer-me.md, семьдесят девятый проход): пока он отдыхает, рядом плывёт облако, а в нём картинка.
 //! Что снится, решает мир: [`Dream`]. Слов во сне нет, и на игру он ничем не влияет.
-use super::super::{
-    now::{crosses, Area},
-    Scene,
-};
+use super::super::{now::Area, Scene};
 use crate::render::Canvas;
 use mur_glitch_core::{
     campaign::comic::{self, Comic, Note, SIZE, STILL},
@@ -262,7 +259,11 @@ impl Scene {
 mod tests {
     use super::*;
     use crate::{
-        scene::{now::tests::screens, tests::live, Trip},
+        scene::{
+            now::{crosses, tests::screens},
+            tests::live,
+            Trip,
+        },
         text,
         tr::Lang,
         worlds, Device,
