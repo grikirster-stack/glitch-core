@@ -274,17 +274,27 @@ fn somebody_below_knocks_answers_and_leaves_a_gift() {
 #[test]
 fn the_call_waits_until_somebody_can_hear_it() {
     let mut evening = Evening::new();
-    let home = evening.world.hero.position;
-    evening.go_down(30);
-    evening.live(3.);
-    assert!(evening.heard.is_empty(), "котик в шахте");
-    evening.world.hero.teleport(home);
     evening.world.is_idle = true;
     evening.live(3.);
     assert!(evening.heard.is_empty(), "у игры никого");
     evening.world.is_idle = false;
     evening.live(3.);
     assert_eq!(evening.heard.len(), 2 * CALL.len());
+
+    // Подарок взяли — дальше это вечерний звон, и в шахте его не слышно: ждут, пока котик поднимется.
+    evening.come_to_bell();
+    evening.press();
+    evening.live(8.);
+    evening.dawn();
+    evening.press();
+    assert_eq!(evening.world.knock.stage, Stage::Done);
+    let home = evening.world.hero.position;
+    evening.go_down(30);
+    evening.next_evening();
+    assert!(evening.heard.is_empty(), "котик в шахте");
+    evening.world.hero.teleport(home);
+    evening.live(3.);
+    assert!(!evening.heard.is_empty(), "и вот поднялся");
 
     // В мастерской стучать некому.
     let mut workshop = GameWorld::new_workshop(31337, Biome::Meadow, PLAYER, 1);
@@ -293,8 +303,52 @@ fn the_call_waits_until_somebody_can_hear_it() {
     assert_eq!(workshop.knock.stage, Stage::Quiet);
 }
 
-/// Котик срыл холм под двор: до прежней травы высоко, а над ним небо. Стучат ему, как всем, и отвечает он там же. А в
-/// узком колодце той же глубины тихо.
+/// Весь первый вечер котик копает. Стучат ещё глубже: слышно и в шахте, прямо под лапами, и отвечает он там же. Поднялся,
+/// не ответив, — его зовёт колокольчик, а не яма. Раньше в шахте было тихо, и история начиналась на день позже.
+#[test]
+fn the_first_knock_reaches_a_mine() {
+    let mut evening = Evening::new();
+    let home = evening.world.hero.position;
+    evening.go_down(30);
+    evening.live(6.);
+    assert!(evening.has("Под лапами кто-то стучит") && evening.has("внизу услышат"));
+    assert!(!evening.has("олокольчик") && !evening.has("Пушок"));
+    assert!(evening.count(Sound::KnockDeep) > 0);
+    let spot = evening.world.knock_spot().expect("в шахте светится земля");
+    assert_eq!(evening.deed(spot), Some(Deed::Knock));
+    let card = evening.world.now(false).unwrap();
+    assert_eq!(card.text, "Ответь на стук");
+    assert_eq!(card.at, Some(center((spot.x, spot.y))));
+
+    // Поднялся к колокольчику — к нему и зовут.
+    evening.world.hero.teleport(home);
+    evening.live(1.);
+    assert_eq!(evening.world.knock_spot(), None);
+    let bell = yard::bell_center(evening.world.land.camp);
+    assert_eq!(evening.world.now(false).unwrap().at, Some(bell));
+
+    // А ответил внизу — там и услышали, и карточка ведёт к дневнику.
+    evening.go_down(30);
+    evening.live(1.);
+    evening.forget();
+    evening.press();
+    assert_eq!(evening.world.knock.stage, Stage::Answered);
+    evening.live(8.);
+    assert!(evening.has("Тебя услышали!"));
+    assert_eq!(evening.world.now(false).unwrap().text, "Прочитай терминал");
+    // Утром зовут и шахтёра: подарок ждёт под колокольчиком.
+    evening.dawn();
+    assert!(evening.world.has_knock_gift() && evening.has("что-то светится"));
+
+    // В Godot в шахте тихо.
+    let mut godot = Evening::new();
+    godot.world.bell_only = true;
+    godot.go_down(30);
+    godot.live(3.);
+    assert!(godot.heard.is_empty() && godot.said.is_empty());
+}
+
+/// Котик срыл холм под двор: до прежней травы высоко, а над ним небо. Стучат ему, как всем, и отвечает он там же.
 #[test]
 fn a_yard_dug_into_a_hill_is_not_a_mine() {
     const DOWN: i32 = 12;
@@ -316,9 +370,6 @@ fn a_yard_dug_into_a_hill_is_not_a_mine() {
     let card = yard.world.now(false).unwrap();
     assert_eq!(card.text, "Ответь на стук");
 
-    let mut shaft = Evening::new();
-    dig(&mut shaft, 1);
-    assert!(shaft.heard.is_empty(), "в колодце не слышно");
     // В Godot глубину мерили только от травы.
     let mut godot = Evening::new();
     godot.world.bell_only = true;
@@ -426,14 +477,13 @@ fn the_knock_comes_to_whatever_land_the_game_started_in() {
     }
 }
 
-/// В Godot в чужом краю молчат. Молчим и мы, если котик дома уже был или спит глубоко в шахте. Здороваются только те, кто
-/// живёт у лагеря, и о стуке — ни слова.
+/// В Godot в чужом краю молчат. Молчим и мы, если котик дома уже был. Здороваются только те, кто живёт у лагеря, и о
+/// стуке — ни слова.
 #[test]
 fn another_land_is_quiet_when_the_story_lives_elsewhere() {
-    let quiet: [fn(&mut Evening); 3] = [
+    let quiet: [fn(&mut Evening); 2] = [
         |evening| evening.world.bell_only = true,
         |evening| evening.world.voyage.visited.push(Biome::Meadow),
-        |evening| evening.go_down(20),
     ];
     for prepare in quiet {
         let mut evening = Evening::in_land(Biome::Bones);
@@ -561,7 +611,7 @@ fn far_from_home_a_paw_answers_where_the_ground_glows() {
     assert!(evening.world.has_knock_gift() && evening.has("что-то светится"));
 }
 
-/// Земля светится только вечером, на поверхности и там, где колокольчик не слышно. Словами туда зовут один
+/// Земля светится только вечером и там, где колокольчика не слышно: вдали от двора и в шахте. Словами туда зовут один
 /// раз за вечер и не дольше, чем к колокольчику.
 #[test]
 fn the_ground_glows_only_where_the_bell_is_too_far() {
@@ -576,12 +626,13 @@ fn the_ground_glows_only_where_the_bell_is_too_far() {
     assert_eq!(evening.world.knock_spot(), None, "колокольчик рядом");
     evening.go_down(FAR);
     evening.live(2.);
-    assert_eq!(evening.world.knock_spot(), None, "котик в шахте");
-    assert_eq!(evening.times(invites), 0);
+    let below = evening.world.knock_spot().expect("в шахте");
+    assert_eq!(evening.times(invites), 1);
 
     evening.go_far();
     evening.live(6.);
     let spot = evening.world.knock_spot().unwrap();
+    assert!(spot.y < below.y - 6, "наверху — своё место");
     assert_eq!(evening.times(invites), 1);
     // Спустился в шахту или отошёл недалеко — место ждёт там же.
     evening.go_down(FAR);

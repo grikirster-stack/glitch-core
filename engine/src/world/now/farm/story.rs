@@ -161,11 +161,11 @@ fn step(text: &str, icon: Item, at: Option<Vec2>, done: i32, detail: impl Into<S
 }
 
 impl GameWorld {
-    /// Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику, а котика вдали от двора — туда, где
+    /// Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику, а котика вдали от двора или в шахте — туда, где
     /// светится земля. Ответил — к терминалу, где про этот стук написано. Так же зовёт и звезда.
     pub(super) fn knock_card(&self) -> Option<Card> {
         let (knock, day) = (&self.knock, self.clock.day);
-        if !self.hears_knock() || self.is_far_below(&self.hero) {
+        if !self.hears_knock() || !self.feels_knock(&self.hero) {
             return None;
         }
         let is_called = knock.stage == Stage::Called && knock.said == day;

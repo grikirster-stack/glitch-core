@@ -527,6 +527,14 @@ impl GameWorld {
         hero.is_dead() || self.is_in_mine(Cell { x, y }, DEEP)
     }
 
+    /// Доходит ли до этого котика стук. Пока под колокольчиком не взяли подарок, он слышен и в шахте: стучат-то ещё глубже.
+    /// А дальше это вечерний звон, и в шахте тихо. В Godot тихо там было всегда: кто копал до рассвета, о стуке не
+    /// узнавал, и история у него начиналась на день позже.
+    pub(super) fn feels_knock(&self, hero: &Hero) -> bool {
+        let is_new = !self.bell_only && self.knock.stage < Stage::Done;
+        !self.is_far_below(hero) || is_new && !hero.is_dead()
+    }
+
     /// Глубже ли эта клетка стольких под травой, и земля ли над ней. Широкая яма под небом — не шахта: котик срыл холм под
     /// двор и живёт там наверху. В Godot глубину мерили от травы, какой её застали в первый день.
     pub(super) fn is_in_mine(&self, Cell { x, y }: Cell, deep: i32) -> bool {
@@ -545,8 +553,8 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ВЕЧЕР И УТРО
 
-    /// Сумерки — звонит колокольчик, утро после ответа — под ним росток. Все в шахте, у игры никого или у
-    /// Радужного ядра ещё поют — стук подождёт: до рассвета постучат, как только услышат.
+    /// Сумерки — звонит колокольчик, утро после ответа — под ним росток. Никто не [слышит](Self::feels_knock), у игры
+    /// никого или у Радужного ядра ещё поют — стук подождёт: до рассвета постучат, как только услышат.
     pub(super) fn tend_knock(&mut self) {
         self.knock.wait -= STEP;
         if self.knock.wait <= 0.0 {
@@ -565,7 +573,7 @@ impl GameWorld {
         if self.sings_name() {
             return self.watch_named_evening();
         }
-        let is_heard = self.cats().any(|hero| !self.is_far_below(hero));
+        let is_heard = self.cats().any(|hero| self.feels_knock(hero));
         if !self.hears_knock() || !is_heard || self.is_abandoned() {
             return;
         }
@@ -595,7 +603,7 @@ impl GameWorld {
     /// Godot колокольчик зовёт всех одинаково.
     fn hears_bell(&self, hero: &Hero) -> bool {
         let is_near = hero.position.distance_to(yard::bell_center(self.land.camp)) <= HEARING;
-        self.bell_only || is_near && self.yard_stands()
+        self.bell_only || is_near && self.yard_stands() && !self.is_far_below(hero)
     }
 
     /// Сказать каждому котику своё: первые слова — тому, кто слышит колокольчик, вторые — остальным.
@@ -728,12 +736,14 @@ impl GameWorld {
     }
 
     /// Где светиться земле у этого котика. `old` — где она светится сейчас: туда он и вернётся, если отошёл
-    /// недалеко или спустился в шахту.
+    /// недалеко. А поднялся из шахты, не ответив, — в яму его обратно не зовут.
     fn spot_beside(&self, hero: &Hero, old: Option<Cell>) -> Option<Cell> {
         let at = hero.position;
-        let old = old.filter(|&spot| self.takes_knock(spot));
+        let is_left =
+            |spot| self.awaits_answer() && self.is_in_mine(spot, DEEP) && !self.is_far_below(hero);
+        let old = old.filter(|&spot| self.takes_knock(spot) && !is_left(spot));
         let is_beside = |Cell { x, y }: Cell| at.distance_to(center((x, y))) < HEARING;
-        let stays = !self.awaits_answer() || hero.indoors || self.is_far_below(hero);
+        let stays = !self.awaits_answer() || hero.indoors || !self.feels_knock(hero);
         if stays || old.is_some_and(is_beside) {
             return old;
         }
@@ -1083,7 +1093,7 @@ impl GameWorld {
             }
             let (lanterns, pool) = if let Some(below) = &below {
                 below.clone()
-            } else if is_bare || is_call && at.distance_to(bell) > HEARING {
+            } else if is_bare || is_call && !self.is_by_bell(self.cat(who), bell) {
                 let (x, y) = cell_of(at);
                 let (wide, tall) = AROUND;
                 let around = Area {
@@ -1103,6 +1113,12 @@ impl GameWorld {
             (witness.lanterns, witness.pool) = (lanterns, Some(pool));
         }
         self.knock.chime = Some(chime);
+    }
+
+    /// Рядом ли с колокольчиком этот котик. Из шахты под ним — нет: там стучат прямо под лапами.
+    fn is_by_bell(&self, hero: &Hero, bell: Vec2) -> bool {
+        let is_deep = !self.bell_only && !hero.is_dead() && self.is_far_below(hero);
+        hero.position.distance_to(bell) <= HEARING && !is_deep
     }
 
     /// Середины фонариков и гирлянд. Снятый фонарик не мигает.
@@ -1163,7 +1179,7 @@ impl GameWorld {
             let pool = pool
                 .filter_map(|witness| witness.pool)
                 .find(|&at| is_near(at));
-            let is_bell_near = is_near(bell);
+            let is_bell_near = world.is_by_bell(&world.hero, bell);
             if let Some(Caller::Paw(at)) = hit.rings.then_some(caller) {
                 if is_near(at) {
                     world.overhear(at, Sound::KnockDeep, PAT.0, PAT.1);
