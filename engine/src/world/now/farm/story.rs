@@ -5,7 +5,7 @@
 
 mod album;
 mod choir;
-mod emblem;
+pub(in crate::world::now) mod emblem;
 mod heading;
 mod page;
 mod star;
@@ -18,7 +18,7 @@ pub use page::StoryAct;
 use super::{
     super::{
         light::{Miss, BEHIND},
-        Card,
+        Card, Picto,
     },
     apart, middle, Step, STORY_TIMES,
 };
@@ -232,19 +232,12 @@ impl GameWorld {
         if self.clock.until_night() > 80. || self.echo.song.gift != 0 || !self.can_visit_meeting() {
             return None;
         }
-        let (at, text) = self.lens_at_hand()?;
+        let (at, text, picto) = self.lens_at_hand()?;
         let song = &self.echo.song;
         let name = crate::echo::song::title(&song.tune(song.color));
-        Some(
-            step(
-                text,
-                Item::LENS,
-                Some(at),
-                130,
-                format!("Коснись огоньков и лети к роще «{name}»"),
-            )
-            .titled(MEETING),
-        )
+        let detail = format!("Коснись огоньков и лети к роще «{name}»");
+        let step = step(text, Item::LENS, Some(at), 130, detail).drawn(picto);
+        Some(step.titled(MEETING))
     }
 
     /// Дачи в новом мире стоят, а вечера там ещё не было.
@@ -271,8 +264,9 @@ impl GameWorld {
         if !is_news || !can_go || self.is_loaded() {
             return None;
         }
-        let (at, text) = self.lens_at_hand()?;
-        let step = |done, detail: String| step(text, Item::LENS, Some(at), done, detail);
+        let (at, text, picto) = self.lens_at_hand()?;
+        let step =
+            |done, detail: String| step(text, Item::LENS, Some(at), done, detail).drawn(picto);
         let Some(name) = friend.filter(|_| song.visited) else {
             if has_evening {
                 return Some(step(150, LULLABY.into()).titled(NEW_WORLD));
@@ -374,26 +368,30 @@ impl GameWorld {
 
     /// Ответить на стук. Где колокольчика нет, отвечают вечером, пока светится земля: днём звать некуда.
     fn answer_step(&self) -> Option<Step> {
-        let (at, detail) = self.answer_place()?;
-        Some(step("Ответь на стук", Item::GARLAND, at, 0, detail))
+        let (at, detail, picto) = self.answer_place()?;
+        Some(step("Ответь на стук", Item::GARLAND, at, 0, detail).drawn(picto))
     }
 
     /// Где отвечают на стук и как: у колокольчика, а вдали от двора — лапой.
-    fn answer_place(&self) -> Option<(Option<Vec2>, &'static str)> {
+    fn answer_place(&self) -> Option<(Option<Vec2>, &'static str, Picto)> {
         let bell = yard::bell_center(self.land.camp);
-        Some(match self.knock_spot() {
+        let (at, detail) = match self.knock_spot() {
             Some(spot) => (Some(middle(spot)), "Постучи лапой там, где светится земля"),
-            None if self.yard_stands() => (Some(bell), "Позвони в колокольчик под Большим деревом"),
+            None if self.yard_stands() => {
+                let detail = "Позвони в колокольчик под Большим деревом";
+                return Some((Some(bell), detail, Picto::Bell));
+            }
             None if self.is_awake_below() => {
                 (None, "Выйди на ровное место: рядом засветится земля")
             }
             None => return None,
-        })
+        };
+        Some((at, detail, Picto::Knock))
     }
 
     /// В первый вечер нового мира котёнок пообещал отозваться, и вот дома стемнело. Стучат ему там же, где отвечали сами.
     fn promise_step(&self) -> Option<Step> {
-        let (at, place) = self.answer_place()?;
+        let (at, place, picto) = self.answer_place()?;
         let detail = if self.knock_spot().is_some() {
             "Он обещал отозваться. Постучи лапой там, где светится земля"
         } else if at.is_some() {
@@ -402,7 +400,7 @@ impl GameWorld {
             place
         };
         let step = step("Постучи котёнку", Item::GARLAND, at, 0, detail);
-        Some(step.titled(NEW_WORLD))
+        Some(step.drawn(picto).titled(NEW_WORLD))
     }
 
     fn diary_step(&self) -> Option<Step> {
@@ -410,7 +408,8 @@ impl GameWorld {
         let is_today = self.knock.stage == Stage::Answered;
         let detail = "Там дневник Первой семёрки: они тоже слышали этот стук";
         let done = if is_today { 90 } else { 110 };
-        Some(step("Прочитай терминал", Item::GARLAND, at, done, detail))
+        let step = step("Прочитай терминал", Item::GARLAND, at, done, detail);
+        Some(step.drawn(Picto::Terminal))
     }
 
     /// Письмо сложено, а Кир его ещё не видел: у антенны ждёт доска улик. Каждый снимок — новый шаг. Пока радисты
@@ -441,7 +440,8 @@ impl GameWorld {
         }
         let home = Some(self.villagers[ELDER].home);
         let detail = "Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук";
-        Some(step("Спроси, кто стучит", Item::GARLAND, home, 100, detail))
+        let step = step("Спроси, кто стучит", Item::GARLAND, home, 100, detail);
+        Some(step.drawn(Picto::Friend))
     }
 
     /// Подарок под колокольчиком или там, где отвечали, а взял — росток: пока в мире не раскрылся первый

@@ -3,7 +3,7 @@
 //! сам, — о том карточка молчит и ведёт, как в любом мире. Как задание считают — в `world/daily.rs`. Карточка версии на
 //! Godot о нём не говорит вовсе.
 
-use super::{make::trunk, middle, Card};
+use super::{make::trunk, middle, Card, Picto};
 use crate::{
     body::TILE,
     catalog::Item,
@@ -94,7 +94,7 @@ impl GameWorld {
     fn night_plan(&mut self, how: &str) -> Option<Card> {
         let now = self.clock.seconds;
         let since = *self.focus.daily.told.get_or_insert(now);
-        let card = Card::new("Дождись ночи", Item::LAMP, None);
+        let card = Card::new("Дождись ночи", Item::LAMP, None).drawn(Picto::Moon);
         (now - since < PLAN).then(|| card.told(how))
     }
 
@@ -197,7 +197,8 @@ impl GameWorld {
             }
             Trouble::Waits => {
                 let at = Some(kitten.body.position);
-                Some(Card::new("Забери котёнка", Item::ROOF, at).told("Он ждёт там, где слез"))
+                let card = Card::new("Забери котёнка", Item::ROOF, at).drawn(Picto::Friend);
+                Some(card.told("Он ждёт там, где слез"))
             }
             Trouble::Rides(uid) if uid == self.uid => {
                 let card = Card::new("Отнеси котёнка домой", Item::DOOR, self.kitten_home());
@@ -257,6 +258,7 @@ impl GameWorld {
         let door = || self.house_of(Kind::Stars).map(Lot::door);
         let at = inside.or_else(door)?;
         let card = Card::new("Загляни в телескоп Звёздочки", Item::LENS, Some(at));
+        let card = card.drawn(Picto::Telescope);
         Some(card.told("Он в домике с куполом"))
     }
 
@@ -268,6 +270,7 @@ impl GameWorld {
                 .told("Он сердится: дай ему вишню или яблоко")
         } else {
             Card::new("Погладь Большого Мура", Item::CAT_BED, at)
+                .drawn(Picto::Friend)
                 .told("Он гуляет за Мурградом и не кусается")
         })
     }

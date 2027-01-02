@@ -39,7 +39,7 @@ use mur_glitch_core::{
     math::Vec2,
     telescope,
     terrain::{Biome, Lands},
-    world::{work::Deal, GameWorld, Heading},
+    world::{work::Deal, GameWorld, Heading, Picto, Token},
 };
 use pictures::Drawn;
 use scraps::Pinned;
@@ -66,6 +66,8 @@ const CARD: &str = "Открытка";
 const RELIVE: &str = "Войти в письмо";
 const FROM_MENU: &str = "В это письмо можно войти из главного меню: «Главы», а там «Письма».";
 const GAP: i32 = 6;
+/// От картинки дела до его слов.
+const TOKEN: i32 = 6;
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 /// Абзац целиком в одной строке: так страницу читают вслух.
@@ -338,6 +340,8 @@ struct Line {
     part: Option<Part>,
     /// Перед словами — картинка части истории.
     emblem: Option<Heading>,
+    /// Слева от этой строки и следующей — картинка дела.
+    token: Option<Token>,
     /// Отсюда вниз стоят картинки, им отданы и пустые строки под этой.
     is_drawn: bool,
     /// Слева от этой строки и тех, что под ней, стоит котик семёрки с этой ролью. И на сколько слова отступают.
@@ -706,8 +710,7 @@ impl Scene {
             };
             leaf.chapter(&title, act.heading);
             for todo in act.todos {
-                leaf.inset(&format!("→ {}", todo.text), STEP);
-                leaf.inset(&todo.detail, FACT);
+                self.lay_todo(leaf, todo.token, [&todo.text, &todo.detail]);
             }
             leaf.gap();
         }
@@ -717,6 +720,29 @@ impl Scene {
         for title in past {
             leaf.inset(&format!("✓ {title}"), DIM);
         }
+    }
+
+    /// Дело истории: слева его картинка, справа — что сделать и как. Вслух картинки нет.
+    fn lay_todo(&self, leaf: &mut Leaf, token: Token, [text, detail]: [&str; 2]) {
+        if leaf.letters == WHOLE {
+            leaf.say(text, STEP);
+            leaf.say(detail, FACT);
+            return;
+        }
+        let big = self.shelves().big;
+        let inset = Picto::CELLS * big + TOKEN;
+        let letters = leaf.letters - (inset as usize).div_ceil(6 * big as usize);
+        let first = leaf.lines.len();
+        for (words, ink) in [(text, STEP), (detail, FACT)] {
+            let rows = wrap(&leaf.shown(words), letters).into_iter();
+            leaf.lines.extend(rows.map(|words| Line {
+                words,
+                ink,
+                inset,
+                ..Line::default()
+            }));
+        }
+        leaf.lines[first].token = Some(token);
     }
 
     /// Подпись автора: кличка, фамилия и роль на языке игрока.
@@ -1294,8 +1320,11 @@ impl Scene {
                 left += side + 4;
             }
             canvas.label(left, top, plan.big, &line.words, line.ink);
-            // Ряд вещей выше строки: он виден, пока видна и пустая под ним.
+            // Ряд вещей и картинка дела выше строки: их видно, пока видна и следующая.
             if row + 1 < shown as i32 {
+                if let Some(token) = line.token {
+                    self.draw_token(canvas, token, (x, top), plan.big);
+                }
                 self.draw_things(canvas, (x, top), &line.things);
                 if let Some(lands) = line.birds {
                     self.draw_find_birds(canvas, (x, top), lands);
