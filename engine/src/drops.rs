@@ -486,7 +486,7 @@ impl Drop {
     }
 
     /// Он её выбросил, и в лапы ему она пока не идёт.
-    fn shuns(&self, uid: i64) -> bool {
+    pub(crate) fn shuns(&self, uid: i64) -> bool {
         self.thrown && (self.thrower == ANYONE || self.thrower == uid)
     }
 

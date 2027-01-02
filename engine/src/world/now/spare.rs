@@ -19,8 +19,15 @@ const PLAIN: [(Item, u32); 6] = [
     (Item::MUSH_CAP, 0),
 ];
 pub(super) const CRAMMED: &str = "Освободи место в рюкзаке";
-/// Свой сундук не дальше стольких клеток — лишнее несут туда, а не бросают.
+pub(super) const UNLOADS: &str = "Рюкзак полон: сложи лишнее в сундук · кнопка «Сложить всё»";
+/// Свой сундук не дальше стольких клеток — лишнее несут туда, а не бросают. А понёс — не дальше вдвое большего: дорога к
+/// сундуку сперва бывает и прочь от него, и карточка на краю круга менялась с каждым шагом.
 const UNLOAD: i32 = 32;
+
+/// Такой породы под лапами сколько угодно.
+pub(super) fn is_plain(item: Item) -> bool {
+    PLAIN.iter().any(|(plain, _)| *plain == item)
+}
 
 impl GameWorld {
     /// Стопка, которую не жаль: её порода останется в рюкзаке, и хватит её на груз и поручения. Из таких — самая маленькая.
@@ -63,15 +70,20 @@ impl GameWorld {
             return None;
         }
         let here = self.here();
+        let reach = if self.focus.unloads {
+            2 * UNLOAD
+        } else {
+            UNLOAD
+        };
         let chests = self.buildings.iter().enumerate().filter(|&(i, building)| {
             let chest = self
                 .calls_to(i)
-                .filter(|_| apart(building.cell, here) <= UNLOAD);
+                .filter(|_| apart(building.cell, here) <= reach);
             chest.is_some_and(|chest| chest.slots.iter().any(Stack::is_empty))
         });
         let (_, chest) = chests.min_by_key(|(_, building)| apart(building.cell, here))?;
         let card = Card::new(CRAMMED, item, Some(middle(chest.cell)));
-        Some(card.told("Рюкзак полон: сложи лишнее в сундук · кнопка «Сложить всё»"))
+        Some(card.told(UNLOADS))
     }
 
     /// Нажатие на карточку «Освободи место» бросит лишнее само. А рядом сундук — зовёт к нему.

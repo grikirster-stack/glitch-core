@@ -488,6 +488,10 @@ impl Newbie {
         } else if begins(&["Поднимись к вулкану"]) {
             self.stand(cell);
             self.live(2.);
+        } else if begins(&["Подойди и поздоровайся"]) {
+            // Хозяева домика у лагеря заговорят сами.
+            self.come(cell, 1);
+            self.live(1.);
         } else if begins(&["Защищай ", "Котолёт заправляется", "Печка печёт"])
         {
             self.live(5.);

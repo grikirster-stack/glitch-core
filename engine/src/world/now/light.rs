@@ -9,7 +9,7 @@ use super::{
 use crate::{
     beams::{Break, BLUE, GREEN, RED, STEPS, WHITE},
     catalog::{
-        balance::{BEAM_LEN, BEAM_LEN_WHITE},
+        balance::{BEAM_LEN, BEAM_LEN_WHITE, SPORE_BED_TRAY},
         Item, Machine as Kind, Tile,
     },
     math::Vec2,
@@ -29,6 +29,8 @@ const CHEST: i32 = 40;
 const MINE: i32 = 12;
 /// С этой дуги начинаются смеси: их зажигают двумя горелками сразу.
 const MIXED: usize = 3;
+/// Грядка не дальше стольких клеток от котика — рядом.
+const BESIDE: i32 = 16;
 
 /// Как дуга зовётся, какую зажечь и чем.
 const NAMES: [[&str; 3]; ARCS.len()] = [
@@ -447,13 +449,37 @@ impl GameWorld {
             && self.near_collector(bed).is_none()
     }
 
+    /// Грядка растит волокно сама: под лучом или до утра. Котик далеко — его не зовут, пока лоток не полон, а рядом ему есть что
+    /// забрать уже с первым волокном.
+    pub(super) fn is_bed_growing(&self) -> bool {
+        let Some(i) = self.near_bed().filter(|_| !self.bell_only) else {
+            return false;
+        };
+        let is_near = apart(self.here(), self.buildings[i].cell) <= BESIDE;
+        let wanted = if is_near { 1 } else { SPORE_BED_TRAY };
+        let grows = self.bed(i).is_some_and(|bed| bed.tray < wanted);
+        let waits = self.clock.is_night() && self.near_collector(i).is_some();
+        let is_lit = self.bed(i).is_some_and(|bed| bed.lit);
+        grows && (is_lit || waits) && !self.buildings[i].broken
+    }
+
     /// Волокно растёт только на грядке под белым лучом. Она или коллектор для неё уже в рюкзаке — рамка показывает,
     /// куда их поставить. В Godot карточка на этом замолкала: «Споровая грядка: под белым лучом растит волокно».
     pub(super) fn light_card(&self, item: Item) -> Option<Card> {
         if item != Item::SPORE_FIBER || self.bell_only {
             return None;
         }
-        let (text, part, site) = match self.near_bed() {
+        let bed = self.near_bed();
+        let collector = bed.and_then(|bed| self.near_collector(bed));
+        // Помятое тенями сперва чинят, и чем — видно на карточке. Раньше об этом говорила только строка под ней.
+        for (place, text) in [(bed, "Почини грядку"), (collector, "Почини коллектор")]
+        {
+            let broken = place.filter(|&place| self.buildings[place].broken);
+            if let Some(place) = broken {
+                return self.patch_card(place, text);
+            }
+        }
+        let (text, part, site) = match bed {
             None => {
                 let home = self.raid_home();
                 let wall = self.wall_site(home).unwrap_or(home);
@@ -553,7 +579,12 @@ impl GameWorld {
             return (format!("Забери волокно: {key} у грядки"), at);
         }
         if bed.lit && !building.broken {
-            return ("Грядка растёт под белым лучом".into(), at);
+            let words = if self.bell_only {
+                "Грядка растёт под белым лучом"
+            } else {
+                "Грядка растёт под белым лучом · Подожди рядом"
+            };
+            return (words.into(), at);
         }
         let todo = self.lead_beam(i);
         if todo.is_none() && !building.broken {

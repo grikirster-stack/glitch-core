@@ -16,6 +16,7 @@ mod errand;
 mod farm;
 mod guide;
 mod light;
+mod lodgers;
 mod mail;
 mod make;
 mod named;
@@ -34,7 +35,7 @@ pub use token::{Picto, Token};
 
 use super::{knock::Mishap, mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{
-    body::{cell_of, center},
+    body::{cell_of, center, TILE},
     catalog::{Item, Machine as Kind},
     drops::MAGNET,
     inventory::Stack,
@@ -58,10 +59,12 @@ const SACK: f64 = 300.0;
 const FAR: f64 = 60.0 * 16.0;
 /// Котик с полным рюкзаком подошёл к мешку так близко, а взять его не может.
 const NEAR: f64 = 3.0 * 16.0;
-/// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек. А за чем уже послала — не дальше
-/// вдвое большего: обходя стену, котик отходит от вещи, и карточка его не дёргает.
-const GROUND: f64 = 24.0 * 16.0;
-const HELD: f64 = 2.0 * GROUND;
+/// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек, а камень и глину, которых вокруг и так
+/// полно, — только рядом: за одним камнем на дно шахты не ходят. За чем уже послала, то видит вдвое дальше: обходя стену,
+/// котик отходит от вещи, и карточка его не дёргает.
+const GROUND: f64 = 24.0 * TILE;
+const CLOSE: f64 = 8.0 * TILE;
+const HELD: f64 = 2.0;
 const LIFT: &str = "Подбери вещь с земли";
 /// Под землёй к месту не дальше стольких клеток роют прямо, а не идут в обход.
 const DUG: i32 = 24;
@@ -203,6 +206,8 @@ pub(super) struct Focus {
     crammed: bool,
     /// За какой вещью на земле карточка послала его в прошлый раз.
     lost: Option<Item>,
+    /// Послала разгрузиться в сундук: пока идёт, с полдороги не зовут назад.
+    unloads: bool,
     cargo: store::Memory,
     daily: daily::Memory,
     farm: farm::Memory,
@@ -239,6 +244,7 @@ impl GameWorld {
             None => match self
                 .daily_step()
                 .or_else(|| self.mail_card())
+                .or_else(|| self.lodgers_card())
                 .or_else(|| self.named_card())
                 .or_else(|| self.voyage_card())
             {
@@ -253,6 +259,7 @@ impl GameWorld {
         self.focus.lost = [LIFT, CRAMMED]
             .contains(&card.text.as_str())
             .then_some(card.icon);
+        self.focus.unloads = card.detail.ends_with(spare::UNLOADS);
         Some(self.short(self.show_soil(card)))
     }
 
@@ -485,19 +492,32 @@ impl GameWorld {
 
     /// То же, но рядом с этим местом, а не с котиком.
     fn lost_by(&self, place: Vec2, items: &[Item]) -> Option<Card> {
+        self.lost_beyond(place, items, 0.0)
+    }
+
+    /// И не ближе стольких точек.
+    fn lost_beyond(&self, place: Vec2, items: &[Item], beyond: f64) -> Option<Card> {
         let mut best = None;
         let mut least = f64::INFINITY;
         let drops = self.drops.list.iter();
         let drops = drops.filter(|drop| items.contains(&drop.stack.item) && !self.is_kept(drop));
+        // Что котик сам выбросил, в лапы не пойдёт, пока он не отойдёт: звать за этим рано.
+        let drops = drops.filter(|drop| self.bell_only || !drop.shuns(self.uid));
         let held = self.focus.lost.filter(|_| !self.bell_only);
         for drop in drops {
-            let away = place.distance_squared_to(drop.position);
-            let reach = match held {
-                Some(item) if item == drop.stack.item => HELD,
-                _ => GROUND,
+            let (item, away) = (drop.stack.item, place.distance_to(drop.position));
+            let reach = if self.bell_only || !spare::is_plain(item) {
+                GROUND
+            } else {
+                CLOSE
             };
-            if away <= (reach * reach).min(least) {
-                (best, least) = (Some((drop.position, drop.stack.item)), away);
+            let reach = if held == Some(item) {
+                HELD * reach
+            } else {
+                reach
+            };
+            if away >= beyond && away <= reach.min(least) {
+                (best, least) = (Some((drop.position, item)), away);
             }
         }
         let (text, detail) = if !self.bag.is_full() {
@@ -525,12 +545,13 @@ impl GameWorld {
         if self.bag.is_full() {
             return card;
         }
-        let near = MAGNET * self.traits.magnet + MISSED;
-        let lost = self.lost(card.icon).filter(|lost| {
-            let away = lost.at.map(|at| at.distance_to(self.hero.position));
-            away.is_some_and(|away| away > near)
-        });
-        match lost {
+        // Послала за вещью — ведёт, пока та не полетит в лапы. Раньше котик топтался у самого края круга: шаг вперёд — и дело
+        // сменилось, шаг назад — вернулось.
+        let is_led = self.focus.lost == Some(card.icon);
+        let edge = if is_led { -TILE } else { MISSED };
+        let near = MAGNET * self.traits.magnet + edge;
+        // Что выпало под самыми лапами, магнит притянет сам, и дальней вещи оно не заслоняет.
+        match self.lost_beyond(self.hero.position, &[card.icon], near) {
             Some(lost) => card.after(lost),
             None => card,
         }

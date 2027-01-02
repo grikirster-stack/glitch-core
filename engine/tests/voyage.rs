@@ -615,6 +615,24 @@ fn a_burner_beside_the_hatch_answers_when_pointed_at() {
     assert_eq!(deed(&world, burner), Some(Deed::Enter), "так в Godot");
 }
 
+/// Котик погиб у самой дверцы, и могилка встала в проёме. Показали на дверцу — войти. Раньше E доставалась надписи, и новичок по
+/// пять минут не мог сесть в готовый котолёт.
+#[test]
+fn a_grave_in_the_hatch_does_not_keep_the_cat_out() {
+    let mut world = ready_rocket();
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    world.bury();
+    assert_eq!(world.graves[0].cell, hatch);
+    let deed = |world: &GameWorld| world.target(hatch).map(|target| target.deed);
+    assert_eq!(deed(&world), Some(Deed::Enter));
+    world.bell_only = true;
+    assert_eq!(
+        deed(&world),
+        Some(Deed::Enter),
+        "в Godot дверца главнее всего"
+    );
+}
+
 #[test]
 fn old_land_waits_and_everything_on_the_cat_flies() {
     let mut world = ready_rocket();

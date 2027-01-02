@@ -404,7 +404,8 @@ impl GameWorld {
             let is_quiet = !self.knock.is_ringing() && self.lodge.spoon.is_quiet();
             self.lodge.rest = (self.lodge.rest - STEP).max(0.0);
             let owes = self.owes_hint() || self.lodge.bag.owes_stamp() || self.owes_far();
-            let is_time = self.lodge.day != self.clock.day || owes;
+            // Убежал, не дослушав, кто они такие, — здороваются заново в тот же день: карточка зовёт к ним снова.
+            let is_time = self.lodge.day != self.clock.day || owes || !self.lodge.has_met;
             if gap < MEETS && is_quiet && self.lodge.rest == 0.0 && is_time {
                 self.start_lodge_skit(site, who, false);
             }

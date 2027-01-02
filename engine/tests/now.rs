@@ -22,11 +22,23 @@ const PLAYER: Player = Player {
 const FLOOR: i32 = 40;
 const HOME: i32 = 100;
 
-/// Новая игра: котик у лагеря с вещами и чертежами новичка.
+/// Новая игра: котик у лагеря с вещами и чертежами новичка. С хозяевами домика, который ждёт у лагеря в других краях, он уже
+/// познакомился: до того карточка зовёт к ним.
 fn camp(biome: Biome) -> GameWorld {
     let mut world = GameWorld::new(4242, biome, PLAYER);
     world.give_kit();
     live(&mut world, 0.5);
+    if let Some(site) = world.lodge.site {
+        let camp = world.hero.position;
+        world.hero.teleport(site.hearth());
+        live(&mut world, 0.5);
+        while world.lodge.line().is_some() {
+            live(&mut world, 0.5);
+        }
+        assert!(world.lodge.has_met());
+        world.hero.teleport(camp);
+        live(&mut world, 0.5);
+    }
     world
 }
 
@@ -280,6 +292,75 @@ fn a_thing_on_the_ground_is_not_forgotten_halfway() {
     }
 }
 
+/// Вещь лежит у самого края магнита. Раньше карточка передумывала с каждым шагом, и котик топтался на месте.
+#[test]
+fn a_thing_at_the_edge_of_the_magnet_is_led_to_the_end() {
+    let mut world = yard();
+    let lies = floor(HOME - 10);
+    world
+        .drops
+        .restore(Drop::new(Stack::new(Item::LOG, 3), lies));
+    let (gather, lift) = ("Собери груз · Бревно 0/30", "Подбери вещь с земли 0/30");
+    for (away, asks) in [
+        (72., gather),
+        (80., lift),
+        (72., lift),
+        (60., lift),
+        (50., gather),
+        (72., gather),
+    ] {
+        world.hero.position = Vec2::new(lies.x() - away, f64::from(FLOOR * 16 - 11));
+        assert_eq!(told(&mut world), asks, "{away} точек");
+    }
+}
+
+/// Пока он копает, новое падает под лапы, и магнит притянет его сам: за бревном, что лежит дальше, карточка ведёт по-прежнему.
+/// А за одним камнем на дно шахты не посылает: камня вокруг полно.
+#[test]
+fn what_falls_under_the_paws_does_not_hide_the_rest() {
+    let mut world = yard();
+    let lies = floor(HOME - 8);
+    for at in [lies, floor(HOME - 19)] {
+        world.drops.restore(Drop::new(Stack::new(Item::LOG, 1), at));
+    }
+    let lost = card(&mut world);
+    assert_eq!(
+        (lost.text.as_str(), lost.at),
+        ("Подбери вещь с земли", Some(lies))
+    );
+
+    world.drops.list.clear();
+    give(&mut world, Item::STONE, 5);
+    let stone = Drop::new(Stack::new(Item::STONE, 1), lies);
+    world.drops.restore(stone);
+    let (gather, lift) = ("Собери груз · Камень 5/80", "Подбери вещь с земли 5/80");
+    for (away, asks) in [
+        (12, gather),
+        (7, lift),
+        (12, lift),
+        (17, gather),
+        (12, gather),
+    ] {
+        stand(&mut world, HOME - 8 - away);
+        assert_eq!(told(&mut world), asks, "{away} клеток");
+    }
+}
+
+/// Выбросил лишнее, а оно и понадобилось. Пока котик рядом, в лапы оно не пойдёт, и карточка за ним не зовёт: раньше она
+/// приводила к нему, а поднять его было нельзя.
+#[test]
+fn what_the_cat_has_just_thrown_away_is_not_asked_for() {
+    let mut world = yard();
+    give(&mut world, Item::LOG, 5);
+    world.fulfil(Command::ThrowFrom(Slot::Bag(0), 5));
+    live(&mut world, 1.);
+    assert_eq!(world.bag.count_of(Item::LOG), 0);
+    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+    stand(&mut world, HOME - 35);
+    live(&mut world, 0.5);
+    assert_eq!(told(&mut world), "Подбери вещь с земли 0/30");
+}
+
 /// Понёс груз — несёт до доски: у края склада карточка не передумывает с каждым прыжком. И полный рюкзак остаётся полным,
 /// хотя земля из него ушла на ступеньки.
 #[test]
@@ -290,8 +371,8 @@ fn a_load_is_carried_all_the_way() {
     for (away, asks) in [
         (12, gather),
         (8, carry),
-        (12, carry),
-        (17, gather),
+        (20, carry),
+        (25, gather),
         (12, gather),
     ] {
         stand(&mut world, HOME + away);
@@ -376,6 +457,62 @@ fn ore_in_the_same_trouble_is_left_alone() {
     assert_eq!(leads(&mut world), Some(center(near)));
 }
 
+/// Волокно растёт на грядке само. Пока забирать нечего, карточка ведёт за другим грузом, а издали — пока лоток не полон.
+/// Раньше новичок стоял у грядки по пять минут.
+#[test]
+fn a_growing_bed_is_not_watched() {
+    let asks = |away: i32, tray: i32, others: bool| {
+        let mut world = yard();
+        world.voyage.cargo.truncate(1 + usize::from(others));
+        let items = [Item::SPORE_FIBER, Item::LOG];
+        for (line, item) in world.voyage.cargo.iter_mut().zip(items) {
+            (line.item, line.need, line.have) = (item, 24, 0);
+        }
+        let bed = build(&mut world, Machine::SporeBed, HOME + 10);
+        stand(&mut world, HOME + 10 - away);
+        let Work::SporeBed(grows) = &mut world.buildings[bed].work else {
+            panic!("это грядка");
+        };
+        (grows.lit, grows.tray) = (true, tray);
+        let card = card(&mut world);
+        (card.icon, card.detail)
+    };
+    for (away, tray) in [(2, 0), (30, 0), (30, 3)] {
+        assert_eq!(asks(away, tray, true).0, Item::LOG, "{away} {tray}");
+    }
+    for (away, tray) in [(2, 1), (30, 4)] {
+        let (item, detail) = asks(away, tray, true);
+        assert_eq!(item, Item::SPORE_FIBER, "{away} {tray}");
+        assert!(detail.starts_with("Забери волокно"), "{detail}");
+    }
+    let (item, detail) = asks(2, 0, false);
+    assert_eq!(item, Item::SPORE_FIBER, "кроме волокна ничего не нужно");
+    assert!(detail.contains("Подожди рядом"), "{detail}");
+}
+
+/// Грядку помяли тени: сперва её чинят, и камень сам ложится в лапу. Раньше карточка просила волокна, а чинить — только
+/// строкой ниже. Нет ни камня, ни хлама — за камнем.
+#[test]
+fn a_bed_the_shadows_broke_is_mended_first() {
+    let mut world = yard();
+    let line = &mut world.voyage.cargo[0];
+    (line.item, line.need, line.have) = (Item::SPORE_FIBER, 24, 0);
+    world.voyage.cargo.truncate(1);
+    let bed = build(&mut world, Machine::SporeBed, HOME + 10);
+    world.buildings[bed].broken = true;
+    assert_eq!(told(&mut world), "Накопай камня 0/24");
+    give(&mut world, Item::STONE, 3);
+    let mend = card(&mut world);
+    assert_eq!(
+        (mend.text.as_str(), mend.at, mend.paw),
+        ("Почини грядку", Some(floor(HOME + 10)), Some(Item::STONE))
+    );
+    assert_eq!(
+        mend.detail,
+        "Споровая грядка · Возьми в лапу камень или хлам"
+    );
+}
+
 /// Сундук у доски занят до последней ячейки: сложить лишнее некуда.
 fn cram(world: &mut GameWorld) {
     for building in &mut world.buildings {
@@ -415,9 +552,19 @@ fn a_full_bag_is_unloaded_into_the_chest() {
         ("Освободи место в рюкзаке", how)
     );
     assert_eq!(free.at, Some(floor(HOME + 1)));
-    // Далеко до сундука — собирают дальше, а место освободят, когда будет что поднять.
-    stand(&mut world, HOME - 60);
-    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+    // Далеко до сундука — собирают дальше, а место освободят, когда будет что поднять. А понёс — с края круга не отзывают:
+    // дорога к сундуку сперва бывает и прочь от него, и карточка менялась с каждым шагом.
+    let (gather, unload) = ("Собери груз · Бревно", "Освободи место в рюкзаке");
+    for (away, asks) in [
+        (68, gather),
+        (34, gather),
+        (30, unload),
+        (34, unload),
+        (68, gather),
+    ] {
+        stand(&mut world, HOME + 1 - away);
+        assert_eq!(card(&mut world).text, asks, "{away} клеток");
+    }
     stand(&mut world, HOME);
     let chest = Cell {
         x: HOME + 1,

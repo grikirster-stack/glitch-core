@@ -212,6 +212,52 @@ fn a_lodge_stands_by_the_camp_of_every_land() {
     }
 }
 
+/// Прилетел — и карточка ведёт к хозяевам домика, а не сразу в лес. Познакомились — дальше своё дело. Ушёл далеко — не зовёт.
+#[test]
+fn in_a_new_land_the_card_says_hello_first() {
+    for land in lands() {
+        let mut visit = Visit::to_land(31337, land);
+        let (pair, hearth) = (visit.pair(), visit.site().hearth());
+        let card = visit.world.now(false).unwrap();
+        assert_eq!(card.text, "Подойди и поздоровайся", "{land:?}");
+        assert_eq!((card.title.as_str(), card.at), (pair.both, Some(hearth)));
+        visit.world.hero.teleport(hearth.offset(-70. * 16., -40.));
+        assert_ne!(visit.world.now(false).unwrap().text, card.text, "{land:?}");
+
+        visit.come();
+        visit.live(1.);
+        let listens = visit.world.now(false).unwrap();
+        assert_eq!(
+            (listens.text.as_str(), listens.at),
+            ("Послушай, что расскажут", None)
+        );
+        visit.meet();
+        assert_ne!(visit.world.now(false).unwrap().title, pair.both, "{land:?}");
+    }
+    let mut godot = GameWorld::new(31337, Biome::Snow, PLAYER);
+    godot.bell_only = true;
+    let mut visit = Visit::of(godot);
+    assert_ne!(
+        visit.world.now(false).unwrap().text,
+        "Подойди и поздоровайся"
+    );
+}
+
+/// Убежал, не дослушав, а карточка зовёт знакомиться. Вернулся в тот же день — хозяева здороваются заново.
+#[test]
+fn a_hello_cut_short_begins_again() {
+    let mut visit = Visit::to(31337);
+    visit.come();
+    visit.live(2.);
+    assert!(visit.world.lodge.line().is_some());
+    visit.go_away();
+    assert!(visit.world.lodge.line().is_none() && !visit.world.lodge.has_met());
+    let card = visit.world.now(false).unwrap();
+    assert_eq!(card.text, "Подойди и поздоровайся");
+    visit.meet();
+    assert!(visit.heard(Skit::Hello) && visit.world.lodge.has_met());
+}
+
 /// Мурград, в котором котолёт готов лететь в этот край, а котик уже нажал красную кнопку.
 fn take_off(seed: i64, land: Biome) -> GameWorld {
     let home = GameWorld::new(seed, Biome::Meadow, PLAYER);

@@ -404,9 +404,8 @@ impl Scene {
 
     /// Палец или правая кнопка в рамке карточки, а вещь, которую туда просят поставить, лежит в рюкзаке: котик берёт её в лапу.
     pub(super) fn fill_frame(&mut self, cell: Cell) -> bool {
-        let is_framed = self
-            .goal()
-            .is_some_and(|at| cell_of(at) == (cell.x, cell.y));
+        let goal = self.goal().filter(|_| self.indoors.is_none());
+        let is_framed = goal.is_some_and(|at| cell_of(at) == (cell.x, cell.y));
         let paw = self.now.card.as_ref().and_then(|card| card.paw);
         let Some(item) = paw.filter(|_| is_framed && self.world.can_place(cell)) else {
             return false;
@@ -458,7 +457,8 @@ impl Scene {
     /// встало бы где-нибудь по дороге к рамке.
     fn misses_frame(&mut self, at: Vec2) -> bool {
         let (x, y) = cell_of(at);
-        let is_framed = self.goal().is_some_and(|goal| cell_of(goal) == (x, y));
+        let goal = self.goal().filter(|_| self.indoors.is_none());
+        let is_framed = goal.is_some_and(|goal| cell_of(goal) == (x, y));
         let card = self.now.card.as_ref();
         let asks = is_framed && card.is_some_and(|card| card.paw.is_some());
         let why = self.world.why_not_here(Cell { x, y }).filter(|_| asks);

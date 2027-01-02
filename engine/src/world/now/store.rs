@@ -35,10 +35,10 @@ const STILL: f64 = 120.0;
 const OFFER: f64 = 60.0;
 const AGAIN: f64 = 240.0;
 
-/// Понёс груз — несёт до доски. Склад рядом, пока до него не дальше двух его радиусов: котик прыгал на краю, и карточка
-/// гоняла его то за камнем, то назад. А полный рюкзак остаётся полным, пока в нём не больше стольких пустых ячеек: по дороге
-/// наверх из него ставят ступеньки.
-const KEEPS: i32 = 2 * STORE;
+/// Понёс груз — несёт до доски. Склад рядом, пока до него не дальше трёх его радиусов: котик прыгал на краю или срывался в
+/// шахту под складом, и карточка гоняла его то за камнем, то назад. А полный рюкзак остаётся полным, пока в нём не больше
+/// стольких пустых ячеек: по дороге наверх из него ставят ступеньки.
+const KEEPS: i32 = 3 * STORE;
 const LOOSE: usize = 2;
 
 /// Почему котик несёт груз на склад.
@@ -593,6 +593,7 @@ impl GameWorld {
         };
         let board = self.voyage.board.unwrap_or(self.land.camp);
         let growing = self.growing_logs(board);
+        let is_bed_busy = self.is_bed_growing();
         let memory = &mut self.focus.cargo;
         if memory.sums.is_empty() {
             memory.moved = now;
@@ -608,8 +609,10 @@ impl GameWorld {
             if total >= need {
                 continue;
             }
-            // Посаженного у склада хватит, и ждать, пока оно вырастет, незачем.
-            if item == Item::LOG && total + growing >= need {
+            // Посаженного у склада хватит, волокно растёт само — и ждать, пока вырастет, незачем. Грядку в Godot стерегли: карточка
+            // звала к ней, пока не наберётся вся строка.
+            let is_planted = item == Item::LOG && total + growing >= need;
+            if is_planted || item == Item::SPORE_FIBER && is_bed_busy {
                 planted = Some(item);
             } else {
                 first = first.or(Some(item));

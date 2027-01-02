@@ -188,6 +188,8 @@ impl GameWorld {
                 building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some()) || is_far
             }
             Deed::Dismantle => is_far,
+            // Котик погиб у самой дверцы, и могилка встала в проёме: надпись прочтут и шагом дальше.
+            Deed::Grave if !self.bell_only => false,
             // Горелки для дуг стоят в двух шагах от котолёта: показали на горелку — ей и E. В Godot котик, который стоял
             // у дверцы, вместо этого садился в котолёт.
             _ => is_far || !self.bell_only && aim == target.cell,
@@ -354,6 +356,19 @@ impl GameWorld {
     pub(super) fn place_in_room(&self, kind: Fixture) -> Option<Vec2> {
         let room = self.room().filter(|_| !self.bell_only)?;
         room.find(|known| known == kind).map(|(_, place)| place)
+    }
+
+    /// Куда идти котику в гостях, если дело ждёт в этой точке: к вещи этой комнаты, к её хозяину, а на улицу — к двери.
+    pub fn goal_inside(&self, at: Vec2) -> Option<Vec2> {
+        let room = self.room()?;
+        let host = self.host().map(|npc| &self.villagers[npc]);
+        Some(if room.thing_at(at).is_some() {
+            at
+        } else if let Some(host) = host.filter(|host| host.home == at) {
+            host.body.at
+        } else {
+            room.threshold()
+        })
     }
 
     /// На что показали в комнате и достаёт ли туда лапа. Вещи стоят вплотную, и из двух под пальцем это та, чья

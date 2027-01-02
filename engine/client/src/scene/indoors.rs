@@ -462,9 +462,9 @@ pub(super) mod tests {
         assert!(notes.any(|note| note.original().starts_with("Ремни пристёгнуты!")));
     }
 
-    /// Рамка карточки стоит и в кабине — на самой вещи. А к тому, что осталось на улице, отсюда не ведут.
+    /// Рамка карточки стоит и в кабине — на самой вещи. А к тому, что осталось на улице, ведёт дверь.
     #[test]
-    fn inside_a_room_the_frame_stands_only_on_its_own_things() {
+    fn inside_a_room_the_frame_stands_on_its_things_or_on_the_door() {
         let mut scene = beside_the_hatch();
         let street = scene.world.hero.position.offset(40., 0.);
         let goal = |scene: &mut Scene, at: Vec2| {
@@ -486,7 +486,9 @@ pub(super) mod tests {
         assert_eq!(goal(&mut scene, button), Some(button));
         let face = button.offset(0., -Fixture::Button.up());
         assert_eq!(scene.framed(), Some(face), "обведена сама кнопка");
-        assert_eq!(goal(&mut scene, street), None);
+        let door = scene.world.room().unwrap().threshold();
+        assert_eq!(goal(&mut scene, street), Some(door));
+        assert_eq!(scene.framed(), Some(door));
     }
 
     #[test]

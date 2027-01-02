@@ -217,20 +217,25 @@ impl GameWorld {
         let near = ruins
             .iter()
             .min_by_key(|&&i| away(self.buildings[i].cell, home))?;
-        let Building { kind, cell, .. } = self.buildings[*near];
+        let card = self.patch_card(*near, "Почини после налёта")?;
+        Some(Step::new(card.titled("Налёт теней"), -(ruins.len() as i32)))
+    }
+
+    /// Починить эту постройку. Камень или хлам ляжет в лапу по нажатию на карточку.
+    pub(in crate::world::now) fn patch_card(&self, place: usize, text: &str) -> Option<Card> {
+        let Building { kind, cell, .. } = self.buildings[place];
         let item = kind.item()?;
         let name = self.catalog.item_name(item);
         let detail = format!("{name} · {MEND_WITH}");
-        let card = Card::new("Почини после налёта", item, Some(middle(cell))).told(detail);
+        let card = Card::new(text, item, Some(middle(cell))).told(detail);
         let mut patches = [Item::STONE, Item::SCRAP].into_iter();
         let patch = patches.find(|&patch| self.bag.count_of(patch) > 0);
         // Чинить нечем — сперва за камнем: в Godot карточка звала взять в лапу то, чего в рюкзаке нет.
-        let card = match patch {
-            _ if self.bell_only => card,
-            Some(_) => Card { paw: patch, ..card },
-            None => self.part_card(Item::STONE, 0, 1, &format!("{name} · {MENDS}"))?,
-        };
-        Some(Step::new(card.titled("Налёт теней"), -(ruins.len() as i32)))
+        match patch {
+            _ if self.bell_only => Some(card),
+            Some(_) => Some(Card { paw: patch, ..card }),
+            None => self.part_card(Item::STONE, 0, 1, &format!("{name} · {MENDS}")),
+        }
     }
 
     /// Рыбок в копилках хватает на первую звезду: карточка откроет доску на строке «Научить».

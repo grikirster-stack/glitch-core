@@ -206,8 +206,8 @@ impl Walk {
         self.said.append(&mut self.world.said);
         for memo in self.world.take_memos() {
             match memo {
-                // Радистов и жителей он слышит, если проходит мимо, а доску улик проверяет `finish`.
-                Memo::Story(StoryStep::Aerial | StoryStep::TownNews) => {}
+                // Радистов, жителей и хозяев домика он слышит, если проходит мимо, а доску улик проверяет `finish`.
+                Memo::Story(StoryStep::Aerial | StoryStep::TownNews | StoryStep::LodgeMet) => {}
                 Memo::Story(StoryStep::Clue | StoryStep::CaseSolved) => {}
                 Memo::Story(step) if !self.steps.contains(&step) => self.steps.push(step),
                 _ => {}
@@ -270,8 +270,25 @@ impl Walk {
 
     // ------------------------------------------------------------------ КАРТОЧКА
 
+    /// В новом краю карточка первым делом зовёт к хозяевам домика у лагеря. Познакомиться и дослушать, что расскажут.
+    fn greet(&mut self) {
+        let hosts = ["Подойди и поздоровайся", "Послушай, что расскажут"];
+        for _ in 0..200 {
+            let card = self.world.now(false);
+            let Some(card) = card.filter(|card| hosts.contains(&card.text.as_str())) else {
+                return;
+            };
+            if let Some(at) = card.at {
+                self.come(at);
+            }
+            self.live(0.5);
+        }
+        panic!("хозяева домика молчат");
+    }
+
     /// Что история просит сейчас. Карточка занята другим — котик ждёт минуту и смотрит снова.
     fn look(&mut self) -> Option<Card> {
+        self.greet();
         for _ in 0..3 {
             let card = self.world.now(false);
             let is_ours = |card: &&Card| {
