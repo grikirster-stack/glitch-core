@@ -14,7 +14,7 @@ const DIG: u32 = 6;
 const DEEP: u32 = 8;
 const PAIN: u32 = 60;
 /// Столько развилок смотрят, а дальше считают, что дороги нет.
-const FORKS: usize = 30_000;
+const FORKS: usize = 150_000;
 /// Полклетки воды — уже плывёт.
 const WET: u8 = 100;
 
@@ -125,7 +125,7 @@ impl<'a> Road<'a> {
     }
 
     /// Куда котик отсюда упадёт.
-    fn floor(&self, (x, y): Place) -> Option<Place> {
+    pub fn floor(&self, (x, y): Place) -> Option<Place> {
         let stands = |&cell: &Place| self.is_solid((x, cell.1 + 1)) || self.holds(cell);
         (y..y + 60).map(|y| (x, y)).find(stands)
     }
