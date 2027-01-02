@@ -69,16 +69,21 @@ def words_on_screen(adb):
 
 
 def agree(adb):
-    """Нажать главную кнопку в окне телефона: «Обновить» в установщике."""
+    """Нажать главную кнопку в окне телефона: «Обновить» в установщике. Окно ещё растёт вместе со своими словами, и нажатие
+    мимо кнопки его закрыло бы: ждём, пока кнопка дважды окажется на одном месте."""
     deadline = time.monotonic() + 40
+    last = None
     while True:
         adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
         page = adb("shell", "cat", "/sdcard/window.xml")
         button = re.search(r'<node [^>]*resource-id="android:id/button1"[^>]*>', page)
         if button:
-            left, top, right, bottom = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', button[0]).groups())
-            adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
-            return
+            place = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', button[0]).groups()
+            if place == last:
+                left, top, right, bottom = map(int, place)
+                adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+                return
+            last = place
         check(time.monotonic() < deadline, f"В окне телефона нет кнопки: {re.findall('text="([^"]+)"', page)}")
         time.sleep(1)
 
@@ -651,17 +656,21 @@ def test(adb):
     is_first = True
     while "InstallSuccess" not in (windows := " ".join(focus(adb))):
         check(time.monotonic() < deadline, f"Телефон не поставил новую версию. Фокус окна {windows}")
-        if "InstallFailed" in windows and is_first:
+        has_failed = "InstallFailed" in windows
+        # Впереди снова игра, а версия прежняя: установщик закрылся, ничего не поставив.
+        has_closed = PACKAGE + "/" in windows and not is_new()
+        if (has_failed or has_closed) and is_first:
             # Раз в сотню запусков установщик эмулятора отказывает, а с тем же файлом у него всё выходит со второго раза.
             # Записываем, что он сказал, и пробуем ещё раз, как сделал бы человек.
             is_first = False
-            print("Установщик отказал:", *words_on_screen(adb), flush=True)
+            print("Установщик отказал:" if has_failed else "Установщик закрылся:", *words_on_screen(adb), flush=True)
             print(adb("logcat", "-d", "-s", "PackageInstaller", "PackageInstallerSession", "PackageManager"), flush=True)
             # Бывает и так: окно пишет «не установлено», а новая версия уже стоит. Второй раз ставить нечего.
             if is_new():
                 break
-            offset = len(events())
-            check(numbers(start()).get("update") == 2, "После отказа установщика нет страницы «Новая версия»")
+            if has_failed:
+                offset = len(events())
+                check(numbers(start()).get("update") == 2, "После отказа установщика нет страницы «Новая версия»")
             press(400, y=329)
             leave_to("установщик")
             agree(adb)
