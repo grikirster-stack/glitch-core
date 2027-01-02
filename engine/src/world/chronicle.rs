@@ -154,6 +154,7 @@ impl Event {
                 star(what)?
             )),
             "guest" => format!("В гости прилетал друг со звезды «{}»", star(what)?),
+            "word" => by(&format!("В небе загорелось слово «{}»", star(what)?)),
             "tale" => format!(
                 "Тим и Кир сыграли сказку «{}»",
                 tale(what.parse().ok()?).title
@@ -175,8 +176,8 @@ fn grove(song: i64) -> Option<String> {
     is_song.then(|| grove_title(color, beats))
 }
 
-/// Имя звезды по его номеру.
-fn star(number: &str) -> Option<String> {
+/// Имя звезды по его номеру. Слово котика из тех же слогов, и номер у него такой же.
+pub(super) fn star(number: &str) -> Option<String> {
     Name::numbered(number.parse().ok()?).map(Name::title)
 }
 

@@ -547,6 +547,10 @@ impl Scene {
         // В гостях на сервере видна и своя роща, если у мира её нет.
         let own = self.shows_own_grove().then_some(&self.own_grove);
         self.sky.grow(&self.world, own, self.music.glow());
+        self.sky.sign(&self.world, |nick| {
+            let dots = text::dots(Default::default(), nick);
+            (dots.collect(), text::width(nick, 1) - 1)
+        });
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         let ambient = if self.indoors.is_some() {
