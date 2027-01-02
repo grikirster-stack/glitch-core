@@ -1,6 +1,7 @@
 //! Мир, у которого уже есть имя и хранитель (docs/adr/0039-answer-me.md, сорок девятый проход): вечером он поёт своё имя, сосед
 //! рассказывает, как отозвался, а на стук у таблички мир отвечает. Так встречают гостя миры на сервере. В Godot они молчат.
 use mur_glitch_core::{
+    afar::Name as Star,
     body::center,
     catalog::balance::{DUSK_START, NIGHT_END},
     echo::song::SYLLABLES,
@@ -159,6 +160,11 @@ impl Visit {
 
     /// В гости приходит друг и встаёт там же, где котик.
     fn invite(&mut self) -> usize {
+        self.invite_with(None)
+    }
+
+    /// Друг пришёл со словом, которое дома повторил хор.
+    fn invite_with(&mut self, word: Option<Star>) -> usize {
         let at = self.world.hero.position;
         let who = self.world.join(Guest {
             uid: FRIEND,
@@ -173,12 +179,39 @@ impl Visit {
             },
             look: None,
             sewn: Default::default(),
+            word,
         });
         self.world.pass_turn(who);
         self.world.hero.teleport(at);
         self.world.pass_turn(0);
         who
     }
+}
+
+/// Слово гостя горело над этим миром. Сосед спросит о нём, когда гость сядет рядом, и больше не переспросит.
+#[test]
+fn the_neighbour_asks_about_the_word_that_lit_the_sky() {
+    let asks = "«Лу-на-ра»! Так это твоё слово? Здесь все слышали!";
+    let asked = |visit: &Visit| visit.tale.iter().filter(|line| *line == asks).count();
+    let mut visit = Visit::to(MURGRAD);
+    visit.live(0.1);
+    visit.go(-2);
+    visit.invite_with(Star::new([0, 1, 3]));
+    visit.live(45.);
+    assert_eq!(asked(&visit), 0, "слово ещё не горело: {:?}", visit.tale);
+
+    visit.world.clock.time = DUSK_START + 0.005;
+    visit.live(25.);
+    assert!(visit
+        .said
+        .iter()
+        .any(|line| line == "В небе слово котика Пушок: «Лу-на-ра»!"));
+    // Вечером сосед первым делом зовёт постучать, а о слове спросит, когда освободится.
+    (visit.world.clock.day, visit.world.clock.time) = (visit.world.clock.day + 1, 0.3);
+    visit.live(20.);
+    assert_eq!(asked(&visit), 1, "{:?}", visit.tale);
+    visit.live(40.);
+    assert_eq!(asked(&visit), 1, "второй раз не спрашивает");
 }
 
 #[test]

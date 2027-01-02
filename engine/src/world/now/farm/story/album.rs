@@ -62,6 +62,8 @@ pub enum Moment {
     OwnTale(i64),
     /// Мир с соседом поёт и имя котика.
     Sung,
+    /// Котик в гостях, и его слово загорелось в здешнем небе.
+    Word,
     /// Познакомились с теми, кто живёт у лагеря в этом краю.
     Hosts(Biome),
     /// К ним заглядывали столько дней, что их дело доделано. А в Снегу — разнесли все письма почты.
@@ -105,6 +107,10 @@ impl Moment {
                 format!("Моя сказка: «{}»", OwnTale::numbered(number).title())
             }
             Self::Sung => format!("Мир «{}» поёт моё имя!", world.host_title().unwrap_or("")),
+            Self::Word => {
+                let word = world.own_word().map(Name::title).unwrap_or_default();
+                format!("Моё слово долетело и сюда: «{word}»")
+            }
             Self::Hosts(land) => {
                 let both = pair(land).map_or("", |pair| pair.both);
                 format!("Мои друзья: {both}")
@@ -132,8 +138,10 @@ impl GameWorld {
     /// Минуты истории, которые уже были, по порядку глав. Пусто — истории здесь нет: в мастерской, в главе кампании, в «Мире
     /// дня». О том, что котик прожил в другом краю, этот может и не знать.
     pub fn moments(&self) -> Vec<Moment> {
+        let word = self.has_word_arrived().then_some(Moment::Word);
         if self.sings_name() {
-            return Vec::from_iter(self.sings_me().then_some(Moment::Sung));
+            let sung = self.sings_me().then_some(Moment::Sung);
+            return word.into_iter().chain(sung).collect();
         }
         if !self.has_saga() && !self.is_beyond() || self.bell_only {
             return Vec::new();
@@ -190,6 +198,7 @@ impl GameWorld {
             .chain(friends.map(Moment::Friend))
             .chain(tales)
             .chain(own)
+            .chain(word)
             .chain(hosts.into_iter().filter_map(been))
             .collect()
     }

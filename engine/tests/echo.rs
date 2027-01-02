@@ -517,6 +517,7 @@ fn friends_share_the_grove_and_everyone_tries_a_name_alone() {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     });
     lake.hold(1);
     lake.press(PALM);

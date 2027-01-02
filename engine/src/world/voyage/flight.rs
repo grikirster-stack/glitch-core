@@ -393,6 +393,7 @@ impl GameWorld {
         self.rentals = take(&mut old.rentals);
         self.sower = take(&mut old.sower);
         (self.statue_look, self.sewn) = (old.statue_look, old.sewn);
+        self.brought = old.brought;
         (self.book, self.album, self.laurels) = (old.book, old.album, old.laurels);
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.lessons, self.effort) = (old.lessons, old.effort);

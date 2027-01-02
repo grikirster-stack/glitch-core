@@ -217,6 +217,7 @@ fn guest(nick: &str) -> Guest {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     }
 }
 

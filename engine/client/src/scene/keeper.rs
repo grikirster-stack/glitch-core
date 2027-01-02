@@ -146,7 +146,11 @@ impl Scene {
 
     /// Что он говорит, на языке игрока.
     fn resident_words(&self, resident: &Resident) -> String {
-        let say = |words: &str| self.lang.text(words).to_owned();
+        // Слово гостя — те же слоги, что у имён: по-английски «Лу-на-ра» пишут латиницей.
+        let say = |words: &str| {
+            let sung = self.lang.song(words);
+            sung.unwrap_or_else(|| self.lang.text(words).to_owned())
+        };
         resident.keeper.voice().words_in(resident.charter, say)
     }
 

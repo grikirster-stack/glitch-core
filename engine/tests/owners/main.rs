@@ -49,6 +49,7 @@ fn guest(who: usize) -> Guest {
         },
         look: None,
         sewn: Default::default(),
+        word: None,
     }
 }
 

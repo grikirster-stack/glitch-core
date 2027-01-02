@@ -139,6 +139,9 @@ fn one_button_sings_a_word_to_all_the_worlds() {
         trip.live(18.);
         let word = Name::new([5, 2, 0]).unwrap();
         assert!(trip.said(&words::heard(word)), "{device:?}");
+        // С этим словом котик теперь придёт и в гости: его помнит профиль.
+        let saved = worlds::profile(&trip.app.worlds, None);
+        assert_eq!([trip.app.profile.word(), saved.word()], [Some(word); 2]);
     }
 }
 
