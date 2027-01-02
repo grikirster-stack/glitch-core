@@ -881,12 +881,13 @@ impl Scene {
         Some((target, place))
     }
 
-    /// Котик стоит на самой цели: буква встаёт над ушками, а не на мордочке. `at` — над чем она стояла бы без него.
+    /// Котик стоит на самой цели: буква встаёт над ушками, а не на мордочке. `at` — над чем она стояла бы без него. Пока над
+    /// ним висит заглавие, там место занято.
     fn over_ears(&self, at: (i32, i32)) -> (i32, i32) {
         let cat = self.world.hero.position.rounded();
         let (x, y) = (cat.x as i32, cat.y as i32);
         let is_here = (x - at.0).abs() < SIZE && (y - at.1).abs() <= SIZE;
-        if is_here {
+        if is_here && self.heading.is_away() {
             (at.0, at.1.min(y - EARS))
         } else {
             at

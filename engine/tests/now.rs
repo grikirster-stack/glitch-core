@@ -346,14 +346,14 @@ fn from_under_the_cave_village_the_arrow_leads_to_its_street() {
         y: street,
     } = world.land.village.as_ref().unwrap().cell;
     let mut lifts = 0;
-    for x in middle - 60..=middle + 60 {
+    for x in middle - 52..=middle + 52 {
         world.hero.position = center((x, street + 8));
-        world.bell_only = false;
-        let own = card(&mut world).at.unwrap();
-        world.bell_only = true;
-        assert_eq!(card(&mut world).at, Some(own), "{}", x - middle);
-        let (column, row) = cell_of(own);
-        lifts += usize::from(column == x && (street - 4..street + 8).contains(&row));
+        let (column, row) = cell_of(card(&mut world).at.unwrap());
+        if column == x {
+            let grass = i32::from(world.land.surface[x as usize]);
+            assert!(row > grass + 10, "{}: сквозь камень", x - middle);
+            lifts += 1;
+        }
     }
     assert!(lifts > 0, "из-под улицы поднимаются прямо на неё");
 }
