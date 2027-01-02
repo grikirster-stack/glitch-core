@@ -82,6 +82,11 @@ pub fn brought(nick: &str, word: Name) -> String {
     format!("В небе слово котика {nick}: «{name}»!")
 }
 
+/// Гостей уже нет, а слова их горят.
+pub fn left(nicks: &[&str]) -> String {
+    format!("Слова в небе оставили гости: {}!", nicks.join(", "))
+}
+
 /// Слова праздника в ленте светятся, как и остальные слова у озера. `None` — они не о нём.
 pub fn ink(words: &str) -> Option<Rgba> {
     let starts = [
@@ -89,6 +94,7 @@ pub fn ink(words: &str) -> Option<Rgba> {
         "Тс-с… Слово «",
         "Твоё слово «",
         "В небе слово котика ",
+        "Слова в небе оставили гости: ",
     ];
     let parts = ["на Луминару!", "услышал своё имя", "это же имя двойника"];
     let is_ours = [CALLS, OPENS, TAIL].contains(&words)
@@ -118,6 +124,7 @@ mod tests {
             secret(word),
             arrived(word),
             brought("Котофей Котофеич", word),
+            left(&["Котофей Котофеич"; 3]),
         ];
         for line in &feed {
             assert!(line.chars().count() <= 140, "{line}");

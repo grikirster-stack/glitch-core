@@ -224,6 +224,7 @@ pub use voyage::{
 pub use way::Warmth;
 pub use wild::Wild;
 pub use wings::Firework;
+pub use word::SkyWord;
 pub(crate) use word::PLACES as WORD_PLACES;
 pub use work::{Pail, Workplace, Yield};
 pub use worm::{Burrow, Feeder, Worm};
@@ -573,6 +574,8 @@ pub struct GameWorld {
     pub lodge: Lodge,
     /// Звёзды, которые стучат: с кем уже подружились и чьё имя придумывают.
     pub afar: Afar,
+    /// Чьи слова горели над этим миром.
+    skybook: word::Skybook,
     /// Котёнок, который живёт здесь, если этот мир — звезда.
     pub pal: Option<Pal>,
     /// Новый мир котёнка, если мы в нём.
@@ -983,6 +986,7 @@ impl GameWorld {
         world.aerial = Aerial::read(&game);
         world.lodge = Lodge::read(&game);
         world.afar = Afar::read(&game);
+        world.skybook = word::Skybook::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
         world.kitten_day = kitten::read_day(&game, world.land.seed);
@@ -1231,6 +1235,7 @@ impl GameWorld {
             aerial: Aerial::default(),
             lodge: Lodge::default(),
             afar: Afar::default(),
+            skybook: word::Skybook::default(),
             pal: None,
             cradle: None,
             visits: Default::default(),

@@ -223,7 +223,11 @@ impl GameWorld {
         let listeners = self.guests_of(post, LEAVES);
         let nicks = listeners.iter().map(|&who| self.nick_of(who));
         let nicks: Vec<&str> = nicks.collect();
-        let told = memories(self.chronicle.past(), today, &nicks, beside);
+        let praised = listeners
+            .iter()
+            .filter(|&&who| self.is_word_praised_today(who));
+        let praised: Vec<&str> = praised.map(|&who| self.nick_of(who)).collect();
+        let told = memories(self.chronicle.past(), today, &nicks, &praised, beside);
         for who in listeners {
             self.hear_memories(self.uid_of(who), today);
         }
