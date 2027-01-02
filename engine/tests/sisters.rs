@@ -189,7 +189,9 @@ fn a_port_asks_for_a_ticket_to_the_next_world() {
         answer.words(&world),
         "Летим в мир «Резиновый лес»! Билет: бревно 0/4."
     );
-    assert_eq!(world.turn_course(1), Some(id("kosmosklon").into()));
+    // За соседями — дорога домой, а за ней снова первый из них.
+    assert_eq!(world.turn_course(1), Some(Port::Home));
+    assert_eq!(world.turn_course(-1), Some(id("kosmosklon").into()));
 
     // Сосед уснул: рейса нет, но выбрать его можно.
     let mut asleep = sisters();
@@ -461,6 +463,57 @@ fn a_hold_carries_what_the_backpack_cannot() {
         !live(&mut world, 3.).iter().any(is_cargo),
         "второй раз не говорят"
     );
+}
+
+/// Домой — каждый к себе: билета не берут, а чужой билет в трюме и котолёт ждут остальных.
+#[test]
+fn a_rocket_takes_everyone_to_his_own_home() {
+    let mut world = murgrad();
+    assert!(
+        !world.can_fly(Port::Home),
+        "без соседей котолёт кружит над планетой"
+    );
+    turn(&mut world, vec![Crossing::Worlds(sisters())], &[]);
+    pay(&mut world);
+    let paid = world.voyage.rocket.as_ref().unwrap().hold;
+    assert_eq!(paid, Some(id("kosmosklon").into()));
+
+    let answer = world.set_course(Port::Home);
+    assert_eq!(
+        answer.words(&world),
+        "Летим домой, каждый к себе! Билет не нужен."
+    );
+    assert_eq!(world.course_words()[0], "Домой");
+    assert_eq!(world.board_button().0, "БИЛЕТ НЕ НУЖЕН");
+    assert!(world.voyage.cargo.is_empty() && world.launch_hitch().is_none());
+    let saved = decode(&encode(&world.save())).unwrap();
+    let back = GameWorld::open(saved, PLAYER).unwrap();
+    assert_eq!(back.voyage.rocket.unwrap().hold, paid);
+
+    enter(&mut world, 1);
+    board(&mut world, 0);
+    let mut said = turn(&mut world, Vec::new(), &[0]);
+    said.extend(live(&mut world, 13.2));
+    assert!(
+        has(&said, "Рейс домой! Кто в кабине — летит. 10… 9… 8…"),
+        "{said:?}"
+    );
+    for who in 0..2 {
+        let flown = world.departure_of(who).expect("оба в пути");
+        assert_eq!((flown.to, flown.is_paid), (Port::Home, false));
+    }
+    world.pass_turn(0);
+    assert_eq!(world.flight_words(), "Летим домой…");
+    world.share_turn();
+
+    // Мура дома, а Пушок почему-то остался: котолёт сел, и он снова тут.
+    turn(&mut world, vec![Crossing::Part(MURA)], &[]);
+    live(&mut world, 3.2);
+    assert!(world.voyage.flight.is_none() && world.departure_of(0).is_none());
+    let rocket = world.voyage.rocket.as_ref().unwrap();
+    assert_eq!(rocket.hold, paid, "билет ждёт того, кто полетит к соседям");
+    world.set_course(id("kosmosklon"));
+    assert_eq!(world.launch_hitch(), None);
 }
 
 #[test]

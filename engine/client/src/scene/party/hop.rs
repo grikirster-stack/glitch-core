@@ -1,14 +1,15 @@
 //! Рейс к соседям: котик остался ждать у прежнего сервера, а игра стучится в другой (`Voyage._start_link_hop`). Адресов у
 //! соседа несколько — из интернета и на том же компьютере. Спрашиваем все сразу и входим там, где ответили. Никто не
-//! ответил или там не пускают — возвращаемся туда, откуда улетели.
+//! ответил или там не пускают — возвращаемся туда, откуда улетели. Из [дома](super::visit) дорога та же, только возвращаться
+//! по сети не надо: он и так у котика.
 use mur_glitch_core::world::{Guest, Input, Sister};
-use mur_glitch_net::{Answer, End, Next, Place, Probe, Status, Udp, Visit, Wire};
+use mur_glitch_net::{Answer, End, Next, Place, Probe, Refusal, Status, Udp, Visit, Wire};
 use std::net::SocketAddr;
 
 /// Новый провод к серверу. `None` — сети нет.
 pub(in crate::scene) type Wires = Box<dyn FnMut() -> Option<Box<dyn Wire>>>;
 
-pub(super) fn wires() -> Wires {
+pub(in crate::scene) fn wires() -> Wires {
     Box::new(|| Some(Box::new(Udp::anywhere().ok()?)))
 }
 
@@ -22,7 +23,8 @@ pub(super) struct Hop {
     /// Как зовётся мир, в который летим, и тот, откуда.
     to: String,
     from: String,
-    home: SocketAddr,
+    /// Сервер, от которого улетели. `None` — летим из дома.
+    home: Option<SocketAddr>,
     me: Guest,
     secret: u64,
     road: Road,
@@ -42,13 +44,13 @@ impl Hop {
     pub fn new(
         to: &Sister,
         from: String,
-        home: SocketAddr,
+        home: Option<SocketAddr>,
         me: (Guest, u64),
         mut wires: Wires,
     ) -> Self {
-        let near = SocketAddr::new(home.ip(), to.port);
+        let near = home.map(|home| Place::At(SocketAddr::new(home.ip(), to.port)));
         let far = to.hosts.iter().filter_map(|host| Place::read(host));
-        let places = std::iter::once(Place::At(near)).chain(far);
+        let places = near.into_iter().chain(far);
         let probes = places.filter_map(|place| Some(Probe::new(wires()?, place)));
         Self {
             to: to.name.clone(),
@@ -79,12 +81,13 @@ impl Hop {
         None
     }
 
-    /// Не вышло: летим обратно, а не ответил и прежний сервер — рейс окончен.
+    /// Не вышло: летим обратно, а не ответил и прежний сервер — рейс окончен. Из дома стучаться обратно незачем.
     fn turn_back(&mut self, end: End) -> Option<Landing> {
-        if std::mem::replace(&mut self.returns, true) {
+        let Some(home) = self.home.filter(|_| !self.returns) else {
             return Some(Landing::Lost(end));
-        }
-        self.knock(self.home)
+        };
+        self.returns = true;
+        self.knock(home)
     }
 
     /// Прошёл шаг.
@@ -109,7 +112,13 @@ impl Hop {
                 if probes.iter().any(waits) {
                     return None;
                 }
-                self.turn_back(End::Silent)
+                let is_other =
+                    |probe: &Probe| matches!(probe.answer(), Answer::Here(found) if !found.is_same);
+                let end = match probes.iter().any(is_other) {
+                    true => End::Refused(Refusal::Build),
+                    false => End::Silent,
+                };
+                self.turn_back(end)
             }
             Road::Knocking(visit) => {
                 visit.step(Input::default(), Vec::new());

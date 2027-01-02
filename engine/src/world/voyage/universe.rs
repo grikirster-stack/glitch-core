@@ -206,7 +206,7 @@ impl GameWorld {
                     Port::Land(to) => self.discover(to, player),
                     Port::Cradle => self.discover_cradle(player),
                     Port::Star(name) => self.discover_star(name, player),
-                    Port::World(_) => return Err(Error::Foreign),
+                    Port::World(_) | Port::Home => return Err(Error::Foreign),
                 };
                 // Звезда и новый мир — не края Мурры, и дорогу в край, у которого взяли землю, они не открывают.
                 if land.is_beyond() {
@@ -365,7 +365,7 @@ impl GameWorld {
     pub fn traveler(&mut self, uid: i64) -> Option<(Port, Traveler)> {
         let who = self.seat_of(uid)?;
         let Departure { to, cargo, .. } = self.departure_of(who)?;
-        let to = Some(*to).filter(|to| !matches!(to, Port::World(_)))?;
+        let to = Some(*to).filter(|to| !matches!(to, Port::World(_) | Port::Home))?;
         let traveler = Traveler {
             uid,
             from: self.harbour(),

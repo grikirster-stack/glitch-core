@@ -221,13 +221,13 @@ impl GameWorld {
         Spot::Land(self.harbour().land().unwrap_or(Biome::Meadow))
     }
 
-    /// Место, куда летит котолёт, а некуда — этот край. Соседних миров в линзу не видно.
+    /// Место, куда летит котолёт, а некуда — этот край. Соседних миров и дома в линзу не видно.
     pub fn course_sight(&self) -> Spot {
         let seen = |port: Port| match port {
             Port::Land(land) => Some(Spot::Land(land)),
             Port::Cradle => Some(Spot::Cradle),
             Port::Star(name) => Some(Spot::Star(Some(name))),
-            Port::World(_) => None,
+            Port::World(_) | Port::Home => None,
         };
         let course = self.course().and_then(seen);
         course

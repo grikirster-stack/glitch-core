@@ -124,7 +124,13 @@ impl Scene {
 
     pub(super) fn pal_bubble(&self, frame: Rect) -> Option<Said> {
         let pal = self.pal_in(frame, REACH)?;
-        let bubble = self.line_bubble(&pal.speech()?, COLUMNS, LOW);
+        let speech = pal.speech()?;
+        let mut bubble = self.line_bubble(&speech, COLUMNS, LOW);
+        // Чего он ждёт, видно и без слов. А у молчуна их и нет.
+        if speech.text == pal.temper.plea() {
+            let longs = self.world.pal_longs_for();
+            bubble.picture = longs.and_then(|token| self.longed_for(token, 1));
+        }
         Some(self.unveiled((pal.at, bubble, frame)))
     }
 

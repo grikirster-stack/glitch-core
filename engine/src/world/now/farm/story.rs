@@ -451,15 +451,14 @@ impl GameWorld {
         match self.knock.stage {
             Stage::Gift => {
                 let bell = yard::bell_center(self.land.camp);
-                let (words, at) = match self.gift_place() {
-                    Some(place) => ("Загляни туда, где стучали", middle(place)),
-                    None if self.yard_stands() => ("Загляни под колокольчик", bell),
+                // Что там лежит, увидят на месте: рисунок говорит только, где искать.
+                let (words, at, picto) = match self.gift_place() {
+                    Some(place) => ("Загляни туда, где стучали", middle(place), Picto::Knock),
+                    None if self.yard_stands() => ("Загляни под колокольчик", bell, Picto::Bell),
                     None => return None,
                 };
-                Some((
-                    Part::Gift,
-                    step(words, item, Some(at), 10, "Там что-то светится"),
-                ))
+                let step = step(words, item, Some(at), 10, "Там что-то светится");
+                Some((Part::Gift, step.drawn(picto)))
             }
             Stage::Done if !self.has_bloomed() => self.light_step(site),
             _ => None,

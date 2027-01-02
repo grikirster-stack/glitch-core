@@ -180,10 +180,12 @@ fn his_words_are_never_hidden() {
                 let mut panels = scene.panels().into_iter().filter(is_high);
                 let is_clear = y >= 0 && panels.all(|panel| !crosses(area, panel));
                 assert!(is_clear, "{home:?} {right} {down}: {area:?}");
+                // Картинка делает облачко выше, а низ его над головой тот же.
                 let natural = scene.bubble(&speech, COLUMNS, LOW).place(feet, room);
-                let is_near = down <= 40 && right.abs() <= 100;
-                assert!(!is_near || place.y == natural.y, "{home:?} {right} {down}");
-                moved += i32::from(place.y > natural.y);
+                let (low, usual) = (place.bottom(), natural.bottom());
+                let is_near = down <= 30 && right.abs() <= 100;
+                assert!(!is_near || low == usual, "{home:?} {right} {down}");
+                moved += i32::from(low > usual);
             }
         }
         assert!(moved > 20, "{home:?}: {moved}");
@@ -258,6 +260,31 @@ fn a_line_of_the_tale_comes_with_its_scene() {
         assert!(place.h > plain.h + 50., "{home:?}: {place:?}");
         let (_, top) = scene.onto((place.x as i32, place.y as i32));
         assert!(top >= 0, "{home:?} {wanted:?}: {top}");
+    }
+}
+
+/// Чего котёнок ждёт, нарисовано в его облачке: у молчуна слов и вовсе нет. А с проказником играют — нести ему нечего.
+#[test]
+fn what_he_longs_for_is_drawn_in_his_bubble() {
+    for wanted in Temper::ALL {
+        let mut trip = visit(
+            &format!("pal-longs-{wanted:?}"),
+            Device::Touch,
+            "ru",
+            wanted,
+        );
+        let scene = trip.scene();
+        let speech = scene.world.pal.as_ref().unwrap().speech().unwrap();
+        if speech.text != wanted.plea() {
+            assert_eq!(wanted, Temper::Rascal, "{}", speech.text);
+            continue;
+        }
+        let (at, bubble, room) = scene.pal_bubble(EVERYWHERE).unwrap();
+        let is_drawn = wanted != Temper::Rascal;
+        assert_eq!(bubble.picture.is_some(), is_drawn, "{wanted:?}");
+        let plain = scene.bubble(&speech, COLUMNS, LOW);
+        let wider = bubble.place(at, room).w > plain.place(at, room).w + 30.;
+        assert_eq!(wider, is_drawn, "{wanted:?}");
     }
 }
 
