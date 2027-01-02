@@ -96,12 +96,7 @@ impl GameWorld {
         let hero = self.hero.position;
         let (x, y) = cell_of(hero);
         let is_deep = self.is_in_mine(Cell { x, y }, DEEP);
-        if is_seen
-            || self.rainbow.concert.is_some()
-            || self.is_choir_busy()
-            || self.is_noisy()
-            || is_deep
-        {
+        if is_seen || self.is_choral() || self.is_choir_busy() || self.is_noisy() || is_deep {
             return None;
         }
         let paw = self.echo.shore.map_or(0.0, |shore| shore.at().x());

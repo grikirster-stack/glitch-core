@@ -205,6 +205,11 @@ impl GameWorld {
         self.owes_reply() && self.knock.hopes.day == self.clock.day
     }
 
+    /// Это вечер котёнка: сегодня звали к нему. Он уже отозвался — хор у озера всё равно подождёт до завтра.
+    pub(in crate::world) fn is_kitten_evening(&self) -> bool {
+        self.knock.hopes.day == self.clock.day
+    }
+
     /// Дома темно. Звать к нему начинают в первый же вечер, хоть котик и вернулся, когда колокольчик уже отзвонил, — но не
     /// больше [`CALLS`] вечеров.
     pub(super) fn hope_for_knock(&mut self) {

@@ -1,7 +1,7 @@
 //! Альбом истории (docs/adr/0039-answer-me.md, пятьдесят четвёртый проход): какие минуты запоминают и что под снимком пишут.
 //! Всю историю подряд с альбомом проходит `tests/story`, а снимает экран — его проверки в клиенте.
 use mur_glitch_core::{
-    afar::Name,
+    afar::{Keepsake, Name},
     body::center,
     campaign::Chapter,
     catalog::Machine,
@@ -138,6 +138,7 @@ fn a_caption_fits_two_short_lines() {
         song.learn(shape, color, &[color, 6, color]);
     }
     let names = Shape::ALL.map(Moment::Named);
+    world.echo.song.said.word = Name::new([4, 4, 4]);
     let letters = (0..7).map(Moment::Letter);
     let friends = (0..Name::COUNT)
         .filter_map(Name::numbered)
@@ -155,6 +156,7 @@ fn a_caption_fits_two_short_lines() {
         Moment::Evening,
         Moment::Reply,
         Moment::Sung,
+        Moment::Luminara(Keepsake::Feather),
     ];
     let chapters = Chapter::ALL.map(Moment::Chapter);
     let all = names.into_iter().chain(letters).chain(friends).chain(tales);

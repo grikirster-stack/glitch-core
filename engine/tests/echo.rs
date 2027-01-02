@@ -24,6 +24,9 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+#[path = "echo/lumin.rs"]
+mod lumin;
+
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
@@ -145,7 +148,7 @@ impl Lake {
 
     fn drawn(&self, art: &Art) -> usize {
         let mut canvas = Canvas::default();
-        self.world.draw_echo(&mut canvas, art);
+        self.world.draw_echo(&mut canvas, art, false);
         canvas.list.len()
     }
 

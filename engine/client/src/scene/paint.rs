@@ -746,7 +746,7 @@ impl Scene {
         world.draw_piano_song(&mut sketch, &self.gallery.echo);
         done(&sketch, Material::Glowing);
         // Лапа, зайчик и Гость светятся сами: темнота их не гасит.
-        world.draw_echo(&mut sketch, &self.gallery.echo);
+        world.draw_echo(&mut sketch, &self.gallery.echo, self.less_glitch);
         done(&sketch, Material::Lit);
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
@@ -949,6 +949,7 @@ impl Scene {
             world.draw_tale_lights(&mut shine, self.less_glitch);
         }
         self.draw_seven(&mut sketch, &mut shine, frame);
+        self.draw_lumin(&mut sketch, &mut shine, frame);
         if self.editor_camera().is_none() {
             self.draw_links(&mut sketch);
             self.draw_preview(&mut sketch);

@@ -31,6 +31,8 @@ pub fn whole_song() -> Song {
         assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
     }
     assert!(song.plant(SCALE[2]));
+    // Хор своё слово уже услышал: вечера свободны для звёзд.
+    song.said.word = mur_glitch_core::afar::Name::numbered(0);
     song
 }
 
