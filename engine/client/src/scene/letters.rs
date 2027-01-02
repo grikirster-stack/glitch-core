@@ -4,6 +4,7 @@
 //!
 //! У кусочка письма есть и картинка (docs/adr/0039-answer-me.md, шестьдесят пятый проход), у главы дневника — тоже (шестьдесят
 //! седьмой): её поймёт и тот, кто ещё не читает. На мониторе она рядом со словами, а на телефоне — на своём листке, перед ними.
+//! Записку показывает листочек с одним рисунком (семьдесят второй проход): слова к нему говорит лента.
 use super::{
     aloud::{seat_tone, TWIN},
     now::Area,
@@ -12,7 +13,7 @@ use super::{
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
     body::center,
-    campaign::comic::{self, SIZE, SMALL, STILL},
+    campaign::comic::{self, Scrap, Viewer, SCRAP, SIZE, SMALL, STILL},
     canvas::{self, Rect},
     letters::{self, Sheet},
     lore::Page,
@@ -35,6 +36,8 @@ const GAP: i32 = 3;
 pub(super) const PICTURE: (i32, i32) = (SMALL.0 + 2, SMALL.1 + 2);
 pub(super) const LARGE: (i32, i32) = (SIZE.0 + 2, SIZE.1 + 2);
 const ASIDE: i32 = 7;
+/// Записок за один раз находят не больше стольких. Прибавилось больше — их принесли из другого края.
+const FOUND: usize = 3;
 /// Букв в строке, если места вдоволь: крупных пальцу и обычных мыши. Меньше стольких не бывает.
 const LETTERS: [usize; 2] = [46, 34];
 const NARROW: usize = 18;
@@ -172,6 +175,7 @@ impl Scene {
                 self.say(LISTEN);
             }
         }
+        self.catch_scrap();
         let Some(mut paper) = self.paper.take() else {
             return;
         };
@@ -200,6 +204,22 @@ impl Scene {
             self.story.invited.note(land);
             self.say(INVITE);
         }
+    }
+
+    /// Нашли записку — в шкатулке тени, у терминала или в небесном тайнике, — и листочек с её рисунком вылетает над
+    /// котиком. Чужого листка он не закрывает.
+    fn catch_scrap(&mut self) {
+        let diary = &self.world.diary;
+        let before = std::mem::replace(&mut self.read_notes, diary.saved_notes().count());
+        let is_found = (before + 1..=before + FOUND).contains(&self.read_notes);
+        if !is_found || self.paper.is_some() {
+            return;
+        }
+        let tales = self.world.tales();
+        let note = diary.saved_notes().next_back();
+        let sheet = letters::scrap(note.and_then(|note| tales.note_gist(note)));
+        let at = letters::above(self.world.hero.position);
+        self.paper = Paper::new(vec![sheet], at, 0);
     }
 
     /// Что слышно с картинки на листке в этот шаг. Пока читают вслух, она молчит: голосу не мешает.
@@ -267,14 +287,15 @@ impl Scene {
             ([beside(gap), y, wide, tall], gap.1 - gap.0)
         };
         if sheet.text.is_empty() {
-            let (area, _) = stand(LARGE.0 + 2 * PAD.0, LARGE.1 + 2 * PAD.1);
+            let picture = sheet.scrap.map_or(LARGE, |_| SCRAP);
+            let (area, _) = stand(picture.0 + 2 * PAD.0, picture.1 + 2 * PAD.1);
             let (left, rows) = (PAD.0, Vec::new());
             return Place {
                 area,
                 big,
                 left,
                 rows,
-                picture: Some(LARGE),
+                picture: Some(picture),
             };
         }
         let mut letters = LETTERS[big as usize - 1];
@@ -386,11 +407,54 @@ impl Scene {
             let color = if *is_title { TITLE } else { ink };
             canvas.label(x + left, line, big, words, color);
         }
-        let Some((piece, size)) = paper.sheet.drawn.zip(picture) else {
+        let Some(size) = picture else {
             return;
         };
-        let corner = (x + PAD.0, y + PAD.1);
-        self.draw_page(canvas, (corner, size), piece, (0, size.1), paper.age);
+        let (corner, rows) = ((x + PAD.0, y + PAD.1), (0, size.1));
+        if let Some(scrap) = paper.sheet.scrap {
+            self.draw_scrap(canvas, corner, scrap, rows, paper.age);
+        } else if let Some(piece) = paper.sheet.drawn {
+            self.draw_page(canvas, (corner, size), piece, rows, paper.age);
+        }
+    }
+
+    /// Рисунок записки размером [`SCRAP`]. Бумага под ним уже лежит. `rows` — какие его ряды видно.
+    pub(super) fn draw_scrap(
+        &self,
+        canvas: &mut Canvas,
+        (x, y): (i32, i32),
+        scrap: Scrap,
+        rows: (i32, i32),
+        age: f64,
+    ) {
+        let rows = (rows.0.max(0), rows.1.min(SCRAP.1));
+        let draw = |sketch: &mut _, you: Viewer<'_>, time| {
+            comic::draw_scrap(sketch, scrap, self.world.home, you, time);
+        };
+        self.draw_strip(canvas, ((x, y), SCRAP.0), rows, age, draw);
+    }
+
+    /// Ряды рисунка, которые видно: весь он шириной `wide`, а угол его — в `x`, `y`.
+    fn draw_strip(
+        &self,
+        canvas: &mut Canvas,
+        ((x, y), wide): ((i32, i32), i32),
+        (from, to): (i32, i32),
+        age: f64,
+        draw: impl FnOnce(&mut canvas::Canvas, Viewer<'_>, f64),
+    ) {
+        if from >= to {
+            return;
+        }
+        let sewn = self.own_sewn();
+        let you = (self.look, Some(sewn.embroidery()));
+        let time = if self.less_glitch { STILL } else { age };
+        let mut sketch = canvas::Canvas::default();
+        sketch.aside(Vec2::new(0., (-from).into()), |sketch| {
+            draw(sketch, you, time)
+        });
+        let mut view = canvas.part((x, y + from), (wide, to - from));
+        view.sketch(&sketch.list);
     }
 
     /// Картинка страницы журнала в рамке: её левый верхний угол и размер, [`PICTURE`] или [`LARGE`]. `rows` — какие её ряды
@@ -408,25 +472,16 @@ impl Scene {
             return;
         }
         canvas.rect(x, y + from, size.0, to - from, EDGE);
-        let (from, to) = (from.max(1), to.min(size.1 - 1));
-        if from >= to {
-            return;
-        }
-        let home = self.world.home;
-        let sewn = self.own_sewn();
-        let you = (self.look, Some(sewn.embroidery()));
-        let time = if self.less_glitch { STILL } else { age };
+        let rows = (from.max(1) - 1, to.min(size.1 - 1) - 1);
         let draw = if size == LARGE {
             comic::draw_large_page
         } else {
             comic::draw_page
         };
-        let mut sketch = canvas::Canvas::default();
-        sketch.aside(Vec2::new(0., f64::from(1 - from)), |sketch| {
-            draw(sketch, page, home, you, time);
-        });
-        let mut view = canvas.part((x + 1, y + from), (size.0 - 2, to - from));
-        view.sketch(&sketch.list);
+        let draw = |sketch: &mut _, you: Viewer<'_>, time| {
+            draw(sketch, page, self.world.home, you, time);
+        };
+        self.draw_strip(canvas, ((x + 1, y + 1), size.0 - 2), rows, age, draw);
     }
 }
 
@@ -444,7 +499,9 @@ pub(super) mod tests {
     use mur_glitch_core::{
         body::cell_of,
         canvas::Draw,
+        catalog::Item,
         godot::Variant,
+        inventory::Stack,
         legacy_save::LegacySave,
         lore::{LETTER_COUNT, PARTS},
         sound::Sound,
@@ -524,7 +581,8 @@ pub(super) mod tests {
                 drawn: Some(Page::Letter { land: 1, part }),
                 ..Sheet::default()
             });
-            let sheets: Vec<Sheet> = sheets.chain(pictures).collect();
+            let sheets = sheets.chain(pictures).chain([letters::scrap(None)]);
+            let sheets: Vec<Sheet> = sheets.collect();
             let hero = scene.world.hero.position;
             let away = (-6..=6).flat_map(|x| (-4..=2).map(move |y| (x * 40, y * 30)));
             for ((right, down), sheet) in away.zip(sheets.iter().cycle()) {
@@ -750,6 +808,71 @@ pub(super) mod tests {
                 let size = if is_apart { LARGE } else { PICTURE };
                 assert_eq!(place.picture, Some(size), "{:?}", scene.shape);
                 assert!(y + tall + TOOTH.1 <= low, "{:?}: {land}", scene.shape);
+            }
+        }
+    }
+
+    /// Котик подобрал столько шкатулок теней.
+    fn pick_boxes(scene: &mut Scene, count: u32) {
+        let world = &mut scene.world;
+        let boxes = Stack::new(Item::BLACK_BOX, count);
+        assert!(world.bag.add(&world.catalog, boxes).is_empty());
+        live(scene, 2. * STEP);
+    }
+
+    /// Записка из шкатулки вылетает листочком со своим рисунком и сама уходит. Чужого листка она не закрывает, а целую пачку
+    /// из другого края не показывают.
+    #[test]
+    fn a_found_note_flies_out_of_its_box() {
+        for mut scene in screens() {
+            live(&mut scene, 0.3);
+            assert!(scene.paper.is_none());
+            pick_boxes(&mut scene, 1);
+            let paper = scene.paper.as_ref().expect("листочек");
+            let note = scene.world.diary.saved_notes().next_back().unwrap();
+            let gist = scene.world.tales().note_gist(note);
+            assert!(gist.is_some());
+            assert_eq!(paper.sheet.scrap, Some(Scrap::Note(gist)));
+            let (_, low) = scene.onto((paper.at.x as i32, paper.at.y as i32));
+            let Place { area, picture, .. } = scene.place_paper(paper);
+            assert_eq!(picture, Some(SCRAP));
+            assert!(area[1] + area[3] + TOOTH.1 <= low, "{:?}", scene.shape);
+            assert!(scene.paper_words().is_none(), "слова уже сказала лента");
+            live(&mut scene, 6.);
+            assert!(scene.paper.is_none());
+        }
+        let mut scene = terrace();
+        terminal(&mut scene, 2);
+        read(&mut scene);
+        let sheet = scene.paper.as_ref().unwrap().sheet.clone();
+        assert!(sheet.drawn.is_some());
+        pick_boxes(&mut scene, 1);
+        assert_eq!(scene.paper.as_ref().unwrap().sheet, sheet);
+        scene.paper = None;
+        pick_boxes(&mut scene, 9);
+        assert!(scene.paper.is_none(), "пачка");
+    }
+
+    /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test frames_of_found_notes -- --ignored`.
+    #[test]
+    #[ignore = "пишет кадры на диск для глаз человека"]
+    fn frames_of_found_notes() {
+        let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+        for device in [Device::Keys, Device::Touch] {
+            let mut trip = Trip::new("found-notes", device);
+            let player = worlds::player(&trip.app.profile, device);
+            let world = GameWorld::new(31337, Biome::Meadow, player);
+            trip.app.start_world(world, None);
+            live(trip.scene(), 0.5);
+            for shot in 0..6 {
+                trip.scene().paper = None;
+                pick_boxes(trip.scene(), 1);
+                live(trip.scene(), 2.);
+                let (wide, tall) = trip.scene().shape.size;
+                let dots = trip.scene().shot().into_iter();
+                let bytes: Vec<u8> = dots.flat_map(u32::to_le_bytes).collect();
+                let file = format!("note-{device:?}-{shot}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
             }
         }
     }

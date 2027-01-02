@@ -134,7 +134,7 @@ impl Scene {
         self.draw_hero(&mut sketch, |s, layer| seams.push((s.list.len(), layer)));
         let plain = sketch.list.len();
         self.draw_nicks(&mut sketch, frame);
-        self.draw_speech(&mut sketch, frame);
+        self.draw_speech(&mut sketch, None, frame);
         self.draw_talks(&mut sketch, frame);
         let lit = sketch.list.len();
         seams.extend([(plain, Material::Plain), (lit, Material::Lit)]);
