@@ -26,11 +26,17 @@ pub const MINUTE: f64 = 60.;
 /// не лапы, а карточку.
 const LOST: f64 = 45.;
 const STEPS: f64 = 6. * 16.;
+/// И столько — одно и то же дело, а до места всё не дошёл: лезет и срывается, ходит вокруг.
+const WEARY: f64 = 150.;
 /// Столько секунд держится одного шага дороги и столько не ищет новую, если не нашёл.
 const TRIES: f64 = 5.;
 const RESTS: f64 = 4.;
-/// И столько — между заметками о том, где он был.
-const NOTES: f64 = 3.;
+/// И столько — между заметками о том, где он был. Помнит он их не больше стольких.
+const NOTES: f64 = 1.5;
+const TRAIL: usize = 40;
+/// Дальнюю дорогу, от стольких шагов, он выбирает один раз и столько секунд идёт по ней, куда бы ни показывала стрелка по пути.
+const LONG: usize = 12;
+const DECIDED: f64 = 60.;
 /// Столько раз подряд пробует то, о чём просят, а карточка всё говорит то же.
 const PUZZLED: u32 = 40;
 /// Так близко он подбирает вещи и дерётся. Не вышло за столько секунд — столько о них не думает.
@@ -61,18 +67,24 @@ pub struct Kid {
     deed: (String, String),
     count: u32,
     tries: u32,
-    headings: usize,
+    headings: Vec<Heading>,
     deaths: i64,
-    /// Куда он идёт, где топчется и сколько секунд подряд.
+    /// Куда он идёт, ради какого дела и с какой секунды, где топчется и сколько секунд подряд.
     goal: Option<Vec2>,
+    plan: (String, String),
+    since: f64,
     camp: Vec2,
     stale: f64,
     /// Дорога, сколько секунд он на нынешнем шаге и до какого времени новой не ищет.
     road: VecDeque<Step>,
     spent: f64,
     rests: f64,
-    /// Где он был каждые несколько секунд и куда шагал.
-    trail: Vec<(f64, String)>,
+    /// Где он был каждую секунду-другую и куда шагал.
+    trail: VecDeque<(f64, String)>,
+    /// С какой секунды идёт к этой цели.
+    began: f64,
+    /// Какую клетку копает, не отпуская лапы.
+    carves: Option<Place>,
     /// Сколько секунд подряд он дерётся или подбирает вещи и до какого времени на них не смотрит.
     strays: f64,
     minds: f64,
@@ -95,15 +107,19 @@ impl Kid {
             deed: Default::default(),
             count: 0,
             tries: 0,
-            headings: 0,
+            headings: Vec::new(),
             deaths: 0,
             goal: None,
+            plan: Default::default(),
+            since: 0.,
             camp: Vec2::default(),
             stale: 0.,
             road: VecDeque::new(),
             spent: 0.,
             rests: 0.,
-            trail: Vec::new(),
+            trail: VecDeque::new(),
+            began: 0.,
+            carves: None,
             strays: 0.,
             minds: 0.,
         }
@@ -150,11 +166,12 @@ impl Kid {
                 self.deaths = self.world.deaths;
                 self.write(Beat::Fell(self.world.hero.hurt));
             }
-            let headings = self.world.story_headings().unwrap_or_default();
-            for heading in headings.iter().skip(self.headings) {
-                self.write(Beat::Heading(*heading));
+            for heading in self.world.story_headings().unwrap_or_default() {
+                if !self.headings.contains(&heading) {
+                    self.headings.push(heading);
+                    self.write(Beat::Heading(heading));
+                }
             }
-            self.headings = self.headings.max(headings.len());
         }
     }
 
@@ -170,14 +187,17 @@ impl Kid {
         self.act(input, seconds);
     }
 
-    /// Копать там, куда показал. Висит на стене — держится за неё: отпустишь — сорвёшься.
+    /// Копать там, куда показал. Висит на стене — держится за неё: отпустишь — сорвёшься. А поднялся вровень с целью —
+    /// сползает: иначе пролез бы мимо.
     fn dig(&mut self, at: Vec2, seconds: f64) {
         let (x, y) = cell_of(self.here());
+        let is_level = at.y() > self.here().y() - 10.;
         let hangs = !self.world.hero.on_ground && at.y() < self.here().y() + 12.;
         // Держится не за ту стенку, что копает.
         let holds = |side: &i32| hangs && cell_of(at) != (x + side, y);
         let mut sides = [-1, 1].into_iter().filter(holds);
         match sides.find(|side| is_solid(&self.world, (x + side, y))) {
+            Some(_) if is_level => self.hands(at, true, false, 0.1),
             Some(side) => self.climb(at, side, Some(at), 0.1),
             None => self.hands(at, true, false, seconds),
         }
@@ -229,18 +249,27 @@ impl Kid {
 
     // ------------------------------------------------------------------ ДОРОГА
 
+    /// Куда он уже решил идти ради этого дела. Под землёй стрелка по пути показывает то вбок, то вверх, а дорога назад — та,
+    /// которой он пришёл.
+    fn decided(&self) -> Option<Vec2> {
+        let is_fresh = self.now() - self.since < DECIDED && self.plan == self.deed;
+        let is_long = self.road.len() >= LONG;
+        self.goal.filter(|_| is_fresh && is_long)
+    }
+
     /// Немного пройти к этой точке.
     fn walk(&mut self, at: Vec2) {
         if self.goal.is_none_or(|goal| goal.distance_to(at) > 8.) {
             self.goal = Some(at);
             (self.rests, self.road) = (0., VecDeque::new());
+            (self.plan, self.since) = (self.deed.clone(), self.now());
+            self.began = self.now();
         }
         let started = self.now();
         let (here, cell) = (self.here(), cell_of(self.here()));
         let away = here.distance_to(at);
         if here.distance_to(self.camp) > STEPS {
             (self.camp, self.stale) = (here, 0.);
-            self.trail.clear();
         }
         // Пройденное — с плеч, а сорвался или унесло — дорога новая.
         if let Some(done) = self.road.iter().rposition(|step| step.to == cell) {
@@ -261,14 +290,14 @@ impl Kid {
                 self.rests = started + RESTS;
             }
         }
-        if self
-            .trail
-            .last()
-            .is_none_or(|(at, _)| started - at >= NOTES)
-        {
+        let last = self.trail.back();
+        if last.is_none_or(|(at, _)| started - at >= NOTES) {
             let step = self.road.front();
             let words = format!("{cell:?} шагов {}: {step:?}", self.road.len());
-            self.trail.push((started, words));
+            self.trail.push_back((started, words));
+            if self.trail.len() > TRAIL {
+                self.trail.pop_front();
+            }
         }
         match self.road.front().cloned() {
             // Дороги нет, или он уже рядом: прямо к цели.
@@ -285,7 +314,7 @@ impl Kid {
         let took = self.now() - started;
         self.spent += took;
         self.stale += took;
-        if self.stale >= LOST {
+        if self.stale >= LOST || self.now() - self.began >= WEARY {
             let trail = self.trail.iter().map(|(_, words)| words.as_str());
             let trail = trail.collect::<Vec<_>>().join("\n");
             let place = sketch(&self.world, cell, cell_of(at));
@@ -453,13 +482,17 @@ impl Kid {
         let Some(at) = card.at.or_else(|| self.soil(&card)) else {
             return self.wait(1.);
         };
+        // В гостях рамка стоит на вещи этой комнаты, на её хозяине или на двери.
+        if let Some(at) = goal_inside(&self.world, at) {
+            return self.act_inside(at);
+        }
         let begins = |words: &[&str]| words.iter().any(|word| card.text.starts_with(word));
         let tells = |words: &[&str]| words.iter().any(|word| card.detail.contains(word));
         let (x, y) = cell_of(at);
         let cell = Cell { x, y };
         let stored = tells(&["Лежит в твоём сундуке"]);
         let logs = card.icon == Item::LOG && begins(&["Собери"]);
-        let fells = !stored && (logs || begins(&["Сруби", "Зажми"]));
+        let fells = !stored && (logs || begins(&["Сруби", "Зажми"]) || tells(&["Сруби"]));
         // Дерева тут нет — значит, это ещё дорога к нему.
         let mut plants = self.world.plants.iter();
         let is_way = fells && !plants.any(|plant| plant.root.distance_to(at) < 40.);
@@ -478,9 +511,21 @@ impl Kid {
             0 | 1 => 30.,
             _ => 12.,
         };
-        if self.here().distance_to(at) > near {
+        // Отсюда достанет — копает, пока не выкопает: отпустит лапу — начнёт клетку заново.
+        let carves = self.carves == Some((x, y)) && self.world.hero.on_ground;
+        let is_left = is_solid(&self.world, (x, y)) && self.here().distance_to(at) < REACH;
+        if digs && is_left && (carves || self.reaches(at)) {
+            (self.carves, self.stale) = (Some((x, y)), 0.);
+            return self.hands(at, true, false, 0.25);
+        }
+        self.carves = None;
+        if let Some(goal) = self.decided() {
+            return self.walk(goal);
+        } else if self.here().distance_to(at) > near {
             return self.walk(at);
-        } else if begins(&["Отсчёт", "Защищай котолёт", "Котолёт"]) {
+        } else if begins(&["Отсчёт", "Защищай котолёт", "Котолёт"])
+            || tells(&["Грядка растёт", "свет гаснет"])
+        {
             return self.wait(1.);
         }
         (self.tries, self.stale) = (self.tries + 1, 0.);
@@ -528,6 +573,9 @@ impl Kid {
         } else if digs {
             if self.world.cells.tile(x, y) == Tile::AIR.0 {
                 self.walk(at);
+            } else if self.lands_by(at) {
+                // Со дна достанет и так, а на весу копать неудобно.
+                self.wait(0.1);
             } else {
                 self.dig(at, 0.5);
             }
@@ -536,10 +584,42 @@ impl Kid {
         } else if begins(&["Положи"]) {
             self.feed(card.paw.unwrap_or(card.icon), at);
         } else {
-            // У терминала E держат, у остального — нажимают.
-            let holds = begins(&["Прочитай", "Найди кусочек"]) || self.tries % 4 == 3;
-            self.hold(at, if holds { 2.5 } else { STEP });
+            // У терминала и у ядра E держат, у остального — нажимают.
+            let holds = begins(&["Прочитай", "Найди кусочек"]) || tells(&["Держи E"]);
+            let holds = holds || self.tries % 4 == 3;
+            self.hold(at, if holds { 3.5 } else { STEP });
         }
+    }
+
+    /// В комнате: подойти к этому месту и нажать E.
+    fn act_inside(&mut self, at: Vec2) {
+        let here = self.here();
+        if (at.x() - here.x()).abs() > 8. {
+            self.lean(Vec2::new(at.x(), here.y()), 0.1);
+        } else {
+            self.hold(at, STEP);
+        }
+    }
+
+    /// Стоит на полу и видит ту самую клетку: по дороге лапы к ней нет других.
+    fn reaches(&self, at: Vec2) -> bool {
+        let here = self.here();
+        let away = here.distance_to(at);
+        let steps = (away / 4.).ceil().max(1.);
+        let is_open = |step: i32| {
+            let part = f64::from(step) / steps;
+            let (right, down) = (at.x() - here.x(), at.y() - here.y());
+            let cell = cell_of(here.offset(right * part, down * part));
+            cell == cell_of(at) || !is_solid(&self.world, cell)
+        };
+        self.world.hero.on_ground && away < REACH && (0..steps as i32).all(is_open)
+    }
+
+    /// Он в воздухе, а упадёт туда, откуда до этой точки достанет лапа.
+    fn lands_by(&self, at: Vec2) -> bool {
+        let floor = Road::new(&self.world).floor(cell_of(self.here()));
+        let hero = &self.world.hero;
+        !hero.on_ground && floor.is_some_and(|cell| center(cell).distance_to(at) < REACH - 24.)
     }
 
     fn make(&mut self, item: Item) {
@@ -605,4 +685,16 @@ fn is_off(step: &Step, (x, y): Place) -> bool {
 fn nearest(places: impl Iterator<Item = Vec2>, here: Vec2, reach: f64) -> Option<Vec2> {
     let near = places.filter(|at| at.distance_to(here) < reach);
     near.min_by(|a, b| a.distance_to(here).total_cmp(&b.distance_to(here)))
+}
+
+fn goal_inside(world: &GameWorld, at: Vec2) -> Option<Vec2> {
+    let room = world.room()?;
+    let host = world.host().map(|npc| &world.villagers[npc]);
+    Some(if room.thing_at(at).is_some() {
+        at
+    } else if let Some(host) = host.filter(|host| host.home == at) {
+        host.body.at
+    } else {
+        room.threshold()
+    })
 }
