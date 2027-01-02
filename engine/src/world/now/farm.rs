@@ -11,10 +11,10 @@ mod pond;
 mod scheme;
 mod story;
 
-pub(super) use story::todo;
+pub(super) use story::{emblem, todo};
 pub use story::{Heading, Moment, StoryAct};
 
-use super::{apart, middle, Card};
+use super::{apart, middle, Card, Picto};
 use crate::{
     body::TILE,
     catalog::{
@@ -185,6 +185,11 @@ impl Step {
 
     fn titled(self, title: &str) -> Self {
         let card = self.card.titled(title);
+        Self { card, ..self }
+    }
+
+    fn drawn(self, picto: Picto) -> Self {
+        let card = self.card.drawn(picto);
         Self { card, ..self }
     }
 

@@ -25,10 +25,12 @@ mod spare;
 mod spot;
 mod star;
 mod store;
+mod token;
 
 pub use calls::Calls;
 pub use farm::{Heading, Moment, StoryAct};
 pub use guide::{Help, ScreenNotes, WORKSHOP_DONE};
+pub use token::{Picto, Token};
 
 use super::{mission::Picture, voyage::siege::Foe, Chest, GameWorld};
 use crate::{
@@ -85,6 +87,9 @@ pub struct Card {
     pub icon: Item,
     /// Вместо рисунка вещи — конверт: карточка ведёт к письму.
     pub letter: Option<Envelope>,
+    /// А это главнее их обоих: вещь о деле говорит мало, и рисуют колокольчик, телескоп или того, с кем говорить. В Godot
+    /// такого нет, и там у всей истории одна картинка — гирлянда.
+    pub picto: Option<Picto>,
     /// Куда идти, точка мира. `None` — никуда.
     pub at: Option<Vec2>,
     /// Рецепт этой вещи открывает нажатие на карточку.
@@ -123,6 +128,7 @@ impl Card {
             need: 1,
             icon,
             letter: None,
+            picto: None,
             at,
             make: None,
             paw: None,
@@ -160,12 +166,20 @@ impl Card {
         Self { have, need, ..self }
     }
 
+    fn drawn(self, picto: Picto) -> Self {
+        Self {
+            picto: Some(picto),
+            ..self
+        }
+    }
+
     /// Дело то же, а сначала — вещь, что лежит на земле, или грядка, на которой нужное вырастет.
     fn after(self, lost: Self) -> Self {
         Self {
             text: lost.text,
             detail: lost.detail,
             icon: lost.icon,
+            picto: lost.picto,
             at: lost.at,
             paw: lost.paw,
             ..self

@@ -1,10 +1,11 @@
 //! Карточка на звезде (docs/adr/0039-answer-me.md, глава 6): взять гостинцы, найти того, кто стучит, узнать, чего он
 //! ждёт, и увезти его колокольчик домой. Других дел там нет.
 
-use super::{middle, Card};
+use super::{middle, Card, Picto};
 use crate::{
     afar::Temper,
     catalog::{Item, Place},
+    math::Vec2,
     world::{GameWorld, Rocket, PAL_LOUDEST},
 };
 use alloc::format;
@@ -35,12 +36,24 @@ pub(super) struct Memory {
     is_warmer: Option<bool>,
 }
 
+/// Кого ищут, видно сразу, а где он — нет.
+fn seek_card(place: Option<Vec2>) -> Card {
+    Card::new(SEEK, Item::GARLAND, place).drawn(Picto::Friend)
+}
+
+/// Его колокольчик — в Мурград.
+fn bring_card(door: Option<Vec2>) -> Card {
+    let card = Card::new(BRING, Item::GARLAND, door);
+    card.drawn(Picto::Bell).told(ABOARD)
+}
+
 impl GameWorld {
     pub(super) fn star_card(&mut self) -> Option<Card> {
         let pal = self.pal.as_ref()?;
         let title = format!("Звезда «{}»", pal.name.title());
         let card = if self.is_in_flight() {
-            Card::new("Котолёт в полёте", Item::STORAGE, None).told("Дождись посадки")
+            let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
+            card.drawn(Picto::Rocket).told("Дождись посадки")
         } else if pal.is_friend || self.voyage.countdown.is_some() {
             self.homeward_card()
         } else if pal.is_met() {
@@ -77,7 +90,7 @@ impl GameWorld {
             .as_ref()
             .map(|pal| (pal.body(), pal.beats(), pal.sought()))
         else {
-            return Card::new(SEEK, Item::GARLAND, None);
+            return seek_card(None);
         };
         let away = self.hero.position.distance_to(at);
         let loud = self.pal_loudness();
@@ -96,8 +109,7 @@ impl GameWorld {
             None => ("", LISTEN),
         };
         let place = is_lost.then_some(at);
-        let card = Card::new(SEEK, Item::GARLAND, place).told(detail);
-        let card = card.titled(mood);
+        let card = seek_card(place).told(detail).titled(mood);
         Card {
             counter: "Громкость",
             ..card.counted(loud, PAL_LOUDEST)
@@ -113,7 +125,8 @@ impl GameWorld {
             _ => None,
         };
         let at = self.pal.as_ref().map(|pal| pal.body());
-        let icon = gift.map_or(Item::GARLAND, |(item, _)| item);
+        // До копуши докапываются киркой. У остальных, кто гостинца не ждёт, рисунок свой.
+        let icon = gift.map_or(Item::CLAW_PICK, |(item, _)| item);
         let detail = match temper {
             Temper::Sweet if self.has_gift(temper) => TREAT,
             _ => temper.wish(),
@@ -141,7 +154,10 @@ impl GameWorld {
         let (spot, paw) = match temper {
             Temper::Homebody => (self.roof_gap(), self.roof_block()),
             Temper::Silent => (self.lamp_spot(), Some(Item::LAMP)),
-            _ => return card,
+            Temper::Climber => return card.drawn(Picto::Up),
+            Temper::Singer => return card.drawn(Picto::Song),
+            Temper::Rascal => return card.drawn(Picto::Friend),
+            Temper::Digger | Temper::Sweet => return card,
         };
         let card = Card {
             at: spot.map(middle).or(at),
@@ -188,19 +204,22 @@ impl GameWorld {
         if self.voyage.countdown.is_some() || self.is_aboard(self.seated()) || !is_new {
             return self.rocket_card();
         }
-        let door = self.voyage.rocket.as_ref().map(Rocket::hatch);
-        Card::new(BRING, Item::GARLAND, door).told(ABOARD)
+        bring_card(self.voyage.rocket.as_ref().map(Rocket::hatch))
     }
 
     /// То же для страницы истории: она только смотрит и о поисках ничего не помнит. `None` — мы не на звезде.
     pub(super) fn pal_card(&self) -> Option<Card> {
         let pal = self.pal.as_ref()?;
-        let card = |text, detail| Card::new(text, Item::GARLAND, None).told(detail);
         Some(match pal.is_friend {
-            true if self.afar.phase == crate::world::StarPhase::Found => card(BRING, ABOARD),
-            true => card("Лети домой", ABOARD),
+            true if self.afar.phase == crate::world::StarPhase::Found => bring_card(None),
+            true => {
+                let card = Card::new("Лети домой", Item::GARLAND, None);
+                card.drawn(Picto::Rocket).told(ABOARD)
+            }
             false if pal.is_met() => self.wish_card(pal.temper),
-            false => self.gifts_card().unwrap_or_else(|| card(SEEK, LISTEN)),
+            false => self
+                .gifts_card()
+                .unwrap_or_else(|| seek_card(None).told(LISTEN)),
         })
     }
 }

@@ -1,7 +1,7 @@
 //! Склад, груз и котолёт (`Voyage.card` из scripts/world/voyage.gd): поставить доску и сундук,
 //! собрать груз и отнести его, построить котолёт, заправить его дугами ядра и лететь.
 
-use super::{apart, farm::Main, light::arc_words, make::trunk, middle, Card, PART};
+use super::{apart, farm::Main, light::arc_words, make::trunk, middle, Card, Picto, PART};
 use crate::{
     catalog::Item,
     math::{floor, Vec2},
@@ -98,7 +98,7 @@ impl GameWorld {
         // Котолёт, который построили здесь, улетел насовсем, и кто остался, тем ждать нечего.
         let is_seen = self.is_in_flight() || self.voyage.rocket.is_some();
         if self.voyage.flight.is_some() && is_seen {
-            let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
+            let card = Card::new("Котолёт в полёте", Item::STORAGE, None).drawn(Picto::Rocket);
             return Some(card.told("Дождись посадки").titled(&title));
         }
         // У некоторых дел название своё.
@@ -190,7 +190,10 @@ impl GameWorld {
         let rocket = self.voyage.rocket.as_ref();
         let place = rocket.map_or(self.land.camp, |rocket| rocket.cell);
         let door = rocket.map_or(middle(place), Rocket::hatch);
-        let card = |text: &str, detail| Card::new(text, Item::STORAGE, Some(door)).told(detail);
+        let card = |text: &str, detail| {
+            let card = Card::new(text, Item::STORAGE, Some(door));
+            card.drawn(Picto::Rocket).told(detail)
+        };
         if let Some(left) = self.voyage.countdown {
             let (left, all) = (-floor(-left), COUNTDOWN as i32);
             let text = format!("Отсчёт: {left}…");
@@ -207,7 +210,8 @@ impl GameWorld {
         if fuel >= 1.0 {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
-                card.told("Убери блоки над носом котолёта")
+                card.drawn(Picto::Rocket)
+                    .told("Убери блоки над носом котолёта")
             } else if let Some((to, why)) = to.zip(self.shut_course()) {
                 let (name, why) = (self.port_name(to), why.words());
                 let detail = format!("мир «{name}» сейчас {why} · выбери другой на доске склада");
